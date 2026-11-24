@@ -1149,7 +1149,8 @@ the ceiling did not bound.
   unreadable file, or a scope naming an unknown archetype **aborts governance
   boot** with WHAT/WHY/FIX. Fail-closed: "governance could not be established"
   is a stop, not a degraded mode.
-- **One order decides a call** (`approval_decision.decide`). Its steps, in order: every refusal
+- **One order states how a call is decided** (`approval_decision.decide`): the order the chat
+  gate follows today, which the gate moves onto next (#4050b). Its steps, in order: every refusal
   (the deny-list, the task mode, an invalid name, an unattended run's bounds, the operator's
   blocking hooks), then the calls no grant answers (a protected folder's delete, a host off the
   allowed hosts), then each grant (the operator's pattern, what the call declares, Trust reads,
