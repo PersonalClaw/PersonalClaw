@@ -22,6 +22,7 @@ APPROVES = {
     "llm_helpers.py::_resolve_permission": "the background helper's hook-based policy",
     "chat_trust.py::_hook_verdict": "a channel's own turn (chat_grant)",
     "run_bounds.py::screen": "a subagent's call, and anything else that screens an event",
+    "approval_decision.py::_screen": "the one order (decide): an operator's pattern answers it",
 }
 
 

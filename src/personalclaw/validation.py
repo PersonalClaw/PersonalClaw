@@ -359,6 +359,18 @@ def sanitize_string(text: str) -> str:
 # ── Response Sanitization ──
 
 
+def validate_tool_name(tool_name: str, tool_kind: str = "") -> str:
+    """A tool call's display name, sanitized for hook matching. Raises ``ValueError`` for an empty
+    name, and for one past :data:`MAX_TOOL_NAME_LEN` unless it is a shell call's (``execute``),
+    whose title is its command."""
+    sanitized = sanitize_string(tool_name)
+    if not sanitized:
+        raise ValueError("Tool name cannot be empty")
+    if tool_kind != "execute" and len(sanitized) > MAX_TOOL_NAME_LEN:
+        raise ValueError(f"Tool name exceeds max length {MAX_TOOL_NAME_LEN}")
+    return sanitized
+
+
 def sanitize_response(text: str, max_len: int = MAX_RESPONSE_LEN) -> str:
     """Sanitize and truncate a tool response before returning to caller."""
     text = sanitize_string(text)

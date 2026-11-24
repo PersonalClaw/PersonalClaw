@@ -214,6 +214,7 @@
       "api_version",
       "app_cli",
       "app_code",
+      "approval_decision",
       "check_work",
       "cli",
       "cli_app_new",

@@ -147,6 +147,26 @@ TOOL_META_AUTO_DENIED = "auto_denied"
 #: :data:`TOOL_META_REFUSED_RULE`.
 TOOL_META_REFUSED_BY = "refused_by"
 
+#: The gates' own words for :data:`TOOL_META_REFUSED_BY`, as documented above, and
+#: ``no_one_to_ask`` for a call nobody could be asked about (an unattended turn's). A control the
+#: tool enforces names itself instead. ``approval_decision.decide`` returns only these and the
+#: deny-list screen's controls (``approval_decision.SCREEN_CONTROLS``).
+REFUSED_BY_WORDS = frozenset(
+    {
+        "agent_tools",
+        "deny_list",
+        "task_mode",
+        "tool_grants",
+        "hook",
+        "loop_breaker",
+        "unknown_tool",
+        "withdrawn",
+        "run_bounds",
+        "dry_run",
+        "no_one_to_ask",
+    }
+)
+
 #: The ``tool_meta`` key a TOOL_RESULT carries when a control the TOOL enforces refused the call,
 #: before or as it ran, with :data:`TOOL_META_REFUSED_BY` naming the control: ``shell_denylist``,
 #: ``sensitive_path``, ``own_store``, ``owner_only`` or ``scheduler`` (the bash tool's),
