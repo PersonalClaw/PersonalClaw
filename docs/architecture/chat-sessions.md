@@ -525,6 +525,22 @@ chat, channel thread, loop worker, webhook, subagent).
   answers `{ok: true, started: true}`) and **Remove** (`DELETE
   …/queue/{queue_id}`). The intake reads `withdrawn` as taken, so a repeat of a
   withdrawn message after a restart runs nothing.
+- **A chat is read in one way** (`chat_log.ChatLog`), over its transcript and
+  its record: `messages(key)`, the typed turn (`turns.Message`, read by
+  `turn_rows.py`); `dialogue(key, max_messages=…)`, what a model
+  reads, with the background summary applied as `history_for_model()` applies
+  it; `search_text(key)`, what the search index finds it by; `record(key)`,
+  its settings, memory mode and what waits in it (`ChatRecord`);
+  `list_chats()`, the chat list (`ChatListing`); and `part(key, part_id)`, one
+  part whole. When what a transcript holds changes, only the chat log changes.
+  The readers move to it one module at a time, and until each has, the census
+  rail (`tests/rails/test_every_chat_reader_uses_the_chat_log_tree.py`) names
+  every function that reads a chat some other way: through a
+  `conversation_log`, a `ConversationLog` built or handed over, or a chat's
+  file by name (`history.session_path`, `SESSIONS_DIR_NAME`,
+  `session_map.transcript_path`). Each is listed with why, a new one fails by
+  name, and the list only shrinks. Rooms and evaluation runs keep their own
+  `ConversationLog`, over folders that hold no chat.
 - **Background compression shortens what the model reads, never the file**
   (`bg_compress.py`). An idle chat gets a derived record beside its
   transcript, `{safe_key}.summary.json`, naming the span it covers — counted
