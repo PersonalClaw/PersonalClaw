@@ -1,0 +1,57 @@
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Waiting to start", "phase": "queued", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"push": "sessions"}
+{"ws": ["activity_event", {"kind": "session", "session": "golden", "text": "Session created · default · auto · via scripted"}]}
+{"log": ["INFO", "personalclaw.dashboard.chat_runner", "Chat session=golden is_new=True mode=''"]}
+{"ws": ["activity_event", {"kind": "context", "session": "golden", "text": "Injected 0 chars of context (memory, lessons, history, episodic)"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Waiting to start", "phase": "queued", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Thinking", "phase": "thinking", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"broadcast": {"_type": "chat_message", "cls": "msg msg-a", "content": "Conversation cleared.", "role": "assistant", "session": "golden", "ts": "<time>"}}
+{"ws": ["session_clear", {"session": "golden"}]}
+{"ws": ["chat_message", {"content": "Conversation cleared.", "role": "assistant", "session": "golden"}]}
+{"ws": ["activity_event", {"kind": "model_substitution", "session": "golden", "text": "claude-small"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Retrying (2 of 2)", "phase": "retrying", "queue": null, "queued_messages": 0, "retry": {"attempt": 2, "next_at": null, "of": 2, "reason": ""}, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"broadcast": {"_type": "chat_message", "cls": "msg msg-a", "content": "Switched to agent: reviewer", "role": "assistant", "session": "golden", "ts": "<time>"}}
+{"ws": ["session_agent_switch", {"agent": "reviewer", "session": "golden"}]}
+{"broadcast": {"_type": "chat_message", "cls": "msg msg-notice", "content": "The agent ended its turn when a step was refused, so PersonalClaw asked it to carry on without it.", "role": "notice", "session": "golden", "ts": "<time>"}}
+{"ws": ["chat_message", {"content": "The agent ended its turn when a step was refused, so PersonalClaw asked it to carry on without it.", "role": "notice", "session": "golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Writing", "phase": "streaming", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["chat_chunk", {"content": "All set.", "seq": "<time>", "session": "golden"}]}
+{"ws": ["context_usage", {"pct": 10.0, "session": "golden", "window": null}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Writing", "phase": "streaming", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"log": ["WARNING", "personalclaw.dashboard.chat_runner", "Failed to reset session dashboard:golden after agent switch"]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": "complete", "last_step_at": "<iso>", "line": "Done in <dur>", "phase": "done", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": null, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"push": "sessions"}
+{"ws": ["chat_done", {"outcome": "complete", "session": "golden"}]}
+{"push": ["refresh", ["history"]]}
+{"rows": [{"cls": "msg msg-a", "content": "Conversation cleared.", "role": "assistant", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-a", "content": "Switched to agent: reviewer", "role": "assistant", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-notice", "content": "The agent ended its turn when a step was refused, so PersonalClaw asked it to carry on without it.", "role": "notice", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-a", "content": "All set.", "meta": {"context_fed": {"kind": "context", "text": "Injected 0 chars of context (memory, lessons, history, episodic)"}, "model_substitution": "claude-small"}, "role": "assistant", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}]}
+{"served": {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": "complete", "last_step_at": "<iso>", "line": "", "phase": "idle", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": null, "wait": null, "waiting": [], "work": "chat:golden"}}
+{"client0": ["model_provider.served_context_window", [], {}]}
+{"client0": ["set_steer_source", ["<callable <lambda>>"], {}]}
+{"client0": ["set_secret_file_asks", [true], {}]}
+{"client0": ["announce_failover", [], {}]}
+{"client0": ["stage_context_parts", [null], {}]}
+{"client0": ["stream", ["hello"], {}]}
+{"client0": ["served_ref.__str__", [], {}]}
+{"client0": ["context_usage_pct", [], {}]}
+{"client0": ["context_parts", [], {}]}
+{"client0": ["undelivered_steers", [], {}]}
+{"sessions": ["register_turn_stop_hook", ["<callable DashboardApprovalState.cancel_turn_approvals>"], {}]}
+{"sessions": ["register_child_stopper", ["<callable <lambda>>"], {}]}
+{"sessions": ["register_dashboard_sessions", ["<callable DashboardState.chat_session_keys>"], {}]}
+{"sessions": ["get_channel_link", ["dashboard:golden"], {}]}
+{"sessions": ["get_channel_link().__getitem__", [0], {}]}
+{"sessions": ["get_or_create", ["dashboard:golden"], {"acp_mode": null, "agent": null, "asked_apart": false, "cwd": null, "extra_tool_roots": null, "hooks_take_no_folder": false, "model": null, "model_axis": "", "project_id": "", "provider_kind": null, "reasoning_effort_override": null, "self_approval": false, "unattended": false, "unmetered": false}]}
+{"sessions": ["set_approval_policy", ["dashboard:golden", "auto"], {}]}
+{"sessions": ["set_task_mode", ["dashboard:golden", "agent"], {}]}
+{"sessions": ["get_pid", ["dashboard:golden"], {}]}
+{"sessions": ["_sessions.get", ["dashboard:golden"], {}]}
+{"sessions": ["set_steer_drains", ["dashboard:golden", true], {}]}
+{"sessions": ["get_channel_provider", ["dashboard:golden"], {}]}
+{"sessions": ["check_context_usage", ["dashboard:golden", "<mock>"], {}]}
+{"sessions": ["record_success", ["dashboard:golden"], {}]}
+{"sessions": ["set_steer_drains", ["dashboard:golden", false], {}]}
+{"sessions": ["set_steer_drains().__iter__", [], {}]}
+{"sessions": ["set_steer_drains().__len__", [], {}]}
+{"sessions": ["reset", ["dashboard:golden"], {}]}
+{"sessions": ["release", ["dashboard:golden"], {}]}
+{"beside_the_turn": []}

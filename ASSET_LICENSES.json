@@ -1193,6 +1193,30 @@
       ]
     },
     {
+      "id": "chat-runner-goldens",
+      "source": "Project-authored: the frames, rows, log lines and calls each scripted chat turn makes, recorded from the chat runner before #4016 split it into phases by running tests/test_chat_runner_phases.py as a script, for tests/test_chat_runner_phases.py",
+      "version": "repository-revision",
+      "license": "MIT",
+      "ownership": "project-owned",
+      "required_notice": "LICENSE",
+      "files": [
+        "tests/fixtures/chat_runner_golden/cli_answer.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_cut_off.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_error_stop.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_lost_after_a_step.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_lost_before_a_step.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_out_of_output_room.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_permission_allowed.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_permission_rejected.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_question.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_statuses.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_steer.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_stop.jsonl",
+        "tests/fixtures/chat_runner_golden/cli_tools.jsonl",
+        "tests/fixtures/chat_runner_golden/native_approvals.jsonl"
+      ]
+    },
+    {
       "id": "reply-style-snapshots",
       "source": "Project-authored: what a turn sends the model under each reply style, written by tests/reply_style_snapshots.py from a temporary home, for tests/test_reply_style_reaches_the_model.py; natural-voice-on-main.json is what natural voice sent before reply styles existed",
       "version": "repository-revision",
