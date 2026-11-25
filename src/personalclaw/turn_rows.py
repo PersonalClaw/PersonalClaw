@@ -37,9 +37,9 @@ the one the run-again question reads a replaced attempt through (``dashboard.rep
 A ``queued`` row (a message waiting for its turn) is passed over, and so is a row of a role not in
 :data:`ROLES`. :func:`rewinds` reads the tails an edit and replay kept (``rewound``) the same way.
 The words and keys it reads are the modules' own (``turn_source``, ``own_words``,
-``chat_session_map``, ``chat_runner``, ``step_notes``, ``approval_state``, ``owner_questions``),
-which is why it sits in ``dashboard/`` beside the chat that writes the rows: core does not import
-the HTTP surface (``scripts/generate_structural_baseline.py``).
+``owner_questions``), and the ones the dashboard writes a chat's rows with, kept below it
+(``turn_row_words``). So it is core, and a reader below the dashboard reads the typed turn
+through it: core does not import the HTTP surface (``scripts/generate_structural_baseline.py``).
 """
 
 from __future__ import annotations
@@ -54,9 +54,9 @@ from datetime import datetime
 from typing import Any
 
 from personalclaw import ids, turns
-from personalclaw.dashboard.step_notes import REFUSED_BY, REFUSED_RULE
 from personalclaw.instants import as_instant
 from personalclaw.tool_families import family_of
+from personalclaw.turn_row_words import REFUSED_BY, REFUSED_RULE
 from personalclaw.turn_source import (
     ASKED_FOR_BY,
     FROM_OUTSIDE,
@@ -140,11 +140,17 @@ class _Words:
 @functools.cache
 def _words() -> _Words:
     from personalclaw import owner_questions as asked
-    from personalclaw.dashboard import chat_session_map as stamped
-    from personalclaw.dashboard.approval_state import SESSION_APPROVAL_ACTIONS, UNANSWERED_OUTCOMES
-    from personalclaw.dashboard.chat_runner import TURN_CUT_SHORT_NOTICE, TURN_INTERRUPTED_NOTICES
-    from personalclaw.dashboard.step_notes import ABOUT_CALL, NOT_RUN, NOTE
+    from personalclaw import turn_row_words as stamped
     from personalclaw.own_words import OWN_WORDS, PASTES, RAN_PROMPT
+    from personalclaw.turn_row_words import (
+        ABOUT_CALL,
+        NOT_RUN,
+        NOTE,
+        SESSION_APPROVAL_ACTIONS,
+        TURN_CUT_SHORT_NOTICE,
+        TURN_INTERRUPTED_NOTICES,
+        UNANSWERED_OUTCOMES,
+    )
 
     return _Words(
         interrupted=frozenset(TURN_INTERRUPTED_NOTICES.values()),
@@ -547,7 +553,7 @@ class _Reader:
     ) -> list[turns.Part]:
         """The newest attempt's parts, in row order. *keyed* is the row Regenerate kept the earlier
         versions on, whose own text is *keyed_text* when an earlier version is the one shown."""
-        from personalclaw.dashboard.chat_utils import strip_status_sentinel
+        from personalclaw.turn_row_words import strip_status_sentinel
 
         words = self.words
         calls: dict[str, _Call] = {}

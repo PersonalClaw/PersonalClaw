@@ -17,23 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from personalclaw.security import redact_credentials, redact_exfiltration_urls
-
-#: The ``meta`` key naming the call a line is about. Never ``tool_call_id``: that names a call's own
-#: row, the one its result, its refined details and its mark on the session map are found by.
-ABOUT_CALL = "about_call"
-
-#: The ``meta`` key holding the line's sentence, as the call's card shows it.
-NOTE = "note"
-
-#: How the line about a call a gate refused before it ran begins (:func:`note_refusal`): what a
-#: reader of the transcript knows a refused call by, as a Retry does (``repeated_steps``).
-NOT_RUN = "Not run: "
-
-#: The ``meta`` keys of that line naming the gate that refused the call, in the gates' own words
-#: (``llm.events.REFUSED_BY_WORDS``, or a tool's own control), and the rule it refused it by: what
-#: the call's part in the turn says (``turns.ToolPart.refused_by``, ``refused_rule``).
-REFUSED_BY = "refused_by"
-REFUSED_RULE = "refused_rule"
+from personalclaw.turn_row_words import ABOUT_CALL, NOT_RUN, NOTE, REFUSED_BY, REFUSED_RULE
 
 
 def _masked(text: str) -> str:

@@ -57,7 +57,7 @@ from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
 
-from personalclaw.dashboard import turn_rows
+from personalclaw import turn_rows
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.declined_calls import declined_step, said
 from personalclaw.http_errors import CONSENT_QUESTION, json_error

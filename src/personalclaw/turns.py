@@ -805,7 +805,7 @@ def dialogue(messages: Iterable[Message]) -> list[dict[str, Any]]:
     answer's text parts). A turn an automation, a helper's report or a goal cycle started gives its
     answer and not its message.
 
-    For the rows ``dashboard.turn_rows.from_rows`` read the messages from, this is what
+    For the rows ``turn_rows.from_rows`` read the messages from, this is what
     ``history.model_view`` gives with no summary, entry for entry, so a summary's digest and every
     history built from it stay the same. One shape differs: an earlier version of an answer of
     several rows switched back in, which today's view reads in place of the newest version's first

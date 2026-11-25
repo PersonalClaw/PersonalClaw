@@ -56,6 +56,14 @@ from personalclaw.dashboard.step_notes import NOTE
 from personalclaw.http_errors import json_error
 from personalclaw.llm.events import is_length_stop
 from personalclaw.security import redact_credentials, redact_exfiltration_urls
+from personalclaw.turn_row_words import (
+    CONTEXT_FED_KEY,
+    FINISH_REASON_KEY,
+    LEARNED_KEY,
+    MODEL_SUBSTITUTION_KEY,
+    TURN_SUMMARY_KEY,
+    TURN_TELEMETRY_KEY,
+)
 from personalclaw.turn_source import TURN_STARTS
 
 logger = logging.getLogger(__name__)
@@ -79,48 +87,11 @@ SESSION_MARK_KINDS: tuple[str, ...] = (
 #: them — an empty tail is honest, a fabricated mark is not.
 PERSISTED_MARK_KINDS: tuple[str, ...] = ("user", "assistant", "tool", "approval", "error")
 
-#: The ``meta`` key the per-turn telemetry record is persisted under, on the LAST
-#: assistant message of the turn. Absent = this turn reported no telemetry (an old
-#: message, or a turn whose provider supplied nothing) — never "zero cost".
-TURN_TELEMETRY_KEY = "turn_telemetry"
-
-#: The ``meta`` key the per-turn summary LABEL is persisted under, on the turn's last
-#: assistant message — the same seam and the same reason as :data:`TURN_TELEMETRY_KEY`
-#: (one turn, one record, on the message the turn ends with). Absent = this turn had
-#: nothing to say that its own opening words do not already say, and the mark falls back
-#: to :func:`preview_text`. Absence is therefore a real answer, never an empty label.
-TURN_SUMMARY_KEY = "summary"
-
-#: The ``meta`` key that says HOW the turn's reply ended, on the same last assistant message —
-#: present only when it did not finish: ``"length"``, the reply reached the model's output cap and
-#: stopped mid-sentence, or ``"incomplete"``, the model's answer was cut off (its stream ended
-#: before its provider said it was finished) and the reply is the part that arrived. Named after
-#: OpenAI's ``finish_reason`` because that is the vocabulary a reader of the transcript already
-#: knows. Absent = the reply finished on its own, the common case, so a consumer never has to
-#: special-case an ``"end_turn"`` it would only ignore.
-FINISH_REASON_KEY = "finish_reason"
 
 #: The values :data:`FINISH_REASON_KEY` carries.
 FINISH_REASON_LENGTH = "length"
 FINISH_REASON_CUT_OFF = "incomplete"
 
-#: The ``meta`` key that says the turn's reply came from a model OTHER than the one chosen for it:
-#: the sentence (``ModelSubstitution.sentence``, "Ran on X instead of Researcher's model Y: …"),
-#: on the same last assistant message. Absent = the chosen model answered.
-MODEL_SUBSTITUTION_KEY = "model_substitution"
-
-#: The ``meta`` key that records what the turn LEARNED — ``[{origin, text, ref?}]``, one entry per
-#: learned-chip the after-turn review announced (a preference, or a lesson), on the same last
-#: assistant message. The live chip is an ``activity_event``; this is the copy a reload reads.
-#: Absent = the turn learned nothing.
-LEARNED_KEY = "learned"
-
-#: The ``meta`` key holding what fed the turn — its line's ``kind`` and the sentence saying how much
-#: context it was handed ("Injected 1,204 chars of context …", or that none of it was your memory)
-#: — on the same last assistant message. The live line is an ``activity_event`` the turn's footer
-#: shows; this is the copy a reload reads. Absent = the turn said nothing about its context, as a
-#: follow-up turn on the same runtime does not.
-CONTEXT_FED_KEY = "context_fed"
 
 #: A summary is a RAIL LABEL, deliberately shorter than :data:`PREVIEW_CAP`: it occupies
 #: the same one-line slot the preview would, and a label that spends the whole preview

@@ -33,6 +33,8 @@ from personalclaw.security import redact_field
 from personalclaw.sel import sel
 from personalclaw.task_modes import read_call, tool_input_to_str
 from personalclaw.textfmt import clip_words
+from personalclaw.turn_row_words import SESSION_APPROVAL_ACTIONS  # noqa: F401  its old name
+from personalclaw.turn_row_words import UNANSWERED_OUTCOMES
 
 if TYPE_CHECKING:
     from personalclaw.channel_delivery import ApprovalAnswer
@@ -68,14 +70,6 @@ def _mark_permission_resolved(messages: list[dict], request_id: str, decision: s
                 pass
 
 
-#: The in-chat card's closed decision vocabulary — must stay in step with the frontend's
-#: ApproveAction union (web/src/pages/ChatPage.tsx). Past tense throughout: "approved"/"rejected",
-#: NOT the "approve"/"reject" pair ``/api/approvals/{id}/{action}`` takes. Anything outside this
-#: set is a 400 at the route, never a silent denial.
-SESSION_APPROVAL_ACTIONS = frozenset(
-    {"approved", "rejected", "trust", "trust_agent", "trust_reads", "yolo"}
-)
-
 #: How a pending approval ENDS — the ``outcome`` every ``approval_resolved`` frame carries. The
 #: first two are a person's answer. The last two are an approval ending with NO answer:
 #: ``expired`` — nobody answered inside its window; ``cancelled`` — the work that asked stopped
@@ -85,9 +79,6 @@ SESSION_APPROVAL_ACTIONS = frozenset(
 #: whose buttons could no longer deliver anything) were each telling the user something untrue.
 #: The vocabulary is the channel contract's, so a channel's prompt is told the same four words.
 APPROVAL_OUTCOMES = frozenset(APPROVAL_ENDINGS)
-#: The two ways an approval ends without an answer. Also the two values a chat transcript's
-#: permission row records for them, so a reload renders what happened instead of a live card.
-UNANSWERED_OUTCOMES = frozenset({"expired", "cancelled"})
 
 #: How a settled approval's Inbox row says it ended, by the outcome above: the verb of its
 #: sentence ("It was denied.") and the word its title leads with ("Denied: bash"). Keyed by the

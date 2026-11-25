@@ -1524,9 +1524,12 @@ the §3.5 definitions (`may_have_run`, `completed_side_effect`, …) and
 `web/src/lib/generated/turns.ts` from it, and
 `tests/test_turns_schema_current.py` fails until both match.
 
-`dashboard/turn_rows.py`'s `from_rows(rows, session_key=…, declared=…)` reads today's rows as
-those messages (§3.10's mapping): turns from `turn_source.by_turn`, a steer as a
-user message with `steered_into`, Regenerate's `variants` as attempts of one
+`turn_rows.py`'s `from_rows(rows, session_key=…, declared=…)` reads today's rows as
+those messages (§3.10's mapping). It is core, below the dashboard that writes the
+rows: the words the rows are written with (the runner's notices, a step note's
+keys, an approval's answers, a turn's stamps) are defined once in
+`turn_row_words.py`, which the writers import. It reads turns from
+`turn_source.by_turn`, a steer as a user message with `steered_into`, Regenerate's `variants` as attempts of one
 parent, each call's rows as one tool part in the state they say it reached, and
 the turn's ending from its rows. A call's effect and risk are what its row
 recorded when it was made (`meta.effect`, `meta.risk`), else what its approval

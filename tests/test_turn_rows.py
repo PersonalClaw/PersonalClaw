@@ -1,6 +1,6 @@
 """Today's transcript rows read as the typed turn (shared contracts §3.10), over a fixture corpus.
 
-``dashboard.turn_rows.from_rows`` reads a chat's rows, as its file or its buffer holds them, as
+``turn_rows.from_rows`` reads a chat's rows, as its file or its buffer holds them, as
 ``turns.Message`` values: a turn from each row that starts one (``turn_source.by_turn``), its
 answer as attempts of typed parts, each tool call in the state its rows say it reached. The corpus
 in ``tests/fixtures/transcripts/`` holds every role and shape a chat's rows take today. A path
@@ -21,8 +21,7 @@ from typing import Any
 
 import pytest
 
-from personalclaw import ids, turns
-from personalclaw.dashboard import turn_rows
+from personalclaw import ids, turn_rows, turns
 from personalclaw.history import model_view
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.turn_source import by_turn, starts_a_turn
@@ -474,3 +473,46 @@ def test_a_rewound_tail_is_kept_beside_the_message_it_was_cut_at() -> None:
     kept = {m.id for m in messages}
     assert not kept & {m.id for m in rewind.messages}, "a kept message is not a live one"
     assert not any("Now the code" in e["content"] for e in turns.dialogue(messages))
+
+
+#: Each word the typed turn reads a chat's rows by, and the dashboard module that writes it.
+_WRITTEN_BY = {
+    "chat_runner": ("TURN_CUT_SHORT_NOTICE", "TURN_INTERRUPTED_NOTICES"),
+    "step_notes": ("ABOUT_CALL", "NOTE", "NOT_RUN", "REFUSED_BY", "REFUSED_RULE"),
+    "approval_state": ("SESSION_APPROVAL_ACTIONS", "UNANSWERED_OUTCOMES"),
+    "chat_session_map": (
+        "TURN_TELEMETRY_KEY",
+        "TURN_SUMMARY_KEY",
+        "FINISH_REASON_KEY",
+        "MODEL_SUBSTITUTION_KEY",
+        "LEARNED_KEY",
+        "CONTEXT_FED_KEY",
+    ),
+    "chat_utils": ("strip_status_sentinel",),
+}
+
+
+@pytest.mark.parametrize("module", sorted(_WRITTEN_BY))
+def test_a_row_is_written_with_the_words_the_typed_turn_reads_it_by(module: str) -> None:
+    """The writers in the dashboard and the typed turn, which is core, share one copy of each word
+    (``turn_row_words``): a writer that kept a word of its own would write rows the typed turn
+    reads wrong, and nothing else would say so."""
+    from personalclaw import turn_row_words
+    from personalclaw.dashboard import (
+        approval_state,
+        chat_runner,
+        chat_session_map,
+        chat_utils,
+        step_notes,
+    )
+
+    writers = {
+        "approval_state": approval_state,
+        "chat_runner": chat_runner,
+        "chat_session_map": chat_session_map,
+        "chat_utils": chat_utils,
+        "step_notes": step_notes,
+    }
+    writer = writers[module]
+    for name in _WRITTEN_BY[module]:
+        assert getattr(writer, name) is getattr(turn_row_words, name), f"{module}.{name}"

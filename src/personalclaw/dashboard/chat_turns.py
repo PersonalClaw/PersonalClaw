@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
 
-from personalclaw import ids, turns
-from personalclaw.dashboard import chat_intake, turn_rows
+from personalclaw import ids, turn_rows, turns
+from personalclaw.dashboard import chat_intake
 from personalclaw.http_errors import json_error
 
 if TYPE_CHECKING:

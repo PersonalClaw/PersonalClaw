@@ -18,8 +18,7 @@ import asyncio
 import pytest
 from chat_send_world import World, configure, new_id, rows_of, turn_starts
 
-from personalclaw import api_version, ids, turns
-from personalclaw.dashboard import turn_rows
+from personalclaw import api_version, ids, turn_rows, turns
 
 ASKED = "Write the loader for the garden config."
 LATER = "Now add a test for it."
