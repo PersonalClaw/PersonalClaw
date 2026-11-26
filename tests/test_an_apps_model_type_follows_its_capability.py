@@ -82,13 +82,13 @@ def create(config):
 """
 
 
-def _model(id_: str, label: str, kinds: list[str]) -> dict[str, Any]:
+def _model(id_: str, label: str, kinds: list[str], provider_type: str = APP) -> dict[str, Any]:
     return {
         "type": "model",
         "implementation": "provider:create",
         "id": id_,
         "label": label,
-        "providerType": APP,
+        "providerType": provider_type,
         "capabilities": kinds,
     }
 
@@ -114,7 +114,7 @@ def kit(tmp_path, monkeypatch) -> Path:
     app_code.release(APP)
 
 
-def _install(root: Path) -> None:
+def _install(root: Path, providers: list[dict[str, Any]] | None = None) -> None:
     d = root / "bundle" / APP
     d.mkdir(parents=True)
     manifest = {
@@ -122,7 +122,7 @@ def _install(root: Path) -> None:
         "version": "1.0.0",
         "displayName": "Chat Kit",
         "description": "A demo model app with chat and pictures.",
-        "providers": CAPABILITIES,
+        "providers": providers or CAPABILITIES,
     }
     (d / "app.json").write_text(json.dumps(manifest), encoding="utf-8")
     (d / "provider.py").write_text(_PROVIDER_PY, encoding="utf-8")
@@ -190,7 +190,9 @@ def test_a_failed_chat_capability_holds_its_type_and_says_why(kit, monkeypatch) 
     _install(kit)
     with pytest.raises(ProviderResolutionError) as held:
         get_default_registry().build(INSTANCE)
-    assert "the endpoint refused the key" in str(held.value)
+    said = str(held.value)
+    assert "Chat Kit's Talk with the model failed: the endpoint refused the key." in said, said
+    assert "switched off" not in said, "a failed capability is not said to be off"
 
 
 def test_a_state_that_cannot_be_read_holds_the_type(kit, monkeypatch) -> None:
@@ -261,3 +263,26 @@ async def test_a_type_core_registers_after_an_apps_is_dropped_is_cores(kit) -> N
         assert _builds(), "core's type, so no capability holds it"
     finally:
         reg._forget_type(APP, factory)  # noqa: SLF001 — the type this test registered
+
+
+#: Two model capabilities of the app's type, neither declaring chat, so the type belongs to both,
+#: and one of another type.
+SHARED = [
+    _model("talk", "Talk with the model", ["vision"]),
+    _model("pictures", "Make pictures", ["image_gen"]),
+    _model("elsewhere", "Listen elsewhere", ["stt"], provider_type="other-kit"),
+]
+
+
+def test_a_type_two_capabilities_serve_builds_while_either_runs(kit) -> None:
+    _install(kit, SHARED)
+    registry_module.get_provider_registry().disable(APP, "talk")
+    assert _builds(), "pictures serves the type too, and it runs"
+
+
+def test_another_types_capability_running_does_not_serve_this_type(kit) -> None:
+    _install(kit, SHARED)
+    registry_module.get_provider_registry().disable(APP, "talk")
+    registry_module.get_provider_registry().disable(APP, "pictures")
+    with pytest.raises(ProviderResolutionError):
+        get_default_registry().build(INSTANCE)  # "elsewhere" runs, but it is another type's
