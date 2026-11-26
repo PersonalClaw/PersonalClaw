@@ -95,11 +95,18 @@ _SPOKEN = re.compile(r"\b(?:under a second|\d+ (?:second|minute|hour|day)s?)\b")
 #: An approval's id (`agent_request_<8 hex>_<epoch>`) and a mock's address in a repr.
 _REQUEST = re.compile(r"(?<=_)[0-9a-f]{8}_\d{9,}\.\d+")
 _ADDRESS = re.compile(r"id='\d+'")
+#: A turn's size of context fed ("Injected 10,340 chars of context …"), when it fed any. The
+#: context names the home's paths and quotes reference text, so its length moves with the
+#: machine (CI's home is not ours) and with any change to that text, neither of which is the
+#: runner's. `_native_approvals` pins the number to the assembly instead; a turn fed none keeps
+#: its 0, which no path moves.
+_FED = re.compile(r"(?<=Injected )[1-9][\d,]*(?= chars of context)")
 
 
 def _words(text: str) -> str:
     for home in _HOME:
         text = text.replace(home, "<home>")
+    text = _FED.sub("<n>", text)
     text = _UUID.sub("<uuid>", text)
     text = _ULID.sub("<ulid>", text)
     text = _ISO.sub("<iso>", text)
@@ -684,10 +691,33 @@ async def _native_approvals(log: list[dict[str, Any]], tmp: Path) -> None:
                     break
                 await asyncio.sleep(0.01)
 
+    from personalclaw.dashboard import chat_runner
+
+    assembled: list[tuple[str, Any]] = []
+    assemble = chat_runner.assemble_context
+
+    def assembling(builder: Any, message: str, **kw: Any) -> Any:
+        out = assemble(builder, message, **kw)
+        assembled.append((message, out))
+        return out
+
     try:
-        await _run(world, "save two notes", meanwhile=answer)
+        with mock.patch.object(chat_runner, "assemble_context", assembling):
+            await _run(world, "save two notes", meanwhile=answer)
     finally:
         await sessions.close_all()
+    # The size the turn says it was fed (masked in the golden: `_FED`) is the context its
+    # assembly put before the message, block for block; and which blocks it put there is pinned
+    # by name, which no path or reference text moves.
+    ((message, out),) = assembled
+    blocks = [c for c in out.components if c.name != "the user's request"]
+    said = {
+        int(n.replace(",", ""))
+        for n in re.findall(r"Injected (\d[\d,]*) chars", json.dumps(session.messages, default=str))
+    }
+    fed = len(out.message) - len(message)
+    assert said == {fed} and fed == sum(len(c.text) for c in blocks) > 0, (said, fed)
+    log.append({"fed": [c.name for c in out.components]})
     log.append({"rows": _plain(session.messages)})
     log.append({"invoked": _plain(tool.invoked)})
     log.extend(_calls("sel", sel))
