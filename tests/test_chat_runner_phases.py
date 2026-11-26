@@ -82,6 +82,12 @@ _TIMES = frozenset(
         "seq",
     }
 )
+#: Keys whose value is a fresh random id (``uuid4().hex``, or a slice of it). `_HEX` tells an id
+#: by its mix of letters and digits, so one that came out all digits kept its value: a queued
+#: message's 12-character id does about one time in three hundred. Under these keys a hex value is
+#: an id whatever its characters.
+_IDS = frozenset({"queue_id", "id", "origin_harness"})
+_HEX_ID = re.compile(r"[0-9a-f]{8,}")
 
 _HOME: list[str] = []
 _UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
@@ -125,6 +131,8 @@ def _plain(value: Any, key: str = "") -> Any:
         return value
     if isinstance(value, (int, float)):
         return value
+    if key in _IDS and isinstance(value, str) and _HEX_ID.fullmatch(value):
+        return "<hex>"
     if isinstance(value, str):
         return _words(value)
     if isinstance(value, enum.Enum):
