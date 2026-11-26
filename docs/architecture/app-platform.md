@@ -1063,8 +1063,11 @@ loads (`register_type`, `register_catalog`, `register_media_catalog`) belongs th
 model capabilities of that provider type (`model_provider_type`): the type and its catalog act
 while one declaring `chat` runs, a media catalog while one declaring its kind does. A held
 instance's build is refused with the sentence that says which capability holds it and why
-(`app_code.held`, answered by `capability_switches.registration_refusal`). A native app's
-capabilities are always on. A settings save retries a capability that failed only
+(`app_code.held`, answered by `capability_switches.registration_refusal`). The transcription,
+speech and image adapters core builds for each OpenAI-family account
+(`use_cases.openai_family_providers(kind=...)`) follow its type's app the same way: an account
+whose app does not serve that kind now is left out before its stored key is read, and the
+registries drop the adapter they built for it. A native app's capabilities are always on. A settings save retries a capability that failed only
 while it is switched on.
 
 What a capability is doing is read in one place, `capability_status`: its switch (`on`) beside

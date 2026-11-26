@@ -101,7 +101,7 @@ class TestImageGenRegistry:
         monkeypatch.setattr(
             uc,
             "openai_family_providers",
-            lambda: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
+            lambda **_: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
         )
         monkeypatch.setattr(
             uc,
@@ -120,7 +120,7 @@ class TestImageGenRegistry:
         from personalclaw.providers import use_cases as uc
 
         monkeypatch.setattr(ir, "_providers", {}, raising=False)
-        monkeypatch.setattr(uc, "openai_family_providers", lambda: [])
+        monkeypatch.setattr(uc, "openai_family_providers", lambda **_: [])
         monkeypatch.setattr(uc, "active_model_refs", lambda u: [])
         assert ir.active_image_gen() is None
 
@@ -135,7 +135,7 @@ class TestImageGenRegistry:
         monkeypatch.setattr(
             uc,
             "openai_family_providers",
-            lambda: [{"name": "MyOpenAI", "endpoint": "", "api_key": "k"}],
+            lambda **_: [{"name": "MyOpenAI", "endpoint": "", "api_key": "k"}],
         )
         monkeypatch.setattr(
             ir,

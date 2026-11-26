@@ -79,7 +79,7 @@ class TestRemoteSttResolution:
         monkeypatch.setattr(
             uc,
             "openai_family_providers",
-            lambda: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
+            lambda **_: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
         )
         monkeypatch.setattr(
             uc,
@@ -109,7 +109,7 @@ class TestRemoteSttResolution:
         monkeypatch.setattr(
             uc,
             "openai_family_providers",
-            lambda: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
+            lambda **_: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
         )
         monkeypatch.setattr(
             uc,
@@ -137,7 +137,9 @@ class TestRemoteSttResolution:
         )
         monkeypatch.setattr(sr, "_remote_names", {"MyOpenAI"}, raising=False)
         # No config providers → _ensure_registered re-adds nothing; refresh drops remote only.
-        monkeypatch.setattr("personalclaw.providers.use_cases.openai_family_providers", lambda: [])
+        monkeypatch.setattr(
+            "personalclaw.providers.use_cases.openai_family_providers", lambda **_: []
+        )
         sr.refresh_providers()
         assert sr._providers == {"faster_whisper": bundled}  # bundled survived
         assert sr._remote_names == set()
@@ -155,7 +157,7 @@ class TestRemoteTtsResolution:
         monkeypatch.setattr(
             uc,
             "openai_family_providers",
-            lambda: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
+            lambda **_: [{"name": "MyOpenAI", "endpoint": "", "api_key": "sk-x"}],
         )
         monkeypatch.setattr(
             uc,

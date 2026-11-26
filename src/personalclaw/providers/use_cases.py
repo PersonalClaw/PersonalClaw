@@ -567,8 +567,13 @@ OPENAI_FAMILY_TYPES: tuple[str, ...] = (
 )
 
 
-def openai_family_providers() -> list[dict[str, str]]:
+def openai_family_providers(kind: str = "") -> list[dict[str, str]]:
     """Configured OpenAI-family providers as ``[{name, type, endpoint, api_key}]``.
+
+    Asked for one *kind* (``stt``, ``tts``, ``image_gen``), an account whose type's app does not
+    serve that kind now is left out, before its stored key is read (#3843): its model capability
+    serving the kind is off, failed or held (``ProviderRegistry.held``). Asked with no kind, every
+    account is listed, for a caller that needs every name.
 
     The remote STT/TTS/image adapters build from this so a single OpenAI-compatible
     provider configured in Settings serves every capability it offers — chat,
@@ -590,6 +595,15 @@ def openai_family_providers() -> list[dict[str, str]]:
         return []
     from personalclaw.config.secret_refs import resolve_provider_records
 
+    if kind:
+        from personalclaw.llm.registry import get_default_registry
+
+        registry = get_default_registry()
+        providers = [
+            p
+            for p in providers
+            if not (isinstance(p, dict) and registry.held(str(p.get("type", "")), kind=kind))
+        ]
     out: list[dict[str, str]] = []
     # Resolved: the adapters authenticate with the stored key, not its `{{secret:…}}` reference.
     for p in resolve_provider_records(providers):

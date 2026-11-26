@@ -288,6 +288,11 @@ class ProviderRegistry:
             sorted(c.value for c in cap.capabilities),
         )
 
+    def held(self, type_: str, *, kind: str) -> str:
+        """Why an app's ``type_`` does not serve *kind* now (``chat``, ``stt``, ``image_gen``),
+        or ``""`` when it does or no app registered it (#3843, :func:`app_code.held`)."""
+        return app_code.held(self._type_owners.get(type_), kind=kind, provider_type=type_)
+
     def _forget_type(self, type_: str, factory: ProviderFactory) -> None:
         """Drop ``type_`` if ``factory`` is still what builds it."""
         if self._factories.get(type_) is factory:
@@ -496,9 +501,7 @@ class ProviderRegistry:
                 f"known types: {sorted(self._factories)}"
             )
         # An app's type builds only while the capability serving it runs (#3843).
-        held = app_code.held(
-            self._type_owners.get(entry.type), kind="chat", provider_type=entry.type
-        )
+        held = self.held(entry.type, kind="chat")
         if held:
             raise ProviderResolutionError(
                 f"provider entry {name!r} is type {entry.type!r}, which its app does not run "

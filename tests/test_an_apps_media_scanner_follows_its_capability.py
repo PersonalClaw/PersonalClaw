@@ -164,7 +164,7 @@ def models(tmp_path, monkeypatch) -> _Models:
     monkeypatch.setattr(voices, "_providers", {})
     monkeypatch.setattr(voices, "_remote_names", set())
     monkeypatch.setattr(voices, "_scanned_names", set(), raising=False)
-    monkeypatch.setattr("personalclaw.providers.use_cases.openai_family_providers", lambda: [])
+    monkeypatch.setattr("personalclaw.providers.use_cases.openai_family_providers", lambda **_: [])
     yield handler
     app_code.release(APP)
 

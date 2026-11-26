@@ -22,6 +22,11 @@ _providers: dict[str, ImageGenProvider] = {}
 # provider (FAL via its app manifest → ModelTypeHandler) registers BEFORE first
 # resolution — so "registry has entries" no longer implies "auto-providers ran".
 _auto_registered = False
+#: The OpenAI-family adapters :func:`_register_remote_providers` built, by account name, and the
+#: capability states (``providers.registry.state_changes``) they were built under: a change is
+#: what builds them again, so one whose app's capability went off leaves (#3843).
+_family_names: set[str] = set()
+_family_seen = -1
 
 
 def register_provider(provider: ImageGenProvider) -> None:
@@ -41,9 +46,13 @@ def list_providers() -> list[ImageGenProvider]:
 
 
 def _ensure_registered() -> None:
-    global _auto_registered
-    if not _auto_registered:
+    global _auto_registered, _family_seen
+    from personalclaw.providers.registry import state_changes
+
+    changes = state_changes()
+    if not _auto_registered or changes != _family_seen:
         _auto_registered = True
+        _family_seen = changes
         _register_remote_providers()
         _register_stub_provider()
     # The scanner sweep is NOT under the latch: an app module (e.g. Bedrock) may
@@ -92,7 +101,15 @@ def _register_remote_providers() -> None:
     from personalclaw.image_gen.openai_provider import OpenAIImageProvider
     from personalclaw.providers.use_cases import openai_family_providers
 
-    for p in openai_family_providers():
+    family = openai_family_providers(kind="image_gen")
+    # An adapter whose account is no longer listed leaves: removed, or its app's capability that
+    # serves images is off (#3843).
+    listed = {p["name"] for p in family}
+    for nm in _family_names - listed:
+        if nm not in _scanner_names:
+            _providers.pop(nm, None)
+    _family_names.intersection_update(listed)
+    for p in family:
         if p["name"] in _providers:
             continue
         register_provider(
@@ -103,6 +120,7 @@ def _register_remote_providers() -> None:
                 api_key=p["api_key"],
             )
         )
+        _family_names.add(p["name"])
 
 
 def _register_stub_provider() -> None:

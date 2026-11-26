@@ -72,7 +72,15 @@ def _register_remote_providers() -> None:
         _remote_names.discard(nm)
     _scanned_names.intersection_update(fresh)
 
-    for p in openai_family_providers():
+    family = openai_family_providers(kind="stt")
+    # A family adapter whose account is no longer listed leaves: the account was removed, or its
+    # app's capability that serves speech is off (#3843). A scanner's is reconciled above.
+    listed = {p["name"] for p in family}
+    for nm in (_remote_names - _scanned_names) - listed - fresh.keys():
+        _providers.pop(nm, None)
+        _remote_names.discard(nm)
+
+    for p in family:
         if p["name"] in _providers:
             continue
         register_provider(
