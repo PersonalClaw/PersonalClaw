@@ -22,6 +22,8 @@ Six calls:
   the capability comes back.
 * :func:`owned` — whose registration the current call is making, ``(app, capability)``, for a
   registry whose readers act on an entry only while its capability runs (the media scanners).
+* :func:`held` — why such an entry does not act now, as the app platform answers it
+  (:func:`set_refusal`): a model type, a catalog. With no answer set, every entry acts.
 * :func:`release_capability` — every entry one capability's build registered is taken back
   (newest first), when it is switched off or its build fails; the app's own and its other
   capabilities' stay.
@@ -71,6 +73,9 @@ _roots: dict[str, str] = {}
 #: The app → how to take back each registration its code made, oldest first, each with the
 #: capability whose build made it (``""``: the app's own).
 _undo: dict[str, list[tuple[str, Callable[[], None]]]] = {}
+#: How the app platform says why a registration does not act now (:func:`held`), or ``None``
+#: before it is loaded, when every registration acts as before the capability switches.
+_refusal: Callable[..., str] | None = None
 #: The capability core is building now (:func:`building`): the app, the capability, and the frame
 #: of the ``with`` that builds it, which is where a walk out from a registration stops.
 _building: contextvars.ContextVar[tuple[str, str, types.FrameType] | None] = contextvars.ContextVar(
@@ -157,6 +162,31 @@ def keep(undo: Callable[[], None]) -> None:
         return
     with _lock:
         _undo.setdefault(held[0], []).append((held[1], undo))
+
+
+def set_refusal(refusal: Callable[..., str]) -> None:
+    """The app platform's answer for :func:`held`: ``refusal(app, capability, kind=...,
+    provider_type=...)`` is why a registration that app's code made does not act now, or ``""``."""
+    global _refusal  # noqa: PLW0603 — one answer for the process
+    _refusal = refusal
+
+
+def held(owner: tuple[str, str] | None, *, kind: str = "", provider_type: str = "") -> str:
+    """Why a registration *owner* made (:func:`owned`) does not act now, or ``""`` when it does.
+
+    Core's own registrations always act. *kind* and *provider_type* say what the registration
+    serves (``chat`` for a model type, ``image_gen`` for a media catalog, and the provider type it
+    is), so the app platform can tell which capability it belongs to. An answer that cannot be
+    read holds it, as switches that cannot be read run nothing."""
+    if owner is None or _refusal is None:
+        return ""
+    try:
+        return _refusal(owner[0], owner[1], kind=kind, provider_type=provider_type)
+    except Exception:  # noqa: BLE001 — held, and said, rather than acting unasked
+        logger.warning(
+            "app %s: its capabilities' states could not be read", owner[0], exc_info=True
+        )
+        return f"{owner[0]}'s capabilities' states couldn't be read."
 
 
 def owned() -> tuple[str, str] | None:

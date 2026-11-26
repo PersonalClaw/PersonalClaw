@@ -28,6 +28,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from personalclaw import app_code
 from personalclaw.apps.provider_config import STARTS_OFF_TYPES
 
 if TYPE_CHECKING:
@@ -242,25 +243,72 @@ def status_of(name: str, capability: str) -> CapabilityStatus:
     )
 
 
-def registration_acts(app: str, capability: str, kind: str) -> bool:
-    """Whether a registration *app*'s code made acts now (#3843): one a capability's build made
-    (*capability*) while that capability is running; one its modules made as they loaded
-    (*capability* ``""``) while a capability of the app that declares *kind* among its
-    ``capabilities`` is running. A kind none of them declares is the app's own: it acts while
-    the app's code is loaded, and leaves with it (``app_code.release``)."""
-    from personalclaw.providers.registry import get_provider_registry
+def _registration_owners(app: str, capability: str, kind: str, provider_type: str) -> list[str]:
+    """The capabilities of *app* a registration its code made belongs to (#3843): the one whose
+    build made it; else, for what serves a *provider_type* (a model type, a catalog), the app's
+    model capabilities of that type (``model_provider_type``), those declaring *kind* when any
+    do; else the capabilities that declare *kind*. None: the registration is the app's own."""
+    from personalclaw.providers.registry import get_provider_registry, model_provider_type
 
     if capability:
-        owners = [capability]
-    else:
-        owners = [
-            rec.capability
-            for rec in get_provider_registry().list_for_app(app)
-            if kind and kind in rec.provider_config.capabilities and rec.capability
+        return [capability]
+    recs = [rec for rec in get_provider_registry().list_for_app(app) if rec.capability]
+    if provider_type:
+        recs = [
+            rec
+            for rec in recs
+            if rec.provider_config.type == "model" and model_provider_type(rec) == provider_type
         ]
-        if not owners:
-            return True
-    return any(status_of(app, owner).state == RUNNING for owner in owners)
+        declaring = [rec for rec in recs if kind and kind in rec.provider_config.capabilities]
+        return [rec.capability for rec in (declaring or recs)]
+    return [rec.capability for rec in recs if kind and kind in rec.provider_config.capabilities]
+
+
+def registration_refusal(
+    app: str, capability: str, *, kind: str = "", provider_type: str = ""
+) -> str:
+    """Why a registration *app*'s code made does not act now, or ``""`` when it does (#3843).
+
+    It acts while one of the capabilities it belongs to (:func:`_registration_owners`) is
+    running: one a capability's build made while that capability is; one its modules made as
+    they loaded while one serving its *kind* (and *provider_type*) is. One that belongs to none
+    is the app's own and acts while the app's code is loaded. Held, it says which capability
+    holds it and why, in the words its status gives."""
+    owners = _registration_owners(app, capability, kind, provider_type)
+    if not owners:
+        return ""
+    statuses = [(owner, status_of(app, owner)) for owner in owners]
+    if any(status.state == RUNNING for _, status in statuses):
+        return ""
+    owner, status = statuses[0]
+    if status.state == OFF and status.reason:
+        return status.reason
+    return _held_sentence(app, owner, status)
+
+
+def _held_sentence(app: str, capability: str, status: CapabilityStatus) -> str:
+    from personalclaw.apps.manager import _read_installed
+    from personalclaw.providers.registry import get_provider_registry
+
+    meta = _read_installed(app)
+    rec = get_provider_registry().get(app, capability)
+    label = (rec.provider_config.label if rec is not None else "") or capability
+    phrase = "is switched off" if status.state == OFF else _PHRASES[status.state][0]
+    said = f"{(meta.displayName if meta else '') or app}'s {label} {phrase}"
+    return f"{said}: {status.reason.rstrip('.')}." if status.reason else f"{said}."
+
+
+def registration_acts(app: str, capability: str, kind: str) -> bool:
+    """Whether a media scanner *app*'s code registered for *kind* acts now
+    (:func:`registration_refusal`)."""
+    return not registration_refusal(app, capability, kind=kind)
+
+
+# Every registry below the app platform asks through app_code (llm types and catalogs, media
+# catalogs). Read at call time, so a patched answer is the one asked.
+app_code.set_refusal(
+    lambda app, capability, **hints: registration_refusal(app, capability, **hints)
+)
 
 
 def capability_status(

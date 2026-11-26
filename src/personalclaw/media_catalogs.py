@@ -52,6 +52,9 @@ class MediaCatalog:
 
 # capability ("image_gen") → provider type → catalog
 _catalogs: dict[str, dict[str, MediaCatalog]] = {"image_gen": {}}
+#: ``(capability, provider type)`` → who registered that catalog, when an app's code did
+#: (``app_code.owned``): it answers only while the app's capability serving that kind runs.
+_owners: dict[tuple[str, str], tuple[str, str]] = {}
 
 
 def register_media_catalog(capability: str, provider_type: str, catalog: MediaCatalog) -> None:
@@ -62,15 +65,25 @@ def register_media_catalog(capability: str, provider_type: str, catalog: MediaCa
     registered it is unloaded."""
     by_type = _catalogs.setdefault(capability, {})
     by_type[provider_type] = catalog
+    owner = app_code.owned()
+    if owner is not None:
+        _owners[(capability, provider_type)] = owner
+    else:
+        _owners.pop((capability, provider_type), None)
 
     def _forget() -> None:
         if by_type.get(provider_type) is catalog:
             del by_type[provider_type]
+            _owners.pop((capability, provider_type), None)
 
     app_code.keep(_forget)
 
 
 def get_media_catalog(capability: str, provider_type: str) -> MediaCatalog | None:
     """The catalog contributed for ``provider_type`` under ``capability``, or None
-    when no app has contributed one (a bring-your-own endpoint → no curated models)."""
+    when no app has contributed one (a bring-your-own endpoint → no curated models), or the
+    app's capability that serves this kind is not running (#3843)."""
+    owner = _owners.get((capability, provider_type))
+    if app_code.held(owner, kind=capability, provider_type=provider_type):
+        return None
     return _catalogs.get(capability, {}).get(provider_type)

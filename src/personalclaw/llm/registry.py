@@ -225,6 +225,10 @@ class ProviderRegistry:
         # register_catalog(); catalog_of() resolves it fail-soft. Keyed by the same
         # provider type string as _factories.
         self._catalog_factories: dict[str, CatalogFactory] = {}
+        #: Who registered each app-provided type and catalog (``app_code.owned``): an app's acts
+        #: only while its capability runs (#3843, :meth:`build`, :meth:`catalog_of`).
+        self._type_owners: dict[str, tuple[str, str]] = {}
+        self._catalog_owners: dict[str, tuple[str, str]] = {}
         # Per-type READINESS probes (see ``ReadinessProbe``). Optional: a type without one is
         # always ready.
         self._readiness: dict[str, ReadinessProbe] = {}
@@ -272,6 +276,11 @@ class ProviderRegistry:
             self._passes_on[type_] = passes_on
         if trains_on_inputs:
             self._training[type_] = {str(k): bool(v) for k, v in trains_on_inputs.items()}
+        owner = app_code.owned()
+        if owner is not None:
+            self._type_owners[type_] = owner
+        else:
+            self._type_owners.pop(type_, None)
         app_code.keep(lambda: self._forget_type(type_, factory))
         logger.debug(
             "registered provider type %r with capabilities %s",
@@ -283,6 +292,7 @@ class ProviderRegistry:
         """Drop ``type_`` if ``factory`` is still what builds it."""
         if self._factories.get(type_) is factory:
             del self._factories[type_]
+            self._type_owners.pop(type_, None)
             self._capabilities.pop(type_, None)
             self._readiness.pop(type_, None)
             self._passes_on.pop(type_, None)
@@ -303,20 +313,29 @@ class ProviderRegistry:
         tests (or re-enabling an app) re-registers cleanly.
         """
         self._catalog_factories[type_] = factory
+        owner = app_code.owned()
+        if owner is not None:
+            self._catalog_owners[type_] = owner
+        else:
+            self._catalog_owners.pop(type_, None)
         app_code.keep(lambda: self._forget_catalog(type_, factory))
         logger.debug("registered catalog factory for provider type %r", type_)
 
     def _forget_catalog(self, type_: str, factory: "CatalogFactory") -> None:
         if self._catalog_factories.get(type_) is factory:
             del self._catalog_factories[type_]
+            self._catalog_owners.pop(type_, None)
 
     def catalog_of(self, type_: str) -> "CatalogFactory | None":
         """Return the catalog factory registered for ``type_``, or ``None``.
 
         Fail-soft by contract: an unregistered type (its app not loaded, or a
         provider with no discovery) yields ``None`` — callers treat that as "no
-        catalog" (empty model list / management-unsupported), never an error.
+        catalog" (empty model list / management-unsupported), never an error. So does
+        a type whose app's chat capability is not running (#3843).
         """
+        if app_code.held(self._catalog_owners.get(type_), kind="chat", provider_type=type_):
+            return None
         return self._catalog_factories.get(type_)
 
     def register_entry(self, entry: ProviderEntry) -> None:
@@ -476,6 +495,15 @@ class ProviderRegistry:
                 f"provider entry {name!r} is type {entry.type!r}, which no loaded app provides; "
                 f"known types: {sorted(self._factories)}"
             )
+        # An app's type builds only while the capability serving it runs (#3843).
+        held = app_code.held(
+            self._type_owners.get(entry.type), kind="chat", provider_type=entry.type
+        )
+        if held:
+            raise ProviderResolutionError(
+                f"provider entry {name!r} is type {entry.type!r}, which its app does not run "
+                f"now: {held}"
+            )
         return factory(entry=entry, session_key=session_key, **kwargs)
 
     def build_catalog(self, entry: ProviderEntry) -> "ModelCatalog | None":
@@ -489,7 +517,7 @@ class ProviderRegistry:
         than erroring. Unlike :meth:`build` this takes the entry directly (discovery
         handlers already hold it) and never raises for an unknown type.
         """
-        factory = self._catalog_factories.get(entry.type)
+        factory = self.catalog_of(entry.type)
         if factory is None:
             return None
         try:

@@ -1058,7 +1058,13 @@ media kind among its `capabilities` is `running`, so switching off a model app's
 stops the image, video, embedding and speech adapters it served. A kind no capability declares
 is the app's own. A switch counts as a change of the scanners (`media_scanners.generation`), so
 a registry that keeps what it built rebuilds, and the speech registries drop an adapter its app
-no longer builds. A native app's capabilities are always on. A settings save retries a capability that failed only
+no longer builds. A model type, discovery catalog or media catalog a model app registers as it
+loads (`register_type`, `register_catalog`, `register_media_catalog`) belongs the same way to its
+model capabilities of that provider type (`model_provider_type`): the type and its catalog act
+while one declaring `chat` runs, a media catalog while one declaring its kind does. A held
+instance's build is refused with the sentence that says which capability holds it and why
+(`app_code.held`, answered by `capability_switches.registration_refusal`). A native app's
+capabilities are always on. A settings save retries a capability that failed only
 while it is switched on.
 
 What a capability is doing is read in one place, `capability_status`: its switch (`on`) beside
