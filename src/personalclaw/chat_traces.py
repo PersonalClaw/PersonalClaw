@@ -27,6 +27,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from personalclaw.turn_row_words import attachment_roots_in
+
 #: The memory mode of a chat that is forgotten when its session ends.
 TEMPORARY = "temporary"
 
@@ -57,7 +59,7 @@ def attachment_roots(home: Path | None = None) -> tuple[str, ...]:
         from personalclaw.config.loader import config_dir
 
         home = config_dir()
-    return tuple(str((home / name).resolve()) + os.sep for name in ("uploads", "screenshots"))
+    return attachment_roots_in(home)
 
 
 def attached_files(messages: Iterable[dict], *, home: Path | None = None) -> list[str]:

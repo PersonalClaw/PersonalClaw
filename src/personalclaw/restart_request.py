@@ -33,6 +33,10 @@ from typing import NoReturn
 
 from personalclaw.security import terminal_text
 
+# Why the gateway is stopping (:func:`stopping_for`): to start again, or to stay down. The words
+# are the chat rows' too, which a typed turn reads them by, so they are defined there.
+from personalclaw.turn_row_words import RESTARTING, SHUTTING_DOWN
+
 logger = logging.getLogger(__name__)
 
 #: The exit status of a gateway that stopped to restart and could not start its new image: not 0,
@@ -56,10 +60,6 @@ class RestartUnavailable(Exception):
 
 
 _pending: RestartRequest | None = None
-
-#: Why the gateway is stopping (:func:`stopping_for`): to start again, or to stay down.
-RESTARTING = "restart"
-SHUTTING_DOWN = "shutdown"
 
 
 def relaunch_argv() -> tuple[str, ...]:

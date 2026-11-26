@@ -64,7 +64,13 @@ def _load(name: str) -> list[dict[str, Any]]:
 
 
 def _read(name: str, declared: turn_rows.Declared | None = None) -> list[turns.Message]:
-    return turn_rows.from_rows(_load(name), session_key=SESSION, declared=declared)
+    """The corpus file *name*, read as a chat's log reads it: in its home, whose attachment
+    folders are where a file part's row points (``turn_rows.from_rows``'s ``home``)."""
+    from personalclaw.config.loader import config_dir
+
+    return turn_rows.from_rows(
+        _load(name), session_key=SESSION, declared=declared, home=config_dir()
+    )
 
 
 def _shape(message: turns.Message) -> tuple[str, str, tuple[str, ...]]:

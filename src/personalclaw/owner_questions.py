@@ -33,6 +33,17 @@ from typing import Any
 from personalclaw.constants import DASHBOARD_SESSION_PREFIX
 from personalclaw.security import redact_for_display
 from personalclaw.textfmt import clip_words
+
+# How a question ends, and one shown with no way to answer it: the words a question's row is read
+# by too, so they are defined with the chat rows' (``turn_row_words``).
+from personalclaw.turn_row_words import (  # noqa: F401  re-exported
+    ANSWERED,
+    CANCELLED,
+    EXPIRED,
+    SKIPPED,
+    UNANSWERABLE,
+    UNANSWERED,
+)
 from personalclaw.validation import sanitize_string, validate_ask_user_question
 
 logger = logging.getLogger(__name__)
@@ -44,14 +55,6 @@ ASK_USER_TOOL = "ask_user"
 QUESTION_CARD = "question_card"
 QUESTION_RESOLVED = "question_resolved"
 
-#: How a question ends. The first two are her answer; the last two end it with none.
-ANSWERED = "answered"
-SKIPPED = "skipped"
-EXPIRED = "expired"
-CANCELLED = "cancelled"
-UNANSWERED = frozenset({EXPIRED, CANCELLED})
-#: Shown, with no way to send an answer back (:meth:`OwnerQuestions.show_unanswerable`).
-UNANSWERABLE = "unanswerable"
 
 #: The longest answer she may type for one question.
 OTHER_MAX = 2000

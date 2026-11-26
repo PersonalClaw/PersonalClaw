@@ -38,28 +38,29 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from types import MappingProxyType
-from typing import Any, TypeVar
+from typing import Any
 
-# The keys a row records its source by, which the typed turn reads them by too, so they are kept
-# below the gateway (``turn_origin``): every name is this module's too.
+# What the typed turn reads of a row's source, kept below the gateway (``turn_origin``): every
+# name is this module's too.
 from personalclaw.turn_origin import (  # noqa: F401  re-exported
     ASKED_FOR_BY,
     FROM_OUTSIDE,
+    MERGED,
     QUEUED_FROM,
     SOURCE_FIELDS,
+    STEERED,
+    TURN_STARTS,
+    Row,
+    _asked_for,
+    _from_outside,
+    _queued,
+    by_turn,
+    provenance,
+    source_of,
+    starts_a_turn,
 )
 
 logger = logging.getLogger(__name__)
-
-#: A transcript row, as whichever reader holds it: a chat's buffer, a file's lines, a copy.
-Row = TypeVar("Row", bound=Mapping[str, Any])
-
-
-#: The ``meta`` key of a row several queued messages run as: each message's id and the source it
-#: records, in order (``dashboard.chat_intake.carried``). It takes the place of :data:`QUEUED_FROM`,
-#: which a row written before it keeps, and its sources say whose the messages were when the row
-#: records no source of its own.
-MERGED = "merged"
 
 
 #: The ``meta`` key of an answer row the chat's channel thread was shown: the turn's answer, once
@@ -73,16 +74,6 @@ SHOWN_ON_CHANNEL = "shown_on_channel"
 #: when nothing says. Its reply goes back into a linked thread only when it came from that thread
 #: (``chat_runner._the_thread_told``), wherever the chat is by then.
 STARTED_ON = "started_on"
-
-#: The roles of the row a turn starts with: a person's message, and the row an automation's result,
-#: a subagent's report or a loop's nudge starts one with. Every row after it, up to the next such
-#: row, is that turn's (:func:`by_turn`): its calls, its approvals, its answer.
-TURN_STARTS = frozenset({"user", "inject", "subagent", "nudge"})
-
-#: The ``meta`` key of a row of hers the running turn took while it answered (a steer). Written only
-#: by the dashboard's running turn (``running_turn.take_steer``); a send's own meta never carries it
-#: (``chat_handlers`` drops it). Such a row joins the turn it was sent into and starts none.
-STEERED = "steered"
 
 
 #: How a model is told a user line someone other than the owner sent is not hers, ahead of the
@@ -105,14 +96,6 @@ DASHBOARD_SOURCE: Mapping[str, str] = MappingProxyType(
 #: CLI runs (``memory_writes.asker``). It names no one the owner is known to be, so what it asked
 #: for is not hers, and it is named as "a sender no record names" (:func:`named`).
 UNNAMED: Mapping[str, str] = MappingProxyType({"source_thread": "unnamed"})
-
-
-def source_of(row: object) -> dict[str, str]:
-    """The source *row* records, each field as it has it: a row may record a thread and no sender,
-    or nothing at all, and a copy of it records the same."""
-    if not isinstance(row, Mapping):
-        return {}
-    return {f: v for f in SOURCE_FIELDS if isinstance(v := row.get(f), str) and v}
 
 
 def arrived_on(
@@ -189,59 +172,6 @@ def sent_by_someone_else(row: object) -> bool:
     return bool(owner) and not same_user(owner, sender)
 
 
-def _queued(row: object) -> list[dict[str, str]] | None:
-    """The sources a row several queued messages from different places run as records for them
-    (:data:`QUEUED_FROM`, or :data:`MERGED` on a row that records no source of its own), or
-    ``None`` for any other row."""
-    meta = row.get("meta") if isinstance(row, Mapping) else None
-    queued = meta.get(QUEUED_FROM) if isinstance(meta, Mapping) else None
-    if isinstance(queued, list):
-        return [source_of(s) for s in queued]
-    merged = meta.get(MERGED) if isinstance(meta, Mapping) else None
-    if not isinstance(merged, list) or source_of(row):
-        return None
-    return [source_of(m.get("source")) for m in merged if isinstance(m, Mapping)]
-
-
-def _asked_for(row: object) -> dict[str, str]:
-    """Who asked for the work the turn a row starts carries on, as the row records it
-    (:data:`ASKED_FOR_BY`), or ``{}``."""
-    meta = row.get("meta") if isinstance(row, Mapping) else None
-    asked = meta.get(ASKED_FOR_BY) if isinstance(meta, Mapping) else None
-    return source_of(asked) if isinstance(asked, Mapping) else {}
-
-
-def provenance(row: object) -> dict[str, Any]:
-    """What *row* records of where it came from, for a copy of it that keeps its role and text: its
-    source (:func:`source_of`), for a row queued messages from different places run as, theirs,
-    for a row of words taken in from outside, that (:data:`FROM_OUTSIDE`), and who asked for the
-    work its turn carries on (:data:`ASKED_FOR_BY`). A reader the copy reaches tells whose words
-    and whose turn it holds as it would from the row itself."""
-    kept: dict[str, Any] = source_of(row)
-    meta: dict[str, Any] = {}
-    queued = _queued(row)
-    if queued is not None:
-        meta[QUEUED_FROM] = queued
-    outside = _from_outside(row)
-    if outside is not None:
-        meta[FROM_OUTSIDE] = outside
-    if asked := _asked_for(row):
-        meta[ASKED_FOR_BY] = asked
-    if meta:
-        kept["meta"] = meta
-    return kept
-
-
-def _from_outside(row: object) -> dict[str, str] | None:
-    """What a row of words taken in from outside records of them (:data:`FROM_OUTSIDE`), or
-    ``None`` for any other row."""
-    meta = row.get("meta") if isinstance(row, Mapping) else None
-    taken = meta.get(FROM_OUTSIDE) if isinstance(meta, Mapping) else None
-    if not isinstance(taken, Mapping):
-        return None
-    return {key: value for key, value in taken.items() if isinstance(value, str)}
-
-
 def model_text(row: Mapping[str, Any], text: str | None = None) -> str:
     """*text* (the row's own by default) as a model may be handed it in any history of the
     conversation: as it is, except a row of words taken in from outside (:data:`FROM_OUTSIDE`),
@@ -278,15 +208,6 @@ def asked_by(row: object) -> dict[str, str]:
         sources = [source_of(row)]
     sent = next((source for source in sources if not sent_by_owner(source)), {})
     return sent or _asked_for(row)
-
-
-def starts_a_turn(row: object) -> bool:
-    """Whether *row* starts a turn of its conversation (:data:`TURN_STARTS`). A message she sent
-    into a running turn (:data:`STEERED`) joins that turn and starts none."""
-    if not isinstance(row, Mapping) or row.get("role") not in TURN_STARTS:
-        return False
-    meta = row.get("meta")
-    return not (isinstance(meta, Mapping) and meta.get(STEERED))
 
 
 def started_on(row: object) -> dict[str, str]:
@@ -343,21 +264,6 @@ def _owner_read(row: object) -> bool:
             logger.warning("channel %r: its owner could not be read", channel, exc_info=True)
             return False
     return True
-
-
-def by_turn(rows: Iterable[Row]) -> list[list[Row]]:
-    """*rows*, a conversation's rows in order, as its turns: each from a row that starts one
-    (:func:`starts_a_turn`) up to the next, so a turn's calls, approvals, notices and answer are its
-    own, and whoever asked for it (:func:`asked_by` of its first row) asked for all of them. Rows
-    before the first such row are a turn no row started (a conversation brought over from another
-    tool can open with an answer)."""
-    turns: list[list[Row]] = []
-    for row in rows:
-        if not turns or starts_a_turn(row):
-            turns.append([row])
-        else:
-            turns[-1].append(row)
-    return turns
 
 
 def taught_by(row: object) -> dict[str, str]:

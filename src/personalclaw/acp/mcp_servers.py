@@ -46,9 +46,12 @@ import logging
 from collections.abc import Mapping
 from typing import Any, NamedTuple
 
+# The core tool server's name and the tool a call's title names, which the families of tools are
+# read by too, so they are defined there.
+from personalclaw.tool_families import CORE_SERVER_NAME, core_tool_titled  # noqa: F401
+
 logger = logging.getLogger(__name__)
 
-CORE_SERVER_NAME = "personalclaw-core"
 
 #: The kinds an ACP CLI gives a call to an MCP server's tool when it titles the call with the
 #: tool's own name: claude-code's ``other``, or no kind at all. A call of any other kind is one
@@ -108,21 +111,6 @@ def _core_call(title: str, tool_kind: str, tool_input: object) -> tuple[str, Any
     if title.startswith(kiro):
         return title[len(kiro) :], args, False
     return "", None, False
-
-
-def core_tool_titled(title: str) -> str:
-    """The ``personalclaw-core`` tool a call's title names as claude-code, codex or kiro-cli titles
-    a call to it (:func:`_core_call`), read from the title alone; ``""`` for any other title. For a
-    record that keeps a call's title and nothing that could check it further (a declined call's)."""
-    title = title or ""
-    for prefix in (
-        f"mcp__{CORE_SERVER_NAME}__",
-        f"mcp.{CORE_SERVER_NAME}.",
-        f"Running: @{CORE_SERVER_NAME}/",
-    ):
-        if title.startswith(prefix):
-            return title[len(prefix) :]
-    return ""
 
 
 def names_core_tool(title: str, tool_input: object) -> bool:

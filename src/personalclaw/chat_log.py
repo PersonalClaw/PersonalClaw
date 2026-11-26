@@ -86,7 +86,7 @@ class ChatLog:
     def messages(self, key: str) -> list[turns.Message]:
         """*key*'s messages, in order, as the typed turn: each user message, and each answer as
         attempts of typed parts. ``[]`` for a chat with none, or none kept."""
-        return turn_rows.from_rows(self._rows(key), session_key=key)
+        return turn_rows.from_rows(self._rows(key), session_key=key, home=self._log._dir.parent)
 
     def dialogue(self, key: str, *, max_messages: int) -> list[dict]:
         """What a model reads of *key*: ``{role, content}`` with where each came from, the last

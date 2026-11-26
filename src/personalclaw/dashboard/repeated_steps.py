@@ -58,6 +58,7 @@ from typing import TYPE_CHECKING, Any
 from aiohttp import web
 
 from personalclaw import turn_rows
+from personalclaw.config.loader import config_dir
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.declined_calls import declined_step, said
 from personalclaw.http_errors import CONSENT_QUESTION, json_error
@@ -188,7 +189,9 @@ def _changes(
     running as writes when the turn ended (``unknown``), each once, in the order they were made
     (``turn_rows.from_rows``, which reads a call no declaration vouches for as a write)."""
     found: dict[str, ToolPart] = {}
-    for message in turn_rows.from_rows(rows, session_key=session.key, declared=declared):
+    for message in turn_rows.from_rows(
+        rows, session_key=session.key, declared=declared, home=config_dir()
+    ):
         for part in message.parts:
             if isinstance(part, ToolPart) and (
                 completed_side_effect(part) or failed_side_effect(part) or outcome_unknown(part)

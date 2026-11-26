@@ -51,13 +51,13 @@ import typing
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from personalclaw import ids, turns
 from personalclaw.instants import as_instant
 from personalclaw.tool_families import family_of
-from personalclaw.turn_row_words import REFUSED_BY, REFUSED_RULE
-from personalclaw.turn_source import (
+from personalclaw.turn_origin import (
     ASKED_FOR_BY,
     FROM_OUTSIDE,
     MERGED,
@@ -67,6 +67,7 @@ from personalclaw.turn_source import (
     source_of,
     starts_a_turn,
 )
+from personalclaw.turn_row_words import REFUSED_BY, REFUSED_RULE
 
 #: What a tool declares for one call, as the approval gate reads it:
 #: ``(title, tool_kind, tool_input) -> declared``.
@@ -139,16 +140,21 @@ class _Words:
 
 @functools.cache
 def _words() -> _Words:
-    from personalclaw import owner_questions as asked
     from personalclaw import turn_row_words as stamped
-    from personalclaw.own_words import OWN_WORDS, PASTES, RAN_PROMPT
     from personalclaw.turn_row_words import (
         ABOUT_CALL,
+        ANSWERED,
         NOT_RUN,
         NOTE,
+        OWN_WORDS,
+        PASTES,
+        RAN_PROMPT,
         SESSION_APPROVAL_ACTIONS,
+        SKIPPED,
         TURN_CUT_SHORT_NOTICE,
         TURN_INTERRUPTED_NOTICES,
+        UNANSWERABLE,
+        UNANSWERED,
         UNANSWERED_OUTCOMES,
     )
 
@@ -160,8 +166,8 @@ def _words() -> _Words:
         not_run=NOT_RUN,
         answers=frozenset(SESSION_APPROVAL_ACTIONS),
         unanswered=frozenset(UNANSWERED_OUTCOMES),
-        question_endings=frozenset({asked.ANSWERED, asked.SKIPPED, *asked.UNANSWERED}),
-        unanswerable=asked.UNANSWERABLE,
+        question_endings=frozenset({ANSWERED, SKIPPED, *UNANSWERED}),
+        unanswerable=UNANSWERABLE,
         own_words=OWN_WORDS,
         ran_prompt=RAN_PROMPT,
         pastes=PASTES,
@@ -177,20 +183,28 @@ def _words() -> _Words:
 
 
 def from_rows(
-    rows: Iterable[Mapping[str, Any]], *, session_key: str, declared: Declared | None = None
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    session_key: str,
+    declared: Declared | None = None,
+    home: Path | None = None,
 ) -> list[turns.Message]:
     """*rows*, a chat's rows in order, as its typed messages (see the module docstring).
 
     *declared* says what a call's tool declares, for a call whose row records neither its effect
     nor its risk: the run-again question passes the chat's live declarations. Without it, such a
-    call is ``unchecked`` and a write."""
-    return _Reader(session_key, session_key, declared).read(rows)
+    call is ``unchecked`` and a write. *home* is the home whose attachment folders a file the user
+    attached is saved in (``turn_row_words.ATTACHMENT_FOLDERS``): a file anywhere else is a
+    mention, and with no home every file is one. Handed in, so this reads no settings."""
+    return _Reader(session_key, session_key, declared, home).read(rows)
 
 
-def rewinds(rows: Iterable[Mapping[str, Any]], *, session_key: str) -> list[Rewind]:
+def rewinds(
+    rows: Iterable[Mapping[str, Any]], *, session_key: str, home: Path | None = None
+) -> list[Rewind]:
     """The tails an edit and replay kept on *rows* (``rewound``), each read as messages of its
-    own, with ids of its own, on the message whose row keeps it."""
-    reader = _Reader(session_key, session_key, None)
+    own, with ids of its own, on the message whose row keeps it. *home* as in :func:`from_rows`."""
+    reader = _Reader(session_key, session_key, None, home)
     rows = list(rows)
     reader.read(rows)
     out: list[Rewind] = []
@@ -203,7 +217,7 @@ def rewinds(rows: Iterable[Mapping[str, Any]], *, session_key: str) -> list[Rewi
             if not isinstance(kept, list):
                 continue
             seed = f"{reader.seeds[id(row)]}|rewound|{k}"
-            messages = _Reader(session_key, seed, None).read(kept)
+            messages = _Reader(session_key, seed, None, home).read(kept)
             out.append(
                 Rewind(reader.message_ids[id(row)], str(snap.get("ts") or ""), tuple(messages))
             )
@@ -322,14 +336,16 @@ class _Call:
 class _Reader:
     """One read of a chat's rows: *session* names the chat, *seed* begins every id's seed."""
 
-    def __init__(self, session: str, seed: str, declared: Declared | None) -> None:
-        from personalclaw.chat_traces import attachment_roots
+    def __init__(
+        self, session: str, seed: str, declared: Declared | None, home: Path | None
+    ) -> None:
+        from personalclaw.turn_row_words import attachment_roots_in
 
         self.session = session
         self.seed = seed
         self.declared = declared
         self.words = _words()
-        self.roots = attachment_roots()
+        self.roots = attachment_roots_in(home) if home is not None else ()
         self.seeds: dict[int, str] = {}
         self.message_ids: dict[int, str] = {}
 

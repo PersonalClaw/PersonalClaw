@@ -8,9 +8,59 @@ core, never imports the dashboard to know it.
 
 from __future__ import annotations
 
+import os
 import re
+from pathlib import Path
 
-from personalclaw.restart_request import RESTARTING, SHUTTING_DOWN
+#: Why the gateway is stopping (``restart_request.stopping_for``): to start again, or to stay
+#: down. Defined here, below the gateway that stops, because a row read later says which it was.
+RESTARTING = "restart"
+SHUTTING_DOWN = "shutdown"
+
+# ── where a chat's attached files are saved (``chat_traces``) ────────────────────────────────
+
+#: The folders of a home a chat's attached files are saved in. Two, because a screen capture takes
+#: one of two routes to the same chip: the browser snip uploads a PNG like any other file
+#: (``uploads/``), while the native ``screencapture -i`` writes to ``screenshots/`` and threads the
+#: path straight in.
+ATTACHMENT_FOLDERS = ("uploads", "screenshots")
+
+
+def attachment_roots_in(home: Path) -> tuple[str, ...]:
+    """The attachment folders of the home *home*, each resolved and ending in the separator."""
+    return tuple(str((home / name).resolve()) + os.sep for name in ATTACHMENT_FOLDERS)
+
+
+# ── how a question the owner was asked ends (``owner_questions``) ──────────────────────────
+
+#: How a question ends. The first two are her answer; the last two end it with none.
+ANSWERED = "answered"
+SKIPPED = "skipped"
+EXPIRED = "expired"
+CANCELLED = "cancelled"
+UNANSWERED = frozenset({EXPIRED, CANCELLED})
+#: Shown, with no way to send an answer back (``OwnerQuestions.show_unanswerable``).
+UNANSWERABLE = "unanswerable"
+
+# ── what a message's row keeps of its own words (``own_words``) ───────────────────────────────
+
+#: The ``meta`` key of a message whose text holds more than its sender typed: the words they did
+#: type, ``""`` when none. Written only by the code that composed the row; a send's own meta never
+#: carries it (``dashboard.chat_handlers`` drops it), because a key a client could set would let a
+#: message teach something other than what it says.
+OWN_WORDS = "own_words"
+
+#: The ``meta`` key of a message a saved prompt ran in place of: ``{"name", "text"}``, the prompt
+#: and the text the agent was sent for it. The chat shows that text under the message, folded and
+#: labelled as the prompt's, and it is never part of ``own_words.own_words``.
+RAN_PROMPT = "ran_prompt"
+
+#: The ``meta`` key of the blocks a person pasted into a message: ``[{"seq", "lines", "content"}]``.
+#: The composer sends each block in the message's text where its ``[Paste #N]`` marker stood in the
+#: draft, and the blocks beside it, whichever way the message is sent: a send, a steer, a queued
+#: send, an edit or a rewind. The message's row keeps them, so the chat shows each block as its
+#: chip again, and learning reads them as material, never as her words.
+PASTES = "pastes"
 
 # ── what the chat runner says where a turn ended short ──────────────────────────────────────
 
