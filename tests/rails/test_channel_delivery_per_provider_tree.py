@@ -12,6 +12,7 @@ from pathlib import Path
 
 import channel_delivery_per_provider_shared
 import source_index
+import turn_engine
 from rails_repo import REPO
 
 _clean_registry = channel_delivery_per_provider_shared._clean_registry
@@ -34,7 +35,8 @@ class TestNoSecondSlotComesBack:
         origin-scoped handle. Reading the owner-reachable attribute there is the bug. The handle is
         resolved where the turn's thread is chosen (`_the_thread_told`), from the channel the
         chat's link names, and the mirror's handle is the one that returns."""
-        code = _code(_CORE / "dashboard" / "chat_runner.py")
+        # The runner and the phases it runs a turn as (#4016): the sites moved with the turn.
+        code = "\n".join(_code(path) for path in turn_engine.PATHS)
         told = code[code.index("async def _the_thread_told(") :]
         # Its own body only: up to the next function, an async one too, so lines moved into a
         # helper after it are not read as its own.
@@ -42,9 +44,10 @@ class TestNoSecondSlotComesBack:
         told = told[: after.start() + 1] if after else told
         assert "provider = state.channel_provider_for(session_key)" in told
         assert "delivery = state.delivery_for(provider)" in told
-        assert (
-            "_mirror_delivery, _mirror_thread, _mirror_chan, _mirror_note = await _the_thread_told("
-            in code
+        assert re.search(
+            r"turn\._mirror_delivery, turn\._mirror_thread, turn\._mirror_chan, _mirror_note = "
+            r"\(?\s*await _runner\._the_thread_told\(",
+            code,
         )
         assert "state.channel_delivery" not in code, (
             "a mirror site went back to the owner-reachable handle — a reply carries the origin "

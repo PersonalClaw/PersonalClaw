@@ -290,8 +290,8 @@ describe('VACUITY: the server contract and the field semantics this fix relies o
     // Why preserving all three fields together matters. `provider: 'native'` + a stale ACP modeId in
     // `provider_agent` makes the bridge look up a profile that does not exist, and the agent's whole
     // definition is dropped for the turn. If either line below moves, re-argue the doc comment.
-    expect(py('dashboard/chat_runner.py'), 'provider_agent is preferred as the profile name')
-      .toMatch(/agent=provider_agent or session\.agent or None/)
+    expect(py('dashboard/turn_prepare.py'), 'provider_agent is preferred as the profile name')
+      .toMatch(/agent=turn\.provider_agent or turn\.session\.agent or None/)
     expect(py('providers/provider_bridge.py'), 'and that name is looked up in cfg.agents')
       .toMatch(/prof = \(cfg\.agents or \{\}\)\.get\(agent\) if agent else None/)
   })

@@ -21,11 +21,12 @@ READERS = frozenset({"stands_for_call", "declared_answer"})
 ALLOWED = frozenset({"approval_decision.py"})
 #: The modules that still read them, as of #4050a. Shrink only: the chat gate and a channel's turn
 #: move onto ``decide`` next (#4050b, #4050c), then the built-in runtime (#4051) and the helpers,
-#: rooms and evaluations (#4052).
+#: rooms and evaluations (#4052). The chat gate's reads are in ``dashboard/turn_permission.py``,
+#: where the turn engine's split put the gate (#4016); ``chat_runner.py`` reads none of them.
 BASELINE = frozenset(
     {
         "chat_trust.py",
-        "dashboard/chat_runner.py",
+        "dashboard/turn_permission.py",
         "eval/runner.py",
         "llm_helpers.py",
         "rooms/posture.py",

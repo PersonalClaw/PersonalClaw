@@ -11,6 +11,7 @@ import ast
 import re
 
 import source_index
+import turn_engine
 from rails_repo import REPO
 
 from personalclaw.routing.usage import PURPOSE_BY_SOURCE, UNWRITTEN_PURPOSES, reachable_purposes
@@ -231,8 +232,8 @@ def test_loop_has_a_turn_ledger_writer_via_the_worker_session_app() -> None:
     assert any(
         _takes_the_passed_app(node) for node in ast.walk(ast.parse(state))
     ), "the _app assignment moved; re-derive this chain"
-    runner = (_SRC / "dashboard" / "chat_runner.py").read_text(encoding="utf-8")
-    assert 'source=getattr(session, "_app", "") or "chat"' in runner, "the chat seam moved"
+    runner = turn_engine.source()  # the runner and the phases it runs a turn as (#4016)
+    assert 'source=getattr(turn.session, "_app", "") or "chat"' in runner, "the chat seam moved"
 
     assert "loop" in _writer_sources()
     assert PURPOSE_BY_SOURCE["loop"] == "loop"

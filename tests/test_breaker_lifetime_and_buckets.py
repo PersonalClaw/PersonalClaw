@@ -197,14 +197,10 @@ class TestTheBreakerLivesForTheSession:
         """Pins the wiring itself. The whole defect was a `LoopBreaker()` constructed in
         `_run_chat`, and a future refactor could reintroduce it without any behavioural
         test noticing inside one turn."""
-        import pathlib
+        import turn_engine
 
-        import personalclaw
-
-        src = (
-            pathlib.Path(personalclaw.__file__).parent / "dashboard" / "chat_runner.py"
-        ).read_text()
-        assert "_acp_breaker = session._acp_breaker" in src
+        src = turn_engine.source()  # the runner and the phases it runs a turn as
+        assert "turn._acp_breaker = turn.session._acp_breaker" in src
         assert "_acp_breaker = LoopBreaker()" not in src
         assert "_acp_breaker.begin_turn()" in src
         assert "_acp_breaker.clear_tripped()" in src

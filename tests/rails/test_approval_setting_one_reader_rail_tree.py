@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 
 import source_index
+import turn_engine
 from rails_repo import REPO
 
 SRC = REPO / "src" / "personalclaw"
@@ -114,7 +115,7 @@ def test_only_setting_grant_names_the_grant():
 
 def test_the_value_is_read_only_where_it_is_not_a_grant():
     found = {
-        rel
+        turn_engine.module_of(rel)  # a phase of the chat turn reads it as the runner did (#4016)
         for rel, tree in _modules()
         if _names_from_grants(tree, "approval_mode_now")
         or (

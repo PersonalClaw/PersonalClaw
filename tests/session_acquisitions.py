@@ -11,6 +11,7 @@ import ast
 from pathlib import Path
 
 import source_index
+import turn_engine
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "personalclaw"
 
@@ -152,8 +153,11 @@ _FOUND: dict[int, tuple[ast.Module, list[str]]] = {}
 def _census() -> list[tuple[str, str]]:
     """Every acquisition in the package, as ``(module, function)``."""
     sites: list[tuple[str, str]] = []
-    for path, tree in source_index.package_trees():
-        rel = path.relative_to(SRC).as_posix()
+    # The chat turn's phases are read as run_chat's body (#4016): one site, as before the split.
+    package = (
+        (path.relative_to(SRC).as_posix(), tree) for path, tree in source_index.package_trees()
+    )
+    for rel, tree in turn_engine.folded(package):
         kept = _FOUND.get(id(tree))
         if kept is None or kept[0] is not tree:
             kept = _FOUND[id(tree)] = (tree, acquisitions(tree))

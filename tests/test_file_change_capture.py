@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from personalclaw.dashboard import chat_runner as cr
+from personalclaw.dashboard import file_changes
 from personalclaw.dashboard.state import _ChatSession
 
 
@@ -23,7 +23,9 @@ def _session(tmp: Path) -> _ChatSession:
 
 def test_write_file_captures_new_file(tmp_path: Path):
     s = _session(tmp_path)
-    cr._capture_file_change(s, "write_file", {"path": "new.txt", "content": "hello world"})
+    file_changes._capture_file_change(
+        s, "write_file", {"path": "new.txt", "content": "hello world"}
+    )
     assert len(s._file_changes) == 1
     c = s._file_changes[0]
     assert c["path"] == "new.txt"
@@ -34,7 +36,7 @@ def test_write_file_captures_new_file(tmp_path: Path):
 def test_write_file_captures_overwrite(tmp_path: Path):
     (tmp_path / "f.txt").write_text("old content", encoding="utf-8")
     s = _session(tmp_path)
-    cr._capture_file_change(s, "write_file", {"path": "f.txt", "content": "new content"})
+    file_changes._capture_file_change(s, "write_file", {"path": "f.txt", "content": "new content"})
     c = s._file_changes[0]
     assert c["before"] == "old content"
     assert c["after"] == "new content"
@@ -43,7 +45,7 @@ def test_write_file_captures_overwrite(tmp_path: Path):
 def test_edit_file_computes_after_in_memory(tmp_path: Path):
     (tmp_path / "code.py").write_text("def foo(): return 1\n", encoding="utf-8")
     s = _session(tmp_path)
-    cr._capture_file_change(
+    file_changes._capture_file_change(
         s, "edit_file", {"path": "code.py", "old_str": "return 1", "new_str": "return 2"}
     )
     c = s._file_changes[0]
@@ -54,20 +56,20 @@ def test_edit_file_computes_after_in_memory(tmp_path: Path):
 def test_noop_write_is_skipped(tmp_path: Path):
     (tmp_path / "same.txt").write_text("identical", encoding="utf-8")
     s = _session(tmp_path)
-    cr._capture_file_change(s, "write_file", {"path": "same.txt", "content": "identical"})
+    file_changes._capture_file_change(s, "write_file", {"path": "same.txt", "content": "identical"})
     assert s._file_changes == []  # before == after → no chip
 
 
 def test_non_write_tool_ignored(tmp_path: Path):
     s = _session(tmp_path)
-    cr._capture_file_change(s, "read_file", {"path": "x.txt"})
-    cr._capture_file_change(s, "bash", {"command": "ls"})
+    file_changes._capture_file_change(s, "read_file", {"path": "x.txt"})
+    file_changes._capture_file_change(s, "bash", {"command": "ls"})
     assert s._file_changes == []
 
 
 def test_path_escape_is_skipped(tmp_path: Path):
     s = _session(tmp_path)
-    cr._capture_file_change(s, "write_file", {"path": "../escape.txt", "content": "x"})
+    file_changes._capture_file_change(s, "write_file", {"path": "../escape.txt", "content": "x"})
     assert s._file_changes == []  # outside workspace → not captured
 
 
@@ -83,7 +85,7 @@ def test_flush_dedups_by_path_first_before_last_after(tmp_path: Path):
         {"role": "user", "content": "go"},
         {"role": "assistant", "content": "done"},
     ]
-    cr._flush_file_changes(s)
+    file_changes._flush_file_changes(s)
     fc = s.messages[-1]["meta"]["file_changes"]
     by_path = {c["path"]: c for c in fc}
     assert set(by_path) == {"a.txt", "b.txt"}
@@ -103,7 +105,7 @@ def test_flush_redacts_secrets(tmp_path: Path):
         }
     ]
     s.messages = [{"role": "assistant", "content": "wrote config"}]
-    cr._flush_file_changes(s)
+    file_changes._flush_file_changes(s)
     after = s.messages[-1]["meta"]["file_changes"][0]["after"]
     assert "AKIAIOSFODNN7EXAMPLE" not in after
 
@@ -111,5 +113,5 @@ def test_flush_redacts_secrets(tmp_path: Path):
 def test_flush_noop_when_no_changes(tmp_path: Path):
     s = _session(tmp_path)
     s.messages = [{"role": "assistant", "content": "no files touched"}]
-    cr._flush_file_changes(s)
+    file_changes._flush_file_changes(s)
     assert "meta" not in s.messages[-1] or "file_changes" not in s.messages[-1].get("meta", {})

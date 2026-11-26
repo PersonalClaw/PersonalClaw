@@ -432,14 +432,16 @@ class TestTheAgentsWriteFile:
     def test_the_chat_shows_no_change_for_a_write_without_content(self, tmp_path) -> None:
         """The file-change chip is taken from the call, before the tool runs: a call that writes
         nothing must not show the file emptied."""
-        from personalclaw.dashboard import chat_runner as cr
+        from personalclaw.dashboard import file_changes
         from personalclaw.dashboard.state import _ChatSession
 
         (tmp_path / "notes.md").write_text(ORIGINAL, encoding="utf-8")
         session = _ChatSession(key="t", workspace_dir=str(tmp_path))
         session._file_changes = []
-        cr._capture_file_change(session, "write_file", {"path": "notes.md"})
-        cr._capture_file_change(session, "write_file", {"path": "notes.md", "content": None})
+        file_changes._capture_file_change(session, "write_file", {"path": "notes.md"})
+        file_changes._capture_file_change(
+            session, "write_file", {"path": "notes.md", "content": None}
+        )
         assert session._file_changes == []
 
 

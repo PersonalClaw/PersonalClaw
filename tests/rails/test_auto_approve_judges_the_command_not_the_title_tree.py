@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 
 import source_index
+import turn_engine
 from rails_repo import REPO
 
 SRC = REPO / "src" / "personalclaw"
@@ -35,8 +36,11 @@ REFUSES_ONLY = {
 
 def _screen_calls() -> dict[str, list[ast.Call]]:
     sites: dict[str, list[ast.Call]] = {}
-    for path, tree in source_index.package_trees():
-        rel = path.relative_to(SRC).as_posix()
+    # The chat turn's phases are read as run_chat's body (#4016): one site, as before the split.
+    package = (
+        (path.relative_to(SRC).as_posix(), tree) for path, tree in source_index.package_trees()
+    )
+    for rel, tree in turn_engine.folded(package):
 
         def visit(node, scope):
             for child in ast.iter_child_nodes(node):

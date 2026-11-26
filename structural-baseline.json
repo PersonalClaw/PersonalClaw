@@ -858,13 +858,12 @@
     "over_ceiling": {},
     "rationale": "A module nobody can hold in their head is where every other kind of decay hides: dead branches, a second implementation of something three functions above, a config field read in one place and written in another. Growth is invisible per commit (+40 lines reviews fine) and irreversible in aggregate. TWO rails, and the split between them is the whole design. (1) The CEILING is absolute: no file may reach 6000 lines, so no module can arrive or grow into a step change, and a new worst file reds. It sits one 1000-line step above the measured max of 5447 on purpose — pinned AT the max it would give the repo's most-maintained file zero headroom and turn a boolean config toggle into a mandatory 5,447-line split, which is the gate people route around. (2) The WATCH-BAND POPULATION is the honest decay signal: how MANY files are giant, shrink-only. A file ENTERING the 2900-line band reds (8 -> 9); splitting one is how you go green (8 -> 7). Growth WITHIN the band, below the ceiling, is ordinary maintenance of the files that by construction get maintained most, and is deliberately NOT a violation. Everything below the band is unconstrained except by the ceiling: routine work is untaxed, and the count is what has to come down. WHY 2900 AND NOT A ROUND NUMBER: the boundary has to sit at a real gap, and this repo has proved it twice. Within three days of the first band, agents/native/builtin_tools.py grew ~233 lines (one change added 122) to 2467, leaving the original 2500 band 33 lines of headroom, and the band moved to 2800; by 2026-11-19 three files had grown to 2700, leaving 2800 exactly the cliff rail's 100-line floor (#5855). 2900 sits in the 862-line gap between those three (2700) and chat_handlers.py (3562): 200 lines of headroom, 2x the floor, as 2800's 217 was. It leaves the 18 files between 2600 and 2800 OUTSIDE the band, where crossing 2900 reds them; inside it they would be grandfathered members, free to grow to the ceiling unchallenged. Both moves' measured distributions are recorded beside SIZE_WATCH_BAND_LINES.",
     "totals": {
-      "watched_files": 8
+      "watched_files": 7
     },
     "watch_band_lines": 2900,
     "watch_band_members": [
       "src/personalclaw/config/loader.py",
       "src/personalclaw/dashboard/chat_handlers.py",
-      "src/personalclaw/dashboard/chat_runner.py",
       "src/personalclaw/dashboard/handlers/files.py",
       "src/personalclaw/dashboard/handlers/knowledge.py",
       "src/personalclaw/gateway.py",

@@ -25,9 +25,9 @@ defect being fixed here.
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 
-from personalclaw.dashboard import chat_runner
+import turn_engine
+
 from personalclaw.dashboard.chat_runner import _turn_complete_line
 
 # The pre-change rendering of a priced turn that touched no cache. Asserted as an
@@ -146,21 +146,38 @@ class TestCallSiteRail:
     """By AST, not by grep: a docstring naming a keyword is not a call passing one."""
 
     @staticmethod
-    def _turn_complete_line_calls() -> list[ast.Call]:
-        src = Path(chat_runner.__file__).read_text(encoding="utf-8")
-        tree = ast.parse(src)
+    def _engine() -> list[ast.Module]:
+        """The runner and the phases it runs a turn as (#4016), each parsed."""
+        return [ast.parse(path.read_text(encoding="utf-8")) for path in turn_engine.PATHS]
+
+    @staticmethod
+    def _called(node: ast.Call) -> str:
+        """The name a call calls: a bare name, or one a phase reads from the runner
+        (``_runner.<name>``), which is the runner's bare name before the split. Any other
+        attribute (``x.cache_hit_pct()``) is not the shared primitive, and counts as nothing."""
+        func = node.func
+        if isinstance(func, ast.Name):
+            return func.id
+        if (
+            isinstance(func, ast.Attribute)
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "_runner"
+        ):
+            return func.attr
+        return ""
+
+    def _turn_complete_line_calls(self) -> list[ast.Call]:
         return [
             node
+            for tree in self._engine()
             for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "_turn_complete_line"
+            if isinstance(node, ast.Call) and self._called(node) == "_turn_complete_line"
         ]
 
     def test_the_walk_actually_found_the_call(self):
         # Vacuity guard: a rail that matches nothing looks clean and asserts nothing.
         calls = self._turn_complete_line_calls()
-        assert calls, "no _turn_complete_line(...) call found in chat_runner.py"
+        assert calls, "no _turn_complete_line(...) call found in the chat turn's engine"
 
     def test_call_site_passes_the_split_counts_and_no_summed_keyword(self):
         for call in self._turn_complete_line_calls():
@@ -177,12 +194,11 @@ class TestCallSiteRail:
     def test_the_derived_numbers_come_from_the_shared_primitives(self):
         # No second counter store: the
         # hit rate and the saving are computed by the shared helpers, at the call site.
-        src = Path(chat_runner.__file__).read_text(encoding="utf-8")
-        tree = ast.parse(src)
         called = {
-            node.func.id
+            self._called(node)
+            for tree in self._engine()
             for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            if isinstance(node, ast.Call)
         }
         assert "cache_hit_pct" in called
         assert "cache_savings_usd" in called

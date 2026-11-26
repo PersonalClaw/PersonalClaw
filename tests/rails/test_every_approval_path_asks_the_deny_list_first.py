@@ -29,6 +29,7 @@ from __future__ import annotations
 import ast
 
 import source_index
+import turn_engine
 from approval_deny_list_sites import _DECIDES, _GATES
 from rails_repo import REPO
 
@@ -147,8 +148,12 @@ def _problems(modules: dict[str, ast.AST]) -> dict[str, list[str]]:
 
 
 def _tree() -> dict[str, ast.AST]:
-    """Every module of the package, parsed, from the suite's one source index."""
-    return {path.relative_to(SRC).as_posix(): tree for path, tree in source_index.package_trees()}
+    """Every module of the package, parsed, from the suite's one source index; the chat turn's
+    phases read as ``run_chat``'s body (#4016), one site as before the split."""
+    package = (
+        (path.relative_to(SRC).as_posix(), tree) for path, tree in source_index.package_trees()
+    )
+    return dict(turn_engine.folded(package))
 
 
 def test_every_approval_site_is_classified_and_none_is_stale():
