@@ -32,6 +32,7 @@ from personalclaw.sdk.features import (
     MESSAGE_INSTRUCTIONS,
     MESSAGES_RUN_ONCE,
     MODEL_EFFORTS,
+    MODEL_TRAINING_FACTS,
     PAIRED_OWNER,
     PER_CALL_OUTPUT_CAP,
     PRE_TOOL_HOOKS,
@@ -65,6 +66,7 @@ OFFERED_ONCE = {
     "message-instructions",
     "messages-run-once",
     "model-efforts",
+    "model-training-facts",
     "paired-owner",
     "per-call-output-cap",
     "pre-tool-hooks",
@@ -95,6 +97,7 @@ def test_the_sdk_publishes_the_names_and_the_question():
         "MESSAGE_INSTRUCTIONS",
         "MESSAGES_RUN_ONCE",
         "MODEL_EFFORTS",
+        "MODEL_TRAINING_FACTS",
         "PAIRED_OWNER",
         "PER_CALL_OUTPUT_CAP",
         "PRE_TOOL_HOOKS",
@@ -122,6 +125,7 @@ def test_the_sdk_publishes_the_names_and_the_question():
     assert MESSAGE_INSTRUCTIONS == "message-instructions"
     assert MESSAGES_RUN_ONCE == "messages-run-once"
     assert MODEL_EFFORTS == "model-efforts"
+    assert MODEL_TRAINING_FACTS == "model-training-facts"
     assert PAIRED_OWNER == "paired-owner"
     assert PER_CALL_OUTPUT_CAP == "per-call-output-cap"
     assert PRE_TOOL_HOOKS == "pre-tool-hooks"
@@ -145,6 +149,7 @@ def test_the_sdk_publishes_the_names_and_the_question():
         MESSAGE_INSTRUCTIONS,
         MESSAGES_RUN_ONCE,
         MODEL_EFFORTS,
+        MODEL_TRAINING_FACTS,
         PAIRED_OWNER,
         PER_CALL_OUTPUT_CAP,
         PRE_TOOL_HOOKS,
@@ -1323,6 +1328,61 @@ def _thinking_output_cap_holds() -> None:
         assert default_output_cap(model_id) == 4096, model_id
 
 
+def _model_training_facts_hold() -> None:
+    """A model app declares whether its vendor may train on what is sent, on its spec and on a
+    registration without one, and the one reader answers it: a declared model by its pattern, a
+    model on this machine never, and one nothing declares as not declared."""
+    from personalclaw.llm import branded_specs
+    from personalclaw.llm import registry as registry_module
+    from personalclaw.llm.capabilities import Capability, ProviderCapability
+    from personalclaw.llm.model_facts import TrainingFact, may_choose_unbound, trains_on_inputs
+    from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
+    from personalclaw.sdk.model import BrandedProviderSpec
+
+    def cap(type_: str, endpoint: str, *, here: bool = False) -> ProviderCapability:
+        return ProviderCapability(
+            type=type_,
+            capabilities=frozenset({Capability.CHAT}),
+            supports_streaming=True,
+            supports_tools=False,
+            supports_embeddings=False,
+            supports_vision=False,
+            max_context_tokens=0,
+            hosts_model=here,
+            default_endpoint=endpoint,
+        )
+
+    spec = BrandedProviderSpec(type="acme-training-feature", trains_on_inputs={"big-*": True})
+    assert BrandedProviderSpec.from_dict(spec.to_dict()) == spec
+    registry, real = ProviderRegistry(), registry_module._default_registry
+    registry.register_type(cap(spec.type, "https://acme.example"), lambda *_a, **_k: None)
+    registry.register_type(
+        cap("acme-own-feature", "https://own.example"),
+        lambda *_a, **_k: None,
+        trains_on_inputs={"*": False},
+    )
+    registry.register_type(
+        cap("acme-here-feature", "http://127.0.0.1:11434", here=True), lambda *_a, **_k: None
+    )
+    for name, type_ in (
+        ("v", spec.type),
+        ("o", "acme-own-feature"),
+        ("h", "acme-here-feature"),
+    ):
+        registry.register_entry(ProviderEntry(name=name, type=type_, model=""))
+    branded_specs._REGISTERED_SPECS[spec.type] = spec
+    registry_module._default_registry = registry
+    try:
+        assert trains_on_inputs("v:big-1") == TrainingFact(True, "app")
+        assert may_choose_unbound("v:big-1") is False
+        assert trains_on_inputs("v:small-1") == TrainingFact(None, "")
+        assert trains_on_inputs("o:anything") == TrainingFact(False, "app")
+        assert trains_on_inputs("h:anything") == TrainingFact(False, "this_machine")
+    finally:
+        registry_module._default_registry = real
+        del branded_specs._REGISTERED_SPECS[spec.type]
+
+
 #: The check that holds each offered feature to its contract. A name without one fails below.
 WITNESSES = {
     ACCOUNT_SETTINGS: _account_settings_hold,
@@ -1339,6 +1399,7 @@ WITNESSES = {
     MESSAGE_INSTRUCTIONS: _message_instructions_hold,
     MESSAGES_RUN_ONCE: _messages_run_once_hold,
     MODEL_EFFORTS: _model_efforts_hold,
+    MODEL_TRAINING_FACTS: _model_training_facts_hold,
     PAIRED_OWNER: _paired_owner_holds,
     PER_CALL_OUTPUT_CAP: _per_call_output_cap_holds,
     PRE_TOOL_HOOKS: _pre_tool_hooks_hold,

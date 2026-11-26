@@ -932,7 +932,16 @@ export interface ModelItem {
   /** The reasoning-effort levels the model takes, as its provider's record declares them. Absent
    *  when it declares none, and then the composer offers it no effort choice. */
   efforts?: string[]
+  /** Whether the model's vendor may train on what is sent to it (`AvailableModel`'s field): a
+   *  private chat's picker offers a `true` model disabled. */
+  trains_on_inputs?: TrainsOnInputs
+  trains_on_inputs_source?: TrainingSource
 }
+/** Whether a model's vendor may train on what is sent to it: `true`, `false`, or `null` when
+ *  nothing declares it, which is never read as "does not train". */
+export type TrainsOnInputs = boolean | null
+/** Who says so: the model runs on this computer, the app that ships it says, or nobody (`''`). */
+export type TrainingSource = 'this_machine' | 'app' | ''
 
 // App Platform
 // An app's declared permission scope, exactly as `Permissions.to_dict()` emits it
@@ -6791,6 +6800,10 @@ export interface AvailableModel {
    *  Its prompts leave this machine, it is priced as a hosted model, and it carries no fit, since
    *  it does not run here. Absent on every other row. */
   runs_here?: false
+  /** Whether the model's vendor may train on the prompts and answers sent to it, as the gateway's
+   *  one reader of the fact says (`llm/model_facts`), and who says so. */
+  trains_on_inputs?: TrainsOnInputs
+  trains_on_inputs_source?: TrainingSource
   // NOT a wire field — the client denormalizes the response's top-level `fit` onto each row.
   // See `api.modelsAvailable` for why.
   host_fit?: HostModelFit

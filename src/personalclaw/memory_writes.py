@@ -91,8 +91,9 @@ choice of model builds, and named as such.
 What the person gives such a chat themselves in a form its model cannot read is the exception, and
 the only one: a file they attach, read for its text, and a screen they share, described. The model
 they set up for that form reads it, as in any chat (:func:`reading_their_input`); the chat's notice
-says so. Their own voice never runs inside the chat's work at all: dictation and reading a reply
-aloud are requests of their own.
+says so. A model whose vendor may train on what it is sent (``llm.model_facts.trains_on_inputs``)
+reads none of it: such a chat sends nothing to one, its own turn included. Their own voice never
+runs inside the chat's work at all: dictation and reading a reply aloud are requests of their own.
 
 Work that derives from no session (the owner's own edit in Memory Studio, an import, the
 maintenance passes) runs outside any scope and is not affected.
@@ -183,8 +184,8 @@ class OtherModelRefused(RuntimeError):
     read that session's work (:func:`model_may_read`). Raised before anything is sent; its text is
     the sentence that says so."""
 
-    def __init__(self, model_ref: str, *, unknown: bool = False) -> None:
-        super().__init__(other_model_refusal(model_ref, unknown=unknown))
+    def __init__(self, model_ref: str, *, unknown: bool = False, trains: bool = False) -> None:
+        super().__init__(other_model_refusal(model_ref, unknown=unknown, trains=trains))
         self.model_ref = model_ref
 
 
@@ -982,23 +983,39 @@ def model_may_read(model_ref: str) -> bool:
     """Whether the current work may hand what it carries to the model ``model_ref``.
 
     THE answer every seam that hands work to a model asks (see the module docstring). Always,
-    outside work that derives from an Incognito or Temporary session, and while such work reads
-    what the person gave the chat (:func:`reading_their_input`). Otherwise inside such work only
-    the model the session's turn runs on (:func:`answered_by`): not before the turn has named it,
-    and never a model no ref names (an embedding function pinned on a store).
+    outside work that derives from an Incognito or Temporary session. While such work reads what
+    the person gave the chat (:func:`reading_their_input`), every model but one whose vendor may
+    train on what it is sent (``llm.model_facts.trains_on_inputs``). Otherwise inside such work
+    only the model the session's turn runs on (:func:`answered_by`): not before the turn has named
+    it, and never a model no ref names (an embedding function pinned on a store).
     """
     source = _SCOPE.get()
-    if source is None or source.their_input or not _source_blocks(source):
+    if source is None:
+        return True
+    if source.their_input:
+        return not _source_blocks(source) or not _may_train(model_ref)
+    if not _source_blocks(source):
         return True
     ref = (model_ref or "").strip()
     return bool(ref) and ref == source.model
 
 
+def _may_train(model_ref: str) -> bool:
+    """Whether the vendor of the model ``model_ref`` may train on what is sent to it, as its app
+    declares (``llm.model_facts.trains_on_inputs``): never for a model on this machine, and not for
+    one nothing declares."""
+    from personalclaw.llm.model_facts import trains_on_inputs
+
+    return trains_on_inputs((model_ref or "").strip()).value is True
+
+
 def require_model(model_ref: str) -> None:
     """Raise :class:`OtherModelRefused` when the current work may not hand its text to
-    ``model_ref`` (:func:`model_may_read`)."""
+    ``model_ref`` (:func:`model_may_read`). Refused while the work reads what the person gave the
+    chat, it was refused for its vendor's training, and says so."""
     if not model_may_read(model_ref):
-        raise OtherModelRefused(model_ref)
+        source = _SCOPE.get()
+        raise OtherModelRefused(model_ref, trains=source is not None and source.their_input)
 
 
 def own_model() -> str | None:
@@ -1017,10 +1034,11 @@ def reading_their_input() -> Iterator[None]:
 
     The model they set up for that form reads it in an Incognito or Temporary chat as in any other
     (:func:`model_may_read`): they handed it to the chat themselves, the chat's own model cannot
-    read it, and the chat's notice says so. Nothing else changes: the work still writes nothing for
-    such a chat (:func:`writes_refused`) and hands nothing to a background model. Outside any scope
-    it changes nothing. The readings that run under it are named in
-    ``tests/test_model_reach_census.py``, which fails for any other.
+    read it, and the chat's notice says so. Unless that model's vendor may train on what it is
+    sent: such a chat sends nothing to one, and the reading is refused. Nothing else changes: the
+    work still writes nothing for such a chat (:func:`writes_refused`) and hands nothing to a
+    background model. Outside any scope it changes nothing. The readings that run under it are
+    named in ``tests/test_model_reach_census.py``, which fails for any other.
     """
     source = _SCOPE.get()
     if source is None:
@@ -1067,10 +1085,19 @@ def own_model_reason() -> str:
     return f"{who}, so nothing from it is sent to any model but the one it runs on"
 
 
-def other_model_refusal(model_ref: str, *, unknown: bool = False) -> str:
+def other_model_refusal(model_ref: str, *, unknown: bool = False, trains: bool = False) -> str:
     """What a refused model call says: "This chat is Incognito, so nothing from it is sent to any
     model but the one it runs on: <model> was not asked." Work that was not told which model that
-    is (*unknown*) says so instead of naming one."""
+    is (*unknown*) says so instead of naming one. A reading of what the person gave the chat that
+    was refused a model whose vendor may train on it (*trains*) says that instead: "This chat is
+    Incognito, and <model> is offered on terms that let its vendor train on what you send: it was
+    not asked." """
+    if trains:
+        label = _restricted_label() or "private"
+        return (
+            f"This chat is {label}, and {model_ref} is offered on terms that let its vendor train "
+            "on what you send: it was not asked."
+        )
     reason = own_model_reason()
     if unknown:
         named = ", and this work was not told which model that is"

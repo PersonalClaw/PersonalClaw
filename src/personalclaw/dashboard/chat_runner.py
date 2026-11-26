@@ -519,6 +519,46 @@ def says_its_substitute(session: object, *, unattended: bool) -> bool:
     return not unattended or getattr(session, "_app", "") in LOOP_WORK_APPS
 
 
+#: The code a private chat's refusal of a model that may be trained on carries, on its turn and its
+#: frame, beside the route's ``409`` (``http_errors.HTTP_ERROR_CODES``), and the Settings page that
+#: fixes it.
+PRIVATE_CHAT_MODEL_TRAINS = "private_chat_model_trains"
+
+
+def refused_a_model_that_trains(
+    state: DashboardState, session: _ChatSession, client: object
+) -> bool:
+    """End an Incognito or Temporary chat's turn whose model's vendor may train on what is sent to
+    it (``llm.model_facts.trains_on_inputs``), saying why, before anything is sent; True when it
+    did.
+
+    Its words go to no model but the one it runs on, and that one is offered on terms that let its
+    vendor keep them. The refusal names the chat's mode and the model, and carries its code and
+    the Settings page that fixes it, on the row and on the frame. Any other chat runs on such a
+    model: one the owner picked or bound is theirs.
+    """
+    from personalclaw.llm.model_facts import trains_on_inputs
+    from personalclaw.providers.provider_bridge import turn_model_ref
+
+    if not session.is_restricted:
+        return False
+    ref = turn_model_ref(client)
+    if not ref or trains_on_inputs(ref).value is not True:
+        return False
+    model, mode = ref.partition(":")[2] or ref, session.memory_mode.capitalize()
+    text = (
+        f"This chat is {mode}, and {model} is offered on terms that let its vendor train on what "
+        "you send. Pick another model for this chat."
+    )
+    error = {"code": PRIVATE_CHAT_MODEL_TRAINS, "settings": "models"}
+    session.append("error", text, "msg msg-err", meta={"error": error})
+    state.broadcast_ws(
+        "chat_message", {"session": session.key, "role": "error", "content": text, **error}
+    )
+    session._last_turn_errored = True
+    return True
+
+
 def model_axis_for(session: object, *, folder: str | None = None) -> str:
     """The axis a chat turn's inner model resolves on, which is also the axis the spend guard
     meters it on: ``loops`` for a loop's worker and planner, else the person's own chat axis

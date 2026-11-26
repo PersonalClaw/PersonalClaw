@@ -10,6 +10,7 @@ import { menuCursorKeydown, useMenuCursor } from '../../lib/useMenuCursor'
 import type { ComposerData } from './types'
 import type { ApprovalMode, ModelItem, ReasoningEffort } from '../../lib/api'
 import type { AskBeforeSwitch, SwitchQuestion } from './dearerSwitch'
+import { TRAINS_LABEL, privateChatRefusal, trainingSentence } from '../../lib/modelTraining'
 
 const APPROVAL: { id: ApprovalMode; label: string; hint: string }[] = [
   { id: 'normal', label: 'Normal', hint: 'Reads run; the rest ask when they need approval' },
@@ -121,8 +122,12 @@ export type AgentModelPick = { agent?: string; model?: string; reasoning?: Reaso
  *
  *  `askBeforeSwitch`, given by an open chat, is asked before a switch to another of its own models
  *  (never Auto, whose model the next turn's chain picks, nor an agent CLI's): a question it puts
- *  takes the menu's place until it is answered (`dearerSwitch`). */
-export function AgentModelPill({ data, agent, model, effort, onSelect, parts, served, autoChain, openSignal, effortSignal, askBeforeSwitch }: {
+ *  takes the menu's place until it is answered (`dearerSwitch`).
+ *
+ *  A model whose vendor may train on what is sent to it (`trains_on_inputs: true`) says so on its
+ *  row, and in a private chat (`privateMode`, "Incognito" or "Temporary") its row is offered
+ *  disabled, keeping its tab stop, with the sentence the gateway refuses its turn with. */
+export function AgentModelPill({ data, agent, model, effort, onSelect, parts, served, autoChain, openSignal, effortSignal, askBeforeSwitch, privateMode }: {
   data?: ComposerData
   agent: string
   model: string
@@ -138,6 +143,9 @@ export function AgentModelPill({ data, agent, model, effort, onSelect, parts, se
   /** Monotonic: each increment opens the effort levels too (the `/effort` command). */
   effortSignal?: number
   askBeforeSwitch?: AskBeforeSwitch
+  /** The open chat's private mode ("Incognito", "Temporary"), or absent for a chat that keeps
+   *  its words: a private chat refuses a model whose vendor may train on what is sent to it. */
+  privateMode?: string
 }) {
   const showAgent = parts?.agent ?? true
   const showModel = parts?.model ?? true
@@ -298,13 +306,21 @@ export function AgentModelPill({ data, agent, model, effort, onSelect, parts, se
               /** Each row's roving tab stop, handed out in the order the rows are drawn. */
               let at = 0
               const stop = () => tabIndexFor(at++)
-              const modelRow = (key: string, rowLabel: string, value: string, hint: string, selected: boolean, item?: ModelItem) => (
-                <Fragment key={key}>
-                  <MenuRow role="menuitemradio" tabIndex={stop()} icon={<Cpu size={16} />} label={rowLabel} hint={hint} selected={selected}
-                    onClick={() => chooseModel(value, rowLabel, item)} />
-                  {selected && effortBlock(close, stop)}
-                </Fragment>
-              )
+              const modelRow = (key: string, rowLabel: string, value: string, hint: string, selected: boolean, item?: ModelItem) => {
+                // A model that may be trained on says so after its provider, and a private chat
+                // offers it disabled with the reason: the gateway would refuse its turn.
+                const trains = item?.trains_on_inputs === true
+                const refused = trains && !!privateMode ? privateChatRefusal(privateMode, rowLabel) : ''
+                return (
+                  <Fragment key={key}>
+                    <MenuRow role="menuitemradio" tabIndex={stop()}
+                      title={refused || (trains && item ? trainingSentence(item, item.provider) : undefined)} disabled={!!refused || undefined}
+                      icon={<Cpu size={16} />} label={rowLabel} hint={trains ? `${hint} · ${TRAINS_LABEL}` : hint} selected={selected}
+                      onClick={refused ? undefined : () => chooseModel(value, rowLabel, item)} />
+                    {selected && effortBlock(close, stop)}
+                  </Fragment>
+                )
+              }
               return (
                 <div className="flex max-h-[420px] flex-col">
                   {showSearch && (

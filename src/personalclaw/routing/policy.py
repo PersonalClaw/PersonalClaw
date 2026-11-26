@@ -39,6 +39,10 @@ Ordering precedence, strongest first:
    prefers a candidate declaring structured output, and ``long_reasoning`` demotes a local model
    whose id exposes a parameter-size hint below :data:`_MIN_LOCAL_REASONING_B`.
 
+In both of the router's own stages, the heuristic and the learned order, a model whose vendor may
+train on what is sent to it (``llm.model_facts``) ranks after every other ref, so no cost-aware or
+local-first order puts it first; the owner's pin and a recorded table order are the owner's.
+
 Mode ``learned`` is accepted and folded onto the heuristic here: the learned scoring stage is
 :mod:`personalclaw.routing.learned`'s, and the heuristic is its permanent below-confidence-floor
 floor, so a use case already set to ``learned`` behaves as ``heuristic`` rather than erroring or
@@ -406,6 +410,14 @@ def _local_refs(refs: list[str]) -> frozenset[str]:
         return frozenset()
 
 
+def _trains_refs(refs: list[str]) -> frozenset[str]:
+    """The refs among *refs* whose vendor may train on what is sent to them, which the router's
+    own stages never put first. The reader never raises; a ref it cannot read is not one."""
+    from personalclaw.llm.model_facts import may_choose_unbound
+
+    return frozenset(ref for ref in refs if not may_choose_unbound(ref))
+
+
 def _learned_order(
     ordered: list[str],
     use_case: str,
@@ -569,16 +581,23 @@ def route_refs(
         # two opinionated refs, a corrupt entry), and then falls through to the heuristic below —
         # which is what makes "deleting routing_stats.json degrades to heuristic" true by
         # construction rather than by a catch.
+        # The router's own stages never put first a model whose vendor may train on what is sent
+        # to it (``llm.model_facts.may_choose_unbound``): it ranks after every other ref, ahead of
+        # each stage's own ranks. The pin and the table above are the owner's, and stay as they are.
+        trains = _trains_refs(ordered)
         if mode == "learned":
             learned_ranked = _learned_order(ordered, use_case, query_class, home=home)
             if learned_ranked != ordered:
-                return learned_ranked
+                return _stable_by(learned_ranked, lambda r: (r in trains,))
 
         # The heuristic floor. ``learned`` falls through to here when the fold is silent.
         structured = _structured_providers() if query_class == _CLASS_STRUCTURED else set()
         return _stable_by(
             ordered,
-            lambda r: _heuristic_rank(r, query_class, local_refs=local_refs, structured=structured),
+            lambda r: (
+                r in trains,
+                *_heuristic_rank(r, query_class, local_refs=local_refs, structured=structured),
+            ),
         )
     except Exception:  # noqa: BLE001 — a routing decision must never fail a resolution
         logger.debug("route_refs failed for %s/%s — keeping bound order", use_case, query_class)

@@ -866,6 +866,8 @@ async def runtime(turn: TurnRecord) -> Next:
     turn._acquired = True
     if _runner.refused_on_a_substitute(turn.state, turn.session, turn.client):
         return Next.RETURN
+    if _runner.refused_a_model_that_trains(turn.state, turn.session, turn.client):
+        return Next.RETURN
     if parked_chat_turns.cannot_carry_on(turn.resume, turn.client):
         # The runtime serving the chat now cannot go on from the middle of a call.
         turn.session.append("error", _runner.TURN_NOT_CARRIED_ON_NOTICE, "msg msg-err")

@@ -1936,9 +1936,13 @@ def _implicit_candidates(registry: Any, target_cap: Any, *, skip_agent_runtimes:
     model otherwise. With nothing bound, the chat model reads images when it takes them:
     :func:`personalclaw.providers.image_input.image_reader` asks, and resolves it by name.
 
-    Nor is an entry that names no model of its own a candidate (:func:`_implicit_unready`).
+    Nor is an entry that names no model of its own a candidate (:func:`_implicit_unready`), nor
+    one whose own model's vendor may train on what is sent to it
+    (:func:`~personalclaw.llm.model_facts.may_choose_unbound`): nothing names a model here, so
+    PersonalClaw would be choosing it for the owner, and with nothing else left this refuses.
     """
     from personalclaw.llm.capabilities import Capability
+    from personalclaw.llm.model_facts import may_choose_unbound
 
     if target_cap is Capability.VISION:
         return []
@@ -1949,6 +1953,8 @@ def _implicit_candidates(registry: Any, target_cap: Any, *, skip_agent_runtimes:
         if target_cap not in _entry_capabilities(registry, entry):
             continue
         if _implicit_unready(registry, entry) is not None:
+            continue
+        if not may_choose_unbound(f"{entry.name}:{entry.own_model}"):
             continue
         out.append(entry)
     return out
