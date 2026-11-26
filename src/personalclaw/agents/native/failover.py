@@ -1,11 +1,13 @@
 """Falling back down a turn's model chain when its model fails before it says anything.
 
-An interactive turn runs on one model: the chat's own pick, else the agent's pin, else the head
-of the use case's chain in Settings → Models (``provider_bridge._build_native_runtime``). When
-that model fails before anything of the turn reached the user (:data:`FAILOVER_MODES`), the
-native loop tries the models after it in that same order, once each. The one that
-answers serves the turn IN ITS PLACE, and the turn says so before that model's reply, in the
-words every other substitution uses (``ModelSubstitution``). Never a silent swap.
+A turn runs on one model: the chat's own pick, else the agent's pin, else the head of the use
+case's chain in Settings → Models (``provider_bridge._build_native_runtime``). When that model
+fails before anything of the turn reached anyone (:data:`FAILOVER_MODES`), the native loop tries
+the models after it in that same order, once each. The one that answers serves the turn IN ITS
+PLACE, and the turn says so before that model's reply, in the words every other substitution uses
+(``ModelSubstitution``). Never a silent swap: only a turn whose caller says the substitute moves
+(``NativeAgentRuntime.announce_failover``), a chat on its live line and reply, an unattended run
+where its results are read (a workflow step's row, a loop's activity, an automation's run).
 
 Nothing here decides what a ref builds into or how a failure reads: that is the resolution
 seam's, so both are handed in (``build``, ``describe``), the way hook firing is, and this

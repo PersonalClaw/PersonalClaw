@@ -1133,10 +1133,12 @@ def _build_native_runtime(
     else:
         stamped = getattr(model_provider, "substituted_for", None)
         runtime.model_substitution = stamped if isinstance(stamped, ModelSubstitution) else None
-    # Where a turn may go when this model fails before any output. Not for an unattended run:
-    # nobody reads a live line there, and #3648's rule is that a substitute is always said.
-    if not unattended:
-        runtime.failover = _turn_failover(inner_axis, choices, runtime.served_model_ref, _resolve)
+    # Where a turn may go when this model fails before any output, attended or not. A turn moves
+    # there only when its caller asked for it (``announce_failover``), which a caller does only
+    # where it says the substitute: a chat's live line and reply, an unattended run's own record
+    # (a workflow step's row, a loop's activity, an automation's run). One that says nothing keeps
+    # the failure, since a substitute is always said.
+    runtime.failover = _turn_failover(inner_axis, choices, runtime.served_model_ref, _resolve)
     runtime.resolved_from = basis.served_from(runtime.served_model_ref)
     return runtime  # type: ignore[return-value]
 

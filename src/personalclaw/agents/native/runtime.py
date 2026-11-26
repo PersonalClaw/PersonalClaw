@@ -263,7 +263,7 @@ class NativeAgentRuntime(
         # so the chat and a room can say which model answered instead of the one that was chosen.
         self.model_substitution: ModelSubstitution | None = None
         # The models a turn may fall back to when its model fails before any output — set by the
-        # builder for an interactive runtime (``agents/native/failover.py``). Used only on a turn
+        # builder, attended or not (``agents/native/failover.py``). Used only on a turn
         # whose caller called :meth:`announce_failover`, since a caller that does not show
         # EVENT_MODEL_SUBSTITUTION would present the fallback's reply as the chosen model's.
         self.failover: ModelFailover | None = None
