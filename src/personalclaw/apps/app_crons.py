@@ -163,6 +163,24 @@ def posture_refusal(trigger_id: str, action: Any) -> str:
     )
 
 
+def _capability_not_running(app: str, trigger_id: str) -> str:
+    """Why app *app*'s scheduled job *trigger_id* may not act now, or ``""``: the capability it
+    belongs to (``cron.capability``) is switched on but not running (failed, blocked, waiting on
+    its settings or not able to run here), and a capability that cannot act runs none of its
+    jobs until it does (#3843). The sentence names the capability and why."""
+    from personalclaw.apps.app_manager import _manifest_of
+    from personalclaw.apps.capability_switches import RUNNING, _held_sentence, status_of
+
+    manifest = _manifest_of(app)
+    if manifest is None:
+        return ""
+    cron = next((c for c in manifest.crons if job_id(app, c.name) == trigger_id), None)
+    if cron is None or not cron.capability:
+        return ""
+    status = status_of(app, cron.capability)
+    return "" if status.state == RUNNING else _held_sentence(app, cron.capability, status)
+
+
 def start_job(
     app: str,
     *,
@@ -188,6 +206,9 @@ def start_job(
     from personalclaw.apps.agent_tiers import capability_class
     from personalclaw.apps.permissions import agent_tier_now, no_agent_work
 
+    waits = _capability_not_running(app, trigger_id)
+    if waits:
+        return None, f"the scheduled job waits: {waits}"
     tier = agent_tier_now(app)
     if not tier:
         return None, f"the scheduled job starts no agent: {no_agent_work(app)}"

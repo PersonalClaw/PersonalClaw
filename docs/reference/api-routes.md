@@ -29,7 +29,7 @@ The 137 families the surface divides into, largest first.
 | `/api/memory` | 53 | 44 |
 | `/api/workflows` | 51 | 46 |
 | `/api/models` | 38 | 30 |
-| `/api/apps` | 34 | 22 |
+| `/api/apps` | 35 | 23 |
 | `/api/loops` | 30 | 24 |
 | `/api/artifacts` | 26 | 17 |
 | `/api/inbox` | 24 | 23 |
@@ -233,6 +233,7 @@ The 981 routes an agent drives directly. After any mutating call (POST/PUT/PATCH
 | `PUT` | `/api/apps/{name}/capabilities/{capability}/config` | Save one capability's own settings, and apply them to that capability alone. |
 | `POST` | `/api/apps/{name}/capabilities/{capability}/off` | Switch one capability of an app off: torn down now, the app's others left running. |
 | `POST` | `/api/apps/{name}/capabilities/{capability}/on` | Switch one capability of an app on: built now while the app runs. |
+| `POST` | `/api/apps/{name}/capabilities/{capability}/retry` | Build one failed capability of an app again: the repair its row names. Refused for one |
 | `GET` | `/api/apps/{name}/config` | an app's settings, with its credentials masked. |
 | `PUT` | `/api/apps/{name}/config` | save an app's settings, and apply them to its providers. |
 | `POST` | `/api/apps/{name}/disable` | _(no summary)_ |

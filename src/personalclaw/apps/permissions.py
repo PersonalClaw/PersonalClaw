@@ -953,6 +953,9 @@ ROUTE_AUTHZ: dict[str, OwnerOnly | AppMay] = {
     "POST /api/apps/{name}/capabilities/{capability}/off": OwnerOnly(
         "switching one capability of your apps off"
     ),
+    "POST /api/apps/{name}/capabilities/{capability}/retry": OwnerOnly(
+        "building one capability of an app again after it failed — it starts, as you"
+    ),
     "POST /api/apps/{name}/update": OwnerOnly("replacing an app's code"),
     "DELETE /api/apps/{name}": OwnerOnly("uninstalling your apps"),
     "POST /api/apps/{name}/token": OwnerOnly("minting an app's token — only you mint one"),

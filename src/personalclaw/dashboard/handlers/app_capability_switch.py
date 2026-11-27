@@ -1,5 +1,5 @@
 """``POST /api/apps/{name}/capabilities/{capability}/on`` and ``…/off``: one capability's own
-switch (#3843).
+switch (#3843); ``…/retry`` builds a failed one again, the repair its row names.
 
 Each writes the switch to the app's installed record, then builds or tears down that capability
 alone while the app runs, and answers its status as ``GET /api/apps`` reads it
@@ -63,6 +63,34 @@ async def api_app_capability_off(request: web.Request) -> web.Response:
     return await _switch(request, False)
 
 
+async def api_app_capability_retry(request: web.Request) -> web.Response:
+    """Build one failed capability of an app again: the repair its row names. Refused for one
+    that has not failed, so it never switches anything on."""
+    from personalclaw.apps import capability_switches
+    from personalclaw.dashboard.handlers.apps import _reconcile_app_crons
+    from personalclaw.providers.routes import settle_provider_change
+
+    name, capability = request.match_info["name"], request.match_info["capability"]
+    try:
+        status = await asyncio.to_thread(
+            capability_switches.retry, name, capability, caller=request.get("user", "dashboard")
+        )
+    except capability_switches.SwitchRefused as exc:
+        await sel_log_async(
+            _sel_log, "apps.capability.retry", "refused", name, request, error=str(exc)
+        )
+        return web.json_response({"error": str(exc)}, status=exc.status)
+    await sel_log_async(_sel_log, "apps.capability.retry", "ok", f"{name}/{capability}", request)
+    await settle_provider_change()
+    _reconcile_app_crons(request)
+    return web.json_response(
+        {"ok": True, "name": name, "capability": capability, **status.to_wire()}
+    )
+
+
 def register_routes(app: web.Application) -> None:
     app.router.add_post("/api/apps/{name}/capabilities/{capability}/on", api_app_capability_on)
     app.router.add_post("/api/apps/{name}/capabilities/{capability}/off", api_app_capability_off)
+    app.router.add_post(
+        "/api/apps/{name}/capabilities/{capability}/retry", api_app_capability_retry
+    )

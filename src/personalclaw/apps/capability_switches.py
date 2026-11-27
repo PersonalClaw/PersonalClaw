@@ -18,8 +18,13 @@ nothing, and switching one builds or tears down that one alone.
 
 What a capability is doing comes from one place, :func:`capability_status`: the requested state
 (its switch) beside the effective one (``off``, ``needs_setup``, ``starting``, ``running``,
-``failed``, ``unavailable``) and the sentence that says why. ``GET /api/apps``, its summary line
-(:func:`summary`) and the switch routes' answers all read it.
+``failed``, ``unavailable``, ``blocked``) and the sentence that says why. ``GET /api/apps``, its
+summary line (:func:`summary`), the Doctor and the switch routes' answers all read it.
+
+A capability that is on but cannot act names its repair (:class:`Repair`): the sentence that says
+what to do and the one action that does it (Retry, Check again, Switch on <the capability it
+needs>, Open settings). Its own actions are refused until it runs, a scheduled job of it
+included (``app_crons.start_job``); the repair, its switch and its settings stay usable.
 """
 
 from __future__ import annotations
@@ -49,17 +54,53 @@ BLOCKED = "blocked"
 STATES = frozenset({OFF, NEEDS_SETUP, STARTING, RUNNING, FAILED, UNAVAILABLE, BLOCKED})
 
 
+#: The repair actions a capability that cannot act names (#3843): build it again, measure again
+#: whether it can run here, switch on a capability it needs, open its settings. ``resume`` is the
+#: app's Pause and spending cap (#3865) when they land. Each stays usable while the capability's
+#: own actions are refused, as do its switch and its settings.
+RETRY = "retry"
+RECHECK = "recheck"
+SWITCH_ON = "switch_on"
+SETTINGS = "settings"
+REPAIR_KINDS = frozenset({RETRY, RECHECK, SWITCH_ON, SETTINGS})
+
+
+@dataclass(frozen=True)
+class Repair:
+    """How the owner gets a capability that cannot act running: the sentence that says what to
+    do, and the one action that does it (*kind*, its words *label*, and the *capability* it is
+    for, which for a blocked one is the capability it needs)."""
+
+    sentence: str
+    kind: str
+    label: str
+    capability: str
+
+    def to_wire(self) -> dict[str, Any]:
+        return {
+            "sentence": self.sentence,
+            "action": {"kind": self.kind, "label": self.label, "capability": self.capability},
+        }
+
+
 @dataclass(frozen=True)
 class CapabilityStatus:
     """What one capability was asked to do (``on``) and what it is doing (``state``), with the
-    sentence that says why when it is not running as asked."""
+    sentence that says why when it is not running as asked, and, while it cannot act though it
+    is on, its *repair*."""
 
     on: bool
     state: str
     reason: str = ""
+    repair: Repair | None = None
 
     def to_wire(self) -> dict[str, Any]:
-        return {"on": self.on, "status": self.state, "reason": self.reason}
+        return {
+            "on": self.on,
+            "status": self.state,
+            "reason": self.reason,
+            "repair": self.repair.to_wire() if self.repair is not None else None,
+        }
 
 
 class SwitchRefused(Exception):
@@ -250,6 +291,84 @@ def switch(
         )
 
 
+def retry(name: str, capability: str, *, caller: str = "app_manager") -> CapabilityStatus:
+    """Build *name*'s *capability* again after it failed, and answer its status: the repair
+    action a failed capability names (:class:`Repair`). A connection is retried through what
+    needs it: each capability of the app switched on and waiting on it is built again, and the
+    first starts it.
+
+    Raises :class:`SwitchRefused` for an app that is not installed or is off, a capability it
+    does not declare, and one that has not failed (off, running, or waiting on another): only
+    a failure is retried, so a retry never switches anything on."""
+    from personalclaw.acp.cli_resolve import adapter_installs_allowed
+    from personalclaw.apps import app_manager, capability_lifecycle
+    from personalclaw.apps.manager import _read_installed, record_lock
+    from personalclaw.providers.registry import get_provider_registry
+
+    with record_lock(name):
+        meta = _read_installed(name)
+        manifest = app_manager._manifest_of(name)
+        if meta is None or manifest is None or manifest.name != name:
+            raise SwitchRefused(f"app {name!r} not installed", status=404)
+        held = capability_lifecycle.hold_off_reason(manifest)
+        if held:
+            raise SwitchRefused(held, status=409)
+        ids = _ids(manifest)
+        if capability not in ids:
+            raise SwitchRefused(f"{name!r} has no capability {capability!r}", status=404)
+        label = meta.displayName or name
+        status = capability_status(
+            name,
+            capability,
+            on=is_on(meta, capability),
+            app_enabled=meta.enabled,
+            app_label=label,
+            readable=readable(meta, capability),
+        )
+        if status.state != FAILED or not meta.enabled or app_manager.enable_refusal(name):
+            phrase = (
+                "is switched off"
+                if status.state == OFF
+                else _PHRASES.get(status.state, ("is running", ""))[0]
+            )
+            raise SwitchRefused(
+                f"Only a capability that failed is retried; this one {phrase}.", status=409
+            )
+        registry = get_provider_registry()
+        if manifest.all_providers()[ids.index(capability)].type in NO_SWITCH_TYPES:
+            waiting = [
+                rec.capability
+                for rec in registry.list_for_app(name)
+                if capability in rec.provider_config.needs
+                and rec.capability
+                and is_on(meta, rec.capability)
+                and not rec.enabled
+            ]
+            if not waiting:
+                raise SwitchRefused(
+                    f"Nothing switched on needs it: {CONNECTION_IDLE[0].lower()}"
+                    f"{CONNECTION_IDLE[1:]}",
+                    status=409,
+                )
+            rec = registry.get(name, capability)
+            if rec is not None:
+                rec.error = ""
+            with adapter_installs_allowed():
+                for cid in waiting:
+                    registry.enable(name, cid)
+        else:
+            with adapter_installs_allowed():
+                registry.enable(name, capability)
+        app_manager._audit("capability_retry", "ok", name, caller=caller, detail=capability)
+        return capability_status(
+            name,
+            capability,
+            on=is_on(meta, capability),
+            app_enabled=meta.enabled,
+            app_label=label,
+        )
+
+
 def status_of(name: str, capability: str) -> CapabilityStatus:
     """*name*'s *capability*'s status, its switch read from the installed record."""
     from personalclaw.apps.manager import _read_installed
@@ -385,23 +504,84 @@ def capability_status(
         return CapabilityStatus(False, OFF, unreadable_sentence(app_label))
     if not on:
         return CapabilityStatus(False, OFF)
-    rec = get_provider_registry().get(name, capability)
+    registry = get_provider_registry()
+    rec = registry.get(name, capability)
     if rec is None:
         return CapabilityStatus(
             True, FAILED, app_manager.enable_refusal(name) or "It is not loaded."
         )
     unavailable = _unavailable(rec)
     if unavailable:
-        return CapabilityStatus(True, UNAVAILABLE, unavailable)
+        return CapabilityStatus(True, UNAVAILABLE, unavailable, _repair_of(rec, UNAVAILABLE))
     if rec.enabled:
         return CapabilityStatus(True, RUNNING)
     if rec.blocked:
-        return CapabilityStatus(True, BLOCKED, rec.blocked)
+        return CapabilityStatus(True, BLOCKED, rec.blocked, _blocked_repair(rec))
     if rec.needs_setup:
-        return CapabilityStatus(True, NEEDS_SETUP, rec.error)
+        return CapabilityStatus(True, NEEDS_SETUP, rec.error, _repair_of(rec, NEEDS_SETUP))
     if rec.error:
-        return CapabilityStatus(True, FAILED, rec.error)
+        return CapabilityStatus(True, FAILED, rec.error, _repair_of(rec, FAILED))
     return CapabilityStatus(True, STARTING)
+
+
+def _label(rec: RegisteredProvider) -> str:
+    return rec.provider_config.label or rec.capability or rec.name
+
+
+def _repair_of(rec: RegisteredProvider, state: str, *, needed_by: str = "") -> Repair | None:
+    """The repair for *rec* in *state*; *needed_by* set says it is for a capability that waits
+    on *rec*, so the sentence and the action's words name *rec*."""
+    cap, label = rec.capability or "", _label(rec)
+    if state == FAILED:
+        if needed_by:
+            return Repair(
+                f"Retry {label} once what stopped it is fixed.", RETRY, f"Retry {label}", cap
+            )
+        return Repair("Retry it once what stopped it is fixed.", RETRY, "Retry", cap)
+    if state == UNAVAILABLE:
+        what = f"what {label} needs" if needed_by else "what it needs"
+        return Repair(
+            f"Install {what} on this machine, then check again.", RECHECK, "Check again", cap
+        )
+    if state == NEEDS_SETUP:
+        whose = f"{label}'s" if needed_by else "its"
+        return Repair(f"Fill in {whose} settings.", SETTINGS, "Open settings", cap)
+    if state == OFF:
+        return Repair(f"Switch on {label}.", SWITCH_ON, f"Switch on {label}", cap)
+    return None
+
+
+def _blocked_repair(rec: RegisteredProvider) -> Repair | None:
+    """What gets a blocked *rec* running: the repair of the capability it waits on, followed to
+    the first one that is not itself waiting (the manifest refuses a cycle; the walk is bounded
+    anyway). A connection that is not running is retried through what needs it."""
+    from personalclaw.providers.registry import get_provider_registry
+
+    registry = get_provider_registry()
+    seen: set[str] = set()
+    while rec.capability not in seen:
+        seen.add(rec.capability or "")
+        need = next(
+            (
+                n
+                for n in (registry.get(rec.name, cid) for cid in rec.provider_config.needs)
+                if n is not None and not n.enabled
+            ),
+            None,
+        )
+        if need is None:
+            return None
+        if _unavailable(need):
+            return _repair_of(need, UNAVAILABLE, needed_by=rec.capability or "")
+        if need.blocked:
+            rec = need
+            continue
+        if need.needs_setup:
+            return _repair_of(need, NEEDS_SETUP, needed_by=rec.capability or "")
+        if need.error or need.provider_config.type in NO_SWITCH_TYPES:
+            return _repair_of(need, FAILED, needed_by=rec.capability or "")
+        return _repair_of(need, OFF, needed_by=rec.capability or "")
+    return None
 
 
 def _connection_status(rec: RegisteredProvider) -> CapabilityStatus:
@@ -410,7 +590,8 @@ def _connection_status(rec: RegisteredProvider) -> CapabilityStatus:
     if rec.enabled:
         return CapabilityStatus(True, RUNNING)
     if rec.error:
-        return CapabilityStatus(False, FAILED, rec.error)
+        # Retried through what needs it: the first of them switched on starts it again.
+        return CapabilityStatus(False, FAILED, rec.error, _repair_of(rec, FAILED))
     return CapabilityStatus(False, OFF, CONNECTION_IDLE)
 
 

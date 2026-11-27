@@ -1096,6 +1096,21 @@ does the Doctor's `apps.capabilities` check (`resilience/app_probes.py`): a line
 failing on a capability whose build failed or that cannot run here, or on switches that couldn't
 be read, while a capability switched off reads as off.
 
+A capability that is on but cannot act (`failed`, `unavailable`, `needs_setup` or `blocked`)
+names its repair: each row's capability carries `repair: {sentence, action: {kind, label,
+capability}}`, and `null` while it runs or is off. `failed` names Retry, `unavailable` Check again
+(the availability recheck, `POST /api/providers/{name}/availability`), `needs_setup` Open
+settings, and `blocked` the repair of what it waits on, followed to the first capability that is
+not itself waiting: "Switch on Mail in your Inbox" for one switched off, "Retry Mail in your
+Inbox" for one that failed, and Retry for a connection that is not running, through what needs it.
+`POST /api/apps/{name}/capabilities/{capability}/retry` (owner only) builds a failed capability
+again, or a failed connection for what is switched on and needs it; it refuses one that has not
+failed (409), so it never switches anything on. While a capability cannot act its own actions are
+refused: what its build registered is gone, and a scheduled job of it does not start
+(`app_crons.start_job`: "the scheduled job waits: Mail Kit's Mail in your Inbox failed: …").
+Its repair, its switch and its settings stay usable. `paused`, the app's Pause and spending cap
+(#3865), joins these states when it lands.
+
 A capability may declare its own check of the settings a form saves for it (`settingsCheck`,
 `module.path:function`, resolved as `implementation` is; core feature `settings-check`). Every
 route that saves the app's settings asks it before it writes, with the settings that capability
