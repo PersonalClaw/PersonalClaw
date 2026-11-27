@@ -286,3 +286,36 @@ def test_another_types_capability_running_does_not_serve_this_type(kit) -> None:
     registry_module.get_provider_registry().disable(APP, "pictures")
     with pytest.raises(ProviderResolutionError):
         get_default_registry().build(INSTANCE)  # "elsewhere" runs, but it is another type's
+
+
+def test_an_app_with_no_installed_record_registers_as_before_the_switches(kit) -> None:
+    """Its code loaded with no installed record to switch it by (a CLI process, a harness that
+    loads an app's module by hand), an app's type builds whatever its capabilities' records
+    say, and leaves with its code."""
+    from personalclaw.apps import manager as apps_manager
+
+    _install(kit)
+    registry_module.get_provider_registry().disable(APP, "talk")
+    assert not _builds()
+    assert apps_manager._read_installed(APP) is not None
+    for path in kit.rglob("installed.json"):
+        if APP in path.parts:
+            path.unlink()
+    assert apps_manager._read_installed(APP) is None
+    assert _builds(), "no record to switch it by: it acts"
+
+
+def test_an_installed_record_that_cannot_be_read_holds_the_type(kit) -> None:
+    """Only a missing record lets an app's registrations act as before the switches: one that is
+    there but cannot be read holds them, as switches that cannot be read run nothing."""
+    from personalclaw.apps import manager as apps_manager
+
+    _install(kit)
+    registry_module.get_provider_registry().disable(APP, "talk")
+    records = [p for p in kit.rglob("installed.json") if APP in p.parts]
+    assert records
+    for path in records:
+        path.write_text("{ not json", encoding="utf-8")
+    assert apps_manager._read_installed(APP) is None, "it cannot be read"
+    with pytest.raises(ProviderResolutionError):
+        get_default_registry().build(INSTANCE)

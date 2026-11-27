@@ -288,6 +288,12 @@ def registration_refusal(
     owners = _registration_owners(app, capability, kind, provider_type)
     if not owners:
         return ""
+    if not _has_installed_record(app):
+        # No installed record here to switch it by (a CLI process or a harness that loads the
+        # app's code without installing it): it acts as before the switches, and leaves with
+        # its code (``app_code.release``). A record that is there but cannot be read is not
+        # this: it reads off, and holds, as switches that cannot be read run nothing.
+        return ""
     statuses = [(owner, status_of(app, owner)) for owner in owners]
     if any(status.state == RUNNING for _, status in statuses):
         return ""
@@ -295,6 +301,17 @@ def registration_refusal(
     if status.state == OFF and status.reason:
         return status.reason
     return _held_sentence(app, owner, status)
+
+
+def _has_installed_record(app: str) -> bool:
+    """Whether *app* has an installed record file here, readable or not. A name that would
+    escape the apps folder has none."""
+    from personalclaw.apps.manager import INSTALLED_META_FILENAME, app_dir
+
+    try:
+        return (app_dir(app) / INSTALLED_META_FILENAME).is_file()
+    except ValueError:
+        return False
 
 
 def _held_sentence(app: str, capability: str, status: CapabilityStatus) -> str:
