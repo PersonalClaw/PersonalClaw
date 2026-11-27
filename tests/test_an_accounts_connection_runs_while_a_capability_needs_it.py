@@ -253,3 +253,19 @@ def test_a_record_from_before_the_switches_writes_no_switch_for_a_connection(
     assert meta.capabilities is not None, "a calendar is written down off"
     assert "socket" not in meta.capabilities
     assert meta.capabilities["diary"] == {"on": False}
+
+
+@pytest.mark.asyncio
+async def test_a_switch_on_a_record_from_before_the_switches_writes_none_for_a_connection(
+    tmp_path, wired
+) -> None:
+    """The first switch writes every capability's down, and a connection's is not among them."""
+    _install(tmp_path, PROVIDERS)
+    meta = manager._read_installed(APP)
+    assert meta is not None
+    meta.capabilities = None
+    manager._write_installed(APP, meta)
+    async with TestClient(TestServer(_gateway())) as client:
+        assert await _switch(client, "inbox", "on") == 200
+    assert "socket" not in _switches()
+    assert _switches()["inbox"] == {"on": True}

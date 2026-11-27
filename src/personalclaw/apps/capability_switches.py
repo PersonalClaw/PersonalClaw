@@ -218,9 +218,12 @@ def switch(
                 native=True,
             )
         # Every switch as it reads, the one asked for set; one that could not be read stays
-        # without a switch, off, until it is switched itself.
+        # without a switch, off, until it is switched itself. A connection has none to write.
+        types = {cid: p.type for cid, p in zip(ids, manifest.all_providers())}
         meta.capabilities = {
-            cid: {"on": is_on(meta, cid)} for cid in ids if readable(meta, cid)
+            cid: {"on": is_on(meta, cid)}
+            for cid in ids
+            if readable(meta, cid) and types[cid] not in NO_SWITCH_TYPES
         } | {capability: {"on": on}}
         meta.updatedAt = _now_iso()
         _write_installed(name, meta)
