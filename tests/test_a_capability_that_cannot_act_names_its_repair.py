@@ -7,8 +7,7 @@ the Doctor, all from the one reading (``capability_status``). A blocked capabili
 the repair of what it waits on, followed to the first capability that is not itself waiting. A
 running or switched-off capability names none. ``…/retry`` builds a failed capability again, and
 a failed connection through what needs it; it refuses one that has not failed, so it never
-switches anything on, and only the owner may call it. (``paused``, #3865's Pause and spending
-cap, joins these when it lands.)
+switches anything on, and only the owner may call it.
 """
 
 from __future__ import annotations

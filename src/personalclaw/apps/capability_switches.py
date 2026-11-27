@@ -55,9 +55,8 @@ STATES = frozenset({OFF, NEEDS_SETUP, STARTING, RUNNING, FAILED, UNAVAILABLE, BL
 
 
 #: The repair actions a capability that cannot act names (#3843): build it again, measure again
-#: whether it can run here, switch on a capability it needs, open its settings. ``resume`` is the
-#: app's Pause and spending cap (#3865) when they land. Each stays usable while the capability's
-#: own actions are refused, as do its switch and its settings.
+#: whether it can run here, switch on a capability it needs, open its settings. Each stays usable
+#: while the capability's own actions are refused, as do its switch and its settings.
 RETRY = "retry"
 RECHECK = "recheck"
 SWITCH_ON = "switch_on"
