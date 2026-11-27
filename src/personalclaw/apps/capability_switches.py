@@ -25,6 +25,7 @@ What a capability is doing comes from one place, :func:`capability_status`: the 
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -304,14 +305,18 @@ def registration_refusal(
 
 
 def _has_installed_record(app: str) -> bool:
-    """Whether *app* has an installed record file here, readable or not. A name that would
-    escape the apps folder has none."""
+    """Whether anything is at *app*'s installed record path here, readable as a record or not
+    (a directory, a dangling link, a pipe, a path under a file): only a missing path is no
+    record. A name that would escape the apps folder has none."""
     from personalclaw.apps.manager import INSTALLED_META_FILENAME, app_dir
 
     try:
-        return (app_dir(app) / INSTALLED_META_FILENAME).is_file()
-    except ValueError:
+        os.lstat(app_dir(app) / INSTALLED_META_FILENAME)
+    except (FileNotFoundError, ValueError):
         return False
+    except OSError:
+        pass  # something is there that cannot be looked at: it holds through the read
+    return True
 
 
 def _held_sentence(app: str, capability: str, status: CapabilityStatus) -> str:

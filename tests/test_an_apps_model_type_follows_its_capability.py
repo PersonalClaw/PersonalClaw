@@ -15,6 +15,8 @@ always.
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -316,6 +318,42 @@ def test_an_installed_record_that_cannot_be_read_holds_the_type(kit) -> None:
     assert records
     for path in records:
         path.write_text("{ not json", encoding="utf-8")
+    assert apps_manager._read_installed(APP) is None, "it cannot be read"
+    with pytest.raises(ProviderResolutionError):
+        get_default_registry().build(INSTANCE)
+
+
+def _a_directory(path: Path) -> None:
+    path.mkdir()
+
+
+def _a_dangling_link(path: Path) -> None:
+    path.symlink_to(path.with_name("gone.json"))
+
+
+def _a_pipe(path: Path) -> None:
+    os.mkfifo(path)
+
+
+def _under_a_file(path: Path) -> None:
+    shutil.rmtree(path.parent)
+    path.parent.write_text("", encoding="utf-8")
+
+
+@pytest.mark.parametrize("plant", [_a_directory, _a_dangling_link, _a_pipe, _under_a_file])
+def test_something_at_the_record_path_that_is_no_record_holds_the_type(kit, plant) -> None:
+    """Only a missing path is no record: a directory, a dangling link or a pipe where the
+    installed record goes, or a file where the app's folder goes, is there but cannot be read
+    as one, so it holds the type."""
+    from personalclaw.apps import manager as apps_manager
+
+    _install(kit)
+    registry_module.get_provider_registry().disable(APP, "talk")
+    records = [p for p in kit.rglob("installed.json") if APP in p.parts]
+    assert records
+    for path in records:
+        path.unlink()
+        plant(path)
     assert apps_manager._read_installed(APP) is None, "it cannot be read"
     with pytest.raises(ProviderResolutionError):
         get_default_registry().build(INSTANCE)
