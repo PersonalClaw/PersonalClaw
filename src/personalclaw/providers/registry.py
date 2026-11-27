@@ -160,6 +160,10 @@ class ProviderRegistry:
             return True
         ext.needs_setup = False
         ext.blocked = self._unmet_need(ext)
+        if ext.enabled:
+            # Its need was a connection that started just now, and building what waited for it
+            # built this one too (``_start_waiting``): built once, not over itself.
+            return True
         if ext.blocked:
             ext.error = ""
             logger.info("Not enabling %s: %s", ext.key, ext.blocked)

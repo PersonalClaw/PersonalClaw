@@ -138,7 +138,8 @@ def switched_on(manifest: AppManifest) -> list[str]:
 def after_update(meta: InstalledApp, before: list[str] | None, new: AppManifest) -> None:
     """Keep the owner's switches across an update from capabilities *before* to *new*'s: each
     capability *new* still declares keeps its switch, one it renames (``renamedFrom``) keeps the
-    old id's, one it drops leaves the record, and one it adds starts off. A record written before
+    old id's, one it drops leaves the record, and one it adds starts off. A connection gets none,
+    as at install (:func:`initial`). A record written before
     the switches had every capability on, and is written down that way first. With *before*
     unknown (``None``: the old manifest could not be read), the record's own switches are the
     earlier capabilities."""
@@ -151,13 +152,19 @@ def after_update(meta: InstalledApp, before: list[str] | None, new: AppManifest)
             # always starts off (a calendar) is written down off, to wait for the owner's yes.
             off = {cid for cid, p in zip(after, new.all_providers()) if p.type in STARTS_OFF_TYPES}
             if off:
-                meta.capabilities = {cid: {"on": cid not in off} for cid in after}
+                meta.capabilities = {
+                    cid: {"on": cid not in off}
+                    for cid, p in zip(after, new.all_providers())
+                    if p.type not in NO_SWITCH_TYPES
+                }
             return
         before = list(meta.capabilities)
     was = {cid: is_on(meta, cid) for cid in before if readable(meta, cid)}
     unread = set(before) - set(was)
     out: dict[str, dict[str, bool]] = {}
     for cid, provider in zip(after, new.all_providers()):
+        if provider.type in NO_SWITCH_TYPES:
+            continue  # a connection has no switch to keep: it runs while what needs it is on
         if cid in was:
             out[cid] = {"on": was[cid]}
             continue
