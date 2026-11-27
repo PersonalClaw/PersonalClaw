@@ -101,9 +101,12 @@ class AvailabilityFollower:
         return min(self._settle * (2 ** len(recent)), self._max)
 
     async def idle(self) -> None:
-        """Wait for every teardown and build already started (tests; the gateway's stop)."""
-        while self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+        """Wait for every teardown and build started, one started while this waits included
+        (tests; the gateway's stop): for the tasks, never for their set to empty, which spun on
+        one that had just finished (``cancellation.settle``)."""
+        from personalclaw.cancellation import settle
+
+        await settle(self._tasks)
 
     def shutdown(self) -> None:
         for timer in self._timers.values():
