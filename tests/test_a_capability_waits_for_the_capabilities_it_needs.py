@@ -150,3 +150,20 @@ def test_a_rebuild_of_the_need_rebuilds_what_needs_it(tmp_path, built) -> None: 
         f"+{APP}/search",
     ], "a settings save of the need takes what needs it down and back up with it"
     assert _status("search") == ("running", "")
+
+
+def test_a_need_withdrawn_without_a_teardown_takes_what_needs_it_down(
+    tmp_path, built  # noqa: F811
+) -> None:
+    """A tool provider the registry refuses after it registered is withdrawn off its record,
+    with no teardown: what needs it goes down first and is blocked all the same."""
+    _install(tmp_path, [_provider("inbox", "inbox", "Mail in your Inbox"), SEARCH, SYNC])
+    assert _status("search") == ("running", "")
+    inbox = registry_module.get_provider_registry().get(APP, "inbox")
+    built.log.clear()
+    registry_module._withdraw_tool_provider(
+        inbox, inbox.provider_instance, "the tool names collide"
+    )
+    assert built.log == [f"-{APP}/search"], "it goes down first"
+    assert _status("inbox") == ("failed", "the tool names collide")
+    assert _status("search") == ("blocked", BLOCKED)

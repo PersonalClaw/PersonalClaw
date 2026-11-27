@@ -221,6 +221,23 @@ class ProviderRegistry:
                 return _needs_sentence(rec, need)
         return ""
 
+    def _block_dependents(self, ext: RegisteredProvider) -> None:
+        """Tear down the running capabilities of *ext*'s app that need it, and block them until
+        it runs again: whatever takes *ext* down (a teardown, or a tool provider refused after it
+        registered) takes them down first (#3843)."""
+        for rec in self.list_for_app(ext.name):
+            if rec.enabled and ext.capability and ext.capability in rec.provider_config.needs:
+                self._disable_one(rec)
+                rec.blocked = _needs_sentence(ext, ext.capability)
+
+    def withdrawn(self, ext: RegisteredProvider) -> None:
+        """*ext* stopped running without a teardown (its tool provider was refused after it
+        registered): what needs it goes down and is blocked, a connection nothing else needs
+        stops, and the state counts as changed."""
+        self._block_dependents(ext)
+        _changed()
+        self._stop_unneeded(ext)
+
     def _stop_unneeded(self, ext: RegisteredProvider) -> None:
         """Stop each connection *ext* needed that nothing running of its app needs any more: the
         last one out stops it (#3843)."""
@@ -245,10 +262,7 @@ class ProviderRegistry:
         need it, which are then blocked until it runs again."""
         if not ext.enabled:
             return
-        for rec in self.list_for_app(ext.name):
-            if rec.enabled and ext.capability and ext.capability in rec.provider_config.needs:
-                self._disable_one(rec)
-                rec.blocked = _needs_sentence(ext, ext.capability)
+        self._block_dependents(ext)
         handler = self._type_handlers.get(ext.provider_config.type)
         if handler and ext.provider_instance:
             try:
@@ -578,6 +592,7 @@ def _withdraw_tool_provider(ext: RegisteredProvider, provider: Any, sentence: st
     if not remaining:
         ext.provider_instance = None
         ext.enabled = False
+        get_provider_registry().withdrawn(ext)
     ext.error = sentence
 
 
