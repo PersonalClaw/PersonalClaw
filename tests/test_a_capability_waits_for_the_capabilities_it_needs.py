@@ -167,3 +167,15 @@ def test_a_need_withdrawn_without_a_teardown_takes_what_needs_it_down(
     assert built.log == [f"-{APP}/search"], "it goes down first"
     assert _status("inbox") == ("failed", "the tool names collide")
     assert _status("search") == ("blocked", BLOCKED)
+
+
+def test_a_capabilitys_needs_survive_its_wire_form() -> None:
+    """``to_dict`` is what /api/apps and the providers route send: a need left out there would
+    vanish from what the dashboard reads."""
+    from personalclaw.apps.provider_config import ProviderConfig
+
+    config = ProviderConfig.from_dict(SEARCH)
+    assert config.needs == ["inbox"]
+    assert config.to_dict()["needs"] == ["inbox"]
+    assert ProviderConfig.from_dict(config.to_dict()).needs == ["inbox"]
+    assert "needs" not in ProviderConfig.from_dict(SYNC).to_dict(), "none written when none"
