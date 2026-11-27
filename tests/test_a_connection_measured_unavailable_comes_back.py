@@ -144,3 +144,42 @@ async def test_an_apps_own_recheck_still_waits_the_settle(tmp_path, wired, monke
         assert (await client.post(f"/api/providers/{APP}/availability")).status == 202
     await _say(AVAILABLE)
     assert _states() == ("running", "running"), "the owner's is"
+
+
+MUTED = _provider("search", "muted", "Search old mail", startsOn=False, needs=["socket"])
+TIDY = _provider("sync", "tidy", "Tidy folders", startsOn=False) | {"implementation": SOCKET_IMPL}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["settled", "check-again"])
+async def test_coming_back_never_builds_a_capability_switched_off(tmp_path, wired, how) -> None:
+    """Neither a switched-off capability of the measured provider nor a switched-off one that
+    needs the connection is built when it comes back: coming back switches nothing on."""
+    _install(tmp_path, [SOCKET, INBOX, MUTED, TIDY])
+    assert [status_of(APP, c).state for c in ("inbox", "muted", "tidy")] == [
+        "running",
+        "off",
+        "off",
+    ]
+    await _say(UNAVAILABLE, DOWN)
+    wired.log.clear()
+    if how == "check-again":
+        availability_follow.get_follower().asked(APP)
+    await _say(AVAILABLE)
+    if how == "settled":
+        await _settled()
+    assert sorted(wired.log) == sorted([f"+{APP}/socket", f"+{APP}/inbox"]), wired.log
+    assert [status_of(APP, c).state for c in ("inbox", "muted", "tidy")] == [
+        "running",
+        "off",
+        "off",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_retry_of_a_running_connection_says_it_is_running(tmp_path, wired) -> None:
+    _install(tmp_path, [SOCKET, INBOX])
+    async with TestClient(TestServer(_gateway())) as client:
+        resp = await client.post(f"/api/apps/{APP}/capabilities/socket/retry")
+        assert resp.status == 409, await resp.text()
+        assert (await resp.json())["error"].endswith("this one is running.")
