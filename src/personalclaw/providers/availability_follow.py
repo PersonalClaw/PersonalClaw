@@ -183,6 +183,7 @@ class AvailabilityFollower:
         only on the board: not built, with no failure, need or setting of its own."""
         from personalclaw.apps import app_manager, capability_switches
         from personalclaw.apps.manager import _read_installed, record_lock
+        from personalclaw.apps.provider_config import NO_SWITCH_TYPES
         from personalclaw.providers.registry import get_provider_registry
 
         registry = get_provider_registry()
@@ -191,17 +192,33 @@ class AvailabilityFollower:
             meta = _read_installed(name)
             if meta is None or not meta.enabled or app_manager.enable_refusal(name):
                 return False
+
+            def switched_on(cid: str) -> bool:
+                return capability_switches.is_on(meta, cid) and capability_switches.readable(
+                    meta, cid
+                )
+
             for rec in _records(name, implementation):
-                if (
-                    rec.enabled
-                    or not rec.capability
-                    or rec.error
-                    or rec.blocked
-                    or rec.needs_setup
-                    or not capability_switches.is_on(meta, rec.capability)
-                    or not capability_switches.readable(meta, rec.capability)
-                ):
+                if rec.enabled or not rec.capability or rec.error or rec.needs_setup:
                     continue
+                if rec.provider_config.type in NO_SWITCH_TYPES:
+                    # A connection has no switch: it comes back for what is switched on and waits
+                    # on it, and the first of those built starts it (as `retry` does).
+                    waiting = [
+                        other.capability
+                        for other in registry.list_for_app(name)
+                        if rec.capability in other.provider_config.needs
+                        and other.capability
+                        and not other.enabled
+                        and switched_on(other.capability)
+                    ]
+                    for cid in waiting:
+                        if registry.enable(name, cid):
+                            self.builds += 1
+                            built = True
+                    continue
+                if rec.blocked or not switched_on(rec.capability):
+                    continue  # a blocked one comes back with its need (`_start_waiting`)
                 if registry.enable(name, rec.capability):
                     self.builds += 1
                     built = True

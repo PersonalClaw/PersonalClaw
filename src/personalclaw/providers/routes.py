@@ -457,8 +457,10 @@ async def handle_recheck_availability(request: web.Request) -> web.Response:
     board = get_availability_board()
     from personalclaw.providers.availability_follow import get_follower
 
-    # The owner asked: an AVAILABLE answer builds what waited on it at once (no settling).
-    get_follower().asked(name)
+    if not request.get("app"):
+        # The owner asked: an AVAILABLE answer builds what waited on it at once (no settling).
+        # An app re-measuring its own provider waits the settle like any other answer.
+        get_follower().asked(name)
     board.recheck(name)
     return web.json_response(
         {

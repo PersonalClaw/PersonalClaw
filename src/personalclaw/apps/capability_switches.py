@@ -324,7 +324,11 @@ def retry(name: str, capability: str, *, caller: str = "app_manager") -> Capabil
             app_label=label,
             readable=readable(meta, capability),
         )
-        if status.state != FAILED or not meta.enabled or app_manager.enable_refusal(name):
+        connection = manifest.all_providers()[ids.index(capability)].type in NO_SWITCH_TYPES
+        # A connection is retried whenever something switched on waits for it, failed or idle
+        # (its repair names Retry either way, `_blocked_repair`); anything else only once failed.
+        retriable = (connection and status.state != RUNNING) or status.state == FAILED
+        if not retriable or not meta.enabled or app_manager.enable_refusal(name):
             phrase = (
                 "is switched off"
                 if status.state == OFF
@@ -334,7 +338,7 @@ def retry(name: str, capability: str, *, caller: str = "app_manager") -> Capabil
                 f"Only a capability that failed is retried; this one {phrase}.", status=409
             )
         registry = get_provider_registry()
-        if manifest.all_providers()[ids.index(capability)].type in NO_SWITCH_TYPES:
+        if connection:
             waiting = [
                 rec.capability
                 for rec in registry.list_for_app(name)
