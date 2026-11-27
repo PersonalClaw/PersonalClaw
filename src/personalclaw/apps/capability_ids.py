@@ -130,6 +130,11 @@ def _needs_refusals(named: list[tuple[str, ProviderConfig, str]]) -> list[str]:
         if "needs" in p.not_lists:
             errors.append(_not_a_list(f"{path}.needs", p.not_lists["needs"]))
             continue
+        if p.type == "connection" and p.needs:
+            errors.append(
+                f"{path}.needs: a connection needs nothing; it runs for the capabilities that "
+                "need it"
+            )
         for need in p.needs:
             if need == cid:
                 errors.append(f"{path}.needs names the capability itself ({cid!r})")

@@ -215,9 +215,24 @@ class ProviderRegistry:
         or ``""``."""
         for need in ext.provider_config.needs:
             rec = self._extensions.get(f"{ext.name}/{need}")
+            if rec is not None and not rec.enabled and _runs_on_demand(rec):
+                self._enable_one(rec)  # an account's connection starts for the first that needs it
             if rec is None or not rec.enabled:
                 return _needs_sentence(rec, need)
         return ""
+
+    def _stop_unneeded(self, ext: RegisteredProvider) -> None:
+        """Stop each connection *ext* needed that nothing running of its app needs any more: the
+        last one out stops it (#3843)."""
+        for need in ext.provider_config.needs:
+            rec = self._extensions.get(f"{ext.name}/{need}")
+            if rec is None or not rec.enabled or not _runs_on_demand(rec):
+                continue
+            if not any(
+                other.enabled and need in other.provider_config.needs
+                for other in self.list_for_app(ext.name)
+            ):
+                self._disable_one(rec)
 
     def _start_waiting(self, ext: RegisteredProvider) -> None:
         """Build the capabilities of *ext*'s app that were blocked waiting for it."""
@@ -245,6 +260,7 @@ class ProviderRegistry:
         ext.provider_instance = None
         ext.enabled = False
         _changed()
+        self._stop_unneeded(ext)
         logger.info("Disabled extension %s (type=%s)", ext.key, ext.provider_config.type)
 
     def disable(self, name: str, capability: str | None = None) -> bool:
@@ -322,6 +338,13 @@ def state_changes() -> int:
 def _changed() -> None:
     global _state_changes  # noqa: PLW0603 — one counter for the process
     _state_changes += 1
+
+
+def _runs_on_demand(rec: RegisteredProvider) -> bool:
+    """Whether *rec* has no switch and runs for what needs it (an account's connection)."""
+    from personalclaw.apps.provider_config import NO_SWITCH_TYPES
+
+    return rec.provider_config.type in NO_SWITCH_TYPES
 
 
 def _needs_sentence(need: RegisteredProvider | None, capability: str) -> str:
@@ -682,6 +705,26 @@ class ActionTypeHandler(_TypeHandler):
         _providers.pop(name, None)
         if name:
             unregister_action_type(_app_action_type_key(ext.name, str(name)))
+
+
+class ConnectionTypeHandler(_TypeHandler):
+    """An account's connection (#3843): its factory starts the shared runtime (a socket, receiver
+    or poller) and returns it, and the app's capabilities that ``needs`` it reach it through the
+    app's own code, which core starts first and stops last. Nothing is registered anywhere. On
+    teardown its ``stop()`` (or ``close()``) is called when it has one."""
+
+    def create(self, ext: RegisteredProvider) -> Any:
+        from personalclaw.providers.loader import load_factory
+
+        return load_factory(ext)(_settings_of(ext))
+
+    def register(self, ext: RegisteredProvider, instance: Any) -> None:
+        return None
+
+    def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
+        stop = getattr(instance, "stop", None) or getattr(instance, "close", None)
+        if callable(stop):
+            stop()
 
 
 class DutyGateTypeHandler(_TypeHandler):
@@ -1589,6 +1632,7 @@ def get_provider_registry() -> ProviderRegistry:
         _registry.register_type_handler("search", SearchTypeHandler())
         _registry.register_type_handler("action", ActionTypeHandler())
         _registry.register_type_handler("duty_gate", DutyGateTypeHandler())
+        _registry.register_type_handler("connection", ConnectionTypeHandler())
         _registry.register_type_handler("calendar", CalendarTypeHandler())
         _registry.register_type_handler("prompt", PromptTypeHandler())
         _registry.register_type_handler("ocr", OcrTypeHandler())

@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from personalclaw import app_code
-from personalclaw.apps.provider_config import STARTS_OFF_TYPES
+from personalclaw.apps.provider_config import NO_SWITCH_TYPES, STARTS_OFF_TYPES
 
 if TYPE_CHECKING:
     from personalclaw.apps.manager import InstalledApp
@@ -87,7 +87,12 @@ def initial(manifest: AppManifest) -> dict[str, dict[str, bool]]:
     return {
         cid: {"on": provider.startsOn and provider.type not in STARTS_OFF_TYPES}
         for cid, provider in zip(_ids(manifest), manifest.all_providers())
+        if provider.type not in NO_SWITCH_TYPES
     }
+
+
+#: What a connection says while nothing that needs it is on.
+CONNECTION_IDLE = "It runs while a capability that needs it is on."
 
 
 def starts_on(manifest: AppManifest, capability: str) -> bool:
@@ -191,6 +196,11 @@ def switch(
         ids = _ids(manifest)
         if capability not in ids:
             raise SwitchRefused(f"{name!r} has no capability {capability!r}", status=404)
+        if manifest.all_providers()[ids.index(capability)].type in NO_SWITCH_TYPES:
+            raise SwitchRefused(
+                f"{capability!r} has no switch: {CONNECTION_IDLE[0].lower()}{CONNECTION_IDLE[1:]}",
+                status=409,
+            )
         if not on and app_manager.is_native(name):
             who = manifest.displayName or name
             raise SwitchRefused(
@@ -336,6 +346,9 @@ def capability_status(
 
     if not app_enabled:
         return CapabilityStatus(on, OFF, f"{app_label} is switched off.")
+    connection = get_provider_registry().get(name, capability)
+    if connection is not None and connection.provider_config.type in NO_SWITCH_TYPES:
+        return _connection_status(connection)
     if not readable:
         return CapabilityStatus(False, OFF, unreadable_sentence(app_label))
     if not on:
@@ -357,6 +370,16 @@ def capability_status(
     if rec.error:
         return CapabilityStatus(True, FAILED, rec.error)
     return CapabilityStatus(True, STARTING)
+
+
+def _connection_status(rec: RegisteredProvider) -> CapabilityStatus:
+    """A connection's status, which no switch decides: running while it is built for what needs
+    it, failed with the sentence its start failed with, else off and waiting to be needed."""
+    if rec.enabled:
+        return CapabilityStatus(True, RUNNING)
+    if rec.error:
+        return CapabilityStatus(False, FAILED, rec.error)
+    return CapabilityStatus(False, OFF, CONNECTION_IDLE)
 
 
 def _unavailable(rec: RegisteredProvider) -> str:

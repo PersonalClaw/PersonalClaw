@@ -1075,7 +1075,14 @@ app's trigger listens on its chat's connection); the manifest refuses an id that
 the capability itself, or a cycle. Switched on while a need is not running, it is not built and is
 `blocked`, naming the need ("It needs Mail in your Inbox, which is not running."); once the need
 runs it is built, and when the need stops it is torn down first and blocked again. A need is
-never switched on for the owner, and a blocked capability switched off is off.
+never switched on for the owner, and a blocked capability switched off is off. An account's
+connection is a `connection` provider: the shared runtime (a socket, receiver or poller) its
+capabilities `need`, so a trigger keeps listening with the chat off. It has no switch (install
+writes none, and the switch routes refuse it with 409); it starts before the first capability
+that needs it is built and stops after the last one is torn down, and one that fails to start
+leaves them blocked, naming it. The app's capabilities reach the runtime through the app's own
+code, and its health is the account's (`personalclaw.sdk.health`). `/api/apps` lists it with
+`switch: false`.
 
 What a capability is doing is read in one place, `capability_status`: its switch (`on`) beside
 its effective state, `off` (it or its app is switched off), `needs_setup` (an account field it

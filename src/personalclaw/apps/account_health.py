@@ -427,6 +427,8 @@ def capabilities(
         ids = manifest.capability_ids()
     except ValueError:
         return []
+    from personalclaw.apps.provider_config import NO_SWITCH_TYPES
+
     acct = "" if account in (None, FIRST) else str(account)
     _mask_pending(app, acct, ids)
     rows = []
@@ -437,6 +439,8 @@ def capabilities(
             {
                 "id": cid,
                 "label": provider.label,
+                # Whether the owner switches it: an account's connection runs for what needs it.
+                "switch": provider.type not in NO_SWITCH_TYPES,
                 "lastOk": _iso(at),
                 "note": (note.shown or "") if note is not None else "",
                 "needsSetup": missing_account_fields(app, cid, acct or None, manifest, held=held),

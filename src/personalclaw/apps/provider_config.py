@@ -57,6 +57,10 @@ PROVIDER_TYPES = frozenset(
         # An app-contributed is-the-user-on-duty predicate. Its
         # `DutyGateTypeHandler` lands in the same commit.
         "duty_gate",
+        # An account's shared runtime (its socket, receiver or poller), which the capabilities
+        # that `needs` it share (#3843). It has no switch (`NO_SWITCH_TYPES`): it runs while one
+        # of them is on. Its `ConnectionTypeHandler` lands in the same commit.
+        "connection",
         # Calendars an app supplies, which the `calendar_events` tool reads beside the owner's
         # `.ics` files (#3860). Its `CalendarTypeHandler` lands in the same commit, and the
         # capability starts switched off (`STARTS_OFF_TYPES`).
@@ -98,6 +102,9 @@ PROVIDER_TYPES = frozenset(
 #: an app supplies reaches the agent only once the owner turns it on, which is their yes to the
 #: agent reading its events.
 STARTS_OFF_TYPES = frozenset({"calendar"})
+#: Provider types with no switch of their own: an account's connection runs while a capability
+#: that ``needs`` it is on, and stops after the last one goes off (#3843).
+NO_SWITCH_TYPES = frozenset({"connection"})
 # NOTE: this set MUST equal the runtime type-handler registry
 # (providers/registry.py register_type_handler(...) calls). ``prompt`` was a
 # registered handler (PromptTypeHandler) but was missing here — so
