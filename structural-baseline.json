@@ -216,6 +216,8 @@
       "app_code",
       "approval_decision",
       "calendar_providers",
+      "chat_log",
+      "chat_text",
       "check_work",
       "cli",
       "cli_app_new",

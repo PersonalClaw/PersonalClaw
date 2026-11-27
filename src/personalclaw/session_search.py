@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from personalclaw import chat_log
+from personalclaw import chat_text
 from personalclaw.sqlite_compat import FTS5_REMEDY, connect, probe, sqlite3
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ MIN_QUERY_CHARS = 2
 # archivable through the index — the transcript is still the record. A longer session is
 # indexed as far as this; a search reads it directly within `LONG_READ_BYTES`, and past that
 # says it looked in only its beginning (`search`).
-_MAX_SESSION_CHARS = chat_log.SEARCH_CHARS
+_MAX_SESSION_CHARS = chat_text.SEARCH_CHARS
 
 #: 🔑 A session's FTS row has the ROWID of its ``indexed`` row. ``session_key`` is an UNINDEXED
 #: column of an FTS5 table, so finding a session's row by its key reads EVERY row: replacing one
@@ -518,7 +518,7 @@ def reindex_session(session_key: str, log=None) -> bool:
 def _transcript_text(path: Path) -> str | None:
     """What a session is found by: each message's text but a system note's, in order — read
     only as far as the index keeps. ``None`` when the transcript cannot be read."""
-    return chat_log.text_of(path, _MAX_SESSION_CHARS)
+    return chat_text.text_of(path, _MAX_SESSION_CHARS)
 
 
 def _source_stamp(log, key: str) -> tuple[float, int]:

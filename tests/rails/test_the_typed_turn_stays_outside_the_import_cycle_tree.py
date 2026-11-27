@@ -24,7 +24,15 @@ from rails_repo import REPO
 from scripts import generate_structural_baseline as gen
 
 #: The units of the typed turn, each outside the cycle.
-KEPT_OUT = ("run_result", "tool_families", "turn_origin", "turn_row_words", "turn_rows", "turns")
+KEPT_OUT = (
+    "chat_text",
+    "run_result",
+    "tool_families",
+    "turn_origin",
+    "turn_row_words",
+    "turn_rows",
+    "turns",
+)
 
 
 def tied_in(graph: gen.UnitGraph, units: tuple[str, ...]) -> list[str]:

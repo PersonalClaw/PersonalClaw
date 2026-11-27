@@ -13,18 +13,16 @@ test_every_chat_reader_uses_the_chat_log_tree.py`` names each one that reads a c
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
 from personalclaw import chat_record, turn_rows, turns
+from personalclaw.chat_text import SEARCH_CHARS, text_of
 from personalclaw.history import ConversationLog, model_view, model_window, read_memory_mode
 
 #: How much of a chat's text the search index keeps (``session_search``).
-SEARCH_CHARS = 200_000
 _EMPTY: Mapping[str, Any] = MappingProxyType({})
 
 
@@ -146,30 +144,3 @@ class ChatLog:
                 if part.id == part_id:
                     return part
         return None
-
-
-def text_of(path: Path, limit: int = SEARCH_CHARS) -> str | None:
-    """The text of the transcript at *path* a search finds it by (:meth:`ChatLog.search_text`)."""
-    parts: list[str] = []
-    size = 0
-    try:
-        with open(path, "rb") as handle:
-            for raw in handle:
-                if not raw.strip():
-                    continue
-                try:
-                    data = json.loads(raw)
-                except ValueError:
-                    continue
-                if not isinstance(data, dict) or data.get("_type") == "metadata":
-                    continue
-                if data.get("role") == "system":
-                    continue
-                text = str(data.get("content", "") or "")
-                parts.append(text)
-                size += len(text) + 1
-                if size >= limit:
-                    break
-    except OSError:
-        return None
-    return "\n".join(parts)
