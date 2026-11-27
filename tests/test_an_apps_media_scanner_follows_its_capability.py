@@ -358,3 +358,24 @@ def test_a_hand_registration_after_an_unregister_stays_when_the_scanner_stops(
     registry_module.get_provider_registry().disable(APP, "talk")
     assert speech.provider_named("media-kit:ears") is ears
     assert voices.provider_named("media-kit:voice") is voice
+
+
+def test_a_hand_registration_over_a_scanners_name_stays_when_the_scanner_stops(
+    tmp_path, models
+) -> None:
+    """Registered by hand over the scanner's adapter, with no unregister first, the adapter is the
+    hand's: the scanner stopping does not take it away."""
+
+    class _Hand:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    _install(tmp_path)
+    assert speech.provider_named("media-kit:ears") is not None
+    assert voices.provider_named("media-kit:voice") is not None
+    ears, voice = _Hand("media-kit:ears"), _Hand("media-kit:voice")
+    speech.register_provider(ears)  # type: ignore[arg-type]
+    voices.register_provider(voice)  # type: ignore[arg-type]
+    registry_module.get_provider_registry().disable(APP, "talk")
+    assert speech.provider_named("media-kit:ears") is ears
+    assert voices.provider_named("media-kit:voice") is voice

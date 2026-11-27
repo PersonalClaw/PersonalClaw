@@ -31,6 +31,11 @@ _PIPER_NAMES = ("piper-tts", "piper")
 
 def register_provider(provider: TtsProvider) -> None:
     _providers[provider.name] = provider
+    # Registered by hand, it is neither a scanner's nor a remote adapter built from config,
+    # whatever stood under its name before: a scanner that stops, or an account that leaves, does
+    # not take it away. The scanner and family passes mark their own after registering them.
+    _scanned_names.discard(provider.name)
+    _remote_names.discard(provider.name)
 
 
 def unregister_provider(name: str) -> None:
