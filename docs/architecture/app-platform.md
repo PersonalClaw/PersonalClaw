@@ -1111,6 +1111,14 @@ refused: what its build registered is gone, and a scheduled job of it does not s
 Its repair, its switch and its settings stay usable. `paused`, the app's Pause and spending cap
 (#3865), joins these states when it lands.
 
+The registry follows the availability board (`providers/availability_follow.py`, subscribed at
+boot): an `unavailable` answer for a built capability takes it down at once through the owner's
+switch-off path, keeping its switch, and one measured unavailable before it is built is not built,
+so nothing of it can be called while it reads `unavailable` with Check again. An `available`
+answer builds it again once the board has read available for a settling interval (60 s, doubled
+after each flip back, up to 30 min), so a check that flips rebuilds once; the owner's Check again
+builds at once. A check that failed or timed out (`unknown`) changes nothing.
+
 A capability may declare its own check of the settings a form saves for it (`settingsCheck`,
 `module.path:function`, resolved as `implementation` is; core feature `settings-check`). Every
 route that saves the app's settings asks it before it writes, with the settings that capability

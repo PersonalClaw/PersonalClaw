@@ -143,6 +143,15 @@ class AvailabilityBoard:
         self._inflight: set[str] = set()
         self._task: asyncio.Task[None] | None = None
         self._proc: asyncio.subprocess.Process | None = None
+        self._listeners: list[Any] = []
+
+    def subscribe(self, listener: Any) -> None:
+        """Call ``listener(name, implementation, answer)`` on the loop for each measured answer as
+        it is recorded (``implementation`` is ``None`` for one about the whole app). The board
+        knows nothing of its listeners: the gateway subscribes the registry's follower
+        (``availability_follow``). Subscribing one twice keeps one."""
+        if listener not in self._listeners:
+            self._listeners.append(listener)
 
     # ── reads ───────────────────────────────────────────────────────────
 
@@ -302,6 +311,11 @@ class AvailabilityBoard:
             self._keys_by_name.setdefault(name, set()).add(key)
             self._answers[key] = answer
             self._measured_at[key] = now
+        for listener in list(self._listeners):
+            try:
+                listener(name, impl, answer)
+            except Exception:  # noqa: BLE001 — a listener's failure is not the measurement's
+                logger.warning("an availability listener failed", exc_info=True)
         return keys
 
     def _settle(self, names: list[str], reported: set[_Key], reason: str) -> None:

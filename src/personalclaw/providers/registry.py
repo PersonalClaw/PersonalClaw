@@ -158,6 +158,13 @@ class ProviderRegistry:
         """Enable a single capability's record."""
         if ext.enabled:
             return True
+        if _measured_unavailable(ext):
+            # The board measured it unable to run here: it is not built, so nothing of it can be
+            # called, and it reads `unavailable` with its repair until the board says otherwise
+            # (`availability_follow` builds it then).
+            ext.error, ext.blocked, ext.needs_setup = "", "", False
+            logger.info("Not enabling %s: measured unavailable on this machine", ext.key)
+            return False
         ext.needs_setup = False
         ext.blocked = self._unmet_need(ext)
         if ext.enabled:
@@ -356,6 +363,15 @@ def state_changes() -> int:
 def _changed() -> None:
     global _state_changes  # noqa: PLW0603 — one counter for the process
     _state_changes += 1
+
+
+def _measured_unavailable(rec: RegisteredProvider) -> bool:
+    """Whether the availability board's last answer for *rec* is that it cannot run here. Read as
+    measured: this schedules no check."""
+    from personalclaw.providers.availability import UNAVAILABLE, get_availability_board
+
+    answer = get_availability_board().peek(rec.name, rec.provider_config.implementation)
+    return answer is not None and answer.state == UNAVAILABLE
 
 
 def _runs_on_demand(rec: RegisteredProvider) -> bool:

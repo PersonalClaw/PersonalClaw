@@ -455,6 +455,10 @@ async def handle_recheck_availability(request: web.Request) -> web.Response:
             "not_found", message="No provider is registered under that name.", status=404
         )
     board = get_availability_board()
+    from personalclaw.providers.availability_follow import get_follower
+
+    # The owner asked: an AVAILABLE answer builds what waited on it at once (no settling).
+    get_follower().asked(name)
     board.recheck(name)
     return web.json_response(
         {

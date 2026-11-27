@@ -239,3 +239,26 @@ def test_a_job_of_a_blocked_capability_does_not_start(home) -> None:
     info, why, spawner = _start()
     assert info is None and not spawner.started
     assert why.startswith("the scheduled job waits: Mail Kit's Mail in your Inbox is blocked"), why
+
+
+def test_a_job_of_a_capability_measured_unavailable_does_not_start(home, monkeypatch) -> None:
+    import time
+
+    from personalclaw.providers import availability
+
+    _install(home)
+    board = availability.AvailabilityBoard()
+    monkeypatch.setattr(availability, "_board", board)
+    board._record(
+        APP,
+        "provider:create",
+        availability.Availability(
+            availability.UNAVAILABLE, "ffmpeg is not installed.", time.time()
+        ),
+    )
+    info, why, spawner = _start()
+    assert info is None and not spawner.started
+    assert why == (
+        "the scheduled job waits: Mail Kit's Mail in your Inbox is unavailable: "
+        "ffmpeg is not installed."
+    )
