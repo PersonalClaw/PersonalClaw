@@ -7853,6 +7853,14 @@
     ],
     "returns": "ProviderEntry"
    },
+   "held": {
+    "kind": "method",
+    "params": [
+     {"annotation": "str", "kind": "positional_or_keyword", "name": "type_"},
+     {"annotation": "str", "kind": "keyword_only", "name": "kind"}
+    ],
+    "returns": "str"
+   },
    "list_entries": {
     "kind": "method",
     "params": [],
