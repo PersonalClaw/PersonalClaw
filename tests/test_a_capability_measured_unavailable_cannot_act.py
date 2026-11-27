@@ -77,6 +77,16 @@ async def _say(board: AvailabilityBoard, impl: str, state: str, reason: str = ""
     await _follower().idle()
 
 
+async def _built(count: int = 1, *, within: float = 10.0) -> None:
+    """Wait until the follower has built *count* capabilities again: the event the settle ends
+    in, not a guess at how long it takes."""
+    deadline = time.monotonic() + within
+    while _follower().builds < count:
+        assert time.monotonic() < deadline, f"no rebuild within {within:g}s"
+        await asyncio.sleep(0.01)
+    await _follower().idle()
+
+
 def _switched_on(capability: str) -> bool:
     meta = manager._read_installed(APP)
     assert meta is not None and meta.capabilities is not None
@@ -138,8 +148,7 @@ async def test_available_again_it_is_built_once_the_board_has_settled(
     await _say(board, TOOLS_IMPL, UNAVAILABLE, NO_FFMPEG)
     await _say(board, TOOLS_IMPL, AVAILABLE)
     assert not await _tool_resolves(), "not before the board has read available for a while"
-    await asyncio.sleep(0.15)
-    await _follower().idle()
+    await _built(1)
     assert await _tool_resolves()
     assert status_of(APP, "lookup").state == "running"
     assert _follower().builds == 1
@@ -153,8 +162,7 @@ async def test_a_check_that_flips_rebuilds_at_most_once(kit, board) -> None:  # 
         await _say(board, TOOLS_IMPL, AVAILABLE)
     assert _follower().builds == 0, "no build while it keeps flipping"
     assert _follower().settle_for((APP, TOOLS_IMPL)) == 0.4, "the wait grew to its ceiling"
-    await asyncio.sleep(0.6)
-    await _follower().idle()
+    await _built(1)
     assert _follower().builds == 1
     assert await _tool_resolves()
 
