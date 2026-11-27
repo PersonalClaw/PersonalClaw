@@ -44,7 +44,8 @@ STARTING = "starting"
 RUNNING = "running"
 FAILED = "failed"
 UNAVAILABLE = "unavailable"
-STATES = frozenset({OFF, NEEDS_SETUP, STARTING, RUNNING, FAILED, UNAVAILABLE})
+BLOCKED = "blocked"
+STATES = frozenset({OFF, NEEDS_SETUP, STARTING, RUNNING, FAILED, UNAVAILABLE, BLOCKED})
 
 
 @dataclass(frozen=True)
@@ -349,6 +350,8 @@ def capability_status(
         return CapabilityStatus(True, UNAVAILABLE, unavailable)
     if rec.enabled:
         return CapabilityStatus(True, RUNNING)
+    if rec.blocked:
+        return CapabilityStatus(True, BLOCKED, rec.blocked)
     if rec.needs_setup:
         return CapabilityStatus(True, NEEDS_SETUP, rec.error)
     if rec.error:
@@ -375,6 +378,7 @@ _PHRASES = {
     NEEDS_SETUP: ("needs setup", "need setup"),
     FAILED: ("failed", "failed"),
     UNAVAILABLE: ("is unavailable", "are unavailable"),
+    BLOCKED: ("is blocked", "are blocked"),
 }
 
 

@@ -1070,10 +1070,18 @@ whose app does not serve that kind now is left out before its stored key is read
 registries drop the adapter they built for it. A native app's capabilities are always on. A settings save retries a capability that failed only
 while it is switched on.
 
+A capability may name, in `needs`, other capabilities of its app it cannot act without (a channel
+app's trigger listens on its chat's connection); the manifest refuses an id that is not the app's,
+the capability itself, or a cycle. Switched on while a need is not running, it is not built and is
+`blocked`, naming the need ("It needs Mail in your Inbox, which is not running."); once the need
+runs it is built, and when the need stops it is torn down first and blocked again. A need is
+never switched on for the owner, and a blocked capability switched off is off.
+
 What a capability is doing is read in one place, `capability_status`: its switch (`on`) beside
 its effective state, `off` (it or its app is switched off), `needs_setup` (an account field it
 requires is empty), `starting`, `running`, `failed` (with the sentence its build failed with) or
-`unavailable` (the availability check's reason, as last measured: a status read starts no check).
+`unavailable` (the availability check's reason, as last measured: a status read starts no check)
+or `blocked` (a capability it needs is not running).
 Each `/api/apps` row's `capabilities` carry `on`, `status` and `reason`, and the row's
 `capabilitySummary` is the app's one line about them ("2 of 3 capabilities running · Mail in your
 Inbox failed: the token was refused"); the switch routes answer with the same reading, and so

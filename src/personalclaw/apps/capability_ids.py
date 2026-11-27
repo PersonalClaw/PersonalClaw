@@ -115,8 +115,45 @@ def capability_refusals(manifest: AppManifest) -> list[str]:
         named.append((path, p, cid))
     errors += _label_refusals(named)
     errors += _rename_refusals(paths, set(seen_ids), retired)
+    errors += _needs_refusals(named)
     errors += _shared_word_refusals(paths)
     return errors
+
+
+def _needs_refusals(named: list[tuple[str, ProviderConfig, str]]) -> list[str]:
+    """Each of a capability's ``needs`` is another of the app's capability ids, and no capability
+    needs itself through any chain of them (#3843)."""
+    ids = {cid for _, _, cid in named}
+    errors: list[str] = []
+    graph: dict[str, list[str]] = {}
+    for path, p, cid in named:
+        if "needs" in p.not_lists:
+            errors.append(_not_a_list(f"{path}.needs", p.not_lists["needs"]))
+            continue
+        for need in p.needs:
+            if need == cid:
+                errors.append(f"{path}.needs names the capability itself ({cid!r})")
+            elif need not in ids:
+                errors.append(f"{path}.needs names {need!r}, which is not one of the app's ids")
+        graph[cid] = [n for n in p.needs if n in ids and n != cid]
+    for start in graph:
+        cycle = _cycle_from(start, graph)
+        if cycle and cycle[0] == min(cycle[:-1]):  # each cycle said once
+            errors.append(f"needs makes a cycle: {' -> '.join(cycle)}")
+    return errors
+
+
+def _cycle_from(start: str, graph: dict[str, list[str]]) -> list[str]:
+    """The ids of a cycle of ``needs`` back to *start*, or none."""
+    stack: list[tuple[str, list[str]]] = [(start, [start])]
+    while stack:
+        node, path = stack.pop()
+        for need in graph.get(node, []):
+            if need == start:
+                return [*path, start]
+            if need not in path:
+                stack.append((need, [*path, need]))
+    return []
 
 
 def _not_a_list(field: str, raw: object) -> str:

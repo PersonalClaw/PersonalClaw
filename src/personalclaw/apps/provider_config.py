@@ -244,6 +244,10 @@ class ProviderConfig:
     #: app panel can switch a capability on, one whose manifest says nothing starts on, as every
     #: capability did before the switches.
     startsOn: bool = True  # noqa: N815
+    #: The ids of the app's other capabilities this one cannot act without (#3843): while one is
+    #: not running, this one is not built and is ``blocked``, naming it. A need is never switched
+    #: on for the owner.
+    needs: list[str] = field(default_factory=list)
     not_booleans: dict[str, Any] = field(default_factory=dict, init=False, compare=False)
     not_lists: dict[str, Any] = field(default_factory=dict, init=False, compare=False)
 
@@ -287,6 +291,8 @@ class ProviderConfig:
             d["renamedFrom"] = list(self.renamedFrom)
         if self.requiresAccountFields:
             d["requiresAccountFields"] = list(self.requiresAccountFields)
+        if self.needs:
+            d["needs"] = list(self.needs)
         if self.type:
             d["type"] = self.type
         if self.implementation:
@@ -319,6 +325,7 @@ class ProviderConfig:
         autonomy_raw = data.get("autonomy", {})
         renamed = data.get("renamedFrom", [])
         required = data.get("requiresAccountFields", [])
+        needs = data.get("needs", [])
         provider = cls(
             type=str(data.get("type", "")),
             implementation=str(data.get("implementation", "")),
@@ -329,6 +336,7 @@ class ProviderConfig:
             requiresAccountFields=(
                 [str(x) for x in required] if isinstance(required, list) else []
             ),
+            needs=[str(x) for x in needs] if isinstance(needs, list) else [],
             multiInstance=strict_bool(data.get("multiInstance"), field="multiInstance"),
             settingsSchema=dict(data.get("settingsSchema", {})),  # noqa: N815
             settingsCheck=str(data.get("settingsCheck", "") or ""),  # noqa: N815
@@ -348,7 +356,7 @@ class ProviderConfig:
             execution=str(data.get("execution", EXECUTION_IN_PROCESS) or EXECUTION_IN_PROCESS),
         )
         provider.not_booleans = _not_booleans(data, "multiInstance", "startsOn")
-        provider.not_lists = _not_lists(data, "renamedFrom", "requiresAccountFields")
+        provider.not_lists = _not_lists(data, "renamedFrom", "requiresAccountFields", "needs")
         return provider
 
 

@@ -46,6 +46,9 @@ class RegisteredProvider:
     #: Whether its last enable was held because an account field it requires is empty (#3842):
     #: ``error`` then says which, and its status reads ``needs_setup``, not ``failed``.
     needs_setup: bool = False
+    #: Why this capability, switched on, is not built: a capability it ``needs`` is not running
+    #: (#3843). Built once its needs run; ``""`` while it runs or is off.
+    blocked: str = ""
 
     def __post_init__(self) -> None:
         if not self.capability:
@@ -156,6 +159,11 @@ class ProviderRegistry:
         if ext.enabled:
             return True
         ext.needs_setup = False
+        ext.blocked = self._unmet_need(ext)
+        if ext.blocked:
+            ext.error = ""
+            logger.info("Not enabling %s: %s", ext.key, ext.blocked)
+            return False
         handler = self._type_handlers.get(ext.provider_config.type)
         if not handler:
             ext.error = f"No type handler for provider type: {ext.provider_config.type}"
@@ -181,6 +189,7 @@ class ProviderRegistry:
             ext.enabled = True
             _changed()
             logger.info("Enabled extension %s (type=%s)", ext.key, ext.provider_config.type)
+            self._start_waiting(ext)
             return True
         except Exception as exc:
             ext.error = str(exc)
@@ -201,10 +210,30 @@ class ProviderRegistry:
         results = [self._enable_one(rec) for rec in records]
         return all(results)
 
+    def _unmet_need(self, ext: RegisteredProvider) -> str:
+        """Why *ext* cannot be built yet: the first capability it ``needs`` that is not running,
+        or ``""``."""
+        for need in ext.provider_config.needs:
+            rec = self._extensions.get(f"{ext.name}/{need}")
+            if rec is None or not rec.enabled:
+                return _needs_sentence(rec, need)
+        return ""
+
+    def _start_waiting(self, ext: RegisteredProvider) -> None:
+        """Build the capabilities of *ext*'s app that were blocked waiting for it."""
+        for rec in self.list_for_app(ext.name):
+            if rec.blocked and ext.capability in rec.provider_config.needs:
+                self._enable_one(rec)
+
     def _disable_one(self, ext: RegisteredProvider) -> None:
-        """Tear down a single capability's live instance."""
+        """Tear down a single capability's live instance, after the capabilities of its app that
+        need it, which are then blocked until it runs again."""
         if not ext.enabled:
             return
+        for rec in self.list_for_app(ext.name):
+            if rec.enabled and ext.capability and ext.capability in rec.provider_config.needs:
+                self._disable_one(rec)
+                rec.blocked = _needs_sentence(ext, ext.capability)
         handler = self._type_handlers.get(ext.provider_config.type)
         if handler and ext.provider_instance:
             try:
@@ -219,9 +248,11 @@ class ProviderRegistry:
         logger.info("Disabled extension %s (type=%s)", ext.key, ext.provider_config.type)
 
     def disable(self, name: str, capability: str | None = None) -> bool:
-        """Disable one capability of app *name*, or every one when *capability* is ``None``."""
+        """Disable one capability of app *name*, or every one when *capability* is ``None``. A
+        capability disabled is off, not blocked: it is not built when its needs come back."""
         for rec in self._selected(name, capability):
             self._disable_one(rec)
+            rec.blocked = ""
         return True
 
     def rebuild(self, name: str, capability: str | None = None) -> None:
@@ -291,6 +322,12 @@ def state_changes() -> int:
 def _changed() -> None:
     global _state_changes  # noqa: PLW0603 — one counter for the process
     _state_changes += 1
+
+
+def _needs_sentence(need: RegisteredProvider | None, capability: str) -> str:
+    """What a capability blocked on *need* (its record, or ``None`` when its app has none) says."""
+    label = (need.provider_config.label if need is not None else "") or capability
+    return f"It needs {label}, which is not running."
 
 
 def _needs_setup(ext: RegisteredProvider) -> str:
