@@ -196,6 +196,8 @@ export interface Baselines {
 
 /** What the run measured, for the spec to write as the baseline when asked to. */
 export interface Measured {
+  /** Timing probe: the walk's presses and its time. */
+  walkTime?: { presses: number; stops: number; ms: number }
   tree: string
   targets: Record<string, string[]>
   known: Record<string, string[]>
@@ -1170,7 +1172,9 @@ export async function runMatrix(page: Page, ctx: SurfaceContext, baselines: Base
   await baselined(STEPS.zoom, () => zoomFindings(page))
   let walk: Walk = { stops: [], presses: 0, cap: TAB_CAP, capped: false, trapped: null, held: null, unreached: [] }
   await step(STEPS.keyboard, async () => {
+    const t0 = Date.now()
     walk = await tabWalk(page, ctx.walkLimit?.stops)
+    measured.walkTime = { presses: walk.presses, stops: walk.stops.length, ms: Date.now() - t0 }
     return keyboardFindings(walk, ctx)
   }, false)
   await step(STEPS.coverage, async () => coverageFindings(walk, ctx), false)

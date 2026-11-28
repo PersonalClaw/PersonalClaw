@@ -477,6 +477,9 @@ async function checkSurface(page: Page, info: TestInfo, ctx: SurfaceContext, id:
     })
   })
   writeBaselines(id, ctx.theme, measured, info)
+  // Timing probe: each surface's walk, presses and time, beside its baseline.
+  mkdirSync(BASELINE_DIR, { recursive: true })
+  writeFileSync(join(BASELINE_DIR, `zztime-${id}-${ctx.theme}-linux.json`), JSON.stringify(measured.walkTime ?? null) + '\n')
   await info.attach(`ui-quality-${id}-${ctx.theme}.txt`, { body: report.join('\n'), contentType: 'text/plain' })
 }
 
