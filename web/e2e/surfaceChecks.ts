@@ -634,7 +634,8 @@ export interface Walk {
   /** The control a Tab press left focus on, when one did (a keyboard trap), else null. */
   trapped: string | null
   /** Focus held in a ring that no dialog declares: a script's focus trap with no dialog role, the
-   *  element holding the ring, how many tab stops lie outside it, and which `KNOWN_FOCUS_TRAPS`
+   *  element holding the ring, how many tab stops lie outside it (out of reach once focus is in it,
+   *  whether or not the walk read them on its way in), and which `KNOWN_FOCUS_TRAPS`
    *  selectors it sits inside. Null when the walk left the page, or wrapped inside a modal. */
   held: { box: string; outside: number; within: string[] } | null
   /** The page's tab stops at rest the walk never reached, each named once, a repeat of a name
@@ -643,8 +644,10 @@ export interface Walk {
 }
 
 /** Tab through the focus ring once, from the top of the page, reading every stop. It ends when
- *  focus comes back to a control it has already read (the ring wrapped), leaves the page, stays on
- *  one control (a trap) or reaches the cap, and says which.
+ *  focus comes back to a control it has already read (the ring wrapped), stays on one control (a
+ *  trap) or reaches the cap, and says which. Focus that leaves the page past its last stop comes
+ *  back at the top on the next press, so the walk goes on round; only a page where nothing takes
+ *  focus ends it there.
  *
  *  A repeat is the same ELEMENT again, never a look-alike. It once ended at the first stop whose
  *  description matched an earlier one, so an answer's Copy, drawn as the user turn's Copy above it,
@@ -662,7 +665,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
   // focused every control in turn, leaving it on the LAST one. From there the first Tab leaves the
   // page and the walk reads nothing (measured: 155 of 189 surfaces). A `tabindex=-1` sentinel at
   // the start of <body>, focused and then left, puts the starting point before every stop.
-  await page.evaluate(() => {
+  await page.evaluate((traps) => {
     const s = document.createElement('span')
     s.id = 'pcq-walk-start'
     s.tabIndex = -1
@@ -685,27 +688,36 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       const h = c as HTMLElement
       return h !== s && h.tabIndex >= 0 && !c.matches(':disabled') && !c.closest('[inert]') && q.shown(c)
     })
-    ;(window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk = { seen: new WeakSet(), order: [], last: null, wrapTo: null, census }
-  })
+    ;(window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk = { seen: new WeakSet(), order: [], last: null, wrapTo: null, census, traps }
+  }, [...trapSelectors])
   const stops: Stop[] = []
   let trapped: string | null = null
   let presses = 0
   let ended = false
+  // Focus that leaves the page (past its last stop) comes back at the top on the next press, as a
+  // user's next Tab does: the walk goes on round, and ends on a repeat. So a page whose first press
+  // a script takes (an open slash menu takes Tab to choose its command) is still read from the top.
+  let left = false
+  let leftEver = false
   while (presses < cap) {
     await page.keyboard.press('Tab')
     presses++
     const s = await page.evaluate(async () => {
       const el = document.activeElement
-      if (!el || el === document.body) return null
+      const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
+      if (!el || el === document.body) {
+        walk.last = null
+        return null
+      }
       const q = (window as unknown as { __pcq: Pcq }).__pcq
       const e = el as HTMLElement
-      const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
       const again = el === walk.last
       walk.last = el
       if (again && el.tagName === 'IFRAME') return { end: 'inside' as const }
       // A modal's own focus trap holding its one control is its ring wrapping, not a trap: Escape
-      // closes it, and the census reads only the modal.
-      if (again && el.closest('dialog[open],[aria-modal="true"]')) {
+      // closes it, and the census reads only the modal. So is a declared focus trap's
+      // (`KNOWN_FOCUS_TRAPS`): the ring is then held, and declared, rather than a keyboard trap.
+      if (again && (el.closest('dialog[open],[aria-modal="true"]') || walk.traps.some((sel) => el.closest(sel)))) {
         walk.wrapTo = el
         return { end: 'wrapped' as const }
       }
@@ -806,9 +818,15 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       return { ...base, announced: focusedSettled !== restingSettled, credited: false, ring, boundary }
     })
     if (!s) {
-      ended = true
-      break
+      // Twice running: nothing on the page takes focus at all.
+      if (left) {
+        ended = true
+        break
+      }
+      left = leftEver = true
+      continue
     }
+    left = false
     if ('end' in s) {
       if (s.end === 'inside') continue
       if (s.end === 'trapped') trapped = s.desc
@@ -817,7 +835,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
     }
     stops.push(s)
   }
-  const { unreached, held } = await page.evaluate((selectors) => {
+  const { unreached, held } = await page.evaluate(([selectors, ordinary]) => {
     const q = (window as unknown as { __pcq: Pcq }).__pcq
     const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
     const out: string[] = []
@@ -835,8 +853,9 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
     // trap holding its ring (the command palette keeps one, with no dialog role by design). What lies
     // outside the ring is out of reach while it is open, as behind a modal, so only stops inside the
     // ring's container are owed a visit: the nearest element holding every stop of the ring.
+    // A wrap after focus went round past the end of the page is the browser's own: no trap.
     let ringBox: Element | null = null
-    if (walk.wrapTo) {
+    if (walk.wrapTo && !ordinary) {
       const ring = walk.order.slice(walk.order.indexOf(walk.wrapTo))
       ringBox = ring[0]
       while (ringBox && !ring.every((r) => ringBox!.contains(r))) ringBox = ringBox.parentElement
@@ -868,12 +887,14 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
     for (const g of groups.values()) if (!g.reached) out.push(g.name)
     document.getElementById('pcq-walk-start')?.remove()
     return { unreached: out, held }
-  }, [...trapSelectors])
+  }, [[...trapSelectors], leftEver] as const)
   return { stops, presses, cap, capped: !ended && presses >= cap, trapped, held, unreached }
 }
 
 /** What the walk keeps in the page between its presses. */
 interface PcqWalk {
+  /** The `KNOWN_FOCUS_TRAPS` selectors this walk was given. */
+  traps: string[]
   seen: WeakSet<Element>
   /** The stops read, in order. */
   order: Element[]
@@ -931,7 +952,7 @@ export function keyboardFindings(
   return [
     ...(walk.trapped ? [`Tab leaves focus where it is on ${walk.trapped}: a keyboard trap (WCAG 2.1.2)`] : []),
     ...(walk.held && !mine.some((k) => walk.held!.within.includes(k.within))
-      ? [`focus is held inside ${walk.held.box}: a script's focus trap with no dialog role, ${walk.held.outside} tab stops outside it out of reach`]
+      ? [`focus is held inside ${walk.held.box}: a script's focus trap with no dialog role, and the ${walk.held.outside} tab stops outside it are out of reach once focus is inside`]
       : []),
     ...mine.filter((k) => !walk.held?.within.includes(k.within))
       .map((k) => `KNOWN_FOCUS_TRAPS names ${k.within} here, but the walk is not held there: delete the entry (${k.why})`),
