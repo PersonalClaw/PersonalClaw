@@ -14,10 +14,20 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **A workflow's judge passes no longer promise to end its loop: the bundled templates drop `stop_condition`, which nothing read, and a saved workflow that still declares it runs as before.**
 - **Hooks on a tool call now run at the same time: the policy commands and scripts bound to an agent start together, so a call waits only for the slowest one, and the first block in the hooks' order still refuses the call in its words. Copies of one hook (the same action, matcher, timeout and grant) run once per fire. A hook that doesn't answer in time refuses the call too, naming itself and how long it had, and each hook keeps how long its last run took. A policy script that writes a file another hook also writes should lock it, or the two should be merged into one hook. A hook that sends a message, writes a store or comes from an app, and every hook on any other event, still runs one after another in its configured order.**
 
 ### Fixed
 
+- **An automation's workflow run, or its action, that the day's spend ceiling refused no longer counts toward pausing the automation: its run is held, as an agent the ceiling ended is, with the refusal's own sentence. A run its own spend cap stopped still counts, since nothing resets that cap. For apps, `personalclaw.sdk.action.ActionResult` has `budget_scope`: `"day"` on a failure classed `"budget"` that the day's ceiling refused, `"run"` for a run's own cap, and `""` when not said, which counts as before.**
+- **An automation's run is held as the day's spend ceiling's only when that ceiling refused a call during it. An app's action that said the day's ceiling stopped it, with nothing refused, put PersonalClaw's own advice to raise your ceiling on its run; such a run now counts as a failure, as any other does.**
+- **A workflow's judge gate that does not accept the work ends the run saying to fix what the judge found, not to change the step.**
+- **A loop's next cycle is told why the judge's last pass was set aside, in the general, open-ended goal and verifiable goal templates.**
+- **A workflow loop whose judge hands the decision to you stops after that round and asks you, in the judge's words, instead of running its next rounds first.**
+- **A General loop started with a document holds its judge's pass to that document being there, found where its Document panel finds it, as deep research's judge already was.**
+- **An open-ended goal loop's cycle judge can say it cannot tell whether the goal is met, and after two such cycles in a row the loop pauses and asks you with its reason, instead of running more cycles.**
+- **A workflow step whose helper a spend cap stopped ends as the cap's stop, saying how to lift the cap, with Retry, instead of telling you to change the step.**
+- **For apps, `personalclaw.sdk.channel.SubagentInfo` has `spend_cap`: the spend ceiling's own words when one refused a call the helper made (`headline`, `fix`, `scope`), `{}` otherwise. Core sets it; a channel app that builds a `SubagentInfo` needs no change.**
 - **A write to your editor's project settings (`.vscode/settings.json`, a `.code-workspace` file, `.zed/settings.json`), which name the interpreter, formatter or terminal your editor starts when you open the folder, asks you every time, whatever Trust, YOLO or a standing grant would answer. The card names the file and what runs it, and unattended work is refused it.**
 
 ## [0.4.2] — 2026-11-27
