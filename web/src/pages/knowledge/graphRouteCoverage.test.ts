@@ -130,9 +130,11 @@ describe('the knowledge graph is reachable as a harness route', () => {
     //    bare route never reached the graph
     const view = read('src/pages/library/powerUserView.ts')
     expect(view, `the library must read its tab from '${param}'`).toMatch(new RegExp(`isPowerTab\\(query\\.${param}\\)`))
-    expect(view, `'${value}' must be one of the tabs`).toMatch(new RegExp(`POWER_TABS = \\[[^\\]]*'${value}'`))
+    // The tabs are the More tab's (`libraryTabs.ts`), which the shell reads without the page.
+    const tabsOf = read('src/pages/library/libraryTabs.ts')
+    expect(tabsOf, `'${value}' must be one of the tabs`).toMatch(new RegExp(`POWER_TABS = \\[[^\\]]*'${value}'`))
     const page = read('src/pages/library/LibraryPage.tsx')
-    expect(page).toMatch(/powerUserPlace\(raw, power\.stored, narrowed\)/)
+    expect(page).toMatch(/powerUserPlace\(raw, power\.stored\)/)
     expect(page).toMatch(/<PowerTabPanel tab=\{place\.tab\}/)
 
     // 5. and renders the graph in that tab

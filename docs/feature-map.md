@@ -14,15 +14,15 @@ file and the app differ.
 | `#/dashboard` | Home | Home | Home | `app/CommandPalette.tsx`, `app/onboarding/exitTo.ts`, `app/onboarding/steps.ts`, `lib/api.ts` and 10 more |
 | `#/chat` | Chat | Chat | Chat | `app/approvalDestination.ts`, `app/threadRail.tsx`, `lib/api.ts`, `lib/epoch.ts` and 19 more |
 | `#/projects` | Projects | Projects | Projects | `app/paletteProjectRows.tsx`, `pages/code/CodeSection.tsx`, `pages/library/LibraryPage.tsx`, `pages/library/libraryActions.tsx` and 3 more |
-| `#/library` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
-| `#/knowledge` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
+| `#/library` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › More; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
+| `#/knowledge` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › More; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
 | `#/memory` | Memory | Library, its Memory tab | Memory | `pages/chat/chatTypes.ts`, `pages/chat/composer/ChatComposer.tsx`, `pages/chat/inspector/sections.tsx`, `pages/chat/transcript/RecallLine.tsx` and 5 more |
 | `#/tasks` | All tasks | not in the sidebar | All tasks | `design/tokenRegistry.ts`, `pages/agents/AgentCreatePage.tsx`, `pages/companion/CompanionSections.tsx`, `pages/loops/LoopsSection.tsx` and 8 more |
 | `#/inbox` | Inbox | Platform › Inbox | Inbox; Notifications | `app/approvalDestination.ts`, `lib/useMenuCursor.ts`, `pages/chat/WorkflowProgressCard.tsx`, `pages/dashboard/NeedCards.tsx` and 6 more |
 | `#/automations` | Automations | Platform › Automations | Automations | `pages/schedule/ScheduleDetail.tsx`, `pages/triggers/TriggersSection.tsx` |
 | `#/triggers` | Triggers | Automations, its Triggers tab | none | `lib/api.ts`, `pages/automations/automationTabs.ts`, `pages/chat/ManualAutomationCard.tsx`, `pages/dashboard/widgets/ScheduleWidget.tsx` and 5 more |
 | `#/files` | Files | Library, its Files tab | Files | `pages/artifacts/ArtifactsSection.tsx`, `pages/loops/LoopCockpitPage.tsx`, `ui/TopBar.tsx` |
-| `#/artifacts` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
+| `#/artifacts` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › More; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
 | `#/terminal` | Terminal | not in the sidebar | Terminal | none |
 | `#/capabilities` | Capabilities | Platform › Capabilities | Capabilities | none |
 | `#/agents` | Agents | Capabilities, its Agents tab | Agents | `pages/chat/RoomMembersPanel.tsx`, `pages/dashboard/agents/AgentDay.tsx`, `pages/settings/PacksPanel.tsx` |
@@ -31,7 +31,7 @@ file and the app differ.
 | `#/learning` | Learning | Capabilities, its Learning tab | Learning | `pages/dashboard/NeedCards.tsx`, `pages/dashboard/needs/NeedPanel.tsx`, `pages/projects/ProjectPage.tsx`, `pages/settings/EvalsPanel.tsx` and 2 more |
 | `#/prompts` | Prompts | Capabilities, its Prompts tab | Prompts | `pages/tasks/TasksListPage.tsx`, `ui/forms.tsx` |
 | `#/workflows` | Workflows | Automations, its Workflows tab | Workflows | `app/approvalDestination.ts`, `app/threadRail.tsx`, `lib/api.ts`, `lib/data/keys.ts` and 11 more |
-| `#/apps` | Apps | Capabilities, its Apps tab | Apps; Store | `pages/settings/AppsPanel.tsx`, `pages/settings/SearchPanel.tsx`, `pages/settings/SenderTrustPanel.tsx`, `pages/settings/VoiceProfilesSection.tsx` and 1 more |
+| `#/apps` | Apps | Library, its Apps tab | Apps | `pages/capabilities/capabilityTabs.ts`, `pages/library/libraryTabs.ts`, `pages/settings/AppsPanel.tsx`, `pages/settings/SearchPanel.tsx` and 3 more |
 | `#/settings` | Settings | Settings | Open Settings (Action); Settings | `app/Onboarding.tsx`, `app/onboarding/exitTo.ts`, `app/onboarding/openDuringSetup.ts`, `design/tokenLintRule.ts` and 41 more |
 | `#/notifications` | Inbox | Platform › Inbox | Inbox; Notifications | `app/approvalDestination.ts`, `lib/useMenuCursor.ts`, `pages/chat/WorkflowProgressCard.tsx`, `pages/dashboard/NeedCards.tsx` and 6 more |
 | `#/discover` | Discover | not in the sidebar | Discover | `pages/dashboard/widgets/Discover.tsx` |
@@ -43,6 +43,7 @@ file and the app differ.
 | `#/onboarding` | Home | Home | Home | `app/CommandPalette.tsx`, `app/onboarding/exitTo.ts`, `app/onboarding/steps.ts`, `lib/api.ts` and 10 more |
 | `#/companion` | Companion | Companion, in the phone's drawer only | none | `app/nativePush.ts`, `app/personality.tsx`, `lib/data/keys.ts`, `lib/nativeNotifications.ts` and 2 more |
 | `#/buddy` | buddy | not in the sidebar | none | none |
+| `#/store` | Store | Capabilities, its Store tab | Store | `pages/apps/appRoutes.tsx`, `pages/capabilities/capabilityTabs.ts` |
 
 ## Not findable
 

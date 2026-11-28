@@ -88,7 +88,8 @@ const FilesSection = lazy(() => import('../pages/files/FilesSection').then((m) =
 const ArtifactsSection = lazy(() => import('../pages/artifacts/ArtifactsSection').then((m) => ({ default: m.ArtifactsSection })))
 const MemoryPage = lazy(() => import('../pages/library/MemoryPage').then((m) => ({ default: m.MemoryPage })))
 const LibraryPage = lazy(() => import('../pages/library/LibraryPage').then((m) => ({ default: m.LibraryPage })))
-const AppsSection = lazy(() => import('../pages/apps/AppsSection').then((m) => ({ default: m.AppsSection })))
+const InstalledAppsPage = lazy(() => import('../pages/apps/appRoutes').then((m) => ({ default: m.InstalledAppsPage })))
+const StorePage = lazy(() => import('../pages/apps/appRoutes').then((m) => ({ default: m.StorePage })))
 const AppHostPage = lazy(() => import('../pages/apps/AppHostPage').then((m) => ({ default: m.AppHostPage })))
 const TerminalPage = lazy(() => import('../pages/terminal/TerminalPage').then((m) => ({ default: m.TerminalPage })))
 const Home = lazy(() => import('../pages/dashboard/Home').then((m) => ({ default: m.Home })))
@@ -138,7 +139,7 @@ const NAV: NavItem[] = [
 /** The Library row's palette words: what was the Knowledge and Artifacts rows'. */
 const LIBRARY_KEYWORDS = 'knowledge notes documents sources reports graph artifacts made outputs pages'
 
-const ROUTABLE = new Set([...NAV.map((n) => n.id), 'dashboard', 'tasks', 'terminal', 'agents', 'skills', 'learning', 'tools', 'prompts', 'apps', 'knowledge', 'memory', 'files', 'artifacts', 'notifications', 'discover', 'loop', 'loops', 'code', 'app', 'mission-control', 'triggers', 'workflows'])
+const ROUTABLE = new Set([...NAV.map((n) => n.id), 'dashboard', 'tasks', 'terminal', 'agents', 'skills', 'learning', 'tools', 'prompts', 'apps', 'store', 'knowledge', 'memory', 'files', 'artifacts', 'notifications', 'discover', 'loop', 'loops', 'code', 'app', 'mission-control', 'triggers', 'workflows'])
 /** The routes the shell renders ITSELF, full-screen, from an early return above the nav switch —
  *  `#/onboarding`, `#/companion`, and the buddy (`#/buddy`, and its playground `#/buddy/playground`). Deliberately
  *  outside `NAV`/`ROUTABLE` (none is a rail destination) and every bit as real as the ones inside
@@ -221,7 +222,8 @@ function renderPage(active: string, r: RouteProps) {
     // Capabilities' own address opens its first tab. After the tab's own case, so the route tables
     // the censuses read place each page on its tab's route.
     case 'capabilities': return <AgentsSection {...r} />
-    case 'apps': return <AppsSection {...r} />
+    case 'apps': return <InstalledAppsPage {...r} />
+    case 'store': return <StorePage {...r} />
     case 'app': return <AppHostPage {...r} />
     case 'settings': return <SettingsPage {...r} />
     // Unreachable by construction: every ROUTABLE member has a case above, and an UNKNOWN route
@@ -878,8 +880,8 @@ function AppInner() {
     { id: 'go:learning', label: 'Learning', hint: 'Go to', icon: Brain, keywords: 'Capabilities proposals lessons evals', run: () => navigate('learning') },
     { id: 'go:tools', label: 'Tools', hint: 'Go to', icon: Wrench, keywords: 'Capabilities tool servers mcp', run: () => navigate('tools') },
     { id: 'go:prompts', label: 'Prompts', hint: 'Go to', icon: FileText, keywords: 'Capabilities', run: () => navigate('prompts') },
-    { id: 'go:apps', label: 'Apps', hint: 'Go to', icon: Blocks, keywords: 'Capabilities library installed', run: () => navigate('apps') },
-    { id: 'go:store', label: 'Store', hint: 'Go to', icon: Store, keywords: 'Capabilities apps install browse', run: () => navigate('apps?view=store') },
+    { id: 'go:apps', label: 'Apps', hint: 'Go to', icon: Blocks, keywords: 'Library installed', run: () => navigate('apps') },
+    { id: 'go:store', label: 'Store', hint: 'Go to', icon: Store, keywords: 'Capabilities apps install browse', run: () => navigate('store') },
     { id: 'act:add-tool-server', label: 'Add a tool server', hint: 'Action', icon: Plus, keywords: 'Capabilities tools mcp server connect', run: () => navigate('tools?add=1') },
     // Library's tabs, each a row of its own: they left the sidebar (and Settings) for the one Library row.
     // What adds to the library on its own, one Action row each: the set-up panel and its three
@@ -970,13 +972,13 @@ function AppInner() {
                     {surface === 'capabilities'
                       ? (
                         // The destination's tab strip over the page the address names.
-                        <CapabilitiesSection route={rendered} query={query} navigate={navigate} fallback={<PageFallback />}>
+                        <CapabilitiesSection route={rendered} navigate={navigate} fallback={<PageFallback />}>
                           {renderPage(rendered, { sub, navigate, navEpoch, query, setQuery })}
                         </CapabilitiesSection>
                       )
                       : surface === 'library'
                         ? (
-                          <LibrarySection route={rendered} navigate={navigate} fallback={<PageFallback />}>
+                          <LibrarySection route={rendered} query={query} navigate={navigate} fallback={<PageFallback />}>
                             {renderPage(rendered, { sub, navigate, navEpoch, query, setQuery })}
                           </LibrarySection>
                         )

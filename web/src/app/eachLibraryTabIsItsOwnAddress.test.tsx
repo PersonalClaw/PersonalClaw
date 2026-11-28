@@ -1,8 +1,9 @@
 /** Library is one destination, and each of its tabs is its own address (#3815, #6101).
  *
  *  Knowledge, Files and Artifacts were three sidebar rows, and the memory studio a page of
- *  Settings. They are Library's tabs: Library (one list of everything you keep, which the Knowledge
- *  list and the Artifacts grid became, #6101), Memory and Files. The Knowledge and Artifacts lists'
+ *  Settings. They are Library's tabs: Artifacts (one list of everything you keep, which the Knowledge
+ *  list and the Artifacts grid became, #6101; its tab was called Library until #6490), Memory and
+ *  Files, beside Apps and More (the Power user view, whose views open under More, #6490). The Knowledge and Artifacts lists'
  *  addresses, and the Sources and Reports pages', are redirect rows onto the library, which carry
  *  what they named; their item pages keep their addresses, inside Library. Memory leaves Settings
  *  for `#/memory`: its old address is retired by one row of the redirect table, which carries the
@@ -82,7 +83,7 @@ afterEach(() => {
 
 /** Each tab: its label, its address, and the heading its page shows. */
 const TABS = [
-  ['Library', 'library', 'Library'],
+  ['Artifacts', 'library', 'Artifacts'],
   ['Memory', 'memory', 'Memory'],
   ['Files', 'files', 'Files'],
 ] as const
@@ -108,21 +109,21 @@ const memoryView = () => within(screen.getByRole('radiogroup', { name: 'Memory v
 /** The deeper addresses the issue names, each with the tab it belongs to and what it draws there,
  *  the sub-view the address names. Each opens as itself. */
 const DEEPER = [
-  { address: `knowledge/item/${SAMPLE.knowledge}`, tab: 'Library', draws: () => {
+  { address: `knowledge/item/${SAMPLE.knowledge}`, tab: 'Artifacts', draws: () => {
     expect(heading(), 'the item\'s own page').toBe(ITEM.title)
     expect(reader(), 'not yet in the reader').toBeNull()
   } },
-  { address: `knowledge/item/${SAMPLE.knowledge}?read=1`, tab: 'Library', draws: () => {
+  { address: `knowledge/item/${SAMPLE.knowledge}?read=1`, tab: 'Artifacts', draws: () => {
     expect(heading()).toBe(ITEM.title)
     expect(reader(), 'the item, open in the reader').not.toBeNull()
   } },
-  { address: 'library?view=graph', tab: 'Library', draws: () => expect(subheading(), 'the graph, drawn in place').toBe('Graph') },
-  { address: 'library?setup=feeds', tab: 'Library', draws: () => expect(subheading()).toBe('Feeds, intents and reports') },
-  { address: 'knowledge/new', tab: 'Library', draws: () => expect(heading()).toBe('Add knowledge') },
+  { address: 'library?view=graph', tab: 'More', draws: () => expect(subheading(), 'the graph, drawn in place').toBe('Graph') },
+  { address: 'library?setup=feeds', tab: 'Artifacts', draws: () => expect(subheading()).toBe('Feeds, intents and reports') },
+  { address: 'knowledge/new', tab: 'Artifacts', draws: () => expect(heading()).toBe('Add knowledge') },
   { address: 'files?dir=docs', tab: 'Files', draws: () => {
     expect((screen.getByRole('textbox', { name: 'Go to path' }) as HTMLInputElement).value, 'the folder the address names').toBe('docs')
   } },
-  { address: `artifacts/${SAMPLE.artifact}`, tab: 'Library', draws: () => {
+  { address: `artifacts/${SAMPLE.artifact}`, tab: 'Artifacts', draws: () => {
     expect(heading(), 'the artifact\'s own page, not the grid').toBe('')
     expect(screen.getByTitle('Back to Library')).toBeTruthy()
     expect(within(document.querySelector('main')!).getByText(ARTIFACT.name)).toBeTruthy()
@@ -137,17 +138,17 @@ const RETIRED = [
   ['settings/memory?tab=settings&pref=pref.tone', 'memory?tab=settings&pref=pref.tone', 'Memory'],
   ['settings/memory?tab=studio&sel=fact%3Aa', 'memory?tab=studio&sel=fact%3Aa', 'Memory'],
   ['settings/memory?tab=audit&partition=p-0a1b2c3d', 'memory?tab=audit&partition=p-0a1b2c3d', 'Memory'],
-  [`files/${SAMPLE.artifact}`, `artifacts/${SAMPLE.artifact}`, 'Library'],
+  [`files/${SAMPLE.artifact}`, `artifacts/${SAMPLE.artifact}`, 'Artifacts'],
   // The Knowledge list and the Artifacts grid are the library's rows (#6101), with what they named.
-  ['knowledge', 'library', 'Library'],
-  ['knowledge?view=graph&entity=NAS', 'library?view=graph&entity=NAS', 'Library'],
-  ['knowledge?type=pdf&q=router', 'library?q=router&type=pdf', 'Library'],
-  ['artifacts', 'library', 'Library'],
-  ['artifacts?src=chat&col=c1', 'library?made=chat&collection=c1', 'Library'],
+  ['knowledge', 'library', 'Artifacts'],
+  ['knowledge?view=graph&entity=NAS', 'library?view=graph&entity=NAS', 'More'],
+  ['knowledge?type=pdf&q=router', 'library?q=router&type=pdf', 'Artifacts'],
+  ['artifacts', 'library', 'Artifacts'],
+  ['artifacts?src=chat&col=c1', 'library?made=chat&collection=c1', 'Artifacts'],
   // The Sources and Reports pages land on their groups of the set-up panel.
-  ['knowledge/sources', 'library?setup=feeds', 'Library'],
-  ['knowledge/sources/new', 'library?setup=source:new', 'Library'],
-  ['knowledge/reports', 'library?setup=reports', 'Library'],
+  ['knowledge/sources', 'library?setup=feeds', 'Artifacts'],
+  ['knowledge/sources/new', 'library?setup=source:new', 'Artifacts'],
+  ['knowledge/reports', 'library?setup=reports', 'Artifacts'],
 ] as const
 
 /** Boot the shell fresh at `address`, as a copied link or a reload opens it, and wait until it has
@@ -224,10 +225,10 @@ describe('each tab of Library is its own address', () => {
     expect(railLit()).toEqual(['Library'])
   })
 
-  it('#/library, the sidebar row\'s own address, opens the first tab, Library', async () => {
+  it('#/library, the sidebar row\'s own address, opens the first tab, Artifacts', async () => {
     await open('library')
-    expect(checkedTab()).toBe('Library')
-    expect(heading()).toBe('Library')
+    expect(checkedTab()).toBe('Artifacts')
+    expect(heading()).toBe('Artifacts')
     expect(location.hash).toBe('#/library')
     expect(railLit()).toEqual(['Library'])
   })
@@ -310,8 +311,8 @@ describe('the old Knowledge views open in the library, at their own key', () => 
   it('the item list, from when it was called Library, opens the list in place', async () => {
     await open('knowledge?view=library')
     expect(location.hash).toBe('#/library?view=library')
-    expect(checkedTab()).toBe('Library')
-    expect(heading()).toBe('Library')
+    expect(checkedTab()).toBe('Artifacts')
+    expect(heading()).toBe('Artifacts')
     expect(subheading(), 'the list, not a view of its own').not.toBe('Graph')
   })
 
@@ -343,6 +344,7 @@ describe('the palette and the catalogue cover every tab', () => {
     ['go:library', 'Library', 'library'],
     ['go:memory', 'Memory', 'memory'],
     ['go:files', 'Files', 'files'],
+    ['go:apps', 'Apps', 'apps'],
     // What adds to the library on its own: the panel and its three New forms, in the pane.
     ['act:library-setup', 'Library: feeds, intents and reports', 'library?setup=all'],
     ['act:new-intent', 'New intent', 'library?setup=intent:new'],
