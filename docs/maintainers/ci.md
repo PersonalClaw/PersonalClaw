@@ -712,11 +712,14 @@ id is accepted, and a shallow clone refuses, because it cannot show ancestry.
   dispatch: it holds the settings report's read-only credential and deploys only from `main`
   (see [The settings report](#the-settings-report)). The one environment outside release.yml
   that is not main-only is `android-signing`, on `android-apk.yml`'s `sign` job alone. It holds
-  the Android release key behind the owner's approval and deploys from `main` (a dispatch that
-  builds a tag's APK as a workflow artifact) and from `v*` tags (a release). Its workflow runs
-  only when it is called or dispatched, the job holds no publishing permission (release.yml
-  attests and publishes what it signed), and only `release-artifacts.yml` may call the workflow,
-  which only `release.yml` and `release-rehearsal.yml` may call in turn.
+  the Android release key behind the owner's approval and deploys only from `v*` tags (a release,
+  or a dispatch on a tag that builds its APK as a workflow artifact). Its workflow runs only when
+  it is called or dispatched and declares its own read-only permissions, since a called workflow
+  with none takes its caller's. The job holds no publishing permission (release.yml attests and
+  publishes what it signed). Only `release-artifacts.yml` may call the workflow, in either the
+  local or the qualified `<owner>/<repo>/.github/workflows/<file>@<ref>` spelling, and only
+  `release.yml` and `release-rehearsal.yml` may call `release-artifacts.yml`, which is called and
+  never run any other way.
 - No workflow that runs candidate code posts `merge-verdict`, the one check the default branch's
   controller posts: no job whose id or name is `merge-verdict` (in any case, a matrix-built name
   included), and no step, action input, key or workflow-level value that names it. A job name the
