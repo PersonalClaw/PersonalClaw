@@ -74,8 +74,8 @@ later release installs over it in place.
   checksum Gradle publishes for its distribution. The Android libraries Gradle resolves from
   Google's and Maven Central's repositories are **not** checked against a hash, and the SBOM
   lists the npm side alone. Gradle's own dependency verification
-  (`gradle/verification-metadata.xml`, written after the regeneration) would close that, and
-  is not done yet.
+  (`gradle/verification-metadata.xml`, written after the regeneration) closes that, and is the
+  next change: no release signs an APK (`ANDROID_APK` stays off) until it is in place.
 - **Push.** The release APK carries no `google-services.json`, so it has no push. Everything
   else in the companion works while the app is open. Turning on phone notifications ends in a
   named error instead **(not exercised on a handset)**. Push needs the owner's Firebase project
@@ -87,27 +87,37 @@ later release installs over it in place.
   `--workspace mobile`), copy the files the assets step wrote over the folder, and get the
   owner's OK for the new icon.
 
-### Setting up the key (owner, once)
+### Setting up the key (once)
 
 The owner makes the key, and no one else sees it or its password. Keep a backup of the
 keystore file and its password somewhere safe and offline (a password manager holds both).
 **Losing either means no release can ever update an installed copy in place again**: every
 phone would have to uninstall and reinstall.
 
-1. The environment, with the owner as its required reviewer, deploying from `v*` tags alone
-   (any admin):
+**The environment** (any admin): `android-signing`, with the owner as its required reviewer,
+deploying from `v*` tags alone.
+
+```bash
+uid=$(gh api users/keyurgolani --jq .id)
+gh api -X PUT repos/PersonalClaw/PersonalClaw/environments/android-signing --input - <<EOF
+{"wait_timer": 0, "prevent_self_review": false,
+ "reviewers": [{"type": "User", "id": $uid}],
+ "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X POST repos/PersonalClaw/PersonalClaw/environments/android-signing/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+**The key** (the owner). Every secret and the certificate's digest go into the environment, and
+only there: never at repository or organization level, where a secret reaches every workflow a
+branch runs.
+
+0. A folder of its own, never inside a project folder. The steps after it run there:
 
    ```bash
-   uid=$(gh api users/keyurgolani --jq .id)
-   gh api -X PUT repos/PersonalClaw/PersonalClaw/environments/android-signing --input - <<EOF
-   {"wait_timer": 0, "prevent_self_review": false,
-    "reviewers": [{"type": "User", "id": $uid}],
-    "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
-   EOF
-   gh api -X POST repos/PersonalClaw/PersonalClaw/environments/android-signing/deployment-branch-policies -f name='v*' -f type=tag
+   mkdir -p ~/PersonalClaw-signing && cd ~/PersonalClaw-signing
    ```
 
-2. The keystore. keytool asks for the password twice and puts it on no command line. A PKCS12
+1. The keystore. keytool asks for the password twice and puts it on no command line. A PKCS12
    keystore keeps one password for the store and the key:
 
    ```bash
@@ -115,26 +125,38 @@ phone would have to uninstall and reinstall.
      -alias personalclaw -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PersonalClaw"
    ```
 
-3. The key and its password into the environment, and only there: never at repository or
-   organization level, where a secret reaches every workflow a branch runs. The first reads the
-   file from stdin, and the second asks for the password without echoing it:
+2. The key into the environment, read from stdin:
 
    ```bash
    base64 < personalclaw-release.p12 | tr -d '\n' | gh secret set ANDROID_KEYSTORE_B64 --env android-signing -R PersonalClaw/PersonalClaw
+   ```
+
+3. Its password, which gh asks for without echoing it:
+
+   ```bash
    gh secret set ANDROID_KEYSTORE_PASSWORD --env android-signing -R PersonalClaw/PersonalClaw
    ```
 
-4. The certificate's SHA-256, a plain repository variable (keytool asks for the password):
+4. The certificate's SHA-256, an environment variable beside the key. Piped, keytool cannot hide
+   its own password prompt on common JDKs, so the password is read first, without echo, and
+   handed to keytool from the environment:
 
    ```bash
-   keytool -list -v -keystore personalclaw-release.p12 -alias personalclaw | sed -n 's/^.*SHA256: //p' | gh variable set ANDROID_CERT_SHA256 -R PersonalClaw/PersonalClaw
+   printf 'Keystore password: '; read -rs KS_PASS; echo; export KS_PASS
+   keytool -list -v -keystore personalclaw-release.p12 -alias personalclaw -storepass:env KS_PASS | sed -n 's/^.*SHA256: //p' | gh variable set ANDROID_CERT_SHA256 --env android-signing -R PersonalClaw/PersonalClaw
+   unset KS_PASS
    ```
 
-5. Last, once the four above are in, turn the release's APK on:
+   The sign job compares it as apksigner prints a digest: it drops keytool's colons and
+   lowercases it.
 
-   ```bash
-   gh variable set ANDROID_APK --body on -R PersonalClaw/PersonalClaw
-   ```
+**Turning it on** (an admin, last): the repository variable `ANDROID_APK` set to `on`, once
+Gradle's dependency verification holds the Android libraries to their hashes (above). Until
+then a release builds the APK and signs nothing.
+
+```bash
+gh variable set ANDROID_APK --body on -R PersonalClaw/PersonalClaw
+```
 
 ## Prerequisites
 
