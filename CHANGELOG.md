@@ -14,6 +14,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **Files opens on the explorer, and a file you open slides out beside it, with Expand for a full view.**
 - **The Library's list takes the page, and the item you open slides out in the side panel with Expand; nothing stands in an empty pane any more.**
 - **The Library has five tabs: Artifacts (what the Library tab was), Memory, Files, Apps (the apps you installed, moved from Capabilities) and More (the Power user view and its switch); the Store is at `#/store`, and its old address opens it.**
+- **A workflow run or definition opens beside the Workflows list instead of leaving it. Each row is one line, and a run waiting on you shows its question. Run, Edit and Delete lead the panel.**
 
 ## [0.4.3] — 2026-11-29
 
