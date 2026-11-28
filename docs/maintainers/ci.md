@@ -722,7 +722,12 @@ id is accepted, and a shallow clone refuses, because it cannot show ancestry.
   never run any other way.
 - The Android release key signs only a checked APK, and leaves nothing behind (`android-apk.yml`,
   the row `the android release key signs only a checked apk`):
-  - the workflow runs only when called or dispatched;
+  - the workflow runs only when called or dispatched, a dispatch's one input is `sign`, and no
+    checkout names a ref or a repository, so a run builds its own commit;
+  - the `sign` job runs only on a `v*` tag ref, and `release-artifacts.yml` asks for signing only
+    on one, so a rehearsal or a dispatch on main skips it by its `if`;
+  - it signs this run's `android-unsigned` alone, and from decoding the key to removing it, no
+    checkout and none of the repository's code runs;
   - every secret is read in the `sign` job alone, from a step's own `env:` (never the job's, a
     `with:` or a command line);
   - the key is decoded to the runner's temp folder and removed by an always() step after every

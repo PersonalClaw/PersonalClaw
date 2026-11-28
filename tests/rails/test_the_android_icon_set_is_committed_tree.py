@@ -52,8 +52,6 @@ def test_no_committed_icon_is_empty():
 def test_the_release_build_copies_the_set_in_after_the_regeneration():
     workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
     regenerated = workflow.find("npm run add:android --workspace mobile")
-    copied = workflow.find(
-        'cp -R mobile/assets/android/res/. "$TREE/mobile/android/app/src/main/res/"'
-    )
+    copied = workflow.find("cp -R mobile/assets/android/res/. mobile/android/app/src/main/res/")
     assert regenerated != -1, "the release build no longer regenerates the Android project"
     assert copied > regenerated, "the release build does not copy the icon set in after `cap add`"

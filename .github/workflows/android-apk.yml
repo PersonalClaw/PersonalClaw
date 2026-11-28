@@ -3,8 +3,12 @@
 #
 # - Called by release-artifacts.yml for a release, and for the weekly rehearsal, which builds and
 #   signs nothing: `sign` is true only on a v* tag once the owner has set ANDROID_APK to `on`.
-# - Dispatched with a tag to build that tag's APK as a workflow artifact alone, never a release
-#   asset: it builds the tag's mobile/ with this tree's stamp and icons, and publishes nothing.
+# - Dispatched on a v* tag (`gh workflow run android-apk.yml --ref vX.Y.Z`) to build that tag's
+#   APK as a workflow artifact alone, never a release asset. It builds the tag as checked out: no
+#   input chooses the code, and on a branch the tag parser refuses the ref at the first step.
+#
+# The sign job runs only on a v* tag ref, so release.yml dispatched on main and the weekly
+# rehearsal skip it by its `if`, never reaching the environment, which admits v* tags alone.
 #
 # `build` holds no secret: it regenerates the native project, copies the committed icon set in,
 # stamps the version, and builds the release APK unsigned. `sign` is the one job that holds the
@@ -35,17 +39,17 @@ on:
         value: ${{ jobs.sign.outputs.apk }}
   workflow_dispatch:
     inputs:
-      tag:
-        description: "The release tag whose APK to build (vX.Y.Z), as a workflow artifact only"
-        type: string
-        required: true
+      sign:
+        description: "Sign the APK with the release key (the run's tag is built either way)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 env:
-  # The tag the APK is built as: a call's ref, or a dispatch's tag.
-  APK_REF: ${{ inputs.ref || inputs.tag }}
+  # The tag the APK is built as: a call's ref, or the tag a dispatch runs on.
+  APK_REF: ${{ inputs.ref || github.ref_name }}
   UV_PYTHON_PREFERENCE: only-managed
 
 jobs:
@@ -58,27 +62,17 @@ jobs:
       npm: ${{ steps.tools.outputs.npm }}
       python: ${{ steps.tools.outputs.python }}
       uv: ${{ steps.tools.outputs.uv }}
-    env:
-      # A dispatch builds the tag's mobile/ in a folder of its own; a call builds this tree.
-      TREE: ${{ inputs.tag && 'tag-tree' || '.' }}
     steps:
       - name: Runner identity
         # The image this job ran on, so a runner image that moves is visible in the log.
         run: echo "runner image ${ImageOS:?not a GitHub-hosted runner image} ${ImageVersion:?no image version} on ${RUNNER_OS} ${RUNNER_ARCH}"
-      # This workflow's own tree: the tag parser, the stamp and the committed icon set.
+      # The run's own commit: the tag's on a release or a dispatch, main's on a rehearsal.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Classify the tag (one parser)
         id: ver
         run: python3 -I scripts/release_tags.py --ref "$APK_REF" --github-output >> "$GITHUB_OUTPUT"
-      - name: The dispatched tag's tree
-        if: inputs.tag
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ inputs.tag }}
-          path: tag-tree
-          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -92,19 +86,19 @@ jobs:
       - name: The mobile workspace, from the lockfile
         # The shell's own packages alone (Capacitor's CLI, core, Android and the push plugin),
         # with no install scripts: none of them needs one.
-        run: cd "$TREE" && npm ci --workspace mobile --include-workspace-root=false --ignore-scripts
+        run: npm ci --workspace mobile --include-workspace-root=false --ignore-scripts
       - name: Regenerate the Android project
-        run: cd "$TREE" && npm run add:android --workspace mobile
+        run: npm run add:android --workspace mobile
       - name: The committed icon set, after the regeneration
         # Generated once from mobile/assets with @capacitor/assets and committed, so the build
         # runs no image tool (tests/rails/test_the_android_icon_set_is_committed_tree.py).
-        run: cp -R mobile/assets/android/res/. "$TREE/mobile/android/app/src/main/res/"
+        run: cp -R mobile/assets/android/res/. mobile/android/app/src/main/res/
       - name: Stamp the version, and the Gradle wrapper's checksum
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: uv run --no-project python -I mobile/scripts/stamp_android.py "$TREE/mobile/android" "$VERSION"
+        run: uv run --no-project python -I mobile/scripts/stamp_android.py mobile/android "$VERSION"
       - name: Build the release APK, unsigned
-        working-directory: ${{ env.TREE }}/mobile/android
+        working-directory: mobile/android
         env:
           JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
         run: ./gradlew --no-daemon assembleRelease
@@ -114,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          built="$TREE/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          built=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
           mkdir -p apk
           out="apk/PersonalClaw-${VERSION:?}-unsigned.apk"
           cp "$built" "$out"
@@ -132,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           sbom="$GITHUB_WORKSPACE/apk/personalclaw-android-${VERSION:?}.spdx.json"
-          (cd "$TREE" && npm sbom --workspace mobile --omit dev --sbom-format spdx) > "$sbom"
+          npm sbom --workspace mobile --omit dev --sbom-format spdx > "$sbom"
           python3 -I - "$sbom" <<'PY'
           import json, sys
           packages = json.load(open(sys.argv[1])).get("packages") or []
@@ -158,10 +152,12 @@ jobs:
           retention-days: ${{ inputs.retention-days || 7 }}
 
   sign:
-    # The one job that holds the release key (tests/rails/test_ci_contract.py): a call signs only
-    # when told to, a dispatch always does.
+    # The one job that holds the release key (tests/rails/test_ci_contract.py): only on a v* tag
+    # ref, and only when told to (a call passes `sign`, a dispatch defaults it to true). While the
+    # key is on this runner, no code of the repository runs: the only file it checks out is the
+    # build-record tool, run after the key is removed.
     needs: [build]
-    if: inputs.tag || inputs.sign
+    if: startsWith(github.ref, 'refs/tags/v') && inputs.sign
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: android-signing
