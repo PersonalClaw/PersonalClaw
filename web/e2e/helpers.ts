@@ -1,5 +1,5 @@
 import { type ConsoleMessage, type Page, expect } from '@playwright/test'
-import { FULL_SCREEN_ROUTES, type Theme } from './routes'
+import { FULL_SCREEN_ROUTES, type Theme, type WalkLimit } from './routes'
 import { STREAM_HEAL_WARNING } from '../src/pages/chat/streamStall'
 import { idleRunState } from '../src/lib/workPhase'
 import { askTheGatewayWhereItWaits } from './runPlaces'
@@ -585,6 +585,8 @@ export interface Opener {
   label: string
   route: string
   open: (page: Page) => Promise<OpenResult>
+  /** A Tab walk longer than the matrix's cap, with its reason (`WalkLimit` in routes.ts). */
+  walk?: WalkLimit
 }
 
 /** Click a list row's BODY. Rows are `absolute inset-0 -z-10` overlay buttons under
