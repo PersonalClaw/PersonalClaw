@@ -619,6 +619,21 @@ def _held_to_its_steps(waited: float, steps_left_out: float, outside: float) -> 
     return min(waited, steps_left_out + outside)
 
 
+def _gap_excused(outside: float, waited: float, cpu: float) -> float:
+    """What an answer's judgment leaves out of its time outside every step (*outside*): that time
+    less what it was already left out as the loop thread waiting for a CPU there (*waited*, the
+    answer's time ready less its steps'), and less the CPU the process used there (*cpu*, its CPU
+    over the answer less its steps'). Outside every step the loop runs no callback, so nothing it
+    does there can hold it; what can is a thread beside it that holds the interpreter's lock, and
+    that uses CPU. So the time outside the steps is held for the CPU the process used in it, as a
+    step that made no blocking call is held for its own CPU and the CPU beside it
+    (``tests/loop_held.py``), and the rest is the runner's: a process the machine stopped, or a
+    virtual machine that paused it, uses no CPU. A macOS queue shard's answer read 0.228 s with
+    0.009 s of CPU, no step over 0.021 s, and 0.229 s between two turns of the loop, while no
+    thread ran (run 46182168374); the steps inside it were fine, and the answer failed."""
+    return max(0.0, outside - max(0.0, waited) - max(0.0, cpu))
+
+
 class _Window:
     """One stretch of the loop thread's time, a step or a health check's answer: its wall time, its
     CPU time, and the time the loop thread spent in it ready to run with no CPU (:class:`_NoCpu`).
@@ -823,6 +838,13 @@ class _Probe:
         #: The time the steps' judgment left out of their counts, in all: what a step the runner
         #: stopped with no call counted beyond its CPU.
         self.excused = 0.0
+        #: The process's CPU time inside the steps whose time ready was read (those :attr:`stepped`
+        #: counts): the loop thread's and the rest of the process's beside it.
+        self.steps_process = 0.0
+        #: The most any answer's judgment left out of its time outside every step
+        #: (:func:`_gap_excused`), and that answer's time outside them.
+        self.gap_excused = 0.0
+        self.gap_outside = 0.0
 
     @property
     def worst_held(self) -> float:
@@ -894,6 +916,7 @@ class _Probe:
                 probe.worst_step_unruled = max(probe.worst_step_unruled, wall - unruled, cpu)
                 if window.read:
                     probe.stepped += wall
+                    probe.steps_process += time.process_time() - process
                     probe.left_out_ruled += wall - max(wall - ruled, cpu)
                     probe.left_out_unruled += wall - max(wall - unruled, cpu)
                 waited = ruled if _SLEPT_STEPS_EXCUSE_NOTHING else unruled
@@ -1016,8 +1039,11 @@ class _Probe:
             self.left_out_ruled,
             self.left_out_unruled,
         )
+        steps_waited_before, steps_process_before = self.waited_for_a_cpu, self.steps_process
+        process_before = time.process_time()
         await answer()
         wall, cpu, unruled = window.end()
+        process = time.process_time() - process_before
         # The steps inside it that slept had their time ready counted in this window's too.
         ruled = max(0.0, unruled - (self.slept_ready - slept_before))
         outside = max(0.0, wall - (self.stepped - stepped))
@@ -1028,7 +1054,14 @@ class _Probe:
         waited = ruled if _SLEPT_STEPS_EXCUSE_NOTHING else unruled
         self.slowest_answer = max(self.slowest_answer, wall - waited, cpu)
         if self.calls is not None:
-            answer_held = max(cpu, wall - waited - (self.excused - excused_before))
+            gap = _gap_excused(
+                outside,
+                waited - (self.waited_for_a_cpu - steps_waited_before),
+                process - (self.steps_process - steps_process_before),
+            )
+            if gap > self.gap_excused:
+                self.gap_excused, self.gap_outside = gap, outside
+            answer_held = max(cpu, wall - waited - (self.excused - excused_before) - gap)
             self._slowest_answer_held = max(self._slowest_answer_held or 0.0, answer_held)
         self.slowest_answer_could = max(self.slowest_answer_could, window.could)
         self._note(window)
@@ -1146,6 +1179,8 @@ class _Probe:
             f" {made}",
             f"  it ran {self.worst_held_was}",
             f"the slowest health check held (what is judged): {self.slowest_answer_held:.3f}s",
+            f"  the most left out of an answer's time outside every step, with no CPU in the"
+            f" process there: {self.gap_excused:.3f}s, of {self.gap_outside:.3f}s outside them",
         ]
         if self.slept_steps:
             rule = "judged" if _SLEPT_STEPS_EXCUSE_NOTHING else "not judged"
@@ -2014,6 +2049,110 @@ async def test_a_process_stopped_while_the_loop_is_idle_does_not_fail_the_probe(
     assert (
         probe.worst_held < _BOUND
     ), f"the stop held the loop: its longest step counted {probe.worst_step:.3f}s; {probe.says()}"
+
+
+def _spin(seconds: float) -> None:
+    """Use *seconds* of this thread's CPU."""
+    end = time.thread_time() + seconds
+    while time.thread_time() < end:
+        pass
+
+
+def _interpreter_held_for(seconds: float):
+    """A call that holds the interpreter's lock for about *seconds* of CPU: ``sum`` over a range
+    runs in C and lets no other thread in until it returns."""
+    n = 1_000_000
+    start = time.thread_time()
+    sum(range(n))
+    count = int(n * seconds / max(time.thread_time() - start, 1e-6))
+    return lambda: sum(range(count))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "how",
+    [
+        "stopped",
+        "a step that sleeps",
+        "a step that spins",
+        "the loop spins outside every step",
+        "a thread beside holds the interpreter",
+    ],
+)
+async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
+    """🔴 Red before, for a stop (an answer was held for all its time outside its steps): a health
+    check in flight while the loop waited in its selector, and the process stopped there for
+    :data:`_STOPPED`, read that long with no step over a few milliseconds and no CPU, and failed
+    the probe, as a macOS queue shard's answer did (run 46182168374). Its time outside every step
+    is held for the CPU the process used there (:func:`_gap_excused`), none here, so the stop is
+    the runner's and the answer passes. The same time is held when the loop was: a step that
+    sleeps (a blocking call), a step that uses the CPU, the loop thread using the CPU outside every
+    step, in its selector's place, and a thread beside it holding the interpreter while the loop
+    waits for it there, CPU only the process's count sees, each still fail it."""
+    loop = asyncio.get_running_loop()
+    selector = loop._selector  # type: ignore[attr-defined]
+    async with TestClient(TestServer(_planted_app(_block_by_sleeping, tmp_path))) as client:
+        probe = _Probe(client, asking=False)
+        stop = _StoppedWhileIdle()
+        real, spun, beside = selector.select, [], []
+        hold = _interpreter_held_for(_STOPPED)
+
+        def spin_once(timeout=None):
+            if not spun:
+                spun.append(True)
+                _spin(_STOPPED)
+            return real(timeout)
+
+        def held_beside_once(timeout=None):
+            if not beside:
+                started = threading.Event()
+
+                def run() -> None:
+                    started.set()
+                    hold()
+
+                beside.append(threading.Thread(target=run, daemon=True))
+                beside[0].start()
+                started.wait()
+                time.sleep(0.01)  # lets the thread in; the loop waits for it here, in no step
+            return real(timeout)
+
+        selecting = {
+            "stopped": stop.selector(real),
+            "the loop spins outside every step": spin_once,
+            "a thread beside holds the interpreter": held_beside_once,
+        }.get(how, real)
+
+        async def answer() -> None:
+            if how == "a step that sleeps":
+                loop.call_soon(time.sleep, _STOPPED)
+            elif how == "a step that spins":
+                loop.call_soon(_spin, _STOPPED)
+            with patch.object(selector, "select", selecting):
+                r = await client.get("/api/healthz")
+                await r.read()
+            assert r.status == 200
+
+        async def work() -> None:
+            await probe._timed_answer(answer)
+
+        try:
+            await probe.during(work())
+        finally:
+            stop.close()
+            for thread in beside:
+                thread.join(10)
+
+    # The stall is about _STOPPED; the interpreter held beside is calibrated to it, so it may fall
+    # a little short. Twice the bound is what makes a held answer fail.
+    assert (
+        probe.slowest_answer_wall >= 2 * _BOUND
+    ), f"premise: the answer took the stall; {probe.says()}"
+    if how == "stopped":
+        assert stop.stopped, "premise: the process was stopped"
+        assert probe.slowest_answer_held < _BOUND, f"the stop held the answer; {probe.says()}"
+    else:
+        assert probe.slowest_answer_held >= _BOUND, f"{how}: the answer passed; {probe.says()}"
 
 
 #: The step breadth's Linux runner counted short (run 40259756916): a 0.2 s wait to read, the
