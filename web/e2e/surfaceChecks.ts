@@ -633,6 +633,10 @@ export interface Walk {
   capped: boolean
   /** The control a Tab press left focus on, when one did (a keyboard trap), else null. */
   trapped: string | null
+  /** Focus held in a ring that no dialog declares: a script's focus trap with no dialog role, the
+   *  element holding the ring, how many tab stops lie outside it, and which `KNOWN_FOCUS_TRAPS`
+   *  selectors it sits inside. Null when the walk left the page, or wrapped inside a modal. */
+  held: { box: string; outside: number; within: string[] } | null
   /** The page's tab stops at rest the walk never reached, each named once, a repeat of a name
    *  numbered (`button "Copy" #2`). */
   unreached: string[]
@@ -651,7 +655,7 @@ export interface Walk {
  *  Before the first press it takes a census of the page's tab stops (scoped to the topmost open
  *  modal, whose focus trap keeps the rest out of reach by design); after the walk, every stop that
  *  is still one and that it did not reach is `unreached`. A native radio group is one stop. */
-export async function tabWalk(page: Page, cap: number = TAB_CAP): Promise<Walk> {
+export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: readonly string[] = KNOWN_FOCUS_TRAPS.map((k) => k.within)): Promise<Walk> {
   await page.evaluate(install)
   // Start the walk at the top of the page. 🪤 A blur is not enough: Chromium keeps the sequential
   // focus starting point where the blurred element was, and the clipped-ring detector has just
@@ -813,7 +817,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP): Promise<Walk> 
     }
     stops.push(s)
   }
-  const unreached = await page.evaluate(() => {
+  const { unreached, held } = await page.evaluate((selectors) => {
     const q = (window as unknown as { __pcq: Pcq }).__pcq
     const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
     const out: string[] = []
@@ -837,6 +841,13 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP): Promise<Walk> 
       ringBox = ring[0]
       while (ringBox && !ring.every((r) => ringBox!.contains(r))) ringBox = ringBox.parentElement
     }
+    // A ring no dialog declares is reported (keyboard-only), unless KNOWN_FOCUS_TRAPS names it: the
+    // scope above keeps what it shuts out from reading as gaps, and this keeps it from going quiet.
+    const box = ringBox
+    const outside = box ? walk.census.filter((el) => still(el) && !box.contains(el)).length : 0
+    const held = box && outside > 0 && !box.closest('dialog[open],[aria-modal="true"]')
+      ? { box: q.desc(box), outside, within: selectors.filter((sel) => !!box.closest(sel)) }
+      : null
     for (const el of walk.census) {
       if (!still(el)) continue
       if (ringBox && !ringBox.contains(el)) continue
@@ -856,9 +867,9 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP): Promise<Walk> 
     }
     for (const g of groups.values()) if (!g.reached) out.push(g.name)
     document.getElementById('pcq-walk-start')?.remove()
-    return out
-  })
-  return { stops, presses, cap, capped: !ended && presses >= cap, trapped, unreached }
+    return { unreached: out, held }
+  }, [...trapSelectors])
+  return { stops, presses, cap, capped: !ended && presses >= cap, trapped, held, unreached }
 }
 
 /** What the walk keeps in the page between its presses. */
@@ -895,14 +906,35 @@ export function coverageFindings(walk: Walk, ctx: SurfaceContext): string[] {
   return out
 }
 
-export function keyboardFindings(walk: Pick<Walk, 'stops' | 'trapped'>, ctx: SurfaceContext): string[] {
+/** Focus traps with no dialog role that a surface keeps on purpose, each with the reason. A ring
+ *  whose element sits inside `within` on that route or opener is not a finding. SELF-CLEARING: an
+ *  entry whose surface no longer holds focus there is a finding until the entry goes. */
+export const KNOWN_FOCUS_TRAPS: { route?: string; opener?: string; within: string; why: string }[] = [
+  {
+    opener: 'command palette',
+    within: '[data-command-palette]',
+    why: "app/CommandPalette.tsx keeps ui/useFocusTrap on its card with no dialog role or aria-modal, on purpose: announcing it means routing it through ui/Modal, its own refactor (Backlog: the command palette's focus trap has no dialog role)",
+  },
+]
+
+export function keyboardFindings(
+  walk: Pick<Walk, 'stops' | 'trapped' | 'held'>,
+  ctx: SurfaceContext,
+  traps: readonly { route?: string; opener?: string; within: string; why: string }[] = KNOWN_FOCUS_TRAPS,
+): string[] {
   if (walk.stops.length === 0) {
     return [`the Tab walk reached NO focusable element on ${ctx.where}: the walk broke, it did not find a clean surface`]
   }
   const allowed = KNOWN_UNANNOUNCED.filter((k) => (ctx.kind === 'opener' ? k.opener === ctx.opener : k.route === ctx.route))
+  const mine = traps.filter((k) => (ctx.kind === 'opener' ? k.opener === ctx.opener : k.route === ctx.route))
   const silent = walk.stops.filter((s) => !s.announced)
   return [
     ...(walk.trapped ? [`Tab leaves focus where it is on ${walk.trapped}: a keyboard trap (WCAG 2.1.2)`] : []),
+    ...(walk.held && !mine.some((k) => walk.held!.within.includes(k.within))
+      ? [`focus is held inside ${walk.held.box}: a script's focus trap with no dialog role, ${walk.held.outside} tab stops outside it out of reach`]
+      : []),
+    ...mine.filter((k) => !walk.held?.within.includes(k.within))
+      .map((k) => `KNOWN_FOCUS_TRAPS names ${k.within} here, but the walk is not held there: delete the entry (${k.why})`),
     ...silent.filter((s) => !allowed.some((k) => k.name === s.name))
       .map((s) => `focus changes nothing visible (WCAG 2.4.7): ${s.desc}`),
     ...allowed.filter((k) => !silent.some((s) => s.name === k.name))
@@ -1115,7 +1147,7 @@ export async function runMatrix(page: Page, ctx: SurfaceContext, baselines: Base
   }, true)
   await step(STEPS.motion, () => reducedMotionFindings(page, { theme: ctx.theme, emulate: true }), false)
   await baselined(STEPS.zoom, () => zoomFindings(page))
-  let walk: Walk = { stops: [], presses: 0, cap: TAB_CAP, capped: false, trapped: null, unreached: [] }
+  let walk: Walk = { stops: [], presses: 0, cap: TAB_CAP, capped: false, trapped: null, held: null, unreached: [] }
   await step(STEPS.keyboard, async () => {
     walk = await tabWalk(page, ctx.walkLimit?.stops)
     return keyboardFindings(walk, ctx)
