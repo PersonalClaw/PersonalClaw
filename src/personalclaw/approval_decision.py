@@ -152,8 +152,8 @@ class Context:
     holder: str = HOLDER_CHAT
     #: Nobody watches the turn: a loop's, a schedule's.
     unattended: bool = False
-    #: The app whose conversation this is, ``""`` for the owner's own. Her switches approve none
-    #: of its calls.
+    #: The app whose conversation this is, ``""`` for the owner's own. The owner's switches approve
+    #: none of its calls.
     app_conversation: str = ""
     #: The chat's task mode (``agent``, ``ask``, ``plan``, ``build``).
     task_mode: str = "agent"
@@ -198,7 +198,8 @@ class Decision:
     asks_because: str = ""
     #: What the decision waits on (:data:`AWAITS_HOOKS`), ``""`` when it is whole.
     awaits: str = ""
-    #: The grants the operator ceiling refused, and those the asker rule held for her, on the way.
+    #: The grants the operator ceiling refused, and those the asker rule held for the owner, on the
+    #: way.
     ceiling_refused: tuple[str, ...] = field(default=())
     held_for: tuple[str, ...] = field(default=())
     #: The step's own verdict object, for the gate's audit (the deny-list screen's).

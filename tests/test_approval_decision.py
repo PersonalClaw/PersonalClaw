@@ -5,8 +5,8 @@ the rest of what the design asks of it: it is pure (no audit row, no hook fired)
 ceiling refuses turns a run into an ask naming the ceiling, a grant of the owner's never answers a
 turn someone else asked for, a protected folder's delete asks past every grant, YOLO's one fetch
 past the allowed hosts is answered only where the chat gate answers it, the hooks are awaited and
-their block refuses, an app's conversation is approved by none of her switches, and a decision that
-raises asks.
+their block refuses, an app's conversation is approved by none of the owner's switches, and a
+decision that raises asks.
 """
 
 from __future__ import annotations
@@ -90,8 +90,8 @@ def test_a_dry_decide_writes_no_row_and_runs_no_hook(tmp_path, ceiling_at_ask):
         D.decide(_call(_event()), _ctx(tmp_path, trust=True))
         D.decide(_call(_event()), _ctx(tmp_path, yolo=True, asked_by=SOMEONE))
         waiting = D.decide(_call(_event()), _ctx(tmp_path, hooks=D.HOOKS_PENDING))
-    # No decision row: neither the grant the ceiling refused, nor the one held for her, nor the
-    # call's own. The ceiling's once-per-process notice that it narrows a grant
+    # No decision row: neither the grant the ceiling refused, nor the one held for the owner, nor
+    # the call's own. The ceiling's once-per-process notice that it narrows a grant
     # (``guardrails.ceiling_clamp``) is the ceiling being read, as every grant reads it.
     written = [
         c.kwargs.get("operation", c[0])
@@ -111,7 +111,7 @@ def test_a_grant_never_answers_someone_elses_turn(tmp_path, posture) -> None:
     assert decision.verdict == D.ASK
     assert decision.asks_because == D.ASKS_SOMEONE_ELSE
     assert decision.held_for and set(decision.held_for) <= approval_grants.OWNERS_OWN
-    # The same call in her own turn runs on the grant.
+    # The same call in the owner's own turn runs on the grant.
     own = D.decide(_call(event), _ctx(tmp_path, **{posture: True}))
     assert own.verdict == D.RUN
 
@@ -227,7 +227,7 @@ def test_every_refusal_comes_before_every_grant(tmp_path) -> None:
     )
 
 
-def test_an_apps_conversation_is_approved_by_none_of_her_switches(tmp_path) -> None:
+def test_an_apps_conversation_is_approved_by_none_of_the_owners_switches(tmp_path) -> None:
     ctx = _ctx(tmp_path, trust=True, yolo=True, app_conversation="notes-app")
     decision = D.decide(_call(_event()), ctx)
     assert (decision.verdict, decision.asks_because) == (D.ASK, D.ASKS_APP_CONVERSATION)
