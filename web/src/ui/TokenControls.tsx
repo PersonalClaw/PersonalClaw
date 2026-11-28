@@ -5,6 +5,7 @@ import type { ColorToken, ScalarToken, SelectToken } from '../design/tokenRegist
 import { useAppearance } from '../app/appearance'
 import { useMode } from '../app/theme'
 import { physics } from '../design/motion'
+import { toolbarKeys, useToolbarStop } from '../lib/toolbarKeys'
 import { TOUCH_TARGET } from './Toggle'
 
 /** Shared reset control — the RotateCcw icon spins a full turn on click (a literal
@@ -92,18 +93,23 @@ export function ColorControl({ token }: { token: ColorToken }) {
 export function SelectControl({ token }: { token: SelectToken }) {
   const { selectValue, setSelect, resetToken } = useAppearance()
   const val = selectValue(token)
+  // One Tab stop for the group (`lib/toolbarKeys`): the arrows move between the options.
+  const { tabIndexFor, onFocusOf } = useToolbarStop(token.options, val)
   return (
     <div className="flex items-center gap-m py-2">
       <span data-type="body-s" className="flex-1 min-w-0 text-on-surface">{token.label}</span>
       {/* the pill group hugs its content (was flex-1 → the tinted track stretched
           across the whole row); label takes the slack, group sits right, pills fit. */}
-      <div className="flex shrink-0 flex-wrap justify-end gap-1 rounded-2xl bg-surface-high p-1">
+      <div role="toolbar" aria-label={token.label} onKeyDown={toolbarKeys}
+        className="flex shrink-0 flex-wrap justify-end gap-1 rounded-2xl bg-surface-high p-1">
         {token.options.map((opt) => {
           const on = opt === val
           return (
             <button
               key={opt}
               onClick={() => setSelect(token.varName, opt)}
+              tabIndex={tabIndexFor(opt)}
+              onFocus={onFocusOf(opt)}
               // Two halves of the same defect, both read out of the AX tree: the pill announced as
               // "dm-sans, button" — the bare VALUE, with no hint that it belongs to Font family — and
               // the chosen one announced identically to the rest, its selection being a coral fill.
