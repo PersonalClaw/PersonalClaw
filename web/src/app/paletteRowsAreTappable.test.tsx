@@ -70,6 +70,16 @@ describe("the palette's project rows settle", () => {
 })
 
 describe("the palette's rows", () => {
+  it('are not Tab stops: the search field keeps focus and names the row it would run', async () => {
+    const list = await open()
+    const options = within(list).getAllByRole('option')
+    expect(options.length).toBeGreaterThan(1)
+    for (const option of options) expect(option.tabIndex, option.id).toBe(-1)
+    const field = document.querySelector(`[aria-controls="${list.id}"]`)
+    expect(field, 'the search field controls the list').not.toBeNull()
+    expect(field!.getAttribute('aria-activedescendant')).toBe(options[0].id)
+  })
+
   it('are each a 44 px target below 1024 px', async () => {
     const list = await open()
     for (const option of within(list).getAllByRole('option')) {

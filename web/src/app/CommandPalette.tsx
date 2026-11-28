@@ -254,7 +254,10 @@ function PaletteOption({ row, id, index, on, onHover, onRun }: {
 }) {
   const Icon = row.icon
   return (
-    <button type="button" role="option" aria-selected={on} id={id}
+    // Not a Tab stop: the search field holds focus and names the row with `aria-activedescendant`,
+    // as a listbox's options are, so Tab is one press from the field, not one per row. With every row
+    // in the Tab order the palette's ring was its 70-odd rows (the UI matrix's walk ran out at 60).
+    <button type="button" role="option" aria-selected={on} id={id} tabIndex={-1}
       aria-disabled={row.disabledReason ? true : undefined}
       data-cmd-idx={index} onMouseEnter={onHover} onClick={onRun}
       // 🔴 INSET RING. These rows are full-width inside the palette card, which is
