@@ -1620,6 +1620,7 @@ ROUTE_AUTHZ: dict[str, OwnerOnly | AppMay] = {
     "PATCH /api/chat/sessions/{session}/color": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),
     "PATCH /api/chat/sessions/{session}/reply-style": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),
     "PATCH /api/chat/sessions/{session}/explain": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),
+    "PATCH /api/chat/sessions/{session}/helpers": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),
     "PATCH /api/chat/sessions/{session}/title": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),
     "PATCH /api/chat/sessions/{session}/pin": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),
     "PATCH /api/chat/sessions/{session}/folder": AppMay(_SETS_OWN_CHAT, owns=_OWN_CHAT),

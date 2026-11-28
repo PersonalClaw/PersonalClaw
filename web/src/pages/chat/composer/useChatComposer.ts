@@ -20,6 +20,7 @@ import { useComposerData } from '../../../lib/useComposerData'
 import { deliverableToOpenSession } from '../sessionDelivery'
 import { useInTurn, useReplyStyle } from './useReplyStyle'
 import { useExplainChoice } from './useExplainChoice'
+import { useHelpersSwitch } from './useHelpersSwitch'
 import { sessionTemplatePatch } from '../sessionTemplate'
 import { buildOptimizerContext } from '../optimizerContext'
 import { type PasteBlock, shouldCollapsePaste, nextSeq, makePasteId, markerFor, pruneBlocks, asSent, takeIn } from '../pasteBlocks'
@@ -426,6 +427,8 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
   // An explanations answer carries the whole text the next turn appends: the Reply style section
   // takes its preview, and only that, so Show what is sent stays exact after either pick.
   const explain = useExplainChoice(() => sessionRef.current, replyStyle.adoptPreview, prefWrites)
+  // Bring in helpers, in the chat's gear: whether its agent may start helpers on its own.
+  const helpersSwitch = useHelpersSwitch(() => sessionRef.current)
   // Chat preferences, the gear on the chat box (`ChatPreferences`); `/preferences` opens it.
   const [preferencesOpen, setPreferencesOpen] = useState(false)
 
@@ -631,11 +634,12 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
     const handed = takeNewChat(startToken, initialProjectId)
     if (!handed) return
     const { text, files, picks } = handed
-    const { memoryMode: mode, replyStyle: style, explain: explains, ...pills } = picks
+    const { memoryMode: mode, replyStyle: style, explain: explains, helpers: bringsInHelpers, ...pills } = picks
     if (Object.keys(pills).length) setSelection((s) => ({ ...s, ...pills }))
     if (mode) setMemoryMode(mode)
     if (style) void replyStyle.pill.onSelect(style)
     if (explains) void explain.choice.onSelect(explains)
+    if (bringsInHelpers === false) helpersSwitch.helpers.onToggle(false)
     setDraft({ text, widget: null })
     startPending.current = text
     if (files.length) void attach(files)
@@ -710,6 +714,7 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
       await replyStyle.persistOnCreate(created.key)
       // After the reply style's, so its answer's preview carries both.
       await explain.persistOnCreate(created.key)
+      await helpersSwitch.persistOnCreate(created.key)
       // The navigate below changes the URL seg from `new` → the session key, which
       // REMOUNTS ChatSession (different React key) — dropping the optimistic user
       // turn we just added. Seed the instant-paint cache with the just-sent user
@@ -1751,11 +1756,12 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
     setMemoryMode((d.memory_mode || 'persistent') as MemoryMode)
     replyStyle.restore(d)
     explain.restore(d)
+    helpersSwitch.restore(d)
   }
 
   return {
     keptDraft, waitingSends,
     widgetDraft: draft.widget, draftIsAWidgets, sendWithPrompt, widgetSuggestion, addWidgetSuggestion, dismissWidgetSuggestion, clearWidgetDraft, editInput, touchComposer, takeBackQueued, fillHold, replaceDraft,
-    setRoutingSuggestion, acpFor, editorKeep, activatePlanMode, startGoalLoop, adoptDetail, adoptSaid, readApprovalAgain, bindingsAnswered, applySelection, applyTemplate, chooseApproval, chooseTaskMode, artifactPickerOpen, attach, attachError, attachSnip, attachedPaths, captureProvider, captureScreenArea, composerFocused, composerRef, data, displayCapture, draftUnderWay, ensureSession, focusComposerSoon, historyTexts, input, insertPrompt, knowledgePickerOpen, livePasteBlocks, memoryMode, mentionedArtifacts, mentionedFiles, mentionedKnowledge, replyStyle, explain, preferencesOpen, setPreferencesOpen, notice, onLargePaste, onMentionFile, onMentionKnowledge, openAgentSignal, openModelSignal, openProjectSignal, openReasoningSignal, optimize, optimizing, pasteBlocks, pinScreenFrame, postureKnown, preOptimize, projectId, promptPaletteOpen, quoteToComposer, recallPrompt, removePaste, revertOptimize, routingSuggestion, screenShare, selection, send, setArtifactPickerOpen, setAttachError, setAttachedPaths, setComposerFocused, setInput, setKnowledgePickerOpen, setMemoryMode, setMentionedArtifacts, setMentionedFiles, setMentionedKnowledge, setPreOptimize, setProjectId, setPromptPaletteOpen, setSelection, setSnip, setToast, snip, stop, takeBack, toast, transcribe, uploadAborts, uploadHold, uploads,
+    setRoutingSuggestion, acpFor, editorKeep, activatePlanMode, startGoalLoop, adoptDetail, adoptSaid, readApprovalAgain, bindingsAnswered, applySelection, applyTemplate, chooseApproval, chooseTaskMode, artifactPickerOpen, attach, attachError, attachSnip, attachedPaths, captureProvider, captureScreenArea, composerFocused, composerRef, data, displayCapture, draftUnderWay, ensureSession, focusComposerSoon, historyTexts, input, insertPrompt, knowledgePickerOpen, livePasteBlocks, memoryMode, mentionedArtifacts, mentionedFiles, mentionedKnowledge, replyStyle, explain, helpers: helpersSwitch.helpers, preferencesOpen, setPreferencesOpen, notice, onLargePaste, onMentionFile, onMentionKnowledge, openAgentSignal, openModelSignal, openProjectSignal, openReasoningSignal, optimize, optimizing, pasteBlocks, pinScreenFrame, postureKnown, preOptimize, projectId, promptPaletteOpen, quoteToComposer, recallPrompt, removePaste, revertOptimize, routingSuggestion, screenShare, selection, send, setArtifactPickerOpen, setAttachError, setAttachedPaths, setComposerFocused, setInput, setKnowledgePickerOpen, setMemoryMode, setMentionedArtifacts, setMentionedFiles, setMentionedKnowledge, setPreOptimize, setProjectId, setPromptPaletteOpen, setSelection, setSnip, setToast, snip, stop, takeBack, toast, transcribe, uploadAborts, uploadHold, uploads,
   }
 }

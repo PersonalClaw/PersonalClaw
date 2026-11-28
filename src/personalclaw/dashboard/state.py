@@ -262,6 +262,7 @@ class _ChatSession(ChatQueue):
         "reply_style",
         "_reply_style_noticed",
         "explain",
+        "helpers",
         "memory_mode",
         "_ephemeral",
         "_pending_context",
@@ -477,6 +478,9 @@ class _ChatSession(ChatQueue):
         # line as `reply_style_noticed`); "" while every chosen style is there.
         self._reply_style_noticed: str = ""
         self.explain: str = ""  # this chat's explanations choice; "" follows `agent.explain`
+        # Bring in helpers: whether this chat's agent may start helpers on its own (`subagent_run`),
+        # the owner's switch in the chat's gear; on unless she turns it off (`bring_in_helpers`).
+        self.helpers: bool = True
         if memory_mode not in VALID_MEMORY_MODES:
             raise ValueError(
                 f"invalid memory_mode {memory_mode!r}, must be one of {VALID_MEMORY_MODES}"

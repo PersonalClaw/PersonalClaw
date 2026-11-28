@@ -124,6 +124,7 @@ beforeEach(async () => {
     // answers with the style the chat holds.
     setSessionReplyStyle: (_s, style) => { h.style = String(style); return Promise.resolve({ ok: true, ...voice(h.style) }) },
     setSessionExplain: (_s, explain) => Promise.resolve({ ok: true, ...voice(h.style, String(explain)) }),
+    setSessionHelpers: (_s, on) => Promise.resolve({ ok: true, helpers: on }),
     optimizePrompt: () => Promise.resolve({ changed: true, optimized: 'A clearer plan for the garden, please' }),
     sendChat: () => Promise.resolve({ disposition: 'started', message_id: 'msg_01jbxq3c6m8n9p2r4s5t6v7w8x', accepted_at: '2026-11-01T09:01:00+00:00' }),
     stopChat: () => Promise.resolve({ ok: true }),
@@ -158,7 +159,7 @@ async function openPreferences() {
   fireEvent.click(await screen.findByRole('button', { name: 'Reply style, explanations, Optimize' }))
   return screen.findByRole('dialog', { name: 'Chat preferences' })
 }
-const DEFAULTS_SAID = 'Mode: Agent · Permission: Normal · Memory: Persistent. Mode, permission and more, for this chat.'
+const DEFAULTS_SAID = 'Mode: Agent · Permission: Normal · Memory: Persistent · Helpers: On. Mode, permission and more, for this chat.'
 
 const saidSaved = (el: HTMLElement) => within(el).queryAllByRole('status').some((s) => s.textContent === 'Saved')
 
@@ -461,5 +462,24 @@ describe('on a chat not created yet', () => {
     expect(result.current.replyStyle.pill.choice).toBe('terse')
     expect(result.current.replyStyle.pill.preview?.instruction).toContain('[EXPLANATIONS: briefly]')
     expect(result.current.explain.choice.choice).toBe('briefly')
+  })
+
+  it('holds Bring in helpers off, then writes it after create and before the first send', async () => {
+    const { result } = mount()
+    act(() => result.current.helpers.onToggle(false))
+    expect(result.current.helpers.on).toBe(false)
+    expect(called('setSessionHelpers')).toEqual([])
+    act(() => result.current.setInput('Plan the garden for spring'))
+    await act(async () => { await result.current.send() })
+    const order = h.calls.map(([n]) => n).filter((n) => ['createChatSession', 'setSessionHelpers', 'navigate', 'sendChat'].includes(n))
+    expect(order).toEqual(['createChatSession', 'setSessionHelpers', 'navigate', 'sendChat'])
+    expect(called('setSessionHelpers')).toEqual([[NEW_KEY, false]])
+  })
+
+  it('writes nothing for Bring in helpers left on, which every chat already is', async () => {
+    const { result } = mount()
+    act(() => result.current.setInput('Plan the garden for spring'))
+    await act(async () => { await result.current.send() })
+    expect(called('setSessionHelpers')).toEqual([])
   })
 })

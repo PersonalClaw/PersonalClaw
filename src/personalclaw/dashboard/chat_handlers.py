@@ -1224,6 +1224,8 @@ async def api_chat_session_detail(request: web.Request) -> web.Response:
         # memory_mode: the composer must restore to what actually takes effect, and it must
         # not re-derive either resolution order to work that out.
         **_voice_payload(session),
+        # Whether its agent may bring in helpers on its own (`bring_in_helpers`).
+        "helpers": session.helpers,
         # Branch lineage — see the resolution block above the return.
         "forked_from": forked_from,
         "forked_from_title": forked_from_title,
@@ -1390,7 +1392,9 @@ async def api_chat_session_create(request: web.Request) -> web.Response:
         session.workspace_dir = default_workspace_dir()
     # Reply style and explanations: the list-row `to_dict()` carries only the conversation's own
     # choices, so the composer gets the RESOLVED style and explanation here.
-    return web.json_response({**session.to_dict(), **_voice_payload(session)})
+    return web.json_response(
+        {**session.to_dict(), **_voice_payload(session), "helpers": session.helpers}
+    )
 
 
 def _stop_reach_report(session: _ChatSession) -> dict:
@@ -3512,6 +3516,34 @@ async def api_chat_session_explain(request: web.Request) -> web.Response:
     # With the reply-style state too: its preview is the whole text the next turn appends, which
     # this choice changes, so Chat preferences' Show what is sent stays exact.
     return web.json_response({"ok": True, **_voice_payload(session)})
+
+
+async def api_chat_session_helpers(request: web.Request) -> web.Response:
+    """PATCH /api/chat/sessions/{session}/helpers — turn Bring in helpers on or off for this chat.
+
+    Body ``{"helpers": true | false}``: whether this chat's agent may start helpers on its own
+    (`bring_in_helpers`). Answers what the chat now holds. Anything but a boolean is refused and
+    keeps what the chat holds.
+    """
+    state: DashboardState = request.app["state"]
+    session = resolve_session(state, request.match_info["session"])
+    if not session:
+        return json_error("not_found", status=404)
+    body = await json_object_body(request)
+    on = body.get("helpers")
+    if not isinstance(on, bool):
+        return json_error(
+            "bad_request",
+            message="body must include 'helpers': true or false",
+            status=400,
+        )
+    session.helpers = on
+    session._dirty = True
+    # Written at once, as a pin is: it limits what the chat's agent may do, so a crash before the
+    # chat's next save must not lose it.
+    save_session_to_history(state, session, force=True)
+    state.push_sessions_update()
+    return web.json_response({"ok": True, "helpers": session.helpers})
 
 
 _MAX_CONTEXT_PER_SOURCE = 10

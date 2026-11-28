@@ -1134,6 +1134,15 @@ async def api_batch_start(request: web.Request) -> web.Response:
             status=400,
         )
     name = require_string(body, "name")
+    # Bring in helpers off in the chat: its agent's own batch is refused before anything is saved.
+    from personalclaw import bring_in_helpers
+
+    off = bring_in_helpers.refusal(
+        request.app.get("state"), request, approval_answer.work_of_request(request)
+    )
+    if off is not None:
+        _audit(request, "workflow_batch_start", "failure", name)
+        return json_error("helpers_off", message=off, status=403)
 
     def _object(key: str) -> dict[str, Any]:
         value = body.get(key)
