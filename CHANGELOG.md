@@ -18,6 +18,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **The Nix flake installs 0.4.3.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
 
+### Fixed
+
+- **The command palette's rows are no longer Tab stops: Tab stays in the palette, between its search field and its list, instead of stepping through every row, and the arrow keys still choose one.**
+
 ## [0.4.3] — 2026-11-29
 
 This release brings calendars to the agent, lets an answer take a reaction, and keeps what you queue. Apps can add calendars beside the ones you share and say whether you're on duty. A finished answer takes a 👍, 👎, ❤️, 🎉 or 🤔 that the agent reads. Messages queued behind a running turn survive a restart. A model whose vendor may train on what you send is labelled, never picked for you, and kept out of Incognito and Temporary chats. A run whose model fails is answered by the next model in its chain. `personalclaw run` reports one typed result and exits by how the turn ended. It also tightens how keys and passwords are masked, what a restore brings back, how links inside the home are read, how a gateway proves it is yours, and how a memory change you deny is kept out. Home, Projects, the Inbox, Automations and Tools read more simply, and a release can carry the companion's Android APK.
