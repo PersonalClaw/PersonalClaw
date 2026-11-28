@@ -1,6 +1,7 @@
 # Scratch only, not for merge: a live proof of .github/actions/download's retry. The upload job
 # writes the artifact 50 seconds in, so the download job's first try (at once) and second try
-# (20 seconds later) find nothing, and its third try (60 seconds after that) finds it.
+# (20 seconds later) find nothing, and its third try (60 seconds after that) finds it. A second
+# download job asks for an artifact no job uploads: its third failure fails the job.
 name: Refresh visual baselines
 
 on:
@@ -32,3 +33,15 @@ jobs:
           name: dl-proof
           path: ${{ runner.temp }}/proof
       - run: cat "$RUNNER_TEMP/proof/proof.txt"
+  download-never:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/download
+        with:
+          name: dl-proof-never-uploaded
+          path: ${{ runner.temp }}/never
+      - run: echo "this line must not run"
