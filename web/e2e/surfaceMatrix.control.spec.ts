@@ -195,6 +195,19 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     expect(walk.held, 'a wrap past the end of the page is no trap').toBeNull()
   })
 
+  test(`a focus treatment that transitions in is read once it lands, without a fixed wait (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    // The walk waits out what focus sets moving on a stop, not a fixed delay: a ring that fades in
+    // over 200 ms is still read as announced, and its contrast at rest, not mid-fade.
+    await plantTop(page, '<style>#probe-slow-ring{outline:3px solid transparent;transition:outline-color 200ms linear}' +
+      '#probe-slow-ring:focus-visible{outline-color:#000000}</style><button id="probe-slow-ring" style="background:#ffffff;color:#000000">probe-slow-ring</button>')
+    const walk = await tabWalk(page)
+    const stop = walk.stops.find((x) => x.name === 'probe-slow-ring')
+    expect(stop, 'the walk reads the planted stop').toBeTruthy()
+    expect(stop!.announced, 'its fading-in ring announces focus').toBe(true)
+    expect(stop!.ring === null || stop!.ring >= 3, `its ring is read at rest (${stop!.ring})`).toBe(true)
+  })
+
   test(`a Tab press that leaves focus where it is, is a keyboard trap (${theme})`, async ({ page }) => {
     await loadClean(page, theme)
     await plantTop(page, '<button id="probe-trap">probe-trap</button>')
