@@ -6,13 +6,18 @@ import {
   COMPACT_WIDTHS,
   STEP_NAMES,
   STEPS,
+  TAB_CAP,
   accessibilityTree,
+  coverageFindings,
   findingKey,
   knownFindings,
   reducedMotionFindings,
   runMatrix,
   settleMotion,
   stepVerdict,
+  tabWalk,
+  keyboardFindings,
+  type SurfaceContext,
 } from './surfaceChecks'
 
 // ── The UI quality check can fail, on every axis, in one run ─────────────────────────────────────
@@ -44,8 +49,15 @@ const PLANT = `(() => {
     '<button id="probe-nameless" style="width:48px;height:48px"></button>',
     // 2. a mouse-only control: a pointer cursor with no tag, role or tab stop
     '<div style="cursor:pointer;width:120px;height:48px">probe-mouse-only</div>',
+    // Two controls that look alike: the same tag, classes and name. They are two stops, so the
+    // walk goes on past them to the next defect.
+    '<button class="probe-twin" style="width:120px;height:48px">probe-twin</button>',
+    '<button class="probe-twin" style="width:120px;height:48px">probe-twin</button>',
     // 3. a focus stop that changes nothing when focused
     '<button style="outline:none;width:160px;height:48px">probe-unannounced</button>',
+    // 11. a tab stop no Tab press lands on: it hands its focus on as it takes it
+    '<button id="probe-skipped" style="width:160px;height:48px">probe-skipped</button>',
+    '<button style="width:160px;height:48px">probe-after-skipped</button>',
     // 4. a looping animation that escapes the reduced-motion rule
     '<div id="probe-spinner" style="width:48px;height:48px;animation:probe-spin 2s linear infinite;animation-duration:2s !important">probe-spinner</div>',
     // 5. 400 px wide: past the edge at 320 and 390
@@ -67,6 +79,8 @@ const PLANT = `(() => {
     '<button id="probe-faint" style="width:160px;height:48px">probe-faint-ring</button>',
   ].join('')
   document.body.prepend(host)
+  const skipped = document.getElementById('probe-skipped')
+  skipped.addEventListener('focus', () => skipped.nextElementSibling.focus())
 })()`
 
 async function loadClean(page: Page, theme: Theme): Promise<void> {
@@ -79,7 +93,7 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
   // One test runs the whole matrix, as each surface test does.
   test.describe.configure({ timeout: 180_000 })
 
-  test(`one run reports all ten defects on one surface (${theme})`, async ({ page }) => {
+  test(`one run reports every planted defect on one surface (${theme})`, async ({ page }) => {
     await loadClean(page, theme)
     // The tree as it stands before the plant is this run's baseline, so the heading is the change.
     const before = await accessibilityTree(page)
@@ -109,7 +123,7 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
 
     // A refresh rewrites what a step held to a baseline found, and still fails on the three held to
     // zero: their planted defects fail it as they fail a compare (`stepVerdict`).
-    const zero = [STEPS.detectors, STEPS.motion, STEPS.keyboard]
+    const zero = [STEPS.detectors, STEPS.motion, STEPS.keyboard, STEPS.coverage]
     expect([...held].filter(([, b]) => !b).map(([name]) => name)).toEqual(zero)
     for (const name of zero) expect(stepVerdict(found.get(name) ?? [], false, true), `${name} on a refresh`).toBe('failed')
     expect(stepVerdict(found.get(STEPS.tree) ?? [], true, true), 'the tree on a refresh').toBe('rewritten')
@@ -121,6 +135,7 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     under(STEPS.axe, 'button-name')
     under(STEPS.detectors, 'probe-mouse-only')
     under(STEPS.keyboard, 'probe-unannounced')
+    under(STEPS.coverage, 'probe-skipped')
     under(STEPS.motion, 'probe-spin')
     under('overflow at 390px', 'probe-wide-400')
     under('overflow at 320px', 'probe-wide-360')
@@ -131,6 +146,99 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     under(STEPS.order, 'probe-order-b')
     under(STEPS.tree, 'probe-aria-heading')
     under(STEPS.contrast, 'probe-faint-ring')
+  })
+
+  // The Tab walk goes round the focus ring once and says what it covered. It once ended at the
+  // first stop that looked like an earlier one, so on an opened chat an answer's Copy, drawn as the
+  // user turn's Copy above it, ended the walk, and the composer, the helper and the inspector were
+  // never read. Each row plants at the top of the page, before the dashboard's own stops.
+  const plantTop = (page: Page, html: string) =>
+    page.evaluate((markup) => {
+      const host = document.createElement('div')
+      host.id = 'probe-walk'
+      host.style.cssText = 'position:absolute;left:0;top:0;z-index:2147483647;width:300px;background:#ffffff;color:#000000'
+      host.innerHTML = markup
+      document.body.prepend(host)
+    }, html)
+  const ctxOf = (theme: Theme, what: string): SurfaceContext => ({ where: `#/dashboard (${theme}, ${what})`, theme, kind: 'route', route: 'dashboard' })
+  const names = (walk: { stops: { name: string }[] }) => walk.stops.map((x) => x.name)
+
+  test(`two controls that look alike are two stops, and the walk goes on past them (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await plantTop(page, '<button class="probe-twin">probe-twin</button><button class="probe-twin">probe-twin</button><button>probe-after-twins</button>')
+    const walk = await tabWalk(page)
+    expect(names(walk).filter((n) => n === 'probe-twin'), 'both twins are stops').toHaveLength(2)
+    expect(names(walk), 'the walk reaches what comes after the twins').toContain('probe-after-twins')
+  })
+
+  test(`a Tab press that leaves focus where it is, is a keyboard trap (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await plantTop(page, '<button id="probe-trap">probe-trap</button>')
+    await page.evaluate(() => document.getElementById('probe-trap')!.addEventListener('keydown', (e) => { if (e.key === 'Tab') e.preventDefault() }))
+    const walk = await tabWalk(page)
+    expect(keyboardFindings(walk, ctxOf(theme, 'trap')).join('\n')).toContain('keyboard trap (WCAG 2.1.2)')
+    expect(keyboardFindings(walk, ctxOf(theme, 'trap')).join('\n')).toContain('probe-trap')
+  })
+
+  test(`a walk that stops at its limit says so, and a surface's own limit clears itself (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await plantTop(page, Array.from({ length: TAB_CAP + 10 }, (_, i) => `<button>probe-many-${i}</button>`).join(''))
+    const walk = await tabWalk(page)
+    expect(walk.capped, 'the walk stopped at its cap').toBe(true)
+    const found = coverageFindings(walk, ctxOf(theme, 'many')).join('\n')
+    expect(found).toContain(`stopped at its limit of ${TAB_CAP} presses`)
+    expect(found, 'what it never reached is named').toContain('probe-many-')
+    // A limit a surface no longer needs is a finding until its entry drops it.
+    const short = { ...walk, stops: walk.stops.slice(0, 5), presses: 5, capped: false, unreached: [] }
+    expect(coverageFindings(short, { ...ctxOf(theme, 'short'), walkLimit: { stops: 120, why: 'probe' } }).join('\n')).toContain('delete the limit')
+  })
+
+  test(`a control that appears or goes while the walk runs is no coverage finding (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    // Focus on the first button adds a control the walk has already passed, as "Jump to latest
+    // message" appears once a scroll leaves the end, and hides one it has not reached yet.
+    await plantTop(page, '<button id="probe-trigger">probe-trigger</button><button id="probe-vanishes">probe-vanishes</button><button>probe-stays</button>')
+    await page.evaluate(() => {
+      const t = document.getElementById('probe-trigger')!
+      t.addEventListener('focus', () => {
+        const appeared = document.createElement('button')
+        appeared.textContent = 'probe-appeared'
+        document.getElementById('probe-walk')!.prepend(appeared)
+        document.getElementById('probe-vanishes')!.style.display = 'none'
+      }, { once: true })
+    })
+    const walk = await tabWalk(page)
+    expect(names(walk), 'the walk goes on to what stays').toContain('probe-stays')
+    expect(walk.unreached.filter((u) => u.includes('probe-')), 'neither the control that appeared nor the one that went is a gap').toEqual([])
+  })
+
+  test(`an open modal's walk covers the modal, a frame is walked through, a radio group is one stop (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    // A modal with its own focus trap: the page behind it is out of reach by design, not a gap.
+    await plantTop(page, '<div role="dialog" aria-modal="true" aria-label="probe-dialog" id="probe-dialog">' +
+      '<button>probe-in-dialog-1</button><button>probe-in-dialog-2</button></div>')
+    await page.evaluate(() => {
+      const d = document.getElementById('probe-dialog')!
+      d.addEventListener('keydown', (e) => {
+        const b = d.querySelectorAll('button')
+        if (e.key === 'Tab' && document.activeElement === b[b.length - 1]) { e.preventDefault(); (b[0] as HTMLElement).focus() }
+      })
+    })
+    const modal = await tabWalk(page)
+    expect(names(modal)).toEqual(['probe-in-dialog-1', 'probe-in-dialog-2'])
+    expect(coverageFindings(modal, ctxOf(theme, 'modal')), 'the page behind an open modal is not a gap').toEqual([])
+
+    await loadClean(page, theme)
+    await plantTop(page, '<iframe title="probe-frame" srcdoc="<button>in-frame-1</button><button>in-frame-2</button>" style="width:200px;height:60px"></iframe>' +
+      '<button>probe-after-frame</button>' +
+      '<input type="radio" name="probe-radio" aria-label="probe-radio-a"><input type="radio" name="probe-radio" aria-label="probe-radio-b">' +
+      '<button>probe-after-radios</button>')
+    await expect.poll(() => page.evaluate(() => (document.querySelector('#probe-walk iframe') as HTMLIFrameElement).contentDocument?.querySelectorAll('button').length ?? 0),
+      'the frame holds two stops of its own').toBe(2)
+    const walk = await tabWalk(page)
+    expect(names(walk), 'the walk comes out of the frame').toContain('probe-after-frame')
+    expect(names(walk), 'and out of the radio group').toContain('probe-after-radios')
+    expect(walk.unreached.filter((u) => u.startsWith('<iframe') || u.includes('probe-')), 'the frame, the radio group and what follows were all reached').toEqual([])
   })
 
   test(`a small target scrolled out of view is still counted at every compact width (${theme})`, async ({ page }) => {

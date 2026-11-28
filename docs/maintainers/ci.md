@@ -1761,8 +1761,8 @@ difference is what the run writes (`stepVerdict`, `web/e2e/surfaceChecks.ts`). I
 real failure:
 
 - a crash, or a file it cannot write;
-- a finding in a step held to zero (the detectors, reduced motion, keyboard-only), which no
-  baseline can absorb;
+- a finding in a step held to zero (the detectors, reduced motion, keyboard-only, Tab walk
+  coverage), which no baseline can absorb;
 - a surface with no output: a route scan that skipped or ran fewer steps than the matrix has
   (`assert-no-route-skips.mjs` on the matrix's report), or a surface the visual spec snapshots
   with no golden (`web/e2e/visual-coverage.mjs`, which `visualBaselineCoverage.test.ts` reads too);
