@@ -68,18 +68,21 @@
     - text: Share screen in chat Adds a “Share screen” control to the composer. With it on, a message can carry ONE frame of a screen or window you pick in your browser's own share dialog — held in memory for that single turn, never written to disk. Your browser shows its own capture indicator the whole time. Off means the control is hidden and the server refuses any frame.
     - switch "Share screen in chat"
     - text: "Streaming text reveal Smooth: steady word-by-word reveal decoupled from network chunks (never lags). Immediate: render each chunk the instant it arrives."
-    - 'button "Streaming text reveal: Smooth" [pressed]': Smooth
-    - 'button "Streaming text reveal: Immediate"': Immediate
+    - toolbar "Streaming text reveal":
+      - 'button "Streaming text reveal: Smooth" [pressed]': Smooth
+      - 'button "Streaming text reveal: Immediate"': Immediate
     - text: Widget density How aggressively the agent uses inline widgets for visual content.
-    - 'button "Widget density: More" [pressed]': More
-    - 'button "Widget density: Less"': Less
+    - toolbar "Widget density":
+      - 'button "Widget density: More" [pressed]': More
+      - 'button "Widget density: Less"': Less
     - heading "Mid-turn messages" [level=#]
     - paragraph: What happens when you send something while an answer is still being written.
     - text: "Default handling Queue: deliver it as the next turn. Steer: fold it into the answer being written, where the running agent supports that — otherwise it queues. Replace: stop the current answer and start over with the new message. Unattended work (loops, cron, subagents) always queues."
     - status
-    - 'button "Default handling: Queue" [pressed]': Queue
-    - 'button "Default handling: Steer"': Steer
-    - 'button "Default handling: Replace"': Replace
+    - toolbar "Default handling":
+      - 'button "Default handling: Queue" [pressed]': Queue
+      - 'button "Default handling: Steer"': Steer
+      - 'button "Default handling: Replace"': Replace
     - heading "Agent routing" [level=#]
     - paragraph: Suggest a better-fit specialist agent when a message matches one — you always confirm before it re-targets the chat.
     - text: Suggest specialists When a message in a default-agent chat fits an installed specialist, show a one-click 'route to <agent>?' chip. Never routes silently.

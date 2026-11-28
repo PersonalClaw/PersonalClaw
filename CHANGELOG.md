@@ -20,6 +20,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **A pick-one group of pills in Settings, and on the Design panel, is one Tab stop: Tab lands on the chosen option and Left and Right move between the options, so a page of settings takes a press a row, not a press an option.**
 - **The command palette's rows are no longer Tab stops: Tab stays in the palette, between its search field and its list, instead of stepping through every row, and the arrow keys still choose one.**
 
 ## [0.4.3] — 2026-11-29

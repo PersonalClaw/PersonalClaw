@@ -74,29 +74,33 @@
     - paragraph: "Templates name an intent — reasoning, standard, fast — never a model, so they stay portable. This maps each intent onto one of your model use cases, for the steps that make their own model call: infer steps and judge gates. A stage step's agent runs on Orchestration, or on the model the step names, whatever its tier."
     - text: Reasoning tier Which model use case a step asking for the reasoning tier runs on.
     - status
-    - 'button "Reasoning tier: Reasoning" [pressed]': Reasoning
-    - 'button "Reasoning tier: Background"': Background
-    - 'button "Reasoning tier: Orchestration"': Orchestration
-    - 'button "Reasoning tier: Loops"': Loops
+    - toolbar "Reasoning tier":
+      - 'button "Reasoning tier: Reasoning" [pressed]': Reasoning
+      - 'button "Reasoning tier: Background"': Background
+      - 'button "Reasoning tier: Orchestration"': Orchestration
+      - 'button "Reasoning tier: Loops"': Loops
     - text: "Standard tier Use case for the standard tier. Keep it distinct from Fast: if both point at one use case the three tiers are decorative, and a step asking for a mid-capability model silently gets the cheapest one."
     - status
-    - 'button "Standard tier: Reasoning"': Reasoning
-    - 'button "Standard tier: Background"': Background
-    - 'button "Standard tier: Orchestration" [pressed]': Orchestration
-    - 'button "Standard tier: Loops"': Loops
+    - toolbar "Standard tier":
+      - 'button "Standard tier: Reasoning"': Reasoning
+      - 'button "Standard tier: Background"': Background
+      - 'button "Standard tier: Orchestration" [pressed]': Orchestration
+      - 'button "Standard tier: Loops"': Loops
     - text: Fast tier Use case for the fast tier.
     - status
-    - 'button "Fast tier: Reasoning"': Reasoning
-    - 'button "Fast tier: Background" [pressed]': Background
-    - 'button "Fast tier: Orchestration"': Orchestration
-    - 'button "Fast tier: Loops"': Loops
+    - toolbar "Fast tier":
+      - 'button "Fast tier: Reasoning"': Reasoning
+      - 'button "Fast tier: Background" [pressed]': Background
+      - 'button "Fast tier: Orchestration"': Orchestration
+      - 'button "Fast tier: Loops"': Loops
     - heading "Surfacing & matching" [level=#]
     - paragraph: What a workflow may do on its own before you opt it in, and how a tie between two templates is broken.
     - text: New workflow surfacing What a NEWLY authored workflow does before you opt it in. Off never surfaces itself (running it explicitly always works); Passive injects its guidance; Suggest may propose running itself. Off is the default — auto-trigger-by-default is the mistake that let pasted content fire workflows.
     - status
-    - 'button "New workflow surfacing: Off" [pressed]': "Off"
-    - 'button "New workflow surfacing: Passive"': Passive
-    - 'button "New workflow surfacing: Suggest"': Suggest
+    - toolbar "New workflow surfacing":
+      - 'button "New workflow surfacing: Off" [pressed]': "Off"
+      - 'button "New workflow surfacing: Passive"': Passive
+      - 'button "New workflow surfacing: Suggest"': Suggest
     - text: Template match threshold How confident the embedding tie-breaker must be to override a keyword tie when two templates score alike. Only consulted on a tie — a keyword match always decides first.
     - spinbutton "Template match threshold": "#.#"
     - status
@@ -127,10 +131,11 @@
     - paragraph: Where a run does its work when its template does not say, and what happens to that directory afterwards.
     - text: Default workspace mode Scratch is a per-run directory, Worktree a git worktree of the project, In place the real tree with no isolation, Container an isolated image. A template's own declaration always wins. Scratch is the default because being wrong about isolation should cost a copy, not the original.
     - status
-    - 'button "Default workspace mode: Scratch" [pressed]': Scratch
-    - 'button "Default workspace mode: Worktree"': Worktree
-    - 'button "Default workspace mode: In place"': In place
-    - 'button "Default workspace mode: Container"': Container
+    - toolbar "Default workspace mode":
+      - 'button "Default workspace mode: Scratch" [pressed]': Scratch
+      - 'button "Default workspace mode: Worktree"': Worktree
+      - 'button "Default workspace mode: In place"': In place
+      - 'button "Default workspace mode: Container"': Container
     - text: Run teardown before deletion Run a workspace's declared teardown command before its directory is deleted by retention or an explicit delete. On, because teardown's whole job is to stop services and sync work out while the directory still exists.
     - status
     - switch "Run teardown before deletion" [checked]

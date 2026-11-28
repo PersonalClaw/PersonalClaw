@@ -300,9 +300,10 @@
     - heading "Outbound scan" [level=#]
     - paragraph: How a prompt that your automations, loops, subagents and background work send to a model that runs off this machine is handled when it contains secrets or PII. In what a loop, a subagent, a heartbeat task or a knowledge step sends, secrets and suspicious links get this mode, and emails and phone numbers are noted, not replaced. A chat turn you send is not scanned, and neither is a turn an agent CLI runs, since the CLI calls its model itself. A model that runs on this machine always warns (its prompt never leaves your machine); a model your Ollama answers from its cloud runs off it.
     - text: Scan mode warn = log & send · redact = substitute & send · block = refuse the call.
-    - 'button "Scan mode: Warn"': Warn
-    - 'button "Scan mode: Redact" [pressed]': Redact
-    - 'button "Scan mode: Block"': Block
+    - toolbar "Scan mode":
+      - 'button "Scan mode: Warn"': Warn
+      - 'button "Scan mode: Redact" [pressed]': Redact
+      - 'button "Scan mode: Block"': Block
     - heading "Provider circuit breaker" [level=#]
     - paragraph: "Per-provider fail-fast: after N consecutive failures a provider's breaker opens, so unattended runs fail in microseconds during an outage instead of stacking timeouts."
     - text: Failure threshold Consecutive failures before the breaker opens.
