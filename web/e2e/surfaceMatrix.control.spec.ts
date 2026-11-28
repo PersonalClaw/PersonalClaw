@@ -205,9 +205,19 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
         if (e.key === 'Tab' && document.activeElement === b[b.length - 1]) { e.preventDefault(); (b[0] as HTMLElement).focus() }
       })
     })
-    const walk = await tabWalk(page)
+    const ctx = ctxOf(theme, 'script trap')
+    const walk = await tabWalk(page, undefined, ['#probe-trap-box'])
     expect(names(walk)).toEqual(['probe-in-trap-1', 'probe-in-trap-2'])
-    expect(coverageFindings(walk, ctxOf(theme, 'script trap')), 'the page outside the trap is not a gap').toEqual([])
+    expect(coverageFindings(walk, ctx), 'the page outside the trap is not a gap').toEqual([])
+    // Not a gap, and not quiet either: undeclared, the trap is a keyboard-only finding.
+    expect(keyboardFindings(walk, ctx, []).join('\n')).toContain('focus is held inside <div#probe-trap-box>')
+    // Declared for the surface, with its reason, it is not.
+    const declared = [{ route: 'dashboard', within: '#probe-trap-box', why: 'probe' }]
+    expect(keyboardFindings(walk, ctx, declared).filter((f) => /held inside|KNOWN_FOCUS_TRAPS/.test(f))).toEqual([])
+    // A declaration on a surface that holds no focus there is stale until it goes.
+    await loadClean(page, theme)
+    const free = await tabWalk(page, undefined, ['#probe-trap-box'])
+    expect(keyboardFindings(free, ctx, declared).join('\n')).toContain('KNOWN_FOCUS_TRAPS names #probe-trap-box here, but the walk is not held there')
   })
 
   test(`a control that appears or goes while the walk runs is no coverage finding (${theme})`, async ({ page }) => {
