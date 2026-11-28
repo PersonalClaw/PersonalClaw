@@ -759,6 +759,19 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
         rect: { left: r.left + sx, top: r.top + sy, right: r.right + sx, bottom: r.bottom + sy },
         lines: e.getClientRects().length,
       }
+      // What focus or a blur set moving on the stop, its three nearest ancestors and its descendants,
+      // waited out, at most `ms`: with nothing moving there is no wait past two frames. A fixed delay
+      // here was most of a long walk's time, spent on stops whose treatment had long finished. The
+      // two frames come first: a component's focus handler sets its class when its update commits,
+      // a microtask later, and a motion starts on the next frame, so a look at once sees nothing yet.
+      const settled = async (ms: number) => {
+        const cap = new Promise<void>((res) => setTimeout(res, ms))
+        await Promise.race([new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res()))), cap])
+        const near = [e.parentElement, e.parentElement?.parentElement, e.parentElement?.parentElement?.parentElement]
+        const moving = [...e.getAnimations({ subtree: true }), ...near.flatMap((a) => (a ? a.getAnimations() : []))]
+          .filter((a) => a.playState === 'running')
+        if (moving.length) await Promise.race([Promise.all(moving.map((a) => a.finished.catch(() => undefined))), cap])
+      }
       // Read while focused: the ring, and a text field's border.
       const cs = getComputedStyle(e)
       const behind = q.backdrop(e.parentElement)
@@ -790,7 +803,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       // is fading in from (measured: 1.00:1 and 1.11:1 on a run, the settled ring on the next).
       // Only a ring still under the bar once settled is a finding.
       if (ring !== null && ring < 3) {
-        await new Promise((res) => setTimeout(res, 300))
+        await settled(300)
         ring = readRing()
       }
       let boundary: number | null = null
@@ -801,7 +814,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
         if (q.contrast(own, behind) < 3) boundary = q.contrast(q.over(q.rgba(cs.borderTopColor), behind), behind)
       }
       if (e.isContentEditable && cs.caretColor !== 'transparent') return { ...base, announced: true, credited: true, ring, boundary }
-      const settle = () => new Promise((res) => setTimeout(res, 260))
+      const settle = () => settled(260)
       const focused = sig()
       e.blur()
       const resting = sig()
