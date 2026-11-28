@@ -164,7 +164,7 @@ gh variable set ANDROID_APK --body on -R PersonalClaw/PersonalClaw
 |---|---|
 | both | Node (repo root `npm ci`), the repo venv (asset regeneration only) |
 | iOS | macOS + **full Xcode** (not just Command Line Tools), signed into Xcode with the owner's Apple ID. CocoaPods is **not** required: Capacitor 8's `cap add ios` generates a Swift Package Manager project (verified — the generated `ios/App/CapApp-SPM/Package.swift` pins `capacitor-swift-pm` 8.5.0) |
-| Android | JDK 17+ and an Android SDK (`ANDROID_HOME` set; Android Studio is the easy way to get both) |
+| Android | JDK 21+ (Capacitor 8 compiles for Java 21) and an Android SDK (`ANDROID_HOME` set; Android Studio is the easy way to get both) |
 | **OWNER** | Apple Developer Program ($99/yr) and Google Play Console ($25 once) enrollments; a Firebase project for FCM if push is wanted on Android |
 
 ## Versioning — where the version lives
