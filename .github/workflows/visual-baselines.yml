@@ -104,5 +104,7 @@ jobs:
             web/e2e/__screenshots__/
             web/e2e/__aria__/*-linux.aria.yml
             web/e2e/__ui-baselines__/*-linux.json
+            web/e2e-report-matrix.json
+            web/e2e-report-matrix-compare.json
           if-no-files-found: error
           retention-days: 7
