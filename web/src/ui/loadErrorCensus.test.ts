@@ -974,8 +974,9 @@ const SWALLOW_BUDGET: Record<string, number> = {
   'pages/workflows/WorkflowDefDetail.tsx': 2,
   // A SECONDARY read on a page whose primary run fetch has a real error branch: the continuations list
   // is rendered only when non-empty, so a failed read costs a section, not a claim — and the page has
-  // already told the user if the run itself could not be read.
-  'pages/workflows/WorkflowRunDetail.tsx': 1,
+  // already told the user if the run itself could not be read. The run page's read, in the hook it
+  // shares with the Workflows list's run panel.
+  'pages/workflows/useRunControls.ts': 1,
   // Documented at the site: the freshness column is decoration on a row whose identity came from the
   // list read. An unreadable timestamp renders as unknown freshness, which is what it is.
   'pages/workflows/WorkflowsListPage.tsx': 1,
