@@ -38,7 +38,11 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>() {
         root.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+      // Only Tab stops: a control taken out of the Tab order (`tabIndex` -1, as a listbox's options
+      // under aria-activedescendant and a roving group's other items are) is not where Tab can land,
+      // so it cannot be the ring's last stop. Counting one let Tab leave the container from the real
+      // last stop: the command palette's trap leaked once its rows left the Tab order.
+      ).filter((el) => el.tabIndex >= 0 && (el.offsetParent !== null || el === document.activeElement))
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return
@@ -47,6 +51,16 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>() {
       const first = els[0]
       const last = els[els.length - 1]
       const active = document.activeElement as HTMLElement | null
+      // Focus inside the ring but on no stop of it (a control out of the Tab order that took focus
+      // by a click, as a dimmed palette row does, or the root itself): Tab goes to the stop after it
+      // in the document, Shift+Tab to the one before, wrapping, so it never leaves from there.
+      if (active && root.contains(active) && !els.includes(active)) {
+        e.preventDefault()
+        const after = (el: HTMLElement) => !!(active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+        const next = e.shiftKey ? [...els].reverse().find((el) => !after(el)) ?? last : els.find(after) ?? first
+        next.focus()
+        return
+      }
       if (e.shiftKey) {
         if (active === first || !root.contains(active)) { e.preventDefault(); last.focus() }
       } else {
