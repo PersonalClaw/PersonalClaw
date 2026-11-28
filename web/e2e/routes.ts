@@ -268,6 +268,9 @@ export const NON_NAV_ROUTES: RouteEntry[] = [
   { route: 'memory', label: 'Library › Memory', needsData: true },
   { route: 'notifications', label: 'Notifications', needsData: true },
   { route: 'discover', label: 'Discover', needsData: true },
+  // The Store, the last tab of Capabilities at an address of its own (#6490). Its old address
+  // (`apps?view=store`, VIEW_ROUTES above) lands here and keeps its visual baseline; this is its own.
+  { route: 'store', label: 'Capabilities › Store (its own address)', needsData: true },
   // The app-hosting SHELL, reached with a name that is deliberately not installed. 🪤 The name
   // matters: anything the e2e home might plausibly have would make this route's rendering depend
   // on fixture state, and the point is a DETERMINISTIC 404 branch. `needsData` because the
