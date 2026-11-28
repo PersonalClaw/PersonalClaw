@@ -20,10 +20,10 @@ const content = (id: string, onClose: () => void = () => {}): PaneContent => ({
 })
 
 /** A surface with two sources that open the pane, a field in its work, and the host beside it. */
-function Surface({ surface = 'code', dock, initial = null, stacks }: { surface?: string; dock?: 'left' | 'right'; initial?: string | null; stacks?: 'under' | 'over' }) {
+function Surface({ surface = 'code', dock, initial = null, stacks, workMin }: { surface?: string; dock?: 'left' | 'right'; initial?: string | null; stacks?: 'under' | 'over'; workMin?: number }) {
   const [open, setOpen] = useState<string | null>(initial)
   return (
-    <PaneHost surface={surface} dock={dock} stacks={stacks} pane={open ? content(open, () => setOpen(null)) : null}>
+    <PaneHost surface={surface} dock={dock} stacks={stacks} workMin={workMin} pane={open ? content(open, () => setOpen(null)) : null}>
       <button type="button" onClick={() => setOpen('a.py')}>Open a.py</button>
       <button type="button" onClick={() => setOpen('b.py')}>Open b.py</button>
       <button type="button" onClick={() => setOpen(null)}>Back</button>
@@ -286,6 +286,32 @@ describe('the pane host stacks the pane under the work on a compact surface', ()
     expect(pane().style.width).toBe('496px')
     expect(screen.getByRole('textbox', { name: 'Draft' }), 'the work stayed mounted through both changes').toBe(draft)
     expect(draft.value).toBe('half a thought')
+  })
+
+  // The chat's composer stopped working at the generic 12rem: beside a tile and the session inspector
+  // at 1280 its footer was crushed to 136 px. A work that needs more says so (`workMin`), and the pane
+  // gives way to it before the work does, then stacks.
+  it('🔴 gives way to the work\'s own least width, keeping the width chosen for it', () => {
+    localStorage.setItem('pane-host-code-w', '600')
+    boxWidth = 900
+    render(<Surface initial="a.py" workMin={500} />)
+    expect(layout()).toHaveAttribute('data-pane-layout', 'beside')
+    expect(pane().style.width, 'the room less the work\'s 500 px').toBe('400px')
+    expect(handle()).toHaveAttribute('aria-valuemax', '400')
+    expect(screen.getByRole('textbox', { name: 'Draft' }).closest<HTMLElement>('[data-pane-host] > div')!.style.minWidth).toBe('500px')
+    resizeTo(1200)
+    expect(pane().style.width, 'the chosen width again, once there is room').toBe('600px')
+  })
+
+  it('🔴 stacks where the box cannot hold the pane\'s least width beside the work\'s', () => {
+    boxWidth = 819
+    const narrow = render(<Surface initial="a.py" workMin={500} />)
+    expect(layout(), '320 + 500 is the least room beside').toHaveAttribute('data-pane-layout', 'stacked')
+    narrow.unmount()
+    boxWidth = 820
+    render(<Surface initial="a.py" workMin={500} />)
+    expect(layout()).toHaveAttribute('data-pane-layout', 'beside')
+    expect(pane().style.width).toBe('320px')
   })
 
   it('reads the room it has as its least pane width beside the work\'s 12rem', () => {
