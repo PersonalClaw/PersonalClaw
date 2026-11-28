@@ -16,6 +16,16 @@ export interface RouteEntry {
   /** routes that need backend data / auth to render meaningfully — the harness
    *  still snapshots their shell (empty/loading state is a valid baseline). */
   needsData?: boolean
+  /** A Tab walk longer than the matrix's cap (`TAB_CAP` in surfaceChecks.ts), with the reason this
+   *  surface really has that many stops. Self-clearing: once its walk fits the cap, the coverage step
+   *  says to delete it. */
+  walk?: WalkLimit
+}
+
+/** A surface's own Tab walk limit, set in its entry with the reason it needs more stops. */
+export interface WalkLimit {
+  stops: number
+  why: string
 }
 
 export const ROUTES: RouteEntry[] = [
