@@ -90,18 +90,20 @@
     - slider "Font size": "#"
     - button "Reset Font size"
     - text: Font family
-    - 'button "Font family: dm-sans" [pressed]': dm-sans
-    - 'button "Font family: inter"': inter
-    - 'button "Font family: mono"': mono
-    - 'button "Font family: <theme>"': <theme>
+    - toolbar "Font family":
+      - 'button "Font family: dm-sans" [pressed]': dm-sans
+      - 'button "Font family: inter"': inter
+      - 'button "Font family: mono"': mono
+      - 'button "Font family: <theme>"': <theme>
     - button "Reset Font family"
     - heading "Backdrop & motion" [level=#]
     - paragraph: The #D dot-wave surface and animation — independent of the color scheme. The animated backdrop is off by default; Background below turns it on, and Claw Arcade brings it.
     - text: Background
-    - 'button "Background: waves"': waves
-    - 'button "Background: still"': still
-    - 'button "Background: glow"': glow
-    - 'button "Background: none" [pressed]': none
+    - toolbar "Background":
+      - 'button "Background: waves"': waves
+      - 'button "Background: still"': still
+      - 'button "Background: glow"': glow
+      - 'button "Background: none" [pressed]': none
     - button "Reset Background"
     - text: View angle #.#°
     - slider "View angle": "#"
@@ -116,19 +118,21 @@
     - slider "Dot density": "#"
     - button "Reset Dot density"
     - text: Dot shape
-    - 'button "Dot shape: circle"': circle
-    - 'button "Dot shape: square"': square
-    - 'button "Dot shape: diamond"': diamond
-    - 'button "Dot shape: star"': star
-    - 'button "Dot shape: sparkle"': sparkle
-    - 'button "Dot shape: burst"': burst
-    - 'button "Dot shape: claw" [pressed]': claw
+    - toolbar "Dot shape":
+      - 'button "Dot shape: circle"': circle
+      - 'button "Dot shape: square"': square
+      - 'button "Dot shape: diamond"': diamond
+      - 'button "Dot shape: star"': star
+      - 'button "Dot shape: sparkle"': sparkle
+      - 'button "Dot shape: burst"': burst
+      - 'button "Dot shape: claw" [pressed]': claw
     - button "Reset Dot shape"
     - text: Arrangement
-    - 'button "Arrangement: grid"': grid
-    - 'button "Arrangement: diamond"': diamond
-    - 'button "Arrangement: hex" [pressed]': hex
-    - 'button "Arrangement: brick"': brick
+    - toolbar "Arrangement":
+      - 'button "Arrangement: grid"': grid
+      - 'button "Arrangement: diamond"': diamond
+      - 'button "Arrangement: hex" [pressed]': hex
+      - 'button "Arrangement: brick"': brick
     - button "Reset Arrangement"
     - text: Animation speed #.#×
     - slider "Animation speed": "#"
@@ -199,9 +203,10 @@
     - heading "Layout & shape" [level=#]
     - paragraph: Interface density (comfortable / dense / CLI) and corner roundness.
     - text: UI density
-    - 'button "UI density: comfortable" [pressed]': comfortable
-    - 'button "UI density: dense"': dense
-    - 'button "UI density: cli"': cli
+    - toolbar "UI density":
+      - 'button "UI density: comfortable" [pressed]': comfortable
+      - 'button "UI density: dense"': dense
+      - 'button "UI density: cli"': cli
     - button "Reset UI density"
     - text: Corner roundness #.#×
     - slider "Corner roundness": "#"
@@ -230,11 +235,12 @@
     - switch "Alert notifications" [checked]
     - heading "When you’re away" [level=#]
     - text: Steps back after Docked it hides, floating it dozes. Alerts still appear.
-    - 'button "When you’re away: # min"': # min
-    - 'button "When you’re away: # min" [pressed]': # min
-    - 'button "When you’re away: # min"': # min
-    - 'button "When you’re away: # min"': # min
-    - 'button "When you’re away: # min"': # min
+    - toolbar "When you’re away":
+      - 'button "When you’re away: # min"': # min
+      - 'button "When you’re away: # min" [pressed]': # min
+      - 'button "When you’re away: # min"': # min
+      - 'button "When you’re away: # min"': # min
+      - 'button "When you’re away: # min"': # min
     - heading "What it follows" [level=#]
     - group "Notifications":
       - paragraph: Alerts may interrupt you now.

@@ -44,9 +44,10 @@
     - text: Mute all notifications Pause every notification regardless of severity.
     - switch "Mute all notifications"
     - text: Minimum severity Only notify at or above this level.
-    - 'button "Minimum severity: All" [pressed]': All
-    - 'button "Minimum severity: Warnings+"': Warnings+
-    - 'button "Minimum severity: Errors only"': Errors only
+    - toolbar "Minimum severity":
+      - 'button "Minimum severity: All" [pressed]': All
+      - 'button "Minimum severity: Warnings+"': Warnings+
+      - 'button "Minimum severity: Errors only"': Errors only
     - heading "Quiet hours" [level=#]
     - paragraph: Only errors ping you during these hours. A notice your rules send to the digest or as a badge still arrives that way, and one that needs your answer waits silently in the bell.
     - text: Enable quiet hours
@@ -59,244 +60,284 @@
     - heading "Per-kind delivery" [level=#]
     - paragraph: What happens to each kind of notification once it passes the settings above. Never = dropped; Badge = kept in the list without interrupting; Notify = a toast; Digest = batched into the daily summary. By default only approvals, questions and errors notify; everything else is a badge.
     - text: agent Agent message
-    - 'button "Delivery mode for Agent message: Never"': Never
-    - 'button "Delivery mode for Agent message: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Agent message: Notify"': Notify
-    - 'button "Delivery mode for Agent message: Digest"': Digest
+    - toolbar "Delivery mode for Agent message":
+      - 'button "Delivery mode for Agent message: Never"': Never
+      - 'button "Delivery mode for Agent message: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Agent message: Notify"': Notify
+      - 'button "Delivery mode for Agent message: Digest"': Digest
     - button "Show delivery detail for Agent message": detail
     - text: Room paused
-    - 'button "Delivery mode for Room paused: Never"': Never
-    - 'button "Delivery mode for Room paused: Badge"': Badge
-    - 'button "Delivery mode for Room paused: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Room paused: Digest"': Digest
+    - toolbar "Delivery mode for Room paused":
+      - 'button "Delivery mode for Room paused: Never"': Never
+      - 'button "Delivery mode for Room paused: Badge"': Badge
+      - 'button "Delivery mode for Room paused: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Room paused: Digest"': Digest
     - button "Show delivery detail for Room paused": detail
     - text: Subagent update
-    - 'button "Delivery mode for Subagent update: Never"': Never
-    - 'button "Delivery mode for Subagent update: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Subagent update: Notify"': Notify
-    - 'button "Delivery mode for Subagent update: Digest"': Digest
+    - toolbar "Delivery mode for Subagent update":
+      - 'button "Delivery mode for Subagent update: Never"': Never
+      - 'button "Delivery mode for Subagent update: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Subagent update: Notify"': Notify
+      - 'button "Delivery mode for Subagent update: Digest"': Digest
     - button "Show delivery detail for Subagent update": detail
     - text: approval Approval needed
-    - 'button "Delivery mode for Approval needed: Never"': Never
-    - 'button "Delivery mode for Approval needed: Badge"': Badge
-    - 'button "Delivery mode for Approval needed: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Approval needed: Digest"': Digest
+    - toolbar "Delivery mode for Approval needed":
+      - 'button "Delivery mode for Approval needed: Never"': Never
+      - 'button "Delivery mode for Approval needed: Badge"': Badge
+      - 'button "Delivery mode for Approval needed: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Approval needed: Digest"': Digest
     - button "Show delivery detail for Approval needed": detail
     - text: apps App update available
-    - 'button "Delivery mode for App update available: Never"': Never
-    - 'button "Delivery mode for App update available: Badge" [pressed]': Badge
-    - 'button "Delivery mode for App update available: Notify"': Notify
-    - 'button "Delivery mode for App update available: Digest"': Digest
+    - toolbar "Delivery mode for App update available":
+      - 'button "Delivery mode for App update available: Never"': Never
+      - 'button "Delivery mode for App update available: Badge" [pressed]': Badge
+      - 'button "Delivery mode for App update available: Notify"': Notify
+      - 'button "Delivery mode for App update available: Digest"': Digest
     - button "Show delivery detail for App update available": detail
     - text: channel Someone new wrote to you
-    - 'button "Delivery mode for Someone new wrote to you: Never"': Never
-    - 'button "Delivery mode for Someone new wrote to you: Badge"': Badge
-    - 'button "Delivery mode for Someone new wrote to you: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Someone new wrote to you: Digest"': Digest
+    - toolbar "Delivery mode for Someone new wrote to you":
+      - 'button "Delivery mode for Someone new wrote to you: Never"': Never
+      - 'button "Delivery mode for Someone new wrote to you: Badge"': Badge
+      - 'button "Delivery mode for Someone new wrote to you: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Someone new wrote to you: Digest"': Digest
     - button "Show delivery detail for Someone new wrote to you": detail
     - text: cron Automations paused by the budget
-    - 'button "Delivery mode for Automations paused by the budget: Never"': Never
-    - 'button "Delivery mode for Automations paused by the budget: Badge"': Badge
-    - 'button "Delivery mode for Automations paused by the budget: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Automations paused by the budget: Digest"': Digest
+    - toolbar "Delivery mode for Automations paused by the budget":
+      - 'button "Delivery mode for Automations paused by the budget: Never"': Never
+      - 'button "Delivery mode for Automations paused by the budget: Badge"': Badge
+      - 'button "Delivery mode for Automations paused by the budget: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Automations paused by the budget: Digest"': Digest
     - button "Show delivery detail for Automations paused by the budget": detail
     - text: Scheduled job failed
-    - 'button "Delivery mode for Scheduled job failed: Never"': Never
-    - 'button "Delivery mode for Scheduled job failed: Badge"': Badge
-    - 'button "Delivery mode for Scheduled job failed: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Scheduled job failed: Digest"': Digest
+    - toolbar "Delivery mode for Scheduled job failed":
+      - 'button "Delivery mode for Scheduled job failed: Never"': Never
+      - 'button "Delivery mode for Scheduled job failed: Badge"': Badge
+      - 'button "Delivery mode for Scheduled job failed: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Scheduled job failed: Digest"': Digest
     - button "Show delivery detail for Scheduled job failed": detail
     - text: Scheduled job result
-    - 'button "Delivery mode for Scheduled job result: Never"': Never
-    - 'button "Delivery mode for Scheduled job result: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Scheduled job result: Notify"': Notify
-    - 'button "Delivery mode for Scheduled job result: Digest"': Digest
+    - toolbar "Delivery mode for Scheduled job result":
+      - 'button "Delivery mode for Scheduled job result: Never"': Never
+      - 'button "Delivery mode for Scheduled job result: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Scheduled job result: Notify"': Notify
+      - 'button "Delivery mode for Scheduled job result: Digest"': Digest
     - button "Show delivery detail for Scheduled job result": detail
     - text: Missed or interrupted runs to review
-    - 'button "Delivery mode for Missed or interrupted runs to review: Never"': Never
-    - 'button "Delivery mode for Missed or interrupted runs to review: Badge"': Badge
-    - 'button "Delivery mode for Missed or interrupted runs to review: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Missed or interrupted runs to review: Digest"': Digest
+    - toolbar "Delivery mode for Missed or interrupted runs to review":
+      - 'button "Delivery mode for Missed or interrupted runs to review: Never"': Never
+      - 'button "Delivery mode for Missed or interrupted runs to review: Badge"': Badge
+      - 'button "Delivery mode for Missed or interrupted runs to review: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Missed or interrupted runs to review: Digest"': Digest
     - button "Show delivery detail for Missed or interrupted runs to review": detail
     - text: Triggers brought over for review
-    - 'button "Delivery mode for Triggers brought over for review: Never"': Never
-    - 'button "Delivery mode for Triggers brought over for review: Badge"': Badge
-    - 'button "Delivery mode for Triggers brought over for review: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Triggers brought over for review: Digest"': Digest
+    - toolbar "Delivery mode for Triggers brought over for review":
+      - 'button "Delivery mode for Triggers brought over for review: Never"': Never
+      - 'button "Delivery mode for Triggers brought over for review: Badge"': Badge
+      - 'button "Delivery mode for Triggers brought over for review: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Triggers brought over for review: Digest"': Digest
     - button "Show delivery detail for Triggers brought over for review": detail
     - text: guardrails Action held for your approval
-    - 'button "Delivery mode for Action held for your approval: Never"': Never
-    - 'button "Delivery mode for Action held for your approval: Badge"': Badge
-    - 'button "Delivery mode for Action held for your approval: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Action held for your approval: Digest"': Digest
+    - toolbar "Delivery mode for Action held for your approval":
+      - 'button "Delivery mode for Action held for your approval: Never"': Never
+      - 'button "Delivery mode for Action held for your approval: Badge"': Badge
+      - 'button "Delivery mode for Action held for your approval: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Action held for your approval: Digest"': Digest
     - button "Show delivery detail for Action held for your approval": detail
     - text: Earned autonomy revoked
-    - 'button "Delivery mode for Earned autonomy revoked: Never"': Never
-    - 'button "Delivery mode for Earned autonomy revoked: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Earned autonomy revoked: Notify"': Notify
-    - 'button "Delivery mode for Earned autonomy revoked: Digest"': Digest
+    - toolbar "Delivery mode for Earned autonomy revoked":
+      - 'button "Delivery mode for Earned autonomy revoked: Never"': Never
+      - 'button "Delivery mode for Earned autonomy revoked: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Earned autonomy revoked: Notify"': Notify
+      - 'button "Delivery mode for Earned autonomy revoked: Digest"': Digest
     - button "Show delivery detail for Earned autonomy revoked": detail
     - text: heartbeat Heartbeat
-    - 'button "Delivery mode for Heartbeat: Never"': Never
-    - 'button "Delivery mode for Heartbeat: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Heartbeat: Notify"': Notify
-    - 'button "Delivery mode for Heartbeat: Digest"': Digest
+    - toolbar "Delivery mode for Heartbeat":
+      - 'button "Delivery mode for Heartbeat: Never"': Never
+      - 'button "Delivery mode for Heartbeat: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Heartbeat: Notify"': Notify
+      - 'button "Delivery mode for Heartbeat: Digest"': Digest
     - button "Show delivery detail for Heartbeat": detail
     - text: hook Trigger fired
-    - 'button "Delivery mode for Trigger fired: Never"': Never
-    - 'button "Delivery mode for Trigger fired: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Trigger fired: Notify"': Notify
-    - 'button "Delivery mode for Trigger fired: Digest"': Digest
+    - toolbar "Delivery mode for Trigger fired":
+      - 'button "Delivery mode for Trigger fired: Never"': Never
+      - 'button "Delivery mode for Trigger fired: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Trigger fired: Notify"': Notify
+      - 'button "Delivery mode for Trigger fired: Digest"': Digest
     - button "Show delivery detail for Trigger fired": detail
     - text: inbox Inbox alert
-    - 'button "Delivery mode for Inbox alert: Never"': Never
-    - 'button "Delivery mode for Inbox alert: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Inbox alert: Notify"': Notify
-    - 'button "Delivery mode for Inbox alert: Digest"': Digest
+    - toolbar "Delivery mode for Inbox alert":
+      - 'button "Delivery mode for Inbox alert: Never"': Never
+      - 'button "Delivery mode for Inbox alert: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Inbox alert: Notify"': Notify
+      - 'button "Delivery mode for Inbox alert: Digest"': Digest
     - button "Show delivery detail for Inbox alert": detail
     - text: knowledge Research report finding
-    - 'button "Delivery mode for Research report finding: Never"': Never
-    - 'button "Delivery mode for Research report finding: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Research report finding: Notify"': Notify
-    - 'button "Delivery mode for Research report finding: Digest"': Digest
+    - toolbar "Delivery mode for Research report finding":
+      - 'button "Delivery mode for Research report finding: Never"': Never
+      - 'button "Delivery mode for Research report finding: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Research report finding: Notify"': Notify
+      - 'button "Delivery mode for Research report finding: Digest"': Digest
     - button "Show delivery detail for Research report finding": detail
     - text: learning Learning proposal
-    - 'button "Delivery mode for Learning proposal: Never"': Never
-    - 'button "Delivery mode for Learning proposal: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Learning proposal: Notify"': Notify
-    - 'button "Delivery mode for Learning proposal: Digest"': Digest
+    - toolbar "Delivery mode for Learning proposal":
+      - 'button "Delivery mode for Learning proposal: Never"': Never
+      - 'button "Delivery mode for Learning proposal: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Learning proposal: Notify"': Notify
+      - 'button "Delivery mode for Learning proposal: Digest"': Digest
     - button "Show delivery detail for Learning proposal": detail
     - text: Identity report
-    - 'button "Delivery mode for Identity report: Never"': Never
-    - 'button "Delivery mode for Identity report: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Identity report: Notify"': Notify
-    - 'button "Delivery mode for Identity report: Digest"': Digest
+    - toolbar "Delivery mode for Identity report":
+      - 'button "Delivery mode for Identity report: Never"': Never
+      - 'button "Delivery mode for Identity report: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Identity report: Notify"': Notify
+      - 'button "Delivery mode for Identity report: Digest"': Digest
     - button "Show delivery detail for Identity report": detail
     - text: Retired a learned signal
-    - 'button "Delivery mode for Retired a learned signal: Never"': Never
-    - 'button "Delivery mode for Retired a learned signal: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Retired a learned signal: Notify"': Notify
-    - 'button "Delivery mode for Retired a learned signal: Digest"': Digest
+    - toolbar "Delivery mode for Retired a learned signal":
+      - 'button "Delivery mode for Retired a learned signal: Never"': Never
+      - 'button "Delivery mode for Retired a learned signal: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Retired a learned signal: Notify"': Notify
+      - 'button "Delivery mode for Retired a learned signal: Digest"': Digest
     - button "Show delivery detail for Retired a learned signal": detail
     - text: loop Loop complete
-    - 'button "Delivery mode for Loop complete: Never"': Never
-    - 'button "Delivery mode for Loop complete: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Loop complete: Notify"': Notify
-    - 'button "Delivery mode for Loop complete: Digest"': Digest
+    - toolbar "Delivery mode for Loop complete":
+      - 'button "Delivery mode for Loop complete: Never"': Never
+      - 'button "Delivery mode for Loop complete: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Loop complete: Notify"': Notify
+      - 'button "Delivery mode for Loop complete: Digest"': Digest
     - button "Show delivery detail for Loop complete": detail
     - text: Loop failed
-    - 'button "Delivery mode for Loop failed: Never"': Never
-    - 'button "Delivery mode for Loop failed: Badge"': Badge
-    - 'button "Delivery mode for Loop failed: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Loop failed: Digest"': Digest
+    - toolbar "Delivery mode for Loop failed":
+      - 'button "Delivery mode for Loop failed: Never"': Never
+      - 'button "Delivery mode for Loop failed: Badge"': Badge
+      - 'button "Delivery mode for Loop failed: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Loop failed: Digest"': Digest
     - button "Show delivery detail for Loop failed": detail
     - text: Loop needs your input
-    - 'button "Delivery mode for Loop needs your input: Never"': Never
-    - 'button "Delivery mode for Loop needs your input: Badge"': Badge
-    - 'button "Delivery mode for Loop needs your input: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Loop needs your input: Digest"': Digest
+    - toolbar "Delivery mode for Loop needs your input":
+      - 'button "Delivery mode for Loop needs your input: Never"': Never
+      - 'button "Delivery mode for Loop needs your input: Badge"': Badge
+      - 'button "Delivery mode for Loop needs your input: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Loop needs your input: Digest"': Digest
     - button "Show delivery detail for Loop needs your input": detail
     - text: Loop progress
-    - 'button "Delivery mode for Loop progress: Never"': Never
-    - 'button "Delivery mode for Loop progress: Badge"': Badge
-    - 'button "Delivery mode for Loop progress: Notify"': Notify
-    - 'button "Delivery mode for Loop progress: Digest" [pressed]': Digest
+    - toolbar "Delivery mode for Loop progress":
+      - 'button "Delivery mode for Loop progress: Never"': Never
+      - 'button "Delivery mode for Loop progress: Badge"': Badge
+      - 'button "Delivery mode for Loop progress: Notify"': Notify
+      - 'button "Delivery mode for Loop progress: Digest" [pressed]': Digest
     - button "Show delivery detail for Loop progress": detail
     - text: mcp MCP tool description changed
-    - 'button "Delivery mode for MCP tool description changed: Never"': Never
-    - 'button "Delivery mode for MCP tool description changed: Badge" [pressed]': Badge
-    - 'button "Delivery mode for MCP tool description changed: Notify"': Notify
-    - 'button "Delivery mode for MCP tool description changed: Digest"': Digest
+    - toolbar "Delivery mode for MCP tool description changed":
+      - 'button "Delivery mode for MCP tool description changed: Never"': Never
+      - 'button "Delivery mode for MCP tool description changed: Badge" [pressed]': Badge
+      - 'button "Delivery mode for MCP tool description changed: Notify"': Notify
+      - 'button "Delivery mode for MCP tool description changed: Digest"': Digest
     - button "Show delivery detail for MCP tool description changed": detail
     - text: MCP sign-in ended
-    - 'button "Delivery mode for MCP sign-in ended: Never"': Never
-    - 'button "Delivery mode for MCP sign-in ended: Badge"': Badge
-    - 'button "Delivery mode for MCP sign-in ended: Notify" [pressed]': Notify
-    - 'button "Delivery mode for MCP sign-in ended: Digest"': Digest
+    - toolbar "Delivery mode for MCP sign-in ended":
+      - 'button "Delivery mode for MCP sign-in ended: Never"': Never
+      - 'button "Delivery mode for MCP sign-in ended: Badge"': Badge
+      - 'button "Delivery mode for MCP sign-in ended: Notify" [pressed]': Notify
+      - 'button "Delivery mode for MCP sign-in ended: Digest"': Digest
     - button "Show delivery detail for MCP sign-in ended": detail
     - text: planning Planning proposal
-    - 'button "Delivery mode for Planning proposal: Never"': Never
-    - 'button "Delivery mode for Planning proposal: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Planning proposal: Notify"': Notify
-    - 'button "Delivery mode for Planning proposal: Digest"': Digest
+    - toolbar "Delivery mode for Planning proposal":
+      - 'button "Delivery mode for Planning proposal: Never"': Never
+      - 'button "Delivery mode for Planning proposal: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Planning proposal: Notify"': Notify
+      - 'button "Delivery mode for Planning proposal: Digest"': Digest
     - button "Show delivery detail for Planning proposal": detail
     - text: skills Skill proposal
-    - 'button "Delivery mode for Skill proposal: Never"': Never
-    - 'button "Delivery mode for Skill proposal: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Skill proposal: Notify"': Notify
-    - 'button "Delivery mode for Skill proposal: Digest"': Digest
+    - toolbar "Delivery mode for Skill proposal":
+      - 'button "Delivery mode for Skill proposal: Never"': Never
+      - 'button "Delivery mode for Skill proposal: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Skill proposal: Notify"': Notify
+      - 'button "Delivery mode for Skill proposal: Digest"': Digest
     - button "Show delivery detail for Skill proposal": detail
     - text: <theme> Agent request
-    - 'button "Delivery mode for Agent request: Never"': Never
-    - 'button "Delivery mode for Agent request: Badge"': Badge
-    - 'button "Delivery mode for Agent request: Notify" [pressed]': Notify
-    - 'button "Delivery mode for Agent request: Digest"': Digest
+    - toolbar "Delivery mode for Agent request":
+      - 'button "Delivery mode for Agent request: Never"': Never
+      - 'button "Delivery mode for Agent request: Badge"': Badge
+      - 'button "Delivery mode for Agent request: Notify" [pressed]': Notify
+      - 'button "Delivery mode for Agent request: Digest"': Digest
     - button "Show delivery detail for Agent request": detail
     - text: Denied without an answer
-    - 'button "Delivery mode for Denied without an answer: Never"': Never
-    - 'button "Delivery mode for Denied without an answer: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Denied without an answer: Notify"': Notify
-    - 'button "Delivery mode for Denied without an answer: Digest"': Digest
+    - toolbar "Delivery mode for Denied without an answer":
+      - 'button "Delivery mode for Denied without an answer: Never"': Never
+      - 'button "Delivery mode for Denied without an answer: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Denied without an answer: Notify"': Notify
+      - 'button "Delivery mode for Denied without an answer: Digest"': Digest
     - button "Show delivery detail for Denied without an answer": detail
     - text: Daily digest
-    - 'button "Delivery mode for Daily digest: Never"': Never
-    - 'button "Delivery mode for Daily digest: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Daily digest: Notify"': Notify
-    - 'button "Delivery mode for Daily digest: Digest"': Digest
+    - toolbar "Delivery mode for Daily digest":
+      - 'button "Delivery mode for Daily digest: Never"': Never
+      - 'button "Delivery mode for Daily digest: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Daily digest: Notify"': Notify
+      - 'button "Delivery mode for Daily digest: Digest"': Digest
     - button "Show delivery detail for Daily digest": detail
     - text: <theme> error
-    - 'button "Delivery mode for <theme> error: Never"': Never
-    - 'button "Delivery mode for <theme> error: Badge"': Badge
-    - 'button "Delivery mode for <theme> error: Notify" [pressed]': Notify
-    - 'button "Delivery mode for <theme> error: Digest"': Digest
+    - toolbar "Delivery mode for <theme> error":
+      - 'button "Delivery mode for <theme> error: Never"': Never
+      - 'button "Delivery mode for <theme> error: Badge"': Badge
+      - 'button "Delivery mode for <theme> error: Notify" [pressed]': Notify
+      - 'button "Delivery mode for <theme> error: Digest"': Digest
     - button "Show delivery detail for <theme> error": detail
     - text: Uncategorized
-    - 'button "Delivery mode for Uncategorized: Never"': Never
-    - 'button "Delivery mode for Uncategorized: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Uncategorized: Notify"': Notify
-    - 'button "Delivery mode for Uncategorized: Digest"': Digest
+    - toolbar "Delivery mode for Uncategorized":
+      - 'button "Delivery mode for Uncategorized: Never"': Never
+      - 'button "Delivery mode for Uncategorized: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Uncategorized: Notify"': Notify
+      - 'button "Delivery mode for Uncategorized: Digest"': Digest
     - button "Show delivery detail for Uncategorized": detail
     - text: Notice
-    - 'button "Delivery mode for Notice: Never"': Never
-    - 'button "Delivery mode for Notice: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Notice: Notify"': Notify
-    - 'button "Delivery mode for Notice: Digest"': Digest
+    - toolbar "Delivery mode for Notice":
+      - 'button "Delivery mode for Notice: Never"': Never
+      - 'button "Delivery mode for Notice: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Notice: Notify"': Notify
+      - 'button "Delivery mode for Notice: Digest"': Digest
     - button "Show delivery detail for Notice": detail
     - text: App route drift
-    - 'button "Delivery mode for App route drift: Never"': Never
-    - 'button "Delivery mode for App route drift: Badge" [pressed]': Badge
-    - 'button "Delivery mode for App route drift: Notify"': Notify
-    - 'button "Delivery mode for App route drift: Digest"': Digest
+    - toolbar "Delivery mode for App route drift":
+      - 'button "Delivery mode for App route drift: Never"': Never
+      - 'button "Delivery mode for App route drift: Badge" [pressed]': Badge
+      - 'button "Delivery mode for App route drift: Notify"': Notify
+      - 'button "Delivery mode for App route drift: Digest"': Digest
     - button "Show delivery detail for App route drift": detail
     - text: Success
-    - 'button "Delivery mode for Success: Never"': Never
-    - 'button "Delivery mode for Success: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Success: Notify"': Notify
-    - 'button "Delivery mode for Success: Digest"': Digest
+    - toolbar "Delivery mode for Success":
+      - 'button "Delivery mode for Success: Never"': Never
+      - 'button "Delivery mode for Success: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Success: Notify"': Notify
+      - 'button "Delivery mode for Success: Digest"': Digest
     - button "Show delivery detail for Success": detail
     - text: Monthly usage recap
-    - 'button "Delivery mode for Monthly usage recap: Never"': Never
-    - 'button "Delivery mode for Monthly usage recap: Badge"': Badge
-    - 'button "Delivery mode for Monthly usage recap: Notify"': Notify
-    - 'button "Delivery mode for Monthly usage recap: Digest" [pressed]': Digest
+    - toolbar "Delivery mode for Monthly usage recap":
+      - 'button "Delivery mode for Monthly usage recap: Never"': Never
+      - 'button "Delivery mode for Monthly usage recap: Badge"': Badge
+      - 'button "Delivery mode for Monthly usage recap: Notify"': Notify
+      - 'button "Delivery mode for Monthly usage recap: Digest" [pressed]': Digest
     - button "Show delivery detail for Monthly usage recap": detail
     - text: <theme> warning
-    - 'button "Delivery mode for <theme> warning: Never"': Never
-    - 'button "Delivery mode for <theme> warning: Badge" [pressed]': Badge
-    - 'button "Delivery mode for <theme> warning: Notify"': Notify
-    - 'button "Delivery mode for <theme> warning: Digest"': Digest
+    - toolbar "Delivery mode for <theme> warning":
+      - 'button "Delivery mode for <theme> warning: Never"': Never
+      - 'button "Delivery mode for <theme> warning: Badge" [pressed]': Badge
+      - 'button "Delivery mode for <theme> warning: Notify"': Notify
+      - 'button "Delivery mode for <theme> warning: Digest"': Digest
     - button "Show delivery detail for <theme> warning": detail
     - text: tasks Task due
-    - 'button "Delivery mode for Task due: Never"': Never
-    - 'button "Delivery mode for Task due: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Task due: Notify"': Notify
-    - 'button "Delivery mode for Task due: Digest"': Digest
+    - toolbar "Delivery mode for Task due":
+      - 'button "Delivery mode for Task due: Never"': Never
+      - 'button "Delivery mode for Task due: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Task due: Notify"': Notify
+      - 'button "Delivery mode for Task due: Digest"': Digest
     - button "Show delivery detail for Task due": detail
     - text: user Note you captured
-    - 'button "Delivery mode for Note you captured: Never"': Never
-    - 'button "Delivery mode for Note you captured: Badge" [pressed]': Badge
-    - 'button "Delivery mode for Note you captured: Notify"': Notify
-    - 'button "Delivery mode for Note you captured: Digest"': Digest
+    - toolbar "Delivery mode for Note you captured":
+      - 'button "Delivery mode for Note you captured: Never"': Never
+      - 'button "Delivery mode for Note you captured: Badge" [pressed]': Badge
+      - 'button "Delivery mode for Note you captured: Notify"': Notify
+      - 'button "Delivery mode for Note you captured: Digest"': Digest
     - button "Show delivery detail for Note you captured": detail
     - heading "Daily digest" [level=#]
     - paragraph: When batched notifications are collected into one summary.

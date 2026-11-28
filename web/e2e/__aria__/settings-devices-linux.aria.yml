@@ -152,9 +152,10 @@
     - text: Push backend 'Web push' uses your browser's own subscription and needs a keypair from
     - code: personalclaw push init
     - text: . 'ntfy' publishes to a self-hosted topic. 'Off' sends nothing.
-    - 'button "Push backend: Web push" [pressed]': Web push
-    - 'button "Push backend: ntfy"': ntfy
-    - 'button "Push backend: Off"': "Off"
+    - toolbar "Push backend":
+      - 'button "Push backend: Web push" [pressed]': Web push
+      - 'button "Push backend: ntfy"': ntfy
+      - 'button "Push backend: Off"': "Off"
     - text: Keypair Missing — run
     - code: personalclaw push init
     - text: on the gateway host, then reload. Until then, Web push sends nothing. Not set up

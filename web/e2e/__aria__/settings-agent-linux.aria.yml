@@ -55,21 +55,24 @@
     - paragraph: Baseline behavior for every session.
     - text: "Approval mode Who approves a tool call that needs approval. A tool that only reads never asks, and an automation or a loop runs as its own Allow or Mode says. Every call that needs approval asks you: a chat on its card, and an agent no chat started (a trigger’s Invoke Agent agent, a subagent started outside a chat) in your Inbox."
     - status
-    - 'button "Approval mode: Ask each time" [pressed]': Ask each time
-    - 'button "Approval mode: Trust reads"': Trust reads
-    - 'button "Approval mode: Auto"': Auto
+    - toolbar "Approval mode":
+      - 'button "Approval mode: Ask each time" [pressed]': Ask each time
+      - 'button "Approval mode: Trust reads"': Trust reads
+      - 'button "Approval mode: Auto"': Auto
     - text: Reply style How every agent writes its replies, unless the chat or the agent chooses its own. Changes style only, never a fact, a caveat or a refusal.
     - status
-    - 'button "Reply style: No style" [pressed]': No style
-    - 'button "Reply style: Plain"': Plain
-    - 'button "Reply style: Terse"': Terse
-    - 'button "Reply style: Conversational"': Conversational
+    - toolbar "Reply style":
+      - 'button "Reply style: No style" [pressed]': No style
+      - 'button "Reply style: Plain"': Plain
+      - 'button "Reply style: Terse"': Terse
+      - 'button "Reply style: Conversational"': Conversational
     - text: Explanations How replies explain things to you. Changes how things are explained, never a fact, a caveat or a refusal. A chat can choose its own in Chat preferences.
     - status
-    - 'button "Explanations: No preference" [pressed]': No preference
-    - 'button "Explanations: Briefly"': Briefly
-    - 'button "Explanations: Step by step"': Step by step
-    - 'button "Explanations: With the background"': With the background
+    - toolbar "Explanations":
+      - 'button "Explanations: No preference" [pressed]': No preference
+      - 'button "Explanations: Briefly"': Briefly
+      - 'button "Explanations: Step by step"': Step by step
+      - 'button "Explanations: With the background"': With the background
     - text: YOLO mode Skip every tool-approval confirmation — overrides approval mode, applies immediately, and stays on until turned off (no expiry, unlike the chat YOLO pill). Only inside a sandbox or for trusted automation.
     - status
     - switch "YOLO mode"
@@ -119,10 +122,11 @@
     - switch "Unattended runs need a verified adapter"
     - text: Log level Backend logger level (overridden by --verbose).
     - status
-    - 'button "Log level: Debug"': Debug
-    - 'button "Log level: Info"': Info
-    - 'button "Log level: Warning" [pressed]': Warning
-    - 'button "Log level: Error"': Error
+    - toolbar "Log level":
+      - 'button "Log level: Debug"': Debug
+      - 'button "Log level: Info"': Info
+      - 'button "Log level: Warning" [pressed]': Warning
+      - 'button "Log level: Error"': Error
     - text: Soft-stop budget Seconds to wait for a cooperative cancel before hard-killing a session.
     - status
     - spinbutton "Soft-stop budget": "#"

@@ -37,9 +37,10 @@
   - paragraph: Which releases this install follows. A version pin overrides the channel.
   - text: Channel Stable follows the newest normal release. Beta includes release candidates. Developer tracks every commit on your checked-out branch (contributors — needs a clean tree).
   - status
-  - 'button "Update channel: Stable" [pressed]': Stable
-  - 'button "Update channel: Beta"': Beta
-  - 'button "Update channel: Developer"': Developer
+  - toolbar "Update channel":
+    - 'button "Update channel: Stable" [pressed]': Stable
+    - 'button "Update channel: Beta"': Beta
+    - 'button "Update channel: Developer"': Developer
   - text: Version pin Stay on an exact release (e.g. #.#.#) whatever the channel says — the update check and every apply respect it. Leave empty to follow the channel.
   - textbox "Version pin":
     - /placeholder: #.#.#
@@ -56,8 +57,9 @@
   - status
   - text: Apply updates Off only notifies you. Staged applies at the next safe point — it holds while a session or subagent is running, and only ever installs the resolved release, never raw main.
   - status
-  - 'button "Apply updates: Off" [pressed]': "Off"
-  - 'button "Apply updates: Staged"': Staged
+  - toolbar "Apply updates":
+    - 'button "Apply updates: Off" [pressed]': "Off"
+    - 'button "Apply updates: Staged"': Staged
   - heading "Release notes" [level=#]
   - paragraph: What is in the newest Stable release.
   - group "Release notes":
