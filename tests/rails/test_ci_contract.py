@@ -15864,6 +15864,8 @@ _STAGE_ACTIONS = frozenset(
         "actions/checkout",
         "./.github/actions/setup",
         "actions/download-artifact",
+        # download-artifact tried three times (`download_action_violations`).
+        "./.github/actions/download",
         "actions/upload-artifact",
     }
 )
@@ -17642,9 +17644,158 @@ A_MERGE_TIER_RUN_HOLDS_AT_MOST_14_JOBS = Row(
     ),
 )  # fmt: skip
 
+# ── A stage job's download is tried three times ─────────────────────────────────────────────────
+
+#: The local action a stage job may download its run's artifacts through (`_STAGE_ACTIONS`).
+_DOWNLOAD_ACTION = ".github/actions/download/action.yml"
+#: Its inputs, each passed to download-artifact under its own name, as it is.
+_DOWNLOAD_INPUTS = ("name", "pattern", "merge-multiple", "path")
+#: The waits between its tries, in seconds: before the second try, and before the third.
+_DOWNLOAD_WAITS = (20, 60)
+#: download-artifact by commit SHA, with the version comment the pin rails read.
+_DOWNLOAD_PIN = re.compile(r"actions/download-artifact@[0-9a-f]{40} # v[0-9][0-9.]*")
+
+
+def download_action_violations(root: Path) -> list[str]:
+    """The download action (:data:`_DOWNLOAD_ACTION`) is download-artifact three times, at the
+    pin merge.yml uses, and nothing else: each try passes the action's inputs through as they
+    are; the first two go on past a failure, so a later try can run; each later try runs only
+    when the one before it failed, after a wait that is ``sleep`` alone (20 s, then 60 s); and
+    the third try's failure fails the step, so a download that never comes still reads as a
+    missing result (run 46182168374 lost a suite leg's record to one artifact-service timeout).
+    """
+    path = root / _DOWNLOAD_ACTION
+    if not path.is_file():
+        return [f"{_DOWNLOAD_ACTION} is missing"]
+    text = path.read_text(encoding="utf-8")
+    action = yaml.safe_load(text)
+    if not isinstance(action, dict):
+        return [f"{_DOWNLOAD_ACTION} reads as no action"]
+    bad: list[str] = []
+    merge = root / _MERGE_YML
+    pins = (
+        set(_DOWNLOAD_PIN.findall(merge.read_text(encoding="utf-8"))) if merge.is_file() else set()
+    )
+    if len(pins) != 1:
+        bad.append(f"{_MERGE_YML} pins download-artifact {len(pins)} ways, not one: {sorted(pins)}")
+    used = [line.split("uses:", 1)[1].strip() for line in text.splitlines() if "uses:" in line]
+    stray = [u for u in used if u not in pins]
+    if stray:
+        bad.append(f"{_DOWNLOAD_ACTION} uses {stray}, not download-artifact at merge.yml's pin")
+    runs = action.get("runs") or {}
+    if not isinstance(runs, dict) or runs.get("using") != "composite":
+        bad.append(f"{_DOWNLOAD_ACTION} is not a composite action")
+        return bad
+    inputs = action.get("inputs") or {}
+    if not isinstance(inputs, dict) or sorted(inputs) != sorted(_DOWNLOAD_INPUTS):
+        names = sorted(inputs) if isinstance(inputs, dict) else inputs
+        bad.append(f"{_DOWNLOAD_ACTION} takes {names}, not {list(_DOWNLOAD_INPUTS)}")
+    steps = [s for s in runs.get("steps") or [] if isinstance(s, dict)]
+    shape = ["try" if "uses" in s else "wait" if "run" in s else "other" for s in steps]
+    if shape != ["try", "wait", "try", "wait", "try"]:
+        return [
+            *bad,
+            f"{_DOWNLOAD_ACTION} runs {shape}: three tries with a wait before each"
+            " later one, and nothing else",
+        ]
+    tries, waits = steps[0::2], steps[1::2]
+    passed = {key: "${{ inputs.%s }}" % key for key in _DOWNLOAD_INPUTS}
+    for n, step in enumerate(tries, 1):
+        if _action(step) != "actions/download-artifact":
+            bad.append(f"{_DOWNLOAD_ACTION} try {n} uses {step.get('uses')!r}")
+        if (step.get("with") or {}) != passed:
+            bad.append(
+                f"{_DOWNLOAD_ACTION} try {n} passes {step.get('with')!r}, not each input"
+                " as it is"
+            )
+        going_on = step.get("continue-on-error")
+        if n < len(tries) and going_on is not True:
+            bad.append(
+                f"{_DOWNLOAD_ACTION} try {n} stops the action when it fails, so no later"
+                " try runs"
+            )
+        if n == len(tries) and going_on not in (None, False):
+            bad.append(
+                f"{_DOWNLOAD_ACTION} try {n} goes on past its failure: a download that"
+                " never came would read as one that did"
+            )
+    if "if" in tries[0]:
+        bad.append(f"{_DOWNLOAD_ACTION} try 1 runs only when {tries[0]['if']!r}")
+    for n, (wait, later) in enumerate(zip(waits, tries[1:]), 2):
+        before = tries[n - 2].get("id")
+        when = f"steps.{before}.outcome == 'failure'"
+        if not before or later.get("if") != when or wait.get("if") != when:
+            bad.append(
+                f"{_DOWNLOAD_ACTION} try {n} and the wait before it run on"
+                f" {later.get('if')!r} and {wait.get('if')!r}, not only when try {n - 1}"
+                f" failed ({when})"
+            )
+        sleep = _DOWNLOAD_WAITS[n - 2]
+        if str(wait.get("run", "")).strip() != f"sleep {sleep}" or wait.get("shell") != "bash":
+            bad.append(
+                f"{_DOWNLOAD_ACTION} waits before try {n} by {wait.get('run')!r}, not"
+                f" `sleep {sleep}` in bash"
+            )
+    return bad
+
+
+def _download_scaffold(root: Path) -> None:
+    """The tree's download action and merge.yml, whose pin it holds the action to."""
+    for rel in (_DOWNLOAD_ACTION, _MERGE_YML):
+        _write(root, rel, (REPO / rel).read_text(encoding="utf-8"))
+
+
+_THIRD_TRY = "    - id: third\n"
+_SECOND_WAIT = "      run: sleep 60\n"
+
+A_STAGE_JOBS_DOWNLOAD_IS_TRIED_THREE_TIMES = Row(
+    name="a-stage-jobs-download-is-tried-three-times",
+    check=download_action_violations,
+    scaffold=_download_scaffold,
+    controls=(
+        Control("the download action as the tree has it", _nothing, fails=False),
+        _plant("a fourth try", _DOWNLOAD_ACTION, _THIRD_TRY,
+               "    - id: fourth\n      uses: actions/download-artifact@"
+               "9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n" + _THIRD_TRY,
+               expect="three tries with a wait before each later one"),
+        _plant("the third try going on past its failure", _DOWNLOAD_ACTION, _THIRD_TRY,
+               _THIRD_TRY + "      continue-on-error: true\n",
+               expect="try 3 goes on past its failure"),
+        _plant("the first try stopping the action", _DOWNLOAD_ACTION,
+               "    - id: first\n      uses: actions/download-artifact@"
+               "9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n      continue-on-error: true\n",
+               "    - id: first\n      uses: actions/download-artifact@"
+               "9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n",
+               expect="try 1 stops the action when it fails"),
+        _plant("a wait that runs a command too", _DOWNLOAD_ACTION, _SECOND_WAIT,
+               "      run: sleep 60; curl -s https://example.com\n",
+               expect="waits before try 3 by"),
+        _plant("a try that runs whatever the one before did", _DOWNLOAD_ACTION,
+               "    - id: third\n      if: steps.second.outcome == 'failure'\n",
+               "    - id: third\n      if: always()\n",
+               expect="not only when try 2 failed"),
+        _plant("a try at another pin", _DOWNLOAD_ACTION,
+               "    - id: second\n      if: steps.first.outcome == 'failure'\n      uses:"
+               " actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n",
+               "    - id: second\n      if: steps.first.outcome == 'failure'\n      uses:"
+               " actions/download-artifact@0000000000000000000000000000000000000000 # v8.0.2\n",
+               expect="not download-artifact at merge.yml's pin"),
+        _plant("a try into a folder of its own", _DOWNLOAD_ACTION,
+               "        path: ${{ inputs.path }}\n    - if: steps.first.outcome",
+               "        path: /tmp/elsewhere\n    - if: steps.first.outcome",
+               expect="try 1 passes"),
+        _plant("an input the tries do not pass", _DOWNLOAD_ACTION, "  path:\n",
+               "  github-token:\n    description: a token.\n    default: \"\"\n  path:\n",
+               expect="takes ['github-token'"),
+        Control("the action gone", lambda root: (root / _DOWNLOAD_ACTION).unlink(),
+                expect=f"{_DOWNLOAD_ACTION} is missing"),
+    ),
+)  # fmt: skip
+
 ROWS = (
     *ROWS,
     THE_TIER_WORKFLOWS_RUN_ONLY_THEIR_CLOSED_LISTS,
+    A_STAGE_JOBS_DOWNLOAD_IS_TRIED_THREE_TIMES,
     THE_TIER_WORKFLOWS_RUN_THEIR_TIERS_MATRIX,
     THE_CATALOGUE_CHECK_STANDS_IN_FRONT_OF_MERGE_YMLS_VERDICT,
     PR_YML_CARRIES_NO_PUSH_STAGE,
