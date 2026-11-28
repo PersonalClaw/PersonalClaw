@@ -1,5 +1,6 @@
-/** Needs you in the built app (#6149): the list across the tab's width in columns while nothing is
- *  open, one column beside a panel, and the panel in the list's place below 840 px; the list holding
+/** Needs you in the built app (#6149): one column of cards, each with its answers at its right edge
+ *  while the list is wide and under its text beside an open panel, and the panel over the list below
+ *  840 px; the list holding
  *  still under the pointer while an answer lands and a new ask arrives; the cut-edge fades; and Back
  *  on a phone. Its reads are answered in the page (`NEEDS_YOU_READS`), so it writes nothing to the
  *  run's home. It attaches its shots at 1280, 1920 and 390 in both themes; with `NEEDS_YOU_SHOTS`
@@ -25,6 +26,16 @@ const cards = (page: Page) => list(page).locator('[data-need-card]')
  *  card's own target lies under its content, which takes the pointer there. */
 const openFirst = (page: Page) => cards(page).first().click({ position: { x: 6, y: 6 } })
 
+/** Whether the first card's answers sit beside its text, at its right edge, rather than under it. */
+async function answersBeside(page: Page): Promise<boolean> {
+  return cards(page).first().locator('[data-card-answers]').first().evaluate((answers) => {
+    const text = answers.previousElementSibling as HTMLElement
+    const a = answers.getBoundingClientRect()
+    const t = text.getBoundingClientRect()
+    return a.left >= t.right - 1 && a.top < t.bottom
+  })
+}
+
 /** How many distinct columns the cards of *group* sit in. */
 async function columnsOf(page: Page, group: 'waiting' | 'review'): Promise<number> {
   return page.locator(`[data-need-group="${group}"]`).evaluate((g) => new Set([...g.querySelectorAll('[data-need-card]')].map((c) => Math.round(c.getBoundingClientRect().left))).size)
@@ -42,28 +53,32 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 }
 
 test.describe('Needs you', () => {
-  test('takes the width in columns with nothing open, and one column beside a panel', async ({ page }) => {
+  test('one column, its answers at the right edge, and under the text beside an open panel', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await answerNeedsYousReads(page)
     await gotoRoute(page, 'mission-control')
     await expect(cards(page)).toHaveCount(6)
-    expect(await columnsOf(page, 'waiting')).toBeGreaterThanOrEqual(2)
-    // The first card's panel opens beside the list, which goes to one column.
+    expect(await columnsOf(page, 'waiting')).toBe(1)
+    expect(await columnsOf(page, 'review')).toBe(1)
+    expect(await answersBeside(page)).toBe(true)
+    // The first card's panel slides out beside the list: the same column, its answers under its text.
     await openFirst(page)
     await expect(page.getByRole('region', { name: 'bash' })).toBeVisible()
     await expect(list(page)).toBeVisible()
     expect(await columnsOf(page, 'waiting')).toBe(1)
+    await expect.poll(() => answersBeside(page)).toBe(false)
   })
 
-  test('at 200% text, one column', async ({ page }) => {
+  test('at 200% text, one column, its answers under its text', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await answerNeedsYousReads(page)
     await gotoRoute(page, 'mission-control')
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
     await expect.poll(() => columnsOf(page, 'waiting')).toBe(1)
+    await expect.poll(() => answersBeside(page)).toBe(false)
   })
 
-  test('below 840 px, the panel takes the list’s place, and Back brings the list back', async ({ page }) => {
+  test('below 840 px, the panel lies over the list, and Back brings the list back', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await answerNeedsYousReads(page)
     await gotoRoute(page, 'mission-control')

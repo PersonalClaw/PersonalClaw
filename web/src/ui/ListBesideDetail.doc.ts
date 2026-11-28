@@ -18,6 +18,7 @@ const doc: UiDoc = {
     { name: 'focusOnOpen', description: "An open takes the focus to the heading at every width; a detail that follows the list's selection does not." },
     { name: 'edgeFade', description: 'Both scrollers fade at a cut edge (`ScrollFade`).' },
     { name: 'decideBar', description: "The panel's scroller is a size container, so a body's decide bar sticks to its foot only while the panel is tall enough." },
+    { name: 'bodyFills', description: "The detail's body fills the panel under its header and scrolls itself (a file's editor), rather than sitting padded in the panel's scroller." },
     { name: 'expandable', description: "The panel offers Expand, which gives it the page's whole room with the list mounted under it; Collapse or Escape takes it back beside the list." },
   ],
   bestPractices: [
