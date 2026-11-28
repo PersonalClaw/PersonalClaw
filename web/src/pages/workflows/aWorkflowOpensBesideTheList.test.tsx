@@ -19,6 +19,7 @@ vi.mock('../../ui/dialog', async (orig) => ({
   confirmDelete: (...a: unknown[]) => confirmDelete(...a),
 }))
 vi.mock('../../lib/useChatSocket', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useChatSocket: () => {} }))
+vi.mock('./RunToolApprovals', () => ({ RunToolApprovals: () => null }))
 
 const DEFS = [
   { name: 'nightly-digest', description: 'Summarise the day', version: 3, source: 'user', tags: [] },
@@ -47,7 +48,8 @@ vi.mock('../../lib/api', async (orig) => ({
     workflowVersions: () => Promise.resolve({ versions: [], maturity: null }),
     workflowLedger: () => Promise.resolve({ runs: [] }),
     workflowAutomations: () => Promise.resolve({ automations: [] }),
-    workflowRun: () => Promise.resolve({ nodes: [{ instance_path: 'root/a', node_id: 'a', label: 'Plan', state: 'complete' }] }),
+    workflowRun: (id: string) => Promise.resolve({ run_id: id, workflow: 'nightly-digest', status: 'complete', spec_version: 3, nodes: [{ instance_path: 'root/a', node_id: 'a', label: 'Plan', state: 'complete' }] }),
+    workflowContinuations: () => Promise.resolve({ continuations: [] }),
     deleteWorkflowRun: (...a: unknown[]) => deleteWorkflowRun(...a),
     deleteWorkflowDef: (...a: unknown[]) => deleteWorkflowDef(...a),
     startWorkflowRun: () => Promise.resolve({ run_id: 'r-new' }),

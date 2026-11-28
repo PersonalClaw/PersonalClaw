@@ -270,7 +270,8 @@ export function WorkflowsListPage({ navigate, query: routeQuery, setQuery }: Rou
   } : openRunId && !runsLoading ? {
     id: open, title: openRun?.workflow_name ?? `Run ${openRunId}`, onClose: close,
     body: openRun
-      ? <WorkflowRunPanel run={openRun} onOpen={() => navigate(`workflows/runs/${openRun.id}`)} onDelete={() => { void removeRun(openRun.id) }} />
+      ? <WorkflowRunPanel run={openRun} onOpen={() => navigate(`workflows/runs/${openRun.id}`)}
+        onOpenRun={(id) => navigate(`workflows/runs/${id}`)} onDelete={() => { void removeRun(openRun.id) }} />
       : (
         // Older than the list's newest 100, or gone: its page says which.
         <div className="flex flex-col gap-m">
