@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { BookOpen, FileCode, Settings } from 'lucide-react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -70,6 +71,47 @@ describe("the palette's project rows settle", () => {
 })
 
 describe("the palette's rows", () => {
+  it('are not Tab stops: the search field keeps focus and names the row it would run', async () => {
+    const list = await open()
+    const options = within(list).getAllByRole('option')
+    expect(options.length).toBeGreaterThan(1)
+    for (const option of options) expect(option.tabIndex, option.id).toBe(-1)
+    const field = document.querySelector(`[aria-controls="${list.id}"]`)
+    expect(field, 'the search field controls the list').not.toBeNull()
+    expect(field!.getAttribute('aria-activedescendant')).toBe(options[0].id)
+  })
+
+  it('leave the palette holding Tab: from the field to the scrolling list and back, never out to the page', async () => {
+    // jsdom lays nothing out, so every element's offsetParent is null and the palette's trap would
+    // count nothing as focusable: a laid-out element has one.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) { return this.isConnected ? document.body : null })
+    const list = await open()
+    const field = document.querySelector<HTMLElement>(`[aria-controls="${list.id}"]`)!
+    const user = userEvent.setup()
+    field.focus()
+    await user.tab()
+    const scroller = screen.getByRole('group', { name: 'Commands and results' })
+    expect(document.activeElement, "the list's scroll box is the next stop, so a keyboard user can scroll it").toBe(scroller)
+    expect(scroller.contains(list), 'it holds the listbox').toBe(true)
+    expect(list.hasAttribute('tabindex'), 'the listbox itself stays out of the Tab order, the combobox popup it is').toBe(false)
+    await user.tab()
+    expect(document.activeElement, 'and the trap brings Tab back to the field').toBe(field)
+  })
+
+  it('keep Tab in the palette after a dimmed row, out of the Tab order, takes focus by a click', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) { return this.isConnected ? document.body : null })
+    const list = await open()
+    const field = document.querySelector<HTMLElement>(`[aria-controls="${list.id}"]`)!
+    const row = within(list).getAllByRole('option').at(-1)!
+    const user = userEvent.setup()
+    row.focus()
+    await user.tab()
+    expect(document.activeElement, 'Tab from the row wraps to the field').toBe(field)
+    row.focus()
+    await user.tab({ shift: true })
+    expect(document.activeElement, "Shift+Tab from it goes back to the list's scroll box").toBe(screen.getByRole('group', { name: 'Commands and results' }))
+  })
+
   it('are each a 44 px target below 1024 px', async () => {
     const list = await open()
     for (const option of within(list).getAllByRole('option')) {
