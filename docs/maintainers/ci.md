@@ -720,6 +720,18 @@ id is accepted, and a shallow clone refuses, because it cannot show ancestry.
   local or the qualified `<owner>/<repo>/.github/workflows/<file>@<ref>` spelling, and only
   `release.yml` and `release-rehearsal.yml` may call `release-artifacts.yml`, which is called and
   never run any other way.
+- The Android release key signs only a checked APK, and leaves nothing behind (`android-apk.yml`,
+  the row `the android release key signs only a checked apk`):
+  - the workflow runs only when called or dispatched;
+  - every secret is read in the `sign` job alone, from a step's own `env:` (never the job's, a
+    `with:` or a command line);
+  - the key is decoded to the runner's temp folder and removed by an always() step after every
+    step that reads it;
+  - apksigner takes the passwords from the environment;
+  - the signed APK's certificate is compared with `ANDROID_CERT_SHA256`, and a debug certificate
+    refused, before the `android-apk` artifact is uploaded, and only on that step's success;
+  - the `build` job holds no secret and uploads only `android-unsigned`;
+  - nothing in the workflow traces the shell.
 - No workflow that runs candidate code posts `merge-verdict`, the one check the default branch's
   controller posts: no job whose id or name is `merge-verdict` (in any case, a matrix-built name
   included), and no step, action input, key or workflow-level value that names it. A job name the
@@ -3975,6 +3987,7 @@ The audited writes today:
 | `release.yml` | `images` | `packages: write` | pushing the two images to GHCR |
 | `release.yml` | `notes` | `contents: write` | creating the GitHub Release |
 | `release.yml` | `attest` | `id-token: write`, `attestations: write` | build-provenance attestations |
+| `release.yml` | `attest-apk` | `id-token: write`, `attestations: write` | the signed Android APK's build provenance |
 | `breadth.yml` | `report` | `issues: write` | one issue per red nightly leg |
 | `flake-report.yml` | `report` | `issues: write` | the one "Weekly CI health" issue |
 | `flaky-tests.yml` | `flaky-tests` | `issues: write` | one issue per flaky test |

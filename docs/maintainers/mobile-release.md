@@ -14,21 +14,121 @@ can do.
 
 ## What a mobile release actually is
 
-There is no CI job and no tag trigger: both stores require locally signed
-uploads, so this is a maintainer-machine procedure. The committed inputs are
-small and the native projects are **regenerated, never committed**
-(`mobile/.gitignore`):
+The store builds have no CI job and no tag trigger: both stores require locally
+signed uploads, so they are a maintainer-machine procedure. The one exception is
+the Android APK every release can carry, which CI builds and signs
+([A release's APK](#a-releases-apk)). The committed inputs are small and the
+native projects are **regenerated, never committed** (`mobile/.gitignore`):
 
 | Committed | Generated per release |
 |---|---|
 | `mobile/capacitor.config.json`, `mobile/www/` — the shell itself | `mobile/ios/`, `mobile/android/` — via `cap add` |
 | `mobile/assets/` — the five images `@capacitor/assets` consumes, built by `mobile/scripts/generate_store_assets.py` from the brand assets | every AppIcon slot, adaptive-icon layer, and splash density — via `@capacitor/assets generate` |
 | `mobile/store/PrivacyInfo.xcprivacy`, `mobile/store/play-data-safety.md` — the truthful no-data-collection declarations | — |
+| `mobile/assets/android/res/` — the Android icon set `@capacitor/assets` wrote, for the release APK | — |
 
 The consequence of "regenerated, never committed": every manual step you
 perform inside `ios/` or `android/` (privacy manifest, push capability, version
 stamp, `google-services.json`) **repeats on every regeneration**. They are kept
 deliberately few and are the checklists below.
+
+## A release's APK
+
+`.github/workflows/android-apk.yml` builds the companion shell as a release APK and signs it
+with one release key, so a phone can install a release straight from its GitHub page and every
+later release installs over it in place.
+
+- **On a release.** `release-artifacts.yml` calls it for every release and every weekly
+  rehearsal. Its `build` job holds no secret. It regenerates `mobile/android` (`cap add`),
+  copies the committed icon set over it, stamps the version
+  (`mobile/scripts/stamp_android.py`), and runs `./gradlew assembleRelease` unsigned. The
+  `sign` job runs only on a `v*` tag once the repository variable `ANDROID_APK` is `on`. It
+  runs in the `android-signing` environment, behind the owner's approval, the one place the
+  key lives. It signs (APK Signature Scheme v2 and v3), requires the certificate's SHA-256 to
+  equal the `ANDROID_CERT_SHA256` variable, refuses a debug certificate, and checks the signed
+  APK holds the same files as the unsigned one. It removes the key in an always() step. The
+  release manifest stages `PersonalClaw-<version>.apk`, its `.sha256` and its SBOM. The GitHub
+  Release attaches them, and `attest-apk` gives the APK build provenance after the release's
+  approval.
+- **No key, no APK.** Without the key, the `sign` job says so in a notice and signs nothing. The
+  manifest notes the release has no APK, and the release goes on without one. Nothing unsigned
+  or debug-signed is ever uploaded under the signed name, and
+  `tests/rails/test_ci_contract.py` holds the workflow to that.
+- **A tag's APK, by hand.** `gh workflow run android-apk.yml -R PersonalClaw/PersonalClaw -f
+  tag=v0.4.2` builds that tag's `mobile/` with this tree's stamp and icons, and asks for the
+  same approval. It uploads the signed APK as the run's `android-apk` artifact alone. No
+  release is touched.
+- **versionCode.** `((major × 1000 + minor) × 1000 + patch) × 100 + stage`. The stage is 99
+  for a release, and `alpha.N` 0+N, `beta.N` 33+N, `rc.N` 66+N, so 0.4.3 is 400399 and every
+  prerelease of a version sits below it. A tag outside that scheme (a minor or patch over 999,
+  a prerelease number over 32, any other suffix) stops the build rather than take a code out of
+  order: `tests/test_android_release_stamp.py`.
+- **What it holds the downloads to.** The npm side comes from the root lockfile
+  (`npm ci --workspace mobile`, no install scripts), and the Gradle wrapper is held to the
+  checksum Gradle publishes for its distribution. The Android libraries Gradle resolves from
+  Google's and Maven Central's repositories are **not** checked against a hash, and the SBOM
+  lists the npm side alone. Gradle's own dependency verification
+  (`gradle/verification-metadata.xml`, written after the regeneration) would close that, and
+  is not done yet.
+- **Push.** The release APK carries no `google-services.json`, so it has no push. Everything
+  else in the companion works while the app is open. Turning on phone notifications ends in a
+  named error instead **(not exercised on a handset)**. Push needs the owner's Firebase project
+  ([Android → Play internal track](#android--play-internal-track)).
+- **The icon set** under `mobile/assets/android/res/` was generated once from `mobile/assets/`
+  with `@capacitor/assets` 4.0.0, so no image tool runs in CI.
+  `tests/rails/test_the_android_icon_set_is_committed_tree.py` fails if a density's file is
+  missing. To change it, regenerate (`npm run add:android` and `npm run assets:android`, both
+  `--workspace mobile`), copy the files the assets step wrote over the folder, and get the
+  owner's OK for the new icon.
+
+### Setting up the key (owner, once)
+
+The owner makes the key, and no one else sees it or its password. Keep a backup of the
+keystore file and its password somewhere safe and offline (a password manager holds both).
+**Losing either means no release can ever update an installed copy in place again**: every
+phone would have to uninstall and reinstall.
+
+1. The environment, with the owner as its required reviewer, deploying from `main` and `v*`
+   tags (any admin):
+
+   ```bash
+   uid=$(gh api users/keyurgolani --jq .id)
+   gh api -X PUT repos/PersonalClaw/PersonalClaw/environments/android-signing --input - <<EOF
+   {"wait_timer": 0, "prevent_self_review": false,
+    "reviewers": [{"type": "User", "id": $uid}],
+    "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+   EOF
+   gh api -X POST repos/PersonalClaw/PersonalClaw/environments/android-signing/deployment-branch-policies -f name=main -f type=branch
+   gh api -X POST repos/PersonalClaw/PersonalClaw/environments/android-signing/deployment-branch-policies -f name='v*' -f type=tag
+   ```
+
+2. The keystore. keytool asks for the password twice and puts it on no command line. A PKCS12
+   keystore keeps one password for the store and the key:
+
+   ```bash
+   keytool -genkeypair -v -keystore personalclaw-release.p12 -storetype PKCS12 \
+     -alias personalclaw -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PersonalClaw"
+   ```
+
+3. The key and its password into the environment. The first reads the file from stdin, and the
+   second asks for the password without echoing it:
+
+   ```bash
+   base64 < personalclaw-release.p12 | tr -d '\n' | gh secret set ANDROID_KEYSTORE_B64 --env android-signing -R PersonalClaw/PersonalClaw
+   gh secret set ANDROID_KEYSTORE_PASSWORD --env android-signing -R PersonalClaw/PersonalClaw
+   ```
+
+4. The certificate's SHA-256, a plain repository variable (keytool asks for the password):
+
+   ```bash
+   keytool -list -v -keystore personalclaw-release.p12 -alias personalclaw | sed -n 's/^.*SHA256: //p' | gh variable set ANDROID_CERT_SHA256 -R PersonalClaw/PersonalClaw
+   ```
+
+5. Last, once the four above are in, turn the release's APK on:
+
+   ```bash
+   gh variable set ANDROID_APK --body on -R PersonalClaw/PersonalClaw
+   ```
 
 ## Prerequisites
 
@@ -51,6 +151,9 @@ projects regenerate with template defaults — verified: iOS
 |---|---|---|
 | iOS | `MARKETING_VERSION` (Xcode → App target → General → Version) | `CURRENT_PROJECT_VERSION` (→ Build) |
 | Android | `versionName` in `android/app/build.gradle` | `versionCode` in the same block |
+
+The release APK ([A release's APK](#a-releases-apk)) is stamped by CI instead: its versionName
+is the release's own version, and its versionCode is derived from it.
 
 Both stores refuse a reused build number (App Store Connect lists uploaded
 builds per version; Play rejects a duplicate `versionCode` outright), so "last
