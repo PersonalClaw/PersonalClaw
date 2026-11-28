@@ -1,46 +1,68 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink, Trash2 } from 'lucide-react'
-import { api, type WorkflowNodeState, type WorkflowRunSummary } from '../../lib/api'
+import type { WorkflowRunSummary } from '../../lib/api'
 import { Button } from '../../ui/Button'
-import { InlineLoadError, Loading } from '../../ui/ListScaffold'
-import { attentionLine, stoppedAtBudget } from './attentionMeta'
+import { Loading } from '../../ui/ListScaffold'
+import { attentionLine, capsHaveRoom, readEscalations, stoppedAtBudget } from './attentionMeta'
 import { chatRunMark } from './chatRunMark'
-import { fmtElapsed, isTerminal, runLook } from './workflowMeta'
+import { EscalationPanel } from './EscalationPanel'
+import { byInstancePath } from './instancePathOrder'
+import { RunToolApprovals } from './RunToolApprovals'
+import { useRunControls } from './useRunControls'
+import { WorkflowAsk } from './WorkflowAsk'
+import { fmtElapsed, isTerminal, runLook, stepName } from './workflowMeta'
 
 /** How many of a run's steps its panel lists, latest last. */
 export const LAST_STEPS = 5
 
-/** A run in the Workflows list's side panel: its state, how long it has run and whose it is, what
- *  it waits on or why it stopped, its last steps, and Open run for its page, where it is answered,
- *  retried and steered. Delete is a terminal run's, and asks again before it deletes. */
-export function WorkflowRunPanel({ run, onOpen, onDelete }: {
+/** A run in the Workflows list's side panel: its state, how long it has run and whose it is, what it
+ *  asks you with its answer, why it stopped with Retry, its last steps, and Open run for its page.
+ *  The asks, Retry and the spend-cap read are the run page's own (`useRunControls`, `WorkflowAsk`,
+ *  `EscalationPanel`), so an answer here carries that ask's own resume token and a Retry waits on
+ *  the same window and caps the page's does. Delete is a terminal run's, and asks again before it
+ *  deletes. */
+export function WorkflowRunPanel({ run, onOpen, onOpenRun, onDelete }: {
   run: WorkflowRunSummary
   /** Its page (`#/workflows/runs/<id>`). */
   onOpen: () => void
+  /** Another run's page: where a Retry lands, on the new run it makes. */
+  onOpenRun: (runId: string) => void
   /** Delete it; offered for a run that ended. */
   onDelete?: () => void
 }) {
+  const controls = useRunControls(run.id, onOpenRun)
+  const { run: detail, conts, loading, busy, refetch, answer, retry, retryable, capStop, capBudget, capResetsAt, retryWaitSecs } = controls
+  // The list's row moves with the gateway's hints; the run's own read follows its status.
+  const seen = useRef(run.status)
+  useEffect(() => {
+    if (seen.current === run.status) return
+    seen.current = run.status
+    void refetch()
+  }, [run.status, refetch])
+
   const look = runLook(run.status, run.held, stoppedAtBudget(run.status, run.attention))
   const Icon = look.icon
   const elapsed = fmtElapsed(run.elapsed_seconds)
   const mark = chatRunMark(run.chat)
-  const waits = run.status === 'needs_input'
-  const [steps, setSteps] = useState<WorkflowNodeState[] | null>(null)
-  const [stepsErr, setStepsErr] = useState<unknown>(null)
   const [armed, setArmed] = useState(false)
-  const [nonce, setNonce] = useState(0)
-  useEffect(() => {
-    let alive = true
-    setSteps(null); setStepsErr(null)
-    api.workflowRun(run.id).then((d) => { if (alive) setSteps(d.nodes ?? []) }).catch((e) => { if (alive) setStepsErr(e) })
-    return () => { alive = false }
-  }, [run.id, run.status, nonce])
   useEffect(() => {
     if (!armed) return
     const t = window.setTimeout(() => setArmed(false), 4000)
     return () => window.clearTimeout(t)
   }, [armed])
-  const last = (steps ?? []).slice(-LAST_STEPS)
+
+  const nodes = useMemo(() => [...(detail?.nodes ?? [])].sort(byInstancePath), [detail])
+  const nameOf = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const n of nodes) if (n.node_id && !names.has(n.node_id)) names.set(n.node_id, stepName(n))
+    return (nodeId: string) => names.get(nodeId) || nodeId
+  }, [nodes])
+  const escalations = useMemo(() => readEscalations(detail?.escalations), [detail])
+  const last = nodes.slice(-LAST_STEPS)
+  const error = detail ? detail.error : run.error_message
+  // What it asks, as the list says it, until its own asks are read (or when what waits is not one).
+  const asksLine = run.status === 'needs_input' && conts.length === 0
+
   return (
     <div className="flex flex-col gap-l">
       <div className="flex flex-wrap items-center gap-s">
@@ -59,18 +81,35 @@ export function WorkflowRunPanel({ run, onOpen, onDelete }: {
         {elapsed && <span className="text-on-surface-low tabular-nums">· {elapsed}</span>}
         {mark && <span className="text-on-surface-low" title={mark.hint}>· {mark.label}</span>}
       </p>
-      {waits && <p data-run-asks="" data-type="body-m" className="text-on-surface">{attentionLine(run.attention)}</p>}
-      {run.error_message && <p data-type="body-s" className="break-words text-danger">{run.error_message}</p>}
+      {asksLine && <p data-run-asks="" data-type="body-m" className="text-on-surface">{attentionLine(run.attention)}</p>}
+      {conts.map((c) => (
+        <WorkflowAsk key={c.resume_token} continuation={c} runId={run.id} busy={busy} onAnswer={answer}
+          stepName={nameOf(c.node_id)} />
+      ))}
+      {!isTerminal(run.status) && <RunToolApprovals runId={run.id} />}
+      {error && <p data-type="body-s" className="break-words text-danger">{error}</p>}
+      {detail && escalations.length > 0 && (
+        <EscalationPanel
+          reads={escalations}
+          runStatus={detail.status}
+          runError={detail.error ?? ''}
+          retry={retryable || capStop ? { onRetry: retry, busy, waitSecs: retryWaitSecs } : undefined}
+          editHref={detail.workflow ? `#/workflows/defs/${encodeURIComponent(detail.workflow)}/edit` : undefined}
+          nameOf={nameOf}
+          atBudget={stoppedAtBudget(detail.status, detail.attention)}
+          spendCap={capStop ? {
+            fix: capStop.fix,
+            room: capBudget ? capsHaveRoom(capBudget) : null,
+            resetsAt: capResetsAt,
+          } : undefined}
+        />
+      )}
       <div className="flex flex-col gap-xs">
-        {stepsErr !== null ? (
-          <InlineLoadError what="its steps" error={stepsErr} onRetry={() => setNonce((n) => n + 1)} />
-        ) : steps === null ? (
-          <Loading what="its steps" />
-        ) : last.length === 0 ? null : (
+        {loading && !detail ? <Loading what="its steps" /> : last.length === 0 ? null : (
           <ol className="flex flex-col gap-xs">
             {last.map((n) => (
               <li key={n.instance_path} className="flex items-baseline gap-m">
-                <span data-type="body-s" className="min-w-0 flex-1 truncate text-on-surface">{n.label || n.node_id}</span>
+                <span data-type="body-s" className="min-w-0 flex-1 truncate text-on-surface">{stepName(n)}</span>
                 <span data-type="caption" className="shrink-0 text-on-surface-low">{n.state}</span>
               </li>
             ))}
