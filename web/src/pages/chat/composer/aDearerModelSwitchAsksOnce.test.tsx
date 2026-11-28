@@ -133,7 +133,7 @@ async function open() {
 
 /** The switches the page sent, as the model each one names. */
 const switches = () => h.calls.filter(([n]) => n === 'setSessionModel').map(([, a]) => a[1])
-const pill = () => screen.getByRole('button', { name: /^Agent and model:/ })
+const pill = () => screen.getByRole('button', { name: /^Model:/ })
 
 /** Open the pill and pick the model row `label`, as a pointer does. */
 async function pickModel(label: string) {

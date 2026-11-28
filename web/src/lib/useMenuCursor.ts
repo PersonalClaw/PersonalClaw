@@ -90,12 +90,16 @@ export function useMenuCursor({
    *  Home/End (the big jumps) are exempt — someone who presses Home is asking for the first item,
    *  not for "wherever the cursor happens to be". */
   const move = useCallback(
-    (delta: number) => setCursor((c) => (
-      !autoFocus && !c.moved && Math.abs(delta) === 1
-        ? { active: c.active, moved: true }
-        : { active: Math.max(0, Math.min(count - 1, c.active + delta)), moved: true }
-    )),
-    [count, autoFocus],
+    (delta: number) => {
+      // Focus already on a row (Tab brought it there) is focus pulled in: the arrow moves.
+      const inside = !!containerRef.current?.contains(document.activeElement)
+      setCursor((c) => (
+        !autoFocus && !c.moved && !inside && Math.abs(delta) === 1
+          ? { active: c.active, moved: true }
+          : { active: Math.max(0, Math.min(count - 1, c.active + delta)), moved: true }
+      ))
+    },
+    [count, autoFocus, containerRef],
   )
 
   /** The same guard set `ui/useFocusReturn` uses — converged rather than re-derived, since it is

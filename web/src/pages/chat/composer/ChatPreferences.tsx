@@ -1,10 +1,14 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Settings, Sparkles } from 'lucide-react'
 import explanationsTable from '../../../../../src/personalclaw/explanations.json'
 import { Button } from '../../../ui/Button'
 import { ChoiceList, type Choice } from '../../../ui/ChoiceList'
 import { IconButton } from '../../../ui/IconButton'
 import { Modal } from '../../../ui/Modal'
+import { Popover } from '../../../ui/Popover'
+import type { ApprovalMode, MemoryMode, TaskMode } from '../../../lib/api'
+import { PERMISSION_MODES, Refusal, TASK_MODES, TaskModeMenu, type Choose } from './ExecutionBoundary'
+import { MEMORY_MODES } from '../memoryModeCopy'
 import { ReplyStyleChoices, ShowWhatIsSent } from '../../../ui/composer/ReplyStyleChoices'
 import { SavedToast, useSavedFlash } from '../../settings/settingsUI'
 import type { ExplainChoiceState } from './useExplainChoice'
@@ -33,25 +37,71 @@ export function changedHere(style: Pick<ReplyStylePillState, 'choice'>, explain:
   return changed
 }
 
-/** The gear on the chat box. A 6 px dot sits on it while this chat states its own reply style or
- *  explanations; the dot is decoration, and its meaning is in the description. A style or an
- *  explanation that comes from the agent or your defaults is named inside, not dotted. */
-export function ChatPreferencesGear({ open, onOpen, changed, wrapRef }: {
-  open: boolean
-  onOpen: () => void
-  /** What this chat states for itself (`changedHere`). */
+/** The chat's preferences, tucked behind one gear at the composer's right edge (the owner's pick
+ *  A, 2026-11-27): the task mode (Agent unless she picks another), the Execution Boundary, which
+ *  holds the permission mode, and the rarer overrides in the Chat preferences window (`onMore`). A
+ *  6 px dot sits on it while this chat states its own reply style or explanations. A mode the gateway
+ *  refused says why beside the gear until the next pick.
+ *
+ *  Behind a gear a chat in Plan, or on YOLO, would look like any other, so whatever is not the
+ *  default (a mode other than Agent, a permission other than Normal, a memory that keeps nothing) is
+ *  named beside it in a word, and the gear's description says all three at all times. */
+export function ChatPreferencesMenu({ taskMode, onTaskMode, approval, memoryMode = 'persistent', boundary, onMore, changed, wrapRef, openSignal }: {
+  taskMode: TaskMode
+  onTaskMode: Choose<TaskMode>
+  /** The permission mode and the memory mode the gateway holds, which the gear names. */
+  approval: ApprovalMode
+  memoryMode?: MemoryMode
+  /** The Execution Boundary's panel, drawn inside the menu (`ExecutionBoundaryPanel`). */
+  boundary: (close: () => void, refused: (reason: string) => void) => ReactNode
+  onMore: () => void
   changed: string[]
-  /** The gear's own box, so the window can give the focus back to its button. */
   wrapRef?: Ref<HTMLSpanElement>
+  /** Monotonic: each increment opens the menu (the `/permissions` command, through its boundary). */
+  openSignal?: number
 }) {
+  const [refusal, setRefusal] = useState('')
+  const mode = TASK_MODES.find((m) => m.id === taskMode) ?? TASK_MODES[0]
+  const permission = PERMISSION_MODES.find((m) => m.id === approval) ?? PERMISSION_MODES[0]
+  const memory = MEMORY_MODES.find((m) => m.id === memoryMode) ?? MEMORY_MODES[0]
+  const standing = [
+    mode.id !== 'agent' && mode.label, permission.id !== 'normal' && permission.label, memory.id !== 'persistent' && memory.label,
+  ].filter(Boolean).join(' · ')
+  const facts = [`Mode: ${mode.label}`, `Permission: ${permission.label}`, `Memory: ${memory.label}`].join(' · ')
   const said = changed.length > 0 ? ` Changed for this chat: ${changed.join(', ')}.` : ''
+  const heading = 'px-m pt-s pb-1 uppercase tracking-wide text-on-surface-low'
   return (
-    <span ref={wrapRef} className="relative inline-flex shrink-0">
-      <IconButton icon={Settings} label="Chat preferences" expanded={open} size={36} iconSize={18} onClick={onOpen}
-        tip={`Chat preferences: explanations, reply style and Optimize, for this chat.${said}`} />
-      {changed.length > 0 && (
-        <span aria-hidden data-prefs-changed className="pointer-events-none absolute right-1.5 top-1.5 size-1.5 rounded-pill bg-primary" />
+    <span className="inline-flex min-w-0 items-center gap-xs">
+      <Refusal reason={refusal} />
+      {standing && (
+        // Said by the gear's description too; drawn for the eye.
+        <span aria-hidden data-chat-standing data-type="label-s" title={facts}
+          className="min-w-0 max-w-[10rem] truncate text-on-surface-var max-md:max-w-[5.25rem]">{standing}</span>
       )}
+      <span ref={wrapRef} className="relative inline-flex shrink-0">
+        <Popover portal tabWalks align="right" width={300} openSignal={openSignal} trigger={(open, toggle) => (
+          <IconButton icon={Settings} label="Chat preferences" expanded={open} size={36} iconSize={18}
+            onClick={() => { if (!open) setRefusal(''); toggle() }}
+            tip={`${facts}. Mode, permission and more, for this chat.${said}`} />
+        )}>
+          {(close) => (
+            <div className="flex flex-col gap-xs" data-chat-preferences-menu>
+              <div data-type="caption" className={heading}>Mode</div>
+              <TaskModeMenu value={taskMode} close={close} walkedByTab onPick={(id) => {
+                close(); setRefusal('')
+                void onTaskMode(id).then((reason) => { if (reason) setRefusal(reason) })
+              }} />
+              <div className="border-t border-outline-variant/30">{boundary(close, setRefusal)}</div>
+              <div className="border-t border-outline-variant/30 px-s pt-s">
+                <Button variant="ghost-accent" size="xs" onClick={() => { close(); onMore() }}>Reply style, explanations, Optimize</Button>
+              </div>
+            </div>
+          )}
+        </Popover>
+        {changed.length > 0 && (
+          <span aria-hidden data-prefs-changed className="pointer-events-none absolute right-1.5 top-1.5 size-1.5 rounded-pill bg-primary" />
+        )}
+      </span>
     </span>
   )
 }

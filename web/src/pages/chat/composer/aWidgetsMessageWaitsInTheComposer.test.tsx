@@ -133,9 +133,11 @@ async function open(text = /Here it is/) {
   act(() => { (document.activeElement as HTMLElement | null)?.blur?.() })
 }
 
-/** Optimize, as the chat offers it: the gear, then Optimize this draft in Chat preferences. */
+/** Optimize, as the chat offers it: the gear, its "Reply style, explanations, Optimize", then
+ *  Optimize this draft in Chat preferences. */
 async function optimizeThroughPreferences() {
   fireEvent.click(screen.getByRole('button', { name: 'Chat preferences' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reply style, explanations, Optimize' }))
   fireEvent.click(await screen.findByRole('button', { name: /^Optimize this draft/ }))
 }
 

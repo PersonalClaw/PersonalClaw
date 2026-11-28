@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { ExecutionBoundary } from './composer/ExecutionBoundary'
+import { ExecutionBoundaryPanel } from './composer/ExecutionBoundary'
 import { AppPermissionNotice, StartedByApp, appPermissionSentence, startedByName } from './StartedByApp'
 
 // A conversation an app started sits in your history beside yours, and a turn in it runs under
@@ -49,9 +49,8 @@ describe('the permission mode in an app’s conversation', () => {
 
   it('stays reachable, says why it is unavailable, and changes nothing', async () => {
     const onApproval = vi.fn(async () => null)
-    render(<ExecutionBoundary approval="trust" onApproval={onApproval} lockedReason={why} memoryMode="persistent"
-      folder="the workspace" reading={reading} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Execution boundary: Trust' }))
+    render(<ExecutionBoundaryPanel approval="trust" onApproval={onApproval} lockedReason={why} memoryMode="persistent"
+      folder="the workspace" reading={reading} close={() => {}} />)
     const group = await screen.findByRole('group', { name: 'Permission mode' })
     expect(group).toHaveAccessibleDescription(why)
     const rows = within(group).getAllByRole('menuitemradio')
@@ -65,9 +64,8 @@ describe('the permission mode in an app’s conversation', () => {
 
   it('is the ordinary live control in one of your chats', async () => {
     const onApproval = vi.fn(async () => null)
-    render(<ExecutionBoundary approval="normal" onApproval={onApproval} memoryMode="persistent"
-      folder="the workspace" reading={reading} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Execution boundary: Normal' }))
+    render(<ExecutionBoundaryPanel approval="normal" onApproval={onApproval} memoryMode="persistent"
+      folder="the workspace" reading={reading} close={() => {}} />)
     const group = await screen.findByRole('group', { name: 'Permission mode' })
     const rows = within(group).getAllByRole('menuitemradio')
     expect(rows).toHaveLength(4)

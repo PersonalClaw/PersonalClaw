@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react'
 import { runState } from '../../../test/runState'
+import { gear, onGear } from '../../../test/chatGear'
 
 // ── The chat's mode controls send what the header's pills sent, and nothing more ─────────────────
 //
@@ -11,10 +12,9 @@ import { runState } from '../../../test/runState'
 // one it took (`stale_pick`). Picking the mode a chat is in still asks for it again: that is how YOLO,
 // which expires, is extended ("re-enable to extend"). In an app's conversation nothing is sent.
 //
-// The controls are found by what they are named on either side of the move (the header's
-// "Permission mode" pill, or the footer's Execution Boundary that holds the permission mode), so
-// this file reads the same on the commit before the move as after it. Each request is read where it
-// leaves the page, at `fetch`, and every other api write is recorded beside it.
+// Both are menus in the chat's gear at the composer's right edge now (the owner's pick A,
+// 2026-11-27), and what they send is still the same. Each request is read where it leaves the page,
+// at `fetch`, and every other api write is recorded beside it.
 
 const SESSION = 'chat-9-edge'
 
@@ -140,20 +140,18 @@ async function open() {
   await settle()
 }
 
-/** The control that holds an axis, under either name it has had, and the menu it opens. */
-const AXES = {
-  permission: { trigger: /^(Execution boundary|Permission mode):/, menu: /^(Execution boundary|Permission mode)$/ },
-  task: { trigger: /^Task mode:/, menu: /^Task mode$/ },
-} as const
-type Axis = keyof typeof AXES
-const trigger = (axis: Axis) => screen.getByRole('button', { name: AXES[axis].trigger })
+/** The gear's menu that holds an axis. */
+const MENUS = { permission: 'Execution boundary', task: 'Task mode' } as const
+type Axis = keyof typeof MENUS
+/** What the gear says the chat is on, for an axis. */
+const shown = (axis: Axis) => onGear()[axis === 'permission' ? 'permission' : 'mode']
 
-/** Pick `label` from the control of `axis` as a pointer does: open it, choose the row. A control
- *  that does not open, or a row that cannot be chosen, picks nothing. */
+/** Pick `label` from the menu of `axis` as a pointer does: open the gear, choose the row. A menu
+ *  that is not there, or a row that cannot be chosen, picks nothing. */
 async function pick(axis: Axis, label: string) {
-  fireEvent.click(trigger(axis))
+  if (gear().getAttribute('aria-expanded') !== 'true') fireEvent.click(gear())
   await settle()
-  const menu = screen.queryByRole('menu', { name: AXES[axis].menu })
+  const menu = screen.queryByRole('menu', { name: MENUS[axis] })
   if (menu) {
     const row = within(menu).queryByRole('menuitemradio', { name: label })
     if (row) fireEvent.click(row)
@@ -179,7 +177,7 @@ describe('the permission mode', () => {
       await settle()
       expect(gw.sent.slice(before.sent)).toEqual([{ method: 'POST', path: '/api/chat/mode', body: { mode: id, session: SESSION, pick: expect.any(Number) } }])
       expect(writes().slice(before.writes)).toEqual([['setApprovalMode', [id, SESSION]]])
-      expect(trigger('permission')).toHaveAccessibleName(new RegExp(`: ${label}$`))
+      expect(shown('permission')).toBe(label)
     },
   )
 
@@ -204,7 +202,7 @@ describe('the permission mode', () => {
     }
     await settle()
     expect(gw.mode).toBe('normal')
-    expect(trigger('permission')).toHaveAccessibleName(/: Normal$/)
+    expect(shown('permission')).toBe('Normal')
   })
 })
 

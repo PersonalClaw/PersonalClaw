@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { chooseInGear, onGear } from '../test/chatGear'
 
 // ── A mode link into a new thread that is already open leaves no auto-approve behind ──────────
 //
@@ -108,13 +109,12 @@ async function composerText(container: HTMLElement): Promise<string> {
   })
   return editor.textContent ?? ''
 }
-const pill = () => screen.getByRole('button', { name: /^Task mode:/ })
-// The permission mode is the Execution Boundary control's, beside the composer.
-const permission = () => screen.getByRole('button', { name: /^Execution boundary:/ })
-async function pick(control: () => HTMLElement, name: string) {
-  fireEvent.click(control())
-  fireEvent.click(await screen.findByRole('menuitemradio', { name }))
-  await waitFor(() => expect(control()).toHaveAccessibleName(new RegExp(`: ${name}$`)))
+// The task mode and the permission mode are in the chat's gear, which says both.
+const modeShown = () => onGear().mode
+const permission = () => onGear().permission
+async function pick(menu: 'Task mode' | 'Execution boundary', name: string) {
+  await chooseInGear(menu, name)
+  await waitFor(() => expect(menu === 'Task mode' ? modeShown() : permission()).toBe(name))
   await settle()
 }
 
@@ -122,15 +122,15 @@ describe('a mode link delivered to a new thread that is already open', () => {
   it('moves it to the link\'s mode with approval back to Normal, keeps the draft, and Send writes no auto-approve', async () => {
     location.hash = '#/chat/new?prompt=list%20the%20files'
     const { container } = shell()
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Agent'))
-    await pick(pill, 'Ask')
-    await pick(permission, 'Trust')
+    await waitFor(() => expect(modeShown()).toBe('Agent'))
+    await pick('Task mode', 'Ask')
+    await pick('Execution boundary', 'Trust')
     expect(posted(), 'picks on a new thread are only shown').toEqual([])
 
     await deliver('#/chat/new?mode=agent')
     await settle()
-    expect(pill()).toHaveAccessibleName('Task mode: Agent')
-    expect(permission()).toHaveAccessibleName('Execution boundary: Normal')
+    expect(modeShown()).toBe('Agent')
+    expect(permission()).toBe('Normal')
     expect(location.hash).toBe('#/chat/new')
     expect(await composerText(container), 'the thread was not opened afresh').toContain('list the files')
     expect(posted(), 'the link wrote nothing').toEqual([])

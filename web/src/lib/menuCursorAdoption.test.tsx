@@ -195,10 +195,18 @@ describe('the declaration-implies-implementation census', () => {
     expect(codeOf('ui/HeaderActions.tsx')).toMatch(/createPortal\(/)
   })
 
-  it('only the hover-opening popup declines autoFocus', () => {
+  it('only the hover-opening popup, and the second menu of the chat’s gear, decline autoFocus', () => {
     expect(read('ui/HeaderActions.tsx'), 'the mode pill opens on mouseenter').toMatch(/autoFocus: false/)
-    const others = ['ui/ProjectPicker.tsx', 'ui/Segmented.tsx', 'ui/motion/ContextMenu.tsx', 'pages/files/browse/FileTree.tsx', 'pages/chat/composer/ExecutionBoundary.tsx']
+    const others = ['ui/ProjectPicker.tsx', 'ui/Segmented.tsx', 'ui/motion/ContextMenu.tsx', 'pages/files/browse/FileTree.tsx']
     for (const rel of others) expect(read(rel), `${rel} opens by intent — focus should follow`).not.toMatch(/autoFocus: false/)
+    // The gear opens by intent and focus follows into its first menu, the task mode's; the Execution
+    // Boundary under it is reached by Tab (`theExecutionBoundaryShowsWhereTheTurnMayAct`), so it,
+    // and nothing else in the file, declines.
+    const boundary = read('pages/chat/composer/ExecutionBoundary.tsx')
+    expect(boundary.match(/autoFocus: false/g) ?? [], 'one decline, the boundary’s').toHaveLength(1)
+    const at = (start: string) => boundary.slice(boundary.indexOf(start), boundary.indexOf('\n}\n', boundary.indexOf(start)))
+    expect(at('function BoundaryPanel('), 'the gear’s second menu').toMatch(/autoFocus: false/)
+    expect(at('export function TaskModeMenu('), 'the gear’s first menu takes the focus').not.toMatch(/autoFocus/)
   })
 })
 

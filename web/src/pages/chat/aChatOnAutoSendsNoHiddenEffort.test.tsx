@@ -113,7 +113,8 @@ describe('a chat on Auto sends no hidden effort level', () => {
     h.models = [{ name: 'Acme:deep', model_name: 'Deep', provider: 'Acme', description: '', efforts: ['low', 'high'] }]
     await open({ model: 'Acme:deep', reasoning_effort: 'high' })
     // The chat's own binding and the model list are both in: the pill names the model.
-    await screen.findByRole('button', { name: 'Agent and model: researcher · Deep' })
+    await screen.findByRole('button', { name: 'Agent: researcher' })
+    await screen.findByRole('button', { name: 'Model: Deep' })
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(h.setReasoningEffort).not.toHaveBeenCalled()
     expect(screen.queryByText(/^Effort set to Default/)).toBeNull()
