@@ -171,6 +171,30 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     expect(names(walk), 'the walk reaches what comes after the twins').toContain('probe-after-twins')
   })
 
+  test(`a script that takes the first Tab press still leaves the page read from the top (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    // As an open slash menu takes Tab to choose its command: the first press sends focus to the
+    // page's last control. The walk goes round past the end and reads the top it skipped.
+    await plantTop(page, '<button>probe-before-handler</button>')
+    await page.evaluate(() => {
+      const target = document.createElement('button')
+      target.textContent = 'probe-handler-target'
+      document.body.append(target)
+      const take = (e: KeyboardEvent) => {
+        if (e.key !== 'Tab') return
+        e.preventDefault()
+        e.stopPropagation()
+        document.removeEventListener('keydown', take, true)
+        target.focus()
+      }
+      document.addEventListener('keydown', take, true)
+    })
+    const walk = await tabWalk(page)
+    expect(names(walk), 'the top the first press skipped is read').toContain('probe-before-handler')
+    expect(walk.unreached.filter((u) => u.includes('probe-')), 'nothing planted is a gap').toEqual([])
+    expect(walk.held, 'a wrap past the end of the page is no trap').toBeNull()
+  })
+
   test(`a Tab press that leaves focus where it is, is a keyboard trap (${theme})`, async ({ page }) => {
     await loadClean(page, theme)
     await plantTop(page, '<button id="probe-trap">probe-trap</button>')
@@ -218,6 +242,27 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     await loadClean(page, theme)
     const free = await tabWalk(page, undefined, ['#probe-trap-box'])
     expect(keyboardFindings(free, ctx, declared).join('\n')).toContain('KNOWN_FOCUS_TRAPS names #probe-trap-box here, but the walk is not held there')
+  })
+
+  test(`a declared focus trap that holds one control is a held ring, an undeclared one a keyboard trap (${theme})`, async ({ page }) => {
+    // As the command palette's search field is, once its options leave the Tab order.
+    const plant = async () => {
+      await loadClean(page, theme)
+      await plantTop(page, '<div id="probe-one-trap"><input aria-label="probe-one-field"></div><button>probe-outside-one</button>')
+      await page.evaluate(() => {
+        const box = document.getElementById('probe-one-trap')!
+        box.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); box.querySelector('input')!.focus() } })
+      })
+    }
+    const ctx = ctxOf(theme, 'one-control trap')
+    const declared = [{ route: 'dashboard', within: '#probe-one-trap', why: 'probe' }]
+    await plant()
+    const held = await tabWalk(page, undefined, ['#probe-one-trap'])
+    expect(held.trapped, 'declared, it is no keyboard trap').toBeNull()
+    expect(keyboardFindings(held, ctx, declared).filter((f) => /trap|held inside|KNOWN_FOCUS_TRAPS/.test(f))).toEqual([])
+    await plant()
+    const bare = await tabWalk(page, undefined, [])
+    expect(keyboardFindings(bare, ctx, []).join('\n')).toContain('keyboard trap (WCAG 2.1.2)')
   })
 
   test(`a control that appears or goes while the walk runs is no coverage finding (${theme})`, async ({ page }) => {
