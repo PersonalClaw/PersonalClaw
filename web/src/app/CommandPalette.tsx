@@ -204,8 +204,15 @@ export function CommandPalette({ commands, navigate, projectRowsAfter }: {
                 trailingSlot={<kbd className="rounded-md bg-surface-high px-1.5 py-0.5 font-mono text-on-surface-low text-[0.75rem]">esc</kbd>} />
             </div>
             {/* results */}
+            {/* The scroll box is a Tab stop of its own, a named group (the canonical capped scroll
+                box's form, `design/scrollRegionNamed.test.tsx`: a stop, a role, a name): the rows are
+                not stops (the field names the one it would run), so a keyboard user needs one to scroll
+                the list, and axe's scrollable-region-focusable is serious without it. The listbox
+                inside stays out of the Tab order, the combobox's popup that it is: as a stop of its
+                own it would be a listbox whose arrows only scroll. */}
+            <div role="group" aria-label="Results list" tabIndex={0} className="max-h-[50vh] overflow-y-auto">
             <div ref={listRef} role="listbox" aria-label="Commands and results" id={`${cpId}-list`}
-              className="max-h-[50vh] overflow-y-auto py-1.5">
+              className="py-1.5">
               {rows.slice(0, results.length).map((row, i) => option(row, i))}
               {groups.map((g) => {
                 const headingId = `${cpId}-group-${g.source}`
@@ -222,6 +229,7 @@ export function CommandPalette({ commands, navigate, projectRowsAfter }: {
               {rows.length === 0 && !searchingContent && failures.length === 0 && (
                 <div data-type="body-s" className="px-l py-2xl text-center text-on-surface-low">No matches for “{q}”.</div>
               )}
+            </div>
             </div>
             {/* The content half's progress, failures and partial answers. Outside the listbox,
                 because none is an option; a failed source is said in words so it never reads as a
@@ -254,7 +262,10 @@ function PaletteOption({ row, id, index, on, onHover, onRun }: {
 }) {
   const Icon = row.icon
   return (
-    <button type="button" role="option" aria-selected={on} id={id}
+    // Not a Tab stop: the search field holds focus and names the row with `aria-activedescendant`,
+    // as a listbox's options are, so Tab is one press from the field, not one per row. With every row
+    // in the Tab order the palette's ring was its 70-odd rows (the UI matrix's walk ran out at 60).
+    <button type="button" role="option" aria-selected={on} id={id} tabIndex={-1}
       aria-disabled={row.disabledReason ? true : undefined}
       data-cmd-idx={index} onMouseEnter={onHover} onClick={onRun}
       // 🔴 INSET RING. These rows are full-width inside the palette card, which is
