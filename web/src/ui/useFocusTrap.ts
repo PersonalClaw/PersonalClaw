@@ -38,7 +38,11 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>() {
         root.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+      // Only Tab stops: a control taken out of the Tab order (`tabIndex` -1, as a listbox's options
+      // under aria-activedescendant and a roving group's other items are) is not where Tab can land,
+      // so it cannot be the ring's last stop. Counting one let Tab leave the container from the real
+      // last stop: the command palette's trap leaked once its rows left the Tab order.
+      ).filter((el) => el.tabIndex >= 0 && (el.offsetParent !== null || el === document.activeElement))
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return

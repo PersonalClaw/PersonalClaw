@@ -204,7 +204,11 @@ export function CommandPalette({ commands, navigate, projectRowsAfter }: {
                 trailingSlot={<kbd className="rounded-md bg-surface-high px-1.5 py-0.5 font-mono text-on-surface-low text-[0.75rem]">esc</kbd>} />
             </div>
             {/* results */}
-            <div ref={listRef} role="listbox" aria-label="Commands and results" id={`${cpId}-list`}
+            {/* A Tab stop of its own (`tabIndex` 0): its rows are not (the field names the one it
+                would run), so the scrolling list needs one for a keyboard user to scroll it, the
+                canonical capped scroll box's form (`design/scrollRegionNamed.test.tsx`: a stop, a
+                role, a name). axe's scrollable-region-focusable is serious without it. */}
+            <div ref={listRef} role="listbox" aria-label="Commands and results" id={`${cpId}-list`} tabIndex={0}
               className="max-h-[50vh] overflow-y-auto py-1.5">
               {rows.slice(0, results.length).map((row, i) => option(row, i))}
               {groups.map((g) => {
@@ -254,7 +258,10 @@ function PaletteOption({ row, id, index, on, onHover, onRun }: {
 }) {
   const Icon = row.icon
   return (
-    <button type="button" role="option" aria-selected={on} id={id}
+    // Not a Tab stop: the search field holds focus and names the row with `aria-activedescendant`,
+    // as a listbox's options are, so Tab is one press from the field, not one per row. With every row
+    // in the Tab order the palette's ring was its 70-odd rows (the UI matrix's walk ran out at 60).
+    <button type="button" role="option" aria-selected={on} id={id} tabIndex={-1}
       aria-disabled={row.disabledReason ? true : undefined}
       data-cmd-idx={index} onMouseEnter={onHover} onClick={onRun}
       // 🔴 INSET RING. These rows are full-width inside the palette card, which is
