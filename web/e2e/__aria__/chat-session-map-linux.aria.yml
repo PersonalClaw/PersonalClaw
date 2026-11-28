@@ -47,6 +47,7 @@
   - button "Branch from here"
   - paragraph: "Done: what is left before the release, and nothing else needed."
   - button "Copy"
+  - button "React"
   - button "Branch from here"
   - button "Speak"
   - text: Run the test suite.
@@ -57,6 +58,7 @@
   - button "Worked for #s · # steps"
   - paragraph: "Done: run the test suite, and nothing else needed."
   - button "Copy"
+  - button "React"
   - button "Branch from here"
   - button "Speak"
   - text: Draft the release notes.
@@ -66,6 +68,7 @@
   - button "Branch from here"
   - paragraph: "Done: draft the release notes, and nothing else needed."
   - button "Copy"
+  - button "React"
   - button "Branch from here"
   - button "Speak"
   - text: Check the changelog for typos.
@@ -75,6 +78,7 @@
   - button "Branch from here"
   - paragraph: "Done: check the changelog for typos, and nothing else needed."
   - button "Copy"
+  - button "React"
   - button "Branch from here"
   - button "Speak"
   - text: Tag the release.
@@ -84,6 +88,7 @@
   - button "Branch from here"
   - paragraph: "Done: tag the release, and nothing else needed."
   - button "Copy"
+  - button "React"
   - button "Branch from here"
   - button "Speak"
   - text: Tell the team it shipped.
@@ -93,6 +98,7 @@
   - button "Branch from here"
   - paragraph: "Done: tell the team it shipped, and nothing else needed."
   - button "Copy"
+  - button "React"
   - button "Regenerate"
   - button "Branch from here"
   - button "Speak"

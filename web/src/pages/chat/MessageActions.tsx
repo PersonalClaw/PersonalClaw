@@ -1,8 +1,12 @@
-import { useState } from 'react'
-import { Copy, Check, RotateCcw, GitBranch, Volume2, Square, Pencil, ChevronLeft, ChevronRight, Rewind } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Copy, Check, RotateCcw, GitBranch, Volume2, Square, Pencil, ChevronLeft, ChevronRight, Rewind, SmilePlus } from 'lucide-react'
+import { Popover } from '../../ui/Popover'
+import { Button } from '../../ui/Button'
+import { REACTIONS, reactionOf, type ReactionPick } from './reactions'
 import { unavailableWhen } from '../../ui/unavailable'
 import { clockTime, fullStamp, isoStamp } from '../../lib/epoch'
 import { copyText } from '../../app/clipboard'
+import { TOUCH_TARGET } from '../../ui/Toggle'
 
 /** The reveal wrapper the action BUTTONS live in.
  *
@@ -12,6 +16,15 @@ import { copyText } from '../../app/clipboard'
  *  `focus-within` stays here rather than on the row, because it is the buttons that take focus. */
 const REVEAL = 'flex items-center gap-0.5 translate-y-0.5 opacity-0 transition duration-(--duration-effects)'
   + ' group-hover/msg:translate-y-0 group-hover/msg:opacity-100 focus-within:translate-y-0 focus-within:opacity-100'
+
+/** An answer's actions wrap below the large breakpoint. React is a 44 px target there
+ *  (`TOUCH_TARGET`), and the widest row (its time, its reaction, the answer pager and the five
+ *  actions) measured 348 px, past a 320 px screen's 288 px column, so the row and this group break
+ *  onto further lines rather than run off the edge. At 1024 and up nothing wraps, so the row is as
+ *  wide as it always was: a wrapping row is narrower at its narrowest, and a panel docked beside
+ *  the chat then pushes the chat column narrower too, down to where the composer's own controls
+ *  wrap. A user turn's actions (`UserActions`) keep the plain `REVEAL`. */
+const ANSWER_WRAP = 'max-lg:flex-wrap'
 
 /** A message's clock time, in the type role the design system reserves for it (`caption` — whose
  *  token comment names "timestamp micro-text" as its purpose).
@@ -38,11 +51,13 @@ function Stamp({ ts }: { ts?: string }) {
  *  duplicates the conversation up to that point into a new session; branching
  *  from an ANSWER is the common case, "take this analysis two directions"). When
  *  a reply has been regenerated, a ‹ n/N › variant switcher lets the user page
- *  back to a prior answer. Real, wired actions — no decorative thumbs/more.
+ *  back to a prior answer. React (on a finished answer, `onReact`) tells the
+ *  agent the owner's 👍/👎/❤️/🎉/🤔 as a message it reads (`reactions.ts`); it is
+ *  input to the agent, never feedback. Real, wired actions — no decorative more.
  *  Reveals on hover of the message (group/msg) and stays while focused.
  *  `speaking` is controlled by the host (real playback state): the Speak button
  *  becomes a Stop toggle while this turn's audio is playing. */
-export function AssistantActions({ text, isLast, speaking, canFork = true, variantCount = 0, variantIdx = 0, ts, onCopy, onRegenerate, onFork, onSpeak, onSwitchVariant }: {
+export function AssistantActions({ text, isLast, speaking, canFork = true, variantCount = 0, variantIdx = 0, ts, reaction, onCopy, onRegenerate, onFork, onSpeak, onSwitchVariant, onReact }: {
   text: string
   isLast: boolean
   /** this turn's source stamp, ALREADY gated on the reader's "Show timestamps" setting by the host —
@@ -57,21 +72,56 @@ export function AssistantActions({ text, isLast, speaking, canFork = true, varia
   onFork: () => void
   onSpeak: () => void
   onSwitchVariant?: (index: number) => void
+  /** The reaction the owner gave this answer (`reactions.ts`), shown beside its time. */
+  reaction?: ReactionPick
+  /** React to this answer: a pick, or null to take it back. Absent on an answer still being
+   *  written, which takes no reaction. */
+  onReact?: (pick: ReactionPick | null) => void
 }) {
   const [copied, setCopied] = useState(false)
+  const reactedId = useId()
+  const reacted = reactionOf(reaction)
   const copy = async () => { if (await copyText(text, 'this message')) { setCopied(true); setTimeout(() => setCopied(false), 1500) }; onCopy() }
   const hasVariants = variantCount > 1 && !!onSwitchVariant
   return (
-    <div className="mt-m flex items-center gap-1.5">
+    // Wraps below the large breakpoint (`ANSWER_WRAP`), and only there.
+    <div className={`mt-m flex items-center gap-1.5 ${ANSWER_WRAP}`}>
       <Stamp ts={ts} />
-      <div className={REVEAL}>
+      {/* The reaction stays in sight with the time, not only on hover: it is what the owner said back. */}
+      {reacted && <span id={reactedId} role="img" aria-label={`You reacted ${reacted.name}`} className="select-none leading-none">{reacted.emoji}</span>}
+      <div className={`${REVEAL} ${ANSWER_WRAP}`}>
         {hasVariants && <VariantSwitcher count={variantCount} idx={variantIdx} onSwitch={onSwitchVariant!} />}
         <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} />
+        {onReact && <ReactControl reaction={reaction} describedBy={reacted ? reactedId : undefined} onReact={onReact} />}
         {isLast && <ActBtn icon={RotateCcw} label="Regenerate" onClick={onRegenerate} />}
         {canFork && <ActBtn icon={GitBranch} label="Branch from here" onClick={onFork} />}
         <ActBtn icon={speaking ? Square : Volume2} label={speaking ? 'Stop' : 'Speak'} onClick={onSpeak} active={speaking} />
       </div>
     </div>
+  )
+}
+
+/** React: the five reactions in a small flyout above the button. The chosen one is pressed, and
+ *  picking it again takes it back. A reaction goes to the agent as the owner's input
+ *  (`reactions.ts`), never as feedback. */
+function ReactControl({ reaction, describedBy, onReact }: { reaction?: ReactionPick; describedBy?: string; onReact: (pick: ReactionPick | null) => void }) {
+  return (
+    // Portaled: the transcript scrolls, and a flyout inside it would be clipped at its edge.
+    <Popover placement="top" portal trigger={(open, toggle) => (
+      <ActBtn icon={SmilePlus} label="React" onClick={toggle} expanded={open} pressed={!!reaction} describedBy={describedBy} touch />
+    )}>
+      {(close) => (
+        <div role="group" aria-label="React to this answer" className="flex items-center gap-0.5 p-1">
+          {REACTIONS.map((r) => (
+            <Button key={r.pick} variant="ghost" size="md" shape="squircle" title={r.name} ariaLabel={r.name} ariaPressed={r.pick === reaction}
+              onClick={() => { onReact(r.pick === reaction ? null : r.pick); close() }}
+              className="leading-none aria-pressed:bg-surface-highest">
+              <span aria-hidden>{r.emoji}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+    </Popover>
   )
 }
 
@@ -131,13 +181,29 @@ export function UserActions({ text, canFork = true, canRewind = false, ts, onEdi
   )
 }
 
-function ActBtn({ icon: Icon, label, onClick, done, active }: { icon: typeof Copy; label: string; onClick: () => void; done?: boolean; active?: boolean }) {
+/** An action's face: the 32 px pill its icon sits on. */
+const ACT_FACE = 'inline-flex h-8 items-center gap-1.5 rounded-md px-2 transition-colors'
+
+function ActBtn({ icon: Icon, label, onClick, done, active, expanded, pressed, describedBy, touch }: {
+  icon: typeof Copy; label: string; onClick: () => void; done?: boolean; active?: boolean
+  /** For a button that opens a flyout (React): whether it is open, whether a choice is made,
+   *  and the element that says which. */
+  expanded?: boolean; pressed?: boolean; describedBy?: string
+  /** A 44 px target below the large breakpoint (`TOUCH_TARGET`) around the same 32 px face, so it
+   *  draws as its neighbours do and a finger still lands on it. React carries it: the UI quality
+   *  matrix measured it at 32 px at 320 to 768 wide. */
+  touch?: boolean
+}) {
+  const icon = <Icon size={14} className={active ? 'fill-current' : ''} />
   return (
     <button type="button" onClick={onClick} title={label} aria-label={label}
+      aria-expanded={expanded} aria-pressed={pressed} aria-describedby={describedBy}
       data-type="caption"
-      className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-on-surface-low transition-colors hover:bg-surface-high hover:text-on-surface"
+      className={touch
+        ? `group/act inline-flex items-center justify-center rounded-md text-on-surface-low transition-colors hover:text-on-surface ${TOUCH_TARGET}`
+        : `${ACT_FACE} text-on-surface-low hover:bg-surface-high hover:text-on-surface`}
       style={done ? { color: 'var(--color-ok)' } : active ? { color: 'var(--color-primary)' } : undefined}>
-      <Icon size={14} className={active ? 'fill-current' : ''} />
+      {touch ? <span data-act-face className={`${ACT_FACE} group-hover/act:bg-surface-high`}>{icon}</span> : icon}
     </button>
   )
 }

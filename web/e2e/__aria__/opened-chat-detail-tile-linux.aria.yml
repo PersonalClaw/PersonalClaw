@@ -46,6 +46,7 @@
         - /url: "#/artifacts/launch-plan"
         - text: Open
   - button "Copy"
+  - button "React"
   - button "Regenerate"
   - button "Branch from here"
   - button "Speak"
