@@ -710,7 +710,8 @@ export const OPENERS: Opener[] = [
   },
   // The chat's session inspector with every section open, and the detail tile beside the thread
   // holding a helper the chat started (#3820).
-  { label: 'chat session inspector', route: 'chat', open: (page) => openTheInspectedChat(page, '?activity=1') },
+  { label: 'chat session inspector', route: 'chat', open: (page) => openTheInspectedChat(page, '?activity=1'),
+    walk: { stops: 100, why: 'every section open, each with Move up and down and its rows' } },
   { label: 'chat detail tile', route: 'chat', open: (page) => openTheInspectedChat(page, '?activity=1&beside=helper:aaaa1111') },
   // Voice mode (#4963): hands-free on, the composer's 64 px orb listening. It is the composer's own
   // state with no address, so it is opened here rather than listed in `routes.ts`.

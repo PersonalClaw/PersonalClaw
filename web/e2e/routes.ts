@@ -40,7 +40,7 @@ export const ROUTES: RouteEntry[] = [
   { route: 'automations', label: 'Automations', needsData: true },
   // Capabilities opens its first tab, Agents; each tab's own address is in VIEW_ROUTES below.
   { route: 'capabilities', label: 'Capabilities', needsData: true },
-  { route: 'settings', label: 'Settings' },
+  { route: 'settings', label: 'Settings', walk: { stops: 80, why: "a card per settings page, and Updates' controls" } },
 ]
 
 // ── Settings subpages ───────────────────────────────────────────────────────
@@ -61,11 +61,23 @@ export const SETTINGS_PANELS = [
   'security', 'devices', 'health', 'secrets', 'durability', 'updates',
 ] as const
 
+/** The settings pages whose Tab walk is longer than the matrix's cap, with the reason (`walk` above). */
+const SETTINGS_WALKS: Partial<Record<(typeof SETTINGS_PANELS)[number], WalkLimit>> = {
+  notifications: { stops: 140, why: 'a delivery choice and its detail per kind of event' },
+  design: { stops: 150, why: 'a slider and its Reset per design token (Backlog: one Tab stop for a long list)' },
+  models: { stops: 100, why: 'a field per model setting' },
+  agent: { stops: 120, why: 'a prompt choice per agent job' },
+  automations: { stops: 80, why: 'a switch per automation setting' },
+  security: { stops: 90, why: "the audit log's filters and rows" },
+  health: { stops: 110, why: 'a summary per health check, and an action per failing one' },
+}
+
 /** The settings panels as ROUTES, for the axe scan to iterate alongside ROUTES. */
 export const SETTINGS_ROUTES: RouteEntry[] = SETTINGS_PANELS.map((id) => ({
   route: `settings/${id}`,
   label: `Settings › ${id}`,
   needsData: true,
+  ...(SETTINGS_WALKS[id] ? { walk: SETTINGS_WALKS[id] } : {}),
 }))
 
 // ── Sub-view routes — a nav page's OTHER surfaces ───────────────────────────
@@ -94,7 +106,7 @@ export const VIEW_ROUTES: RouteEntry[] = [
   { route: 'agents', id: 'agents', label: 'Capabilities › Agents', needsData: true },
   { route: 'skills', id: 'skills', label: 'Capabilities › Skills', needsData: true },
   { route: 'learning', id: 'learning', label: 'Capabilities › Learning', needsData: true },
-  { route: 'tools', id: 'tools', label: 'Capabilities › Tools', needsData: true },
+  { route: 'tools', id: 'tools', label: 'Capabilities › Tools', needsData: true, walk: { stops: 330, why: 'a row and Disable per tool, ~140 tools (Backlog: one Tab stop for a long list)' } },
   { route: 'prompts', id: 'prompts', label: 'Capabilities › Prompts', needsData: true },
   { route: 'apps', id: 'apps', label: 'Capabilities › Apps', needsData: true },
   // Needs you (#6149): every ask waiting on you, a page of its own the badge opens. The sidebar has
@@ -166,7 +178,7 @@ export const SUBSTATE_ROUTES: RouteEntry[] = [
   // The composer's voice mode (#4963) has no address: it is `composer voice mode` in `OPENERS`.
   // A chat long enough for its Session Map (#4776): six questions, one bookmarked, the rail showing.
   // Its transcript is a stub (`MAPPED_CHAT` in `surfaces.spec.ts`), under the catalogue's sample id.
-  { route: 'chat/chat-1-1792387100', id: 'chat-session-map', label: 'Chat › session map', needsData: true },
+  { route: 'chat/chat-1-1792387100', id: 'chat-session-map', label: 'Chat › session map', needsData: true, walk: { stops: 110, why: 'five actions per turn: Edit & resend, Rewind, Branch, Copy, React' } },
   { route: 'memory?tab=health', id: 'memory-health', label: 'Library › Memory › health', needsData: true },
   { route: 'memory?tab=recall', id: 'memory-recall', label: 'Library › Memory › recall', needsData: true },
   { route: 'memory?tab=inspect', id: 'memory-inspect', label: 'Library › Memory › inspect', needsData: true },
@@ -181,14 +193,14 @@ export const SUBSTATE_ROUTES: RouteEntry[] = [
   { route: 'library?view=decisions', id: 'library-decisions', label: 'Library › Decisions', needsData: true },
   // Library settings, the Power user view's last tab, on the empty e2e home: its empty state.
   { route: 'library?view=settings', id: 'library-settings', label: 'Library › Library settings', needsData: true },
-  { route: 'workflows?tab=defs', id: 'workflows-defs', label: 'Automations › Workflows › definitions', needsData: true },
+  { route: 'workflows?tab=defs', id: 'workflows-defs', label: 'Automations › Workflows › definitions', needsData: true, walk: { stops: 110, why: 'a row and Run per workflow (Backlog: one Tab stop for a long list)' } },
   { route: 'prompts?tab=system', id: 'prompts-system', label: 'Prompts › system', needsData: true },
-  { route: 'prompts?tab=bundled', id: 'prompts-bundled', label: 'Prompts › bundled', needsData: true },
-  { route: 'prompts?tab=snippets', id: 'prompts-snippets', label: 'Prompts › snippets', needsData: true },
+  { route: 'prompts?tab=bundled', id: 'prompts-bundled', label: 'Prompts › bundled', needsData: true, walk: { stops: 80, why: 'a row per bundled prompt' } },
+  { route: 'prompts?tab=snippets', id: 'prompts-snippets', label: 'Prompts › snippets', needsData: true, walk: { stops: 90, why: 'a row per snippet' } },
   { route: 'skills?mode=browse', id: 'skills-browse', label: 'Skills › browse', needsData: true },
   { route: 'skills?mode=proposals', id: 'skills-proposals', label: 'Skills › proposals', needsData: true },
-  { route: 'apps?view=native', id: 'apps-native', label: 'Capabilities › Apps › native', needsData: true },
-  { route: 'apps?view=store', id: 'apps-store', label: 'Capabilities › Store', needsData: true },
+  { route: 'apps?view=native', id: 'apps-native', label: 'Capabilities › Apps › native', needsData: true, walk: { stops: 120, why: 'details and Actions per native app (Backlog: one Tab stop for a long list)' } },
+  { route: 'apps?view=store', id: 'apps-store', label: 'Capabilities › Store', needsData: true, walk: { stops: 190, why: 'details and Install per store app (Backlog: one Tab stop for a long list)' } },
   { route: 'triggers?view=week', id: 'triggers-week', label: 'Automations › week', needsData: true },
   { route: 'triggers/new', id: 'triggers-new', label: 'Automations › new › schedule', needsData: true },
   { route: 'triggers/new?kind=lifecycle', id: 'triggers-new-lifecycle', label: 'Automations › new › lifecycle', needsData: true },
