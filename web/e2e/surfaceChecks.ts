@@ -196,6 +196,8 @@ export interface Baselines {
 
 /** What the run measured, for the spec to write as the baseline when asked to. */
 export interface Measured {
+  /** Diagnostic: the walk, press by press, for an opened chat. */
+  walk?: unknown
   tree: string
   targets: Record<string, string[]>
   known: Record<string, string[]>
@@ -641,6 +643,8 @@ export interface Walk {
   /** The page's tab stops at rest the walk never reached, each named once, a repeat of a name
    *  numbered (`button "Copy" #2`). */
   unreached: string[]
+  /** Diagnostic: each press, what it did, and the slash menu's state then. */
+  events?: unknown[]
 }
 
 /** Tab through the focus ring once, from the top of the page, reading every stop. It ends when
@@ -701,9 +705,16 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
   // a script takes for itself is still read from the top.
   let left = false
   let leftEver = false
+  const events: unknown[] = []
+  const t0 = Date.now()
   while (presses < cap) {
     await page.keyboard.press('Tab')
     presses++
+    const at = await page.evaluate(() => ({
+      active: document.activeElement ? `${document.activeElement.tagName.toLowerCase()} ${(document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || '').trim().slice(0, 40)}` : null,
+      menu: !!document.querySelector('[aria-label="Slash commands"]'),
+      text: (document.querySelector('.cm-content')?.textContent ?? '').slice(0, 40),
+    }))
     const s = await page.evaluate(async () => {
       const el = document.activeElement
       const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
@@ -858,6 +869,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       e.focus()
       return done({ ...base, announced: focusedSettled !== restingSettled, credited: false, ring, boundary })
     })
+    events.push({ p: presses, ms: Date.now() - t0, kind: !s ? 'left' : 'end' in s ? s.end : 'stop', ...at })
     if (!s) {
       // Twice running: nothing on the page takes focus at all.
       if (left) {
@@ -929,7 +941,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
     document.getElementById('pcq-walk-start')?.remove()
     return { unreached: out, held }
   }, [[...trapSelectors], leftEver] as const)
-  return { stops, presses, cap, capped: !ended && presses >= cap, trapped, held, unreached }
+  return { stops, presses, cap, capped: !ended && presses >= cap, trapped, held, unreached, events }
 }
 
 /** What the walk keeps in the page between its presses. */
@@ -1217,6 +1229,7 @@ export async function runMatrix(page: Page, ctx: SurfaceContext, baselines: Base
   let walk: Walk = { stops: [], presses: 0, cap: TAB_CAP, capped: false, trapped: null, held: null, unreached: [] }
   await step(STEPS.keyboard, async () => {
     walk = await tabWalk(page, ctx.walkLimit?.stops)
+    measured.walk = { ...walk, stops: walk.stops.map((x) => x.desc) }
     return keyboardFindings(walk, ctx)
   }, false)
   await step(STEPS.coverage, async () => coverageFindings(walk, ctx), false)

@@ -477,6 +477,11 @@ async function checkSurface(page: Page, info: TestInfo, ctx: SurfaceContext, id:
     })
   })
   writeBaselines(id, ctx.theme, measured, info)
+  // Diagnostic: an opened chat's walk, press by press, beside its baseline, so a refresh's artifact carries it.
+  if (id.startsWith('opened-chat-')) {
+    mkdirSync(BASELINE_DIR, { recursive: true })
+    writeFileSync(join(BASELINE_DIR, `zzwalk-${id}-${ctx.theme}-linux.json`), JSON.stringify(measured.walk ?? null, null, 1) + '\n')
+  }
   await info.attach(`ui-quality-${id}-${ctx.theme}.txt`, { body: report.join('\n'), contentType: 'text/plain' })
 }
 
