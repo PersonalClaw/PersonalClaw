@@ -3,9 +3,11 @@ import { Settings, Sparkles } from 'lucide-react'
 import explanationsTable from '../../../../../src/personalclaw/explanations.json'
 import { Button } from '../../../ui/Button'
 import { ChoiceList, type Choice } from '../../../ui/ChoiceList'
+import { FieldHintProvider } from '../../../ui/forms'
 import { IconButton } from '../../../ui/IconButton'
 import { Modal } from '../../../ui/Modal'
 import { Popover } from '../../../ui/Popover'
+import { Toggle } from '../../../ui/Toggle'
 import type { ApprovalMode, MemoryMode, TaskMode } from '../../../lib/api'
 import { PERMISSION_MODES, Refusal, TASK_MODES, TaskModeMenu, type Choose } from './ExecutionBoundary'
 import { MEMORY_MODES } from '../memoryModeCopy'
@@ -13,6 +15,7 @@ import { ReplyStyleChoices, ShowWhatIsSent } from '../../../ui/composer/ReplySty
 import { SavedToast, useSavedFlash } from '../../settings/settingsUI'
 import type { ExplainChoiceState } from './useExplainChoice'
 import type { PickResult, ReplyStylePillState } from './useReplyStyle'
+import type { HelpersSwitch } from './useHelpersSwitch'
 
 // ── Chat preferences: the rare overrides, one gear on the chat box ──────────────────────────────
 //
@@ -44,14 +47,19 @@ export function changedHere(style: Pick<ReplyStylePillState, 'choice'>, explain:
  *  refused says why beside the gear until the next pick.
  *
  *  Behind a gear a chat in Plan, or on YOLO, would look like any other, so whatever is not the
- *  default (a mode other than Agent, a permission other than Normal, a memory that keeps nothing) is
- *  named beside it in a word, and the gear's description says all three at all times. */
-export function ChatPreferencesMenu({ taskMode, onTaskMode, approval, memoryMode = 'persistent', boundary, onMore, changed, wrapRef, openSignal }: {
+ *  default (a mode other than Agent, a permission other than Normal, a memory that keeps nothing,
+ *  helpers turned off) is named beside it in a word, and the gear's description says each at all
+ *  times.
+ *
+ *  `helpers` is Bring in helpers, whether the chat's agent may start helpers on its own, a switch
+ *  under the Execution Boundary (`useHelpersSwitch`). */
+export function ChatPreferencesMenu({ taskMode, onTaskMode, approval, memoryMode = 'persistent', helpers, boundary, onMore, changed, wrapRef, openSignal }: {
   taskMode: TaskMode
   onTaskMode: Choose<TaskMode>
   /** The permission mode and the memory mode the gateway holds, which the gear names. */
   approval: ApprovalMode
   memoryMode?: MemoryMode
+  helpers?: HelpersSwitch
   /** The Execution Boundary's panel, drawn inside the menu (`ExecutionBoundaryPanel`). */
   boundary: (close: () => void, refused: (reason: string) => void) => ReactNode
   onMore: () => void
@@ -64,10 +72,16 @@ export function ChatPreferencesMenu({ taskMode, onTaskMode, approval, memoryMode
   const mode = TASK_MODES.find((m) => m.id === taskMode) ?? TASK_MODES[0]
   const permission = PERMISSION_MODES.find((m) => m.id === approval) ?? PERMISSION_MODES[0]
   const memory = MEMORY_MODES.find((m) => m.id === memoryMode) ?? MEMORY_MODES[0]
+  const helpersOff = !!helpers && !helpers.on
   const standing = [
     mode.id !== 'agent' && mode.label, permission.id !== 'normal' && permission.label, memory.id !== 'persistent' && memory.label,
+    helpersOff && 'No helpers',
   ].filter(Boolean).join(' · ')
-  const facts = [`Mode: ${mode.label}`, `Permission: ${permission.label}`, `Memory: ${memory.label}`].join(' · ')
+  const facts = [
+    `Mode: ${mode.label}`, `Permission: ${permission.label}`, `Memory: ${memory.label}`,
+    ...(helpers ? [`Helpers: ${helpers.on ? 'On' : 'Off'}`] : []),
+  ].join(' · ')
+  const helpersHint = useId()
   const said = changed.length > 0 ? ` Changed for this chat: ${changed.join(', ')}.` : ''
   const heading = 'px-m pt-s pb-1 uppercase tracking-wide text-on-surface-low'
   return (
@@ -92,6 +106,18 @@ export function ChatPreferencesMenu({ taskMode, onTaskMode, approval, memoryMode
                 void onTaskMode(id).then((reason) => { if (reason) setRefusal(reason) })
               }} />
               <div className="border-t border-outline-variant/30">{boundary(close, setRefusal)}</div>
+              {helpers && (
+                <div data-chat-helpers className="flex items-start justify-between gap-s border-t border-outline-variant/30 px-m pt-s">
+                  <span className="min-w-0">
+                    <span data-type="body-s" className="block text-on-surface">Bring in helpers</span>
+                    <span id={helpersHint} data-type="caption" className="block text-on-surface-low">PersonalClaw may start helpers on its own in this chat.</span>
+                  </span>
+                  <FieldHintProvider value={helpersHint}>
+                    <Toggle size="sm" label="Bring in helpers" on={helpers.on} onChange={helpers.onToggle} />
+                  </FieldHintProvider>
+                </div>
+              )}
+              {helpers?.refused && <p role="alert" data-type="caption" className="px-m text-danger">{helpers.refused}</p>}
               <div className="border-t border-outline-variant/30 px-s pt-s">
                 <Button variant="ghost-accent" size="xs" onClick={() => { close(); onMore() }}>Reply style, explanations, Optimize</Button>
               </div>

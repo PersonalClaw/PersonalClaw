@@ -6,7 +6,7 @@
      tests/rails/test_docs_api_reference.py. Hand edits are reverted by the next
      regeneration and red CI in the meantime. -->
 
-Every HTTP route the gateway registers: **985 registrations** over **799 distinct paths** — 978 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
+Every HTTP route the gateway registers: **986 registrations** over **800 distinct paths** — 979 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
 
 **This list is generated, not maintained.** It is rendered from the route registrations in the source tree — the same census that produces the offline reference shipped inside the package and the live `GET /api/manifest` — so a route added to the code without a row here reds CI rather than quietly becoming an undocumented surface. The count above is therefore the real count, not an aspiration.
 
@@ -24,7 +24,7 @@ The 136 families the surface divides into, largest first.
 
 | Family | Registrations | Distinct paths |
 |---|---|---|
-| `/api/chat` | 92 | 79 |
+| `/api/chat` | 93 | 80 |
 | `/api/knowledge` | 80 | 64 |
 | `/api/memory` | 53 | 44 |
 | `/api/workflows` | 51 | 46 |
@@ -163,7 +163,7 @@ The 136 families the surface divides into, largest first.
 
 ## Agent-callable routes
 
-The 978 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
+The 979 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
 
 | Method | Path | Summary |
 |---|---|---|
@@ -361,6 +361,7 @@ The 978 routes an agent drives directly. After any mutating call (POST/PUT/PATCH
 | `POST` | `/api/chat/sessions/{session}/fork-rewound` | restore a rewind tail as a fork. |
 | `POST` | `/api/chat/sessions/{session}/generate-title` | manually trigger title generation. |
 | `POST` | `/api/chat/sessions/{session}/handoff` | continue a chat in a channel thread. |
+| `PATCH` | `/api/chat/sessions/{session}/helpers` | turn Bring in helpers on or off for this chat. |
 | `POST` | `/api/chat/sessions/{session}/interrupt` | Send now: stop the turn, KEEP the queue. |
 | `PATCH` | `/api/chat/sessions/{session}/lifecycle` | archive/restore one session. |
 | `GET` | `/api/chat/sessions/{session}/map` | the durable session-map marks. |

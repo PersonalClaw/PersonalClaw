@@ -86,6 +86,15 @@ async def api_spawn(request: web.Request) -> web.Response:
             ),
             status=400,
         )
+    # Bring in helpers off in the chat: its agent's own start is refused, yours never is. Judged on
+    # the work the request proved as well as the chat its body names, as the batch door judges it.
+    from personalclaw import bring_in_helpers
+
+    off = bring_in_helpers.refusal(
+        state, request, approval_answer.work_of_request(request), str(parent_session or "")
+    )
+    if off is not None:
+        return json_error("helpers_off", message=off, status=403)
     silent = bool_field(body, "silent", default=False)
     agent = cleaned.get("agent") or ""
     max_turns = cleaned.get("max_turns") or 0

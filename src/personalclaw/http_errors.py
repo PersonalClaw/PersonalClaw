@@ -1728,6 +1728,10 @@ HTTP_ERROR_CODES: dict[str, str] = {
         "This chat is private, and that model is offered on terms that let its vendor train on "
         "what you send. Pick another model for this chat."
     ),
+    # 403: an agent's own start of a helper (`subagent_run`) in a chat whose Bring in helpers is
+    # off (`bring_in_helpers`), at the spawn route and the batch route; nothing started. A start the
+    # owner makes herself is never refused with it.
+    "helpers_off": "Bring in helpers is off for this chat, so no helper was started.",
 }
 
 

@@ -364,9 +364,11 @@ describe('keyboard and screen reader', () => {
     await user.keyboard('{Tab}')
     expect(screen.getByRole('menu', { name: 'Execution boundary' }).contains(document.activeElement)).toBe(true)
     await user.keyboard('{Tab}')
+    expect(document.activeElement).toHaveAccessibleName('Bring in helpers')
+    await user.keyboard('{Tab}')
     expect(document.activeElement).toHaveAccessibleName('Reply style, explanations, Optimize')
     await user.keyboard('{Shift>}{Tab}{/Shift}')
-    expect(screen.getByRole('menu', { name: 'Execution boundary' }).contains(document.activeElement), 'Shift+Tab walks back').toBe(true)
+    expect(document.activeElement, 'Shift+Tab walks back').toHaveAccessibleName('Bring in helpers')
     await user.keyboard('{Tab}{Tab}')
     await waitFor(() => expect(screen.queryByRole('menu', { name: 'Task mode' })).toBeNull())
     const at = document.activeElement!

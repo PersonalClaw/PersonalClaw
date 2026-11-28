@@ -22,6 +22,8 @@ export interface NewChatPicks extends Partial<ComposerValue> {
   replyStyle?: string
   /** An explanations choice from Chat preferences, by its id. */
   explain?: string
+  /** Bring in helpers turned off in the box's gear. */
+  helpers?: boolean
 }
 
 export interface NewChatHandoff {

@@ -98,3 +98,22 @@ describe("a start box's permission mode", () => {
     expect(vi.mocked(api.chatBoundary).mock.calls.length).toBe(asked)
   })
 })
+
+describe("a start box's Bring in helpers", () => {
+  it('hands nothing for one left on, which every chat starts as', async () => {
+    reading = async () => READING
+    mountPage({})
+    await waitFor(() => expect(startBox()).toBeTruthy())
+    expect((await sendDraft('Tidy the beds'))?.picks.helpers).toBeUndefined()
+  })
+
+  it('hands the chat it makes an off switch, named beside the gear', async () => {
+    reading = async () => READING
+    mountPage({})
+    await waitFor(() => expect(startBox()).toBeTruthy())
+    await userEvent.click(control())
+    await userEvent.click(await screen.findByRole('switch', { name: 'Bring in helpers' }))
+    await waitFor(() => expect(within(startBox()).getByText('No helpers')).toBeTruthy())
+    expect((await sendDraft('Tidy the beds'))?.picks.helpers).toBe(false)
+  })
+})
