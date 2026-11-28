@@ -17850,6 +17850,8 @@ _XTRACE = re.compile(r"\bset\s+-[a-wyz]*x|\bset\s+-o\s+xtrace\b|\bbash\s+-[a-wyz
 _REPO_CODE = re.compile(r"\.py\b|\b(?:npm|npx|node|make|uv|gradlew)\b|(?<![\w$/])\./")
 #: What the sign job's condition, and the release's request to sign, both hold to: a v* tag ref.
 _ON_A_TAG = "startsWith(github.ref, 'refs/tags/v')"
+#: The sign job's condition, exactly: on a v* tag ref, and only when told to sign.
+_SIGN_IF = f"{_ON_A_TAG} && inputs.sign"
 #: The release's request to sign, exactly: on a v* tag ref, once the owner turned ANDROID_APK on.
 _RELEASE_SIGNS = "${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}"
 #: The one checkout the sign job may make: the build-record tool alone, on a call, before the key.
@@ -17935,7 +17937,7 @@ def android_signing_violations(root: Path) -> list[str]:
     named = environment.get("name") if isinstance(environment, dict) else environment
     if named != _SIGNING_ENVIRONMENTS[("android-apk.yml", "sign")]:
         bad.append(f"{_ANDROID_APK_YML}:sign deploys to {named!r}, not android-signing")
-    if _ON_A_TAG not in str(sign.get("if", "")):
+    if str(sign.get("if", "")).strip() != _SIGN_IF:
         bad.append(f"{_ANDROID_APK_YML}:sign runs on {sign.get('if')!r}, not only on a v* tag ref")
     if "secrets." in json.dumps(sign.get("env") or {}):
         bad.append(
@@ -18062,6 +18064,10 @@ THE_ANDROID_KEY_SIGNS_ONLY_A_CHECKED_APK = Row(
         _plant("the sign job off a v* tag ref", _ANDROID_APK_YML,
                "    if: startsWith(github.ref, 'refs/tags/v') && inputs.sign\n",
                "    if: inputs.sign\n", expect="not only on a v* tag ref"),
+        _plant("the sign job's tag test widened by an or", _ANDROID_APK_YML,
+               "    if: startsWith(github.ref, 'refs/tags/v') && inputs.sign\n",
+               "    if: startsWith(github.ref, 'refs/tags/v') || inputs.sign\n",
+               expect="not only on a v* tag ref"),
         _plant("a checkout while the key is on the runner", _ANDROID_APK_YML,
                "      - name: Sign, and check the signature is the release key's\n",
                "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
