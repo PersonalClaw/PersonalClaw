@@ -18056,18 +18056,34 @@ _ANDROID_APK_YML = f"{_WORKFLOWS}/android-apk.yml"
 _ANDROID_KEY = '"$RUNNER_TEMP/release.keystore"'
 #: Shell tracing, which prints every command with its expanded values: a password included.
 _XTRACE = re.compile(r"\bset\s+-[a-wyz]*x|\bset\s+-o\s+xtrace\b|\bbash\s+-[a-wyz]*x")
+#: A command that runs the repository's own code: a script of it, a package manager or build tool
+#: that runs its scripts, or a path in the working tree.
+_REPO_CODE = re.compile(r"\.py\b|\b(?:npm|npx|node|make|uv|gradlew)\b|(?<![\w$/])\./")
+#: What the sign job's condition, and the release's request to sign, both hold to: a v* tag ref.
+_ON_A_TAG = "startsWith(github.ref, 'refs/tags/v')"
+_RELEASE_ARTIFACTS_YML = f"{_WORKFLOWS}/release-artifacts.yml"
 
 
 def android_signing_violations(root: Path) -> list[str]:
     """The Android release key signs only an APK that is checked to be the release key's, and
-    leaves nothing behind: the workflow runs only when it is called or dispatched; every secret is
-    read in the `sign` job alone, in the `android-signing` environment, from a step's own `env:`
-    (never the job's, a `with:` or a command line); the key is decoded to the runner's temp
-    folder and removed by an always() step after every step that reads it; the passwords reach
-    apksigner from the environment (`env:`), never as an argument; the signed APK's certificate
-    is compared with the owner's ANDROID_CERT_SHA256 and a debug certificate refused before the
-    `android-apk` artifact is uploaded, and only on that step's success; the build job holds no
-    secret and uploads only `android-unsigned`; and nothing in the workflow traces the shell."""
+    leaves nothing behind.
+
+    - The workflow runs only when it is called or dispatched, and a dispatch's one input is
+      ``sign``: no input chooses what is built, and no checkout names a ref or a repository.
+    - Every secret is read in the ``sign`` job alone, in the ``android-signing`` environment, from
+      a step's own ``env:`` (never the job's, a ``with:`` or a command line).
+    - The sign job runs only on a v* tag ref, and the release's artifact build asks for signing
+      only on one, so a rehearsal or a dispatch on main skips it by its ``if``.
+    - It signs this run's ``android-unsigned`` alone. The key is decoded to the runner's temp
+      folder and removed by an always() step after every step that reads it, and from the one
+      to the other no checkout and no code of the repository runs.
+    - The passwords reach apksigner from the environment (``env:``), never as an argument.
+    - The signed APK's certificate is compared with the owner's ANDROID_CERT_SHA256, and a debug
+      certificate refused, before the ``android-apk`` artifact is uploaded, and only on that
+      step's success.
+    - The build job holds no secret and uploads only ``android-unsigned``, and nothing in the
+      workflow traces the shell.
+    """
     path = root / _ANDROID_APK_YML
     if not path.is_file():
         return [f"{_ANDROID_APK_YML} is missing"]
@@ -18081,10 +18097,25 @@ def android_signing_violations(root: Path) -> list[str]:
         bad.append(
             f"{_ANDROID_APK_YML} runs on {sorted(triggers)}, not {sorted(_SIGNING_TRIGGERS)}"
         )
+    dispatch = _triggers(workflow).get("workflow_dispatch")
+    dispatched = sorted((dispatch or {}).get("inputs") or {}) if isinstance(dispatch, dict) else []
+    if dispatched != ["sign"]:
+        bad.append(
+            f"{_ANDROID_APK_YML} is dispatched with inputs {dispatched}, not ['sign'] alone:"
+            " no input may choose what is built"
+        )
     if _XTRACE.search(text):
         bad.append(f"{_ANDROID_APK_YML} traces the shell, which would print a password")
     jobs = _trust_jobs(workflow)
     for name, job in jobs.items():
+        for step in job.get("steps") or []:
+            if _action(step) == "actions/checkout":
+                chosen = sorted(k for k in ("ref", "repository") if k in (step.get("with") or {}))
+                if chosen:
+                    bad.append(
+                        f"{_ANDROID_APK_YML}:{name} checks out by {chosen}: a run builds its own"
+                        " commit"
+                    )
         if name == "sign":
             continue
         if "secrets." in json.dumps(job):
@@ -18106,6 +18137,8 @@ def android_signing_violations(root: Path) -> list[str]:
     named = environment.get("name") if isinstance(environment, dict) else environment
     if named != _SIGNING_ENVIRONMENTS[("android-apk.yml", "sign")]:
         bad.append(f"{_ANDROID_APK_YML}:sign deploys to {named!r}, not android-signing")
+    if _ON_A_TAG not in str(sign.get("if", "")):
+        bad.append(f"{_ANDROID_APK_YML}:sign runs on {sign.get('if')!r}, not only on a v* tag ref")
     if "secrets." in json.dumps(sign.get("env") or {}):
         bad.append(
             f"{_ANDROID_APK_YML}:sign reads a secret in the job's env, which every step sees"
@@ -18124,6 +18157,13 @@ def android_signing_violations(root: Path) -> list[str]:
                 bad.append(
                     f"{_ANDROID_APK_YML}:sign removes the key only when {step.get('if')!r},"
                     " not always()"
+                )
+        if _action(step) == "actions/download-artifact":
+            given = step.get("with") or {}
+            if given.get("name") != "android-unsigned" or set(given) - {"name", "path"}:
+                bad.append(
+                    f"{_ANDROID_APK_YML}:sign downloads {given!r}, not this run's"
+                    " android-unsigned alone"
                 )
         if 'apksigner" sign' in run or "apksigner sign" in run:
             signed = n
@@ -18147,6 +18187,15 @@ def android_signing_violations(root: Path) -> list[str]:
                     f"{_ANDROID_APK_YML}:sign uploads the APK on {step.get('if')!r}, not only"
                     " when the signing step that checks it succeeded"
                 )
+    if decoded is not None and removed is not None:
+        for step in steps[decoded : removed + 1]:
+            if _action(step) == "actions/checkout":
+                bad.append(f"{_ANDROID_APK_YML}:sign checks out while the key is on the runner")
+            if _REPO_CODE.search(str(step.get("run", ""))):
+                bad.append(
+                    f"{_ANDROID_APK_YML}:sign runs the repository's code while the key is on the"
+                    f" runner ({step.get('name')!r})"
+                )
     if decoded is None:
         bad.append(f"{_ANDROID_APK_YML}:sign decodes no key to {_ANDROID_KEY}")
     if removed is None:
@@ -18159,12 +18208,23 @@ def android_signing_violations(root: Path) -> list[str]:
         bad.append(f"{_ANDROID_APK_YML}:sign uploads no android-apk")
     elif signed is not None and uploaded < signed:
         bad.append(f"{_ANDROID_APK_YML}:sign uploads the APK before it is signed and checked")
+    artifacts = root / _RELEASE_ARTIFACTS_YML
+    called = yaml.safe_load(artifacts.read_text(encoding="utf-8")) if artifacts.is_file() else {}
+    for name, job in _trust_jobs(called if isinstance(called, dict) else {}).items():
+        if _calls(job.get("uses"), "android-apk.yml"):
+            asked = str((job.get("with") or {}).get("sign", ""))
+            if _ON_A_TAG not in asked:
+                bad.append(
+                    f"release-artifacts.yml:{name} asks for signing on {asked!r}: off a v* tag"
+                    " ref, a rehearsal or a dispatch on main must skip the sign job"
+                )
     return bad
 
 
 def _android_scaffold(root: Path) -> None:
-    """The tree's Android release build."""
-    _write(root, _ANDROID_APK_YML, (REPO / _ANDROID_APK_YML).read_text(encoding="utf-8"))
+    """The tree's Android release build, and the release's artifact build that calls it."""
+    for rel in (_ANDROID_APK_YML, _RELEASE_ARTIFACTS_YML):
+        _write(root, rel, (REPO / rel).read_text(encoding="utf-8"))
 
 
 _ANDROID_UPLOAD_IF = (
@@ -18180,10 +18240,40 @@ THE_ANDROID_KEY_SIGNS_ONLY_A_CHECKED_APK = Row(
         _plant("a pull request runs it", _ANDROID_APK_YML, "  workflow_dispatch:\n",
                "  workflow_dispatch:\n  pull_request:\n", expect="runs on ['pull_request'"),
         _plant("the build job reads a secret", _ANDROID_APK_YML,
-               "      TREE: ${{ inputs.tag && 'tag-tree' || '.' }}\n",
-               "      TREE: ${{ inputs.tag && 'tag-tree' || '.' }}\n"
-               "      KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}\n",
+               "    timeout-minutes: 30\n",
+               "    timeout-minutes: 30\n"
+               "    env:\n      KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}\n",
                expect="android-apk.yml:build reads a secret"),
+        _plant("a dispatch input that chooses the tag", _ANDROID_APK_YML,
+               "  workflow_dispatch:\n    inputs:\n",
+               "  workflow_dispatch:\n    inputs:\n      tag:\n        type: string\n",
+               expect="is dispatched with inputs ['sign', 'tag']"),
+        _plant("a checkout that chooses its commit", _ANDROID_APK_YML,
+               "        with:\n          persist-credentials: false\n      - name: Classify",
+               "        with:\n          ref: main\n          persist-credentials: false\n"
+               "      - name: Classify",
+               expect="android-apk.yml:build checks out by ['ref']"),
+        _plant("the sign job off a v* tag ref", _ANDROID_APK_YML,
+               "    if: startsWith(github.ref, 'refs/tags/v') && inputs.sign\n",
+               "    if: inputs.sign\n", expect="not only on a v* tag ref"),
+        _plant("a checkout while the key is on the runner", _ANDROID_APK_YML,
+               "      - name: Sign, and check the signature is the release key's\n",
+               "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
+               "      - name: Sign, and check the signature is the release key's\n",
+               expect="checks out while the key is on the runner"),
+        _plant("the repository's code run while the key is on the runner", _ANDROID_APK_YML,
+               "          umask 077\n",
+               "          python3 -I tools/ci/build_identity.py --help\n          umask 077\n",
+               expect="runs the repository's code while the key is on the runner"),
+        _plant("another run's artifact signed", _ANDROID_APK_YML,
+               "          name: android-unsigned\n          path: ${{ runner.temp }}/unsigned\n",
+               "          name: android-unsigned\n          path: ${{ runner.temp }}/unsigned\n"
+               "          run-id: 1\n",
+               expect="not this run's android-unsigned alone"),
+        _plant("the release's build asking for signing off a v* tag", _RELEASE_ARTIFACTS_YML,
+               "sign: ${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}",
+               "sign: ${{ vars.ANDROID_APK == 'on' }}",
+               expect="a rehearsal or a dispatch on main must skip the sign job"),
         _plant("the build job uploads an APK as the signed one", _ANDROID_APK_YML,
                "          name: android-unsigned\n          path: apk/\n",
                "          name: android-apk\n          path: apk/\n",
