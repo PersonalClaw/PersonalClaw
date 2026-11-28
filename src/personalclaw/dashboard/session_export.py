@@ -101,7 +101,7 @@ def _content_messages(messages: list[dict]) -> list[dict]:
         unasked = (msg.get("meta") or {}).get("ungated") if role == "tool" else None
         if isinstance(unasked, str) and unasked.strip():
             entry["ungated"] = redact_field(unasked)
-        # An answer she reacted to says so, and the row her reaction sent names what it sent.
+        # An answer the owner reacted to says so, and the row the reaction sent names what it sent.
         if role == "assistant" and (pick := picks.get(str(msg.get("ts") or ""))):
             entry["reaction"] = shown(pick)
         if (record := record_of(msg)) is not None:

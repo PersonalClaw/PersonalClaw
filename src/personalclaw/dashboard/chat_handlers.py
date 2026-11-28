@@ -279,7 +279,8 @@ async def api_chat(request: web.Request) -> web.StreamResponse:
     # Her own words, recorded on the turn's row only when the message holds more than them (a
     # pasted block, the dictation note): what every learning path reads of it (``own_words``).
     _own = typed_text(said, _pasted)
-    # None of a reaction's words are hers: it teaches memory nothing by itself (`chat_reactions`).
+    # None of a reaction's words are the owner's: it teaches memory nothing by itself
+    # (`chat_reactions`).
     _own_recorded = "" if reacted is not None else _own if _own != message else None
     heard = (user_meta or {}).get("input_origin") == "voice"
     _from_a_widget = came_from_a_widget(user_meta)  # a widget's words: none of its links are theirs
@@ -349,7 +350,7 @@ async def api_chat(request: web.Request) -> web.StreamResponse:
         session.color_theme = color_theme
     if reply_style is not None:
         session.reply_style = reply_style
-    if not _from_a_widget and reacted is None:  # a reaction quotes the agent's links, not hers
+    if not _from_a_widget and reacted is None:  # the links a reaction quotes are the agent's
         take_in_the_users_links(request.get("app", ""), session.key, message)
     if taken.disposition == chat_intake.REPLACED:
         chat_phase.restate(state, session)  # one more message waits behind the turn
@@ -501,7 +502,7 @@ def _sent_meta(raw: object) -> dict | None:
     user_meta.pop(OWN_WORDS, None)
     user_meta.pop(RAN_PROMPT, None)
     user_meta.pop(STEERED, None)
-    # The blocks she pasted, as many as are whole (`own_words.pastes_of`).
+    # The blocks the owner pasted, as many as are whole (`own_words.pastes_of`).
     if _blocks := pastes_of(user_meta):
         user_meta[PASTES] = _blocks
     else:

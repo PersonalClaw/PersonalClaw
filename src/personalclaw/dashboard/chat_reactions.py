@@ -13,8 +13,8 @@ Its row keeps the reaction (:data:`REACTION` in the row's ``meta``), and an answ
 the last such row for it (:func:`reactions_of`). No earlier row is rewritten, so a branch made
 after a reaction has it, one made before has neither, and an export reads both from the rows.
 A reaction is the owner's input to the agent, never feedback: it writes no feedback record, and
-none of its words are hers (``own_words.OWN_WORDS`` is ``""``), so memory learns nothing from it
-by itself.
+none of its words are the owner's (``own_words.OWN_WORDS`` is ``""``), so memory learns nothing
+from it by itself.
 """
 
 from __future__ import annotations

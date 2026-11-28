@@ -7,7 +7,7 @@ the pick or none), and the gateway writes what the agent reads from a fixed temp
 reacted 👍 (thumbs up) to your message from 2:31 PM: "…"". It joins the chat as a typed message
 does: with no turn running it starts one, and a running native turn takes it at its next step. Its
 row keeps the reaction, so the answer shows it after a reload and a restart, and the exports carry
-both. None of its words are hers, so memory learns nothing from it by itself.
+both. None of its words are the owner's, so memory learns nothing from it by itself.
 
 Driven through the real chat handler, the real turn engine, the real session manager and a real
 native runtime answered by a scripted model.
@@ -78,7 +78,7 @@ class _Model:
         return "acked"
 
     def last_said(self) -> str:
-        """What the model read last from her: the newest user message of its newest request."""
+        """What the model read last from the owner: the last user message of its newest request."""
         return next(m["content"] for m in reversed(self.requests[-1]) if m["role"] == "user")
 
 
@@ -171,7 +171,7 @@ async def test_a_thumbs_up_with_no_turn_running_starts_one_that_reads_the_templa
         assert receipt["disposition"] != "queued", receipt
         session = await world.settled(key)
 
-    # The agent read one message from her: the gateway's sentence, naming the answer.
+    # The agent read one message from the owner: the gateway's sentence, naming the answer.
     said = ADDED.search(world.model.last_said())
     assert said, world.model.last_said()
     said = said.group(0)
@@ -182,7 +182,7 @@ async def test_a_thumbs_up_with_no_turn_running_starts_one_that_reads_the_templa
 
     row = next(m for m in session.messages if m.get("role") == "user" and said in m["content"])
     assert row["meta"][REACTION] == {"to": answer["ts"], "pick": "thumbs_up", "previous": None}
-    assert own_words(row) == "", "none of a reaction's words are hers, so memory takes none"
+    assert own_words(row) == "", "none of a reaction's words are the owner's, so memory takes none"
     assert reactions_of(session.messages) == {answer["ts"]: "thumbs_up"}
 
     # A page that reads the chat after a restart finds the answer's reaction from its rows.
@@ -219,7 +219,7 @@ async def test_a_change_and_a_removal_send_their_own_sentences(tmp_path):
 async def test_a_reaction_that_waits_behind_a_turn_keeps_its_record_on_the_row_it_runs_as(tmp_path):
     # A runtime that takes no steers queues a reaction as it queues a typed steer; the row the
     # queue runs it as is read for the reaction, so it keeps the record, and none of its words
-    # are hers.
+    # are the owner's.
     world = _World(tmp_path, QUESTION, "Working on it.", "Going ahead, then.", pause=True)
     async with world.client() as client:
         key = (await world.send(client, ASKED))["session"]
@@ -401,9 +401,11 @@ def test_a_reaction_to_the_answer_of_a_turn_still_running_is_refused():
 
 
 @pytest.mark.asyncio
-async def test_the_answers_links_a_reaction_quotes_are_not_taken_in_as_hers(tmp_path, monkeypatch):
-    # A link the owner sends becomes hers for the chat's web_fetch. The link a reaction's
-    # sentence quotes is the agent's, so it does not; one she then types herself does.
+async def test_the_answers_links_a_reaction_quotes_are_not_taken_in_as_the_owners(
+    tmp_path, monkeypatch
+):
+    # A link the owner sends counts as the owner's own for the chat's web_fetch. The link a
+    # reaction's sentence quotes is the agent's, so it does not; one the owner then types does.
     monkeypatch.setattr(fetch, "_seen_by_session", {})
     world = _World(tmp_path, f"The numbers are at {REPORT}. Shall I chart them?", "ok", "ok")
     async with world.client() as client:
