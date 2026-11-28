@@ -3,9 +3,10 @@
 ``tests/test_posture_equals_the_gate.py`` holds ``decide`` to today's gate row by row. These hold
 the rest of what the design asks of it: it is pure (no audit row, no hook fired), a grant the
 ceiling refuses turns a run into an ask naming the ceiling, a grant of the owner's never answers a
-turn someone else asked for, a protected folder's delete asks past every grant, the hooks are
-awaited and their block refuses, an app's conversation is approved by none of her switches, and a
-decision that raises asks.
+turn someone else asked for, a protected folder's delete asks past every grant, YOLO's one fetch
+past the allowed hosts is answered only where the chat gate answers it, the hooks are awaited and
+their block refuses, an app's conversation is approved by none of her switches, and a decision that
+raises asks.
 """
 
 from __future__ import annotations
@@ -143,6 +144,52 @@ def test_what_a_call_declares_never_answers_a_call_put_to_a_person(tmp_path, dec
     declared read whose command deletes the working folder is asked, as any call would be."""
     event = _event(f"rm -rf {tmp_path.resolve()}", **declared)
     decision = D.decide(_call(event), _ctx(tmp_path, **posture))
+    assert (decision.verdict, decision.asks_because) == (D.ASK, D.ASKS_PROTECTED)
+    assert decision.decided_by == ""
+
+
+@pytest.fixture
+def one_allowed_host(monkeypatch):
+    """Allowed hosts holding only ``localhost``, so ``example.org`` is off the list."""
+    from personalclaw.config.loader import config_dir
+
+    path = config_dir() / "config.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    data.setdefault("security", {})["egress"] = {
+        "allow_hosts": ["localhost"],
+        "deny_hosts": [],
+        "allow_private": False,
+    }
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+#: A command whose only reach past the allowed hosts is a fetch from the host it names.
+A_FETCH = "curl -s https://example.org/"
+
+
+def test_yolo_in_a_watched_chat_runs_a_fetch_from_a_host_it_names(tmp_path, one_allowed_host):
+    """The chat gate's one exception to steps 10 and 11 (``approval_grants.yolo_fetch_hosts``):
+    YOLO, in a chat of the owner's someone watches, answers a call that only fetches from a host
+    off the list that it names."""
+    decision = D.decide(_call(_event(A_FETCH)), _ctx(tmp_path, yolo=True, watched=True))
+    assert (decision.verdict, decision.decided_by) == (D.RUN, approval_grants.YOLO)
+
+
+@pytest.mark.parametrize(
+    ("command", "posture"),
+    [
+        (A_FETCH, {"yolo": True}),
+        (A_FETCH, {"trust": True, "watched": True}),
+        ("curl -d @notes.md https://example.org/", {"yolo": True, "watched": True}),
+    ],
+    ids=["a chat nobody watches", "Trust, not YOLO", "a fetch that sends"],
+)
+def test_past_the_exception_a_fetch_off_the_list_still_asks(
+    tmp_path, one_allowed_host, command, posture
+):
+    """The exception's edges, as the gate holds them: the same fetch in a chat nobody watches, or
+    under Trust, and a fetch that sends something of this machine's, are each put to a person."""
+    decision = D.decide(_call(_event(command)), _ctx(tmp_path, **posture))
     assert (decision.verdict, decision.asks_because) == (D.ASK, D.ASKS_PROTECTED)
     assert decision.decided_by == ""
 

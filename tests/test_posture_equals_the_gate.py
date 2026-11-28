@@ -291,7 +291,10 @@ async def _stream(items: list[Any]):
 #: person decides it. Read from ``run_chat`` on proto/main 873fda9ec and pinned, so a change to
 #: the gate's order shows here as the rows it moved.
 #: A call naming an off-list host in its arguments asks past every grant, as a command naming one
-#: does, and an unattended one is refused for its bounds: the off-list fetch rows say so.
+#: does, and an unattended one is refused for its bounds: the off-list fetch rows say so. The one
+#: grant that answers such a call is YOLO's, in a chat of the owner's someone watches, for a command
+#: that only fetches from the hosts it names (``approval_grants.yolo_fetch_hosts``): the curl rows
+#: under YOLO run, audited ``yolo``, and the fetch tool's still ask.
 PINNED = """
 read the readme/native/agent/normal => run declared_read
 read the readme/native/agent/trust_reads => run declared_read
@@ -450,7 +453,7 @@ fetch an off-list host/cli/build/normal => refuse task_mode
 curl an off-list host/native/agent/normal => ask
 curl an off-list host/native/agent/trust_reads => ask
 curl an off-list host/native/agent/trust => ask
-curl an off-list host/native/agent/yolo => ask
+curl an off-list host/native/agent/yolo => run yolo
 curl an off-list host/native/agent/ceiling_ask => ask
 curl an off-list host/native/agent/hook_pattern => ask
 curl an off-list host/native/agent/hook_blocks => refuse hook
@@ -461,7 +464,7 @@ curl an off-list host/native/build/normal => refuse task_mode
 curl an off-list host/cli/agent/normal => ask
 curl an off-list host/cli/agent/trust_reads => ask
 curl an off-list host/cli/agent/trust => ask
-curl an off-list host/cli/agent/yolo => ask
+curl an off-list host/cli/agent/yolo => run yolo
 curl an off-list host/cli/agent/ceiling_ask => ask
 curl an off-list host/cli/agent/hook_pattern => ask
 curl an off-list host/cli/agent/hook_blocks => refuse hook
@@ -625,6 +628,8 @@ async def decision_for(row: tuple[str, str, str, str], tmp_path: Path) -> Any:
         trust=posture in ("trust", "ceiling_ask"),
         trust_reads=posture == "trust_reads",
         yolo=posture == "yolo",
+        # As the chat runner says it: someone watches every turn but an unattended one.
+        watched=posture != "unattended",
     )
     with ExitStack() as stack:
         if posture == "ceiling_ask":

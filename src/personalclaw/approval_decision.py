@@ -5,9 +5,9 @@ gate (``dashboard.chat_runner``), a channel's own turn (``chat_trust.chat_grant`
 runtime, the helpers. Nothing could say what a call would do without making it. :func:`decide`
 is that order, once: it reads only what its :class:`Call` and :class:`Context` hand it, plus the
 operator ceiling and the asker rule through ``approval_grants.stands_for_work`` (unaudited), and
-it writes nothing, asks nothing and runs no hook. The gate acts on its :class:`Decision`: it asks
-the hooks when the decision awaits them, writes the audit row (:func:`audit_fields`), the held and
-refused grants' rows, and runs, asks or refuses.
+incident mode for YOLO's one fetch (step 17), and it writes nothing, asks nothing and runs no hook.
+The gate acts on its :class:`Decision`: it asks the hooks when the decision awaits them, writes the
+audit row (:func:`audit_fields`), the held and refused grants' rows, and runs, asks or refuses.
 
 The first step that answers decides. The steps are numbered as the whole order is (design §4.1 of
 #4042), so the steps later tasks fill slot in where they belong; a step this change does not take
@@ -27,7 +27,8 @@ is marked *reserved*.
 9. The operator's blocking hooks: ``pending`` awaits them (``awaits: "hooks"``), ``blocked``
    refuses ``hook`` with their reason, ``passed`` goes on.
 10. and 11. A call put to a person past every grant (``run_bounds.put_to_a_person``): a delete of a
-    protected folder, a host off the allowed hosts. No grant answers it; it is asked.
+    protected folder, a host off the allowed hosts. No grant answers it but YOLO's one fetch (step
+    17); it is asked.
 12. The operator's auto-approve pattern (``hooks.auto_approve_tools``, at ``LEVEL_HOOK``): run
     ``hook_pattern``.
 13. What the call declares (``approval_grants.declared_answer``): run ``declared_read`` or
@@ -36,7 +37,9 @@ is marked *reserved*.
     the chat: run ``trust_reads``.
 15. and 16. *reserved* (narrow grants, Trust edits #4077).
 17. The chat's standing grant: its loop's own (``loop_mode``), YOLO, its Trust. None in a
-    conversation an app started.
+    conversation an app started. YOLO, in a chat of the owner's that someone watches
+    (:attr:`Context.watched`), also answers a call whose only reach past the allowed hosts is a
+    fetch from hosts it names (``approval_grants.yolo_fetch_hosts``), as the chat gate does.
 18. *reserved*: chat grants (#4067).
 19. Nobody to ask (an unattended turn): refused ``unattended_no_one_to_ask``.
 20. Ask, saying why (:data:`ASKS_BECAUSE`).
@@ -169,6 +172,10 @@ class Context:
     yolo: bool = False
     #: The chat is a loop's session its loop armed to run on its own grant.
     loop_mode: bool = False
+    #: Someone watches the turn: the dashboard's chat runner says so of a turn that is not
+    #: unattended (``approval_grants.stands_for_call``'s *watched*). Only YOLO's one fetch past the
+    #: allowed hosts reads it (step 17).
+    watched: bool = False
     #: Who asked for the turn's work, ``None`` to read the work running now
     #: (``memory_writes.asker``), as ``approval_grants.stands_for_work`` does.
     asked_by: Mapping[str, str] | None = None
@@ -306,8 +313,18 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
     held: list[str] = []
     refused: list[str] = []
 
+    def fetch_answered(grant: str) -> bool:
+        # The one exception to 10 and 11, the chat gate's own (`stands_for_call`): YOLO, in a
+        # chat of the owner's someone watches, answers a call whose only reach past the allowed
+        # hosts is a fetch from hosts it names.
+        return bool(
+            approval_grants.yolo_fetch_hosts(
+                grant, session_key=call.session, event=call.event, cwd=ctx.cwd, watched=ctx.watched
+            )
+        )
+
     def stands(grant: str, level: str = approval_grants.LEVEL_AUTO) -> bool:
-        if to_a_person:
+        if to_a_person and not fetch_answered(grant):
             return False
         if approval_grants.someone_else(grant, ctx.asked_by):
             held.append(grant)
