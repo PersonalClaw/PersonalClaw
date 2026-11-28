@@ -37,6 +37,7 @@ import asyncio
 import contextlib
 import ctypes
 import gc
+import inspect
 import json
 import os
 import select
@@ -48,6 +49,8 @@ import textwrap
 import threading
 import time
 import warnings
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -58,6 +61,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from table_rows import row
 
+from personalclaw.dashboard import handlers_system
 from personalclaw.dashboard.handlers import knowledge as kn_handlers
 from personalclaw.dashboard.handlers_system import api_healthz
 from personalclaw.dashboard.routes import _register_upload_routes
@@ -69,6 +73,9 @@ from personalclaw.uploads.store import UploadStore
 _MB = 1024 * 1024
 #: The longest one step of the event loop may take, and a health check, while it lands.
 _BOUND = 0.1
+#: The health check's handler: thread work started under it, or in a task it started, is the
+#: answer's own (:meth:`_Probe._answers_own`).
+_ANSWERS = inspect.unwrap(api_healthz).__code__
 #: A step at least this long has the time it waited for a CPU left out; a shorter one is counted
 #: in wall time, which is already far under the bound (on macOS, it skips its second snapshot).
 _COUNTED = 0.01
@@ -630,7 +637,13 @@ def _gap_excused(outside: float, waited: float, cpu: float) -> float:
     (``tests/loop_held.py``), and the rest is the runner's: a process the machine stopped, or a
     virtual machine that paused it, uses no CPU. A macOS queue shard's answer read 0.228 s with
     0.009 s of CPU, no step over 0.021 s, and 0.229 s between two turns of the loop, while no
-    thread ran (run 46182168374); the steps inside it were fine, and the answer failed."""
+    thread ran (run 46182168374); the steps inside it were fine, and the answer failed.
+
+    An answer with thread work of its own outstanding (:meth:`_Probe._answers_own`) is held for
+    all its time outside the steps, and this is not asked: the worker it waits for can be blocked
+    with no CPU, or queued behind workers that are, on the disk, as an upload's writes are. The
+    limit, as inside a step: a thread beside that holds the interpreter while it is blocked uses
+    no CPU, and reads as the runner's."""
     return max(0.0, outside - max(0.0, waited) - max(0.0, cpu))
 
 
@@ -845,6 +858,13 @@ class _Probe:
         #: (:func:`_gap_excused`), and that answer's time outside them.
         self.gap_excused = 0.0
         self.gap_outside = 0.0
+        #: The health check's own thread work (:meth:`_answers_own`): outstanding now, and started
+        #: in all; the tasks its handler started; and the answers held for all their time outside
+        #: the steps because some was outstanding in them.
+        self.own_jobs = 0
+        self.own_jobs_started = 0
+        self._own_tasks: weakref.WeakSet[asyncio.Task] = weakref.WeakSet()
+        self.gap_held_for_jobs = 0
 
     @property
     def worst_held(self) -> float:
@@ -969,6 +989,7 @@ class _Probe:
         self.no_cpu.open()
         self.counts.open()
         try:
+            loop = asyncio.get_running_loop()
             with (
                 loop_held.watch() as self.calls,
                 patch.object(
@@ -976,6 +997,8 @@ class _Probe:
                     "_run",
                     self._timed(threading.get_ident(), asyncio.events.Handle._run),
                 ),
+                patch.object(loop, "run_in_executor", self._own_jobs_counted(loop.run_in_executor)),
+                patch.object(loop, "create_task", self._own_tasks_marked(loop.create_task)),
             ):
                 return await self._during(work)
         finally:
@@ -1027,6 +1050,49 @@ class _Probe:
             {t.native_id: t.name for t in threading.enumerate() if t.native_id},
         )
 
+    def _answers_own(self) -> bool:
+        """Whether the call being made now is the health check's own: made under its handler
+        (:data:`_ANSWERS`), or in a task the handler started, as its read of the home is."""
+        task = asyncio.current_task()
+        if task is not None and task in self._own_tasks:
+            return True
+        frame = sys._getframe(1)
+        while frame is not None:
+            if frame.f_code is _ANSWERS:
+                return True
+            frame = frame.f_back
+        return False
+
+    def _own_jobs_counted(self, real):
+        """``loop.run_in_executor`` (and so ``asyncio.to_thread``), counting the health check's
+        own jobs until each is handed back to the loop."""
+        probe = self
+
+        def run_in_executor(executor, func, *args):
+            future = real(executor, func, *args)
+            if probe._answers_own():
+                probe.own_jobs += 1
+                probe.own_jobs_started += 1
+                future.add_done_callback(probe._own_job_done)
+            return future
+
+        return run_in_executor
+
+    def _own_job_done(self, _future) -> None:
+        self.own_jobs -= 1
+
+    def _own_tasks_marked(self, real):
+        """``loop.create_task``, marking a task the health check's handler starts."""
+        probe = self
+
+        def create_task(coro, *args, **kwargs):
+            task = real(coro, *args, **kwargs)
+            if probe._answers_own():
+                probe._own_tasks.add(task)
+            return task
+
+        return create_task
+
     async def _timed_answer(self, answer) -> None:
         """One health check's answer, *answer* awaited, counted as :meth:`during` counts each: in
         a window whose reads of the time ready lie inside its wall time (:class:`_Window`), less
@@ -1040,6 +1106,7 @@ class _Probe:
             self.left_out_unruled,
         )
         steps_waited_before, steps_process_before = self.waited_for_a_cpu, self.steps_process
+        own_before, own_started_before = self.own_jobs, self.own_jobs_started
         process_before = time.process_time()
         await answer()
         wall, cpu, unruled = window.end()
@@ -1054,10 +1121,17 @@ class _Probe:
         waited = ruled if _SLEPT_STEPS_EXCUSE_NOTHING else unruled
         self.slowest_answer = max(self.slowest_answer, wall - waited, cpu)
         if self.calls is not None:
-            gap = _gap_excused(
-                outside,
-                waited - (self.waited_for_a_cpu - steps_waited_before),
-                process - (self.steps_process - steps_process_before),
+            # Thread work of its own was outstanding in it: none of its time outside is excused.
+            its_own = own_before > 0 or self.own_jobs_started != own_started_before
+            self.gap_held_for_jobs += its_own
+            gap = (
+                0.0
+                if its_own
+                else _gap_excused(
+                    outside,
+                    waited - (self.waited_for_a_cpu - steps_waited_before),
+                    process - (self.steps_process - steps_process_before),
+                )
             )
             if gap > self.gap_excused:
                 self.gap_excused, self.gap_outside = gap, outside
@@ -1180,7 +1254,8 @@ class _Probe:
             f"  it ran {self.worst_held_was}",
             f"the slowest health check held (what is judged): {self.slowest_answer_held:.3f}s",
             f"  the most left out of an answer's time outside every step, with no CPU in the"
-            f" process there: {self.gap_excused:.3f}s, of {self.gap_outside:.3f}s outside them",
+            f" process there: {self.gap_excused:.3f}s, of {self.gap_outside:.3f}s outside them;"
+            f" {self.gap_held_for_jobs} answer(s) had none left out, for thread work of their own",
         ]
         if self.slept_steps:
             rule = "judged" if _SLEPT_STEPS_EXCUSE_NOTHING else "not judged"
@@ -2077,9 +2152,10 @@ def _interpreter_held_for(seconds: float):
         "a step that spins",
         "the loop spins outside every step",
         "a thread beside holds the interpreter",
+        "the answer waits for a worker thread",
     ],
 )
-async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
+async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path, monkeypatch):
     """🔴 Red before, for a stop (an answer was held for all its time outside its steps): a health
     check in flight while the loop waited in its selector, and the process stopped there for
     :data:`_STOPPED`, read that long with no step over a few milliseconds and no CPU, and failed
@@ -2088,14 +2164,21 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
     the runner's and the answer passes. The same time is held when the loop was: a step that
     sleeps (a blocking call), a step that uses the CPU, the loop thread using the CPU outside every
     step, in its selector's place, and a thread beside it holding the interpreter while the loop
-    waits for it there, CPU only the process's count sees, each still fail it."""
+    waits for it there, CPU only the process's count sees, each still fail it. So does an answer
+    whose own thread work, its read of the home, waits behind a worker that sleeps: no CPU is used
+    while it waits, and the worker is what holds it."""
     loop = asyncio.get_running_loop()
     selector = loop._selector  # type: ignore[attr-defined]
+    # The warm-up's reading of the root stays fresh for the row, so no answer starts a fresh read
+    # of its own however slow the runner (a read the answer started is its own thread work).
+    monkeypatch.setattr(handlers_system, "ROOT_TTL_S", 3600.0)
     async with TestClient(TestServer(_planted_app(_block_by_sleeping, tmp_path))) as client:
         probe = _Probe(client, asking=False)
         stop = _StoppedWhileIdle()
         real, spun, beside = selector.select, [], []
         hold = _interpreter_held_for(_STOPPED)
+        # One worker, so the answer's read of its home waits behind the one that sleeps.
+        one = ThreadPoolExecutor(1) if how == "the answer waits for a worker thread" else None
 
         def spin_once(timeout=None):
             if not spun:
@@ -2128,7 +2211,13 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
                 loop.call_soon(time.sleep, _STOPPED)
             elif how == "a step that spins":
                 loop.call_soon(_spin, _STOPPED)
-            with patch.object(selector, "select", selecting):
+            elif one is not None:
+                one.submit(time.sleep, _STOPPED)
+                handlers_system._IDENTITY.forget()  # so this health check reads its home again
+            with (
+                patch.object(selector, "select", selecting),
+                patch.object(loop, "_default_executor", one or loop._default_executor),
+            ):
                 r = await client.get("/api/healthz")
                 await r.read()
             assert r.status == 200
@@ -2136,12 +2225,17 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
         async def work() -> None:
             await probe._timed_answer(answer)
 
+        # The first health check reads the home, in a worker thread, as the probe's own first does.
+        first = await client.get("/api/healthz")
+        await first.read()
         try:
             await probe.during(work())
         finally:
             stop.close()
             for thread in beside:
                 thread.join(10)
+            if one is not None:
+                one.shutdown(wait=True)
 
     # The stall is about _STOPPED; the interpreter held beside is calibrated to it, so it may fall
     # a little short. Twice the bound is what makes a held answer fail.
@@ -2150,8 +2244,11 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
     ), f"premise: the answer took the stall; {probe.says()}"
     if how == "stopped":
         assert stop.stopped, "premise: the process was stopped"
+        assert probe.gap_held_for_jobs == 0, f"premise: no thread work of its own; {probe.says()}"
         assert probe.slowest_answer_held < _BOUND, f"the stop held the answer; {probe.says()}"
     else:
+        if one is not None:
+            assert probe.own_jobs_started, f"premise: the answer read its home; {probe.says()}"
         assert probe.slowest_answer_held >= _BOUND, f"{how}: the answer passed; {probe.says()}"
 
 
