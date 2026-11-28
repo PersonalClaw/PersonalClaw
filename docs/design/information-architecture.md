@@ -117,6 +117,9 @@ opens it (#3818, #3819). Every route and substate round-trips through the URL, b
 
 Automations, as built (#3816): the sidebar row's address, `#/automations`, is the one list, and
 Workflows (definitions and the runs no automation started) is its second tab, at `#/workflows`.
+A row of it opens beside the list (`?open=run:<id>`, `?open=def:<name>`): a run's state, whose it
+is, what it waits on, its error and last steps, with Open run for its page; a definition's page
+body with Run, Edit and Delete at its top. Each row is one line: its mark, its name and one fact.
 `GET /api/triggers` states the list's order once (`src/personalclaw/triggers/listing.py`): Needs
 you (a failed last run, a missed or interrupted run waiting for a decision, a change waiting for the
 owner's Allow), oldest first; Next to run, soonest first; Not on a clock, by name; ties by id. Each

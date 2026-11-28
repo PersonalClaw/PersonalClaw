@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Play, Search, Sparkles, Trash2, Workflow } from 'lucide-react'
+import { useCallback, useMemo } from 'react'
+import { ExternalLink, Search, Sparkles, Workflow } from 'lucide-react'
 import { TopBar } from '../../ui/TopBar'
 import { EmptyState, ListRow, Loading, LoadError } from '../../ui/ListScaffold'
 import { WindowedList } from '../../ui/WindowedList'
 import { ListStatus } from '../../ui/ListControls'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { HeaderActions, HeaderControl, HeaderSegmented } from '../../ui/HeaderActions'
-import { QuietButton } from '../../ui/QuietButton'
 import { Button } from '../../ui/Button'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { PresetEmptyState } from '../../ui/PresetEmptyState'
 import { api, ApiError, type WorkflowDef, type WorkflowSurfacingFinding, type WorkflowSurfacingRow } from '../../lib/api'
 import { useQueryParam, type RouteProps } from '../../app/useQueryState'
@@ -15,14 +15,17 @@ import { useQuery, invalidateKeys } from '../../lib/data'
 import { refreshKinds, useChatSocket, type WsMessage } from '../../lib/useChatSocket'
 import { confirmDelete, promptForm, promptInput } from '../../ui/dialog'
 import { notify } from '../../app/appSdk'
-import { fmtElapsed, isTerminal, runLook } from './workflowMeta'
+import { fmtElapsed, runLook } from './workflowMeta'
+import { attentionLine, stoppedAtBudget } from './attentionMeta'
 import { chatRunMark } from './chatRunMark'
-import { stoppedAtBudget } from './attentionMeta'
 import { coerceInputs, inputFields, intentInput, startsWithoutInput } from './templateStart'
 import { preflightRemediations } from './preflightRemediation'
 import { suggestTemplate } from './templateSuggest'
 import { workflowPresets } from './workflowPresets'
-import { cadenceLabel, findingsByDef, freshnessLook, modeLook, needsAttention, packChips } from './surfacingMeta'
+import { findingsByDef, needsAttention } from './surfacingMeta'
+import { WorkflowDefDetail } from './WorkflowDefDetail'
+import { WorkflowDefFacts } from './WorkflowDefFacts'
+import { WorkflowRunPanel } from './WorkflowRunPanel'
 import { PageTitle } from '../../ui/PageTitle'
 import { DiscoverTip } from '../discover/DiscoverTip'
 
@@ -36,6 +39,9 @@ const TABS = [
  *  Runs are the DEFAULT tab, not definitions: a user coming here is far more often asking
  *  "what is happening / what needs me" than "what templates exist". Runs needing input sort
  *  to the top for the same reason — that is the only row they can act on.
+ *
+ *  A row opens its run or its definition in the side panel beside the list (`?open=`), and each
+ *  row is one line: its mark, its name and one fact.
  *
  *  Toolbar state is URL-backed so a filtered view is shareable, matching the other entity
  *  pages. */
@@ -216,44 +222,66 @@ export function WorkflowsListPage({ navigate, query: routeQuery, setQuery }: Rou
     const ok = await confirmDelete('workflow definition', name, {
       body: 'Existing runs keep their own copy of the spec and are unaffected.',
     })
-    if (!ok) return
+    if (!ok) return false
     try {
       await api.deleteWorkflowDef(name)
       load()
+      return true
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Could not delete the definition', 'error')
+      return false
     }
   }, [load])
-
-  // Two-step ARMED delete for a run, not a modal: a run row is a list item and a dialog per
-  // row is heavy, but a single click on a Trash icon in a dense list is how people delete the
-  // wrong thing. Arming makes the second click the confirmation, in place. Per-id rather than
-  // a boolean so arming one row cannot arm all of them.
-  const [armed, setArmed] = useState<string | null>(null)
-  // Disarm on any other interaction: an armed row left armed indefinitely becomes a trap the
-  // next time the user reaches for that area.
-  useEffect(() => {
-    if (!armed) return
-    const t = window.setTimeout(() => setArmed(null), 4000)
-    return () => window.clearTimeout(t)
-  }, [armed])
 
   const removeRun = useCallback(async (id: string) => {
     try {
       await api.deleteWorkflowRun(id)
-      setArmed(null)
+      setQuery({ open: null })
       load()
     } catch (e) {
       // The 409 ("cancel it before deleting") is the informative case — a run the user thought
       // was finished is still moving, and that is worth reading.
       notify(e instanceof Error ? e.message : 'Could not delete the run', 'error')
     }
-  }, [load])
+  }, [load, setQuery])
 
   const needingInput = runs.filter((r) => r.status === 'needs_input').length
 
+  // ── The side panel: `?open=def:<name>` or `?open=run:<id>` ─────────────────────────────────────
+  //
+  // A row opens its definition or its run beside the list, in the address, so Back closes it and a
+  // copied link opens it. Each one's page stays where it was (`#/workflows/defs/<name>`,
+  // `#/workflows/runs/<id>`): Edit and Open run go there.
+  const open = routeQuery.open ?? ''
+  const close = () => setQuery({ open: null })
+  const openDef = open.startsWith('def:') ? open.slice(4) : ''
+  const openRunId = open.startsWith('run:') ? open.slice(4) : ''
+  const openRun = openRunId ? runs.find((r) => r.id === openRunId) : undefined
+  const ownDef = (name: string) => defs.some((d) => d.name === name && d.source !== 'bundled')
+  const detail: CapabilityDetail | null = openDef ? {
+    id: open, title: openDef, icon: <Workflow size={18} aria-hidden="true" />, onClose: close,
+    body: (
+      <WorkflowDefDetail framed="panel" name={openDef} onBack={close}
+        onStarted={(runId) => navigate(`workflows/runs/${runId}`)}
+        onEdit={(version) => navigate(`workflows/defs/${encodeURIComponent(openDef)}/edit${version ? `?from=${version}` : ''}`)}
+        onDelete={ownDef(openDef) ? () => { void remove(openDef).then((gone) => { if (gone) close() }) } : undefined}
+        facts={<WorkflowDefFacts row={surfacing[openDef]} findings={byDef[openDef] ?? []} />} />
+    ),
+  } : openRunId && !runsLoading ? {
+    id: open, title: openRun?.workflow_name ?? `Run ${openRunId}`, onClose: close,
+    body: openRun
+      ? <WorkflowRunPanel run={openRun} onOpen={() => navigate(`workflows/runs/${openRun.id}`)} onDelete={() => { void removeRun(openRun.id) }} />
+      : (
+        // Older than the list's newest 100, or gone: its page says which.
+        <div className="flex flex-col gap-m">
+          <p data-type="body-s" className="text-on-surface-low">Not in the latest runs.</p>
+          <div><Button size="sm" variant="secondary" onClick={() => navigate(`workflows/runs/${openRunId}`)}><ExternalLink size={14} aria-hidden="true" /> Open run</Button></div>
+        </div>
+      ),
+  } : null
+
   return (
-    <div className="flex h-full flex-col">
+    <ListBesideDetail noun="workflows" panelKey="workflows" detail={detail} expandable header={
       <TopBar
         left={<div className="flex min-w-0 items-center gap-m">
           {/* NOT `shrink-0`: that opted the title out of the slot's truncation and it ran 56px
@@ -274,9 +302,10 @@ export function WorkflowsListPage({ navigate, query: routeQuery, setQuery }: Rou
             onClick={startFromTemplate} hint="Describe what you want to do; we'll pick the template" />
         </HeaderActions>}
       />
+    }>
       <ListStatus results={{ count: tab === 'defs' ? filteredDefs.length : filteredRuns.length, noun: tab === 'defs' ? 'definitions' : 'runs', active: !!q.trim() }}
         stale={stale} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-l">
+      <div className="p-l">
         {loading ? <Loading what="workflows" /> : tab === 'defs' ? (
           defsErr ? (
             <LoadError what="workflow definitions" error={defsErr} onRetry={load} />
@@ -305,77 +334,25 @@ export function WorkflowsListPage({ navigate, query: routeQuery, setQuery }: Rou
                   distinct rows as one and the delete button can act on the wrong record. New
                   shadows are refused now; the ones already on disk still have to render, and be
                   deletable, or they would be stranded. */}
-              {filteredDefs.map((d) => (
-                <ListRow key={`${d.source}:${d.name}`} onClick={() => navigate(`workflows/defs/${d.name}`)} label={d.name}>
-                  <div className="flex min-w-0 flex-1 items-center gap-m">
-                    <Workflow size={15} className="shrink-0 text-on-surface-low" />
-                    <div className="min-w-0 flex-1">
-                      <div data-type="body-m" className="truncate text-on-surface">{d.name}</div>
-                      {(() => {
-                        const row = surfacing[d.name]
-                        const defFindings = byDef[d.name] ?? []
-                        // The finding wins the subtitle when there is one: "no channel can reach
-                        // this def" is more urgent than its description, and showing both would
-                        // truncate the part that matters.
-                        if (defFindings.length > 0) {
-                          return (
-                            <div data-type="caption" className="truncate text-warning" title={defFindings.map((f) => f.detail).join(' · ')}>
-                              {defFindings[0].detail}
-                            </div>
-                          )
-                        }
-                        const cadence = row ? cadenceLabel(row) : ''
-                        const subtitle = [d.description, cadence].filter(Boolean).join(' · ')
-                        return subtitle ? <div data-type="caption" className="truncate text-on-surface-low">{subtitle}</div> : null
-                      })()}
+              {filteredDefs.map((d) => {
+                // One fact under its name: its finding when it has one ("no channel can reach this
+                // def" matters more than what it is for), else what it is for. The rest is its panel's.
+                const finding = (byDef[d.name] ?? [])[0]
+                return (
+                  <ListRow key={`${d.source}:${d.name}`} onClick={() => setQuery({ open: `def:${d.name}` })} label={d.name}
+                    selected={open === `def:${d.name}`}>
+                    <div className="flex min-w-0 flex-1 items-center gap-m">
+                      <Workflow size={15} className="shrink-0 text-on-surface-low" />
+                      <div className="min-w-0 flex-1">
+                        <div data-type="body-m" className="truncate text-on-surface">{d.name}</div>
+                        {finding
+                          ? <div data-type="caption" className="truncate text-warning">{finding.detail}</div>
+                          : d.description ? <div data-type="caption" className="truncate text-on-surface-low">{d.description}</div> : null}
+                      </div>
                     </div>
-                    {(() => {
-                      const row = surfacing[d.name]
-                      if (!row) return null
-                      const nodes = []
-                      // Freshness only when the def declares a cadence: a band for an untracked def
-                      // would imply a schedule it does not have.
-                      if (row.cadence_days > 0) {
-                        const look = freshnessLook(row.freshness)
-                        const Icon = look.icon
-                        nodes.push(
-                          <span key="fresh" data-type="caption" className={`flex shrink-0 items-center gap-xs ${look.tone}`} title={look.hint}>
-                            <Icon size={12} /> {look.label}
-                          </span>,
-                        )
-                      }
-                      // The surfacing mode is always shown, INCLUDING `off`: "this never surfaces"
-                      // is the fact a user most often wants to check, and hiding it would make an
-                      // off def indistinguishable from one whose chip they simply had not seen.
-                      const mode = modeLook(row.surface_mode)
-                      const ModeIcon = mode.icon
-                      nodes.push(
-                        <span key="mode" data-type="caption" className={`flex shrink-0 items-center gap-xs ${mode.tone}`} title={mode.hint}>
-                          <ModeIcon size={12} /> {mode.label}
-                        </span>,
-                      )
-                      for (const pack of packChips(row)) {
-                        nodes.push(
-                          <span key={`pack-${pack}`} data-type="caption" className="shrink-0 text-on-surface-low" title={`Pack: ${pack}`}>
-                            {pack}
-                          </span>,
-                        )
-                      }
-                      return nodes
-                    })()}
-                    <span data-type="caption" className="shrink-0 text-on-surface-low">v{d.version}</span>
-                    {d.source === 'bundled' && <span data-type="caption" className="shrink-0 text-on-surface-low">bundled</span>}
-                    <QuietButton onClick={(e) => { e.stopPropagation(); start(d.name) }} title={`Run ${d.name}`}>
-                      <Play size={13} /> Run
-                    </QuietButton>
-                    {d.source !== 'bundled' && (
-                      <QuietButton onClick={(e) => { e.stopPropagation(); remove(d.name) }} title={`Delete ${d.name}`}>
-                        <Trash2 size={13} />
-                      </QuietButton>
-                    )}
-                  </div>
-                </ListRow>
-              ))}
+                  </ListRow>
+                )
+              })}
             </div>
           )
         ) : runsErr ? (
@@ -435,41 +412,27 @@ export function WorkflowsListPage({ navigate, query: routeQuery, setQuery }: Rou
               const look = runLook(r.status, r.held, stoppedAtBudget(r.status, r.attention))
               const Icon = look.icon
               const elapsed = fmtElapsed(r.elapsed_seconds)
-              // A chat's own run (a batch, or a Temporary or Incognito chat's) says whose it is.
+              // A chat's own run (a batch, or a Temporary or Incognito chat's) says whose it is, in
+              // place of how long it ran: under a machine name, nothing else would say so.
               const mark = chatRunMark(r.chat)
+              // One fact under its name: what it waits on you for, else its state and whose it is or
+              // how long it ran. Its error, id and Delete are its panel's.
+              const waits = r.status === 'needs_input'
               // index=0 while windowed — see ui/WindowedList's ctx.windowed doc.
               return (
-                <ListRow key={r.id} onClick={() => navigate(`workflows/runs/${r.id}`)} label={`${r.workflow_name} — run ${r.id}`}>
+                <ListRow key={r.id} onClick={() => setQuery({ open: `run:${r.id}` })} label={`${r.workflow_name} — run ${r.id}`}
+                  selected={open === `run:${r.id}`}>
                   <div className="flex min-w-0 flex-1 items-center gap-m">
                     <Icon size={15} className={`shrink-0 ${look.tone}${look.spin ? ' animate-spin' : ''}`} />
                     <div className="min-w-0 flex-1">
                       <div data-type="body-m" className="truncate text-on-surface">{r.workflow_name}</div>
-                      <div data-type="caption" className="truncate text-on-surface-low">
-                        {look.label}{r.error_message ? ` · ${r.error_message}` : ''}
+                      <div data-type="caption" className={`truncate ${waits ? 'text-on-surface' : 'text-on-surface-low'}`}>
+                        {waits ? attentionLine(r.attention) : <>
+                          {look.label}
+                          {mark ? <> · <span title={mark.hint}>{mark.label}</span></> : elapsed ? <span className="tabular-nums"> · {elapsed}</span> : null}
+                        </>}
                       </div>
                     </div>
-                    {mark && <span data-type="caption" className="shrink-0 text-on-surface-low" title={mark.hint}>{mark.label}</span>}
-                    {elapsed && <span data-type="caption" className="shrink-0 text-on-surface-low tabular-nums">{elapsed}</span>}
-                    <span data-type="caption" className="shrink-0 font-mono text-on-surface-low">{r.id}</span>
-                    {/* Terminal runs only. A live run's delete would race its own controller,
-                        so the affordance is absent rather than present-and-refusing. */}
-                    {isTerminal(r.status) && (
-                      armed === r.id ? (
-                        <QuietButton
-                          onClick={(e) => { e.stopPropagation(); removeRun(r.id) }}
-                          title="Click again to delete this run and its artifacts"
-                        >
-                          <Trash2 size={13} className="text-danger" /> Delete?
-                        </QuietButton>
-                      ) : (
-                        <QuietButton
-                          onClick={(e) => { e.stopPropagation(); setArmed(r.id) }}
-                          title={`Delete run ${r.id}`}
-                        >
-                          <Trash2 size={13} />
-                        </QuietButton>
-                      )
-                    )}
                   </div>
                 </ListRow>
               )
@@ -477,6 +440,6 @@ export function WorkflowsListPage({ navigate, query: routeQuery, setQuery }: Rou
           </WindowedList>
         )}
       </div>
-    </div>
+    </ListBesideDetail>
   )
 }

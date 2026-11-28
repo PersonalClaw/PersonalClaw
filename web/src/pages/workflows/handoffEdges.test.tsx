@@ -27,7 +27,7 @@ import { join } from 'node:path'
 //    STALE_MULTIPLE) live in one place, and a second comparison here would drift the first time one
 //    of them moved." Re-deriving freshness in the FE is the bug that comment prevents.
 //  · The handoff list is on the DEF PAGE, not the list row. An outgoing edge is a property of the
-//    definition, and the row already carries freshness + mode + packs.
+//    definition, and the list's panel carries it with freshness, mode and packs.
 
 const DETAIL = join(process.cwd(), 'src/pages/workflows/WorkflowDefDetail.tsx')
 const META = join(process.cwd(), 'src/pages/workflows/surfacingMeta.ts')
