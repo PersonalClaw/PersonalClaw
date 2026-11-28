@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ANSWERS_AT_THE_EDGE, TEXT_BESIDE_ANSWERS } from '../../ui/cardAnswers'
 import { AlertTriangle, Ban, Check, CheckCircle2, Play, X } from 'lucide-react'
 import { api, ApiError, hasApiCode, isSwitchedOff, type AgentQuestion, type LoopMergeConflict, type LoopMergeWaiting, type OrganizeProposal, type WorkflowContinuation } from '../../lib/api'
 import { useQuery } from '../../lib/data'
@@ -524,14 +525,28 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
   const answerable = !!(proposal || answersHere || question || cardReply || trustsFolder || chatQ || plan || loopChoice
     || ((item?.kind === 'browse_grant' || item?.kind === 'bridge_confirmation') && answerId)
     || (item?.kind === 'declined_wait' && runOf) || inboxRow)
-  return (
-    <div className="flex min-w-0 flex-col gap-xs">
-      {panel ? null : <NeedTagRow row={row} chip={chip} now={now} />}
+  // A card's reply field takes the card's width, under its text; in the panel it is the decide bar's.
+  const replyField = cardReply ? (
+    <ReplyField subject={subject} busy={busy} off={off} onCard
+      onSend={(text) => actions.reply(row.key, cardReply, text)} />
+  ) : null
+  // On a card the reply field is under the text, across the card, so it is the card's answers there:
+  // measured while it waits (`useHeldHeight`), and what replaces it takes its place at its height,
+  // so the cards under it do not move up when the answer lands.
+  const replyRow = cardReply && !panel ? (
+    replaced && (settled || answerable) ? (
+      <div data-held-answers="" style={held ? { minHeight: held } : undefined}>{replaced}</div>
+    ) : expired || settled || !answerable || hostsAnswers ? null : (
+      <div ref={answersRef} className="min-w-0">{replyField}</div>
+    )
+  ) : null
+  const lines = (
+    <>
       {/* What an agent, a loop or a person wrote renders as its line; an approval's title is a tool's
           name, and a browse grant's second line is ours, so both stay text. In the panel it is the
           pane's heading. */}
       {panel ? null : <p data-type="title-m" className={`min-w-0 break-words text-on-surface${clamped ? ' line-clamp-2' : ''}`}>{item?.kind === 'approval' ? row.title : <MarkdownLine text={row.title} tooltip={false} />}</p>}
-      {row.subtitle ? <p data-type="body-s" className={`min-w-0 break-words text-on-surface${clamped ? ' line-clamp-1' : ''}`}>{item?.kind === 'browse_grant' ? row.subtitle : <MarkdownLine text={row.subtitle} tooltip={false} />}</p> : null}
+      {row.subtitle ? <p data-card-summary="" data-type="body-s" className={`min-w-0 break-words text-on-surface${clamped ? ' line-clamp-1' : ''}`}>{item?.kind === 'browse_grant' ? row.subtitle : <MarkdownLine text={row.subtitle} tooltip={false} />}</p> : null}
       {appPreview ? <AppPreview preview={appPreview} /> : null}
       {/* A gate's or a trigger's prompt is a body, with any widget block left out. */}
       {question?.prompt && question.prompt !== row.title ? (
@@ -560,14 +575,18 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
           Open it in the Inbox
         </TextLink>
       ) : null}
-
+    </>
+  )
+  const answers = (
+    <>
       {/* Settled or expired, the verbs are GONE, not disabled: a second answer on a settled item
           is a real action. A FAILED card keeps them: retrying is the point of being told. */}
       {panel ? beforeAnswers : null}
-      {replaced && (settled || answerable) ? (
-        <div data-held-answers="" style={held ? { minHeight: held } : undefined}>{replaced}</div>
+      {cardReply && !panel ? null : replaced && (settled || answerable) ? (
+        <div data-held-answers="" data-card-answers={panel ? undefined : ''} className={panel ? undefined : ANSWERS_AT_THE_EDGE} style={held ? { minHeight: held } : undefined}>{replaced}</div>
       ) : expired || settled || !answerable || hostsAnswers ? null : (
-        <div ref={answersRef} className={panel ? `${DECIDE_BAR} gap-xs` : 'flex min-w-0 flex-col gap-xs'} data-decide-bar={panel ? '' : undefined}>
+        <div ref={answersRef} className={panel ? `${DECIDE_BAR} gap-xs` : `flex min-w-0 flex-col gap-xs ${ANSWERS_AT_THE_EDGE}`}
+          data-decide-bar={panel ? '' : undefined} data-card-answers={panel ? undefined : ''}>
           {cardReply || !answerable ? null : (
             <div className="flex min-w-0 flex-wrap items-start gap-xs">
               {proposal ? (
@@ -652,12 +671,30 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
               ) : null}
             </div>
           )}
-          {cardReply ? (
-            <ReplyField subject={subject} busy={busy} off={off} onCard
-              onSend={(text) => actions.reply(row.key, cardReply, text)} />
-          ) : null}
+          {cardReply && panel ? replyField : null}
         </div>
       )}
+    </>
+  )
+  if (panel) {
+    return (
+      <div className="flex min-w-0 flex-col gap-xs">
+        {lines}
+        {answers}
+        {outcome?.state === 'failed' ? <CardOutcome outcome={outcome} /> : null}
+      </div>
+    )
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-xs">
+      <NeedTagRow row={row} chip={chip} now={now} />
+      {/* Its text and its answers side by side while the list is 48rem wide or more, the answers
+          at the right edge; stacked below that, as beside an open panel. */}
+      <div className={`flex min-w-0 flex-col gap-xs ${TEXT_BESIDE_ANSWERS}`}>
+        <div className="flex min-w-0 flex-1 flex-col gap-xs">{lines}</div>
+        {answers}
+      </div>
+      {replyRow}
       {outcome?.state === 'failed' ? <CardOutcome outcome={outcome} /> : null}
     </div>
   )

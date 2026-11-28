@@ -71,6 +71,31 @@ describe('the row the list and the panel share', () => {
   })
 })
 
+describe("a body that fills the pane (bodyFills: Files' editor)", () => {
+  /** The ancestors between the body's own element and the pane's region, innermost first. */
+  const between = (el: HTMLElement) => {
+    const out: HTMLElement[] = []
+    for (let at = el.parentElement; at && at.getAttribute('role') !== 'region'; at = at.parentElement) out.push(at)
+    return out
+  }
+  const body = <p data-body="">the editor</p>
+
+  it('🔴 is the pane\'s own flex child, outside the padded scroller', () => {
+    render(<ListBesideDetail header={<h1>Files</h1>} noun="files" panelKey="files" bodyFills detail={item('f', { body })}><button type="button">a row</button></ListBesideDetail>)
+    const wrap = between(document.querySelector<HTMLElement>('[data-body]')!)
+    expect(wrap, 'one box between it and the pane').toHaveLength(1)
+    expect(wrap[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'min-h-0', 'flex-1', 'flex-col']))
+    expect(wrap[0].className, 'no padding and no scroller of the pane\'s').not.toMatch(/\b(px-l|py-l|overflow-y-auto)\b/)
+  })
+
+  it('without it, the body sits padded in the pane\'s scroller (the control)', () => {
+    render(<ListBesideDetail header={<h1>Agents</h1>} noun="agents" panelKey="agents" detail={item('a', { body })}><button type="button">a row</button></ListBesideDetail>)
+    const classes = between(document.querySelector<HTMLElement>('[data-body]')!).map((el) => el.className).join(' ')
+    expect(classes).toMatch(/\bpx-l\b/)
+    expect(classes).toMatch(/\boverflow-y-auto\b/)
+  })
+})
+
 describe('the panel slides', () => {
   it('in from the right edge when a row opens it, with the list laid out once at its new width', async () => {
     const view = render(<Page detail={null} />)
