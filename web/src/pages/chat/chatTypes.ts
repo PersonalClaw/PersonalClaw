@@ -468,7 +468,7 @@ export interface ChatTurn {
   answerTs?: string
   // The reaction the owner gave that answer: the last reaction row for it (`reactions.ts`).
   reaction?: ReactionPick
-  // A USER turn that is a reaction's row: drawn as a line where it was sent, not as her bubble.
+  // A USER turn that is a reaction's row: drawn as a line where it was sent, not as the owner's bubble.
   reacted?: ReactionRecord & { quote: string }
   // Regenerated answer variants for an ASSISTANT turn. When a reply is regenerated
   // the backend keeps the prior answer(s) and appends the new one, storing every

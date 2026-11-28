@@ -163,8 +163,8 @@ export function Transcript({ transcript, stream, sessionId, memoryMode, navigate
                     if (i === lastQuestion) setQuestionNode(el)
                   }}>
                   {turn.role === 'user' && turn.reacted ? (
-                    // A reaction's row: a line where it was sent, not her bubble. Its words are the
-                    // gateway's for the agent; what she did is the reaction.
+                    // A reaction's row: a line where it was sent, not the owner's bubble. Its words are
+                    // the gateway's for the agent; what the owner did is the reaction.
                     <p data-type="caption" className="text-right text-on-surface-low">{reactionLine(turn.reacted, turn.reacted.quote)}</p>
                   ) : turn.role === 'user' ? (
                     editingTurn === i ? (

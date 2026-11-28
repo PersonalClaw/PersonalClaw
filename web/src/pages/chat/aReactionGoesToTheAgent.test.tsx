@@ -10,7 +10,7 @@ import { reactionLine } from './reactions'
 // one shows it on the answer and sends it to the agent, in the gateway's words, as a message with
 // no words of its own (`meta.reaction`); the row it sends keeps `{ to, pick, previous }`. The
 // answer's reaction is the last such row for it, so a reload reads it from the rows, and the row is
-// drawn as a line where it was sent ("You reacted 👍 to “…”"), not as her bubble.
+// drawn as a line where it was sent ("You reacted 👍 to “…”"), not as the owner's bubble.
 
 afterEach(() => cleanup())
 

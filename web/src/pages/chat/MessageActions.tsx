@@ -87,7 +87,7 @@ export function AssistantActions({ text, isLast, speaking, canFork = true, varia
     // Wraps below the large breakpoint (`ANSWER_WRAP`), and only there.
     <div className={`mt-m flex items-center gap-1.5 ${ANSWER_WRAP}`}>
       <Stamp ts={ts} />
-      {/* The reaction stays in sight with the time, not only on hover: it is what she said back. */}
+      {/* The reaction stays in sight with the time, not only on hover: it is what the owner said back. */}
       {reacted && <span id={reactedId} role="img" aria-label={`You reacted ${reacted.name}`} className="select-none leading-none">{reacted.emoji}</span>}
       <div className={`${REVEAL} ${ANSWER_WRAP}`}>
         {hasVariants && <VariantSwitcher count={variantCount} idx={variantIdx} onSwitch={onSwitchVariant!} />}
@@ -102,8 +102,8 @@ export function AssistantActions({ text, isLast, speaking, canFork = true, varia
 }
 
 /** React: the five reactions in a small flyout above the button. The chosen one is pressed, and
- *  picking it again takes it back. A reaction goes to the agent as her input (`reactions.ts`),
- *  never as feedback. */
+ *  picking it again takes it back. A reaction goes to the agent as the owner's input
+ *  (`reactions.ts`), never as feedback. */
 function ReactControl({ reaction, describedBy, onReact }: { reaction?: ReactionPick; describedBy?: string; onReact: (pick: ReactionPick | null) => void }) {
   return (
     // Portaled: the transcript scrolls, and a flyout inside it would be clipped at its edge.
