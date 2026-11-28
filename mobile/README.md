@@ -135,7 +135,7 @@ The native builds need a real toolchain, so they are a maintainer step and not a
 | | Requires |
 |---|---|
 | iOS | macOS, Xcode (a full install, not just Command Line Tools) — no CocoaPods; Capacitor 8's `cap add ios` generates a Swift Package Manager project |
-| Android | JDK 17+, Android SDK (`ANDROID_HOME`), Gradle via the wrapper |
+| Android | JDK 21+ (Capacitor 8 compiles for Java 21), Android SDK (`ANDROID_HOME`), Gradle via the wrapper |
 
 ```sh
 # from the repo root
