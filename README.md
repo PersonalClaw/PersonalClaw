@@ -168,7 +168,7 @@ means a design boundary we expect to still hold at 1.0**, not a backlog item:
 | need your data to survive upgrades | **no** | pre-1.0 clean breaks, and there is no migration machinery |
 | have no model of your own to connect | **no** | the one model it can fetch for you is a 135M-parameter floor (one 138 MiB download, then offline) with no tools; real work needs your own Ollama or a provider app |
 | need accounts for more than one person | **never** | single-user by construction — *"no hub in core, ever"* |
-| want a native phone app | **no** | the phone is the dashboard installed as a PWA, not a store app |
+| want a native phone app | **Android only, outside the stores** | a release can carry an Android APK of the companion shell, installed from its GitHub page ([below](#the-android-app)); on iOS the phone is the dashboard installed as a PWA |
 | need a native Windows install | **no** | WSL2 or Docker Desktop only; a native port was audited and found no-go |
 | want a signed, auto-updating desktop app | **no** | each release's macOS dmgs (Apple silicon and Intel) and x86-64 Linux AppImage/deb carry no publisher's signature (the dmgs are ad-hoc signed, not notarized), and the app updates itself only when you press for it, checking a download against the digest its release publishes rather than a publisher's key |
 | want it to live in a chat app other than Slack, Telegram, Discord or email | **no** | those four are channel apps in the Store; any other is a channel app you would build |
@@ -297,6 +297,24 @@ Store, add your API key under **Settings → Models & Providers → Providers**,
 No account yet? First-run setup can download a
 [small default model](docs/guides/getting-started.md#the-small-default-model) instead
 (138 MiB, once). It is enough to try PersonalClaw and not enough to rely on.
+
+### The Android app
+
+A release can carry `PersonalClaw-<version>.apk`: the companion shell, which opens your own
+gateway's companion page on your phone. It is not on Google Play. It is signed with the project's
+release key, so each later release installs over it in place.
+
+1. On the phone, open the release's page on GitHub and download `PersonalClaw-<version>.apk`. Its
+   SHA-256 is in `PersonalClaw-<version>.apk.sha256` beside it.
+2. Open the file. Android asks you to allow installs from the app that downloaded it (your
+   browser, or Files). Allow it for that app, then install.
+3. If Android says the app is not installed, an older copy signed with another key is in the way:
+   the 0.1.0 build, or one you built yourself. Uninstall the older copy first, then install this
+   one. The app's settings on the phone go with the older copy.
+
+The release APK has no push notifications: push needs a Firebase project, and the release build
+carries none. Everything else in the companion works while the app is open. A release made before
+the key was set up has no APK ([mobile release](docs/maintainers/mobile-release.md#a-releases-apk)).
 
 ### Updating
 
