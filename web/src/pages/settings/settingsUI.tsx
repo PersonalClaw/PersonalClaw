@@ -7,6 +7,7 @@ import { SquareIconButton } from '../../ui/SquareIconButton'
 import { physics } from '../../design/motion'
 import { fvs } from '../../design/fontWeight'
 import { Toggle, TOUCH_TARGET } from '../../ui/Toggle'
+import { toolbarKeys, useToolbarStop } from '../../lib/toolbarKeys'
 import { confirm } from '../../ui/dialog'
 import { Surface } from '../../ui/Surface'
 import { FieldHintProvider, FieldLabelProvider, NumberField, Select, TextInput, useSyncedDraft } from '../../ui/forms'
@@ -257,6 +258,10 @@ export { Toggle } from '../../ui/Toggle'
  *  `<dimension>: <value>` plus `aria-pressed` — and it is required for the same reason SegToggle's is:
  *  typecheck stops an unnamed new call site before a rail has to. The VISIBLE label is untouched.
  *
+ *  The group is ONE Tab stop, a `role="toolbar"` named by `ariaLabel` (`lib/toolbarKeys`): Tab lands
+ *  on the pressed option, Left/Right and Home/End move between the options without changing the
+ *  value, and Enter or Space presses the focused one.
+ *
  *  Below `sm` the options wrap onto more lines when the row is too narrow for them, with the gap
  *  they have, and the track's corners are `rounded-lg`, which draws a one-line track as the pill it
  *  is from `sm` up and keeps a wrapped one from rounding into a capsule. */
@@ -270,14 +275,16 @@ export function SegPills<T extends string>({ value, onChange, options, ariaLabel
    *  once, as `Toggle`'s switches do. */
   touchTarget?: boolean
 }) {
-  // Per-instance layoutId so the sliding pill in one SegPills can't fly to another.
+  // One Tab stop for the group (`lib/toolbarKeys`): the arrows move between the options.
+  const { tabIndexFor, onFocusOf } = useToolbarStop(options.map((o) => o.key), value, (k) => !!options.find((o) => o.key === k)?.disabled)
   return (
-    <div className="inline-flex flex-wrap rounded-lg bg-surface-container p-0.5 sm:flex-nowrap sm:rounded-pill">
+    <div role="toolbar" aria-label={ariaLabel} onKeyDown={toolbarKeys}
+      className="inline-flex flex-wrap rounded-lg bg-surface-container p-0.5 sm:flex-nowrap sm:rounded-pill">
       {options.map((o) => {
         const on = o.key === value
         return (
           <button key={o.key} type="button" onClick={() => onChange(o.key)} disabled={o.disabled} title={o.title}
-            aria-label={`${ariaLabel}: ${o.label}`} aria-pressed={on}
+            aria-label={`${ariaLabel}: ${o.label}`} aria-pressed={on} tabIndex={tabIndexFor(o.key)} onFocus={onFocusOf(o.key)}
             data-type="body-s" className={`relative rounded-pill px-3 h-7 transition-colors disabled:cursor-not-allowed${touchTarget ? ` ${TOUCH_TARGET}` : ''}`}
             style={{ color: on ? 'var(--color-on-surface)' : 'var(--color-on-surface-low)' }}>
             {/* The active option's fill. It moves to the new option at once: an option change is
