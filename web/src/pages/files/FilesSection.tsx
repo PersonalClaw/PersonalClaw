@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Box, Search, FilePlus2, FolderPlus, RefreshCw, GitBranch, Files as FilesIcon, X, Loader2, CornerDownRight, PanelRight,
+  Box, Search, FilePlus2, FolderPlus, RefreshCw, GitBranch, Files as FilesIcon, X, Loader2, CornerDownRight,
 } from 'lucide-react'
 import { TopBar } from '../../ui/TopBar'
-import { HeaderActions, HeaderControl, HeaderSegmented } from '../../ui/HeaderActions'
-import { SidePanel } from '../../ui/SidePanel'
-import { EmptyState, Loading, LoadError } from '../../ui/ListScaffold'
+import { HeaderActions, HeaderSegmented } from '../../ui/HeaderActions'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
+import { Loading, LoadError } from '../../ui/ListScaffold'
 import { Modal } from '../../ui/Modal'
 import { SearchField } from '../../ui/SearchField'
 import { ResultAnnouncement } from '../../ui/ListControls'
@@ -67,12 +67,17 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
   const [nonce, setNonce] = useState(0)
   const { branch, statuses } = useGitStatus(activeRoot || null, nonce)
 
-  // Multi-tab open files.
+  // Multi-tab open files, in the panel beside the explorer. The panel opens with a file you open
+  // (a row, a search hit, an address that names one) and closes with its Close or Escape, which
+  // keeps the open files and their drafts for the next one.
   const fileTabs = useFileTabs()
+  // Files left open last time come back open, as an editor's do.
+  const [panelShown, setPanelShown] = useState(() => fileTabs.active !== null)
+  const openFile = useCallback((entry: FsEntry) => { fileTabs.open(entry); setPanelShown(true) }, [fileTabs.open])
   useEffect(() => {
     if (!sourceFile) return
-    fileTabs.open({ name: baseName(sourceFile), path: sourceFile, is_dir: false })
-  }, [sourceFile, fileTabs.open])
+    openFile({ name: baseName(sourceFile), path: sourceFile, is_dir: false })
+  }, [sourceFile, openFile])
   // One viewer is mounted at a time (the active tab), so one ref — not a per-path map.
   const viewerRef = useRef<FileViewerHandle>(null)
   // The host-owned draft cache FileViewer documents (issue 2279): without one, any
@@ -116,9 +121,6 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
   // File-backed artifact paths — the drift badge in the tree. The full artifact
   // surface lives at #/artifacts; Files only needs to know WHICH paths are backed.
   const [artifacts, setArtifacts] = useState<Artifact[]>([])
-  // The file explorer is a right-docked, hidable panel (standard SidePanel),
-  // open by default so browsing works on arrival.
-  const [explorerOpen, setExplorerOpen] = useState(true)
 
   // When ?dir is set (deep-link, refresh, or in-tree nav), keep the root tab aligned
   // to the dir's OWNING root (longest path prefix) so the explorer + path bar show the
@@ -165,15 +167,15 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
     } catch { /* unread: the explorer's own listing says why */ }
     if (found && !found.is_dir) {
       setDir(found.path.slice(0, found.path.length - found.name.length).replace(/\/$/, '') || '/')
-      fileTabs.open({ name: found.name, path: found.path, is_dir: false })
+      openFile({ name: found.name, path: found.path, is_dir: false })
       return
     }
     setDir(found?.path ?? path)
-  }, [setDir, fileTabs.open])
+  }, [setDir, openFile])
 
   const openByPath = useCallback((path: string, rootPath?: string) => {
     if (rootPath) setTab(rootPath)
-    fileTabs.open({ name: baseName(path), path, is_dir: false })
+    openFile({ name: baseName(path), path, is_dir: false })
   }, [fileTabs])
 
   // Debounced content search under the active root.
@@ -238,7 +240,7 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
     try {
       const r = await api.fileCreate(activeRoot, name, creating)
       setCreating(null); setNewName(''); refresh()
-      if (creating === 'file') fileTabs.open({ name, path: r.path, is_dir: false })
+      if (creating === 'file') openFile({ name, path: r.path, is_dir: false })
     } catch (e) { notify(`Could not create: ${(e as Error).message}`, 'error') }
   }
 
@@ -321,211 +323,218 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
   const tabOptions = roots.map((r) => ({ key: r.path, label: r.label }))
   const showResults = grep.trim().length >= 2
 
-  return (
-    <div className="flex h-full flex-col">
-      <TopBar
-        keepCornerPadding
-        left={<PageTitle>Files</PageTitle>}
-        // The root switch (Workspace, Home, the roots, Artifacts) is the page's view switch, so it
-        // is the header's one `HeaderSegmented`. It is variable-count, and folds to one pill naming
-        // the root when the row is tight, rather than scrolling. The explorer's opener follows it.
-        right={
-          <HeaderActions>
-            {!rootsLoading && roots.length > 0 && <HeaderSegmented ariaLabel="File root" value={tab} onChange={switchTab} options={tabOptions} />}
-            <HeaderControl icon={PanelRight}
-              label={explorerOpen ? 'Hide explorer' : 'Show explorer'}
-              active={explorerOpen} onClick={() => setExplorerOpen((v) => !v)} />
-          </HeaderActions>
-        }
-      />
-
-      {/* The roots are the page's premise: with none readable there is no tree to browse and no tab
-          to pick, so this branch REPLACES the workbench rather than decorating it. Tested before the
-          body for the reason `ui/loadError.test.tsx` states — `roots.length === 0` is true for
-          the loading, error AND genuinely-empty cases, so an error branch after it never runs. */}
-      {rootsErr && roots.length === 0 ? (
-        <LoadError what="file roots" error={rootsErr} onRetry={refreshRoots} />
-      ) : (
-      /* Workbench body spans the pane; its internal columns flex within it. */
-      <div className="mx-auto flex min-h-0 w-full flex-1">
-            {/* editor column — tab strip + the focused file's viewer (fills width;
-                the explorer is a right-docked, hidable panel beside it) */}
-            <div className="flex min-w-0 flex-1 flex-col">
-              {fileTabs.tabs.length > 0 && (
-                // Third copy of the same strip (the two terminal ones are the others): tabs with no
-                // owning `role="tablist"` — `aria-required-parent`, critical — and here every tab
-                // carried `tabIndex={0}`, so an open editor put N separate stops in the tab order
-                // instead of one stop plus arrows, and none said which was selected.
-                // 🪤 A `{/* … */}` comment cannot go here: this is EXPRESSION position (right after
-                // `&& (`), where only `//` and bare `/* */` parse.
-                <div role="tablist" aria-label="Open files"
-                  onKeyDown={tabListKeys((i) => fileTabs.setActivePath(fileTabs.tabs[i].path))}
-                  className="flex items-stretch gap-1 overflow-x-auto border-b border-outline/40 px-2 pt-2">
-                  {fileTabs.tabs.map((t) => {
-                    const Icon = fileIcon(t.name, false)
-                    const on = t.path === fileTabs.activePath
-                    return (
-                      <div key={t.path} role="tab" aria-selected={on} tabIndex={on ? 0 : -1}
-                        onClick={() => fileTabs.setActivePath(t.path)} title={t.path}
-                        aria-keyshortcuts="Delete"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileTabs.setActivePath(t.path); return }
-                          if (e.key === 'Delete') { e.preventDefault(); void closeTab(t.path) }
-                        }}
-                        className="group/tab inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-t-lg border border-b-0 pl-3.5 pr-2 text-[0.8125rem] transition-colors"
-                        style={on ? { background: 'var(--color-surface-container)', color: 'var(--color-on-surface)', borderColor: 'var(--color-outline)' } : { color: 'var(--color-on-surface-low)', borderColor: 'transparent' }}>
-                        <Icon size={14} className="shrink-0 opacity-70" />
-                        <span className="max-w-[180px] truncate">{t.name}</span>
-                        {fileTabs.dirty[t.path] && <span className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--color-primary)' }} />}
-                        <button type="button" onClick={(e) => { e.stopPropagation(); void closeTab(t.path) }}
-                          aria-label={`Close ${t.name}`} title="Close file"
-                          className="grid size-6 -mr-0.5 shrink-0 place-items-center rounded opacity-50 hover:bg-surface-high hover:opacity-100"><X size={13} /></button>
-                      </div>
-                    )
-                  })}
+  // The open file's panel: one detail for every open file (its id stays put, so moving between the
+  // open files' tabs keeps the panel and the focus where they are), its tabs, then the file.
+  const active = panelShown ? fileTabs.active : null
+  const ActiveIcon = active ? fileIcon(active.name, false) : FilesIcon
+  const detail: CapabilityDetail | null = active ? {
+    id: 'open-file', title: active.name,
+    // One file open: no strip of tabs, so the dot that says it has unsaved changes is on its heading,
+    // drawn as the tab draws it. It stays out of the heading's text, which names the panel's region.
+    heading: fileTabs.tabs.length <= 1 && fileTabs.dirty[active.path] ? (
+      <span className="inline-flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate">{active.name}</span>
+        <span aria-hidden="true" data-unsaved="" title="Unsaved changes" className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--color-primary)' }} />
+      </span>
+    ) : undefined,
+    icon: <ActiveIcon size={18} className="shrink-0 text-on-surface-low" aria-hidden="true" />,
+    onClose: () => setPanelShown(false),
+    body: (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {fileTabs.tabs.length > 1 && (
+          // The open files, once there are two (one is the panel's heading). Third copy of the same
+        // strip (the two terminal ones are the others): tabs with no
+          // owning `role="tablist"` — `aria-required-parent`, critical — and here every tab
+          // carried `tabIndex={0}`, so an open editor put N separate stops in the tab order
+          // instead of one stop plus arrows, and none said which was selected.
+          // 🪤 A `{/* … */}` comment cannot go here: this is EXPRESSION position (right after
+          // `&& (`), where only `//` and bare `/* */` parse.
+          <div role="tablist" aria-label="Open files"
+            onKeyDown={tabListKeys((i) => fileTabs.setActivePath(fileTabs.tabs[i].path))}
+            className="flex items-stretch gap-1 overflow-x-auto border-b border-outline/40 px-2 pt-2">
+            {fileTabs.tabs.map((t) => {
+              const Icon = fileIcon(t.name, false)
+              const on = t.path === fileTabs.activePath
+              return (
+                <div key={t.path} role="tab" aria-selected={on} tabIndex={on ? 0 : -1}
+                  onClick={() => fileTabs.setActivePath(t.path)} title={t.path}
+                  aria-keyshortcuts="Delete"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileTabs.setActivePath(t.path); return }
+                    if (e.key === 'Delete') { e.preventDefault(); void closeTab(t.path) }
+                  }}
+                  className="group/tab inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-t-lg border border-b-0 pl-3.5 pr-2 text-[0.8125rem] transition-colors"
+                  style={on ? { background: 'var(--color-surface-container)', color: 'var(--color-on-surface)', borderColor: 'var(--color-outline)' } : { color: 'var(--color-on-surface-low)', borderColor: 'transparent' }}>
+                  <Icon size={14} className="shrink-0 opacity-70" />
+                  <span className="max-w-[180px] truncate">{t.name}</span>
+                  {fileTabs.dirty[t.path] && <span className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--color-primary)' }} />}
+                  <button type="button" onClick={(e) => { e.stopPropagation(); void closeTab(t.path) }}
+                    aria-label={`Close ${t.name}`} title="Close file"
+                    className="grid size-6 -mr-0.5 shrink-0 place-items-center rounded opacity-50 hover:bg-surface-high hover:opacity-100"><X size={13} /></button>
                 </div>
-              )}
-              {/* ONLY the active tab's viewer is mounted — the same shape the Code cockpit
-                  already used, and the fix for issue 515. Mounting every open tab and hiding the
-                  inactive ones with `display:none` meant every tab kept its `useFileWatch`
-                  EventSource open on /api/file-watch, whose handler is an infinite poll: 6 tabs
-                  reached the browser's 6-per-ORIGIN connection cap and every fetch in the WHOLE
-                  dashboard hung forever, silently (the status poll was one of the hung requests,
-                  so the header still read "Gateway connected"). Tabs persist to localStorage, so
-                  a reload re-opened the streams and landed re-wedged.
-                  An unmounted tab loses nothing: `draftStore` (below) carries its unsaved edit
-                  and the copy it was built from across the remount — that store exists for exactly
-                  this lifecycle, and the cockpit has relied on it since issue 2279. */}
-              <div className="relative min-h-0 flex-1">
-                {!fileTabs.active ? (
-                  <EmptyState icon={FilesIcon} title="No file open" hint="Pick a file from the explorer to view or edit it. Type in the search box to grep contents (⌘F)." />
-                ) : (
-                  <FileViewer key={fileTabs.active.path} ref={viewerRef}
-                    entry={{ name: fileTabs.active.name, path: fileTabs.active.path, is_dir: false }} onSaved={refresh} onSaveAsArtifact={saveAsArtifact}
-                    onDirtyChange={(d) => fileTabs.markDirty(fileTabs.activePath, d)} onMissing={(p) => { draftStore.delete(p); fileTabs.closeNow(p) }}
-                    draftStore={draftStore}
-                    commentTarget={navigate ? newSessionTarget(navigate, { title: `Comments: ${fileTabs.active.name}` }) : undefined} />
-                )}
-              </div>
-            </div>
-
-            {/* explorer — a standard right-docked, hidable SidePanel */}
-            {explorerOpen && (
-            <SidePanel title="Explorer" icon={<FilesIcon size={18} />} storeKey="files-explorer-w" fillHeight onClose={() => setExplorerOpen(false)}>
-            <div className="flex h-full flex-col">
-              <div className="flex flex-col gap-2 border-b border-outline/40 p-m">
-                <SearchField inputRef={searchRef} value={grep} onChange={setGrep} size="sm"
-                  placeholder="Search contents…  ⌘F" name="workspace-grep" ariaLabel="Search file contents" />
-                {/* Content search replaces the whole explorer body with hits, and said nothing about
-                    how many. `showResults` is the surface's own threshold (>= 2 chars), so a
-                    one-character query does not announce a count for a search that has not run.
-                    🪤 The announced noun must be the VISIBLE noun: the counter below says
-                    "N matches" and the zero state says "No matches.", so announcing "lines" gave a
-                    screen-reader user different vocabulary for the same screen. "matches" breaks
-                    both ResultAnnouncement defaults ("No matching matches", "1 matche"), which is
-                    what `empty`/`singular` exist for — not a reason to announce a different word.
-                    🪤 And the CAVEAT is part of that vocabulary: the counter now says "first 500
-                    matches" when the server capped the search, so announcing a flat "500 matches"
-                    would leave the screen-reader user the only one still told it had finished. */}
-                <ResultAnnouncement count={results.length} noun="matches" singular="match" empty="No matches" active={showResults} partial={searchCapped} />
-                {showResults && (
-                  <input value={include} onChange={(e) => setInclude(e.target.value)} placeholder="include glob e.g. *.py"
-                    name="workspace-grep-include" aria-label="Restrict search to files matching glob"
-                    className="h-7 w-full rounded-md bg-surface-high px-2.5 text-[0.75rem] text-on-surface placeholder:text-on-surface-low outline-none focus:ring-2 focus:ring-inset focus:ring-primary" />
-                )}
-                {!showResults && (
-                  <>
-                    {/* full-width path bar on its own row */}
-                    <PathBar value={activeRoot} onNavigate={goToPath} />
-                    {/* actions on a separate row below */}
-                    <div className="flex items-center gap-0.5">
-                      <RailBtn icon={FilePlus2} label="New file" onClick={() => { setCreating('file'); setNewName('') }} />
-                      <RailBtn icon={FolderPlus} label="New folder" onClick={() => { setCreating('dir'); setNewName('') }} />
-                      <RailBtn icon={RefreshCw} label="Refresh" onClick={refresh} />
-                    </div>
-                  </>
-                )}
-                {(branch || searchEngine) && (
-                  <div className="flex items-center gap-2 text-on-surface-low text-[0.75rem]">
-                    {showResults
-                      ? <span className="inline-flex items-center gap-1">
-                          {searchBusy
-                            ? 'searching…'
-                            /* `of="more"` rather than a total: the cap makes rg STOP, so nothing
-                               ever counted the rest and a denominator here would be invented. */
-                            : <PartialCount shown={results.length} of={searchCapped ? 'more' : results.length} noun="matches" singular="match" />}
-                          {searchEngine === 'rg' && <span>· ripgrep</span>}
-                          {searchEngine === 'python' && (
-                            <span data-type="caption">
-                              · python fallback: substring matching, not regex · ignores .gitignore · approximate globs
-                            </span>
-                          )}
-                          {searchCapped && !searchBusy && <span>· narrow the search to see the rest</span>}
-                        </span>
-                      : branch && <span className="inline-flex items-center gap-1"><GitBranch size={11} /> {branch}</span>}
-                  </div>
-                )}
-              </div>
-
-              {fileErr && (
-                <InlineError className="mx-m mt-2" onDismiss={() => setFileErr(null)}>{fileErr}</InlineError>
-              )}
-              {uploadRows.length > 0 && (
-                <div className="mx-m mt-2 flex flex-col gap-1 rounded-lg bg-surface-container/60 px-3 py-2">
-                  {uploadRows.map((u) => (
-                    <div key={u.name} className="flex items-center gap-2.5 text-[0.75rem] text-on-surface-var">
-                      <Loader2 size={13} className="shrink-0 animate-spin text-primary" />
-                      <span className="max-w-[40%] shrink-0 truncate" title={u.name}>{u.name}</span>
-                      <Meter size="thin" className="min-w-0 flex-1" label={`Uploading ${u.name}`} pct={u.pct} />
-                      <span className="shrink-0 tabular-nums text-on-surface-low">{u.pct}%</span>
-                      {!u.finishing && (
-                        <button type="button" aria-label="Cancel upload"
-                          className="shrink-0 rounded p-0.5 text-on-surface-low hover:text-danger"
-                          onClick={() => uploadAbortRef.current?.abort()}>
-                          <X size={13} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="min-h-0 flex-1 overflow-y-auto py-1"
-                onDragOver={!showResults && activeRoot ? (e) => { e.preventDefault(); setRootDrop(true) } : undefined}
-                onDragLeave={() => setRootDrop(false)}
-                onDrop={!showResults && activeRoot ? (e) => {
-                  e.preventDefault(); setRootDrop(false)
-                  const files = Array.from(e.dataTransfer.files)
-                  if (files.length) onUpload(activeRoot, files)
-                } : undefined}
-                style={rootDrop ? { boxShadow: 'inset 0 0 0 2px var(--color-primary)' } : undefined}>
-                {creating && (
-                  <div className="flex items-center gap-1.5 px-m py-1.5">
-                    {creating === 'dir' ? <FolderPlus size={14} className="text-primary" /> : <FilePlus2 size={14} className="text-primary" />}
-                    {/* No Field here — an inline create row with only a decorative icon beside it, so
-                        the accessible name must be explicit. It tracks the MODE: "New folder name" and
-                        "New file name" are different questions, and the icon that distinguishes them is
-                        aria-hidden by default. A placeholder is not an accessible name. */}
-                    <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') submitCreate(); if (e.key === 'Escape') { setCreating(null); setNewName('') } }}
-                      onBlur={submitCreate} placeholder={creating === 'dir' ? 'folder name' : 'file name'}
-                      aria-label={creating === 'dir' ? 'New folder name' : 'New file name'}
-                      className="h-7 flex-1 rounded-md bg-surface-high px-2 text-[0.8125rem] text-on-surface outline-none focus:ring-2 focus:ring-inset focus:ring-primary" />
-                  </div>
-                )}
-                {showResults
-                  ? <SearchResults results={results} busy={searchBusy} error={searchErr} onOpen={(m) => openByPath(m.file)} />
-                  : activeRoot
-                    ? <FileTree key={`${activeRoot}:${nonce}`} dirs={dirs} rootPath={activeRoot} activePath={fileTabs.activePath || null}
-                        gitStatuses={statuses} onOpenFile={fileTabs.open} artifactPaths={artifactPaths}
-                        onRename={onRename} onDelete={onDelete} onUpload={(entry, files) => onUpload(entry.path, files)}
-                        emptyLabel="This folder is empty" emptyUpload />
-                    : <Loading what="the file" />}
-              </div>
-            </div>
-            </SidePanel>
-            )}
+              )
+            })}
+          </div>
+        )}
+        {/* ONLY the active tab's viewer is mounted — the same shape the Code cockpit
+            already used, and the fix for issue 515. Mounting every open tab and hiding the
+            inactive ones with `display:none` meant every tab kept its `useFileWatch`
+            EventSource open on /api/file-watch, whose handler is an infinite poll: 6 tabs
+            reached the browser's 6-per-ORIGIN connection cap and every fetch in the WHOLE
+            dashboard hung forever, silently (the status poll was one of the hung requests,
+            so the header still read "Gateway connected"). Tabs persist to localStorage, so
+            a reload re-opened the streams and landed re-wedged.
+            An unmounted tab loses nothing: `draftStore` (below) carries its unsaved edit
+            and the copy it was built from across the remount — that store exists for exactly
+            this lifecycle, and the cockpit has relied on it since issue 2279. */}
+        <div className="relative min-h-0 flex-1">
+          <FileViewer key={active.path} ref={viewerRef}
+            entry={{ name: active.name, path: active.path, is_dir: false }} onSaved={refresh} onSaveAsArtifact={saveAsArtifact}
+            onDirtyChange={(d) => fileTabs.markDirty(fileTabs.activePath, d)} onMissing={(p) => { draftStore.delete(p); fileTabs.closeNow(p) }}
+            draftStore={draftStore}
+            commentTarget={navigate ? newSessionTarget(navigate, { title: `Comments: ${active.name}` }) : undefined} />
+        </div>
       </div>
-      )}
+    ),
+  } : null
+
+  return (
+    <>
+      <ListBesideDetail noun="files" panelKey="files" detail={detail} expandable bodyFills
+        header={(
+          <TopBar
+            keepCornerPadding
+            left={<PageTitle>Files</PageTitle>}
+            // The root switch (Workspace, Home, the roots, Artifacts) is the page's view switch, so it
+            // is the header's one `HeaderSegmented`. It is variable-count, and folds to one pill naming
+            // the root when the row is tight, rather than scrolling.
+            right={
+              <HeaderActions>
+                {!rootsLoading && roots.length > 0 && <HeaderSegmented ariaLabel="File root" value={tab} onChange={switchTab} options={tabOptions} />}
+              </HeaderActions>
+            }
+          />
+        )}>
+        {/* The roots are the page's premise: with none readable there is no tree to browse and no
+            tab to pick, so this branch REPLACES the explorer rather than decorating it. Tested before
+            the explorer for the reason `ui/loadError.test.tsx` states — `roots.length === 0` is true
+            for the loading, error AND genuinely-empty cases, so an error branch after it never runs. */}
+        {rootsErr && roots.length === 0 ? (
+          <LoadError what="file roots" error={rootsErr} onRetry={refreshRoots} />
+        ) : (
+          // The explorer takes the page; a file opens in the panel beside it.
+          <div className="flex h-full flex-col">
+            <div className="flex flex-col gap-2 border-b border-outline/40 p-m">
+              <SearchField inputRef={searchRef} value={grep} onChange={setGrep} size="sm"
+                placeholder="Search contents…  ⌘F" name="workspace-grep" ariaLabel="Search file contents" />
+              {/* Content search replaces the whole explorer body with hits, and said nothing about
+                  how many. `showResults` is the surface's own threshold (>= 2 chars), so a
+                  one-character query does not announce a count for a search that has not run.
+                  🪤 The announced noun must be the VISIBLE noun: the counter below says
+                  "N matches" and the zero state says "No matches.", so announcing "lines" gave a
+                  screen-reader user different vocabulary for the same screen. "matches" breaks
+                  both ResultAnnouncement defaults ("No matching matches", "1 matche"), which is
+                  what `empty`/`singular` exist for — not a reason to announce a different word.
+                  🪤 And the CAVEAT is part of that vocabulary: the counter now says "first 500
+                  matches" when the server capped the search, so announcing a flat "500 matches"
+                  would leave the screen-reader user the only one still told it had finished. */}
+              <ResultAnnouncement count={results.length} noun="matches" singular="match" empty="No matches" active={showResults} partial={searchCapped} />
+              {showResults && (
+                <input value={include} onChange={(e) => setInclude(e.target.value)} placeholder="include glob e.g. *.py"
+                  name="workspace-grep-include" aria-label="Restrict search to files matching glob"
+                  className="h-7 w-full rounded-md bg-surface-high px-2.5 text-[0.75rem] text-on-surface placeholder:text-on-surface-low outline-none focus:ring-2 focus:ring-inset focus:ring-primary" />
+              )}
+              {!showResults && (
+                <>
+                  {/* full-width path bar on its own row */}
+                  <PathBar value={activeRoot} onNavigate={goToPath} />
+                  {/* actions on a separate row below */}
+                  <div className="flex items-center gap-0.5">
+                    <RailBtn icon={FilePlus2} label="New file" onClick={() => { setCreating('file'); setNewName('') }} />
+                    <RailBtn icon={FolderPlus} label="New folder" onClick={() => { setCreating('dir'); setNewName('') }} />
+                    <RailBtn icon={RefreshCw} label="Refresh" onClick={refresh} />
+                  </div>
+                </>
+              )}
+              {(branch || searchEngine) && (
+                <div className="flex items-center gap-2 text-on-surface-low text-[0.75rem]">
+                  {showResults
+                    ? <span className="inline-flex items-center gap-1">
+                        {searchBusy
+                          ? 'searching…'
+                          /* `of="more"` rather than a total: the cap makes rg STOP, so nothing
+                             ever counted the rest and a denominator here would be invented. */
+                          : <PartialCount shown={results.length} of={searchCapped ? 'more' : results.length} noun="matches" singular="match" />}
+                        {searchEngine === 'rg' && <span>· ripgrep</span>}
+                        {searchEngine === 'python' && (
+                          <span data-type="caption">
+                            · python fallback: substring matching, not regex · ignores .gitignore · approximate globs
+                          </span>
+                        )}
+                        {searchCapped && !searchBusy && <span>· narrow the search to see the rest</span>}
+                      </span>
+                    : branch && <span className="inline-flex items-center gap-1"><GitBranch size={11} /> {branch}</span>}
+                </div>
+              )}
+            </div>
+
+            {fileErr && (
+              <InlineError className="mx-m mt-2" onDismiss={() => setFileErr(null)}>{fileErr}</InlineError>
+            )}
+            {uploadRows.length > 0 && (
+              <div className="mx-m mt-2 flex flex-col gap-1 rounded-lg bg-surface-container/60 px-3 py-2">
+                {uploadRows.map((u) => (
+                  <div key={u.name} className="flex items-center gap-2.5 text-[0.75rem] text-on-surface-var">
+                    <Loader2 size={13} className="shrink-0 animate-spin text-primary" />
+                    <span className="max-w-[40%] shrink-0 truncate" title={u.name}>{u.name}</span>
+                    <Meter size="thin" className="min-w-0 flex-1" label={`Uploading ${u.name}`} pct={u.pct} />
+                    <span className="shrink-0 tabular-nums text-on-surface-low">{u.pct}%</span>
+                    {!u.finishing && (
+                      <button type="button" aria-label="Cancel upload"
+                        className="shrink-0 rounded p-0.5 text-on-surface-low hover:text-danger"
+                        onClick={() => uploadAbortRef.current?.abort()}>
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="min-h-0 flex-1 overflow-y-auto py-1"
+              onDragOver={!showResults && activeRoot ? (e) => { e.preventDefault(); setRootDrop(true) } : undefined}
+              onDragLeave={() => setRootDrop(false)}
+              onDrop={!showResults && activeRoot ? (e) => {
+                e.preventDefault(); setRootDrop(false)
+                const files = Array.from(e.dataTransfer.files)
+                if (files.length) onUpload(activeRoot, files)
+              } : undefined}
+              style={rootDrop ? { boxShadow: 'inset 0 0 0 2px var(--color-primary)' } : undefined}>
+              {creating && (
+                <div className="flex items-center gap-1.5 px-m py-1.5">
+                  {creating === 'dir' ? <FolderPlus size={14} className="text-primary" /> : <FilePlus2 size={14} className="text-primary" />}
+                  {/* No Field here — an inline create row with only a decorative icon beside it, so
+                      the accessible name must be explicit. It tracks the MODE: "New folder name" and
+                      "New file name" are different questions, and the icon that distinguishes them is
+                      aria-hidden by default. A placeholder is not an accessible name. */}
+                  <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') submitCreate(); if (e.key === 'Escape') { setCreating(null); setNewName('') } }}
+                    onBlur={submitCreate} placeholder={creating === 'dir' ? 'folder name' : 'file name'}
+                    aria-label={creating === 'dir' ? 'New folder name' : 'New file name'}
+                    className="h-7 flex-1 rounded-md bg-surface-high px-2 text-[0.8125rem] text-on-surface outline-none focus:ring-2 focus:ring-inset focus:ring-primary" />
+                </div>
+              )}
+              {showResults
+                ? <SearchResults results={results} busy={searchBusy} error={searchErr} onOpen={(m) => openByPath(m.file)} />
+                : activeRoot
+                  ? <FileTree key={`${activeRoot}:${nonce}`} dirs={dirs} rootPath={activeRoot} activePath={fileTabs.activePath || null}
+                      gitStatuses={statuses} onOpenFile={openFile} artifactPaths={artifactPaths}
+                      onRename={onRename} onDelete={onDelete} onUpload={(entry, files) => onUpload(entry.path, files)}
+                      emptyLabel="This folder is empty" emptyUpload />
+                  : <Loading what="the file" />}
+            </div>
+          </div>
+        )}
+      </ListBesideDetail>
 
       {artModal && (
         <Modal title="Save as artifact" icon={<Box size={18} className="text-primary" />} onClose={() => setArtModal(null)}>
@@ -539,7 +548,7 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
           </div>
         </Modal>
       )}
-    </div>
+    </>
   )
 }
 

@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ANSWERS_AT_THE_EDGE, TEXT_BESIDE_ANSWERS } from './cardAnswers'
 import { motion } from 'framer-motion'
 import { ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { messageEnter } from '../design/motion'
@@ -252,28 +253,34 @@ export function ApprovalPrompt({
           {source && <span data-type="caption" className="min-w-0 truncate text-on-surface-low">From {source}</span>}
           {tagEnd && <span className="ml-auto flex shrink-0 items-center gap-xs">{tagEnd}</span>}
         </div>}
-        <CompactArgs tool={tool} args={args} queue />
-        {purpose && <p data-type="body-s" className="break-words text-on-surface">{purpose}</p>}
-        {meta}
-        {scope}
-        {answersReplacedBy ? (
-          <div data-held-answers="" style={held ? { minHeight: held } : undefined}>{answersReplacedBy}</div>
-        ) : (
-          <div ref={answersRef} className="flex min-w-0 flex-col gap-xs">
-            <div className="flex flex-wrap items-center gap-s">
-              {choices.map((c) => (
-                <ApprovalChoiceButton key={c.key} roomy={false} queue
-                  choice={{ ...c, onClick: () => (c.approves ? approve(c) : send(c)) }} />
-              ))}
-            </div>
-            {armed && approving && (
-              // Under the pressed control, and nothing is sent before it: every press of Allow only
-              // asks again, and Yes answers a press begun after a quiet moment (`InlineConfirm`).
-              <InlineConfirm sentence={`${confirmSentences(confirms).join(' ')} Run it?`} verb="run it"
-                onYes={() => send(approving)} onBack={() => setArmed(false)} />
-            )}
+        {/* A card of the queue holds its answers at its right edge from a 48rem list, under its
+            text below that; the panel's hosted form keeps them under it, in its decide bar. */}
+        <div className={`flex min-w-0 flex-col gap-xs ${hosted ? '' : TEXT_BESIDE_ANSWERS}`}>
+          <div className="flex min-w-0 flex-1 flex-col gap-xs">
+            <CompactArgs tool={tool} args={args} queue />
+            {purpose && <p data-card-summary="" data-type="body-s" className="break-words text-on-surface">{purpose}</p>}
+            {meta}
+            {scope}
           </div>
-        )}
+          {answersReplacedBy ? (
+            <div data-held-answers="" data-card-answers={hosted ? undefined : ''} className={hosted ? undefined : ANSWERS_AT_THE_EDGE} style={held ? { minHeight: held } : undefined}>{answersReplacedBy}</div>
+          ) : (
+            <div ref={answersRef} data-card-answers={hosted ? undefined : ''} className={`flex min-w-0 flex-col gap-xs ${hosted ? '' : ANSWERS_AT_THE_EDGE}`}>
+              <div className="flex flex-wrap items-center gap-s">
+                {choices.map((c) => (
+                  <ApprovalChoiceButton key={c.key} roomy={false} queue
+                    choice={{ ...c, onClick: () => (c.approves ? approve(c) : send(c)) }} />
+                ))}
+              </div>
+              {armed && approving && (
+                // Under the pressed control, and nothing is sent before it: every press of Allow only
+                // asks again, and Yes answers a press begun after a quiet moment (`InlineConfirm`).
+                <InlineConfirm sentence={`${confirmSentences(confirms).join(' ')} Run it?`} verb="run it"
+                  onYes={() => send(approving)} onBack={() => setArmed(false)} />
+              )}
+            </div>
+          )}
+        </div>
       </div>
     )
   }
