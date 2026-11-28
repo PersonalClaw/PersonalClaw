@@ -91,6 +91,26 @@ describe("an answer's React", () => {
     expect(onReact).toHaveBeenCalledWith(null)
   })
 
+  it('is a 44 px target below the large breakpoint, around the same 32 px face its neighbours draw', () => {
+    // The UI quality matrix measured React at 32 px at 320, 390, 412 and 768 wide. jsdom has no layout,
+    // so the classes that set the box are what is pinned; the matrix measures the box itself.
+    actions({ onReact: vi.fn() })
+    const react = screen.getByRole('button', { name: 'React' })
+    const cls = react.className.split(/\s+/)
+    expect(cls).toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
+    // Its face is the pill Copy and Branch draw, so it looks as they do.
+    const copyFace = screen.getByRole('button', { name: 'Copy' }).className.split(/\s+/)
+    const face = (react.querySelector('[data-act-face]') as HTMLElement).className.split(/\s+/)
+    for (const c of ['inline-flex', 'h-8', 'rounded-md', 'px-2']) {
+      expect(face, c).toContain(c)
+      expect(copyFace, c).toContain(c)
+    }
+    // Still a button in the tab order, with nothing that takes it out.
+    react.focus()
+    expect(document.activeElement).toBe(react)
+    expect(react.getAttribute('tabindex')).toBeNull()
+  })
+
   it('offers no React on an answer that takes none (still being written)', () => {
     actions()
     expect(screen.queryByRole('button', { name: 'React' })).toBeNull()
