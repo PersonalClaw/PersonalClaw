@@ -188,6 +188,25 @@ for (const theme of THEMES) {
   })
 }
 
+// Scratch only, not for merge: two settings routes at 1280 and 390 in each theme, shot for a
+// before and after comparison of a change meant to move nothing on screen.
+for (const theme of THEMES) {
+  for (const [w, h] of [[1280, 900], [390, 844]] as const) {
+    test.describe(`visual: zzb3 ${theme} ${w}`, { tag: '@visual' }, () => {
+      test.describe.configure({ timeout: 300_000 })
+      test.use({ viewport: { width: w, height: h } })
+      for (const route of ['settings/notifications', 'settings/design']) {
+        test(`zzb3 ${route} at ${w}`, async ({ page }) => {
+          await assertPristineFlywheel(page)
+          await seedTheme(page, theme)
+          const settle = await loadPinned(page, route)
+          await expectRouteScreenshot(page, `zzb3-${route.replace('/', '-')}-${w}-${theme}`, settle)
+        })
+      }
+    })
+  }
+}
+
 // ── The agent orb's states: every state at 64, 20 and 12 px ─────────────────
 // Settings → Design shows them on request (`pages/settings/AgentOrbStates.tsx`), and this
 // photographs that gallery alone, in both themes, with motion and under reduced motion. The
