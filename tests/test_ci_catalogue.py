@@ -748,6 +748,13 @@ def test_a_replay_order_rerun_on_a_job_that_runs_no_seeded_order_is_refused() ->
     assert set(reruns.values()) == {catalogue.RERUN_ALONE}
 
 
+def test_only_the_randomized_order_leg_replays_its_worker_s_order() -> None:
+    """Every other job reruns a failed test alone; the randomized-order leg replays the order it
+    failed in, since alone an order dependence passes and reads as a flake."""
+    replayed = [job.id for job in catalogue.read().jobs if job.rerun != catalogue.RERUN_ALONE]
+    assert replayed == ["random-order"]
+
+
 def test_a_change_tier_job_may_be_the_lint_feedback_job() -> None:
     """rails is of the change tier, which pr.yml runs on every pull request (#3915)."""
     cat = catalogue.load(

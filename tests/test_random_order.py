@@ -184,8 +184,9 @@ def test_an_order_that_fails_leaves_its_order_and_the_pre_cleanup_snapshot(tmp_p
         .splitlines()
     ]
     assert [line["nodeid"] for line in lines] == random_order.shuffled(ids, seed)
-    report = json.loads((tmp_path / "reports" / "state-leaks.json").read_text())
+    report = json.loads((tmp_path / random_order.FOLDER / f"state-leaks-{seed}.json").read_text())
     assert report["tests"] == 2
+    assert not (tmp_path / "reports" / "state-leaks.json").exists(), "each order keeps its own"
 
 
 def test_the_seed_names_itself_in_the_summary(tmp_path: Path) -> None:
