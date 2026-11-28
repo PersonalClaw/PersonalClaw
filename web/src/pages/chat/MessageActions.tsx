@@ -17,6 +17,15 @@ import { TOUCH_TARGET } from '../../ui/Toggle'
 const REVEAL = 'flex items-center gap-0.5 translate-y-0.5 opacity-0 transition duration-(--duration-effects)'
   + ' group-hover/msg:translate-y-0 group-hover/msg:opacity-100 focus-within:translate-y-0 focus-within:opacity-100'
 
+/** An answer's actions wrap below the large breakpoint. React is a 44 px target there
+ *  (`TOUCH_TARGET`), and the widest row (its time, its reaction, the answer pager and the five
+ *  actions) measured 348 px, past a 320 px screen's 288 px column, so the row and this group break
+ *  onto further lines rather than run off the edge. At 1024 and up nothing wraps, so the row is as
+ *  wide as it always was: a wrapping row is narrower at its narrowest, and a panel docked beside
+ *  the chat then pushes the chat column narrower too, down to where the composer's own controls
+ *  wrap. A user turn's actions (`UserActions`) keep the plain `REVEAL`. */
+const ANSWER_WRAP = 'max-lg:flex-wrap'
+
 /** A message's clock time, in the type role the design system reserves for it (`caption` — whose
  *  token comment names "timestamp micro-text" as its purpose).
  *
@@ -75,11 +84,12 @@ export function AssistantActions({ text, isLast, speaking, canFork = true, varia
   const copy = async () => { if (await copyText(text, 'this message')) { setCopied(true); setTimeout(() => setCopied(false), 1500) }; onCopy() }
   const hasVariants = variantCount > 1 && !!onSwitchVariant
   return (
-    <div className="mt-m flex items-center gap-1.5">
+    // Wraps below the large breakpoint (`ANSWER_WRAP`), and only there.
+    <div className={`mt-m flex items-center gap-1.5 ${ANSWER_WRAP}`}>
       <Stamp ts={ts} />
       {/* The reaction stays in sight with the time, not only on hover: it is what she said back. */}
       {reacted && <span id={reactedId} role="img" aria-label={`You reacted ${reacted.name}`} className="select-none leading-none">{reacted.emoji}</span>}
-      <div className={REVEAL}>
+      <div className={`${REVEAL} ${ANSWER_WRAP}`}>
         {hasVariants && <VariantSwitcher count={variantCount} idx={variantIdx} onSwitch={onSwitchVariant!} />}
         <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} />
         {onReact && <ReactControl reaction={reaction} describedBy={reacted ? reactedId : undefined} onReact={onReact} />}
