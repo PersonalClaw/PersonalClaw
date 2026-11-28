@@ -1595,10 +1595,12 @@ check of its own: `merge-verdict` is the trusted controller's alone (#3910).
   entry that reads `apps-partner`, the setup action with the entry's `python`, `node` and
   `programs`, the shard plan for one that reads `shard-history`, the build (`web-dist`) for one
   that waits on `web-build` and the browser legs' blob reports for one that waits on them (each
-  download may go through `.github/actions/download`, which tries download-artifact three times,
-  20 and then 60 seconds apart, and fails on the third failure: one artifact-service timeout, in
-  run 46182168374, left a suite leg with no record; the contract row
-  `a-stage-jobs-download-is-tried-three-times` holds the action to that); then
+  download goes through `.github/actions/download`, never download-artifact alone: it tries
+  download-artifact three times, 20 and then 60 seconds apart, and fails on the third failure,
+  since one artifact-service timeout, in run 46182168374, left a suite leg with no record. Each
+  call names its artifact as a literal `name` or `pattern`: given neither, download-artifact
+  downloads every artifact of the run and succeeds. The contract row
+  `a-stage-jobs-download-is-tried-three-times` holds the action and its calls to that); then
   one line,
   `python3 -m tools.ci run-job "$JOB" [--shard "$SHARD"] --out "$RUNNER_TEMP/run-job"`; then,
   whatever it answered, the entry's record under `ci-record-<slug>-<run id>-<attempt>`
