@@ -31,7 +31,7 @@ is marked *reserved*.
 12. The operator's auto-approve pattern (``hooks.auto_approve_tools``, at ``LEVEL_HOOK``): run
     ``hook_pattern``.
 13. What the call declares (``approval_grants.declared_answer``): run ``declared_read`` or
-    ``work_asks``. Not a grant, so neither the ceiling nor step 10 bounds it, as today.
+    ``work_asks``. Not a grant, so the ceiling does not bound it; steps 10 and 11 do.
 14. Trust reads, for a call whose effective risk is ``safe``, when neither Trust nor YOLO holds
     the chat: run ``trust_reads``.
 15. and 16. *reserved* (narrow grants, Trust edits #4077).
@@ -327,8 +327,12 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
         and stands(approval_grants.HOOK_PATTERN, approval_grants.LEVEL_HOOK)
     ):
         return ran(approval_grants.HOOK_PATTERN)
-    # 13. What the call declares: not a grant.
-    declared = approval_grants.declared_answer(call.event)
+    # 13. What the call declares: not a grant, but no answer to a call put to a person.
+    declared = (
+        ""
+        if to_a_person
+        else approval_grants.declared_answer(call.event, session_key=call.session, cwd=ctx.cwd)
+    )
     if declared:
         return ran(declared)
     # 14. Trust reads, for a read.

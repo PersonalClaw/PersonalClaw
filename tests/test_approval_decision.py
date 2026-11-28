@@ -134,6 +134,24 @@ def test_a_protected_folder_delete_asks_alone_past_every_grant(tmp_path, posture
     assert decision.asks_because == D.ASKS_PROTECTED
 
 
+@pytest.mark.parametrize(
+    "declared", [{"risk": "safe"}, {"work_asks": True}], ids=["a declared read", "work that asks"]
+)
+@pytest.mark.parametrize("posture", [{}, {"yolo": True}], ids=["no grant", "YOLO"])
+def test_what_a_call_declares_never_answers_a_call_put_to_a_person(tmp_path, declared, posture):
+    """What a call declares (step 13) answers no call put to a person (steps 10 and 11): a
+    declared read whose command deletes the working folder is asked, as any call would be."""
+    event = _event(f"rm -rf {tmp_path.resolve()}", **declared)
+    decision = D.decide(_call(event), _ctx(tmp_path, **posture))
+    assert (decision.verdict, decision.asks_because) == (D.ASK, D.ASKS_PROTECTED)
+    assert decision.decided_by == ""
+
+
+def test_a_declared_read_inside_the_bounds_still_runs_as_declared(tmp_path) -> None:
+    decision = D.decide(_call(_event("ls", risk="safe")), _ctx(tmp_path))
+    assert (decision.verdict, decision.decided_by) == (D.RUN, approval_grants.DECLARED_READ)
+
+
 def test_blocking_hooks_refuse_with_their_reason(tmp_path) -> None:
     ctx = _ctx(tmp_path, hooks=D.HOOKS_BLOCKED, hook_reason="policy:not here", yolo=True)
     decision = D.decide(_call(_event()), ctx)

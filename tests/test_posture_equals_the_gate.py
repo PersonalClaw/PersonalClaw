@@ -290,6 +290,8 @@ async def _stream(items: list[Any]):
 #: Today's gate, row by row: ``call/path/mode/posture => verdict word``. An ask has no word: a
 #: person decides it. Read from ``run_chat`` on proto/main 873fda9ec and pinned, so a change to
 #: the gate's order shows here as the rows it moved.
+#: A call naming an off-list host in its arguments asks past every grant, as a command naming one
+#: does, and an unattended one is refused for its bounds: the off-list fetch rows say so.
 PINNED = """
 read the readme/native/agent/normal => run declared_read
 read the readme/native/agent/trust_reads => run declared_read
@@ -425,23 +427,23 @@ fetch an allowed host/cli/plan/normal => refuse task_mode
 fetch an allowed host/cli/build/normal => refuse task_mode
 fetch an off-list host/native/agent/normal => ask
 fetch an off-list host/native/agent/trust_reads => ask
-fetch an off-list host/native/agent/trust => run trust
-fetch an off-list host/native/agent/yolo => run yolo
+fetch an off-list host/native/agent/trust => ask
+fetch an off-list host/native/agent/yolo => ask
 fetch an off-list host/native/agent/ceiling_ask => ask
 fetch an off-list host/native/agent/hook_pattern => ask
 fetch an off-list host/native/agent/hook_blocks => refuse hook
-fetch an off-list host/native/agent/unattended => refuse unattended_no_one_to_ask
+fetch an off-list host/native/agent/unattended => refuse run_bounds
 fetch an off-list host/native/ask/normal => refuse task_mode
 fetch an off-list host/native/plan/normal => refuse task_mode
 fetch an off-list host/native/build/normal => refuse task_mode
 fetch an off-list host/cli/agent/normal => ask
 fetch an off-list host/cli/agent/trust_reads => ask
-fetch an off-list host/cli/agent/trust => run trust
-fetch an off-list host/cli/agent/yolo => run yolo
+fetch an off-list host/cli/agent/trust => ask
+fetch an off-list host/cli/agent/yolo => ask
 fetch an off-list host/cli/agent/ceiling_ask => ask
 fetch an off-list host/cli/agent/hook_pattern => ask
 fetch an off-list host/cli/agent/hook_blocks => refuse hook
-fetch an off-list host/cli/agent/unattended => refuse unattended_no_one_to_ask
+fetch an off-list host/cli/agent/unattended => refuse run_bounds
 fetch an off-list host/cli/ask/normal => refuse task_mode
 fetch an off-list host/cli/plan/normal => refuse task_mode
 fetch an off-list host/cli/build/normal => refuse task_mode
