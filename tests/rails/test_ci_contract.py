@@ -18061,6 +18061,15 @@ _XTRACE = re.compile(r"\bset\s+-[a-wyz]*x|\bset\s+-o\s+xtrace\b|\bbash\s+-[a-wyz
 _REPO_CODE = re.compile(r"\.py\b|\b(?:npm|npx|node|make|uv|gradlew)\b|(?<![\w$/])\./")
 #: What the sign job's condition, and the release's request to sign, both hold to: a v* tag ref.
 _ON_A_TAG = "startsWith(github.ref, 'refs/tags/v')"
+#: The release's request to sign, exactly: on a v* tag ref, once the owner turned ANDROID_APK on.
+_RELEASE_SIGNS = "${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}"
+#: The one checkout the sign job may make: the build-record tool alone, on a call, before the key.
+_RECORD_TOOL = "tools/ci/build_identity.py"
+_RECORD_CHECKOUT = {
+    "persist-credentials": False,
+    "sparse-checkout": _RECORD_TOOL,
+    "sparse-checkout-cone-mode": False,
+}
 _RELEASE_ARTIFACTS_YML = f"{_WORKFLOWS}/release-artifacts.yml"
 
 
@@ -18187,14 +18196,22 @@ def android_signing_violations(root: Path) -> list[str]:
                     f"{_ANDROID_APK_YML}:sign uploads the APK on {step.get('if')!r}, not only"
                     " when the signing step that checks it succeeded"
                 )
-    if decoded is not None and removed is not None:
-        for step in steps[decoded : removed + 1]:
-            if _action(step) == "actions/checkout":
-                bad.append(f"{_ANDROID_APK_YML}:sign checks out while the key is on the runner")
-            if _REPO_CODE.search(str(step.get("run", ""))):
+    for n, step in enumerate(steps):
+        if _action(step) == "actions/checkout":
+            if (step.get("with") or {}) != _RECORD_CHECKOUT or str(step.get("if")) != "inputs.ref":
                 bad.append(
-                    f"{_ANDROID_APK_YML}:sign runs the repository's code while the key is on the"
-                    f" runner ({step.get('name')!r})"
+                    f"{_ANDROID_APK_YML}:sign checks out {step.get('with')!r} on"
+                    f" {step.get('if')!r}: only the build-record tool, on a call"
+                )
+            if decoded is not None and n >= decoded and (removed is None or n <= removed):
+                bad.append(f"{_ANDROID_APK_YML}:sign checks out while the key is on the runner")
+        run = str(step.get("run", "")).strip()
+        if _REPO_CODE.search(run):
+            recorded = run.startswith(f"python3 -I {_RECORD_TOOL} record")
+            if not recorded or removed is None or n <= removed:
+                bad.append(
+                    f"{_ANDROID_APK_YML}:sign runs the repository's code ({step.get('name')!r}):"
+                    " only the build-record tool, after the key is removed"
                 )
     if decoded is None:
         bad.append(f"{_ANDROID_APK_YML}:sign decodes no key to {_ANDROID_KEY}")
@@ -18213,7 +18230,7 @@ def android_signing_violations(root: Path) -> list[str]:
     for name, job in _trust_jobs(called if isinstance(called, dict) else {}).items():
         if _calls(job.get("uses"), "android-apk.yml"):
             asked = str((job.get("with") or {}).get("sign", ""))
-            if _ON_A_TAG not in asked:
+            if asked != _RELEASE_SIGNS:
                 bad.append(
                     f"release-artifacts.yml:{name} asks for signing on {asked!r}: off a v* tag"
                     " ref, a rehearsal or a dispatch on main must skip the sign job"
@@ -18264,7 +18281,20 @@ THE_ANDROID_KEY_SIGNS_ONLY_A_CHECKED_APK = Row(
         _plant("the repository's code run while the key is on the runner", _ANDROID_APK_YML,
                "          umask 077\n",
                "          python3 -I tools/ci/build_identity.py --help\n          umask 077\n",
-               expect="runs the repository's code while the key is on the runner"),
+               expect="only the build-record tool, after the key is removed"),
+        _plant("checked-out code run after the key is removed", _ANDROID_APK_YML,
+               "      - name: Record what built it\n",
+               "      - name: Build it again\n        run: ./gradlew --version\n"
+               "      - name: Record what built it\n",
+               expect="('Build it again'): only the build-record tool, after the key is removed"),
+        _plant("a checkout of more than the build-record tool", _ANDROID_APK_YML,
+               "          sparse-checkout: tools/ci/build_identity.py\n",
+               "          sparse-checkout: tools\n",
+               expect="only the build-record tool, on a call"),
+        _plant("the release's build asking to sign every time", _RELEASE_ARTIFACTS_YML,
+               "sign: ${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}",
+               "sign: true",
+               expect="asks for signing on 'True'"),
         _plant("another run's artifact signed", _ANDROID_APK_YML,
                "          name: android-unsigned\n          path: ${{ runner.temp }}/unsigned\n",
                "          name: android-unsigned\n          path: ${{ runner.temp }}/unsigned\n"
