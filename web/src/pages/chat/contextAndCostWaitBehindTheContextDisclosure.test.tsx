@@ -224,7 +224,7 @@ describe('near the limit', () => {
 describe('a new chat', () => {
   it('has no Context control, since there is nothing to read yet', async () => {
     render(<AppearanceProvider><ChatPage sub="" navigate={() => {}} query={{}} setQuery={() => {}} /></AppearanceProvider>)
-    await screen.findByRole('button', { name: /^Execution boundary:/ })
+    await screen.findByRole('button', { name: 'Chat preferences' })
     await settle()
     expect(contextButton()).toBeNull()
   })

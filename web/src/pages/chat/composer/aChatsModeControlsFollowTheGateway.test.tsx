@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react'
+import { gear, onGear } from '../../../test/chatGear'
 import { runState } from '../../../test/runState'
 
 // ── A chat's mode controls follow the gateway ──────────────────────────────────────────────────
@@ -187,20 +188,16 @@ async function open() {
   await settle()
 }
 
-/** The control that holds an axis, under either name it has had, and the menu it opens. */
-const AXES = {
-  permission: { trigger: /^(Execution boundary|Permission mode):/, menu: /^(Execution boundary|Permission mode)$/ },
-  task: { trigger: /^Task mode:/, menu: /^Task mode$/ },
-} as const
-type Axis = keyof typeof AXES
-const trigger = (axis: Axis) => screen.getByRole('button', { name: AXES[axis].trigger })
+/** The gear's menu that holds an axis. */
+const MENUS = { permission: 'Execution boundary', task: 'Task mode' } as const
+type Axis = keyof typeof MENUS
 
-/** Pick `label` from the control of `axis` as a pointer does: open it, choose the row. A control
- *  that does not open, or a row that cannot be chosen, picks nothing. */
+/** Pick `label` from the menu of `axis` as a pointer does: open the gear, choose the row. A menu
+ *  that is not there, or a row that cannot be chosen, picks nothing. */
 async function pick(axis: Axis, label: string) {
-  fireEvent.click(trigger(axis))
+  if (gear().getAttribute('aria-expanded') !== 'true') fireEvent.click(gear())
   await settle()
-  const menu = screen.queryByRole('menu', { name: AXES[axis].menu })
+  const menu = screen.queryByRole('menu', { name: MENUS[axis] })
   if (menu) {
     const row = within(menu).queryByRole('menuitemradio', { name: label })
     if (row) fireEvent.click(row)
@@ -209,7 +206,8 @@ async function pick(axis: Axis, label: string) {
 }
 
 
-const pillSays = (axis: Axis) => (trigger(axis).getAttribute('aria-label') ?? trigger(axis).textContent ?? '')
+/** What the gear says the chat is on, for an axis: "Execution boundary: Trust". */
+const pillSays = (axis: Axis) => `${MENUS[axis]}: ${onGear()[axis === 'permission' ? 'permission' : 'mode']}`
 
 /** The chat list as the gateway pushes it, this chat's row saying *mode*. */
 async function listSays(row: Record<string, unknown>) {

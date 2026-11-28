@@ -108,8 +108,8 @@ async function openThePrompt(before: () => void = () => {}) {
   )
   await screen.findByText(/Two of them, both in the parser/)
   before()
-  // The folder is changed from the Execution Boundary control beside the composer.
-  await user.click(screen.getByRole('button', { name: /^Execution boundary:/ }))
+  // The folder is changed from the Execution Boundary, in the chat's gear.
+  await user.click(screen.getByRole('button', { name: 'Chat preferences' }))
   await user.click(await screen.findByRole('menuitem', { name: /^Change working folder/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Working directory' })
   return { user, dialog, path: within(dialog).getByRole('textbox') as HTMLInputElement }

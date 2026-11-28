@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
+import { chooseInGear, gear, onGear } from '../../test/chatGear'
 import { runState } from '../../test/runState'
 
 // ── A new thread opens in the task mode its address names, and nothing is written from it ─────
@@ -120,14 +121,13 @@ function page(sub: string, initial: Query) {
   }
 }
 
-const pill = () => screen.getByRole('button', { name: /^Task mode:/ })
-// The permission mode is the Execution Boundary control's, beside the composer.
-const permission = () => screen.getByRole('button', { name: /^Execution boundary:/ })
+// The task mode and the permission mode are in the chat's gear, which says both.
+const modeShown = () => onGear().mode
+const permission = () => onGear().permission
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
-async function pick(control: () => HTMLElement, name: string) {
-  fireEvent.click(control())
-  fireEvent.click(await screen.findByRole('menuitemradio', { name }))
-  await waitFor(() => expect(control()).toHaveAccessibleName(new RegExp(`: ${name}$`)))
+async function pick(menu: 'Task mode' | 'Execution boundary', name: string) {
+  await chooseInGear(menu, name)
+  await waitFor(() => expect(menu === 'Task mode' ? modeShown() : permission()).toBe(name))
   await settle()
 }
 const callNames = () => [...new Set(h.calls.map(([name]) => name))].sort()
@@ -149,7 +149,7 @@ const detail = (task_mode: string) => () => Promise.resolve({
 /** The api calls a page at `sub` makes from an address with no mode, then unmounted. */
 async function callsWithNoMode(sub: string, ready: string): Promise<string[]> {
   const base = page(sub, {})
-  await waitFor(() => expect(pill()).toHaveAccessibleName(ready))
+  await waitFor(() => expect(modeShown()).toBe(ready))
   await settle()
   const names = callNames()
   base.unmount()
@@ -167,9 +167,9 @@ it('the gateway double tells a write from a read', () => {
 describe('a new thread', () => {
   for (const [mode, label] of [['plan', 'Plan'], ['build', 'Build'], ['ask', 'Ask']] as const) {
     it(`opens in the mode its address names (${mode}), with the calls an address with no mode makes and no write`, async () => {
-      const base = await callsWithNoMode('new', 'Task mode: Agent')
+      const base = await callsWithNoMode('new', 'Agent')
       const m = page('new', { mode })
-      await waitFor(() => expect(pill()).toHaveAccessibleName(`Task mode: ${label}`))
+      await waitFor(() => expect(modeShown()).toBe(label))
       await settle()
       expect(writes(), 'an address never changes how a chat runs').toEqual([])
       expect(callNames()).toEqual(base)
@@ -179,43 +179,43 @@ describe('a new thread', () => {
 
   it('opens in Agent for a mode the chat does not have, and corrects the address', async () => {
     const m = page('new', { mode: 'yolo' })
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Agent'))
+    await waitFor(() => expect(modeShown()).toBe('Agent'))
     await waitFor(() => expect(m.modeWrites()).toEqual([[{ mode: null }, { replace: true }]]))
     expect(m.address.query).toEqual({})
     expect(writes()).toEqual([])
   })
 
-  it('records a mode picked on the pill in the address', async () => {
+  it('records a mode picked in the gear in the address', async () => {
     const m = page('new', {})
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Agent'))
-    await pick(pill, 'Ask')
+    await waitFor(() => expect(modeShown()).toBe('Agent'))
+    await pick('Task mode', 'Ask')
     expect(m.modeWrites()).toEqual([[{ mode: 'ask' }, { replace: true }]])
     expect(m.address.query).toEqual({ mode: 'ask' })
   })
 
-  it('records a mode picked on the pill over the one the address names, and drops the key for Agent', async () => {
+  it('records a mode picked in the gear over the one the address names, and drops the key for Agent', async () => {
     const m = page('new', { mode: 'plan' })
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Plan'))
-    await pick(pill, 'Ask')
+    await waitFor(() => expect(modeShown()).toBe('Plan'))
+    await pick('Task mode', 'Ask')
     expect(m.address.query).toEqual({ mode: 'ask' })
-    await pick(pill, 'Agent')
+    await pick('Task mode', 'Agent')
     expect(m.address.query).toEqual({})
     expect(m.modeWrites()).toEqual([[{ mode: 'ask' }, { replace: true }], [{ mode: null }, { replace: true }]])
   })
 
   it('writes the address once for each mode picked, and never puts an old one back', async () => {
     const m = page('new', {})
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Agent'))
-    for (const name of ['Plan', 'Ask', 'Agent']) await pick(pill, name)
+    await waitFor(() => expect(modeShown()).toBe('Agent'))
+    for (const name of ['Plan', 'Ask', 'Agent']) await pick('Task mode', name)
     expect(m.modeWrites()).toEqual([[{ mode: 'plan' }, { replace: true }], [{ mode: 'ask' }, { replace: true }], [{ mode: null }, { replace: true }]])
     expect(m.address.query).toEqual({})
   })
 
   it('follows the address when it moves to another mode, and writes nothing over it', async () => {
     const m = page('new', { mode: 'plan' })
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Plan'))
+    await waitFor(() => expect(modeShown()).toBe('Plan'))
     m.go({ mode: 'build' })
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Build'))
+    await waitFor(() => expect(modeShown()).toBe('Build'))
     await settle()
     expect(m.modeWrites()).toEqual([])
     expect(m.address.query).toEqual({ mode: 'build' })
@@ -223,12 +223,12 @@ describe('a new thread', () => {
 
   it('follows the address back to an entry with no mode, which names Agent, and leaves that entry bare', async () => {
     const m = page('new', {})
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Agent'))
+    await waitFor(() => expect(modeShown()).toBe('Agent'))
     m.go({ mode: 'build' })
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Build'))
+    await waitFor(() => expect(modeShown()).toBe('Build'))
     m.go({})
     await settle()
-    expect(pill()).toHaveAccessibleName('Task mode: Agent')
+    expect(modeShown()).toBe('Agent')
     expect(m.address.query, 'the entry the person went Back to').toEqual({})
     expect(m.modeWrites()).toEqual([])
   })
@@ -239,9 +239,9 @@ describe('a link into a new thread that is already open', () => {
   // mode, and its approval goes back to Normal, as on a new thread a link opens: a link never
   // leaves a chat with an auto-approve the person picked for another mode.
   async function setUpByHand(m: ReturnType<typeof page>) {
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Agent'))
-    await pick(pill, 'Ask')
-    await pick(permission, 'Trust')
+    await waitFor(() => expect(modeShown()).toBe('Agent'))
+    await pick('Task mode', 'Ask')
+    await pick('Execution boundary', 'Trust')
     expect(m.address.query.mode).toBe('ask')
   }
   async function sendDraft() {
@@ -257,8 +257,8 @@ describe('a link into a new thread that is already open', () => {
     await setUpByHand(m)
     m.go({ ...m.address.query, mode: 'agent' })
     await settle()
-    expect(pill()).toHaveAccessibleName('Task mode: Agent')
-    expect(permission()).toHaveAccessibleName('Execution boundary: Normal')
+    expect(modeShown()).toBe('Agent')
+    expect(permission()).toBe('Normal')
     expect(m.address.query.mode).toBeUndefined()
     expect(await sendDraft()).toEqual([['createChatSession', []], ['sendChat', ['list the files']]])
   })
@@ -268,8 +268,8 @@ describe('a link into a new thread that is already open', () => {
     await setUpByHand(m)
     m.go({ ...m.address.query, mode: 'build' })
     await settle()
-    expect(pill()).toHaveAccessibleName('Task mode: Build')
-    expect(permission()).toHaveAccessibleName('Execution boundary: Normal')
+    expect(modeShown()).toBe('Build')
+    expect(permission()).toBe('Normal')
     expect(await sendDraft()).toEqual([['createChatSession', []], ['setTaskMode', ['build']], ['sendChat', ['list the files']]])
   })
 
@@ -278,8 +278,8 @@ describe('a link into a new thread that is already open', () => {
     await setUpByHand(m)
     m.go({ mode: 'ask' })
     await settle()
-    expect(pill()).toHaveAccessibleName('Task mode: Ask')
-    expect(permission()).toHaveAccessibleName('Execution boundary: Trust')
+    expect(modeShown()).toBe('Ask')
+    expect(permission()).toBe('Trust')
   })
 })
 
@@ -287,15 +287,15 @@ describe('an existing thread', () => {
   for (const mode of ['plan', 'build', 'agent', 'yolo']) {
     it(`keeps the mode it has over the one its address names (${mode}), with the calls an address with no mode makes and no write`, async () => {
       h.detail = detail('ask')
-      const base = await callsWithNoMode(SESSION, 'Task mode: Ask')
+      const base = await callsWithNoMode(SESSION, 'Ask')
       const m = page(SESSION, { mode })
-      await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Ask'))
+      await waitFor(() => expect(modeShown()).toBe('Ask'))
       await waitFor(() => expect(m.address.query).toEqual({ mode: 'ask' }))
       m.go({ mode: 'build' })
       await settle()
       m.go({ mode: 'plan' })
       await settle()
-      expect(pill()).toHaveAccessibleName('Task mode: Ask')
+      expect(modeShown()).toBe('Ask')
       expect(m.address.query).toEqual({ mode: 'ask' })
       expect(writes(), 'an address never changes how a chat runs').toEqual([])
       expect(callNames()).toEqual(base)
@@ -304,8 +304,8 @@ describe('an existing thread', () => {
 
   it('does not show the address\'s mode while its first read is out, and writes nothing to the address', async () => {
     const m = page(SESSION, { mode: 'plan' })
-    await waitFor(() => expect(pill()).toBeTruthy())
-    expect(pill(), 'a thread\'s mode is the one it has, never the one a link names').toHaveAccessibleName('Task mode: Agent')
+    await waitFor(() => expect(gear()).toBeTruthy())
+    expect(modeShown(), 'a thread\'s mode is the one it has, never the one a link names').toBe('Agent')
     await settle()
     expect(m.modeWrites()).toEqual([])
     expect(writes()).toEqual([])
@@ -314,11 +314,11 @@ describe('an existing thread', () => {
   it('does not follow the address to another mode, and puts its own mode back in the address', async () => {
     h.detail = detail('ask')
     const m = page(SESSION, { mode: 'ask' })
-    await waitFor(() => expect(pill()).toHaveAccessibleName('Task mode: Ask'))
+    await waitFor(() => expect(modeShown()).toBe('Ask'))
     await settle()
     m.go({ mode: 'plan' })
     await waitFor(() => expect(m.modeWrites()).toEqual([[{ mode: 'ask' }, { replace: true }]]))
-    expect(pill()).toHaveAccessibleName('Task mode: Ask')
+    expect(modeShown()).toBe('Ask')
     expect(m.address.query).toEqual({ mode: 'ask' })
   })
 

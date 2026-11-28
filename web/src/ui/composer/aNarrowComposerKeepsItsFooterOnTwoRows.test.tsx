@@ -5,14 +5,14 @@ import type { ComposerData } from './types'
 // ── A phone's composer keeps its footer on two rows (#3808) ──────────────────────────────────────
 //
 // At 390 px the footer wrapped one control per row, with `+` alone on the first, so the composer
-// grew to 316 px against #3804's 276. On a phone the footer is two rows: `+` and the
-// agent-and-model pill on the first, beside the send cluster, the pill truncating its label rather
-// than wrapping under `+`; the composer's other controls (the chat's Chat preferences gear, the host's
-// task mode and Execution Boundary, and the Context control once there is a reading) on the second, their pills
-// capped so all four share it. A host with no first
-// group (the loop composer) and any wider composer keep the one wrapping row. Both layouts are one
-// tree, so crossing the breakpoint remounts nothing. jsdom lays nothing out, so this pins the
-// structure; `e2e/composerFooterGeometry.spec.ts` measures the rows in a browser.
+// grew to 316 px against #3804's 276. On a phone the footer is two rows: `+` and the agent and
+// model pickers on the first, beside the send cluster with the chat's gear at its edge, the pickers
+// truncating their labels rather than wrapping under `+`; the composer's other controls (a host's
+// pills, and the Context control once there is a reading) on the second, their pills capped so
+// three share it. A host with no first group (the loop composer) and any wider composer keep the
+// one wrapping row. Both layouts are one tree, so crossing the breakpoint remounts nothing. jsdom
+// lays nothing out, so this pins the structure; `e2e/composerFooterGeometry.spec.ts` measures the
+// rows in a browser.
 
 vi.mock('../../lib/api', async (orig) => {
   const real = await orig<typeof import('../../lib/api')>()
@@ -28,7 +28,7 @@ vi.mock('../../lib/api', async (orig) => {
 
 const { Composer } = await import('../Composer')
 const { PillButton } = await import('./controls')
-const { ChatPreferencesGear } = await import('../../pages/chat/composer/ChatPreferences')
+const { ChatPreferencesMenu } = await import('../../pages/chat/composer/ChatPreferences')
 
 const DATA = {
   agents: [{ name: 'researcher' }],
@@ -59,15 +59,15 @@ function flip(mobile: boolean) {
   act(() => { viewport.mobile = mobile; for (const l of viewport.listeners) l() })
 }
 
+/** A composer with the chat's gear, a host pill (a loop's, say) and the Context control. */
 function composer(controls = CHAT_CONTROLS) {
   render(
     <Composer value="" onChange={() => {}} onSend={() => {}} onAttach={() => {}} onOpenPrompts={() => {}} controls={controls} data={DATA}
       selection={{ agent: 'researcher', model: 'Acme:deep', approval: 'normal', taskMode: 'agent', reasoning: '' }}
-      hostPills={<>
-        <ChatPreferencesGear open={false} onOpen={() => {}} changed={[]} />
-        <PillButton icon={null} label="Agent" dimension="Task mode" open={false} toggle={() => {}} />
-        <PillButton icon={null} label="Normal" dimension="Execution boundary" open={false} toggle={() => {}} />
-      </>} />,
+      contextPct={12}
+      hostPills={<PillButton icon={null} label="Attended" dimension="Mode" open={false} toggle={() => {}} />}
+      preferences={<ChatPreferencesMenu taskMode="plan" onTaskMode={async () => null} approval="yolo" onMore={() => {}} changed={[]}
+        boundary={() => null} />} />,
   )
 }
 
@@ -87,12 +87,18 @@ afterEach(() => { vi.unstubAllGlobals() })
 describe('on a phone', () => {
   beforeEach(() => setViewport(true))
 
-  it('puts + and the agent-and-model pill in the first row, which keeps room for the send cluster', () => {
+  it('puts + and the agent and model pickers in the first row, beside the send cluster with the gear at its edge', () => {
     composer()
     expect(footer().getAttribute('data-composer-footer')).toBe('two-rows')
     expect(rowOf('Add to message')).toBe('lead')
-    expect(rowOf(/^Agent and model: /)).toBe('lead')
+    expect(rowOf(/^Agent: /)).toBe('lead')
+    expect(rowOf(/^Model: /)).toBe('lead')
     expect(rowOf('Send message')).toBe('actions')
+    expect(rowOf('Chat preferences')).toBe('actions')
+    const standing = document.querySelector('[data-chat-standing]') as HTMLElement
+    expect(standing.textContent).toBe('Plan · YOLO')
+    // The word beside the gear gives way on a phone: capped, and cut short rather than wrapped.
+    expect(standing.className.split(/\s+/)).toEqual(expect.arrayContaining(['max-md:max-w-[5.25rem]', 'truncate', 'min-w-0']))
     const lead = document.querySelector('[data-composer-lead]') as HTMLElement
     expect(lead.className, 'the first group never wraps').toMatch(/\bflex-nowrap\b/)
     expect(lead.className, 'it fills the row beside the actions from a small basis').toMatch(/\bflex-1\b.*\bbasis-\[6\.5rem\]/)
@@ -100,7 +106,7 @@ describe('on a phone', () => {
 
   it('puts every other control in the second row, a line of its own after the send cluster', () => {
     composer()
-    for (const name of ['Task mode: Agent', 'Execution boundary: Normal', 'Chat preferences']) expect(rowOf(name), String(name)).toBe('rest')
+    for (const name of ['Mode: Attended', 'Context']) expect(rowOf(name), String(name)).toBe('rest')
     const rest = document.querySelector('[data-composer-row="rest"]') as HTMLElement
     expect(rest.className).toMatch(/\border-last\b/)
     expect(rest.className).toMatch(/\bbasis-full\b/)
@@ -112,13 +118,13 @@ describe('on a phone', () => {
     for (const cap of ['[--composer-pill-max:5.25rem]', '[--composer-pill-max-wide:5.25rem]', 'max-[359px]:[--composer-pill-max:4.25rem]', 'max-[359px]:[--composer-pill-max-wide:4.25rem]']) {
       expect(rest.className.split(/\s+/), cap).toContain(cap)
     }
-    expect(button('Task mode: Agent').className).toContain('max-w-[var(--composer-pill-max,160px)]')
+    expect(button('Mode: Attended').className).toContain('max-w-[var(--composer-pill-max,160px)]')
   })
 
-  it('lets the pill give up width to its label: every box up to the first group is a shrinkable flex item', () => {
+  it.each([[/^Agent: /], [/^Model: /]])('lets %s give up width to its label: every box up to the first group is a shrinkable flex item', (name) => {
     composer()
     const lead = document.querySelector('[data-composer-lead]') as HTMLElement
-    for (let el: HTMLElement | null = button(/^Agent and model: /); el && el !== lead; el = el.parentElement) {
+    for (let el: HTMLElement | null = button(name); el && el !== lead; el = el.parentElement) {
       const what = el.tagName.toLowerCase() + (el.getAttribute('aria-label') ? ` "${el.getAttribute('aria-label')}"` : '')
       expect(el.className, `${what} can shrink`).toMatch(/\bmin-w-0\b/)
       expect(isFlex(el.parentElement!), `${what}'s parent lays it out as a flex item`).toBe(true)
@@ -132,9 +138,10 @@ describe('wider than a phone', () => {
   it('keeps every control in one row beside the send cluster', () => {
     composer()
     expect(footer().getAttribute('data-composer-footer')).toBe('one-row')
-    for (const name of ['Add to message', /^Agent and model: /, 'Task mode: Agent', 'Execution boundary: Normal', 'Chat preferences']) {
+    for (const name of ['Add to message', /^Agent: /, /^Model: /, 'Mode: Attended', 'Context']) {
       expect(rowOf(name), String(name)).toBe('lead')
     }
+    expect(rowOf('Chat preferences')).toBe('actions')
     expect(document.querySelector('[data-composer-row="rest"]')).toBeNull()
   })
 })
@@ -144,7 +151,7 @@ describe('a host with no first group (the loop composer)', () => {
     setViewport(true)
     composer(LOOP_CONTROLS)
     expect(footer().getAttribute('data-composer-footer')).toBe('one-row')
-    expect(rowOf('Task mode: Agent')).toBe('lead')
+    expect(rowOf('Mode: Attended')).toBe('lead')
   })
 })
 
@@ -153,17 +160,17 @@ describe('crossing the breakpoint', () => {
     setViewport(false)
     composer()
     const plus = button('Add to message')
-    const task = button('Task mode: Agent')
+    const gear = button('Chat preferences')
     const send = button('Send message')
     plus.focus()
     flip(true)
     expect(footer().getAttribute('data-composer-footer')).toBe('two-rows')
     expect(button('Add to message')).toBe(plus)
-    expect(button('Task mode: Agent')).toBe(task)
+    expect(button('Chat preferences')).toBe(gear)
     expect(button('Send message')).toBe(send)
     expect(document.activeElement).toBe(plus)
     flip(false)
-    expect(button('Task mode: Agent')).toBe(task)
+    expect(button('Chat preferences')).toBe(gear)
     expect(document.activeElement).toBe(plus)
   })
 })

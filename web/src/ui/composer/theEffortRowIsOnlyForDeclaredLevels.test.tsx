@@ -208,9 +208,9 @@ describe('the composer footer has one agent-and-model control and no separate ef
       <Composer value="" onChange={() => {}} onSend={() => {}} controls={CONTROLS} data={DATA}
         selection={{ ...sel, approval: 'normal', taskMode: 'agent', reasoning: '' }} />,
     )
-    expect(screen.getAllByRole('button', { name: /^Agent and model: / })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: /^Agent(: |$)/ }), 'no separate agent pill').toBeNull()
-    expect(screen.queryByRole('button', { name: /^Model(: |$)/ }), 'no separate model pill').toBeNull()
+    // Two pickers, agent then model; the effort rides the model's.
+    expect(screen.getAllByRole('button', { name: /^Agent: / })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Model: / })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /Reasoning effort|^Effort/ }), 'no effort control outside the pill').toBeNull()
   })
 })

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react'
+import { gear, onGear } from '../../../test/chatGear'
 import { useState } from 'react'
 
 // ── A permission mode the gateway refuses at a chat's start is not shown as the chat's ───────────
@@ -118,18 +119,19 @@ function NewChat({ follow }: { follow: boolean }) {
   )
 }
 
-const permission = () => screen.getByRole('button', { name: /^(Execution boundary|Permission mode):/ })
+/** The permission mode the chat's gear says. */
+const permission = () => onGear().permission
 
 async function pickThenSend(label: string, follow: boolean) {
   render(<NewChat follow={follow} />)
-  await waitFor(() => expect(permission()).toBeTruthy())
+  await waitFor(() => expect(gear()).toBeTruthy())
   await settle()
-  fireEvent.click(permission())
+  fireEvent.click(gear())
   await settle()
-  const menu = screen.getByRole('menu', { name: /^(Execution boundary|Permission mode)$/ })
+  const menu = screen.getByRole('menu', { name: 'Execution boundary' })
   fireEvent.click(within(menu).getByRole('menuitemradio', { name: label }))
   await settle()
-  expect(permission(), 'a new chat keeps the pick until it is made').toHaveAccessibleName(new RegExp(`: ${label}$`))
+  expect(permission(), 'a new chat keeps the pick until it is made').toBe(label)
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
   await waitFor(() => expect(h.calls.some(([n]) => n === 'setApprovalMode')).toBe(true))
   await settle(120)
@@ -139,19 +141,19 @@ describe('a permission mode picked on a new chat', () => {
   it.each([['Trust'], ['YOLO']])('🔴 refused at the chat’s start, shows Normal on the page the send started from (%s)', async (label) => {
     await pickThenSend(label, false)
     expect(toasts.some((t) => t.includes('approval mode') && t.includes('operator setting')), 'the refusal is said').toBe(true)
-    expect(permission()).toHaveAccessibleName(/: Normal$/)
+    expect(permission()).toBe('Normal')
   })
 
   it.each([['Trust'], ['YOLO']])('refused at the chat’s start, shows Normal on the chat it opens (%s)', async (label) => {
     await pickThenSend(label, true)
     expect(toasts.some((t) => t.includes('approval mode')), 'the refusal is said').toBe(true)
-    await waitFor(() => expect(permission()).toHaveAccessibleName(/: Normal$/))
+    await waitFor(() => expect(permission()).toBe('Normal'))
   })
 
   it('taken at the chat’s start, is shown', async () => {
     h.refuse = false
     await pickThenSend('Trust', true)
     expect(toasts.filter((t) => t.includes('approval mode'))).toEqual([])
-    await waitFor(() => expect(permission()).toHaveAccessibleName(/: Trust$/))
+    await waitFor(() => expect(permission()).toBe('Trust'))
   })
 })

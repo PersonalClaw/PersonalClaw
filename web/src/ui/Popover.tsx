@@ -50,7 +50,7 @@ const FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]),select:no
  *  already is for the other two — `portalPos` clamps `left` into the viewport. */
 export function Popover({
   trigger, children, align = 'left', width, placement = 'top', openSignal, portal = false, className,
-  followWhileTyping = false, phoneSheet = false,
+  followWhileTyping = false, phoneSheet = false, tabWalks = false,
 }: {
   trigger: (open: boolean, toggle: () => void) => ReactNode
   children: (close: () => void) => ReactNode
@@ -72,6 +72,10 @@ export function Popover({
   /** From 320 to 768 px, open as a `PhoneSheet` (a bottom sheet over a scrim, named by the trigger,
    *  its rows 44 px) in place of the anchored flyout. Off by default; wider, it is the flyout. */
   phoneSheet?: boolean
+  /** With `portal`: the flyout holds more than one popup (the chat's gear: two menus and a button),
+   *  each its own tab stop, so Tab walks between them as it walks any flyout's stops, though they
+   *  own their arrows. Each must then leave Tab alone (`TaskModeMenu`'s `walkedByTab`). */
+  tabWalks?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const isMobile = useIsMobile()
@@ -288,7 +292,7 @@ export function Popover({
    *  from in the first place.
    */
   const onFlyoutKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Tab' || ownsItsKeyboard()) return
+    if (e.key !== 'Tab' || (!tabWalks && ownsItsKeyboard())) return
     const stops = [...(menuRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
       .filter((el) => el.tabIndex >= 0 && !el.closest('[inert],[aria-hidden="true"]'))
     const at = stops.indexOf(document.activeElement as HTMLElement)

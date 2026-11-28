@@ -143,6 +143,9 @@ export interface ComposerProps {
    *  control (what the next turn may do, and where), and the loop composer's "Runs on", a choice
    *  that belongs to what that host creates. */
   hostPills?: ReactNode
+  /** The host's preferences control, drawn at the composer's right edge, before the actions: the
+   *  chat's gear. */
+  preferences?: ReactNode
   /** When true, a draft can be sent while a turn runs instead of being dropped. */
   canQueue?: boolean
   /** Whether the running turn takes a draft in (Steer) rather than running it after the turn
