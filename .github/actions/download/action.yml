@@ -1,0 +1,57 @@
+name: Download an artifact of this run, tried three times
+description: >-
+  actions/download-artifact, tried again after 20 seconds and again after 60 when it fails.
+  The artifact service can time out on a single call (run 46182168374: "Failed to ListArtifacts:
+  Unable to make request: ETIMEDOUT"), and one download that gives up on its first timeout leaves
+  a suite leg with no record, which the verdict reads as a missing result. A download that fails
+  three times still fails the step, so its leg still reads red: a retry here hides no test
+  result, it only stops one timeout from reading as one. The job checks out the repository
+  first, as for any local action. tests/rails/test_ci_contract.py holds this file to three tries
+  of download-artifact at the pin the tier workflows use, and the two waits between them.
+inputs:
+  name:
+    description: download-artifact's `name`. Empty downloads by `pattern` instead.
+    default: ""
+  pattern:
+    description: download-artifact's `pattern`, for a download of several artifacts.
+    default: ""
+  merge-multiple:
+    description: download-artifact's `merge-multiple`.
+    default: "false"
+  path:
+    description: download-artifact's `path`.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: first
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      continue-on-error: true
+      with:
+        name: ${{ inputs.name }}
+        pattern: ${{ inputs.pattern }}
+        merge-multiple: ${{ inputs.merge-multiple }}
+        path: ${{ inputs.path }}
+    - if: steps.first.outcome == 'failure'
+      shell: bash
+      run: sleep 20
+    - id: second
+      if: steps.first.outcome == 'failure'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      continue-on-error: true
+      with:
+        name: ${{ inputs.name }}
+        pattern: ${{ inputs.pattern }}
+        merge-multiple: ${{ inputs.merge-multiple }}
+        path: ${{ inputs.path }}
+    - if: steps.second.outcome == 'failure'
+      shell: bash
+      run: sleep 60
+    - id: third
+      if: steps.second.outcome == 'failure'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.name }}
+        pattern: ${{ inputs.pattern }}
+        merge-multiple: ${{ inputs.merge-multiple }}
+        path: ${{ inputs.path }}
