@@ -2,16 +2,20 @@
 
 **Library** in the sidebar is one place for everything you keep: the notes, files and links you saved,
 the pages and documents your chats made, the reports your schedules write and what your intents find.
-Its three tabs are **Library**, **Memory** and **Files**. This page is about the first.
+Its tabs are **Artifacts**, **Memory**, **Files**, **Apps** (the apps you installed; the Store, where you
+find more, is a tab of Capabilities at `#/store`) and **More** (the Power user view). This page is about
+Artifacts and More.
 
 ---
 
-## One list, with a preview beside it
+## One list, with a side panel
 
 The list holds each thing once, newest activity first: what you pinned at the top, then what you were
-reading, then today, this week and earlier. Selecting a row opens it in the preview beside the list,
-and the row stays selected in the address (`#/library?item=<ref>`), so a reload, Back and a copied
-link open it again. On a phone the preview opens full screen, and Back returns to the row.
+reading, then today, this week and earlier. Selecting a row slides its preview out in the side panel
+beside the list; drag the panel's edge to make it wider (it keeps the width on this device), or press
+**Expand** to read it at the page's width. The row stays selected in the address
+(`#/library?item=<ref>`), so a reload, Back and a copied link open it again. With less room, on a
+phone, the preview lies over the list, and Back returns to the row.
 
 The header holds, in order:
 
@@ -72,10 +76,11 @@ tag named before you change it.
 When two items say different things, both are marked, and **Compare them** shows the two claims side
 by side. You choose which one the agent goes by, or say both can be right; both are always kept.
 
-## The Power user view
+## More: the Power user view
 
-The **Power user view** switch in the header adds detail and changes nothing else. With it on, a tab
-list runs down the left of the page: **Graph** (the default), **Items**, **Tags**, **Conflicts** and
+The **Power user view** is the More tab (`#/library?view=more`), and its switch is in More's header.
+It adds detail and changes nothing else; while it is on, Artifacts' count line and each preview's
+About show its detail rows too. With it on, More's tab list runs down the left of the page: **Graph** (the default), **Items**, **Tags**, **Conflicts** and
 **Decisions**, with **Library settings** pinned at its foot. Each tab says one fact under its name, and
 a tab with nothing to say says nothing.
 
@@ -100,8 +105,8 @@ Turning it off hides no control. Re-index search by meaning and Process everythi
 page's "…", the State filter shows what is still being read or couldn't be read, and each item keeps its
 own graph on its page.
 
-The setting is kept on the gateway, so it is the same in every browser, the desktop app and the phone.
-A link to one of its tabs (`#/library?view=graph`, and `tags`, `conflicts`, `decisions`, `items` or
+With it off, More says what it adds and offers **Turn on**. The setting is kept on the gateway, so it
+is the same in every browser, the desktop app and the phone. A link to one of its tabs (`#/library?view=graph`, and `tags`, `conflicts`, `decisions`, `items` or
 `settings`) shows that tab whatever the setting, as a link restores what you were looking at: "On for
 this visit. Your setting is off." says so, with **Keep it on**. A link never changes the setting; the
 switch and Keep it on are the only things that do. ⌘K has **Turn on Power user view** (or off) and a row

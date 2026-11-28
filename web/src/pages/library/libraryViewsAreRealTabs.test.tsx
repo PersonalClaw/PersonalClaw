@@ -29,7 +29,8 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const mount = () => {
-  const r = route({})
+  // The view's tabs are the More tab's.
+  const r = route({ view: 'more' })
   render(<LibraryPage sub="" navEpoch={0} query={r.state.query} setQuery={r.setQuery} navigate={r.navigate} />)
   return r
 }
