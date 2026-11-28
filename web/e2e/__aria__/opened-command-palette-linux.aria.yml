@@ -49,77 +49,78 @@
   - button "<theme> status — Gateway connected"
 - searchbox "Search pages, actions and content"
 - text: esc
-- listbox "Commands and results":
-  - option "Home Go to" [selected]
-  - option "Chat Go to"
-  - option "Projects Go to"
-  - option "Library Go to"
-  - option "Inbox Go to"
-  - option "Automations Go to"
-  - option "Capabilities Go to"
-  - option "Settings Go to"
-  - option "Needs you Go to"
-  - option "Notifications Go to"
-  - option "All tasks Go to"
-  - option "Terminal Go to"
-  - option "Discover Go to"
-  - option "Agents Go to"
-  - option "Skills Go to"
-  - option "Learning Go to"
-  - option "Tools Go to"
-  - option "Prompts Go to"
-  - option "Apps Go to"
-  - option "Store Go to"
-  - option "Add a tool server Action"
-  - 'option "Library: feeds, intents and reports Action"'
-  - option "New intent Action"
-  - option "Follow a feed or folder Action"
-  - option "Schedule a report Action"
-  - option "Turn on Power user view Action"
-  - option "Library › Graph Go to"
-  - option "Library › Tags Go to"
-  - option "Library › Conflicts Go to"
-  - option "Library › Decisions Go to"
-  - option "Library settings Go to"
-  - option "Memory Go to"
-  - option "Files Go to"
-  - option "Workflows Go to"
-  - option "Start a loop Action"
-  - option "Open Settings Action"
-  - option "Command palette Not available here Action · Ctrl+K or Ctrl+Shift+P" [disabled]
-  - option "Show or hide the sidebar Action · Ctrl+B"
-  - 'option "Show or hide the terminal drawer Action · Ctrl+J or Ctrl+`"'
-  - 'option "Focus mode: hide the sidebar and the side pane Action · Ctrl+\\"'
-  - 'option "Reading mode: fold the composer Open a chat to fold its composer Action · Ctrl+Shift+." [disabled]'
-  - option "Show or hide the chat's working folder Open a chat to see its working folder Action · Ctrl+Shift+E" [disabled]
-  - option "Go to the next thing that needs you Action · Ctrl+Alt+A"
-  - option "Mark every chat as read Action · Shift+Esc"
-  - option "Go to your previous message in this chat Open a chat with four or more of your messages Action · Alt+↑" [disabled]
-  - option "Go to your next message in this chat Open a chat with four or more of your messages Action · Alt+↓" [disabled]
-  - option "New chat Action · Ctrl+N"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Open chat # in the sidebar Action · Ctrl+#"
-  - option "Approve the focused request Move focus to an approval, then press the key there Action · Ctrl+Enter" [disabled]
-  - option "Restore the last prompt Press it in an empty composer Action · ↑" [disabled]
-  - option "Stop the running turn Press it in a chat while a turn runs Action · Esc" [disabled]
-  - option "Personal Go to"
-  - option "Repeatable Go to"
-  - option "Start a chat in Personal Action"
-  - option "Start a chat in Repeatable Action"
-  - option "New project Action"
-  - option "Import a project Action"
-  - option "All loops Go to"
-  - option "New goal loop in a project Open a project to use this. Action" [disabled]
-  - option "New task in a project Open a project to use this. Action" [disabled]
-  - option "Edit a project's brief Open a project to use this. Action" [disabled]
-  - option "Edit a project's instructions Open a project to use this. Action" [disabled]
-  - option "Open a project's folder Open a project to use this. Action" [disabled]
-  - option "What a new chat in a project is told Open a project to use this. Action" [disabled]
+- group "Results list":
+  - listbox "Commands and results":
+    - option "Home Go to" [selected]
+    - option "Chat Go to"
+    - option "Projects Go to"
+    - option "Library Go to"
+    - option "Inbox Go to"
+    - option "Automations Go to"
+    - option "Capabilities Go to"
+    - option "Settings Go to"
+    - option "Needs you Go to"
+    - option "Notifications Go to"
+    - option "All tasks Go to"
+    - option "Terminal Go to"
+    - option "Discover Go to"
+    - option "Agents Go to"
+    - option "Skills Go to"
+    - option "Learning Go to"
+    - option "Tools Go to"
+    - option "Prompts Go to"
+    - option "Apps Go to"
+    - option "Store Go to"
+    - option "Add a tool server Action"
+    - 'option "Library: feeds, intents and reports Action"'
+    - option "New intent Action"
+    - option "Follow a feed or folder Action"
+    - option "Schedule a report Action"
+    - option "Turn on Power user view Action"
+    - option "Library › Graph Go to"
+    - option "Library › Tags Go to"
+    - option "Library › Conflicts Go to"
+    - option "Library › Decisions Go to"
+    - option "Library settings Go to"
+    - option "Memory Go to"
+    - option "Files Go to"
+    - option "Workflows Go to"
+    - option "Start a loop Action"
+    - option "Open Settings Action"
+    - option "Command palette Not available here Action · Ctrl+K or Ctrl+Shift+P" [disabled]
+    - option "Show or hide the sidebar Action · Ctrl+B"
+    - 'option "Show or hide the terminal drawer Action · Ctrl+J or Ctrl+`"'
+    - 'option "Focus mode: hide the sidebar and the side pane Action · Ctrl+\\"'
+    - 'option "Reading mode: fold the composer Open a chat to fold its composer Action · Ctrl+Shift+." [disabled]'
+    - option "Show or hide the chat's working folder Open a chat to see its working folder Action · Ctrl+Shift+E" [disabled]
+    - option "Go to the next thing that needs you Action · Ctrl+Alt+A"
+    - option "Mark every chat as read Action · Shift+Esc"
+    - option "Go to your previous message in this chat Open a chat with four or more of your messages Action · Alt+↑" [disabled]
+    - option "Go to your next message in this chat Open a chat with four or more of your messages Action · Alt+↓" [disabled]
+    - option "New chat Action · Ctrl+N"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Open chat # in the sidebar Action · Ctrl+#"
+    - option "Approve the focused request Move focus to an approval, then press the key there Action · Ctrl+Enter" [disabled]
+    - option "Restore the last prompt Press it in an empty composer Action · ↑" [disabled]
+    - option "Stop the running turn Press it in a chat while a turn runs Action · Esc" [disabled]
+    - option "Personal Go to"
+    - option "Repeatable Go to"
+    - option "Start a chat in Personal Action"
+    - option "Start a chat in Repeatable Action"
+    - option "New project Action"
+    - option "Import a project Action"
+    - option "All loops Go to"
+    - option "New goal loop in a project Open a project to use this. Action" [disabled]
+    - option "New task in a project Open a project to use this. Action" [disabled]
+    - option "Edit a project's brief Open a project to use this. Action" [disabled]
+    - option "Edit a project's instructions Open a project to use this. Action" [disabled]
+    - option "Open a project's folder Open a project to use this. Action" [disabled]
+    - option "What a new chat in a project is told Open a project to use this. Action" [disabled]
 - text: navigate select Ctrl+K or Ctrl+Shift+P toggle
