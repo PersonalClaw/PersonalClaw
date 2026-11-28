@@ -73,6 +73,8 @@ const BUILTIN_PURPOSE: Record<string, string> = {
 
 /** How many live rows a project's card shows before "N more in Garden". */
 const LIVE_ROWS = 3
+/** How many of its latest threads a card shows, under what is live in it. */
+const RECENT_ROWS = 2
 /** How many search matches show under a project before "N more matches in Garden". */
 const MATCH_ROWS = 5
 
@@ -342,7 +344,13 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
   ]
   // A search that matches inside a fold opens it, until the owner closes it.
   const madeForOpen = open.madeFor ?? (!!needle && madeFor.length > 0)
-  const lastOf = (pid: string): Thread | undefined => threads.reduce<Thread | undefined>((best, t) => (t.projectId === pid && (!best || t.activeAt > best.activeAt) ? t : best), undefined)
+  // Each project's threads, newest first: its card counts its chats and shows its last two.
+  const threadsOf = useMemo(() => {
+    const by = new Map<string, Thread[]>()
+    for (const t of threads) by.set(t.projectId, [...(by.get(t.projectId) ?? []), t])
+    for (const list of by.values()) list.sort((a, b) => b.activeAt - a.activeAt)
+    return (pid: string) => by.get(pid) ?? []
+  }, [threads])
 
   const rowMenu = (p: ProjectItem): RowMenuItem[] => {
     const pinned = pins.includes(p.id)
@@ -366,7 +374,7 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
   }
 
   const card = (p: ProjectItem, as: 'li' | 'div' = 'li') => (
-    <ProjectCard key={p.id} as={as} project={p} pulse={pulseFailed ? null : pulseOf(p)} activeAt={pulseOf(p).lastActiveAt} pinned={pins.includes(p.id)} last={lastOf(p.id)}
+    <ProjectCard key={p.id} as={as} project={p} pulse={pulseFailed ? null : pulseOf(p)} activeAt={pulseOf(p).lastActiveAt} pinned={pins.includes(p.id)} threads={threadsOf(p.id)}
       isDefault={p.id === defaultProjectId} menu={rowMenu(p)} onOpen={() => onOpen(p.id)} onOpenRoute={navigate}
       matches={needle ? matchesOf(p.id) : null} needle={needle} waiting={waitingList?.waiting ?? []}
       onMoreMatches={() => navigate(`projects/${p.id}?q=${encodeURIComponent(q.trim())}`)} />
@@ -492,10 +500,10 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
   )
 }
 
-/** The list's grid of cards: one column, two once the list (its `@container`) is 72rem wide, where
- *  each card is about 600 px. Past the shared windowing threshold the list is `WindowedList`'s one
- *  column of cards instead, which keeps a long list fast. */
-const CARD_GRID = 'grid grid-cols-1 items-start gap-m @6xl:grid-cols-2'
+/** The list's grid of cards: one column, two once the list (its `@container`) is 56rem wide and
+ *  three from 80rem, each card about 440 px or more. Past the shared windowing threshold the list is
+ *  `WindowedList`'s one column of cards instead, which keeps a long list fast. */
+const CARD_GRID = 'grid grid-cols-1 items-start gap-m @4xl:grid-cols-2 @7xl:grid-cols-3'
 
 /** A note above the list for a read that could not be made: a tinted box with its warn icon, and
  *  Try again at its end. Only the unreadable sources' note announces (`announce`); the rest are
@@ -533,7 +541,7 @@ type RowMenuItem = ContextMenuItem & { disabledReason?: string; breakAfter?: boo
 /** One project's card on the list: its name, pin, one fact chip, its pulse and last activity, and
  *  its "…"; its folder and brief (or the loop it was made for, or its latest row); then what needs
  *  you and what is running in it, or, while searching, its matches. */
-function ProjectCard({ project: p, pulse, activeAt, pinned, isDefault, last, menu, onOpen, onOpenRoute, matches, needle, waiting, onMoreMatches, as: Item = 'li' }: {
+function ProjectCard({ project: p, pulse, activeAt, pinned, isDefault, threads, menu, onOpen, onOpenRoute, matches, needle, waiting, onMoreMatches, as: Item = 'li' }: {
   project: ProjectItem
   /** Null while the pulse could not be read: no counts and no live rows. */
   pulse: ProjectPulse | null
@@ -544,8 +552,9 @@ function ProjectCard({ project: p, pulse, activeAt, pinned, isDefault, last, men
   as?: 'li' | 'div'
   pinned: boolean
   isDefault: boolean
-  /** Its newest thread, for "Last: …" when it has no folder and no brief. */
-  last?: Thread
+  /** Its chats, goal loops and code sessions, newest first: it counts its chats and shows its last
+   *  two. */
+  threads: Thread[]
   menu: RowMenuItem[]
   onOpen: () => void
   onOpenRoute: (route: string) => void
@@ -563,15 +572,22 @@ function ProjectCard({ project: p, pulse, activeAt, pinned, isDefault, last, men
   const missing = p.folder_state === 'missing'
   const folder = p.workspace_dir && !missing ? folderTail(p.workspace_dir) : ''
   const brief = p.brief ? firstSentence(p.brief) : ''
-  const lastLine = last ? `Last: ${previewLine(last.title)}` : ''
-  // Line 2: the loop it was made for; a built-in's purpose, then its latest row; its folder and
-  // brief; or, with neither, its latest row.
-  const parts: { text: string; mono?: boolean }[] = p.made_for ? [{ text: madeForLine(p.made_for) }]
-    : p.is_builtin ? [BUILTIN_PURPOSE[p.name] ?? '', lastLine].filter(Boolean).map((text) => ({ text }))
-      : folder || brief ? [...(folder ? [{ text: folder, mono: true }] : []), ...(brief ? [{ text: brief }] : [])]
-        : lastLine ? [{ text: lastLine }] : []
+  // Line 2: what it is: the loop it was made for, a built-in's purpose, or its brief.
+  const what = p.made_for ? madeForLine(p.made_for) : p.is_builtin ? (BUILTIN_PURPOSE[p.name] ?? '') : brief
+  const chats = threads.filter((t) => t.kind === 'chat').length
+  // Line 3: when it last moved, how many chats it holds, and its folder, or that it has none (a
+  // built-in's and a loop's project never take one, so they say nothing of it).
+  const meta: { text: string; mono?: boolean }[] = [
+    ...(active ? [{ text: active }] : []),
+    ...(chats > 0 ? [{ text: `${chats} chat${chats === 1 ? '' : 's'}` }] : []),
+    ...(folder ? [{ text: folder, mono: true }] : !missing && !p.is_builtin && !p.made_for ? [{ text: 'no folder' }] : []),
+  ]
   const heading = [p.name, pinned && 'pinned', ...words, activeSpoken(activeAt)].filter(Boolean).join(', ')
   const live = pulse?.live ?? []
+  // Its last two threads, under what is live in it: a thread already among the live rows is not
+  // listed twice.
+  const liveWork = new Set(live.map((w) => (w.kind === 'waiting' ? w.item.work : w.row.work)))
+  const recent = threads.filter((t) => !liveWork.has(t.key)).slice(0, RECENT_ROWS)
   const shownMatches = matches?.slice(0, MATCH_ROWS) ?? []
   // The context menu shows a row's reason the way the "…" does, under its label.
   const contextItems = menu.map((it) => ({ ...it, hint: it.disabled ? it.disabledReason : it.hint }))
@@ -592,15 +608,17 @@ function ProjectCard({ project: p, pulse, activeAt, pinned, isDefault, last, men
               <span data-pulse className="ml-auto flex shrink-0 flex-wrap items-center gap-x-m max-md:ml-0 max-md:basis-full max-md:pl-[2.25rem]">
                 {pulse && pulse.needsYou.length > 0 && <PulseWord tone={STATE_TONE.waiting} text={words[0]} />}
                 {pulse && pulse.running.length > 0 && <PulseWord tone={STATE_TONE.active} text={words[words.length - 1]} />}
-                {active && <span data-type="caption" className="text-on-surface-low">{active}</span>}
               </span>
             </div>
-            {(parts.length > 0 || missing) && (
-              <div data-type="body-s" data-line-two className="flex min-w-0 items-center gap-s pl-[2.25rem] text-on-surface-low">
-                {missing && <span data-type="caption" data-folder-missing className="shrink-0 rounded-pill bg-warn/15 px-1.5 py-0.5 text-warn">Folder missing</span>}
-                {parts.length > 0 && (
-                  <span className="min-w-0 truncate max-md:line-clamp-2 max-md:whitespace-normal">
-                    {parts.map((part, i) => (
+            {what && (
+              <div data-type="body-s" data-line-two className="min-w-0 truncate pl-[2.25rem] text-on-surface-var max-md:line-clamp-2 max-md:whitespace-normal">{what}</div>
+            )}
+            {(meta.length > 0 || missing) && (
+              <div data-type="caption" data-card-meta className="flex min-w-0 items-center gap-s pl-[2.25rem] text-on-surface-low">
+                {missing && <span data-folder-missing className="shrink-0 rounded-pill bg-warn/15 px-1.5 py-0.5 text-warn">Folder missing</span>}
+                {meta.length > 0 && (
+                  <span className="min-w-0 truncate">
+                    {meta.map((part, i) => (
                       <span key={i}>
                         {/* The dot is decoration; the spaces keep the parts apart when read aloud. */}
                         {i > 0 && <>{' '}<span aria-hidden>·</span>{' '}</>}
@@ -620,9 +638,10 @@ function ProjectCard({ project: p, pulse, activeAt, pinned, isDefault, last, men
                 {shownMatches.map((t) => <ProjectWorkRow key={t.key} work={{ kind: 'thread', thread: t, waiting: firstAsk(waiting, t) }} onOpen={onOpenRoute} mark={(text) => marked(text, needle)} />)}
               </ul>
             )
-          ) : live.length > 0 && (
+          ) : (live.length > 0 || recent.length > 0) && (
             <ul className="flex flex-col lg:pl-7">
               {live.slice(0, LIVE_ROWS).map((w) => <ProjectWorkRow key={w.kind === 'waiting' ? w.item.id : w.row.work} work={w} onOpen={onOpenRoute} />)}
+              {recent.map((t) => <ProjectWorkRow key={t.key} work={{ kind: 'thread', thread: t, waiting: firstAsk(waiting, t) }} onOpen={onOpenRoute} />)}
             </ul>
           )}
           {matches && matches.length > MATCH_ROWS && (
