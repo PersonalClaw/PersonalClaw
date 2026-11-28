@@ -156,6 +156,50 @@ NO_SURFACE = "no_approval_surface"
 #: It also names the runner's refusal of every other call (`eval.runner`).
 EVAL_SAFE_TOOLS = "eval_safe_tools"
 
+#: What a call's own result says when no approval decided it (``llm.events.unasked_reason``).
+NO_APPROVAL_NEEDED = "no_approval_needed"
+
+#: Every word an audit row's ``decided_by`` may say that a person, nobody or a grant decided: the
+#: closed vocabulary rule 3 asks for, which ``tests/test_decision_words_both_ways.py`` reads both
+#: ways (every word ``approval_decision.decide`` returns is here, and every word here has a
+#: producer). A gate's own refusals have their words beside it
+#: (``approval_decision.REFUSAL_WORDS``).
+DECIDED_BY_WORDS = frozenset(
+    {
+        YOU,
+        NOBODY,
+        DECLARED_READ,
+        WORK_ASKS,
+        TRUST,
+        YOLO,
+        TRUST_READS,
+        AGENT_FLOOR,
+        PARENT_TRUST,
+        APPROVAL_MODE,
+        LOOP_MODE,
+        TRIGGER,
+        HEARTBEAT_TASK,
+        SETTING,
+        HOOK_SETTING,
+        HOOK_PATTERN,
+        SOURCE,
+        CLI,
+        APP,
+        REMEMBERED,
+        APPROVED_BEFORE_RESUME,
+        BATCH_ALLOWED,
+        BATCH_TASK,
+        GATE_POLICY,
+        ACP_MODE,
+        SESSION_POLICY,
+        AUTO_EXECUTE,
+        INJECTION,
+        NO_SURFACE,
+        EVAL_SAFE_TOOLS,
+        NO_APPROVAL_NEEDED,
+    }
+)
+
 #: The approval scale's levels a grant is checked at (`guardrails.registries.SCALE_APPROVAL`).
 #: A blanket grant is ``auto``; a pattern the OPERATOR wrote into the hook settings is
 #: ``hook_based`` ("a hook decides"), which a ``hook_based`` ceiling still permits and an ``ask``

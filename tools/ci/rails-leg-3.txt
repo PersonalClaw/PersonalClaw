@@ -11,6 +11,7 @@ tests/rails/test_ci_plan_tree.py
 tests/rails/test_device_scope_frames_tree.py
 tests/rails/test_device_scope_routes_are_named_once_tree.py
 tests/rails/test_digests_have_one_canonical_form.py
+tests/rails/test_each_decision_word_has_a_producer_tree.py
 tests/rails/test_each_tree_check_runs_in_one_place.py
 tests/rails/test_every_conftest_but_the_suites_own_is_in_a_package_tree.py
 tests/rails/test_every_cpu_budget_reads_through_the_limit_tree.py
@@ -28,6 +29,7 @@ tests/rails/test_model_reach_census_tree.py
 tests/rails/test_no_await_walks_shared_state_tree.py
 tests/rails/test_no_gate_reads_a_tool_family_tree.py
 tests/rails/test_no_security_log_write_holds_the_event_loop_tree.py
+tests/rails/test_one_reader_of_the_grant_order_tree.py
 tests/rails/test_one_request_body_reader.py
 tests/rails/test_only_the_sanitizer_reaches_the_safe_html_entry_tree.py
 tests/rails/test_part_state_has_one_writer_tree.py

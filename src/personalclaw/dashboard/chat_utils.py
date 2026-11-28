@@ -33,7 +33,6 @@ from personalclaw.security import redact_credentials, redact_exfiltration_urls
 from personalclaw.sel import SecurityEvent, sel
 from personalclaw.turn_streams import closing_stream
 from personalclaw.usage_ledger import Attribution
-from personalclaw.validation import MAX_TOOL_NAME_LEN, sanitize_string
 
 logger = logging.getLogger(__name__)
 
@@ -674,13 +673,11 @@ def _emit_agent_assignment(session_name: str, agent: str, outcome: str = "applie
 
 
 def _validate_tool_name(tool_name: str, tool_kind: str = "") -> str:
-    """Validate and sanitize tool display names for hook matching."""
-    sanitized = sanitize_string(tool_name)
-    if not sanitized:
-        raise ValueError("Tool name cannot be empty")
-    if tool_kind != "execute" and len(sanitized) > MAX_TOOL_NAME_LEN:
-        raise ValueError(f"Tool name exceeds max length {MAX_TOOL_NAME_LEN}")
-    return sanitized
+    """Validate and sanitize tool display names for hook matching
+    (``validation.validate_tool_name``, the one check the gate and ``approval_decision`` ask)."""
+    from personalclaw.validation import validate_tool_name
+
+    return validate_tool_name(tool_name, tool_kind)
 
 
 def _history_key_for(session_name: str) -> str:

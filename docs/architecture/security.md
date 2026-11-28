@@ -1149,6 +1149,17 @@ the ceiling did not bound.
   unreadable file, or a scope naming an unknown archetype **aborts governance
   boot** with WHAT/WHY/FIX. Fail-closed: "governance could not be established"
   is a stop, not a degraded mode.
+- **One order states how a call is decided** (`approval_decision.decide`): the order the chat
+  gate follows today, which the gate moves onto next (#4050b). Its steps, in order: every refusal
+  (the deny-list, the task mode, an invalid name, an unattended run's bounds, the operator's
+  blocking hooks), then the calls no grant answers (a protected folder's delete, a host off the
+  allowed hosts), then each grant (the operator's pattern, what the call declares, Trust reads,
+  the chat's standing grant), then nobody to ask, then a person. It is pure: it writes no audit
+  row and runs no hook, so it can say what a call would do without making it. A grant the asker
+  rule holds back, or the ceiling refuses, turns a run into an ask and is named on the decision
+  for the gate to audit. `tests/test_posture_equals_the_gate.py` holds it to the chat gate row by
+  row, and `tests/rails/test_one_reader_of_the_grant_order_tree.py` holds every other reader of
+  the order to a baseline that only shrinks, as each gate moves onto it.
 - **Every standing grant asks it** (`approval_grants.stands`). A grant approves a call or a spawn
   without asking anyone: the chat's Trust, YOLO and Trust reads, an agent's "Always allow", a
   spawn's own `approval_mode: "auto"`, the owner's Approval mode "Auto", the hook settings and
