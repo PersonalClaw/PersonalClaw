@@ -25,7 +25,7 @@ const doc: UiDoc = {
     { guidance: false, description: 'Do not wrap Modal in a transformed/animated ancestor expecting it to center there — it portals to <body> on purpose; center offset comes from the viewport.' },
     { guidance: false, description: 'Do not hardcode colors or px in className — everything routes through design tokens (the token-lint ratchet fails the build otherwise).' },
   ],
-  anatomy: ['createPortal to <body>', 'fixed full-screen flex-center container', 'blurred scrim (click-to-close)', 'motion.div sheet (squircle, expressiveness-scaled overshoot; layoutId morph)', 'pinned header (icon • title • close X)', 'scrolling body'],
+  anatomy: ['createPortal to <body>', 'fixed full-screen flex-center container', 'blurred scrim (click-to-close)', 'motion.div sheet (squircle, expressiveness-scaled lift, settles critically damped; layoutId morph)', 'pinned header (icon • title • close X)', 'scrolling body'],
 }
 
 export default doc

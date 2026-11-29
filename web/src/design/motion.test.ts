@@ -157,11 +157,13 @@ describe('physics presets', () => {
 // decision and not an accident: reduced motion binds (a11y off-switch), bounciness
 // does NOT (taste dial, owned by `physics`). Both directions are asserted so widening
 // the personality later is a deliberate edit to a red test.
-const SPATIAL = ['spatialDefault', 'spatialFast', 'spatialSlow'] as const
+// `settle` (a dialog, a confirm, a toast or a switch coming to rest, critically damped) is a spatial
+// tier like the three before it, so every row over SPATIAL holds it too.
+const SPATIAL = ['spatialDefault', 'spatialFast', 'spatialSlow', 'settle'] as const
 const SPRING_KEYS = [...SPATIAL, 'effects'] as const
 
 describe('spring tiers — the fixed-damping family', () => {
-  it('is a closed set of four, and every member is a GETTER', () => {
+  it('is a closed set of five, and every member is a GETTER', () => {
     expect(Object.keys(spring).sort()).toEqual([...SPRING_KEYS].sort())
     // The structural half of the fix, and the one worth a rail: a member declared as a
     // VALUE cannot consult the gate at animation time, which is exactly the shape this

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, Ban, Check, CheckCircle2, DownloadCloud, Loader2, RefreshCw } from 'lucide-react'
-import { spring, physics, samePath } from '../design/motion'
+import { spring, samePath } from '../design/motion'
 import { useChatSocket } from '../lib/useChatSocket'
 import { api } from '../lib/api'
 import { readableErrText } from '../lib/errText'
@@ -296,7 +296,7 @@ function UpdateSheet({ progress, actions }: { progress: UpdateProgress; actions:
           <div className="absolute inset-0 bg-canvas/70 backdrop-blur-sm" />
           <motion.div ref={trapRef} role="alertdialog" aria-modal="true" aria-label="Update progress"
             className="relative w-full max-w-[400px] overflow-hidden rounded-xl bg-surface shadow-sheet"
-            {...samePath({ scale: 0.97, y: 10 })} transition={physics.playful}>
+            {...samePath({ scale: 0.97, y: 10 })} transition={spring.settle}>
             <div className="flex items-start gap-m px-l pt-l">
               <span className="mt-0.5 shrink-0" style={{ color: isError ? 'var(--color-danger)' : isDone ? 'var(--color-success)' : isCancelled ? 'var(--color-on-surface-var)' : 'var(--color-primary)' }}>
                 {isError ? <AlertTriangle size={18} />
