@@ -18,6 +18,7 @@ export function stepNamesFromSource(src) {
   const widths = numbers(block(/export const WIDTHS = \[([^\]]*)\]/, 'WIDTHS'))
   const compact = numbers(block(/export const COMPACT_WIDTHS = \[([^\]]*)\]/, 'COMPACT_WIDTHS'))
   const overflow = block(/export const overflowStep = \(w: number\): string => `([^`]*)`/, 'overflowStep')
+  const reach = block(/export const reachStep = \(w: number\): string => `([^`]*)`/, 'reachStep')
   const target = block(/export const targetStep = \(w: number\): string => `([^`]*)`/, 'targetStep')
   const order = [...block(/export const STEP_NAMES[^=]*= \[([\s\S]*?)\n\]/, 'STEP_NAMES').matchAll(/STEPS\.(\w+)/g)].map((m) => m[1])
   if (!order.length || !widths.length || !compact.length) throw new Error('e2e/surfaceChecks.ts parsed as an EMPTY matrix')
@@ -27,7 +28,7 @@ export function stepNamesFromSource(src) {
       if (!(k in steps)) throw new Error(`STEP_NAMES names STEPS.${k}, which STEPS does not define`)
       return steps[k]
     }),
-    ...widths.flatMap((w) => (compact.includes(w) ? [at(overflow, w), at(target, w)] : [at(overflow, w)])),
+    ...widths.flatMap((w) => (compact.includes(w) ? [at(overflow, w), at(reach, w), at(target, w)] : [at(overflow, w), at(reach, w)])),
   ]
 }
 

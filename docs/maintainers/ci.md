@@ -1756,7 +1756,7 @@ diff and commits the intended ones in a pull request that names the change in li
 A refresh is green when it wrote a complete set, and its job summary lists each file it added,
 changed or deleted (`web/e2e/baseline-changes.mjs`, from `git status` over the sets and the
 manifest). In the matrix, a step held to a baseline (the tree, the 44 px targets, axe, zoom, focus
-order, contrast and overflow) does not fail on what differs from the committed one: that
+order, contrast, overflow and reach) does not fail on what differs from the committed one: that
 difference is what the run writes (`stepVerdict`, `web/e2e/surfaceChecks.ts`). It is red for a
 real failure:
 

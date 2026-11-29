@@ -7,10 +7,12 @@ import {
   STEP_NAMES,
   STEPS,
   TAB_CAP,
+  WIDTHS,
   accessibilityTree,
   coverageFindings,
   findingKey,
   knownFindings,
+  reachStep,
   reducedMotionFindings,
   runMatrix,
   settleMotion,
@@ -64,6 +66,14 @@ const PLANT = `(() => {
     '<div id="probe-wide-400" style="width:400px;height:8px"></div>',
     // 6. 360 px wide: past the edge at 320 only
     '<div id="probe-wide-360" style="width:360px;height:8px"></div>',
+    // 12. a right-aligned row too wide for its column: its first control runs wholly off the left
+    // edge, where nothing scrolls (the second is cut but still partly in sight)
+    '<div style="width:100px;display:flex;justify-content:flex-end">',
+    '<button style="flex:none;width:140px;height:48px">probe-reach-past</button>',
+    '<button style="flex:none;width:120px;height:48px">probe-reach-cut</button>',
+    '</div>',
+    // 12b. a closed drawer: parked past the start edge on purpose, and inert, so out of reach by design
+    '<div inert style="position:fixed;left:-400px;top:0;width:300px"><button style="width:140px;height:48px">probe-reach-drawer</button></div>',
     // 7. a 40 px compact target
     '<button style="width:40px;height:40px">probe-target-40</button>',
     // 8. text that fits at 100% and clips at 200%
@@ -145,6 +155,11 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     under('overflow at 390px', 'probe-wide-400')
     under('overflow at 320px', 'probe-wide-360')
     expect((found.get('overflow at 390px') ?? []).join('\n'), 'a 360 px element fits at 390').not.toContain('probe-wide-360')
+    for (const w of WIDTHS) {
+      under(reachStep(w), 'probe-reach-past')
+      expect((found.get(reachStep(w)) ?? []).join('\n'), `a control still partly in sight at ${w}px is in reach`).not.toContain('probe-reach-cut')
+      expect((found.get(reachStep(w)) ?? []).join('\n'), `a closed (inert) drawer's control is not reported at ${w}px`).not.toContain('probe-reach-drawer')
+    }
     // Target keys fold digits, so a baseline survives a count changing: the probe is `probe-target-#`.
     for (const w of COMPACT_WIDTHS) under(`44 px targets at ${w}px`, 'probe-target-#')
     under(STEPS.zoom, 'probe-clip-at-zoom')
