@@ -367,6 +367,7 @@ def register_lifecycle_hooks(app: web.Application) -> None:
     app.on_cleanup.append(_provider_availability_shutdown)
 
     _register_settings_relays(app)
+    _register_readiness_frames(app)
 
     def _relay_mcp_status(_server: str) -> None:
         """What an MCP server's card says may have changed (`mcp_status.announce`): every open page
@@ -565,3 +566,23 @@ def _register_settings_relays(app: web.Application) -> None:
         model_changes.unsubscribe(_relay_model_changes)
 
     app.on_cleanup.append(_model_changes_relay_shutdown)
+
+
+def _register_readiness_frames(app: web.Application) -> None:
+    """Readiness sends ``readiness_changed`` through this gateway's state while it runs
+    (``readiness.touch``). It stays outside the import cycle the dashboard sits in, so the state is
+    handed to it here, and taken back when the gateway stops."""
+
+    async def _readiness_frames_startup(app_: web.Application) -> None:
+        from personalclaw import readiness
+
+        readiness.send_frames_through(app_["state"])
+
+    app.on_startup.append(_readiness_frames_startup)
+
+    async def _readiness_frames_shutdown(app_: web.Application) -> None:
+        from personalclaw import readiness
+
+        readiness.stop_sending_frames(app_["state"])
+
+    app.on_cleanup.append(_readiness_frames_shutdown)

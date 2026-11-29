@@ -288,6 +288,7 @@
       "proxy_signature",
       "python_support",
       "quoted_credentials",
+      "readiness",
       "record_ids",
       "reference",
       "relevance_decay",

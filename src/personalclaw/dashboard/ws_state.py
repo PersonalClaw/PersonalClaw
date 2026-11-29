@@ -152,9 +152,34 @@ WAITING_LIST_ROUTE = "/api/waiting"
 #: reach her sockets and never an app's.
 OWNER_FRAMES: frozenset[str] = frozenset({"listening", "chat_seen", "buddy_policy_changed"})
 
+#: Frames about whether one capability can be used now (``readiness.touch``): about the readiness
+#: subject they name in ``subject``, which an app's socket hears only when the app may read it
+#: (:func:`readiness_reach`). They name no conversation, so read by the conversation rule they would
+#: reach every app that declared them.
+READINESS_FRAMES: frozenset[str] = frozenset({"readiness_changed"})
+
 #: What a frame is about, when only some apps may hear of it: ``("conversation", name)``,
-#: ``("inbox_item", source)``, ``("work", name)``, ``("waiting", "")`` or ``("owner", frame)``.
+#: ``("inbox_item", source)``, ``("work", name)``, ``("waiting", "")``, ``("owner", frame)`` or
+#: ``("readiness", subject)``.
 FrameSubject = tuple[str, str]
+
+
+def readiness_reach(app: str, subject: str) -> bool:
+    """Whether *app* may read, and hear of, the readiness of *subject*: ``readiness.app_may_read``
+    over the ``dependencies.marketplace`` keys its manifest declares. An app whose manifest cannot
+    be read declares nothing, and reads only its own subjects."""
+    from personalclaw import readiness
+
+    try:
+        from personalclaw.apps.app_manager import _manifest_of
+        from personalclaw.apps.dependency_ledger import manifest_dep_keys
+
+        manifest = _manifest_of(app) if app else None
+        declared = manifest_dep_keys(manifest) if manifest is not None else []
+    except Exception:  # noqa: BLE001 — undecidable: the app is told of no server it declared
+        logger.debug("readiness reach: manifest read failed for %s", app, exc_info=True)
+        declared = []
+    return readiness.app_may_read(app, subject, declared)
 
 
 def frame_subject(event_type: str, data: object) -> FrameSubject | None:
@@ -173,6 +198,9 @@ def frame_subject(event_type: str, data: object) -> FrameSubject | None:
         return ("waiting", "")
     if event_type in OWNER_FRAMES:
         return ("owner", event_type)
+    if event_type in READINESS_FRAMES:
+        named = data.get("subject") if isinstance(data, dict) else None
+        return ("readiness", named if isinstance(named, str) else repr(named))
     if not isinstance(data, dict) or event_type in NOTIFICATION_FRAMES:
         return None
     if event_type in INBOX_ITEM_FRAMES:
@@ -441,12 +469,15 @@ class DashboardWebSocketState:
     def _app_may_hear_about(self, app: str, event_type: str, subject: FrameSubject) -> bool:
         """Whether *app*'s socket may carry a frame about *subject*: an inbox item it raised, a
         conversation it started, an approval frame when it holds the approval relay
-        (:data:`APPROVAL_RELAY_FRAMES`), or the waiting list's ring when it may read the list
-        (:data:`WAITING_LIST_FRAMES`). Never one about work no chat started (:data:`WORK_FRAMES`).
+        (:data:`APPROVAL_RELAY_FRAMES`), the waiting list's ring when it may read the list
+        (:data:`WAITING_LIST_FRAMES`), or a readiness frame about a subject it may read
+        (:data:`READINESS_FRAMES`). Never one about work no chat started (:data:`WORK_FRAMES`).
         """
         kind, key = subject
         if kind in ("work", "owner"):
             return False
+        if kind == "readiness":
+            return readiness_reach(app, key)
         if kind == "waiting":
             return self._app_may_read(app, WAITING_LIST_ROUTE)
         if kind == "inbox_item":
