@@ -197,9 +197,13 @@ class FireDecision:
     #: action was
     #: outside the frozen set rather than just that one was.
     violations: list[tuple[str, str, str]] = field(default_factory=list)
+    #: What the duty gate said about this fire (`CalendarDecision.detail`, #3860): on a fire it
+    #: held, whose gate, the hours and the reason; on a fire it let through because it failed, the
+    #: same with ``failed_open``. The fire's run record keeps it. Empty otherwise.
+    detail: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "allowed": self.allowed,
             "outcome": self.outcome,
             "gate": self.gate,
@@ -207,6 +211,9 @@ class FireDecision:
             "passed": list(self.passed),
             "violations": [list(v) for v in self.violations],
         }
+        if self.detail:
+            out["detail"] = dict(self.detail)
+        return out
 
 
 def _refuse(gate: str, reason: str, passed: list[str], **extra: Any) -> FireDecision:
@@ -404,8 +411,10 @@ async def evaluate(ctx: FireContext) -> FireDecision:
 
     duty = await evaluate_duty(ctx.gates, moment)
     if not duty.allowed:
-        return _refuse("duty", duty.reason or "the duty gate refused", passed)
+        return _refuse("duty", duty.reason or "the duty gate refused", passed, detail=duty.detail)
     passed.append("duty")
+    # A gate that failed let the fire through; its run record says so (#3860).
+    failed_open = duty.failed_open
 
     # ── 6. budget, BEFORE the claim, FAIL-CLOSED ──
     if not ctx.budget_readable:
@@ -532,7 +541,12 @@ async def evaluate(ctx: FireContext) -> FireDecision:
     passed.append("capability")
 
     return FireDecision(
-        allowed=True, outcome=Outcome.RAN.value, claim=claim, passed=passed, reason=""
+        allowed=True,
+        outcome=Outcome.RAN.value,
+        claim=claim,
+        passed=passed,
+        reason="",
+        detail=failed_open,
     )
 
 
@@ -564,6 +578,7 @@ def ledger_row(decision: FireDecision, ctx: FireContext) -> dict[str, Any]:
         "gate": decision.gate,
         "gates_passed": list(decision.passed),
         "violations": [list(v) for v in decision.violations],
+        "detail": dict(decision.detail),
     }
 
 

@@ -269,6 +269,7 @@ async def record_run(
     exc: BaseException | None = None,
     error: str = "",
     late: str = "",
+    gate: dict[str, Any] | None = None,
     source: str,
     store: Any = None,
     runs: Any = None,
@@ -282,7 +283,9 @@ async def record_run(
     evidence the row and the trigger keep, and *exc* what the run's exit is classified by
     (`autopause.classify_exception`), so a credential outage parks instead of spending the failure
     budget. *late* is why the run stands in for a slot that did not run on time (the tick's
-    `missed.late_outcome`, or the review's Run now).
+    `missed.late_outcome`, or the review's Run now). *gate* is what a duty gate that failed said
+    when it let the fire through (`DueFire.gate`): the row keeps it, and its line says first that
+    the fire went ahead because the gate failed open (#3860).
 
     *source* is what started the run (`triggers.run_source`), kept on its row, which is tagged
     with its exit type whatever started it. A run of yours (`run_source.YOU`: Run now, an answer,
@@ -316,6 +319,7 @@ async def record_run(
             exc=exc,
             error=error,
             late=late,
+            gate=gate or {},
             source=source,
             store=store,
             runs=runs,
@@ -335,6 +339,7 @@ async def _record(
     exc: BaseException | None,
     error: str,
     late: str,
+    gate: dict[str, Any],
     source: str,
     store: Any,
     runs: Any,
@@ -342,7 +347,7 @@ async def _record(
     on_attention: Callable[[Any, Any], None] | None,
 ) -> str:
     from personalclaw.config.loader import config_dir
-    from personalclaw.schedule_history import ScheduleRunStore
+    from personalclaw.schedule_history import ScheduleRunStore, failed_open_summary
     from personalclaw.triggers import autopause, parks, run_source
     from personalclaw.triggers.routing import routed
     from personalclaw.triggers.service import retire_after_run
@@ -381,6 +386,10 @@ async def _record(
         error=error,
         late=late,
     )
+    if gate:
+        run.gate = dict(gate)
+        if gate.get("failed_open"):
+            run.summary = failed_open_summary(gate, run.summary)
     # Read before the append, which redacts the row for the disk: the stamps keep what the run
     # said, and the serializers redact them on the way out. A failure keeps its error; a degraded
     # run its line, what it went without.

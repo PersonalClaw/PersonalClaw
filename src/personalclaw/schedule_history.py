@@ -132,6 +132,10 @@ class ScheduleRun:
     # `subagent:<id>` for an agent, `workflow:<id>` for a workflow run. When it ends, this row says
     # how it went instead (`ScheduleRunStore.settle_sync`).
     work_id: str = ""
+    # What the duty gate said about this fire (#3860): on a fire it held, the gate's provider, the
+    # app that supplied it, the working hours it judged against, its state and its reason; on a
+    # fire it let through because it failed, the same with `failed_open`. Empty for any other run.
+    gate: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self, *, include_trace: bool = True) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -150,6 +154,8 @@ class ScheduleRun:
         }
         if include_trace:
             d["trace"] = self.trace
+        if self.gate:
+            d["gate"] = dict(self.gate)
         return d
 
     @classmethod
@@ -168,6 +174,7 @@ class ScheduleRun:
             trace=str(d.get("trace", "")),
             error=str(d.get("error", "")),
             work_id=str(d.get("work_id", "")),
+            gate=_gate_of(d.get("gate")),
         )
 
 
@@ -277,6 +284,26 @@ def failure_trace(why: str, *, printed: str = "", errors: str = "") -> str:
         if text := str(text or "").strip():
             parts.append(f"{heading}\n{text}")
     return "\n\n".join(part for part in parts if part)
+
+
+#: The duty gate's fields a run record keeps, each text but ``failed_open``.
+_GATE_TEXT = ("gate", "provider", "app", "hours", "state", "reason")
+
+
+def _gate_of(value: Any) -> dict[str, Any]:
+    """A run record's duty-gate detail as stored: its text fields and ``failed_open``, or ``{}``."""
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, Any] = {k: str(value[k]) for k in _GATE_TEXT if value.get(k)}
+    if value.get("failed_open") is True:
+        out["failed_open"] = True
+    return out
+
+
+def failed_open_summary(gate: dict[str, Any], summary: str) -> str:
+    """The line of a run the duty gate let through because it failed: that, then what it did."""
+    said = f"fired: the duty gate failed open ({gate.get('reason') or 'no reason given'})"
+    return said + (f" · {summary}" if summary else "")
 
 
 def late_summary(late: str, summary: str) -> str:
@@ -563,6 +590,7 @@ class ScheduleRunStore:
         run.trace = _redact_stored(run.trace)[:_TRACE_CAP]
         run.error = _redact_stored(run.error)
         run.job_name = _redact_stored(run.job_name)
+        run.gate = {k: _redact_stored(v) if k in _GATE_TEXT else v for k, v in run.gate.items()}
         job_path = self._job_path(run.job_id)
         # Whether the run's row is on its job's file, the one its count reads (`count_since`).
         written = False

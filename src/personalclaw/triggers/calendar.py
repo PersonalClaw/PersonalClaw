@@ -389,10 +389,20 @@ class CalendarDecision:
     reason: str = ""
     catch_up_at: float = 0.0
     window: QuietWindow | None = None
+    #: What the duty gate said, for the fire's run record (#3860): the gate (``duty``), the
+    #: provider asked, the app that supplied it, the working hours it judged against, the state it
+    #: named, its reason, and ``failed_open`` when the fire went ahead because the gate failed.
+    #: Empty when no duty gate was asked.
+    detail: dict[str, Any] = field(default_factory=dict)
 
     @property
     def allowed(self) -> bool:
         return self.outcome == GateOutcome.ALLOWED.value
+
+    @property
+    def failed_open(self) -> dict[str, Any]:
+        """What the duty gate said when it let a fire through because it failed, else ``{}``."""
+        return dict(self.detail) if self.detail.get("failed_open") else {}
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"outcome": self.outcome, "reason": self.reason}
@@ -400,6 +410,8 @@ class CalendarDecision:
             out["catch_up_at"] = self.catch_up_at
         if self.window is not None:
             out["window"] = self.window.to_dict()
+        if self.detail:
+            out["detail"] = dict(self.detail)
         return out
 
 
@@ -506,13 +518,28 @@ class DutyGateProvider(ABC):
 #: The registry. A flat dict, matching the `action_providers` shape rather than inventing a second
 #: registry idiom — this seam is deliberately `action_providers`-shaped.
 _DUTY_GATES: dict[str, Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]]] = {}
+#: The app that supplied each registered gate, by gate name, so a held fire can say whose it was.
+_DUTY_GATE_APPS: dict[str, str] = {}
 
 
 def register_duty_gate(
-    name: str, fn: Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]]
+    name: str,
+    fn: Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]],
+    *,
+    app: str = "",
 ) -> None:
-    """Register a duty-gate provider. Last registration wins, as with action providers."""
+    """Register a duty-gate provider, supplied by *app* (``""`` for core's own). Last
+    registration wins, as with action providers."""
     _DUTY_GATES[name] = fn
+    if app:
+        _DUTY_GATE_APPS[name] = app
+    else:
+        _DUTY_GATE_APPS.pop(name, None)
+
+
+def unregister_duty_gate(name: str) -> None:
+    _DUTY_GATES.pop(name, None)
+    _DUTY_GATE_APPS.pop(name, None)
 
 
 def duty_gate_names() -> list[str]:
@@ -522,6 +549,7 @@ def duty_gate_names() -> list[str]:
 def clear_duty_gates() -> None:
     """Test hook. The registry is process-global, so a test that registers must restore."""
     _DUTY_GATES.clear()
+    _DUTY_GATE_APPS.clear()
 
 
 async def _manual_gate(now: datetime, config: dict[str, Any]) -> DutyVerdict:
@@ -571,39 +599,53 @@ async def evaluate_duty(
     if not name:
         return CalendarDecision(outcome=GateOutcome.ALLOWED.value)
     gate = _DUTY_GATES.get(name)
+    detail: dict[str, Any] = {
+        "gate": "duty",
+        "provider": name,
+        "app": _DUTY_GATE_APPS.get(name, ""),
+    }
     if gate is None:
-        return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} is not registered; the fire proceeds "
-            "(this gate fails open)",
+        return _failed_open(
+            detail,
+            f"duty gate {name!r} is not registered; the fire proceeds (this gate fails open)",
         )
     raw_config = spec.get("config")
     config: dict[str, Any] = dict(raw_config) if isinstance(raw_config, dict) else {}
     try:
         verdict = await asyncio.wait_for(gate(moment, config), timeout=max(0.1, timeout))
     except asyncio.TimeoutError:
-        return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} did not answer within {timeout:g}s; the fire proceeds",
+        return _failed_open(
+            detail, f"duty gate {name!r} did not answer within {timeout:g}s; the fire proceeds"
         )
     except Exception as exc:  # noqa: BLE001 - a broken gate must not become a kill switch
-        return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} failed ({type(exc).__name__}); the fire proceeds",
+        return _failed_open(
+            detail, f"duty gate {name!r} failed ({type(exc).__name__}); the fire proceeds"
         )
     if not isinstance(verdict, DutyVerdict):
         # A gate answering `False` (or anything but a verdict) has said nothing a fire can be
         # held on, and reading `.on_duty` off it would raise into the fire path.
-        return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} answered {type(verdict).__name__}, not a DutyVerdict; "
+        return _failed_open(
+            detail,
+            f"duty gate {name!r} answered {type(verdict).__name__}, not a DutyVerdict; "
             "the fire proceeds",
         )
+    detail.update(hours=verdict.hours, state=verdict.state)
     if verdict.on_duty:
-        return CalendarDecision(outcome=GateOutcome.ALLOWED.value)
+        return CalendarDecision(outcome=GateOutcome.ALLOWED.value, detail=detail)
+    reason = verdict.reason or f"the {name!r} duty gate reports off-duty"
     return CalendarDecision(
         outcome=GateOutcome.OFF_DUTY.value,
-        reason=verdict.reason or f"the {name!r} duty gate reports off-duty",
+        reason=reason,
+        detail={**detail, "reason": reason},
+    )
+
+
+def _failed_open(detail: dict[str, Any], reason: str) -> CalendarDecision:
+    """A fire the duty gate let through because it failed: allowed, and saying so."""
+    return CalendarDecision(
+        outcome=GateOutcome.ALLOWED.value,
+        reason=reason,
+        detail={**detail, "reason": reason, "failed_open": True},
     )
 
 

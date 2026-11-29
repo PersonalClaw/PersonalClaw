@@ -322,7 +322,14 @@ judged against (#3860).
 
 The gate is asked within `DUTY_GATE_TIMEOUT_SECS` (2 s) and fails open: an unknown name, a gate
 that raises, times out, or answers anything but a `DutyVerdict` lets the fire go ahead, with a
-reason saying so. Only an explicit off-duty verdict holds a fire. The conformance kit,
+reason saying so. Only an explicit off-duty verdict holds a fire.
+
+What the gate said is kept on the fire's run row (`ScheduleRun.gate`, from
+`CalendarDecision.detail`): a held fire's row names the gate's provider, the app that supplied
+it, the working hours, the state and the reason, and the Triggers page shows them when the run is
+opened. A fire a failed gate let through rides that record from the tick (`DueFire.gate`, the
+wakeup payload, an event fire's payload) to `run_record.record_run`, so its row keeps it with
+`failed_open` and its line starts "fired: the duty gate failed open (<reason>)". The conformance kit,
 `assert_duty_gate_contract`, holds an app's gate to this; `personalclaw app new --type duty_gate`
 generates a suite that calls it.
 

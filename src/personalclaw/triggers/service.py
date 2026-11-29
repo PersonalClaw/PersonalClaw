@@ -122,15 +122,21 @@ class DueFire:
     #: the one place holding both the slot and the start, and the run's record is written by the
     #: dispatch once the run settles, so the decision rides the fire to it.
     late: str = ""
+    #: What a duty gate that failed said, when it let this fire through (`FireDecision.detail`):
+    #: the run's record says the fire went ahead because the gate failed open (#3860).
+    gate: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "trigger_id": self.trigger.id,
             "kind": self.trigger.kind,
             "scheduled_for": self.scheduled_for,
             "reason": self.reason,
             "late": self.late,
         }
+        if self.gate:
+            out["gate"] = dict(self.gate)
+        return out
 
 
 @dataclass
@@ -672,6 +678,7 @@ async def tick(
                     scheduled_for=scheduled_for,
                     reason="due",
                     late=late_reason,
+                    gate=dict(getattr(decision, "detail", {}) or {}),
                 )
             )
 
@@ -1077,6 +1084,7 @@ async def persist_suppression(
                 finished_at=now,
                 status=outcome,
                 error=str(row.get("reason") or ""),
+                gate=dict(row.get("detail") or {}),
             )
         )
     except Exception:  # noqa: BLE001 - see the docstring

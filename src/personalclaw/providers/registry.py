@@ -682,12 +682,15 @@ class DutyGateTypeHandler(_TypeHandler):
                 f"duty-gate provider {name!r} must be a personalclaw.sdk.duty_gate."
                 "DutyGateProvider, with an async on_duty(now, ctx) -> DutyVerdict"
             )
-        register_duty_gate(name, instance.on_duty)
+        # The app's display name, so a fire the gate held says whose gate it was.
+        manifest = getattr(ext, "manifest", None)
+        app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
+        register_duty_gate(name, instance.on_duty, app=app)
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
-        from personalclaw.triggers.calendar import _DUTY_GATES
+        from personalclaw.triggers.calendar import unregister_duty_gate
 
-        _DUTY_GATES.pop(getattr(instance, "name", "") or _flat_name(ext), None)
+        unregister_duty_gate(getattr(instance, "name", "") or _flat_name(ext))
 
 
 class CalendarTypeHandler(_TypeHandler):

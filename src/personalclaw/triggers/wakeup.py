@@ -298,6 +298,8 @@ def wakeup_for(fire: Any, *, seq: int = 0, now: float = 0.0) -> Wakeup:
             "reason": str(getattr(fire, "reason", "") or ""),
             # Why the tick counts this fire as late, for the run's record (`DueFire.late`).
             "late": str(getattr(fire, "late", "") or ""),
+            # What a failed duty gate said when it let the fire through (`DueFire.gate`).
+            "gate": dict(getattr(fire, "gate", {}) or {}),
         },
         seq=seq,
         emitted_at=now or time.time(),

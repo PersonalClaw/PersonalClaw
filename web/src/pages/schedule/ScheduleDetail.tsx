@@ -31,6 +31,7 @@ import { HeldChange, StaleWriteNotice } from '../../ui/StaleWriteNotice'
 import { HELD_CHANGE_REASON, rebaseRecord, type Revisioned } from '../../lib/staleWrite'
 import { useStaleWriteGuard } from '../../lib/useStaleWriteGuard'
 import { useSelectedRun } from './selectedRun'
+import { DutyGateNote } from './DutyGateNote'
 
 /** A schedule as the editor starts from it: the form's draft of it, with the revision the same
  *  read reported — the base the save names. */
@@ -709,6 +710,7 @@ function RunTrace({ triggerId, runId, preview }: { triggerId: string; runId: str
         {run.finished_at && <span>· finished {absTime(run.finished_at)}</span>}
         {run.duration_ms != null && <span>· {(run.duration_ms / 1000).toFixed(1)}s</span>}
       </div>
+      <DutyGateNote gate={run.gate ?? preview.gate} />
       {/* 🔴 A SUPPRESSION'S REASON IS NOT AN ERROR. A suppressed fire's row is persisted,
           and the reason lands in `ScheduleRun.error` — which this box renders in danger red.
           A quiet-hours skip showed a neutral grey "gate" dot beside its reason in RED,
