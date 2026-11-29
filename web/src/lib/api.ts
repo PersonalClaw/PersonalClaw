@@ -9825,7 +9825,7 @@ export const api = {
   dropSessionToColumn: (session: string, columnId: string) => post(`/api/chat/sessions/${encodeURIComponent(session)}/drop`, { column_id: columnId }),
   // The whole history (`all=1`): a read of a chat that asks for no page is served its newest 200
   // messages, and the chat page has no older pages to fetch yet.
-  chatSessionDetail: (key: string, read: ReadOptions = {}) => get<{ key: string; title: string; title_needs_model?: string; messages: ChatHistoryMsg[]; run_state: RunState; pending_questions?: QuestionCardFrame[]; agent?: string; model?: string; mode?: string; acp_provider?: string; acp_provider_agent?: string; reasoning_effort?: string; task_mode?: TaskMode; approval?: ApprovalMode; memory_mode?: string; queue?: { id: string; content: string; pastes?: { seq: number; lines: number; content: string }[]; widget_action?: boolean }[]; bookmarks?: string[]; side?: { open: boolean; messages: { role: string; content: string }[]; last_run_id?: string; is_complete?: boolean; partial?: string } | null
+  chatSessionDetail: (key: string, read: ReadOptions = {}) => get<{ key: string; title: string; title_needs_model?: string; messages: ChatHistoryMsg[]; run_state: RunState; pending_questions?: QuestionCardFrame[]; agent?: string; model?: string; mode?: string; acp_provider?: string; acp_provider_agent?: string; reasoning_effort?: string; task_mode?: TaskMode; approval?: ApprovalMode; memory_mode?: string; queue?: { id: string; content: string; pastes?: { seq: number; lines: number; content: string }[]; widget_action?: boolean; restored?: boolean }[]; bookmarks?: string[]; side?: { open: boolean; messages: { role: string; content: string }[]; last_run_id?: string; is_complete?: boolean; partial?: string } | null
     /** Branch lineage: the parent's persisted HISTORY key (`dashboard:<key>`) when
      *  this session was branched, plus the parent's title resolved at read time. Served
      *  here — not carried in navigation state — so the breadcrumb survives a reload.
@@ -10109,10 +10109,12 @@ export const api = {
       // widget_action = the message shown came from a widget: the gateway grants none of its
       // links, whichever row it locates (a mark from the page can only take grants away).
       { content, ...(ts ? { ts } : {}), ...(index !== undefined ? { index } : {}), client_message_id: messageId ?? newMessageId(), ...(rewind ? { rewind: true } : {}), ...(ask?.again ? { again: true } : {}), ...(ask?.confirm ? { confirm: ask.confirm } : {}), ...(ask?.widget ? { widget_action: true } : {}), ...(pastes?.length ? { pastes } : {}) }),
-  // Interrupt the running turn but KEEP the queue (unlike /stop). Optional queueId
-  // promotes that queued message to the front so it runs next (queue_promoted WS echo).
+  // Send now: interrupt the running turn but KEEP the queue (unlike /stop). Optional queueId
+  // promotes that queued message to the front so it runs next (queue_promoted WS echo). In a chat
+  // where no turn runs, a queueId that waits there (one that waited through a restart) starts at
+  // once (`started: true`).
   interruptChat: (session: string, queueId?: string) =>
-    post<{ ok: boolean }>(`/api/chat/sessions/${session}/interrupt`, queueId ? { queue_id: queueId } : {}),
+    post<{ ok: boolean; started?: boolean; info?: string }>(`/api/chat/sessions/${session}/interrupt`, queueId ? { queue_id: queueId } : {}),
   forkSession: (session: string, at_message_index?: number) =>
     post<{ ok: boolean; key: string; title: string; messages: number; prompt?: string }>(`/api/chat/sessions/${session}/fork`, at_message_index != null ? { at_message_index } : {}),
   // Restore a rewind tail as a NEW fork — reconstructs pre-edit

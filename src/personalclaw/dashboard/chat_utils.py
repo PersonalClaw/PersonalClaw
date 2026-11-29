@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 from personalclaw import memory_locality, task_modes
 from personalclaw.context_compaction import ALL_KEPT, TOO_FEW_MESSAGES
-from personalclaw.dashboard.chat_queue import NOTICE, NOTICE_CAP, ON_RECORD, QUEUE_BOUND
+from personalclaw.dashboard.chat_queue import NOTICE, NOTICE_CAP, ON_RECORD, QUEUE_BOUND, RESTORED
 from personalclaw.dashboard.state import (
     SUBAGENT_COMPLETION_PREFIX,
     DashboardState,
@@ -1085,7 +1085,7 @@ def room_for_a_notice(state: DashboardState, session: _ChatSession) -> bool:
         return False
     notices = [i for i, item in enumerate(session._queue) if item.get(NOTICE)]
     if len(notices) >= NOTICE_CAP:
-        dropped = session.queue_pop(notices[0])
+        dropped = session.queue_pop(notices[0], withdrawn=True)
         logger.warning("Notices full for session %s: the oldest notice is dropped", session.key)
         _remove_queued_by_id(session.messages, dropped["id"])
         state.broadcast_ws(
@@ -1105,19 +1105,26 @@ def room_for_a_notice(state: DashboardState, session: _ChatSession) -> bool:
     return True
 
 
-def _dequeue_next_message(session, merge_enabled: bool) -> tuple:
+def _dequeue_next_message(session, merge_enabled: bool, *, queue_id: str = "") -> tuple:
     """Drain the queue: merge non-cron messages or pop the first one.
 
     A retry (`_ChatSession.queue_retry`) always runs alone: it is the turn that just ended, sent
     again, and merged it would become a new message carrying hers a second time. So does a message
-    whose row is in the chat already (`chat_queue.ON_RECORD`), for the same reason.
+    whose row is in the chat already (`chat_queue.ON_RECORD`), for the same reason. A message that
+    waited through a restart (`chat_queue.RESTORED`) is left waiting: only Send now runs it, by
+    naming it (*queue_id*), and it then runs alone.
     """
-    if session._queue and (session._queue[0].get("retry") or session._queue[0].get(ON_RECORD)):
-        item = session.queue_pop(0)
+    if queue_id:
+        item = session.queue_take([queue_id])[0]
+        item.pop(RESTORED, None)
         return item["content"], [item]
-    if merge_enabled and len(session._queue) > 1:
+    runnable = [item for item in session._queue if not item.get(RESTORED)]
+    first = runnable[0]
+    if first.get("retry") or first.get(ON_RECORD):
+        return first["content"], session.queue_take([first["id"]])
+    if merge_enabled and len(runnable) > 1:
         to_merge: list[dict] = []
-        for item in list(session._queue):
+        for item in runnable:
             if (
                 item.get(ON_RECORD)
                 or item.get(NOTICE)
@@ -1126,11 +1133,10 @@ def _dequeue_next_message(session, merge_enabled: bool) -> tuple:
                 break
             to_merge.append(item)
         if len(to_merge) > 1:
-            del session._queue[: len(to_merge)]
-            merged = "\n\n".join(item["content"] for item in to_merge)
-            return f"[{len(to_merge)} queued messages merged]\n\n{merged}", to_merge
-    item = session.queue_pop(0)
-    return item["content"], [item]
+            taken = session.queue_take([item["id"] for item in to_merge])
+            merged = "\n\n".join(item["content"] for item in taken)
+            return f"[{len(taken)} queued messages merged]\n\n{merged}", taken
+    return first["content"], session.queue_take([first["id"]])
 
 
 def _prepare_messages(messages: list[dict], running: bool) -> list[dict]:

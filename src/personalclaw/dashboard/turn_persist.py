@@ -5,15 +5,12 @@ Part of ``chat_runner.run_chat``, over its ``TurnRecord`` (`turn_state`)."""
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-from typing import Any
 
 from personalclaw.acp.types import is_cancelled_stop
 from personalclaw.dashboard import (
-    chat_intake,
+    chat_drain,
     chat_phase,
-    chat_reactions,
 )
 from personalclaw.dashboard import chat_runner as _runner
 from personalclaw.dashboard import (
@@ -23,20 +20,9 @@ from personalclaw.dashboard import (
     turn_deadline,
     turn_endings,
 )
-from personalclaw.dashboard.chat_queue import ATTENDED, NOTICE, ON_RECORD, queued_pastes
-from personalclaw.dashboard.chat_utils import _redact_for_display
+from personalclaw.dashboard.chat_queue import runs_next
 from personalclaw.dashboard.file_changes import _flush_file_changes
-from personalclaw.dashboard.state import SUBAGENT_COMPLETION_PREFIX
 from personalclaw.dashboard.turn_state import TurnRecord
-from personalclaw.own_words import (
-    OWN_WORDS,
-    PASTES,
-    WIDGET_ACTION,
-    came_from_a_widget,
-    queued_words,
-)
-from personalclaw.security import redact_credentials, redact_exfiltration_urls
-from personalclaw.turn_source import ASKED_FOR_BY, shared_source
 from personalclaw.turn_streams import close_stream
 
 #: The runner's own logger: a line a phase writes is the runner's, as before the split.
@@ -177,151 +163,9 @@ def drain(turn: TurnRecord) -> None:
     """The next message the chat queued, run."""
     # Process queued messages (FIFO) — keep SSE stream alive. Not while the gateway stops,
     # nor for a deleted chat (`_goes_on_after_its_turn`).
-    if turn.session._queue and _runner._goes_on_after_its_turn(turn.state, turn.session):
-        # This turn is over, unless what runs next is this turn sent again (its retry): its
-        # last phase frame goes out before the next turn says it is waiting to start.
-        if not turn.session._queue[0].get("retry"):
-            chat_phase.end(turn.state, turn.session)
-        if turn.session._stopping:
-            turn.session.append(
-                "error",
-                "⟳ Session reset — processing next message with conversation history",
-                "msg msg-err",
-            )
-        turn.session._stopping = False
-        turn.state.push_sessions_update()
-        # ── Merge or pop: combine queued messages if configured ──
-        try:
-            _cfg = _runner.AppConfig.load()
-            merge = _cfg.dashboard.merge_queued_messages
-        except Exception:
-            logger.warning(
-                "Failed to load config; falling back to sequential dequeue", exc_info=True
-            )
-            merge = False
-        next_msg, consumed = _runner._dequeue_next_message(turn.session, merge_enabled=merge)
-        # Notify frontend to remove each consumed queued card
-        for item in consumed:
-            _c, _ = redact_exfiltration_urls(item["content"])
-            _c, _ = redact_credentials(_c)
-            _redacted = _redact_for_display(_c)
-            turn.state.broadcast_ws(
-                "queue_pop",
-                {"session": turn.session.key, "content": _redacted, "queue_id": item["id"]},
-            )
-        retry = consumed[0].get("retry", "")
-        if retry:
-            # The turn that just ended, sent again as the same message and the same turn
-            # (`_ChatSession.queue_retry`): its row is already in the transcript, so nothing
-            # is appended and no bubble is echoed.
-            next_turn = _runner.run_chat(
-                turn.state,
-                turn.session,
-                next_msg,
-                regenerate_hint=consumed[0].get("hint", ""),
-                arrived_from_channel=retry == "channel",
-                asked_for_by=consumed[0].get(ASKED_FOR_BY),
-                _retry=True,
-                steered=consumed[0].get("steered", ()),
-            )
-        elif consumed[0].get(ON_RECORD):  # her steer an agent refused: its row is written
-            next_turn = _runner.run_chat(turn.state, turn.session, next_msg)
-        else:
-            # Redact merged message before storing in session
-            next_msg, _ = redact_exfiltration_urls(next_msg)
-            next_msg, _ = redact_credentials(next_msg)
-            # An automation's notice runs alone, and its item names the automation
-            # (`chat_queue.NOTICE`): a message typed to look like one is still hers.
-            cron_label = consumed[0].get(NOTICE, "")
-            is_cron = bool(cron_label)
-            is_subagent = next_msg.startswith(SUBAGENT_COMPLETION_PREFIX)
-            cron_label, _ = redact_exfiltration_urls(cron_label)
-            cron_label, _ = redact_credentials(cron_label)
-            # What the queued messages came with besides their words (`chat_intake.CARRIED`):
-            # their files, knowledge items and artifacts, which the turn reads as its own.
-            queued_meta: dict[str, Any] = chat_intake.what_they_carry(consumed)
-            queued_meta.update(chat_reactions.carried_by(consumed))  # a reaction's record
-            # And which of the row's words their senders typed (`queued_words`).
-            _queued_own = queued_words(consumed)
-            if _queued_own is not None:
-                queued_meta[OWN_WORDS] = _queued_own
-            # And the blocks pasted into them, which the row shows as their chips.
-            _pasted = queued_pastes(consumed)
-            if _pasted:
-                queued_meta[PASTES] = _pasted
-            # Each message keeps its id and receipt (`chat_intake.write_drained`).
-            _queued_source = shared_source(consumed)
-            # A subagent's report runs alone, as asked for by whoever asked for its work, and
-            # its row says so, as a message's says who sent it.
-            carried = next((i[ASKED_FOR_BY] for i in consumed if i.get(ASKED_FOR_BY)), None)
-            if carried:
-                queued_meta[ASKED_FOR_BY] = dict(carried)
-            chat_intake.write_drained(
-                turn.session,
-                consumed,
-                next_msg,
-                role="subagent" if is_subagent else "inject" if is_cron else "user",
-                cls=json.dumps({"cronLabel": cron_label}) if is_cron else "msg msg-u",
-                meta=queued_meta,
-                source=_queued_source,  # where its messages came from
-            )
-            # A queued user message is persisted here but session.append suppresses
-            # the SSE echo for role="user" (the live page normally adds the user
-            # bubble optimistically on send — which never happened for a queued
-            # message, only its strip card did). Emit a typed event so the bubble
-            # renders LIVE as the queue drains; without it the message only appeared
-            # after a manual reload (which rehydrated the persisted user turn).
-            # Mirrors the approval-card live-render fix above. cron/subagent rows
-            # have their own live rendering and must not show as user bubbles.
-            if not is_cron and not is_subagent:
-                _disp, _ = redact_exfiltration_urls(next_msg)
-                _disp, _ = redact_credentials(_disp)
-                _disp = _redact_for_display(_disp)
-                turn.state.broadcast_ws(
-                    "chat_user_message",
-                    {
-                        "session": turn.session.key,
-                        "content": _disp,
-                        "ts": turn.session.messages[-1].get("ts", ""),
-                        "message_id": turn.session.messages[-1]["meta"][chat_intake.MESSAGE_ID],
-                        **({PASTES: _pasted} if _pasted else {}),
-                        # A reaction's line is drawn as its row is on a reload.
-                        **chat_reactions.carried_by(consumed),
-                        # A widget's message says so live, as its row does on a reload.
-                        **(
-                            {WIDGET_ACTION: True}
-                            if came_from_a_widget(turn.session.messages[-1].get("meta"))
-                            else {}
-                        ),
-                    },
-                )
-
-            # A message the channel sent while this turn ran is not sent back to it. Merged
-            # with one typed here, the merged text is new to the channel, so it is.
-            from_channel = all(item.get("channel") for item in consumed)
-            next_turn = _runner.run_chat(
-                turn.state,
-                turn.session,
-                next_msg,
-                arrived_from_channel=from_channel,
-                asked_for_by=carried,
-            )
-        # The owner's own messages run until they are done, as one typed into an idle chat
-        # does; a turn that carries anything else is bounded by its silence (`turn_deadline`).
-        if all(item.get(ATTENDED) for item in consumed):
-            task = asyncio.create_task(next_turn)
-        else:
-            task = asyncio.create_task(
-                turn_deadline.run_within(
-                    turn.state, turn.session, next_turn, _runner.CHAT_TURN_IDLE_LIMIT
-                )
-            )
-        turn.session.task = task
-        turn.state._background_tasks.add(task)
-        task.add_done_callback(turn.state._background_tasks.discard)
-        if retry:
-            # The same turn goes on in its retry, which ends it.
-            chat_phase.carry_on(turn.state, turn.session, task)
+    if runs_next(turn.session) and _runner._goes_on_after_its_turn(turn.state, turn.session):
+        # The one drain, which Send now in an idle chat runs too (`chat_drain`).
+        chat_drain.run_next_queued(turn.state, turn.session)
     else:
         turn.session._stopping = False
         # A headless run's Trust ends with its turn, before anyone is told the turn has ended.

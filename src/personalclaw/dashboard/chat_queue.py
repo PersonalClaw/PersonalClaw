@@ -3,23 +3,38 @@
 Kept beside ``dashboard.state`` the way ``ws_state`` and ``approval_state`` are: the chat session
 (``state._ChatSession``) takes these as a slotted mixin, so every caller still asks the session.
 Items are dicts: ``id`` and ``content``, and what else the message carries when it runs.
+
+**The queue is kept in the chat's record** (``chat_record.WAITING``), so a restart loses none of
+it. Every change to it here writes the record (:func:`keep`), through the keeper the chat's
+loader or its first message registered (:func:`keep_in_record`): an append, a retry, a promote, a
+cancel, an eviction, a soft Stop's clear and the drain. What is removed unsent (a cancel, a soft
+Stop, the eviction of the oldest notice) is withdrawn (:func:`withdrawn`): its id and receipt are
+kept, the newest ``chat_record.WITHDRAWN_KEPT``, so a repeat of it after a restart runs nothing
+(``chat_intake``). A chat that comes back rebuilds its queue from its record (:func:`rebuild`),
+each item marked :data:`RESTORED`: it waits, and nothing sends it on its own (:func:`runs_next`);
+Send now runs it, or Remove withdraws it.
 """
 
 from __future__ import annotations
 
+import logging
 import uuid
-from collections.abc import Mapping, Sequence
+import weakref
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from personalclaw import ids
+from personalclaw import chat_record, ids
 from personalclaw.dashboard import chat_intake, chat_reactions
 from personalclaw.dashboard.chat_intake import MESSAGE_ID, RECEIPT, Receipt
+from personalclaw.ledger.hashing import canonical_digest
 from personalclaw.own_words import OWN_WORDS, PASTES, WIDGET_ACTION
 from personalclaw.security import redact_credentials, redact_exfiltration_urls
 from personalclaw.turn_source import ASKED_FOR_BY, DASHBOARD_SOURCE, source_of
 
 if TYPE_CHECKING:
     from personalclaw.dashboard.state import _ChatSession
+
+logger = logging.getLogger(__name__)
 
 #: The item key of a message whose row is in the chat already: a steer the running turn took that
 #: its agent then refused (``running_turn.end_steers``). It runs on its own, and adds no second row.
@@ -43,6 +58,19 @@ NOTICE_CAP = 50
 #: How many messages of any kind may wait in one chat's queue before a notice is refused: it goes
 #: out as a notification instead, and nothing waiting is dropped for it.
 QUEUE_BOUND = 200
+
+#: The item key of a message that waited through a restart: rebuilt from the chat's record as the
+#: chat came back (:func:`rebuild`). Nothing sends it on its own: Send now runs it.
+RESTORED = "restored"
+
+#: What writes each chat's queue into its record (``chat_persistence.keep_waiting``), by chat.
+_KEEPERS: weakref.WeakKeyDictionary[Any, Callable[[dict[str, list]], bool]] = (
+    weakref.WeakKeyDictionary()
+)
+#: The digest of what each chat's record last held of what waits in it.
+_WRITTEN: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()
+#: The messages withdrawn from each chat's queue unsent, oldest first.
+_WITHDRAWN: weakref.WeakKeyDictionary[Any, list[dict[str, Any]]] = weakref.WeakKeyDictionary()
 
 
 class ChatQueue:
@@ -125,6 +153,7 @@ class ChatQueue:
         if reaction:
             item[chat_reactions.REACTION] = dict(reaction)
         self._queue.append(item)
+        keep(self)
         return qid
 
     def take_in_at_door(
@@ -180,11 +209,33 @@ class ChatQueue:
         if steered:
             item["steered"] = list(steered)
         self._queue.insert(0, item)
+        keep(self)
         return qid
 
-    def queue_pop(self, index: int = 0) -> dict[str, Any]:
-        """Pop a queue item by index. Returns {"id": ..., "content": ...}."""
-        return self._queue.pop(index)
+    def queue_pop(self, index: int = 0, *, withdrawn: bool = False) -> dict[str, Any]:
+        """Pop a queue item by index. Returns {"id": ..., "content": ...}. *withdrawn* says it
+        goes unsent (an eviction), so a repeat of it runs nothing (:func:`withdrawn`)."""
+        item = self._queue.pop(index)
+        if withdrawn:
+            _withdraw(self, (item,))
+        keep(self)
+        return item
+
+    def queue_take(self, queue_ids: Sequence[str]) -> list[dict[str, Any]]:
+        """Take the items *queue_ids* off the queue to run, in queue order: the drain's merge."""
+        wanted = set(queue_ids)
+        taken = [item for item in self._queue if item["id"] in wanted]
+        self._queue[:] = [item for item in self._queue if item["id"] not in wanted]
+        keep(self)
+        return taken
+
+    def queue_withdraw_all(self) -> list[dict[str, Any]]:
+        """Remove every queued message unsent, withdrawn (a soft Stop's clear). Returns them."""
+        items = list(self._queue)
+        self._queue.clear()
+        _withdraw(self, items)
+        keep(self)
+        return items
 
     def queued(self, queue_id: str) -> dict[str, Any]:
         """The queued message *queue_id*, which is waiting (``KeyError`` when it is not)."""
@@ -194,10 +245,13 @@ class ChatQueue:
         raise KeyError(queue_id)
 
     def queue_remove_by_id(self, queue_id: str) -> str | None:
-        """Remove a queue item by ID. Returns the content or None if not found."""
+        """Remove a queue item by ID, unsent: it is withdrawn, so a repeat of it runs nothing
+        (:func:`withdrawn`). Returns the content or None if not found."""
         for i, item in enumerate(self._queue):
             if item["id"] == queue_id:
                 del self._queue[i]
+                _withdraw(self, (item,))
+                keep(self)
                 return item["content"]
         return None
 
@@ -211,6 +265,7 @@ class ChatQueue:
             if item["id"] == queue_id:
                 if i > 0:
                     self._queue.insert(0, self._queue.pop(i))
+                    keep(self)
                 return True
         return False
 
@@ -218,6 +273,71 @@ class ChatQueue:
     def queue_depth(self) -> int:
         """Number of prompts currently queued behind the active turn."""
         return len(self._queue)
+
+
+def runs_next(session: ChatQueue) -> bool:
+    """Whether a turn's end runs something from *session*'s queue: any item that did not wait
+    through a restart (:data:`RESTORED`), which only Send now sends."""
+    return any(not item.get(RESTORED) for item in session._queue)
+
+
+def waiting_now(session: ChatQueue) -> dict[str, list]:
+    """What waits in *session*, as its record keeps it (``chat_record.WAITING``)."""
+    return {
+        "queue": [dict(item) for item in session._queue],
+        "withdrawn": [dict(item) for item in _WITHDRAWN.get(session, ())],
+    }
+
+
+def withdrawn(session: ChatQueue) -> list[dict[str, Any]]:
+    """The messages withdrawn from *session*'s queue unsent, oldest first: each its
+    ``message_id`` and the receipt its send was answered, which ``chat_intake`` reads as taken."""
+    return [dict(item) for item in _WITHDRAWN.get(session, ())]
+
+
+def _withdraw(session: ChatQueue, items: Sequence[Mapping[str, Any]]) -> None:
+    held = _WITHDRAWN.setdefault(session, [])
+    for item in items:
+        message_id = item.get(MESSAGE_ID)
+        if isinstance(message_id, str) and message_id:
+            receipt = item.get(RECEIPT)
+            held.append({MESSAGE_ID: message_id, **({RECEIPT: dict(receipt)} if receipt else {})})
+    del held[: -chat_record.WITHDRAWN_KEPT]
+
+
+def keep_in_record(session: ChatQueue, keeper: Callable[[dict[str, list]], bool]) -> None:
+    """Keep what waits in *session* in its record from now on, through *keeper*, which writes
+    the record's :data:`~chat_record.WAITING` fields and says whether it did; and write it now,
+    if the record does not hold it yet."""
+    _KEEPERS[session] = keeper
+    keep(session)
+
+
+def keep(session: ChatQueue) -> None:
+    """Write what waits in *session* into its record, when it changed since the record last held
+    it. A chat no keeper was registered for keeps its queue in memory only; a write that fails is
+    logged, and the next change writes it again."""
+    keeper = _KEEPERS.get(session)
+    if keeper is None:
+        return
+    now = waiting_now(session)
+    digest = canonical_digest(now)
+    if _WRITTEN.get(session) == digest:
+        return
+    try:
+        if keeper(now):
+            _WRITTEN[session] = digest
+    except Exception:  # noqa: BLE001 — the queue stands in memory; the next change writes it
+        logger.warning("the queue of %s could not be kept in its record", session, exc_info=True)
+
+
+def rebuild(session: ChatQueue, record: Mapping[str, Any] | None) -> None:
+    """Give *session*, a chat coming back, the queue and the withdrawn messages its *record*
+    keeps: each queued item marked :data:`RESTORED`, so it waits for Send now or Remove."""
+    queue, withdrawn_items = chat_record.waiting(record)
+    session._queue[:] = [{**item, RESTORED: True} for item in queue]
+    _WITHDRAWN[session] = withdrawn_items[-chat_record.WITHDRAWN_KEPT :]
+    _WRITTEN[session] = canonical_digest(waiting_now(session))
 
 
 def shown(item: Mapping[str, Any]) -> dict[str, Any]:
@@ -233,6 +353,8 @@ def shown(item: Mapping[str, Any]) -> dict[str, Any]:
         **({PASTES: [dict(p) for p in pastes]} if pastes else {}),
         # A widget's message: its Edit gives it back to the composer still marked.
         **({WIDGET_ACTION: True} if item.get(WIDGET_ACTION) is True else {}),
+        # One that waited through a restart: the page shows it waiting, with Send now and Remove.
+        **({RESTORED: True} if item.get(RESTORED) is True else {}),
     }
 
 

@@ -27,9 +27,6 @@ from personalclaw.config.loader import (  # noqa: F401 — re-exported for tests
     AppConfig,
     resolve_agent_bindings,
 )
-from personalclaw.constants import (  # noqa: F401 — re-exported for tests
-    CHAT_TURN_IDLE_LIMIT,
-)
 from personalclaw.context_engine import (  # noqa: F401 — re-exported for tests
     assemble_context,
     check_headroom,
@@ -63,7 +60,6 @@ from personalclaw.dashboard.chat_title import (  # noqa: F401 — re-exported fo
 from personalclaw.dashboard.chat_utils import (  # noqa: F401 — re-exported for tests
     LOOP_WORK_APPS,
     _agent_label,
-    _dequeue_next_message,
     _history_key_for,
     _project_context_preamble,
     chat_model_axis,

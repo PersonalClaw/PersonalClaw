@@ -32,6 +32,8 @@ from personalclaw.dashboard.chat import (
     api_chat,
     api_chat_session_approve,
     api_chat_session_edit_resend,
+    api_chat_session_interrupt,
+    api_chat_session_queue_cancel,
     api_chat_session_stop,
 )
 from personalclaw.dashboard.chat_utils import persisted_history_key
@@ -137,6 +139,11 @@ class World:
             "/api/chat/sessions/{session}/edit-resend", api_chat_session_edit_resend
         )
         app.router.add_post("/api/chat/sessions/{session}/stop", api_chat_session_stop)
+        # Send now and Remove, on a queued message.
+        app.router.add_post("/api/chat/sessions/{session}/interrupt", api_chat_session_interrupt)
+        app.router.add_delete(
+            "/api/chat/sessions/{session}/queue/{queue_id}", api_chat_session_queue_cancel
+        )
         app.router.add_post("/api/chat/sessions/{session}/approve", api_chat_session_approve)
         app.router.add_get(
             "/api/chat/sessions/{session}/turns/{message_id}", chat_turns.api_chat_turn

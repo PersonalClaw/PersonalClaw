@@ -38,7 +38,7 @@ from personalclaw.llm.base import (
 )
 from personalclaw.llm.events import EVENT_TEXT_CHUNK
 
-LIMIT = "personalclaw.dashboard.chat_runner.CHAT_TURN_IDLE_LIMIT"
+LIMIT = "personalclaw.dashboard.chat_drain.CHAT_TURN_IDLE_LIMIT"
 REPORT = f"{SUBAGENT_COMPLETION_PREFIX}\nAgent `a1b2c3` completed ✅\nThe flaky test is fixed."
 STOPPED_QUIET = (
     "This turn was stopped after 1 second with no progress, before its first step. What it did "
@@ -256,8 +256,8 @@ async def test_a_turn_with_anything_but_the_owners_in_it_is_bounded(tmp_path):
         patch(LIMIT, 1.0),
         patch("personalclaw.dashboard.chat_runner.sel", MagicMock()),
         patch(
-            "personalclaw.dashboard.chat_runner._dequeue_next_message",
-            lambda s, merge_enabled: ("both", [s.queue_pop(0), s.queue_pop(0)]),
+            "personalclaw.dashboard.chat_drain._dequeue_next_message",
+            lambda s, merge_enabled, queue_id="": ("both", [s.queue_pop(0), s.queue_pop(0)]),
         ),
     ):
 

@@ -27,8 +27,12 @@ Removing the line is the cut's, beside the other compatibility cuts.
 
 **What only the record holds** (:data:`RECORD_ONLY`): ``v``; the line's digest and length in
 bytes, so the chat list reads a chat's count from its record without opening its transcript;
-``kind`` (``chat``), ``work`` and ``parent``; and ``created_by_client``, the External access client
-that started a delegated chat, written once (:func:`update` refuses to change it).
+``kind`` (``chat``), ``work`` and ``parent``; ``created_by_client``, the External access client
+that started a delegated chat, written once (:func:`update` refuses to change it); and what waits
+in the chat (:data:`WAITING`): ``queue``, the messages queued behind a turn, each with every key
+it carries, and ``withdrawn``, the newest :data:`WITHDRAWN_KEPT` of those removed unsent, so a
+repeat of one runs nothing (``dashboard.chat_queue``). The first line never holds them: v0.3.6
+reads no queue, and a queue that changes on every send must not rewrite a transcript.
 
 **A record that cannot be read** is never written over (``record_files``): its chat is opened
 read-only, its memory mode reads as unreadable, so it keeps nothing, and a backup leaves it out,
@@ -55,13 +59,22 @@ logger = logging.getLogger(__name__)
 #: A record's file, beside its transcript ``<safe_key>.jsonl``.
 SUFFIX = ".chat.json"
 VERSION = 1
+#: What waits in a chat: its queue, and the messages withdrawn from it unsent.
+WAITING = frozenset({"queue", "withdrawn"})
+#: How many withdrawn messages a record keeps, the newest.
+WITHDRAWN_KEPT = 50
 #: What the record holds that the transcript's first line does not.
-RECORD_ONLY = frozenset(
-    {"v", "line_digest", "line_bytes", "line_seen", "kind", "work", "parent", "created_by_client"}
+RECORD_ONLY = (
+    frozenset(
+        {"v", "line_digest", "line_bytes", "line_seen", "kind", "work", "parent"}
+        | {"created_by_client"}
+    )
+    | WAITING
 )
 #: The record's own fields a change never sets: its bookkeeping, and what kind of record it is,
-#: which no caller writes. ``created_by_client`` is the one a change may set, once (:func:`update`).
-NEVER_SET = RECORD_ONLY - {"created_by_client"}
+#: which no caller writes. ``created_by_client`` is the one a change may set, once (:func:`update`),
+#: and what waits in the chat is set on every change to it.
+NEVER_SET = RECORD_ONLY - {"created_by_client"} - WAITING
 #: What a record is given when it is first made, beside what the first line holds.
 _MADE = {"kind": "chat", "work": "", "parent": "", "created_by_client": None}
 #: What a line written since keeps of the record when it names none: the memory mode, so such a
@@ -104,6 +117,31 @@ def read(transcript: Path) -> dict | None:
         return record_files.read(path_of(transcript), dict)
     except record_files.Unreadable as exc:
         raise ChatRecordUnreadable(str(exc)) from exc
+
+
+def waiting(record: Mapping[str, Any] | None) -> tuple[list[dict], list[dict]]:
+    """What waits in *record*'s chat (:data:`WAITING`): its queue, each item a dict with a string
+    ``id`` and ``content``, and the messages withdrawn from it, each a dict naming its
+    ``message_id``. Anything else either list holds is left out, and a record with neither waits
+    on nothing."""
+    if record is None:
+        return [], []
+    queue = record.get("queue")
+    withdrawn = record.get("withdrawn")
+    return (
+        [
+            dict(item)
+            for item in (queue if isinstance(queue, list) else ())
+            if isinstance(item, dict)
+            and isinstance(item.get("id"), str)
+            and isinstance(item.get("content"), str)
+        ],
+        [
+            dict(item)
+            for item in (withdrawn if isinstance(withdrawn, list) else ())
+            if isinstance(item, dict) and isinstance(item.get("message_id"), str)
+        ],
+    )
 
 
 def fields(record: Mapping[str, Any]) -> dict:

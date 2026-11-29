@@ -25,6 +25,7 @@ from personalclaw.config.loader import (
     resolve_session_workspace,
 )
 from personalclaw.dashboard import (
+    chat_drain,
     chat_intake,
     chat_phase,
     chat_reactions,
@@ -1472,7 +1473,7 @@ async def stop_the_turn(state: DashboardState, session: _ChatSession) -> str:
     """
     headless_run.end_the_runs_trust(state, session, why="its turn was stopped")
     session._stop_state = "soft_pending"
-    session._queue.clear()
+    session.queue_withdraw_all()  # dropped unsent: a repeat of one runs nothing
     stop_id = _open_stop_event(state, session, "stopping")
     logger.info("Stop: cooperative cancel for session %s", session.key)
     outcome = await state.sessions.stop_turn(_history_key_for(session.key), force=False)
@@ -1974,29 +1975,26 @@ async def api_chat_screen_frame_pin(request: web.Request) -> web.Response:
 
 
 async def api_chat_session_interrupt(request: web.Request) -> web.Response:
-    """POST /api/chat/sessions/{session}/interrupt — stop the turn, KEEP the queue.
+    """POST /api/chat/sessions/{session}/interrupt — Send now: stop the turn, KEEP the queue.
 
     Unlike /stop (which clears the queue), /interrupt soft-cancels the current
-    turn and preserves the queue so the run_chat finally-block dequeue picks up
-    the next queued message immediately. Optional body ``{"queue_id": ...}``
+    turn and preserves the queue so the turn's end runs the next queued message
+    immediately (``chat_drain.run_next_queued``). Optional body ``{"queue_id": ...}``
     promotes a specific queued message to the front first.
 
-    Preconditions: the session must be running (else ``{ok, info}``) and the
-    queue must be non-empty (else 400 — with nothing queued, /interrupt is just
-    /stop, so the two verbs stay distinct).
+    In a chat where no turn runs, a ``queue_id`` that waits there (one that waited
+    through a restart) starts at once, alone, through the same drain a turn's end
+    uses: ``{ok: true, started: true}``. With no ``queue_id``, or while the gateway
+    stops, an idle chat answers ``{ok: true, info: "not running"}`` and nothing runs.
+
+    Preconditions for a running turn: the queue must be non-empty (else 400 — with
+    nothing queued, /interrupt is just /stop, so the two verbs stay distinct).
     """
     state: DashboardState = request.app["state"]
     name = request.match_info["session"]
     session = state._sessions.get(name)
     if not session:
         return web.json_response({"error": "not found"}, status=404)
-
-    if not session.running:
-        return web.json_response({"ok": True, "info": "not running"})
-    if not session._queue:
-        return web.json_response({"error": "queue empty, use /stop instead"}, status=400)
-    if session._stop_state != "idle":
-        return web.json_response({"ok": True, "info": "already stopping"})
 
     body = {}
     if request.body_exists:
@@ -2007,6 +2005,20 @@ async def api_chat_session_interrupt(request: web.Request) -> web.Response:
         if not isinstance(body, dict):
             return web.json_response({"error": "body must be a JSON object"}, status=400)
     queue_id = body.get("queue_id")
+    if not session.running:
+        if not queue_id or state.stopping_for or session._deleted:
+            return web.json_response({"ok": True, "info": "not running"})
+        try:
+            session.queued(str(queue_id))
+        except KeyError:
+            return web.json_response({"error": "queue_id not found"}, status=404)
+        chat_drain.run_next_queued(state, session, queue_id=str(queue_id), turn_ended=False)
+        return web.json_response({"ok": True, "started": True})
+    if not session._queue:
+        return web.json_response({"error": "queue empty, use /stop instead"}, status=400)
+    if session._stop_state != "idle":
+        return web.json_response({"ok": True, "info": "already stopping"})
+
     if queue_id:
         if not session.queue_promote(str(queue_id)):
             return web.json_response({"error": "queue_id not found"}, status=404)

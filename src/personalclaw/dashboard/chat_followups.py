@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 from personalclaw import chores
 from personalclaw.agents.defaults import LITE_AGENT_NAME
 from personalclaw.dashboard import chat_phase
+from personalclaw.dashboard.chat_queue import runs_next
 from personalclaw.dashboard.chat_title import chat_chore, keeps_to_its_own_model
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.given_details import keep_given
@@ -245,7 +246,7 @@ async def _maybe_followups(state: "DashboardState", session: "_ChatSession") -> 
 
     if getattr(session, "_app", "") in LOOP_WORK_APPS:
         return
-    if session._queue:
+    if runs_next(session):  # a message runs next; one that waited through a restart does not
         return
     if getattr(session, "_last_turn_errored", False) or _was_stopped(session):
         return

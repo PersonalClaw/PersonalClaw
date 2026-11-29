@@ -113,10 +113,13 @@ export interface QueuedMessage {
   messageId?: string
   /** It came from a widget (the gateway's `widget_action`): its Edit gives it back still marked. */
   fromWidget?: boolean
+  /** It waited through a restart (the gateway's `restored`): nothing sends it on its own, so it
+   *  waits for Send now or Remove. */
+  restored?: boolean
 }
 
 /** A queued message as the gateway tells it (a `queue_push` frame, a read of the chat). */
-function queuedMessage(id: string, content: string, raw: unknown, messageId?: unknown, widget?: unknown): QueuedMessage {
+function queuedMessage(id: string, content: string, raw: unknown, messageId?: unknown, widget?: unknown, restored?: unknown): QueuedMessage {
   const pastes = pastesOf(raw)
   return {
     id,
@@ -124,6 +127,7 @@ function queuedMessage(id: string, content: string, raw: unknown, messageId?: un
     ...(pastes ? { pastes } : {}),
     ...(typeof messageId === 'string' && messageId ? { messageId } : {}),
     ...(widget === true ? { fromWidget: true } : {}),
+    ...(restored === true ? { restored: true } : {}),
   }
 }
 /** What `useChatStream` returns: the open chat as its regions read it. */
@@ -520,7 +524,7 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
     // (a queued message starting, the title landing) lands on top of it, and a read after the link
     // came back takes what changed while it was down: the messages still queued (mid-stream FIFO)
     // above the composer, the title and the bookmarks.
-    setQueued(Array.isArray(d.queue) ? d.queue.filter((q) => q && q.id).map((q) => queuedMessage(q.id, q.content, q.pastes, undefined, q.widget_action)) : [])
+    setQueued(Array.isArray(d.queue) ? d.queue.filter((q) => q && q.id).map((q) => queuedMessage(q.id, q.content, q.pastes, undefined, q.widget_action, q.restored)) : [])
     setTitle(d.title || '')
     setTitleNeed(d.title_needs_model || '')
     setBookmarks(Array.isArray(d.bookmarks) ? d.bookmarks : [])

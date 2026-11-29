@@ -200,7 +200,7 @@ After any mutating call (POST/PUT/PATCH/DELETE), **read the entity back** to con
 - `POST /api/chat/sessions/{session}/fork-rewound` — restore a rewind tail as a fork.
 - `POST /api/chat/sessions/{session}/generate-title` — manually trigger title generation.
 - `POST /api/chat/sessions/{session}/handoff` — continue a chat in a channel thread.
-- `POST /api/chat/sessions/{session}/interrupt` — stop the turn, KEEP the queue.
+- `POST /api/chat/sessions/{session}/interrupt` — Send now: stop the turn, KEEP the queue.
 - `PATCH /api/chat/sessions/{session}/lifecycle` — archive/restore one session.
 - `GET /api/chat/sessions/{session}/map` — the durable session-map marks.
 - `POST /api/chat/sessions/{session}/model` — set model for a chat session.
