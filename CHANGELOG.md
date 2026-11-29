@@ -28,6 +28,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 ### Fixed
 
 - **With Reduce Transparency on (System Settings › Accessibility › Display), nothing frosts what is behind it. Dialog backdrops keep their dim without the blur, and glass menus and panels are solid.**
+- **On a phone, a page's title has its own row under the top-right controls. Home's greeting and a chat's title read whole, or nearly, instead of "Goo…" and "A plan for …".**
 
 ## [0.4.3] — 2026-11-29
 

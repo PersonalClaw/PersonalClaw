@@ -5,12 +5,12 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react'
 import { cx } from './cx'
 import { CURRENT_OUTLINE } from './RowHitTarget'
-import { useIsMobile } from '../app/useIsMobile'
+import { useIsMobile, useNarrowerThan } from '../app/useIsMobile'
 import { overlayEnter, spring } from '../design/motion'
 import { fvs, withWeight } from '../design/fontWeight'
 import { Popover, MenuRow } from './Popover'
 import { Segmented, type SegOption } from './Segmented'
-import { TOP_BAR_BAND, useStackBelowCorners } from './TopBar'
+import { PHONE_MAX, TOP_BAR_BAND, useStackBelowCorners } from './TopBar'
 import { TOUCH_TARGET, Toggle } from './Toggle'
 
 /** Responsive header controls — the ONE 4-tier cluster (`responsive-header-controls.md`).
@@ -234,6 +234,12 @@ export const GAP_TO_TITLE = 16
 /** The narrowest a title may get and still be read — `titleFloor`'s own lower clamp. */
 export const TITLE_MIN = 48
 
+/** On a phone (under `PHONE_MAX`), the share of the row the title slot keeps before the cluster's
+ *  controls fold into its `…`. The phone row is under the shell corners, so the row is the whole
+ *  width, and a third of it ("A plan for …" at 390 px) left a chat's title unread while four icons
+ *  beside it stayed: on a phone the page's name is what the row is for (the UI review's F10). */
+export const PHONE_TITLE_SHARE = 0.6
+
 /** A view switch folded to its pill at the compact widths: `TOUCH_TARGET`'s 44 px box. */
 const FOLDED_PILL = 44
 
@@ -271,8 +277,10 @@ const compactNow = (): boolean =>
  *  claim the rest, and the slot painted under it: measured on `0b487d9c7`, the back button under
  *  the Task pill at 320/390px and the title squeezed to 0px at every width up to 1440. */
 export function titleReserveFor(
-  { hasContent, naturalWidth, inner, minWidth = 0, hardWidth = minWidth, floor = 0, keptFloor = floor }: {
+  { hasContent, naturalWidth, inner, minWidth = 0, hardWidth = minWidth, floor = 0, keptFloor = floor, phone = false }: {
     hasContent: boolean; naturalWidth: number; inner: number
+    /** Under `PHONE_MAX`: the slot is owed `PHONE_TITLE_SHARE` of the row, not `titleFloor`'s third. */
+    phone?: boolean
     /** The slot's width with everything shrinkable shrunk: what it cannot shed. */
     minWidth?: number
     /** The part of `minWidth` that overlaps the row when squeezed (a control, the slot's own
@@ -286,7 +294,7 @@ export function titleReserveFor(
   },
 ): number {
   if (!hasContent) return 0
-  const owed = Math.min(naturalWidth, minWidth + titleFloor(inner))
+  const owed = Math.min(naturalWidth, Math.max(minWidth + titleFloor(inner), phone ? Math.round(inner * PHONE_TITLE_SHARE) : 0))
   // A kept part of the heading's text ("› Tasks") clips before a control does: where the row at
   // its narrowest cannot fit beside it, the title yields as far as the row needs, down to what
   // would overlap the row. At 320 px a project's Tasks clipped its view switch by 13 px for it.
@@ -504,6 +512,10 @@ export function HeaderActions({ children, className, overflowClassName, overflow
   tierRef.current = tier
   // The bar's "put your row below the corners" switch (`TopBar`) — null outside a TopBar.
   const stackBelow = useStackBelowCorners()
+  // A phone's title keeps most of its row (`PHONE_TITLE_SHARE`); read in the measure, which reruns when it flips.
+  const phone = useNarrowerThan(PHONE_MAX)
+  const phoneRef = useRef(phone)
+  phoneRef.current = phone
   const stackRef = useRef(stackBelow)
   stackRef.current = stackBelow
   // A cluster that leaves takes its reason to stack with it.
@@ -600,7 +612,7 @@ export function HeaderActions({ children, className, overflowClassName, overflow
       }
       const inner = header ? innerBox(header) : outer.clientWidth
       const reserve = header
-        ? titleReserveFor({ hasContent: slot.hasContent, naturalWidth: slot.natural, minWidth: slot.min, hardWidth: slot.hard, inner, floor, keptFloor })
+        ? titleReserveFor({ hasContent: slot.hasContent, naturalWidth: slot.natural, minWidth: slot.min, hardWidth: slot.hard, inner, floor, keptFloor, phone: phoneRef.current })
         : 0
       // The title needs its reserve; give the cluster the rest. On narrow headers the floor
       // shrinks so the cluster keeps usable width.
@@ -694,7 +706,7 @@ export function HeaderActions({ children, className, overflowClassName, overflow
     const left = header?.querySelector<HTMLElement>('[data-header-left]')
     if (left) ro.observe(left)
     return () => ro.disconnect()
-  }, [regVersion])
+  }, [regVersion, phone])
 
   // The live row's trailing slot, after the `…` (`usePlaced`): one target per primary member the
   // row keeps, in the row's order. A target is laid out only for a member the last measure placed:
