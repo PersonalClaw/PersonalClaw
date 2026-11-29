@@ -469,7 +469,7 @@ PLANTS: tuple[tuple[str, ...], ...] = (
     (
         "a masked check in a script",
         "scripts/ci_smoke_run.sh",
-        '|| fail ".turns was not 1"',
+        '|| fail "streaming-json produced no frames"',
         "|| true",
     ),
     (
