@@ -1,7 +1,6 @@
 import type { UiDoc } from './uiDoc'
 
-// Doc object for FoldRow, the fold at a list's end (the Projects list's "Made for goal loops" and
-// "Not in a project").
+// Doc object for FoldRow, the fold at a list's end (the Projects list's "Made for goal loops").
 const doc: UiDoc = {
   name: 'FoldRow',
   keywords: ['fold', 'disclosure', 'collapse', 'expand', 'list end', 'group', 'live count'],

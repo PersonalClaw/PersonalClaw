@@ -24,6 +24,8 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **The Projects list shows Active, Archived or All from a segmented switch, and its Not in a project section is gone: Chat history holds those chats.**
+- **A project's page lists every recent chat with no Show more, an untitled chat is named by more of its first message, and its search reads Search project.**
 - **Home's Shown on Home is now Your widgets.**
 - **Needs you shows every card it holds. Show all and Show fewer are gone.**
 - **A list page's side panel slides out from the right again and resizes by dragging its edge; each page keeps its width on this device, and the list takes the rest.**

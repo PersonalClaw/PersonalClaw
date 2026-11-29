@@ -108,7 +108,7 @@ describe('answering on a project page', () => {
     mountPage({ waiting: [destructive] })
     vi.mocked(api.waiting).mockImplementation(async () => ({ waiting: list, unreadable: [] }))
     await needs()
-    const search = screen.getByRole('searchbox', { name: /Search Garden/ })
+    const search = screen.getByRole('searchbox', { name: 'Search project' })
     search.focus()
     list = [destructive, chatQuestion]
     await act(async () => { invalidateKeys(NEEDS_YOU_KEY) })

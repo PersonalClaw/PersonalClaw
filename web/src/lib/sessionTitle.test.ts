@@ -60,9 +60,11 @@ describe('sessionTitle', () => {
 
   it('truncates a long first message cleanly on a word boundary', () => {
     const long =
-      'Please walk me through refactoring the authentication middleware so that it supports both session cookies and bearer tokens without breaking the existing tests'
+      'Please walk me through refactoring the authentication middleware so that it supports both session cookies and bearer tokens without breaking the existing tests, then write up what changed for the team'
     const out = sessionTitle({ key: 'chat-4-1788314931', prompt_preview: long })
-    expect(out.length).toBeLessThanOrEqual(61) // <= 60 chars + ellipsis
+    expect(out.length).toBeLessThanOrEqual(161) // <= 160 chars + ellipsis
+    // Long enough for a wide row: the cut is past the first 60 characters a narrow row would show.
+    expect(out.length).toBeGreaterThan(140)
     expect(out.endsWith('…')).toBe(true)
     expect(out).not.toContain('  ') // whitespace collapsed
     expect(long).toContain(out.replace('…', '').trim()) // no mid-word garble

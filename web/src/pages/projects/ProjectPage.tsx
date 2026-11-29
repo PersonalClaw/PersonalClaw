@@ -465,7 +465,7 @@ function ProjectOverview({ id, project, cached, projects, navigate, query, setQu
   )
   const right = (
     <HeaderActions overflowClassName={TOUCH_TARGET} overflowPhoneSheet>
-      <HeaderSearch value={q} onChange={(v) => setQuery({ q: v || null }, { replace: true })} placeholder={`Search ${name || 'this project'}`} />
+      <HeaderSearch value={q} onChange={(v) => setQuery({ q: v || null }, { replace: true })} placeholder="Search project" />
       <HeaderControl icon={Pin} label={pinned ? 'Unpin' : 'Pin to the top'} onClick={togglePin} inOverflow disabled={!!pinOff} disabledReason={pinOff} />
       <HeaderControl icon={Star} label={isDefault ? 'Default project' : 'Make default project'} inOverflow
         onClick={() => { if (!isDefault) void setDefaultProject(id) }}

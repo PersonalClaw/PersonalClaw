@@ -6,10 +6,10 @@ import { chat, mountList, navigate, project, running, waiting } from '../../test
 
 // ── The folds hold what they say ─────────────────────────────────────────────────────────────────
 //
-// Two folds end the list. "Made for goal loops" holds the projects a loop made for itself
+// One fold ends the list. "Made for goal loops" holds the projects a loop made for itself
 // (`made_for`), each saying which loop, or that its loop was deleted; its line carries the live
-// counts, so nothing live hides behind it. "Not in a project" holds the chats in no project, its
-// live rows counted by the same rule as a project's. A search that matches inside a fold opens it,
+// counts, so nothing live hides behind it. The chats in no project have no fold here: they are
+// Chat history's, and Needs you holds any that waits on you. A search that matches inside a fold opens it,
 // and the owner can still close it; a new search hands it back. Each fold is a full-width outlined
 // row; open, one outlined container holds it and its cards. No count at 0 is drawn.
 
@@ -82,38 +82,13 @@ describe('the made-for fold', () => {
   })
 })
 
-describe('the fold of chats in no project', () => {
-  it('draws no count at 0, and during a search only with a chat that matches', async () => {
-    const asks = [waiting('question:q2', 'question', '', { work: 'chat:c-none', loop_kind: '', brief: { questions: [{ question: 'Which year?' }] } })]
-    mountList({ projects: [GARDEN], sessions: [], waiting: asks, running: [] })
-    const fold = await screen.findByRole('button', { name: /^Not in a project/ })
-    await waitFor(() => expect(fold.getAttribute('aria-label')).toBe('Not in a project, 1 needs you'))
-    expect(fold.querySelector('[data-fold-count]')).toBeNull()
-  })
-
-  it('is not drawn during a search no chat matches, though something in no project is live', async () => {
-    const asks = [waiting('question:q3', 'question', '', { work: 'chat:c-none', loop_kind: '', brief: { questions: [{ question: 'Which year?' }] } })]
-    mountList({ projects: [GARDEN], sessions: [], waiting: asks, running: [], query: { q: 'garden' } })
-    await screen.findByRole('heading', { level: 2, name: /^Garden/ })
-    expect(screen.queryByRole('button', { name: /^Not in a project/ })).toBeNull()
-  })
-
-  it('is not drawn during a search no chat in no project matches', async () => {
-    const loose = chat('c-tax', 'A question about tax', '')
-    mountList({ projects: [GARDEN], sessions: [loose], waiting: [], running: [], query: { q: 'garden' } })
-    await screen.findByRole('heading', { level: 2, name: /^Garden/ })
-    expect(screen.queryByRole('button', { name: /^Not in a project/ })).toBeNull()
-  })
-
-  it('counts its chats and its live rows by a project’s rule, and opens Chat history for the rest', async () => {
+describe('the chats in no project', () => {
+  it('have no fold on the Projects page: they are Chat history\'s, live or not', async () => {
     const loose = chat('c-tax', 'A question about tax', '')
     const asks = [waiting('question:q1', 'question', '', { work: 'chat:c-tax', loop_kind: '', brief: { questions: [{ question: 'Which year?' }] } })]
     mountList({ projects: [GARDEN], sessions: [loose], waiting: asks, running: [] })
-    const fold = await screen.findByRole('button', { name: /^Not in a project/ })
-    await waitFor(() => expect(fold.getAttribute('aria-label')).toBe('Not in a project, 1 chat, 1 needs you'))
-    await userEvent.click(fold)
-    expect(await screen.findByText('Which year?')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Open Chat history' }))
-    expect(navigate).toHaveBeenCalledWith('chat/history')
+    await screen.findByRole('heading', { level: 2, name: /^Garden/ })
+    expect(screen.queryByRole('button', { name: /^Not in a project/ })).toBeNull()
+    expect(screen.queryByText('Which year?')).toBeNull()
   })
 })
