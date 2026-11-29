@@ -22,6 +22,9 @@ const { api } = vi.hoisted(() => ({
     agentProviders: () => Promise.resolve([]),
     models: () => Promise.resolve([]),
     triggerVariables: () => Promise.resolve({ schedule: [], lifecycle: [], app_sources: [] }),
+    // The schedule form's next runs (`NextRuns`), left pending so it never goes to the network: on CI
+    // its failure line, an alert of its own, came up beside the notice.
+    previewSchedule: () => new Promise(() => {}),
   },
 }))
 
@@ -63,6 +66,15 @@ function mountSchedule() {
 
 const nameBox = () => screen.getByDisplayValue(/Nightly/) as HTMLInputElement
 
+// The refusal's own band, found by what it says, and the only alert on the form: a refused save says
+// one thing, not a failed-save line beside it.
+async function staleNotice() {
+  const band = (await screen.findByText(/This trigger changed elsewhere/)).closest<HTMLElement>('[role="alert"]')
+  expect(band, 'the notice is an alert').not.toBeNull()
+  expect(screen.getAllByRole('alert'), 'the notice is the only alert').toEqual([band])
+  return band!
+}
+
 beforeEach(() => {
   sessionStorage.clear()
   for (const f of Object.values(api)) if (vi.isMockFunction(f)) f.mockReset()
@@ -78,8 +90,7 @@ describe('the schedule editor', () => {
     fireEvent.change(await screen.findByDisplayValue('Nightly digest'), { target: { value: 'Nightly inbox digest' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
 
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toMatch(/This trigger changed elsewhere/)
+    await staleNotice()
     expect(nameBox().value, 'the draft survives').toBe('Nightly inbox digest')
     expect(onSaved).not.toHaveBeenCalled()
     expect(onEditingChange).not.toHaveBeenCalledWith(false)
@@ -94,7 +105,7 @@ describe('the schedule editor', () => {
     const { onSaved } = mountSchedule()
     fireEvent.change(nameBox(), { target: { value: 'Nightly inbox digest' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
-    const alert = await screen.findByRole('alert')
+    const alert = await staleNotice()
     const reapply = within(alert).getByRole('button', { name: 'Reload and reapply' })
     await waitFor(() => expect(reapply.hasAttribute('disabled')).toBe(false))
     await act(async () => { fireEvent.click(reapply) })
@@ -155,8 +166,7 @@ describe('the lifecycle-trigger editor', () => {
     fireEvent.change(matcherBox(), { target: { value: 'edit_file' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
 
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toMatch(/This trigger changed elsewhere/)
+    await staleNotice()
     expect(matcherBox().value, 'the draft survives').toBe('edit_file')
     expect(onSaved).not.toHaveBeenCalled()
     expect(onEditingChange).not.toHaveBeenCalledWith(false)
@@ -169,7 +179,7 @@ describe('the lifecycle-trigger editor', () => {
     const { onSaved } = mountHook()
     fireEvent.change(matcherBox(), { target: { value: 'edit_file' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
-    const alert = await screen.findByRole('alert')
+    const alert = await staleNotice()
     const reapply = within(alert).getByRole('button', { name: 'Reload and reapply' })
     await waitFor(() => expect(reapply.hasAttribute('disabled')).toBe(false))
     await act(async () => { fireEvent.click(reapply) })
