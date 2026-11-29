@@ -86,6 +86,8 @@ def _stage(tmp_path: Path, desktop_version: str) -> subprocess.CompletedProcess[
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "RUNNER_TEMP": str(runner_temp),
         "VERSION": TAG_VERSION,
+        # A release with no APK: the android job signed none (docs/maintainers/mobile-release.md).
+        "ANDROID_APK": "",
     }
     return subprocess.run(
         [bash, "-c", script], cwd=work, env=env, capture_output=True, text=True, timeout=60

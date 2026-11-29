@@ -1,4 +1,4 @@
-"""The Android release build's stamp (``mobile/scripts/stamp_android.py``): the release's version
+"""The Android release build's stamp (``scripts/stamp_android.py``): the release's version
 as versionName, a versionCode that only grows, and the Gradle wrapper held to its checksum."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parents[1] / "mobile" / "scripts" / "stamp_android.py"
+_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "stamp_android.py"
 _spec = importlib.util.spec_from_file_location("stamp_android", _SCRIPT)
 assert _spec and _spec.loader
 stamp_android = importlib.util.module_from_spec(_spec)

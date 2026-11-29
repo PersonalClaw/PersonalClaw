@@ -41,7 +41,7 @@ later release installs over it in place.
 - **On a release.** `release-artifacts.yml` calls it for every release and every weekly
   rehearsal. Its `build` job holds no secret. It regenerates `mobile/android` (`cap add`),
   copies the committed icon set over it, stamps the version
-  (`mobile/scripts/stamp_android.py`), and runs `./gradlew assembleRelease` unsigned. The
+  (`scripts/stamp_android.py`), and runs `./gradlew assembleRelease` unsigned. The
   `sign` job runs only on a `v*` tag once the repository variable `ANDROID_APK` is `on`. It
   runs in the `android-signing` environment, behind the owner's approval, the one place the
   key lives. It signs (APK Signature Scheme v2 and v3), requires the certificate's SHA-256 to

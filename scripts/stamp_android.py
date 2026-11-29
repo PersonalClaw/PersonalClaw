@@ -8,7 +8,7 @@ Android installs a newer release over an older one and refuses the reverse. The 
 to the checksum Gradle publishes for the distribution it names, so a changed download fails the
 build instead of running in it.
 
-    python3 -I mobile/scripts/stamp_android.py <android-dir> <version>
+    python3 -I scripts/stamp_android.py <android-dir> <version>
 
 *version* is the release's version as ``scripts/release_tags.py`` yields it: ``X.Y.Z``, or
 ``X.Y.Z-alpha.N``, ``-beta.N`` or ``-rc.N``. Any other prerelease is refused: it has no place in

@@ -101,7 +101,7 @@ jobs:
       - name: Stamp the version, and the Gradle wrapper's checksum
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: uv run --no-project python -I mobile/scripts/stamp_android.py mobile/android "$VERSION"
+        run: uv run --no-project python -I scripts/stamp_android.py mobile/android "$VERSION"
       - name: Build the release APK, unsigned
         working-directory: mobile/android
         # Capacitor 8 compiles for Java 21 ("invalid source release: 21" on the runner's default
