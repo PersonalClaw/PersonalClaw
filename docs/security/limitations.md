@@ -997,12 +997,14 @@ command it runs (`run_bounds`, `apps/launch_egress.py`):
   starts every command in the chat's folder. An agent CLI's pull still asks: its shell keeps
   whatever folder an earlier `cd` left it in, so the remote read might not be the one it reaches.
   The agent cannot change that address: `git remote add`, `set-url`, `rename`, `remove`,
-  `set-branches` and `git config` write `.git/config`, which only you may change. A pull or fetch
-  with `-c`, `-C`, `--upload-pack`, `--all`, submodules, a remote helper (`ext::`), a `file://` or
-  path remote, or anything else beside it still asks. A network command that sends anything still
-  asks, and so do any other host the command doesn't name and a download link carrying a key or
-  token PersonalClaw recognises. In a run whose egress tier is not `all`, a command that goes ahead
-  still runs with no network at all, whatever it names (§18).
+  `set-branches` and `git config` write `.git/config`, which only you may change, and so does making
+  a repository with settings of its own (`git init --template`, `git clone -c`, `--config` or
+  `--template`, or git settings handed in by a variable in front of git or through `env`). A pull or
+  fetch with `-c`, `-C`, `--upload-pack`, `--all`, submodules, a remote helper (`ext::`), a
+  `file://` or path remote, or anything else beside it still asks. A network command that sends
+  anything still asks, and so do any other host the command doesn't name and a download link
+  carrying a key or token PersonalClaw recognises. In a run whose egress tier is not `all`, a
+  command that goes ahead still runs with no network at all, whatever it names (§18).
   A program an app's code starts may also reach a host its manifest declares for that program, which
   its install review names; every such launch leaves an egress row in the audit log, and one toward
   any other host is stopped before it starts.
