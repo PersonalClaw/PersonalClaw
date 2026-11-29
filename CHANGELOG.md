@@ -15,6 +15,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **Per-kind delivery names each group and kind in people's words: Schedules, Triggers, Safety, Health checks, Goal loops and Tool servers instead of CRON, HOOK, GUARDRAILS, HEARTBEAT, LOOP and MCP, and kinds such as Agents waiting for you in a room, Autonomy taken back and Skipped: no one answered. Each kind's settings open from Options, with a dot when it has conditions.**
 - **Settings › Notifications & Inbox say more in fewer words, about a third of what they said: hints that repeated their label are gone, Quiet hours, Minimum severity's Warnings and up, Clean up old items and Keep items for say what they do, and Let the digest tidy up on its own names what the trivial tier was. The Inbox page's settings point to keyword alerts under Per-kind delivery.**
 - **An automation's form says more in fewer words: Capability is Access, Model override is Model, Script entrypoint is Python function, its switches say what they do (Run exactly on time, Run tools without asking, which wears the same warning mark as Agent defaults' Auto), If a time is missed offers Wait for me or Run once, late, and Send results to offers Inbox only or a chat channel.**
 - **Home's sections and empty states say more in fewer words: Your widgets is Pinned, Recent activity is Recent trigger runs (it only ever held those), an agent's spend line reads Unattended today, and an agents' day that couldn't load offers Retry.**

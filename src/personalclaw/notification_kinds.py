@@ -438,7 +438,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "agent",
         "room_paused",
-        "Room paused",
+        "Agents waiting for you in a room",
         "immediate",
         SEV_INFO,
         attention=True,
@@ -477,7 +477,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "mcp",
         "sign_in_ended",
-        "MCP sign-in ended",
+        "A tool server signed out",
         "immediate",
         SEV_WARNING,
         decision=True,
@@ -531,7 +531,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "system",
         "route_drift",
-        "App route drift",
+        "An app's pages changed",
         "badge",
         SEV_INFO,
         owner="personalclaw.tool_providers.app_routes",
@@ -557,7 +557,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "learning",
         "retire",
-        "Retired a learned signal",
+        "Forgot something it learned",
         "badge",
         SEV_INFO,
         owner="personalclaw.feedback",
@@ -589,7 +589,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "guardrails",
         "autonomy_revocation",
-        "Earned autonomy revoked",
+        "Autonomy taken back",
         "badge",
         SEV_WARNING,
         attention=True,
@@ -654,7 +654,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "system",
         "auto_denied",
-        "Denied without an answer",
+        "Skipped: no one answered",
         "badge",
         SEV_WARNING,
         attention=True,
@@ -780,7 +780,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         "mcp",
         "description_changed",
-        "MCP tool description changed",
+        "A tool's description changed",
         "badge",
         SEV_INFO,
         owner="personalclaw.dashboard.lifecycle_hooks",
@@ -789,7 +789,7 @@ _KINDS: tuple[NotificationKind, ...] = (
     NotificationKind(
         GENERIC_SOURCE,
         GENERIC_KIND,
-        "Uncategorized",
+        "Other",
         "badge",
         SEV_INFO,
         owner="personalclaw.inbox",

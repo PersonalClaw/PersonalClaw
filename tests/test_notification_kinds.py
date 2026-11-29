@@ -434,7 +434,7 @@ def test_a_wire_string_carries_the_label_its_kind_declared():
     )
     pc.register_app_proposal_kinds("demo", manifest)
     assert nk.label_for_wire(nk.kind_for_legacy_pair("app:demo", "proposal:draft")) == "Draft reply"
-    assert nk.label_for_wire("room_paused") == "Room paused"
+    assert nk.label_for_wire("room_paused") == "Agents waiting for you in a room"
     assert nk.label_for_wire(nk.LOOP_FAILED) == "Loop failed"
     assert nk.label_for_wire("no-such-kind") == ""
     assert nk.label_for_wire("app:demo/proposal:gone") == ""
@@ -598,9 +598,11 @@ def _frontend_kind_labels():
         if ":" not in line or "{" not in line or stripped.startswith("//"):
             continue
         key = line.split(":", 1)[0].strip().strip("'\"")
-        found = re.search(r"label:\s*'([^']*)'", line)
+        # Either quote: a label holding an apostrophe ("A tool's description changed") is written
+        # in double quotes, and it is checked like the rest.
+        found = re.search(r"""label:\s*(?:'([^']*)'|"([^"]*)")""", line)
         if key and found and (key.isidentifier() or "." in key):
-            labels[key] = found.group(1)
+            labels[key] = found.group(1) if found.group(1) is not None else found.group(2)
     return labels
 
 
