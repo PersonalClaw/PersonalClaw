@@ -16100,13 +16100,13 @@ _TIER_ONE_OF: dict[str, frozenset[tuple[str, ...]]] = {
 }
 _STAGE_ALLOWED = (_RUNNER_IDENTITY_LINE, _RUN_JOB_LINE)
 #: The actions a stage job's steps use besides its two lines: the checkouts, the setup action,
-#: and the artifacts the entry reads and writes.
+#: and the artifacts the entry reads and writes. It downloads through the action that tries
+#: download-artifact three times (`download_action_violations`), never download-artifact alone,
+#: so one artifact-service timeout cannot read as a missing result.
 _STAGE_ACTIONS = frozenset(
     {
         "actions/checkout",
         "./.github/actions/setup",
-        "actions/download-artifact",
-        # download-artifact tried three times (`download_action_violations`).
         "./.github/actions/download",
         "actions/upload-artifact",
     }
@@ -16495,6 +16495,11 @@ THE_TIER_WORKFLOWS_RUN_ONLY_THEIR_CLOSED_LISTS = Row(
                       "        with:\n          path: ~/.cache\n          key: k\n"
                       "      - name: the entry's catalogue job, through run-job\n",
                       expect="pr.yml job test is a stage job and uses 'actions/cache@"),
+        _plant_in_job("a stage job downloading through download-artifact alone", _PR_YML, "test",
+                      "        uses: ./.github/actions/download\n",
+                      "        uses: actions/download-artifact@"
+                      "9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n",
+                      expect="pr.yml job test is a stage job and uses 'actions/download-artifact@"),
         _plant_in_job("a stage job whose steps differ from the others'", _MERGE_YML, "build",
                       "          retention-days: 30\n", "          retention-days: 31\n",
                       expect="merge.yml job build runs other steps than"),
@@ -17981,18 +17986,58 @@ def download_action_violations(root: Path) -> list[str]:
     return bad
 
 
+def download_call_violations(root: Path) -> list[str]:
+    """Every step that downloads through the action (:data:`_DOWNLOAD_ACTION`) names what it
+    downloads, as a literal: a non-empty ``name`` or ``pattern`` that is no expression. Given
+    neither, download-artifact downloads every artifact of the run and succeeds, and an
+    expression that comes out empty reads the same way: a download of something that is not
+    there would read as present."""
+    bad: list[str] = []
+    local = "./" + _DOWNLOAD_ACTION.rsplit("/", 1)[0]
+    for path in sorted((root / _WORKFLOWS).glob("*.y*ml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        jobs = workflow.get("jobs") if isinstance(workflow, dict) else None
+        for job_name, job in (jobs or {}).items():
+            for n, step in enumerate((job or {}).get("steps") or [], 1):
+                if not isinstance(step, dict) or step.get("uses") != local:
+                    continue
+                given = step.get("with") or {}
+                named = [
+                    str(given[k]) for k in ("name", "pattern") if str(given.get(k, "")).strip()
+                ]
+                if not named:
+                    bad.append(
+                        f"{path.name}:{job_name} step {n} downloads through {local} naming"
+                        " no artifact: it would download every one"
+                    )
+                elif any("${{" in value for value in named):
+                    bad.append(
+                        f"{path.name}:{job_name} step {n} names its artifact by an"
+                        f" expression ({named}): one that came out empty would read as"
+                        " present"
+                    )
+    return bad
+
+
+def _download_violations(root: Path) -> list[str]:
+    return [*download_action_violations(root), *download_call_violations(root)]
+
+
 def _download_scaffold(root: Path) -> None:
-    """The tree's download action and merge.yml, whose pin it holds the action to."""
-    for rel in (_DOWNLOAD_ACTION, _MERGE_YML):
+    """The tree's download action, and the tier workflows that call it (merge.yml, whose pin
+    it holds the action to, and pr.yml)."""
+    for rel in (_DOWNLOAD_ACTION, _MERGE_YML, _PR_YML):
         _write(root, rel, (REPO / rel).read_text(encoding="utf-8"))
 
 
 _THIRD_TRY = "    - id: third\n"
+#: A stage job's call of the download action, up to its first input.
+_DOWNLOAD_CALL = "        uses: ./.github/actions/download\n        with:\n"
 _SECOND_WAIT = "      run: sleep 60\n"
 
 A_STAGE_JOBS_DOWNLOAD_IS_TRIED_THREE_TIMES = Row(
     name="a-stage-jobs-download-is-tried-three-times",
-    check=download_action_violations,
+    check=_download_violations,
     scaffold=_download_scaffold,
     controls=(
         Control("the download action as the tree has it", _nothing, fails=False),
@@ -18031,6 +18076,17 @@ A_STAGE_JOBS_DOWNLOAD_IS_TRIED_THREE_TIMES = Row(
                expect="takes ['github-token'"),
         Control("the action gone", lambda root: (root / _DOWNLOAD_ACTION).unlink(),
                 expect=f"{_DOWNLOAD_ACTION} is missing"),
+        _plant("a stage download naming no artifact", _PR_YML,
+               _DOWNLOAD_CALL + "          name: shard-plan\n", _DOWNLOAD_CALL,
+               expect="naming no artifact"),
+        _plant("a stage download naming its artifact by an expression", _MERGE_YML,
+               _DOWNLOAD_CALL + "          name: web-dist\n",
+               _DOWNLOAD_CALL + "          name: ${{ matrix.artifact }}\n",
+               expect="names its artifact by an expression"),
+        _plant("a stage download with an empty name", _MERGE_YML,
+               _DOWNLOAD_CALL + "          name: web-dist\n",
+               _DOWNLOAD_CALL + "          name: ''\n",
+               expect="naming no artifact"),
     ),
 )  # fmt: skip
 
