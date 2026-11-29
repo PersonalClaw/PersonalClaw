@@ -251,8 +251,8 @@ def test_a_cycle_abandons_its_reprompts_once_its_loop_is_paused(tmp_path: Path) 
 
     async def _go() -> None:
         with (
-            patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-            patch("personalclaw.gateway.AutoNudgeService", _FakeNudgeService),
+            patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+            patch("personalclaw.gateway_autonudge.AutoNudgeService", _FakeNudgeService),
             patch("personalclaw.dashboard.chat.run_chat", _fake_run_chat),
             patch("personalclaw.loop.files.get_findings", lambda _lid: []),
             patch("personalclaw.loop.files.loop_dir", lambda _lid: tmp_path),
@@ -270,7 +270,8 @@ def test_a_cycle_abandons_its_reprompts_once_its_loop_is_paused(tmp_path: Path) 
 def test_an_armed_cycle_still_reprompts_when_no_finding_appeared(tmp_path: Path) -> None:
     """Positive control: the guard must not disable the re-prompt path it guards."""
     from personalclaw.config.loader import AppConfig
-    from personalclaw.gateway import _MAX_CYCLE_REPROMPTS, GatewayOrchestrator
+    from personalclaw.gateway import GatewayOrchestrator
+    from personalclaw.gateway_autonudge import _MAX_CYCLE_REPROMPTS
 
     cfg = AppConfig()
     with patch.object(cfg, "load_credentials", return_value={}):
@@ -295,8 +296,8 @@ def test_an_armed_cycle_still_reprompts_when_no_finding_appeared(tmp_path: Path)
 
     async def _go() -> None:
         with (
-            patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-            patch("personalclaw.gateway.AutoNudgeService", _FakeNudgeService),
+            patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+            patch("personalclaw.gateway_autonudge.AutoNudgeService", _FakeNudgeService),
             patch("personalclaw.dashboard.chat.run_chat", _fake_run_chat),
             patch("personalclaw.loop.files.get_findings", lambda _lid: []),
             patch("personalclaw.loop.files.loop_dir", lambda _lid: tmp_path),
@@ -320,7 +321,8 @@ def test_a_reprompt_turn_reads_as_running_so_a_halt_reaches_it(tmp_path: Path) -
     At `integration` the second turn sees `running == False`.
     """
     from personalclaw.config.loader import AppConfig
-    from personalclaw.gateway import _MAX_CYCLE_REPROMPTS, GatewayOrchestrator
+    from personalclaw.gateway import GatewayOrchestrator
+    from personalclaw.gateway_autonudge import _MAX_CYCLE_REPROMPTS
 
     cfg = AppConfig()
     with patch.object(cfg, "load_credentials", return_value={}):
@@ -346,8 +348,8 @@ def test_a_reprompt_turn_reads_as_running_so_a_halt_reaches_it(tmp_path: Path) -
 
     async def _go() -> None:
         with (
-            patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-            patch("personalclaw.gateway.AutoNudgeService", _FakeNudgeService),
+            patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+            patch("personalclaw.gateway_autonudge.AutoNudgeService", _FakeNudgeService),
             patch("personalclaw.dashboard.chat.run_chat", _fake_run_chat),
             patch("personalclaw.loop.files.get_findings", lambda _lid: []),
             patch("personalclaw.loop.files.loop_dir", lambda _lid: tmp_path),

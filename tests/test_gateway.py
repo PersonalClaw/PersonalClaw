@@ -1147,7 +1147,7 @@ class TestInitAutonudge:
     @pytest.mark.asyncio
     async def test_disabled_when_feature_flag_off(self):
         orch = _make_orchestrator()
-        with patch("personalclaw.gateway.autonudge_enabled", return_value=False):
+        with patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=False):
             await orch._init_autonudge()
         assert not hasattr(orch, "autonudge_svc") or orch.autonudge_svc is None  # noqa: E501
 
@@ -1155,8 +1155,8 @@ class TestInitAutonudge:
     async def test_enabled_creates_service(self):
         orch = _make_orchestrator()
         orch.dashboard_state = _mock_dashboard_state()
-        with patch("personalclaw.gateway.autonudge_enabled", return_value=True):
-            with patch("personalclaw.gateway.AutoNudgeService") as mock_ans:
+        with patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True):
+            with patch("personalclaw.gateway_autonudge.AutoNudgeService") as mock_ans:
                 mock_inst = MagicMock()
                 mock_inst.start = AsyncMock()
                 mock_inst.subscribe = MagicMock()
@@ -2578,8 +2578,8 @@ class TestAutonudgeFire:
         """Fire with no dashboard → returns False."""
         orch = _make_orchestrator()
         orch.dashboard_state = None
-        with patch("personalclaw.gateway.autonudge_enabled", return_value=True):
-            with patch("personalclaw.gateway.AutoNudgeService") as mock_ans:
+        with patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True):
+            with patch("personalclaw.gateway_autonudge.AutoNudgeService") as mock_ans:
                 mock_inst = MagicMock()
                 mock_inst.start = AsyncMock()
                 mock_inst.subscribe = MagicMock()
@@ -2604,8 +2604,8 @@ class TestAutonudgeFire:
         ds = _mock_dashboard_state()
         ds._sessions = {}
         orch.dashboard_state = ds
-        with patch("personalclaw.gateway.autonudge_enabled", return_value=True):
-            with patch("personalclaw.gateway.AutoNudgeService") as mock_ans:
+        with patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True):
+            with patch("personalclaw.gateway_autonudge.AutoNudgeService") as mock_ans:
                 mock_inst = MagicMock()
                 mock_inst.start = AsyncMock()
                 mock_inst.subscribe = MagicMock()
@@ -2633,8 +2633,8 @@ class TestAutonudgeFire:
         session.key = "busy"
         ds._sessions = {"busy": session}
         orch.dashboard_state = ds
-        with patch("personalclaw.gateway.autonudge_enabled", return_value=True):
-            with patch("personalclaw.gateway.AutoNudgeService") as mock_ans:
+        with patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True):
+            with patch("personalclaw.gateway_autonudge.AutoNudgeService") as mock_ans:
                 mock_inst = MagicMock()
                 mock_inst.start = AsyncMock()
                 mock_inst.subscribe = MagicMock()

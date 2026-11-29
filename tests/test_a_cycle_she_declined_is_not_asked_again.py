@@ -31,6 +31,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from test_dashboard_approval import _context_builder, _make_state
 
+from personalclaw.config import loader as config_loader
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.declined_calls import waits_for_you
 from personalclaw.llm.base import (
@@ -120,6 +121,7 @@ class _Nudges:
     last: "_Nudges | None" = None
 
     def __init__(self, *, base_dir: Any, on_fire: Any) -> None:
+        self.base_dir = base_dir
         self.on_fire = on_fire
         self.rows: dict[str, _Row] = {}
         _Nudges.last = self
@@ -209,8 +211,8 @@ class _Cycle:
 
         async def _go() -> None:
             with (
-                patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-                patch("personalclaw.gateway.AutoNudgeService", _Nudges),
+                patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+                patch("personalclaw.gateway_autonudge.AutoNudgeService", _Nudges),
                 patch("personalclaw.inbox.emit_attention_item", _item),
             ):
                 await orch._init_autonudge()
@@ -218,6 +220,12 @@ class _Cycle:
                     await orch.loop_watchdog.stop()
                 self.svc = _Nudges.last
                 assert self.svc is not None
+                # The nudge rows live in the home the gateway runs on, resolved as every other
+                # reader of the home resolves it, whichever module builds the service.
+                assert self.svc.base_dir == config_loader.config_dir(), (
+                    f"the nudge service was given {self.svc.base_dir}, not the home's "
+                    f"{config_loader.config_dir()}"
+                )
                 self.svc.rows["N1"] = _Row("N1", self.key)
                 orch.loop_watchdog = W.LoopWatchdog(self.state, self.svc)
                 answering = asyncio.create_task(self._answer()) if self.answers else None

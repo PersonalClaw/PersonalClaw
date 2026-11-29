@@ -436,8 +436,8 @@ def _drive_one_cycle(tmp_path: Path, on_turn: Any) -> tuple[list[str], list[tupl
 
     async def _go() -> None:
         with (
-            patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-            patch("personalclaw.gateway.AutoNudgeService", _FakeNudgeService),
+            patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+            patch("personalclaw.gateway_autonudge.AutoNudgeService", _FakeNudgeService),
             patch("personalclaw.dashboard.chat.run_chat", _fake_run_chat),
             patch("personalclaw.loop.files.get_findings", lambda _lid: []),
             patch("personalclaw.loop.files.loop_dir", lambda _lid: tmp_path),

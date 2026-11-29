@@ -114,11 +114,13 @@ def test_the_adoption_clause_is_converged_and_stays_converged():
             f"{rel} no longer sweeps through concurrency.boot_sweep. A private boot-adoption "
             f"loop here re-forks the path the adoption change unified."
         )
-    assert "reap_orphaned_loops" not in _text("gateway.py"), (
-        "gateway.py awaits a loop boot-adoption hook again — the second INVOCATION is back even "
-        "if the shared primitive is still used. See tests/test_boot_adoption.py for why "
-        "that shape loses a failed sweep for the life of the process."
-    )
+    # gateway.py and the mixins its orchestrator inherits the loops' start-up from.
+    for rel in ("gateway.py", "gateway_autonudge.py"):
+        assert "reap_orphaned_loops" not in _text(rel), (
+            f"{rel} awaits a loop boot-adoption hook again — the second INVOCATION is back even "
+            "if the shared primitive is still used. See tests/test_boot_adoption.py for why "
+            "that shape loses a failed sweep for the life of the process."
+        )
 
 
 def test_the_seam_probe_rejects_a_symbol_that_does_not_exist():
