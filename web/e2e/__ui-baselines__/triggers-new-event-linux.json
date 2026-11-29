@@ -15,7 +15,7 @@
         "button[role=radio] \"Data event\"",
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ],
@@ -34,7 +34,7 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ],
@@ -53,7 +53,7 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ],
@@ -72,7 +72,7 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ]
@@ -99,7 +99,7 @@
         "button[role=radio] \"Data event\"",
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ],
@@ -118,7 +118,7 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ],
@@ -137,7 +137,7 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ],
@@ -156,7 +156,7 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\"",
         "input"
       ]

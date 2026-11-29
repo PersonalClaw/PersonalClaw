@@ -36,7 +36,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "390": [
@@ -74,7 +74,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "412": [
@@ -112,7 +112,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "768": [
@@ -150,7 +150,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ]
     },
@@ -197,7 +197,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "390": [
@@ -235,7 +235,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "412": [
@@ -273,7 +273,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "768": [
@@ -311,7 +311,7 @@
         "button \"Run trending-repo-digest\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Schedules\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ]
     },

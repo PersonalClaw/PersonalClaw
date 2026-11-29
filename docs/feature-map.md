@@ -20,7 +20,7 @@ file and the app differ.
 | `#/tasks` | All tasks | not in the sidebar | All tasks | `design/tokenRegistry.ts`, `pages/agents/AgentCreatePage.tsx`, `pages/companion/CompanionSections.tsx`, `pages/loops/LoopsSection.tsx` and 8 more |
 | `#/inbox` | Inbox | Platform › Inbox | Inbox; Notifications | `app/approvalDestination.ts`, `lib/useMenuCursor.ts`, `pages/chat/WorkflowProgressCard.tsx`, `pages/dashboard/NeedCards.tsx` and 6 more |
 | `#/automations` | Automations | Platform › Automations | Automations | `pages/schedule/ScheduleDetail.tsx`, `pages/triggers/TriggersSection.tsx` |
-| `#/triggers` | Schedules | Automations, its Schedules tab | none | `lib/api.ts`, `pages/automations/automationTabs.ts`, `pages/chat/ManualAutomationCard.tsx`, `pages/dashboard/widgets/ScheduleWidget.tsx` and 5 more |
+| `#/triggers` | Triggers | Automations, its Triggers tab | none | `lib/api.ts`, `pages/automations/automationTabs.ts`, `pages/chat/ManualAutomationCard.tsx`, `pages/dashboard/widgets/ScheduleWidget.tsx` and 5 more |
 | `#/files` | Files | Library, its Files tab | Files | `pages/artifacts/ArtifactsSection.tsx`, `pages/loops/LoopCockpitPage.tsx`, `ui/TopBar.tsx` |
 | `#/artifacts` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
 | `#/terminal` | Terminal | not in the sidebar | Terminal | none |
