@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Layers, Loader2 } from 'lucide-react'
-import { Toggle } from '../../ui/Toggle'
+import { Toggle, TOUCH_TARGET } from '../../ui/Toggle'
 import { Button } from '../../ui/Button'
 import { api, type ToolGroupsData } from '../../lib/api'
 
@@ -74,7 +74,7 @@ export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onCh
         <p data-type="body-s" className="min-w-0 flex-1 text-on-surface-low">
           {data.enabled ? 'On: background, autonomous and helper runs start focused.' : 'Off: every session loads every tool.'}
         </p>
-        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open}>{open ? 'Hide details' : 'Details'}</Button>
+        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className={TOUCH_TARGET}>{open ? 'Hide details' : 'Details'}</Button>
       </div>
 
       {hidden.length > 0 && (

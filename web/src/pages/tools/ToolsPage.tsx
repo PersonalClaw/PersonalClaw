@@ -41,6 +41,7 @@ import { ToolInspector } from './ToolInspector'
 import { ToolGroupsTile } from './ToolGroupsTile'
 import { ReadOnlyTrustReview, trustChangeSentence, trustChanges, trustQuestion } from './ReadOnlyTrustReview'
 import { PageTitle } from '../../ui/PageTitle'
+import { TOUCH_TARGET } from '../../ui/Toggle'
 
 /** Tools = the capability catalog agents invoke. Grouped by provider — native
  *  built-in providers plus connected MCP servers (shown with health + inline
@@ -698,7 +699,7 @@ export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
         <Server size={14} className="text-on-surface-low" />
         <span data-type="caption" className="text-on-surface-low uppercase tracking-wide">MCP connection pool</span>
         <span data-type="caption" className="text-on-surface-low">· {stats.configured_servers ?? 0} configured, {stats.live_connections ?? 0} live</span>
-        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className="ml-auto">{open ? 'Hide details' : 'Details'}</Button>
+        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className={`ml-auto ${TOUCH_TARGET}`}>{open ? 'Hide details' : 'Details'}</Button>
       </div>
       {open && <div className="mt-s grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
         {cells.map((c) => (

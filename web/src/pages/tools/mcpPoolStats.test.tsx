@@ -103,6 +103,7 @@ describe('at rest it is one line', () => {
     const { container } = render(<McpPoolTile stats={base} />)
     expect(container.textContent).toContain('4 configured, 2 live')
     expect(labels(container)).toEqual([])
+    expect(screen.getByRole('button', { name: 'Details' }).className.split(/\s+/), 'a 44 px target below the large breakpoint').toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))
     expect(labels(container)[0]).toBe('Configured')
   })

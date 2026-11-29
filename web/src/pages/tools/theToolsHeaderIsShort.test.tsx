@@ -34,6 +34,7 @@ describe('the Tool groups tile', () => {
   it('holds the rest behind Details', () => {
     render(<ToolGroupsTile data={DATA} onChanged={vi.fn()} />)
     const details = screen.getByRole('button', { name: 'Details' })
+    expect(details.className.split(/\s+/), 'a 44 px target below the large breakpoint').toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
     expect(details.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(details)
     expect(screen.getByText(/What each surface would start with/)).toBeTruthy()
