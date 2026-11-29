@@ -602,7 +602,7 @@ function Badge({ tone, children }: { tone: 'primary' | 'warn' | 'danger' | 'mute
   const cls = tone === 'danger' ? 'bg-danger/15 text-on-danger-tint'
     : tone === 'warn' ? 'bg-warn/15 text-warn'
       : tone === 'primary' ? 'bg-primary/15 text-on-primary-tint'
-        : 'bg-surface-highest text-on-surface-low'
+        : 'bg-surface-highest text-on-surface-var'
   return <span data-type="caption" className={`rounded-full px-2 py-0.5 ${cls}`} style={fvs(500)}>{children}</span>
 }
 
