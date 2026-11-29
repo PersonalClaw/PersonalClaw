@@ -40,13 +40,13 @@ case "$out" in
   *) fail "plain output did not contain '$EXPECT' (got: $out)" ;;
 esac
 
-# ── 2. json: one parseable document with a non-empty result ─────────────────────
+# ── 2. json: one typed result, answered, with the reply's text ──────────────────
 echo "smoke: [2/4] --format json" >&2
 doc="$(personalclaw run -p "$PROMPT" --format json)" || fail "json run exited nonzero"
-result="$(printf '%s' "$doc" | jq -er '.result')" || fail "json output has no .result"
-[ -n "$result" ] || fail ".result was empty"
-printf '%s' "$doc" | jq -e '.turns == 1' >/dev/null || fail ".turns was not 1"
-printf '%s' "$doc" | jq -e 'has("tokens") and has("duration_ms") and has("session")' >/dev/null \
+printf '%s' "$doc" | jq -e '.ending == "answered"' >/dev/null || fail ".ending was not answered"
+text="$(printf '%s' "$doc" | jq -er '.text')" || fail "json output has no .text"
+[ -n "$text" ] || fail ".text was empty"
+printf '%s' "$doc" | jq -e '.format_version == 1 and has("message_id") and has("usage") and has("refused") and has("errors") and has("duration_ms")' >/dev/null \
   || fail "json document is missing a required key"
 # The session must carry the inbound-CLI prefix — that prefix is what makes the turn
 # resolve through the HEADLESS safety profile, so its absence is a posture regression.
@@ -63,6 +63,8 @@ printf '%s\n' "$nd" | while IFS= read -r line; do
 done
 printf '%s\n' "$nd" | jq -es 'map(.type) | index("chat_done") != null' >/dev/null \
   || fail "streaming-json never emitted chat_done"
+printf '%s\n' "$nd" | jq -es '(first | .type == "run_started") and (last | .type == "run_result")' >/dev/null \
+  || fail "streaming-json did not start with run_started and end with run_result"
 
 # ── 4. the blank-prompt guard is real (a required flag still accepts "") ────────
 echo "smoke: [4/4] blank prompt is refused" >&2

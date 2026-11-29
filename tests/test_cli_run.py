@@ -101,7 +101,8 @@ def test_a_real_prompt_passes_the_blank_guard(monkeypatch):
         "start_transient_gateway",
         lambda: (_ for _ in ()).throw(cli_run.RunError("stopped here on purpose")),
     )
-    assert cli_run._run_one(_args(prompt="a real prompt")) == 1
+    # No gateway ran and none could be started for the run: the status that says so.
+    assert cli_run._run_one(_args(prompt="a real prompt")) == cli_run.run_result.EXIT_NO_GATEWAY
     assert reached, "a non-blank prompt never reached gateway discovery"
 
 
@@ -430,31 +431,14 @@ def test_collector_ignores_another_sessions_frames():
     assert c.result_text() == "yes"
 
 
-def test_collector_marks_a_denied_tool_not_ok():
-    """``tool_calls[].ok`` must be measured. A constant True is a decorative field."""
+def test_collector_counts_the_turns_calls():
+    """How many calls the turn made, which the check-work offer reads; which of them a gate
+    refused is the turn document's to say (``tests/test_cli_run_json.py``)."""
     c = cli_run._Collector("inbound:cli:x", "plain")
-    c.feed({"type": "tool_call", "data": {"session": "inbound:cli:x", "tool": "write_file"}})
-    c.feed(
-        {
-            "type": "tool_result",
-            "data": {"session": "inbound:cli:x", "output": "Ask mode — only read-only tools run"},
-        }
-    )
-    assert c.tool_calls[0]["ok"] is False
-    # VACUITY: a normal result leaves ok True.
-    c2 = cli_run._Collector("inbound:cli:x", "plain")
-    c2.feed({"type": "tool_call", "data": {"session": "inbound:cli:x", "tool": "read_file"}})
-    c2.feed({"type": "tool_result", "data": {"session": "inbound:cli:x", "output": "contents"}})
-    assert c2.tool_calls[0]["ok"] is True
-
-
-def test_collector_marks_an_agent_clis_refused_call_not_ok():
-    """An agent CLI's call refused at the gate ends as the CLI's own failed call: its result
-    frame says ``ok: false`` and carries no refusal text. 🔴 Before: reported ``ok: true``."""
-    c = cli_run._Collector("inbound:cli:x", "json")
-    c.feed({"type": "tool_call", "data": {"session": "inbound:cli:x", "tool": "Write pantry.md"}})
-    c.feed({"type": "tool_result", "data": {"session": "inbound:cli:x", "output": "", "ok": False}})
-    assert c.tool_calls[0]["ok"] is False
+    for tool in ("read_file", "write_file"):
+        c.feed({"type": "tool_call", "data": {"session": "inbound:cli:x", "tool": tool}})
+    c.feed({"type": "tool_call", "data": {"session": "dashboard:other", "tool": "bash"}})
+    assert c.calls == 2
 
 
 def test_an_error_frame_makes_the_turn_fail(monkeypatch, capsys):
@@ -548,7 +532,6 @@ def test_a_clean_turn_exits_zero(monkeypatch, capsys):
     """VACUITY for the exit code: it must not be 1 for every turn."""
     _a_gateway_of_this_home_runs(monkeypatch)
     monkeypatch.setattr(cli_run, "_api", lambda *a, **k: {})
-    monkeypatch.setattr(cli_run, "_token_total", lambda key: 7)
 
     async def _clean(port, token, collector, prompt, timeout):
         collector.feed(
@@ -564,17 +547,16 @@ def test_a_clean_turn_exits_zero(monkeypatch, capsys):
     monkeypatch.setattr(cli_run, "_consume", _clean)
     assert cli_run._run_one(_args(prompt="hi", fmt="json")) == 0
     doc = json.loads(capsys.readouterr().out)
-    assert doc["result"] == "PONG"
-    assert doc["turns"] == 1
-    assert doc["tokens"] == 7
+    assert (doc["text"], doc["ending"], doc["format_version"]) == ("PONG", "answered", 1)
     assert doc["session"].startswith(cli_run.CLI_SESSION_PREFIX)
+    assert doc["message_id"].startswith("msg_")
     assert isinstance(doc["duration_ms"], int)
 
 
 @pytest.mark.parametrize("ended", [TURN_COMPLETE, TURN_STOPPED, TURN_ERROR, TURN_INTERRUPTED])
 def test_the_json_report_names_how_the_turn_ended(ended, monkeypatch, capsys):
-    """The exit code says whether the turn completed; the report says how it ended, in the words
-    its ``chat_done`` says it in."""
+    """The exit code says whether the turn answered; the report says how it ended, as its
+    ``chat_done`` says it (``outcome``) and as one closed word (``ending``)."""
     _a_gateway_of_this_home_runs(monkeypatch)
     monkeypatch.setattr(cli_run, "_api", lambda *a, **k: {})
 
@@ -586,7 +568,8 @@ def test_the_json_report_names_how_the_turn_ended(ended, monkeypatch, capsys):
     monkeypatch.setattr(cli_run, "_consume", _ends)
     code = cli_run._run_one(_args(prompt="hi", fmt="json"))
 
-    assert json.loads(capsys.readouterr().out)["outcome"] == ended
+    doc = json.loads(capsys.readouterr().out)
+    assert (doc["outcome"], doc["ending"]) == (ended, cli_run.run_result.BY_OUTCOME[ended])
     assert code == (0 if ended == TURN_COMPLETE else 1)
 
 
@@ -676,26 +659,6 @@ def test_the_posture_is_printed_for_both_modes():
     assert "read-only" in cli_run.grant_notice("inbound:cli:x", "ask")
     assert "read-only" in cli_run.grant_notice("inbound:cli:x", "ask", agent_cli="Claude Code")
     assert "WRITE GRANT" in cli_run.grant_notice("inbound:cli:x", "agent")
-
-
-# ── Token accounting reads the key the ledger actually writes ────────────────────
-
-
-def test_token_total_queries_the_dashboard_wrapped_key(monkeypatch, tmp_path):
-    """REGRESSION: the ledger keys rows by ``dashboard:<session>``.
-
-    Querying the bare key matched nothing and printed a confident ``"tokens": 0`` for a
-    turn that had really billed 22,979 tokens.
-    """
-    seen: list[str] = []
-
-    def _totals(*, session_key="", **kw):
-        seen.append(session_key)
-        return {"input_tokens": 10, "output_tokens": 5}
-
-    monkeypatch.setattr("personalclaw.usage_ledger.totals", _totals)
-    assert cli_run._token_total("inbound:cli:abc") == 15
-    assert seen == ["dashboard:inbound:cli:abc"], seen
 
 
 # ── Spend scope binding ──────────────────────────────────────────────────────────
@@ -853,7 +816,6 @@ def _a_turn_that_says(monkeypatch, *frames: tuple[str, dict]) -> None:
     """The run's turn feeds *frames* (kind, data) to its collector, as the gateway would."""
     _a_gateway_of_this_home_runs(monkeypatch)
     monkeypatch.setattr(cli_run, "_api", lambda *a, **k: {})
-    monkeypatch.setattr(cli_run, "_token_total", lambda key: 0)
 
     async def _turn(port, token, collector, prompt, timeout):
         for kind, data in frames:
@@ -885,7 +847,7 @@ def test_the_json_report_carries_the_reply_as_it_came_and_escaped(monkeypatch, c
     )
     assert cli_run._run_one(_args(prompt="hi", fmt="json")) == 0
     out = capsys.readouterr().out
-    assert json.loads(out)["result"] == _ACTS
+    assert json.loads(out)["text"] == _ACTS
     assert not any(ch in out for ch in "\x1b\r\u202e"), repr(out)
 
 

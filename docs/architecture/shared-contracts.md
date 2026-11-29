@@ -1573,7 +1573,8 @@ ask), `connection_lost`, `refused_to_start`, `gateway_interrupted`, `error`, `st
 `token_limit`, `time_limit`, `schema_unmet`; each joins with its producer, so the both-ways rail holds from
 the first change. Its doors: `personalclaw run` (`--format json` prints it, `streaming-json`'s last line is
 it); the chat-completions door (`answered` is `finish_reason: "stop"`, `step_limit` and `token_limit`
-`"length"`, `needs_approval` `409 needs_approval`, any other ending `502` with the turn's error code); and
+`"length"`, `needs_approval` `409 needs_approval`, any other ending `502` with the turn's error code, the
+two in OpenAI's error shape with `x-should-retry: false`, since the turn ran); and
 the `chat_turn` tool, the read an outside client makes of a turn. A door that runs a helper or a
 workflow run adopts `ending` once its run's result is typed. A rail fails on a chat-turn door that builds
 its own result. `personalclaw run` pairs every tool result with its call by `tool_call_id`, reading each

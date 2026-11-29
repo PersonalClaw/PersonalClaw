@@ -33,7 +33,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from test_native_runtime import _defn, _ScriptedModel
 
-from personalclaw import cli, cli_run
+from personalclaw import cli, cli_run, run_result
 from personalclaw.agents.native.runtime import NativeAgentRuntime
 from personalclaw.config import AppConfig
 from personalclaw.config import loader as config_loader
@@ -350,7 +350,8 @@ def test_a_run_whose_timeout_passes_stops_its_turn_in_the_gateway(tmp_path, caps
     assert gw.tools.ran == [DRAFT], f"a call ran after the run had stopped: {gw.tools.ran}"
     assert trust_after == (False, ""), "the run's Trust outlived the run"
     doc = json.loads(out)
-    assert doc["outcome"] == cli_run.TIMED_OUT, doc
+    assert (doc["ending"], doc["outcome"]) == (run_result.TIME_LIMIT, TURN_STOPPED), doc
+    assert [e["code"] for e in doc["errors"]] == ["turn_timeout"], doc
     assert f"the turn did not finish within {TIMEOUT_SECS}s" in err, err
     assert "stopped the turn in the gateway" in err, err
     assert "this run's write grant has ended." in err, err
@@ -402,7 +403,7 @@ def test_ctrl_c_stops_the_runs_turn_in_the_gateway(tmp_path, capsys, signed_in):
     assert code == 128 + signal.SIGINT, (code, err)
     assert gw.tools.ran == [DRAFT], f"a call ran after the run had stopped: {gw.tools.ran}"
     assert trust_after == (False, ""), "the run's Trust outlived the run"
-    assert json.loads(out)["outcome"] == cli_run.CANCELLED, out
+    assert json.loads(out)["ending"] == run_result.STOPPED, out
     assert "interrupted (Ctrl-C) before the turn finished" in err, err
     assert "stopped the turn in the gateway" in err, err
     assert "this run's write grant has ended." in err, err
@@ -434,7 +435,9 @@ def test_a_run_whose_gateway_goes_away_says_so_and_its_trust_ends_with_the_turn(
 
     out, err = capsys.readouterr()
     assert code == 1, err
-    assert json.loads(out)["outcome"] == cli_run.CONNECTION_LOST, out
+    doc = json.loads(out)
+    assert doc["ending"] == run_result.CONNECTION_LOST, out
+    assert [e["code"] for e in doc["errors"]] == ["turn_connection_lost"], doc
     assert "the connection to the gateway closed before the turn finished" in err, err
     assert "the gateway could not be told to stop the turn" in err, err
     assert f"it no longer answers on port {gw.port}" in err, err
@@ -458,8 +461,13 @@ def test_an_ordinary_run_runs_its_calls_and_prints_its_answer_as_before(
     assert code == 0, err
     assert gw.tools.ran == [SEND]
     doc = json.loads(out)
-    assert doc["result"] == "Sent."
+    assert (doc["text"], doc["ending"], doc["outcome"]) == (
+        "Sent.",
+        run_result.ANSWERED,
+        "complete",
+    )
     assert doc["session"].startswith(cli_run.CLI_SESSION_PREFIX)
+    assert doc["message_id"].startswith("msg_") and doc["refused"] == [] and doc["errors"] == []
     assert "stopped the turn" not in err and "did not finish" not in err, err
 
 

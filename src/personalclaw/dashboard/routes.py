@@ -192,10 +192,16 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
     # legitimately faces downward, so the dependency belongs here.
     try:
         from personalclaw.dashboard.chat_handlers import _run_chat_scoped
+        from personalclaw.dashboard.chat_turns import document as turn_document
         from personalclaw.dashboard.running_turn import move_to_agent
         from personalclaw.inbound.openai_dialect import register_routes as _register_openai
 
-        _register_openai(app, turn_runner=_run_chat_scoped, agent_mover=move_to_agent)
+        _register_openai(
+            app,
+            turn_runner=_run_chat_scoped,
+            agent_mover=move_to_agent,
+            turn_reader=turn_document,
+        )
     except Exception:  # noqa: BLE001 — an inbound fault must never block startup
         logging.getLogger(__name__).warning("inbound: /v1 mount failed", exc_info=True)
     # A2A gateway. Three literal paths under /a2a — the agent card

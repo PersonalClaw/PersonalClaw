@@ -46,6 +46,7 @@ from personalclaw.dashboard.chat_persistence import (
     save_all_sessions_to_history,
     save_session_to_history,
 )
+from personalclaw.dashboard.chat_turns import document as turn_document
 from personalclaw.dashboard.chat_utils import persisted_history_key
 from personalclaw.dashboard.schedule_inject import inject_schedule_result_to_session
 from personalclaw.dashboard.state import DashboardState
@@ -630,7 +631,9 @@ async def test_a_message_a_program_sends_through_the_openai_compatible_door_reco
     state = _make_state(tmp_path)
     app = web.Application()
     app["state"] = state
-    dialect.register_routes(app, turn_runner=_answers, agent_mover=_no_other_agent)
+    dialect.register_routes(
+        app, turn_runner=_answers, agent_mover=_no_other_agent, turn_reader=turn_document
+    )
     body = {"model": "researcher", "messages": [{"role": "user", "content": "Any alerts?"}]}
     async with TestClient(TestServer(app)) as client:
         resp = await client.post(

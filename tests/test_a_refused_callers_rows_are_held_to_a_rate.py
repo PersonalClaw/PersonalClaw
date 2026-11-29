@@ -123,7 +123,7 @@ async def _client() -> TestClient:
     app["allowed_origins"] = {f"http://127.0.0.1:{PORT}"}
     a2a.register_routes(app)
     app.router.add_post("/mcp", mcp_http.handle_mcp)
-    openai_dialect.register_routes(app, turn_runner=_never, agent_mover=_never)
+    openai_dialect.register_routes(app, turn_runner=_never, agent_mover=_never, turn_reader=_never)
     client = TestClient(TestServer(app), cookie_jar=aiohttp.DummyCookieJar())
     await client.start_server()
     return client

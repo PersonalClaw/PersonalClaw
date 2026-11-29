@@ -208,7 +208,9 @@ async def _client(monkeypatch, *, script=None) -> tuple[TestClient, _FakeState]:
     app["state"] = state
     # Injected, exactly as `dashboard/routes.py` does it — so these tests exercise the
     # real wiring contract rather than a patched-out import.
-    dialect.register_routes(app, turn_runner=_fake_run, agent_mover=_no_other_agent)
+    dialect.register_routes(
+        app, turn_runner=_fake_run, agent_mover=_no_other_agent, turn_reader=door_fakes.read_turn
+    )
     client = TestClient(TestServer(app))
     await client.start_server()
     return client, state
@@ -406,8 +408,11 @@ async def test_tool_activity_never_becomes_tool_calls_deltas(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_needs_approval_returns_the_dashboard_pointer_and_stops(monkeypatch):
-    """A one-shot HTTP caller must be answered, not held open for a human."""
+async def test_an_approval_wait_answers_409_needs_approval(monkeypatch):
+    """A one-shot HTTP caller is answered as soon as its turn waits on an approval, not held open
+    for a human, and the answer is no answer: ``409 needs_approval``, which says where to answer
+    it. 🔴 Before: ``finish_reason: "stop"``, the notice appended to the text as if it were the
+    answer, and only once the turn's deadline passed."""
     _enable(monkeypatch)
     token = _token()
     client, _ = await _client(
@@ -423,11 +428,10 @@ async def test_needs_approval_returns_the_dashboard_pointer_and_stops(monkeypatc
         payload = await resp.json()
     finally:
         await client.close()
-    assert resp.status == 200
-    content = payload["choices"][0]["message"]["content"]
-    assert "dashboard" in content.lower()
-    assert dialect.APPROVAL_NOTICE in content
-    assert payload["choices"][0]["finish_reason"] == "stop"
+    assert resp.status == 409, payload
+    assert payload["error"]["code"] == "needs_approval"
+    assert payload["error"]["message"] == dialect.APPROVAL_NOTICE
+    assert "choices" not in payload
 
 
 # ── 4. Session mapping ────────────────────────────────────────────────────────
@@ -789,14 +793,15 @@ async def test_the_composition_root_actually_injects_the_runner(monkeypatch):
     which must be the one every dashboard door makes.
 
     The dashboard's own route table (``register_dashboard_routes``, as the gateway builds it)
-    is served with stand-ins for the dashboard's turn runner and its move to another agent,
-    each under every name that holds it. A `/v1` chat turn runs on the stand-in runner, once,
-    with the message it was sent, and answers what it wrote; a second request that names
-    another agent for the same conversation is moved by the stand-in move, once, to that agent.
+    is served with stand-ins for the dashboard's turn runner, its move to another agent and its
+    reader of a turn's document, each under every name that holds it. A `/v1` chat turn runs on
+    the stand-in runner, once, with the message it was sent, is read by the stand-in reader by
+    its message's id, and answers what it wrote; a second request that names another agent for
+    the same conversation is moved by the stand-in move, once, to that agent.
     """
     from every_name import put_in_every_name
 
-    from personalclaw.dashboard import chat_handlers, running_turn
+    from personalclaw.dashboard import chat_handlers, chat_turns, running_turn
     from personalclaw.dashboard.routes import register_dashboard_routes
 
     _enable(monkeypatch)
@@ -814,8 +819,15 @@ async def test_the_composition_root_actually_injects_the_runner(monkeypatch):
         session.agent = agent
         return False
 
+    read: list[tuple] = []
+
+    def _read(session, message_id):  # noqa: ANN001
+        read.append((session.key, message_id))
+        return door_fakes.read_turn(session, message_id)
+
     put_in_every_name(monkeypatch, chat_handlers._run_chat_scoped, _runner)
     put_in_every_name(monkeypatch, running_turn.move_to_agent, _move)
+    put_in_every_name(monkeypatch, chat_turns.document, _read)
     app = web.Application()
     register_dashboard_routes(app)
     state = _FakeState()
@@ -839,6 +851,8 @@ async def test_the_composition_root_actually_injects_the_runner(monkeypatch):
     assert moved == [(state, key, "writer")], "dashboard/routes.py must inject the agent move"
     assert ran == [(state, key, "hi"), (state, key, "hi")]
     assert state._sessions[key].agent == "writer"
+    assert [k for k, _ in read] == [key, key], "dashboard/routes.py must inject the turn reader"
+    assert all(m.startswith("msg_") for _, m in read), read
 
 
 @pytest.mark.asyncio
@@ -857,7 +871,9 @@ async def test_a_missing_agent_mover_is_an_honest_503(monkeypatch):
 
     app = web.Application()
     app["state"] = state
-    dialect.register_routes(app, turn_runner=_run, agent_mover=None)
+    dialect.register_routes(
+        app, turn_runner=_run, agent_mover=None, turn_reader=door_fakes.read_turn
+    )
     client = TestClient(TestServer(app))
     await client.start_server()
     try:
@@ -896,7 +912,9 @@ async def test_an_agent_cli_picked_for_the_session_does_not_answer_for_the_agent
 
     app = web.Application()
     app["state"] = state
-    dialect.register_routes(app, turn_runner=_run, agent_mover=_move)
+    dialect.register_routes(
+        app, turn_runner=_run, agent_mover=_move, turn_reader=door_fakes.read_turn
+    )
     client = TestClient(TestServer(app))
     await client.start_server()
     try:
@@ -922,7 +940,9 @@ async def test_a_missing_runner_is_an_honest_503(monkeypatch):
     state = _FakeState()
     app = web.Application()
     app["state"] = state
-    dialect.register_routes(app, turn_runner=None, agent_mover=_no_other_agent)
+    dialect.register_routes(
+        app, turn_runner=None, agent_mover=_no_other_agent, turn_reader=door_fakes.read_turn
+    )
     client = TestClient(TestServer(app))
     await client.start_server()
     try:

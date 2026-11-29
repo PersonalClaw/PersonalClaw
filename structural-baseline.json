@@ -292,6 +292,7 @@
       "relevance_decay",
       "request_validation",
       "resource_limits",
+      "run_result",
       "safety_flags",
       "scan_remote_exec",
       "schedule_trigger",

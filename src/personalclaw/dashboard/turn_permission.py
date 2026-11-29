@@ -78,7 +78,7 @@ async def screened(turn: TurnRecord, event: Any) -> Next:
     )
     if _tm_deny:
         await turn._refuse_call(event, why=_tm_deny)
-        note_refusal(turn.session, event, _tm_deny)
+        note_refusal(turn.session, event, _tm_deny, refused_by="task_mode")
         await sel_log_async(
             _runner.sel().log_tool_invocation,
             session_key=turn.session_key,
@@ -119,10 +119,13 @@ async def screened(turn: TurnRecord, event: Any) -> Next:
         _cmd = turn.tool_result.on_command
         _deny_reason = turn.tool_result.reason or ("security policy" if _cmd else "policy hook")
         await turn._refuse_call(event, why=_deny_reason, **({} if _cmd else {"kind": "hook"}))
-        note_refusal(turn.session, event, _deny_reason)
         # A control of the shell's own (its denylist, a credential path) is a
         # `refused` row naming the control and its rule.
         _control = turn.tool_result.audit()
+        # The gate's word as `approval_decision.decide` says it: the control, or the deny list.
+        note_refusal(
+            turn.session, event, _deny_reason, refused_by=_control.get("control") or "deny_list"
+        )
         await sel_log_async(
             _runner.sel().log_tool_invocation,
             session_key=turn.session_key,
@@ -156,7 +159,9 @@ async def screened(turn: TurnRecord, event: Any) -> Next:
         _validate_tool_name(event.title, event.tool_kind)
     except ValueError as e:
         await turn._refuse_call(event, why=f"invalid tool name: {e}")
-        note_refusal(turn.session, event, f"its tool name is invalid ({e})")
+        note_refusal(
+            turn.session, event, f"its tool name is invalid ({e})", refused_by="unknown_tool"
+        )
         await sel_log_async(
             _runner.sel().log_tool_invocation,
             session_key=turn.session_key,
@@ -185,7 +190,7 @@ async def screened(turn: TurnRecord, event: Any) -> Next:
     )
     if _hooks_said.refused:
         await turn._refuse_call(event, why=_hooks_said.refusal, kind="hook")
-        note_refusal(turn.session, event, _hooks_said.note)
+        note_refusal(turn.session, event, _hooks_said.note, refused_by="hook")
         await sel_log_async(
             _runner.sel().log_tool_invocation,
             session_key=turn.session_key,
@@ -455,6 +460,7 @@ async def ask(turn: TurnRecord, event: Any) -> Next:
             said="an unattended run has nobody to approve it, so it was auto-denied",
             reason="unattended_fail_fast",
             decided_by="unattended_no_one_to_ask",
+            refused_by="no_one_to_ask",
             risk=turn.effective_risk,
             why=turn_endings.UNATTENDED,
             kind="user",

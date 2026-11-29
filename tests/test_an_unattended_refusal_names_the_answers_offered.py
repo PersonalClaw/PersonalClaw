@@ -49,6 +49,7 @@ async def _refused(monkeypatch, options: list[dict[str, str]]) -> dict:
         refuse,
         agent="Codex",
         said="refused: no one to approve",
+        refused_by="no_one_to_ask",
         reason="unattended",
         decided_by="unattended",
         why="the run is unattended: no one to approve",

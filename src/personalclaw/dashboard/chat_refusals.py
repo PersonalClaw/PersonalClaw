@@ -49,6 +49,7 @@ async def refuse_unattended(
     said: str,
     reason: str,
     decided_by: str,
+    refused_by: str,
     why: str,
     kind: str,
     risk: str = "",
@@ -56,11 +57,12 @@ async def refuse_unattended(
     """Refuse *event*'s call on an unattended turn (*refuse* is the runner's own refusal, which
     tells the agent *why*, a ``security.DENY_KIND_*`` *kind* of reason, never her decline), saying
     on the call's card that it did not run and *said* why (``step_notes.note_refusal``), with its
-    audit row and its Inbox note."""
+    audit row and its Inbox note. *refused_by* names the gate on the call's part
+    (``llm.events.REFUSED_BY_WORDS``): nobody to ask, or the run's bounds."""
     await refuse(event, why=why, kind=kind)
     title, _ = redact_exfiltration_urls(event.title)
     title, _ = redact_credentials(title)
-    note_refusal(session, event, said)
+    note_refusal(session, event, said, refused_by=refused_by)
     logger.warning(
         "unattended: refused %r on %s (%s)", log_title(event.title), session.key, decided_by
     )
@@ -133,6 +135,7 @@ async def refuse_past_bounds(
         said=run_bounds.past_bounds(reach, within),
         reason="run_bounds",
         decided_by="run_bounds",
+        refused_by="run_bounds",
         why=why,
         kind=security.DENY_KIND_POLICY,
     )
