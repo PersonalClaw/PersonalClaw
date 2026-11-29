@@ -588,9 +588,10 @@ def resolve_duty_gate(name: str) -> tuple[str, list[str]]:
     resolving. Core's own names are core's. Answers ``(name, [])`` when nothing or one gate
     matches (the gate's registered name for one), and ``(name, matches)`` when more than one app's
     gate does: that names none, and :func:`evaluate_duty` holds the fire until the owner picks."""
-    if name in _DUTY_GATES or "/" in name:
+    if name in _DUTY_GATES:
         return name, []
-    # The name after the app's id, whole: an app gate named "x/y" answers "x/y", never "y".
+    # The name after the app's id, whole: an app gate named "x/y" answers "x/y" (a 0.4.0 name may
+    # hold a "/" too), never "y".
     matches = sorted(key for key in _DUTY_GATES if key.partition("/")[2] == name)
     if len(matches) == 1:
         return matches[0], []

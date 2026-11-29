@@ -393,7 +393,8 @@ def test_a_bare_gate_name_matches_a_gates_whole_name_after_its_app(home) -> None
         "team-app/x/hours", _Gate(DutyVerdict(on_duty=False, reason="a")).on_duty, owner="t/h"
     )
     assert trigger_calendar.resolve_duty_gate("hours") == ("hours", [])
-    assert trigger_calendar.resolve_duty_gate("x/hours") == ("x/hours", [])
+    assert trigger_calendar.resolve_duty_gate("x/hours") == ("team-app/x/hours", [])
+    assert trigger_calendar.resolve_duty_gate("team-app/x/hours") == ("team-app/x/hours", [])
     trigger_calendar.register_duty_gate(
         "ops-app/hours", _Gate(DutyVerdict(on_duty=False, reason="b")).on_duty, owner="o/h"
     )
