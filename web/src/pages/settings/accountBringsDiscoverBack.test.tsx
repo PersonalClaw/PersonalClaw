@@ -34,6 +34,14 @@ beforeEach(() => { vi.clearAllMocks() })
 afterEach(cleanup)
 
 describe('Settings › Account brings Discover back', () => {
+  it('Restart and Show again are 44 px targets below the large breakpoint', async () => {
+    render(<AccountPanel />)
+    for (const name of ['Restart', 'Show again']) {
+      const b = await screen.findByRole('button', { name })
+      expect(b.className.split(/\s+/), name).toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
+    }
+  })
+
   it('Guided tour restarts the tour', async () => {
     render(<AccountPanel />)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Restart' }))

@@ -10,6 +10,7 @@ import { api } from '../../lib/api'
 import { PanelHeader, Section, Field, Row, Toggle } from './settingsUI'
 import { TextInput } from '../../ui/forms'
 import { Button } from '../../ui/Button'
+import { TOUCH_TARGET } from '../../ui/Toggle'
 import { InlineError } from '../../ui/InlineError'
 import { FormSkeleton, InlineLoadError } from '../../ui/ListScaffold'
 
@@ -199,12 +200,13 @@ export function AccountPanel() {
           </button>
         </Row>
         {/* The way back to Discover, which leaves Home once every tip is used or hidden: the guided
-            tour from its first stop, and the tips you hid (`restoreDiscoverTips`). */}
+            tour from its first stop, and the tips you hid (`restoreDiscoverTips`). Each is a 44 px
+            target below the large breakpoint (`TOUCH_TARGET`). */}
         <Row label="Guided tour" hint="Five stops through the app.">
-          <Button size="sm" variant="secondary" onClick={requestProductTour}><Compass size={14} /> Restart</Button>
+          <Button size="sm" variant="secondary" onClick={requestProductTour} className={TOUCH_TARGET}><Compass size={14} /> Restart</Button>
         </Row>
         <Row label="Tips on Home" hint="The Discover tips you hid.">
-          <Button size="sm" variant="secondary" onClick={showTipsAgain}><Lightbulb size={14} /> Show again</Button>
+          <Button size="sm" variant="secondary" onClick={showTipsAgain} className={TOUCH_TARGET}><Lightbulb size={14} /> Show again</Button>
         </Row>
       </Section>
 
