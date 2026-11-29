@@ -40,6 +40,9 @@ on:
       manifest-digest:
         description: "The digest of the release manifest of every artifact"
         value: ${{ jobs.manifest.outputs.digest }}
+      android-apk:
+        description: "`signed` when the release key signed an Android APK (android-apk.yml)"
+        value: ${{ jobs.android.outputs.apk }}
 
 permissions:
   contents: read
@@ -889,12 +892,37 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ inputs.retention-days }}
 
+  android:
+    # The companion shell's APK (android-apk.yml), built for every release and rehearsal, and
+    # signed with the release key only for a v* tag once the owner has turned ANDROID_APK on.
+    # Without the key the release has no APK, and the manifest says so. The key's job is the
+    # only one that names its environment (tests/rails/test_ci_contract.py). It waits on `build`,
+    # whose first step refuses a ref that is no release tag, so a dispatch on a branch builds no
+    # APK (tests/rails/test_a_release_dispatched_on_a_branch_publishes_nothing.py). A release
+    # runs it only once ANDROID_APK is on, so no Gradle download runs in a release that signs no
+    # APK; a rehearsal, on main, always builds it unsigned, so a broken build still shows. On a
+    # release a failure of its jobs skips the APK, never the release (android-apk.yml).
+    needs: [build]
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') || vars.ANDROID_APK == 'on' }}
+    uses: ./.github/workflows/android-apk.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ inputs.ref }}
+      sign: ${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}
+      retention-days: ${{ inputs.retention-days }}
+
   manifest:
     # Every artifact above, staged in one folder and recorded in one digest-bound manifest (#3911's
     # tools/ci/release_manifest.py), written and then verified against the folder and the images'
     # indexes. A planted change to one staged file must fail the verify, so the check is seen to
     # bite. The manifest goes up as a workflow artifact kept 3 days; nothing is published.
-    needs: [build, images, desktop-mac, desktop-linux]
+    needs: [build, images, desktop-mac, desktop-linux, android]
+    # Every need must succeed, but `android`, which a release with ANDROID_APK off skips.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.images.result == 'success'
+      && needs.desktop-mac.result == 'success' && needs.desktop-linux.result == 'success'
+      && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -917,6 +945,7 @@ jobs:
       - name: Stage the release's files
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          ANDROID_APK: ${{ needs.android.outputs.apk }}
         run: |
           set -euo pipefail
           A="$RUNNER_TEMP/artifacts"
@@ -934,6 +963,17 @@ jobs:
             test -f "staged/$name" || { echo "::error::no staged/$name, the name the desktop app's update takes"; ls staged; exit 1; }
           done
           cp "$A"/wheel-sbom/*.spdx.json "$A"/image-sbom-gateway/*.spdx.json "$A"/image-sbom-web/*.spdx.json staged/
+          # The signed APK, its checksum and its SBOM, when the release key signed one: none on a
+          # rehearsal, or before the owner turns ANDROID_APK on.
+          if [ "$ANDROID_APK" = signed ]; then
+            cp "$A"/android-apk/PersonalClaw-*.apk "$A"/android-apk/PersonalClaw-*.apk.sha256 staged/
+            cp "$A"/android-apk/personalclaw-android-*.spdx.json staged/
+            for name in "PersonalClaw-${VERSION}.apk" "PersonalClaw-${VERSION}.apk.sha256"; do
+              test -f "staged/$name" || { echo "::error::no staged/$name, though the APK was signed"; ls staged; exit 1; }
+            done
+          else
+            echo "::notice title=No Android APK::the release key signed no APK for this run"
+          fi
           cp "$A"/image-index-gateway/*.index.json "$A"/image-index-web/*.index.json indexes/
           mkdir records
           cp "$A"/build-record-*/*.json records/

@@ -84,6 +84,20 @@ steps = ["actions/attest-build-provenance"]
 reason = "Stores those attestations on the repository."
 
 [[audited_write]]
+workflow = "release.yml"
+job = "attest-apk"
+permission = "id-token: write"
+steps = ["actions/attest-build-provenance"]
+reason = "Signs the signed Android APK's build-provenance attestation with the job's OIDC identity."
+
+[[audited_write]]
+workflow = "release.yml"
+job = "attest-apk"
+permission = "attestations: write"
+steps = ["actions/attest-build-provenance"]
+reason = "Stores that attestation on the repository."
+
+[[audited_write]]
 workflow = "breadth.yml"
 job = "report"
 permission = "issues: write"

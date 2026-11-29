@@ -276,6 +276,12 @@ named = true
 why = "imports a module from the table of names it keeps"
 
 [[site]]
+file = "tests/test_android_release_stamp.py"
+call = "importlib.util.spec_from_file_location('stamp_android', _SCRIPT)"
+named = true
+why = "loads a file it names by its path"
+
+[[site]]
 file = "tests/test_app_catalog.py"
 call = "importlib.import_module(f'personalclaw.sdk.{name}')"
 prefix = "personalclaw.sdk"

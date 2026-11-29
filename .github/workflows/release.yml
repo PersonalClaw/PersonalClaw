@@ -330,6 +330,12 @@ jobs:
           pattern: desktop-*
           path: desktop-dist/
           merge-multiple: true
+      # The signed Android APK, its checksum and its SBOM, when the release key signed one.
+      - if: needs.artifacts.outputs.android-apk == 'signed'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-apk
+          path: android-dist/
       # This version's CHANGELOG section, resolved by `build` (compared as a version).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -353,8 +359,8 @@ jobs:
           set -euo pipefail
           python3 -I tools/ci/release_targets.py github-release --repository "$GITHUB_REPOSITORY" \
             --tag "$GITHUB_REF_NAME" --out "$HELD"
-          # The Release's own assets: core's wheel and sdist, the desktop installers and the
-          # SBOMs, by name. The manifest holds more than the Release attaches (the client, which
+          # The Release's own assets: core's wheel and sdist, the desktop installers, the Android
+          # APK and its checksum, and the SBOMs, by name. The manifest holds more than the Release attaches (the client, which
           # goes to PyPI alone), so it is never `*`.
           python3 -I tools/ci/release_manifest.py compare --manifest "$MANIFEST" --digest "$DIGEST" \
             --select 'personalclaw-[0-9]*.whl' --select 'personalclaw-[0-9]*.tar.gz' \
@@ -376,8 +382,11 @@ jobs:
         run: |
           # Unquoted on purpose: GH_RELEASE_FLAGS is a closed set of whole flags
           # (`--latest` | `--prerelease`) from the parser above and MUST word-split.
+          # The APK's folder is there only when the release key signed one.
+          android=()
+          if [ -d android-dist ]; then android=(android-dist/*); fi
           # shellcheck disable=SC2086
-          gh release create "$GITHUB_REF_NAME" dist/* wheel-sbom/* image-sboms/* desktop-dist/* \
+          gh release create "$GITHUB_REF_NAME" dist/* wheel-sbom/* image-sboms/* desktop-dist/* "${android[@]}" \
             --title "$GITHUB_REF_NAME" \
             --notes-file release-notes.md \
             $GH_RELEASE_FLAGS
@@ -393,7 +402,7 @@ jobs:
           files=()
           for name in $(python3 -I -c 'import json, sys; print(" ".join(json.loads(sys.argv[1])))' "$CREATE"); do
             held_here=""
-            for path in dist/"$name" wheel-sbom/"$name" image-sboms/"$name" desktop-dist/"$name"; do
+            for path in dist/"$name" wheel-sbom/"$name" image-sboms/"$name" desktop-dist/"$name" android-dist/"$name"; do
               if [ -f "$path" ]; then files+=("$path"); held_here=1; fi
             done
             if [ -z "$held_here" ]; then echo "::error::the manifest names $name, and this job downloaded no file of that name"; exit 1; fi
@@ -465,3 +474,27 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: "dist/*"
+
+  attest-apk:
+    # Build provenance on the signed Android APK, when the release key signed one
+    # (android-apk.yml). It waits on the owner's approval of this build (`pypi`), as `attest`
+    # does, since an attestation is public (#3911), and on nothing else.
+    needs: [artifacts, pypi]
+    if: needs.artifacts.outputs.android-apk == 'signed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - name: Runner identity
+        # The image this job ran on, so a runner image that moves is visible in the log.
+        run: echo "runner image ${ImageOS:?not a GitHub-hosted runner image} ${ImageVersion:?no image version} on ${RUNNER_OS} ${RUNNER_ARCH}"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-apk
+          path: android-dist/
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "android-dist/PersonalClaw-*.apk"
