@@ -291,7 +291,7 @@ export function TriggersListPage({ onCreate, query, setQuery }: {
                   // onto the second line, so the line began with punctuation and read as a new
                   // sentence. `text-balance` was tried and measurably changed nothing (the break
                   // was already near-balanced) — the copy was the defect, not the wrapping.
-                  hint="A trigger runs an action when something happens. Each of these opens the create form already filled in, ready for you to review and save."
+                  hint="A trigger runs something when an event happens or a time comes. Pick one to start; you review it before it saves."
                   presets={TRIGGER_PRESETS}
                   onPick={(prefill) => onCreate(prefill.id)}
                   footer={<>
@@ -370,7 +370,7 @@ export function TriggersListPage({ onCreate, query, setQuery }: {
                               run" below rather than "disabled" as well. One a restore switched off
                               says so: it waits for a Resume, not for a switch the owner flipped. */}
                           {t.restoreHold
-                            ? <span data-type="caption" className="shrink-0 text-warn">· paused by the restore</span>
+                            ? <span data-type="caption" className="shrink-0 text-warn">· paused after a restore</span>
                             : !t.enabled && t.kind !== 'callback' && <span data-type="caption" className="shrink-0 text-on-surface-low">· disabled</span>}
                           {t.kind === 'schedule' && t.schedule?.is_running && <span className="shrink-0 inline-flex items-center gap-1 text-primary text-[0.75rem]"><span className="relative flex size-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-pill bg-primary opacity-60" /><span className="relative inline-flex size-1.5 rounded-pill bg-primary" /></span>running</span>}
                           {/* A BLOCKING hook that no agent binds still fires — on the
@@ -395,7 +395,7 @@ export function TriggersListPage({ onCreate, query, setQuery }: {
                             ? <span className="shrink-0 inline-flex items-center gap-1 text-warn text-[0.75rem]"><ShieldOff size={11} /> not enforcing</span>
                             : t.kind === 'lifecycle' && eventIsDormant(catalog, t.hook?.event)
                               ? <span data-type="caption" className="shrink-0 text-on-surface-low">· dormant</span>
-                              : t.kind === 'lifecycle' && t.usedBy.length === 0 && eventIsAgentScoped(catalog, t.hook?.event) && <span data-type="caption" className="shrink-0 text-on-surface-low">· no agent references this</span>}
+                              : t.kind === 'lifecycle' && t.usedBy.length === 0 && eventIsAgentScoped(catalog, t.hook?.event) && <span data-type="caption" className="shrink-0 text-on-surface-low">· no agent uses this</span>}
                           {t.broken && t.broken.length > 0 && <span className="shrink-0 text-danger text-[0.75rem]">· needs attention</span>}
                           {/* Brought over from an older version and off until the owner allows what
                               it runs — what the Inbox's review item sends you here to find. Warn, not

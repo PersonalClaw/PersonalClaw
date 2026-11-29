@@ -174,7 +174,7 @@ function ReportBar({ reportId, navigate }: { reportId: string; navigate: (path: 
   const line = r.running ? "Writing a new report. The last one stays until it's done."
     : r.last_status === 'error' ? `The last run failed${r.last_error ? `: ${r.last_error.replace(/\.$/, '')}` : ''}.`
     : goal && words ? `Rewritten ${words.charAt(0).toLowerCase()}${words.slice(1)} from what “${goal}” found.`
-    : words && r.schedule_shown?.restore_hold ? `${words} · paused by the restore: resume it on the Triggers page`
+    : words && r.schedule_shown?.restore_hold ? `${words} · paused after a restore: resume it on the Triggers page`
     : words ? [words, next ? `Next ${next}` : ''].filter(Boolean).join(' · ')
     : 'No schedule: it runs when you press Run now.'
   const edit = () => navigate(`library?setup=${encodeURIComponent(`report:${reportId}`)}`)

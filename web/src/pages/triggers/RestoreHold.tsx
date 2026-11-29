@@ -78,7 +78,7 @@ export function RestoreHoldNotice({ holds, onResumed }: { holds: RestoreHold[]; 
   return (
     <section aria-labelledby="restore-hold-heading" data-testid="restore-hold"
       className="mb-l rounded-lg border border-outline-variant/50 bg-surface-container px-l py-m">
-      <Eyebrow as="h2" id="restore-hold-heading">Paused by the restore</Eyebrow>
+      <Eyebrow as="h2" id="restore-hold-heading">Paused after a restore</Eyebrow>
       <p data-type="body-s" className="mt-xs text-on-surface-var">
         {restoreHoldSentence(holds.length, mostCautious(holds))}
       </p>
@@ -108,7 +108,7 @@ export function RestoreHoldNote({ hold, onResume, busy = false }: {
     <div role="note" className="flex items-start gap-s text-warn">
       <PauseCircle size={14} aria-hidden className="mt-0.5 shrink-0" />
       <div data-type="body-s" className="flex min-w-0 flex-1 flex-col gap-xs">
-        <p data-type="label-m">Paused by the restore</p>
+        <p data-type="label-m">Paused after a restore</p>
         <p className="text-on-surface-var">{restoreHoldNoteSentence(hold)}</p>
         <div>
           <Button variant="secondary" size="sm" onClick={resume} loading={resuming} disabled={busy} disabledReason={BUSY_REASON}>

@@ -364,7 +364,7 @@ function ReportRow({ report, phone, nav, detail }: { report: ResearchReport; pho
   const held = !!report.schedule_shown?.restore_hold
   const parts = [
     report.running ? 'Writing now' : failed ? 'Last run failed' : report.schedule_shown?.words || 'No schedule',
-    ...(held && !report.running ? ['paused by the restore: resume it on the Triggers page'] : []),
+    ...(held && !report.running ? ['paused after a restore: resume it on the Triggers page'] : []),
     ...(!report.running && !failed && last ? [`last run ${last}`] : []),
   ]
   const warn = missing.length ? (missing.length > 1 ? 'Reads nothing: its tags were deleted.' : `No longer reads “${missing[0]}”: that tag was deleted.`)

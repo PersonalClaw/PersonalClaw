@@ -80,7 +80,7 @@ describe('the schedule editor and what its agent may do', () => {
 
     expect(screen.getByText('~/Notes/kitchen.md')).toBeTruthy()
     expect(screen.getByText('~/Notes/pantry.md')).toBeTruthy()
-    const capability = screen.getByRole('combobox', { name: 'Capability' }) as HTMLSelectElement
+    const capability = screen.getByRole('combobox', { name: 'Access' }) as HTMLSelectElement
     expect(capability.value).toBe('mutating')
     expect(capability.selectedOptions[0].textContent).toBe('Write access')
     // Under the select, what the chosen capability lets its agent do.
@@ -90,7 +90,7 @@ describe('the schedule editor and what its agent may do', () => {
 
   it('keeps a stored capability none of its choices names, shown as it is', async () => {
     render(<ScheduleDetail job={job({ ...STORED, capability: 'text' })} onSaved={vi.fn()} onDeleted={vi.fn()} onChanged={vi.fn()} editing onEditingChange={vi.fn()} />)
-    expect((screen.getByRole('combobox', { name: 'Capability' }) as HTMLSelectElement).value).toBe('text')
+    expect((screen.getByRole('combobox', { name: 'Access' }) as HTMLSelectElement).value).toBe('text')
 
     const sent = wire()
     await api.updateSchedule('kitchen', draftToPayload(toDraft(job({ ...STORED, capability: 'text' }))), 's1')

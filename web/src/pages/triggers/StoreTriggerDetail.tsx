@@ -135,7 +135,7 @@ export function StoreTriggerDetail({ trigger, providers = [], onChanged, onDelet
     : needsGrant.length > 0 && trigger.enabled
       ? 'Not allowed to run — it does nothing until you allow it'
       : restoreHold
-        ? 'Paused by the restore — it does not run until you resume it'
+        ? 'Paused after a restore — it does not run until you resume it'
         : trigger.state === 'autopaused'
         ? 'Stopped by the system after repeated failures'
         : trigger.state === 'quarantined'

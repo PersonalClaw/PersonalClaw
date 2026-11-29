@@ -54,7 +54,7 @@ describe("a report's run says what it found", () => {
 })
 
 describe('a report a restore holds says it waits for a Resume', () => {
-  it("🔑 its set-up row says it is paused by the restore, and where it's resumed", async () => {
+  it("🔑 its set-up row says it is paused after a restore, and where it's resumed", async () => {
     resetDataStore()
     answers.knowledgeIntents = { intents: [] }
     answers.knowledgeSources = { sources: [], kinds: [] }
@@ -63,6 +63,6 @@ describe('a report a restore holds says it waits for a Resume', () => {
       schedule_shown: { words: 'Every Monday at 8:00', timezone: '', next_run_at: '', restore_hold: 'another_home' },
     }] }
     render(<SetupPanel nav={{ form: vi.fn(), item: vi.fn() }} onClose={vi.fn()} />)
-    expect(await screen.findByText(/Every Monday at 8:00 · paused by the restore: resume it on the Triggers page/)).toBeTruthy()
+    expect(await screen.findByText(/Every Monday at 8:00 · paused after a restore: resume it on the Triggers page/)).toBeTruthy()
   })
 })

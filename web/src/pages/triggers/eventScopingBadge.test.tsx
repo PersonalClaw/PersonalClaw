@@ -52,7 +52,7 @@ describe('the badge and the disclosure carry the new vocabulary (source-level)',
     // 'dormant' survives ONLY behind the guarded server-side meaning…
     expect(list).toMatch(/eventIsDormant\(catalog, t\.hook\?\.event\)/)
     // …and the unreferenced-agent-scoped case says what it means instead.
-    expect(list).toMatch(/eventIsAgentScoped\(catalog, t\.hook\?\.event\)[^}]*no agent references this/)
+    expect(list).toMatch(/eventIsAgentScoped\(catalog, t\.hook\?\.event\)[^}]*no agent uses this/)
   })
 
   it('the create form disclosures agent scoping at the point of choice', () => {
