@@ -105,8 +105,10 @@ export interface ComposerProps {
   onRecall?: (index: number) => string
   /** Transcribe a recorded audio blob to text (host inserts it into the draft).
    *  `opts.duplex` marks a hands-free capture so the host can ask the backend to
-   *  filter the assistant's own speech back out. */
-  onTranscribe?: (blob: Blob, opts?: { duplex?: boolean }) => Promise<string>
+   *  filter the assistant's own speech back out. `opts.seconds` is the clip's length (the wait
+   *  scales with it), and `opts.signal` aborts when the owner cancels. A host that has said why a
+   *  clip failed throws `TranscriptionRefused`; the composer keeps the clip for a retry. */
+  onTranscribe?: (blob: Blob, opts?: { duplex?: boolean; seconds?: number; signal?: AbortSignal }) => Promise<string>
   /** Report a voice-input failure (mic blocked / no STT) so the host can surface it. */
   onMicError?: (msg: string) => void
   /** Hands-free voice loop. Supplying it adds the hands-free

@@ -79,7 +79,9 @@
     - button "Investigate in chat"
     - group: App backends + interrupted updates # app backends ok
     - group: Each app's capabilities # apps running the capabilities switched on
-    - text: Serving fs
+    - text: Speech
+    - button "Investigate in chat"
+    - text: Speech model No speech model is chosen. Serving fs
     - button "Investigate in chat"
     - group: SPA symlink + lock/PID leftovers serving/fs healthy
     - text: Model providers

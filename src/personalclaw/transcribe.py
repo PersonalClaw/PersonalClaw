@@ -19,17 +19,174 @@ speech-to-text is off, no model is chosen, the provider said why, or the provide
 nothing and did not say. They used to return ``None`` for all of those, and every caller read
 ``None`` as a recording with no speech in it: a knowledge video whose narration was never
 transcribed said "Transcription done".
+
+**Never on the gateway's loop.** A model that runs inside the gateway (a
+:class:`~personalclaw.local_models.provider.LocalModelProvider`, such as Faster Whisper) is asked
+everything on an event loop of its own, in a daemon thread, at most :data:`IN_PROCESS_AT_ONCE` at
+once (:func:`call_provider`): Faster Whisper imported its library on the gateway's loop, seconds
+of work in which the gateway answered nothing, and a model that blocks its own coroutine would stop
+it for good. A slot frees when its thread ends, not when a caller stops waiting, so a stuck model
+holds its slots and never more threads, and a daemon thread never holds the gateway's shutdown.
+
+**A deadline that scales with the clip.** :func:`transcription_deadline` is how long the
+microphone waits for a recording of a given length; past it the route answers ``stt_timeout``
+with :func:`timeout_sentence`.
 """
 
 import asyncio
+import contextvars
 import logging
 import os
 import re
+import threading
+import weakref
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from personalclaw.ffmpeg_binary import ffmpeg_not_found, find_ffmpeg
 from personalclaw.stt.provider import SttError
 
 logger = logging.getLogger(__name__)
+
+#: How long a recording's transcription may take: a floor that covers loading the model, plus
+#: this many seconds per second of audio, and never more than the cap. The composer's own
+#: deadline (``web/src/lib/api.ts`` ``transcribeDeadlineMs``) is the same sum plus a margin.
+DEADLINE_FLOOR_S = 45.0
+DEADLINE_PER_AUDIO_S = 3.0
+DEADLINE_CAP_S = 600.0
+#: The bitrate a clip's length is estimated at when nothing says it (32 kbps, the low end a
+#: browser records speech at, so the estimate errs long and the deadline generous).
+_ESTIMATE_BYTES_PER_S = 4000
+#: How many calls in-process speech models run at once (:func:`call_provider`).
+IN_PROCESS_AT_ONCE = 2
+
+
+def transcription_deadline(seconds: float | None, size: int = 0) -> float:
+    """How long transcribing a clip of *seconds* (or, unknown, *size* bytes) may take."""
+    if seconds is None or seconds <= 0:
+        seconds = max(0, size) / _ESTIMATE_BYTES_PER_S
+    return min(DEADLINE_CAP_S, DEADLINE_FLOOR_S + DEADLINE_PER_AUDIO_S * seconds)
+
+
+def said_span(seconds: float) -> str:
+    """``45 seconds``, ``3 minutes``: how long a wait was, for a sentence."""
+    if seconds < 120:
+        whole = max(1, round(seconds))
+        return f"{whole} second{'s' if whole != 1 else ''}"
+    return f"{round(seconds / 60)} minutes"
+
+
+def timeout_sentence(deadline: float, provider: Any = None) -> str:
+    """Why a transcription stopped at its *deadline*: what happened, what to do, and, when an
+    earlier recording still runs on the same in-process model, that it does."""
+    sentence = (
+        f"Speech-to-text didn't finish within {said_span(deadline)}, so it stopped waiting. Try "
+        "again, or pick another speech model in Settings → Models & Providers → Models."
+    )
+    if provider is not None and runs_in_process(provider) and in_process_running() > 1:
+        sentence += " An earlier recording is still running on it."
+    return sentence
+
+
+def busy_sentence(stuck: int) -> str:
+    """Why a new recording did not start: the in-process model is stuck on *stuck* earlier ones."""
+    return (
+        f"Speech-to-text is still busy with {stuck} recordings that haven't finished. Restart "
+        "PersonalClaw, or pick another speech model in Settings → Models & Providers → Models."
+    )
+
+
+# ── in-process models run off the gateway's loop ──
+
+#: The questions a model is asked (whether it can run, why not, which models it has). They have
+#: slots of their own, so a model stuck on recordings still answers them, and the microphone and
+#: the Doctor can say so.
+_ASKS = frozenset({"is_available", "unavailable_reason", "list_models"})
+_slots: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[bool, asyncio.Semaphore]]" = (
+    weakref.WeakKeyDictionary()
+)
+_running = 0
+_running_lock = threading.Lock()
+
+
+def in_process_running() -> int:
+    """How many in-process transcriptions are running now, abandoned ones included."""
+    return _running
+
+
+def _count(step: int) -> None:
+    global _running
+    with _running_lock:
+        _running += step
+
+
+def runs_in_process(provider: Any) -> bool:
+    from personalclaw.local_models.provider import LocalModelProvider
+
+    return isinstance(provider, LocalModelProvider)
+
+
+def _on_a_loop_of_its_own(
+    call: Callable[[], Coroutine[Any, Any, Any]], context: contextvars.Context
+):
+    """Run *call()* to its end on a new event loop in this (daemon) thread: its outcome, or the
+    exception it raised. Its worker pool carries the caller's scope, as the gateway's does."""
+    from personalclaw.memory_writes import carry_scope_into_worker_threads
+
+    try:
+        with asyncio.Runner() as runner:
+            carry_scope_into_worker_threads(runner.get_loop())
+            return runner.run(call(), context=context)
+    except BaseException as exc:  # noqa: BLE001 - handed back to the caller as it was raised
+        return exc
+
+
+async def call_provider(provider: Any, method: str, *args: Any, **kwargs: Any) -> Any:
+    """``await provider.<method>(*args, **kwargs)``: on the gateway's loop for a remote provider
+    (its awaits are cancellable), on a loop of its own in a daemon thread for an in-process one."""
+    bound = getattr(provider, method)
+    if not runs_in_process(provider):
+        return await bound(*args, **kwargs)
+    work = method not in _ASKS
+    loop = asyncio.get_running_loop()
+    pools = _slots.setdefault(loop, {})
+    slots = pools.setdefault(work, asyncio.Semaphore(IN_PROCESS_AT_ONCE))
+    await slots.acquire()
+    answer = loop.create_future()
+
+    def _settle(outcome: Any) -> None:  # on the gateway's loop, once the thread has ended
+        slots.release()
+        if answer.done():
+            return
+        if isinstance(outcome, BaseException):
+            answer.set_exception(outcome)
+        else:
+            answer.set_result(outcome)
+
+    context = contextvars.copy_context()
+
+    def _thread() -> None:
+        try:
+            outcome = _on_a_loop_of_its_own(lambda: bound(*args, **kwargs), context)
+        finally:
+            if work:
+                _count(-1)
+        try:
+            loop.call_soon_threadsafe(_settle, outcome)
+        except RuntimeError:  # the gateway's loop has closed
+            pass
+
+    if work:
+        _count(1)
+    try:
+        threading.Thread(target=_thread, name=f"stt-{method}", daemon=True).start()
+    except BaseException:
+        if work:
+            _count(-1)
+        slots.release()
+        raise
+    return await answer
+
 
 #: Why a transcription cannot start, in the words :func:`unavailable_sentence` also uses.
 NO_STT_MODEL = (
@@ -89,7 +246,7 @@ async def is_available() -> bool:
     is the same one transcription will use, regardless of provider.
     """
     provider = _bound_provider()
-    return provider is not None and await provider.is_available()
+    return provider is not None and bool(await call_provider(provider, "is_available"))
 
 
 async def unavailable_reason() -> str:
@@ -101,9 +258,9 @@ async def unavailable_reason() -> str:
     said False, so "not available" can name its cause.
     """
     provider = _bound_provider()
-    if provider is None or await provider.is_available():
+    if provider is None or await call_provider(provider, "is_available"):
         return ""
-    return (await provider.unavailable_reason()).strip()
+    return str(await call_provider(provider, "unavailable_reason")).strip()
 
 
 async def unavailable_sentence() -> str:
@@ -265,7 +422,10 @@ async def transcribe_audio(audio_path: str) -> str:
                 provider, model_id, language, audio_path, ffmpeg=ffmpeg
             )
         return await _sent_whole(
-            lambda: provider.transcribe(audio_path, model=model_id, language=language), long=long
+            lambda: call_provider(
+                provider, "transcribe", audio_path, model=model_id, language=language
+            ),
+            long=long,
         )
 
     text = await _metered_transcription(provider, model_id, audio_path, _run, unattended=None)
@@ -303,8 +463,13 @@ async def transcribe_audio_detailed(
                 provider, model_id, language, audio_path, bias_terms, ffmpeg=ffmpeg
             )
         return await _sent_whole(
-            lambda: provider.transcribe_detailed(
-                audio_path, model=model_id, language=language, bias_terms=bias_terms
+            lambda: call_provider(
+                provider,
+                "transcribe_detailed",
+                audio_path,
+                model=model_id,
+                language=language,
+                bias_terms=bias_terms,
             ),
             long=long,
         )
@@ -423,8 +588,13 @@ async def _transcribe_segmented_detailed(
     from personalclaw.stt.provider import TranscriptResult, TranscriptSegment, TranscriptWord
 
     async def _whole():
-        result = await provider.transcribe_detailed(
-            audio_path, model=model_id, language=language, bias_terms=bias_terms
+        result = await call_provider(
+            provider,
+            "transcribe_detailed",
+            audio_path,
+            model=model_id,
+            language=language,
+            bias_terms=bias_terms,
         )
         if result is None:
             raise SttError(NO_TRANSCRIPT_NO_REASON)
@@ -443,8 +613,13 @@ async def _transcribe_segmented_detailed(
         for idx, chunk in enumerate(chunks):
             offset = idx * float(_STT_SEGMENT_SECONDS)
             part = await _transcribe_part(
-                lambda chunk=chunk: provider.transcribe_detailed(
-                    chunk, model=model_id, language=language, bias_terms=bias_terms
+                lambda chunk=chunk: call_provider(
+                    provider,
+                    "transcribe_detailed",
+                    chunk,
+                    model=model_id,
+                    language=language,
+                    bias_terms=bias_terms,
                 ),
                 idx,
                 len(chunks),
@@ -500,7 +675,9 @@ async def _transcribe_segmented(
     import tempfile
 
     async def _whole():
-        text = await provider.transcribe(audio_path, model=model_id, language=language)
+        text = await call_provider(
+            provider, "transcribe", audio_path, model=model_id, language=language
+        )
         if text is None:
             raise SttError(NO_TRANSCRIPT_NO_REASON)
         return text
@@ -517,7 +694,9 @@ async def _transcribe_segmented(
         parts: list[str] = []
         for idx, seg in enumerate(segments):
             text = await _transcribe_part(
-                lambda seg=seg: provider.transcribe(seg, model=model_id, language=language),
+                lambda seg=seg: call_provider(
+                    provider, "transcribe", seg, model=model_id, language=language
+                ),
                 idx,
                 len(segments),
             )

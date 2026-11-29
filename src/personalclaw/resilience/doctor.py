@@ -40,6 +40,7 @@ from typing import Any, Awaitable, Callable, Optional
 from personalclaw.config import loader as config_loader
 from personalclaw.resilience.app_probes import app_probes
 from personalclaw.resilience.core_server import probe_core_server
+from personalclaw.resilience.speech_probe import speech_probes
 from personalclaw.resilience.store_files import store_file_probes
 from personalclaw.security import redact_or_withhold
 from personalclaw.sqlite_compat import sqlite3
@@ -2463,6 +2464,8 @@ def _register_builtin_probes() -> None:
         )
     )
     for probe in app_probes():
+        register_probe(probe)
+    for probe in speech_probes():
         register_probe(probe)
     register_probe(
         Probe(

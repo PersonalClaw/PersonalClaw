@@ -34,7 +34,6 @@
 {"site": "src/personalclaw/dashboard/chat_persistence.py::save_session_to_history", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 331, "complexity": 67}
 {"site": "src/personalclaw/dashboard/chat_regenerate.py::api_chat_session_edit_resend", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 187, "complexity": 38}
 {"site": "src/personalclaw/dashboard/handlers/core.py::api_personalclaw_config_patch", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 395, "complexity": 71}
-{"site": "src/personalclaw/dashboard/handlers/core.py::api_stt_transcribe", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 147, "complexity": 31}
 {"site": "src/personalclaw/dashboard/handlers/files.py::api_file_search", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 202, "complexity": 43}
 {"site": "src/personalclaw/dashboard/handlers/knowledge.py::update_item", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 164, "complexity": 56}
 {"site": "src/personalclaw/dashboard/handlers/loop_routes.py::_build_loop_from_body", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 79, "complexity": 34}
