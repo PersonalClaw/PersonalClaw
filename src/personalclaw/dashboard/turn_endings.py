@@ -27,6 +27,28 @@ UNANSWERED = {"expired": "no one answered in time", "cancelled": "the turn was s
 UNATTENDED = "the run is unattended: no one to approve"
 
 
+def _minutes(secs: float) -> int:
+    return max(1, round(secs / 60))
+
+
+def yolo_lapse_words(waited: float) -> str:
+    """What the agent is told of a call whose ask lapsed on YOLO's shorter wait (*waited* seconds;
+    ``""`` for 0, any other lapse): PersonalClaw's own fixed words, naming nothing of the call,
+    since an agent reads whatever this says as its next instruction."""
+    if waited <= 0:
+        return ""
+    n = _minutes(waited)
+    return (
+        f"Nobody answered within {n} minute{'s' if n != 1 else ''}, so this wasn't run. "
+        "Carry on without it, or end your turn saying what you need from me."
+    )
+
+
+def yolo_lapse_step(waited: float) -> str:
+    """How the chat's step row ends for a call whose ask lapsed on YOLO's shorter wait."""
+    return f"not answered in {_minutes(waited)} min, declined"
+
+
 async def refuse(
     client: Any, request_id: object, ended_as: str = "rejected", *, why: str = "", kind: str = ""
 ) -> None:

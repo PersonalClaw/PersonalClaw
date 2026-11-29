@@ -590,6 +590,12 @@ def _sanitize_bot_name(raw: str) -> str:
 APPROVAL_TIMEOUT_MINUTES_MIN = 1
 APPROVAL_TIMEOUT_MINUTES_MAX = 7 * 24 * 60
 APPROVAL_TIMEOUT_MINUTES_DEFAULT = 120
+#: The bounds of ``agent.yolo_ask_wait_minutes``: how long an ask waits for you while YOLO is on.
+#: Never longer than the approval window, which is applied when it is read
+#: (``approval_grants.ask_wait_secs``), so lowering the window later shortens it too.
+YOLO_ASK_WAIT_MINUTES_MIN = 1
+YOLO_ASK_WAIT_MINUTES_MAX = APPROVAL_TIMEOUT_MINUTES_MAX
+YOLO_ASK_WAIT_MINUTES_DEFAULT = 5
 
 
 def _ceiling(budgets: dict, key: str, kind: Callable[[Any], Any]) -> Any:
@@ -626,6 +632,15 @@ def _approval_minutes(raw: object) -> int:
     if raw < APPROVAL_TIMEOUT_MINUTES_MIN:
         return APPROVAL_TIMEOUT_MINUTES_DEFAULT
     return min(raw, APPROVAL_TIMEOUT_MINUTES_MAX)
+
+
+def _yolo_ask_minutes(raw: object) -> int:
+    """``agent.yolo_ask_wait_minutes`` as ``load()`` reads it: a whole number of minutes inside the
+    bounds, and the default for a value that is not one, as :func:`_approval_minutes` reads the
+    window."""
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < YOLO_ASK_WAIT_MINUTES_MIN:
+        return YOLO_ASK_WAIT_MINUTES_DEFAULT
+    return min(raw, YOLO_ASK_WAIT_MINUTES_MAX)
 
 
 def _approval_channel(raw: object) -> str:
@@ -734,6 +749,18 @@ class AgentConfig:
             "unattended, where a gate gives up after 45 seconds and the run says so. An "
             "automation or a loop allowed to run on its own never waits: a call its grant does "
             "not cover is denied at once, since no one is there to ask.",
+        ),
+    )
+    #: How long an ask waits for your answer while YOLO is on, before it is declined and the
+    #: agent carries on without that call. Never longer than the approval wait above. Not a
+    #: security control: an unanswered call never runs, whichever wait applies.
+    yolo_ask_wait_minutes: int = field(
+        default=YOLO_ASK_WAIT_MINUTES_DEFAULT,
+        metadata=_meta(
+            "While YOLO Is On, An Ask Waits (minutes)",
+            "With YOLO on, what YOLO doesn't answer still asks you. Each such ask waits this long, "
+            "then is declined and the agent carries on without that call. Never longer than the "
+            "approval wait.",
         ),
     )
     #: Which chat channel asks you to approve a tool call ("Send approvals to") when the chat
@@ -4446,6 +4473,7 @@ class AppConfig:
                 approval_timeout_minutes=_approval_minutes(
                     agent_data.get("approval_timeout_minutes")
                 ),
+                yolo_ask_wait_minutes=_yolo_ask_minutes(agent_data.get("yolo_ask_wait_minutes")),
                 approval_channel=_approval_channel(agent_data.get("approval_channel")),
                 acp_concurrent_sessions=agent_data.get("acp_concurrent_sessions", False),
                 # Defaults ON: caching is semantically

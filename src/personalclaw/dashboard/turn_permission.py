@@ -559,7 +559,7 @@ async def ask(turn: TurnRecord, event: Any) -> Next:
         json.dumps(turn.perm_meta),
     )
     # Her answer, waited for on every surface (`_await_her_answer`).
-    turn.outcome, turn.timed_out = await _runner._await_her_answer(
+    turn.outcome, turn.timed_out, turn.yolo_wait = await _runner._await_her_answer(
         turn.state,
         turn.session,
         turn.client,
@@ -632,12 +632,23 @@ async def answered(turn: TurnRecord, event: Any) -> Next:
             if turn.outcome == "cancelled"
             else ("expired" if turn.timed_out else "rejected")
         )
-        await turn._refuse_call(event, ended_as)
+        # An ask that lapsed on YOLO's shorter wait tells the agent so, in PersonalClaw's own
+        # words, naming nothing of the call: carry on without it, or say what it needs.
+        lapsed = turn_endings.yolo_lapse_words(turn.yolo_wait) if ended_as == "expired" else ""
+        if lapsed:
+            await turn._refuse_call(event, ended_as, why=lapsed, kind="user")
+        else:
+            await turn._refuse_call(event, ended_as)
+        how = (
+            turn_endings.yolo_lapse_step(turn.yolo_wait)
+            if lapsed
+            else _runner._UNRUN_STEP_WORDS[ended_as]
+        )
         # The agent's own option the refusal answered with, on the step and the audit.
         turn._answer = turn_endings.refusal_answered(turn.client, event.request_id)
         turn.session.append(
             "tool",
-            f"{event.title} ({_runner._UNRUN_STEP_WORDS[ended_as]})",
+            f"{event.title} ({how})",
             "msg msg-tool",
             meta={"detail": turn._answer["detail"]} if turn._answer else None,
         )
