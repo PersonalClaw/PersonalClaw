@@ -985,43 +985,47 @@ async def api_chat_tool_result(request: web.Request) -> web.Response:
     return web.json_response(res)
 
 
-async def api_chat_session_bound_project(request: web.Request) -> web.Response:
-    """GET /api/chat/sessions/bound-project — the CALLING session's bound Project id.
+async def api_chat_session_place(request: web.Request) -> web.Response:
+    """GET /api/chat/sessions/place — where the CALLING session works, and its project.
 
-    An ACP CLI's tools run in a separate ``mcp-core``
-    process, where the native runtime's per-turn project contextvar is empty by
-    construction, so ``artifact_save`` there stamped nothing. The session key already
-    crosses to that process, so this endpoint closes the loop with no protocol change.
+    An agent CLI's tools run in the separate ``mcp-core`` process, which holds no chat, so they ask
+    here for the place of the session they serve (``place.calling_place``): what ``artifact_save``
+    stamps, and the folders the session reaches. ``{project_id, project_name, folder,
+    source_folder, works_in, partition, trusted, extra_folders, origin}``, with the chat's access
+    folders only for a turn the owner asked for (``memory_writes.asker``; the request runs as the
+    session it names, ``memory_write_gate``).
 
-    Keyed off ``X-Session-Key`` (``approval_answer.work_of_request``): it answers for the chat
-    the call names there beside PersonalClaw's internal credential (the tool server names the
-    chat it serves), never for one named in its path or query, and answers no Project to an
-    app's token or to work that is no chat's.
-
-    Returns ``{"project_id": ""}`` — a 200, not a 404 — when the header is absent, the work
-    is no chat's, the session is unknown or the session binds no project. All four mean the
-    same thing to the one caller ("nothing to stamp"), and an error status would make a normal
-    unscoped save look like a failure in its logs. Deliberately does NOT fall back to
-    the Personal default the way ``/api/context`` does: filing an unscoped save under a
-    project the user never chose is worse than an unstamped artifact.
+    Keyed off ``X-Session-Key`` (``approval_answer.work_of_request``): it answers for the session
+    the call names there beside PersonalClaw's internal credential, never for one named in its path
+    or query. The empty place, a 200 and not a 404, for no header, the dashboard's own pages, an
+    app's work and an unknown session: all mean "in no project" to the caller, and an error status
+    would make a normal unscoped save look like a failure in its logs. Never the Personal default
+    the way ``/api/context`` falls back: filing an unscoped save under a project the user never
+    chose is worse than an unstamped artifact.
     """
+    from personalclaw import memory_writes, place
+
     state: DashboardState = request.app["state"]
     sk = approval_answer.work_of_request(request)
     if not sk or sk == session_keys.DASHBOARD_UI or session_keys.APP.names(sk):
-        return web.json_response({"project_id": ""})
-    # A chat's key is `dashboard:<name>`, and a bare name is a chat's own. Work that is no chat's
-    # (`cron:`, `subagent:`, `hook:`, `loop:` and the like) has no chat's Project, even when a chat
-    # has the name after its colon.
-    if session_keys.DASHBOARD.names(sk):
-        name = sk.removeprefix(session_keys.DASHBOARD.prefix)
-    elif ":" not in sk:
-        name = sk
+        found = place.EMPTY
     else:
-        return web.json_response({"project_id": ""})
-    session = (getattr(state, "_sessions", {}) or {}).get(name)
-    return web.json_response(
-        {"project_id": str(getattr(session, "project_id", "") or "") if session else ""}
-    )
+        found = place.place_of(sk, state=state, asked_by=memory_writes.asker())
+    return web.json_response({**found.to_dict(), "project_name": _project_name(found.project_id)})
+
+
+def _project_name(project_id: str) -> str:
+    """Project *project_id*'s name, "" for none or one that cannot be read."""
+    if not project_id:
+        return ""
+    try:
+        from personalclaw.tasks.hierarchy import HierarchyStore
+
+        project = HierarchyStore().get_project(project_id)
+    except Exception:  # noqa: BLE001 - a name that cannot be read is none
+        logger.debug("project %r: name unreadable for the place route", project_id, exc_info=True)
+        return ""
+    return str(getattr(project, "name", "") or "") if project is not None else ""
 
 
 async def api_chat_session_model_reach(request: web.Request) -> web.Response:

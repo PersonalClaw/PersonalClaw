@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from personalclaw.llm.base import LLMEvent
 
-from personalclaw import memory_locality, task_modes
+from personalclaw import memory_locality, place, task_modes
 from personalclaw.context_compaction import ALL_KEPT, TOO_FEW_MESSAGES
 from personalclaw.dashboard.chat_queue import NOTICE, NOTICE_CAP, ON_RECORD, QUEUE_BOUND, RESTORED
 from personalclaw.dashboard.state import (
@@ -256,16 +256,17 @@ def chat_model_axis(session: object, *, folder: str | None = None) -> str:
     work, and the one thing a chat holds before its turn that says its work is in a folder of hers
     is the folder it works in: the working directory set for it, its project's folder or its
     agent's (``chat_handlers.api_chat_session_create``). The same folder keeps its own memory
-    (``memory_locality.is_local_partition``); the workspace every chat starts in shares the global
-    memory, and keeps the Chat binding. Decided from the chat, never from what the turn says or
-    does, so the model is chosen before the first request: with Code & tools on one provider and
+    (its place's partition, ``place.of_session``); the workspace every chat starts in shares the
+    global memory, and keeps the Chat binding. Decided from the chat, never from what the turn says
+    or does, so the model is chosen before the first request: with Code & tools on one provider and
     Chat on another, a turn over her repository never reaches Chat's.
 
     Empty, the Code & tools chain is the Chat chain (``use_cases.active_model_refs``). Like Chat it
     is a person's own turn, which the spend guard leaves alone (``provider_bridge.METERED_AXES``).
     """
-    held = memory_locality.chat_folder(session) if folder is None else folder
-    return "code_tools" if held and memory_locality.is_local_partition(held) else ""
+    if folder is None:
+        return "code_tools" if place.of_session(session).partition else ""
+    return "code_tools" if folder and memory_locality.is_local_partition(folder) else ""
 
 
 def tools_said(state: object, session: object, client: object, *, said: str = "") -> str:

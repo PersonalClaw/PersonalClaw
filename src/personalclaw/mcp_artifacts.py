@@ -1927,7 +1927,7 @@ def _image_generate(prov: Any, args: dict[str, Any], sk: str | None, _audit: Any
                 art,
                 edits,
             )
-    project = artifact_project.for_media()
+    project = artifact_project.current()
     art = prov.create_binary(
         name=str(args.get("name", "")).strip() or prompt[:60],
         data=data,
@@ -2038,7 +2038,7 @@ def _video_generate(prov: Any, args: dict[str, Any], sk: str | None, _audit: Any
     data, mime = materialized
 
     display_name = str(args.get("name", "")).strip() or prompt[:60]
-    project = artifact_project.for_media()
+    project = artifact_project.current()
     art = prov.create_binary(
         name=display_name,
         data=data,
@@ -2061,6 +2061,16 @@ def _video_generate(prov: Any, args: dict[str, Any], sk: str | None, _audit: Any
         f'style="max-width:100%;border-radius:12px;margin:8px 0">'
         f"</video>"
     ) + artifact_project.unknown_note(art.slug, project.why_unknown, get_current_session_key())
+
+
+def _project_of(chat: str) -> str:
+    """The project of the place of the chat *chat* names, "" for none or when it cannot be read."""
+    from personalclaw import place
+
+    try:
+        return place.place_of(chat).project_id if chat else ""
+    except place.PlaceUnreadable:
+        return ""
 
 
 def regenerate_image_at_slug(
@@ -2131,8 +2141,8 @@ def regenerate_image_at_slug(
     else:
         # Deleted (the common case for a broken transcript image): recreate at the
         # SAME slug → version 1, so a transcript ref pinned to ?version=1 resolves. It comes
-        # back under its chat's Project. The web client names that chat by its bare id, and
-        # `artifact_project.of_open_chat` reads only a `dashboard:` key, so the key is made first.
+        # back under its chat's Project (its place). The web client names that chat by its bare
+        # id, so its key is made first.
         from personalclaw.constants import dashboard_session_key
 
         chat = dashboard_session_key(session_id) if session_id else ""
@@ -2145,7 +2155,7 @@ def regenerate_image_at_slug(
             slug=slug,
             actor=actor,
             session_id=session_id,
-            project_id=artifact_project.of_open_chat(chat).id,
+            project_id=_project_of(chat),
         )
         if art is not None and art.slug != slug:
             # Slug collided unexpectedly (shouldn't happen for a deleted artifact);

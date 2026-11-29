@@ -10,7 +10,7 @@ from typing import Any
 
 from aiohttp import web
 
-from personalclaw import memory_locality, memory_reads, memory_service, memory_writes
+from personalclaw import memory_locality, memory_service, memory_writes, place
 from personalclaw.approval_answer import work_of_request
 from personalclaw.config import loader as config_loader
 from personalclaw.config.loader import ConfigWriteError
@@ -444,7 +444,7 @@ def _held(store: Any) -> dict[str, int]:
 
 def _projects_by_partition() -> dict[str, list[dict]]:
     """Each folder's memory id, with the projects whose memory it is (the folder they bind,
-    ``memory_locality.project_folder``): their names beside the folder say whose it is."""
+    ``place.of_project``): their names beside the folder say whose it is."""
     from personalclaw.tasks.hierarchy import HierarchyStore
 
     found: dict[str, list[dict]] = {}
@@ -454,9 +454,8 @@ def _projects_by_partition() -> dict[str, list[dict]]:
         logger.debug("memory: the projects could not be read", exc_info=True)
         return found
     for project in projects:
-        folder = memory_locality.project_folder(project.id)
-        if memory_locality.is_local_partition(folder):
-            pid = memory_locality.partition_for(folder).name
+        pid = place.of_project(project.id).partition
+        if pid != memory_locality.GLOBAL_PARTITION:
             found.setdefault(pid, []).append({"id": project.id, "name": project.name})
     return found
 
@@ -544,13 +543,14 @@ async def api_memory_partition_delete(request: web.Request) -> web.Response:
 
 def _asking_work_folder(state: DashboardState, request: web.Request) -> str:
     """The folder whose memory the work a call is made for reads first (``work_of_request``), as
-    that work's prompts read it (``memory_locality.work_folder``): a folder chat's own, the chat's
-    a subagent or a workflow step works for, a project run's project's. "" for the Memory page, for
-    an app's own work and for work in no folder of its own, which read the global memory alone."""
+    that work's prompts read it (its place's source folder, ``place.place_of``): a folder chat's
+    own, the chat's a subagent or a workflow step works for, a project run's project's. "" for the
+    Memory page, for an app's own work and for work in no folder of its own, which read the global
+    memory alone."""
     caller = work_of_request(request)
     if not caller:
         return ""
-    return memory_locality.work_folder(state, memory_reads.reach_of(state, caller))
+    return place.place_of(caller, state=state).source_folder
 
 
 def _folder_memory(folder: str) -> Any:

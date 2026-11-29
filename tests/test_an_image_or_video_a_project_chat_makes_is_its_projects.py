@@ -9,8 +9,8 @@ Project's page, whichever runtime made it:
 * **An agent CLI's** call of either tool is made by the gateway (``MODEL_WORK``, through
   ``POST /api/tools/invoke``), which runs it as the work of the chat the call names
   (``_as_its_work``) and binds no Project. So these two tools, in the gateway with no Project
-  bound, read the Project of the chat the call names from the gateway's open chats, as
-  ``GET /api/chat/sessions/bound-project`` reads a ``dashboard:`` chat. That door is not
+  bound, read the Project of the place of the chat the call names (``place.calling_place``), as
+  ``GET /api/chat/sessions/place`` reads it. That door is not
   widened: the project contextvar, and with it ``command_secrets.call_project()``, stay unbound
   for such a call.
 
@@ -37,7 +37,6 @@ from personalclaw.inbox_providers import native_source
 
 SECRET = "the-internal-credential-for-these-tests"
 PORT = 10000
-P = "proj-harbour"
 IN_P, LOOSE = "chat-in-p", "chat-loose"
 NOTE = artifact_project.NO_PROJECT_NOTE
 _PNG = b"\x89PNG\r\n\x1a\n" + b"a harbour at dusk" * 4
@@ -106,21 +105,25 @@ def library(tmp_path, monkeypatch):
     clip = tmp_path / "tide.mp4"
     clip.write_bytes(_MP4)
     monkeypatch.setattr(vg_reg, "active_video_gen", lambda: (_Filmer(clip), "f1"))
+    from personalclaw.tasks.hierarchy import HierarchyStore
+
+    monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path / "home"))
+    p = HierarchyStore().create_project("Harbour").id
     state = SimpleNamespace(
         _sessions={
-            IN_P: SimpleNamespace(project_id=P),
+            IN_P: SimpleNamespace(project_id=p),
             LOOSE: SimpleNamespace(project_id=""),
             # Named as a scheduled job and an app are, so a lookup that took the name after the
             # colon from work that is no chat's would find a Project here.
-            "nightly": SimpleNamespace(project_id=P),
-            "field-notes": SimpleNamespace(project_id=P),
-            "ui": SimpleNamespace(project_id=P),
+            "nightly": SimpleNamespace(project_id=p),
+            "field-notes": SimpleNamespace(project_id=p),
+            "ui": SimpleNamespace(project_id=p),
         }
     )
     native_source.set_dashboard_state(state)
     SEEN.clear()
     try:
-        yield SimpleNamespace(store=store, state=state)
+        yield SimpleNamespace(store=store, state=state, p=p)
     finally:
         native_source.set_dashboard_state(None)
 
@@ -150,8 +153,8 @@ def _native(work: str, project: str, kind: str) -> str:
 
 @pytest.mark.parametrize("kind", ["image", "video"])
 def test_native_a_save_in_a_project_chat_is_its_projects(library, kind):
-    said = _native(f"dashboard:{IN_P}", P, kind)
-    assert _only(library.store, kind).project_id == P, said
+    said = _native(f"dashboard:{IN_P}", library.p, kind)
+    assert _only(library.store, kind).project_id == library.p, said
     assert not said.endswith(NOTE), said
 
 
@@ -219,7 +222,7 @@ async def _from_the_cli(client, work: str, kind: str) -> str:
 @pytest.mark.parametrize("kind", ["image", "video"])
 async def test_cli_a_save_in_a_project_chat_is_its_projects(gateway, library, kind):
     said = await _from_the_cli(gateway, f"dashboard:{IN_P}", kind)
-    assert _only(library.store, kind).project_id == P, said
+    assert _only(library.store, kind).project_id == library.p, said
     assert not said.endswith(NOTE), said
 
 
@@ -263,15 +266,15 @@ async def test_cli_an_inherited_session_key_names_no_chat(gateway, library, monk
 def test_a_deleted_image_regenerated_from_its_chat_is_its_projects(library):
     """Regenerate brings a deleted image back at its slug. The web client names the chat by its
     bare id, and ``api_artifact_regenerate`` passes that on."""
-    said = _native(f"dashboard:{IN_P}", P, "image")
+    said = _native(f"dashboard:{IN_P}", library.p, "image")
     made = _only(library.store, "image")
-    assert made.project_id == P, said
+    assert made.project_id == library.p, said
     library.store.delete(made.slug)
     got = ma.regenerate_image_at_slug(
         library.store, made.slug, "A harbour at dusk", session_id=IN_P
     )
     assert got == (True, made.slug)
-    assert library.store.get(made.slug).project_id == P
+    assert library.store.get(made.slug).project_id == library.p
 
 
 # ── Work that is no chat's, and a lookup that fails ──────────────────────────────────────────

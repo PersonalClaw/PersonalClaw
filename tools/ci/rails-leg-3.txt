@@ -35,6 +35,7 @@ tests/rails/test_one_reader_of_the_grant_order_tree.py
 tests/rails/test_one_request_body_reader.py
 tests/rails/test_only_the_sanitizer_reaches_the_safe_html_entry_tree.py
 tests/rails/test_part_state_has_one_writer_tree.py
+tests/rails/test_place_has_one_resolver.py
 tests/rails/test_process_environment_writes_census_tree.py
 tests/rails/test_provider_instance_secrets_tree.py
 tests/rails/test_readiness_imports_no_dashboard_tree.py

@@ -3610,45 +3610,72 @@ agent's `default_dir`).
 
 ### 13.2 The place
 
-Status: planned
-
-`place.place_of(session_key) -> Place`:
+`place.place_of(session_key, *, state=None, log=None, asked_by=None) -> Place`
+(`src/personalclaw/place.py`):
 
 | Field | Type | Meaning |
 |---|---|---|
 | `project_id` | str | "" when the session is in no project, or when its project no longer exists |
 | `folder` | str | the working folder, resolved; "" for none |
-| `works_in` | `folder` \| `worktree` \| `sandbox` | where the chat works: its folder, its own worktree of that folder's repository, or a sandbox tier (`sandbox` joins in the change that makes a chat run in one) |
+| `works_in` | `folder` \| `worktree` \| `sandbox` | where the chat works: its folder, its own worktree of that folder's repository, or a sandbox tier; `folder` until the changes that make a chat work in a worktree or a sandbox |
 | `source_folder` | str | the folder whose memory, trust and folder skills the session uses: `folder`, except for a chat in its own worktree, whose source folder is the folder it was cut from |
-| `extra_folders` | `[{path, origin: project \| access, access: read \| read_write, lasts: turn \| chat \| null}]` | a chat's only: the project's extra folders (`lasts: null`) and the folders an access request granted (`origin: access`, present only for the owner's own attended turns), read by `file_scope` and the posture read; `run_bounds` is never widened by one |
-| `partition` | str | the memory partition `partition_for(source_folder)` gives: keyed by the folder's repository when the repository's own files confirm the folder belongs to it, else by the folder itself |
-| `agent_partition` | str | the memory partition of the session's own agent when it is a kept agent, "" otherwise |
+| `extra_folders` | `[{path, origin: project \| access, access: read \| read_write, lasts: turn \| chat \| null}]` | a chat's only: the folders the owner granted it (`origin: access`, from the chat record's `access_grants`), present only for the owner's own attended turns, and the project's extra folders (`lasts: null`) once project defaults (§13.3) add them; read by the native file tools, never by `run_bounds` |
+| `partition` | str | the id of the memory partition `memory_locality.partition_for(source_folder)` gives: "" for the global memory, else its directory's name (keyed by the folder; keying by the folder's repository is the memory theme's change) |
+| `agent_partition` | str | the memory partition of the session's own agent when it is a kept agent; joins the place with the kept agent's partition, and is not answered until then |
 | `trusted` | bool | the project trust decision for `source_folder` |
-| `origin` | `{folder: thread \| project \| agent \| none}` | where the folder came from, derived from `source_folder` and never stored: the project's bound folder → `project`; the agent's `default_dir` → `agent`; empty or the gateway's workspace → `none`; otherwise `thread` |
+| `origin` | `{folder: thread \| project \| agent \| none}` | where the folder came from, derived and never stored: empty or the gateway's workspace → `none`; the project's bound folder → `project`; the agent's `default_dir` → `agent`; otherwise `thread` |
 
-It keeps `memory_locality`'s ordering rule exactly (a chat's own folder first, then its project's, then
-its agent's), and memory, project trust, the context builder, artifacts' and automations' project
-stamping, folder skills and the posture view read it instead of their own lookups. Other work follows
-`memory_locality.work_folder`'s chain: a subagent the place of the session it works for, a workflow step
-its run's project, an automation's run its trigger's project (§13.5); `app:` keys have no place.
-`place.calling_place()` answers the place of the session whose tool call is running: in the gateway, from
-the turn's own session binding; in an agent CLI's tool process, through `GET /api/chat/sessions/place`
-(the session in the `X-Session-Key` header, never a path or query value; `{project_id, project_name,
-folder, works_in, source_folder, extra_folders, partition, agent_partition, trusted, origin}`), which
-replaces `GET /api/chat/sessions/bound-project` in the routes, the tool process's allowlist and the route
-permissions. An absent or unknown caller answers the empty place, never a default project.
+**A chat** is in its project while that project exists, and works in the folder it holds: its open
+session's, else its saved record's as a restore gives it (`memory_locality.restored_folder`). A chat
+in the gateway's workspace records no folder (`memory_locality.folder_on_record`) while its open
+session holds the workspace, so either answers the workspace. **Other work** follows its chain
+(`memory_reads.reach_of`): a subagent has the place of the session it works for, a workflow step its
+run's project (`place.of_project`, or the place of the chat that started a run in no project), and
+an automation's run its trigger's project once §13.5 records it. `app:` keys, your own pages and an
+unknown session have the empty place (`place.EMPTY`), never a default project. A caller that holds
+an open chat's session asks `place.of_session(session)`. Every read is made now: a chat moved to
+another folder (`running_turn.rebind`) answers its new place at the next one.
+
+`place.calling_place()` answers the place of the session whose tool call is running, with the
+running turn's asker (`memory_writes.asker`): in the gateway, the session the call is bound to; in an
+agent CLI's tool process, `GET /api/chat/sessions/place` (the session in the `X-Session-Key` header,
+never a path or query value; `{project_id, project_name, folder, source_folder, works_in, partition,
+trusted, extra_folders, origin}`, the empty place with `200` for no chat), which replaced
+`GET /api/chat/sessions/bound-project` in the routes, the tool process's allowlist and the route
+permissions. An answer that is no place raises `place.PlaceUnreadable`.
+
+Memory reads it (a chat's seal and consolidation in `history.py`, a subagent's and a step's first
+prompt through `memory_locality.work_folder`, the memory recall route, a turn's recall and its
+after-turn review), and so do the context route's project and its project memory, Settings › Memory's
+project rows, the model a folder chat runs on (`dashboard/chat_utils.chat_model_axis`), the folder
+the owner's hooks run in, a project chat's first-turn block, artifacts' project stamping
+(`artifact_project.current`, after the native turn's own binding of the same project) and the native
+file tools' extra folders. Folder skills, the posture view and automations' project stamping read it
+in their own changes.
+
+**Outside the import cycle.** Nearly every unit that asks imports `place.py`, so it imports nothing
+from the package. The units that keep its records hand them over at their import:
+`memory_locality` the records (`place.wire_lookups`) and `mcp_core` the running call's binding
+(`place.wire_calling`). A place asked for before they have raises `place.PlaceUnwired`, never an
+empty place. `tests/rails/test_place_has_one_resolver.py` holds both directions: `place.py` imports
+nothing from the package, no module but `place.py` and `memory_locality.py` calls
+`memory_locality.chat_folder` or `project_folder`, and every `.workspace_dir` read is one the per-site
+baseline `tests/rails/place_readers_baseline.json` classifies (a session's folder, which only
+shrinks; a project's; another record's).
 
 - **A worktree chat** keeps its folder's memory, trust and folder skills: `partition`, `trusted` and
-  `origin.folder` come from `source_folder`, and memory's readers read it (`memory_locality.chat_folder`);
-  worktrees of one repository share its partition. Posture rows say "in its own worktree" (§8.4).
+  `origin.folder` come from `source_folder`; worktrees of one repository share its partition. Posture
+  rows say "in its own worktree" (§8.4). Built with worktree chats.
 - **Memory partitions by repository**: one idempotent backfill (§1.5) moves a folder's partition
-  under its repository's key where the repository's own files confirm it. An agent partition sits beside
-  `partition` behind the same resolver: recall reads the place's partition, then the agent's, then the
-  global one while the agent reads the owner's memory; a kept agent's write that would land in the global
-  partition lands in its own, with what is about the owner copied to the global one (§17.10).
-- **One kind of added folder.** A folder the owner grants from an access request and one they add from the
-  shell fence's refusal card are written by the same function into the chat record's
-  `access_grants`, so they are one kind, `origin: access`.
+  under its repository's key where the repository's own files confirm it. An agent partition sits
+  beside `partition` behind the same resolver: recall reads the place's partition, then the agent's,
+  then the global one while the agent reads the owner's memory; a kept agent's write that would land
+  in the global partition lands in its own, with what is about the owner copied to the global one
+  (§17.10). Built in the memory theme's and the kept agents' changes.
+- **One kind of added folder.** A folder the owner grants from an access request and one they add
+  from the shell fence's refusal card are written by the same function into the chat record's
+  `access_grants`, so they are one kind, `origin: access`. A grant that lasts a turn is removed when
+  that turn ends. Written by the approvals theme's folder request.
 
 ### 13.3 Project defaults
 

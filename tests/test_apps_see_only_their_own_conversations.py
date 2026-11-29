@@ -560,7 +560,7 @@ async def _a_list_holds_only_the_apps_own_conversations(
 #: Reads in the conversation families that are the owner's, whatever an app declares.
 OWNER_ONLY_READS: list[tuple[str, str]] = [
     ("GET", "/api/chat/sessions/templates"),
-    ("GET", "/api/chat/sessions/bound-project"),
+    ("GET", "/api/chat/sessions/place"),
     ("GET", "/api/chat/sessions/model-reach"),
     ("GET", "/api/chat/folders"),
     ("GET", "/api/chat/tags"),

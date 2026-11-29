@@ -278,6 +278,7 @@
       "path_form",
       "periodic_sweep",
       "persistence_paths",
+      "place",
       "preference_facets",
       "pricing",
       "private_key_blocks",

@@ -17,7 +17,7 @@ gateway's own writes are heard once and handed to no one. The content scan reads
 once, at the tool that writes it.
 
 A save also carries its chat's Project: the tool server asks the gateway which Project the chat it
-serves belongs to (GET /api/chat/sessions/bound-project), so what an agent CLI saves in a Project's
+serves belongs to (GET /api/chat/sessions/place), so what an agent CLI saves in a Project's
 chat joins that Project's page, a second document of the same name in that chat is refused and
 names the first, and a chat in no Project files what it saves under none.
 
@@ -360,6 +360,14 @@ async def test_what_the_agent_cli_saves_and_edits_is_found_in_knowledge_and_show
         assert gw.heard == [(changes.UPSERT, slug)] * 2
 
 
+def _project(name: str) -> str:
+    """A project of the gateway's home named *name*: a chat's project is its place's only while
+    it exists."""
+    from personalclaw.tasks.hierarchy import HierarchyStore
+
+    return HierarchyStore().create_project(name).id
+
+
 @pytest.mark.asyncio
 async def test_what_the_agent_cli_saves_in_a_project_chat_belongs_to_that_project(
     tmp_path, monkeypatch
@@ -371,10 +379,11 @@ async def test_what_the_agent_cli_saves_in_a_project_chat_belongs_to_that_projec
     document of the same name in that chat is refused and names the first; a chat that belongs
     to no Project files what it saves under none."""
     async with _gateway(tmp_path, monkeypatch) as gw:
+        harbour = _project("Harbour")
         gw.state.get_or_create_session(
             PROJECT_CHAT.removeprefix("dashboard:"),
             memory_mode="persistent",
-            project_id="p-harbour",
+            project_id=harbour,
         )
         async with _tool_server(gw, PROJECT_CHAT) as tools:
             ok, said = await tools.call(
@@ -386,7 +395,7 @@ async def test_what_the_agent_cli_saves_in_a_project_chat_belongs_to_that_projec
                 },
             )
             assert ok, said
-            assert gw.stored(_slug(said)).project_id == "p-harbour"
+            assert gw.stored(_slug(said)).project_id == harbour
 
             ok, said = await tools.call(
                 "document_create", {"name": "Harbour report", "markdown": "# Harbour report"}
@@ -395,7 +404,7 @@ async def test_what_the_agent_cli_saves_in_a_project_chat_belongs_to_that_projec
             report = re.search(r"Created \w+: ([a-z0-9-]+)", said)
             assert report, said
             first = report.group(1)
-            assert gw.stored(first).project_id == "p-harbour"
+            assert gw.stored(first).project_id == harbour
 
             ok, said = await tools.call(
                 "document_create", {"name": "Harbour report", "markdown": "# Another report"}
@@ -410,7 +419,7 @@ async def test_what_the_agent_cli_saves_in_a_project_chat_belongs_to_that_projec
             assert ok, said
             sheet = re.search(r"Created \w+: ([a-z0-9-]+)", said)
             assert sheet, said
-            assert gw.stored(sheet.group(1)).project_id == "p-harbour"
+            assert gw.stored(sheet.group(1)).project_id == harbour
 
         async with _tool_server(gw, CHAT) as tools:
             ok, said = await tools.call(
@@ -429,16 +438,18 @@ async def test_a_project_chat_saving_a_name_another_project_holds_makes_its_own(
     refused the save, and its hint steered the agent to write that artifact's next version. The
     chat's save makes its own artifact in its own Project, and the other one is left as it was."""
     async with _gateway(tmp_path, monkeypatch) as gw:
+        harbour = _project("Harbour")
+        quay = _project("Quay")
         theirs = registry.get_provider("native").create(
             name="Berth plan",
             content="The ferries berth on the west quay.",
             kind="markdown",
-            project_id="p-quay",
+            project_id=quay,
         )
         gw.state.get_or_create_session(
             PROJECT_CHAT.removeprefix("dashboard:"),
             memory_mode="persistent",
-            project_id="p-harbour",
+            project_id=harbour,
         )
         async with _tool_server(gw, PROJECT_CHAT) as tools:
             ok, said = await tools.call(
@@ -451,9 +462,9 @@ async def test_a_project_chat_saving_a_name_another_project_holds_makes_its_own(
             )
         assert ok, said
         assert _slug(said) == "berth-plan-2", said
-        assert gw.stored("berth-plan-2").project_id == "p-harbour"
+        assert gw.stored("berth-plan-2").project_id == harbour
         kept = gw.stored(theirs.slug)
-        assert (kept.project_id, kept.version) == ("p-quay", 1)
+        assert (kept.project_id, kept.version) == (quay, 1)
         assert kept.content == "The ferries berth on the west quay."
 
 
@@ -764,7 +775,7 @@ def test_the_tool_server_files_a_save_under_the_chat_it_serves(store, monkeypatc
         asked.append(path)
         if path == "/api/chat/sessions/model-reach":
             return _Answer({"memory_mode": "persistent", "turn_stopped": False})
-        if path == "/api/chat/sessions/bound-project":
+        if path == "/api/chat/sessions/place":
             return _Answer({"project_id": "p-harbour"})
         return _Answer({})
 
@@ -784,7 +795,7 @@ def test_the_tool_server_files_a_save_under_the_chat_it_serves(store, monkeypatc
         assert store.get(report.group(1)).project_id == "p-harbour"
     finally:
         _CURRENT_SESSION_KEY.reset(unbound)
-    assert asked.count("/api/chat/sessions/bound-project") >= 2, asked
+    assert asked.count("/api/chat/sessions/place") >= 2, asked
 
 
 def test_a_process_beside_the_gateway_hands_it_each_write_once(store, handed, monkeypatch):

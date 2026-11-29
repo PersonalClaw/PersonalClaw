@@ -40,7 +40,7 @@ import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from personalclaw import gateway_base, home_gateway, lasting_work
+from personalclaw import gateway_base, home_gateway, lasting_work, place
 from personalclaw.config import loader as config_loader
 from personalclaw.constants import HOOK_SESSION_PREFIX
 from personalclaw.safety_flags import yes_or_no
@@ -1114,6 +1114,35 @@ def _delete(path: str, body: dict | None = None) -> dict:
         if _timed_out(e):
             return _unanswered("DELETE", path, GATEWAY_READ_TIMEOUT_SECS)
         return {"error": str(e), CALL_FAILED: True}
+
+
+def _calling_session() -> str:
+    """The session the running tool call is made for, as :func:`place.calling_place` reads it: in
+    an agent CLI's tool server the one it serves (:func:`_resolve_session_key`); in the gateway the
+    one the call is bound to (:func:`get_current_session_key`), never an inherited
+    ``PERSONALCLAW_SESSION_KEY``."""
+    return _resolve_session_key() if serves_an_agent_cli() else get_current_session_key()
+
+
+def _calling_asker() -> dict[str, str]:
+    from personalclaw.memory_writes import asker
+
+    return asker()
+
+
+def _place_from_the_gateway() -> dict:
+    """The gateway's answer for the place of the session this tool server serves."""
+    return _get("/api/chat/sessions/place")
+
+
+place.wire_calling(
+    place.Calling(
+        session=_calling_session,
+        asker=_calling_asker,
+        in_tool_process=serves_an_agent_cli,
+        ask_gateway=_place_from_the_gateway,
+    )
+)
 
 
 class GatewayMade(NamedTuple):

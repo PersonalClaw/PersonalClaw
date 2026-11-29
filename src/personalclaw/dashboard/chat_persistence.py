@@ -10,7 +10,7 @@ from pathlib import Path
 from personalclaw import chat_record, memory_locality
 from personalclaw.agent import agents_dir
 from personalclaw.chat_traces import TEMPORARY
-from personalclaw.config.loader import AppConfig, default_workspace_dir
+from personalclaw.config.loader import AppConfig
 from personalclaw.constants import DASHBOARD_SESSION_PREFIX
 from personalclaw.dashboard import chat_queue
 from personalclaw.dashboard.chat_forget import (
@@ -496,7 +496,7 @@ def _restore_runtime_binding(state: DashboardState, session: _ChatSession, meta:
             session.acp_provider_agent = _acp_pa if isinstance(_acp_pa, str) else ""
     # A chat in the workspace records no folder (`memory_locality.folder_on_record`): it works in
     # the workspace of the home it is in, as a new chat does (`api_chat_session_create`).
-    session.workspace_dir = memory_locality.chat_folder(meta) or default_workspace_dir()
+    session.workspace_dir = memory_locality.restored_folder(meta)
     # The project this chat belongs to (issue 314). Restored HERE rather than in either caller,
     # for the reason this helper exists at all: the two restore paths had already drifted once over
     # `acp_provider`, and a gateway restart goes through the BULK path — which is precisely the
