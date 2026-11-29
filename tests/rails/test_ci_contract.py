@@ -1123,6 +1123,34 @@ _LISTENER_ONLY = {
 #: and deletes it (#3911; tests/rails/test_release_push_proof_tree.py holds that). It may hold
 #: `packages: write` alone, on a dispatch alone, in a job that runs on main alone.
 _SCRATCH_PUBLISHERS = {("release-push-proof.yml", "push"): ["packages"]}
+#: The one job outside release.yml that may name an environment that is not main-only: the
+#: Android release build's signing job, which signs the APK with the release key. The environment
+#: holds that key alone, behind the owner's approval, and deploys only from `v*` tags (a release,
+#: or a dispatch on a tag that builds its APK as a workflow artifact). Its workflow runs only when
+#: it is called or dispatched, never on a pull request or a push, declares its own read-only
+#: permissions, and the job holds no publishing permission: release.yml attests and publishes what
+#: it signed.
+_SIGNING_ENVIRONMENTS = {("android-apk.yml", "sign"): "android-signing"}
+_SIGNING_TRIGGERS = {"workflow_call", "workflow_dispatch"}
+#: Who may call a workflow that holds a signing job, and so run it: the release's artifact build
+#: alone, which release.yml and the weekly rehearsal call. A pull request's workflow calling either
+#: would put the key's job in a candidate's run, which the environment's deployment rule refuses
+#: too; this keeps the call from being written at all, in either spelling GitHub accepts: the
+#: local `./.github/workflows/<file>`, and the qualified
+#: `<owner>/<repo>/.github/workflows/<file>@<ref>`.
+_SIGNING_CALLERS = {
+    "android-apk.yml": {"release-artifacts.yml"},
+    "release-artifacts.yml": {"release.yml", "release-rehearsal.yml"},
+}
+#: The one trigger of a workflow on that chain that is only ever called.
+_CALLED_ONLY = {"release-artifacts.yml": {"workflow_call"}}
+
+
+def _calls(uses: object, workflow: str) -> bool:
+    """Whether a job's `uses:` calls *workflow* of this repository, in either spelling: its path
+    before any `@`, compared without case, ends in `.github/workflows/<workflow>`."""
+    path = str(uses or "").split("@", 1)[0].strip().lower()
+    return path.endswith(f".github/workflows/{workflow}".lower())
 
 
 def _trust_workflows(root: Path) -> list[tuple[str, dict]]:
@@ -1282,6 +1310,15 @@ def _only_the_release_controller_publishes(root: Path) -> list[str]:
             if environment is None:
                 continue
             named = environment.get("name") if isinstance(environment, dict) else environment
+            signing = _SIGNING_ENVIRONMENTS.get((name, job_name))
+            if signing is not None and named == signing:
+                runs_on = set(_triggers(wf)) - _SIGNING_TRIGGERS
+                if runs_on:
+                    found.append(
+                        f"{name}:{job_name} names the signing environment {named!r} in a workflow"
+                        f" that runs on {sorted(runs_on)}"
+                    )
+                continue
             allowed = _MAIN_ONLY_ENVIRONMENTS.get((name, job_name))
             if allowed is None or named != allowed:
                 found.append(
@@ -1302,6 +1339,24 @@ def _only_the_release_controller_publishes(root: Path) -> list[str]:
                     f"{name}:{job_name} names the main-only environment {named!r} on a dispatch"
                     " its condition does not hold to main"
                 )
+    for name, wf in _trust_workflows(root):
+        for job_name, job in _trust_jobs(wf).items():
+            for workflow, callers in _SIGNING_CALLERS.items():
+                if _calls(job.get("uses"), workflow) and name not in callers:
+                    found.append(
+                        f"{name}:{job_name} calls {workflow}, which runs the signing job: only"
+                        f" {sorted(callers)} may"
+                    )
+        if (name, "sign") in _SIGNING_ENVIRONMENTS:
+            # A called workflow with no permissions of its own takes its caller's.
+            if wf.get("permissions") != {"contents": "read"}:
+                found.append(
+                    f"{name} declares permissions {wf.get('permissions')!r}, not its own"
+                    " read-only {'contents': 'read'}"
+                )
+        only = _CALLED_ONLY.get(name)
+        if only is not None and set(_triggers(wf)) != only:
+            found.append(f"{name} runs on {sorted(_triggers(wf))}, not {sorted(only)} alone")
     return found
 
 
@@ -1525,6 +1580,69 @@ jobs:
         env:
           CREDENTIAL: ${{ secrets.SMOKE_CREDENTIAL }}
 """
+
+
+_ANDROID_APK = """\
+name: Android APK
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: ./build.sh
+  sign:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    environment: android-signing
+    permissions:
+      contents: read
+    steps:
+      - run: ./sign.sh
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+"""
+_CALLING_APK = """\
+name: Calls the Android build
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  android:
+    uses: ./.github/workflows/android-apk.yml
+    with:
+      ref: v1.2.3
+"""
+
+
+def _android_apk(
+    old: str = "",
+    new: str = "",
+    caller: str = "release-artifacts.yml",
+    caller_runs_on: str = "  workflow_call:\n",
+) -> Callable[[Path], None]:
+    """Add the Android signing workflow, with *old* replaced by *new* in it, and *caller*, which
+    runs on *caller_runs_on*, calling it."""
+
+    def plant(root: Path) -> None:
+        assert not old or old in _ANDROID_APK, f"the plant's anchor is not there: {old!r}"
+        text = _ANDROID_APK.replace(old, new, 1) if old else _ANDROID_APK
+        _write(root, f"{_WORKFLOWS}/android-apk.yml", text)
+        calling = _CALLING_APK.replace("  workflow_call:\n", caller_runs_on, 1)
+        _write(root, f"{_WORKFLOWS}/{caller}", calling)
+
+    return plant
 
 
 def _trust_scaffold(root: Path) -> None:
@@ -2358,6 +2476,70 @@ ONLY_THE_RELEASE_CONTROLLER_PUBLISHES = Row(
                 "    environment:\n      name: settings-report\n",
             ),
             fails=False,
+        ),
+        Control(
+            "the signing environment on the Android build's sign job, called or dispatched,"
+            " passes",
+            _android_apk(),
+            fails=False,
+        ),
+        Control(
+            "the signing environment on another job of the Android build fails",
+            _android_apk("  sign:\n", "  other:\n"),
+            expect="deploys to 'android-signing' outside release.yml",
+        ),
+        Control(
+            "the signing environment in a workflow a pull request runs fails",
+            _android_apk("  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request:\n"),
+            expect="in a workflow that runs on ['pull_request']",
+        ),
+        Control(
+            "the signing environment on a push-triggered workflow fails",
+            _android_apk("  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n"),
+            expect="in a workflow that runs on ['push']",
+        ),
+        Control(
+            "another environment on the sign job fails",
+            _android_apk("environment: android-signing", "environment: release"),
+            expect="deploys to 'release' outside release.yml",
+        ),
+        Control(
+            "the sign job holding id-token: write fails",
+            _android_apk(
+                "    permissions:\n      contents: read\n",
+                "    permissions:\n      contents: read\n      id-token: write\n",
+            ),
+            expect="holds ['id-token'] outside release.yml",
+        ),
+        Control(
+            "the signing workflow called from a pull request's workflow fails",
+            _android_apk(caller="pr-build.yml", caller_runs_on="  pull_request:\n"),
+            expect="pr-build.yml:android calls android-apk.yml",
+        ),
+        Control(
+            "the signing workflow called by its qualified name from a push's workflow fails",
+            _both(
+                _android_apk(),
+                lambda root: _write(
+                    root,
+                    f"{_WORKFLOWS}/on-push.yml",
+                    _CALLING_APK.replace("  workflow_call:\n", "  push:\n", 1).replace(
+                        "./.github/workflows/android-apk.yml",
+                        "PersonalClaw/PERSONALCLAW/.github/workflows/android-apk.yml@main",
+                    ),
+                ),
+            ),
+            expect="on-push.yml:android calls android-apk.yml",
+        ),
+        Control(
+            "the signing workflow with no permissions of its own fails",
+            _android_apk("permissions:\n  contents: read\njobs:\n", "jobs:\n"),
+            expect="declares permissions None, not its own read-only",
+        ),
+        Control(
+            "the release's artifact build that can also be dispatched fails",
+            _android_apk(caller_runs_on="  workflow_call:\n  workflow_dispatch:\n"),
+            expect="release-artifacts.yml runs on ['workflow_call', 'workflow_dispatch']",
         ),
         Control("the push proof's packages: write passes", _push_proof(), fails=False),
         Control(

@@ -47,6 +47,16 @@
           ],
           "wait_timer": 0
         },
+        "android-signing": {
+          "deployment": [
+            "tag:v*"
+          ],
+          "prevent_self_review": false,
+          "reviewers": [
+            "User:keyurgolani"
+          ],
+          "wait_timer": 0
+        },
         "release-client": {
           "deployment": [
             "tag:v*"
