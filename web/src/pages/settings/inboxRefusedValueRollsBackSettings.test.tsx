@@ -46,7 +46,7 @@ describe('settings-page copy: a refused retention value rolls back (#624)', () =
     mockApi(() => Promise.reject(new Error('retention_days must be an integer >= 1')))
     const { InboxSettingsPanel } = await import('./InboxSettingsPanel')
     render(<InboxSettingsPanel />)
-    const field = (await screen.findByLabelText('Retention (days)')) as HTMLInputElement
+    const field = (await screen.findByLabelText('Days to keep items')) as HTMLInputElement
     fireEvent.change(field, { target: { value: '3000' } })
     fireEvent.blur(field)
     await notifySettled
