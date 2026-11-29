@@ -219,6 +219,15 @@ TOLERATED: tuple[Tolerated, ...] = (
         None,
         "Best effort by design: the website is a separate repository, and the release is done.",
     ),
+    Tolerated(
+        ".github/workflows/android-apk.yml",
+        ("build", "sign"),
+        None,
+        "On a release only (the key's expression is the v* tag test): a failed APK skips the APK, "
+        "never the release. Each job ends by saying so as an error, the manifest notes that the "
+        "release has no APK, and a rehearsal, on main, still fails loudly "
+        "(tests/rails/test_ci_contract.py, the Android signing row).",
+    ),
     *(
         Tolerated(
             rel,

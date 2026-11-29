@@ -17854,6 +17854,23 @@ _ON_A_TAG = "startsWith(github.ref, 'refs/tags/v')"
 _SIGN_IF = f"{_ON_A_TAG} && inputs.sign"
 #: The release's request to sign, exactly: on a v* tag ref, once the owner turned ANDROID_APK on.
 _RELEASE_SIGNS = "${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}"
+#: What lets a job of the Android build go on past its failure, on a release alone: the APK is
+#: skipped, never the release, while a rehearsal still fails loudly. Only `build` and `sign`
+#: hold it.
+_SKIP_ON_A_RELEASE = "${{ startsWith(github.ref, 'refs/tags/v') }}"
+_SKIPPING_JOBS = ("build", "sign")
+#: What each of those jobs says last, when it failed.
+_NO_APK = "::error title=No Android APK::"
+#: When the release's artifact build runs the Android build: always off a v* tag (a rehearsal), and
+#: on a release only once ANDROID_APK is on, so no Gradle download runs in a release that signs
+#: none.
+_ANDROID_RUNS = "${{ !startsWith(github.ref, 'refs/tags/v') || vars.ANDROID_APK == 'on' }}"
+#: The manifest's condition: every need succeeded, but `android`, which may also be skipped.
+_MANIFEST_IF = (
+    "${{ !cancelled() && needs.build.result == 'success' && needs.images.result == 'success'"
+    " && needs.desktop-mac.result == 'success' && needs.desktop-linux.result == 'success'"
+    " && (needs.android.result == 'success' || needs.android.result == 'skipped') }}"
+)
 #: The one checkout the sign job may make: the build-record tool alone, on a call, before the key.
 _RECORD_TOOL = "tools/ci/build_identity.py"
 _RECORD_CHECKOUT = {
@@ -17908,6 +17925,25 @@ def android_signing_violations(root: Path) -> list[str]:
         bad.append(f"{_ANDROID_APK_YML} traces the shell, which would print a password")
     jobs = _trust_jobs(workflow)
     for name, job in jobs.items():
+        going_on = job.get("continue-on-error")
+        if name in _SKIPPING_JOBS and going_on != _SKIP_ON_A_RELEASE:
+            bad.append(
+                f"{_ANDROID_APK_YML}:{name} goes on past a failure on {going_on!r}, not on a"
+                f" release alone ({_SKIP_ON_A_RELEASE})"
+            )
+        if name not in _SKIPPING_JOBS and going_on is not None:
+            bad.append(
+                f"{_ANDROID_APK_YML}:{name} goes on past a failure ({going_on!r}): only"
+                f" {list(_SKIPPING_JOBS)} may, on a release"
+            )
+        last = (job.get("steps") or [{}])[-1]
+        if name in _SKIPPING_JOBS and (
+            str(last.get("if", "")).strip() != "failure()" or _NO_APK not in str(last.get("run"))
+        ):
+            bad.append(
+                f"{_ANDROID_APK_YML}:{name} does not end by saying, on a failure, that the"
+                " release goes on without an APK"
+            )
         for step in job.get("steps") or []:
             if _action(step) == "actions/checkout":
                 chosen = sorted(k for k in ("ref", "repository") if k in (step.get("with") or {}))
@@ -18018,7 +18054,19 @@ def android_signing_violations(root: Path) -> list[str]:
         bad.append(f"{_ANDROID_APK_YML}:sign uploads the APK before it is signed and checked")
     artifacts = root / _RELEASE_ARTIFACTS_YML
     called = yaml.safe_load(artifacts.read_text(encoding="utf-8")) if artifacts.is_file() else {}
-    for name, job in _trust_jobs(called if isinstance(called, dict) else {}).items():
+    called_jobs = _trust_jobs(called if isinstance(called, dict) else {})
+    manifest = called_jobs.get("manifest")
+    if manifest is not None and str(manifest.get("if", "")).strip() != _MANIFEST_IF:
+        bad.append(
+            f"release-artifacts.yml:manifest runs on {manifest.get('if')!r}: every need must"
+            " succeed, but android, which may be skipped"
+        )
+    for name, job in called_jobs.items():
+        if _calls(job.get("uses"), "android-apk.yml") and str(job.get("if", "")) != _ANDROID_RUNS:
+            bad.append(
+                f"release-artifacts.yml:{name} runs the Android build on {job.get('if')!r}, not"
+                f" {_ANDROID_RUNS}"
+            )
         if _calls(job.get("uses"), "android-apk.yml"):
             asked = str((job.get("with") or {}).get("sign", ""))
             if asked != _RELEASE_SIGNS:
@@ -18086,6 +18134,34 @@ THE_ANDROID_KEY_SIGNS_ONLY_A_CHECKED_APK = Row(
                "          sparse-checkout: tools/ci/build_identity.py\n",
                "          sparse-checkout: tools\n",
                expect="only the build-record tool, on a call"),
+        _plant("the build going on past a failure everywhere", _ANDROID_APK_YML,
+               "    continue-on-error: ${{ startsWith(github.ref, 'refs/tags/v') }}\n"
+               "    outputs:\n      version:",
+               "    continue-on-error: true\n    outputs:\n      version:",
+               expect="android-apk.yml:build goes on past a failure on True"),
+        _plant("the sign job failing the release", _ANDROID_APK_YML,
+               "    # As the build's: on a release a failure here skips the APK, never the"
+               " release.\n"
+               "    continue-on-error: ${{ startsWith(github.ref, 'refs/tags/v') }}\n", "",
+               expect="android-apk.yml:sign goes on past a failure on None"),
+        _plant("a third job going on past a failure", _ANDROID_APK_YML, "\n  sign:\n",
+               "\n  extra:\n    runs-on: ubuntu-24.04\n    continue-on-error: true\n"
+               "    steps:\n      - run: echo hi\n\n  sign:\n",
+               expect="android-apk.yml:extra goes on past a failure (True)"),
+        _plant("a failure that says nothing", _ANDROID_APK_YML,
+               "          echo \"::error title=No Android APK::sign failed: the release goes on"
+               " without an APK\"\n",
+               "          echo failed\n",
+               expect="android-apk.yml:sign does not end by saying"),
+        _plant("the manifest that no longer needs the desktop build", _RELEASE_ARTIFACTS_YML,
+               "      && needs.desktop-mac.result == 'success' && needs.desktop-linux.result =="
+               " 'success'\n",
+               "      && needs.desktop-mac.result == 'success'\n",
+               expect="release-artifacts.yml:manifest runs on"),
+        _plant("the Android build in a release that signs nothing", _RELEASE_ARTIFACTS_YML,
+               "    if: ${{ !startsWith(github.ref, 'refs/tags/v') || vars.ANDROID_APK =="
+               " 'on' }}\n",
+               "", expect="release-artifacts.yml:android runs the Android build on None"),
         _plant("the release's build asking to sign every time", _RELEASE_ARTIFACTS_YML,
                "sign: ${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}",
                "sign: true",

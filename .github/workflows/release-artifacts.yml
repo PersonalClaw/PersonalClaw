@@ -898,8 +898,12 @@ jobs:
     # Without the key the release has no APK, and the manifest says so. The key's job is the
     # only one that names its environment (tests/rails/test_ci_contract.py). It waits on `build`,
     # whose first step refuses a ref that is no release tag, so a dispatch on a branch builds no
-    # APK (tests/rails/test_a_release_dispatched_on_a_branch_publishes_nothing.py).
+    # APK (tests/rails/test_a_release_dispatched_on_a_branch_publishes_nothing.py). A release
+    # runs it only once ANDROID_APK is on, so no Gradle download runs in a release that signs no
+    # APK; a rehearsal, on main, always builds it unsigned, so a broken build still shows. On a
+    # release a failure of its jobs skips the APK, never the release (android-apk.yml).
     needs: [build]
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') || vars.ANDROID_APK == 'on' }}
     uses: ./.github/workflows/android-apk.yml
     permissions:
       contents: read
@@ -914,6 +918,11 @@ jobs:
     # indexes. A planted change to one staged file must fail the verify, so the check is seen to
     # bite. The manifest goes up as a workflow artifact kept 3 days; nothing is published.
     needs: [build, images, desktop-mac, desktop-linux, android]
+    # Every need must succeed, but `android`, which a release with ANDROID_APK off skips.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.images.result == 'success'
+      && needs.desktop-mac.result == 'success' && needs.desktop-linux.result == 'success'
+      && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

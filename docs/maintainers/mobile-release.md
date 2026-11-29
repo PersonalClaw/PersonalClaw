@@ -54,6 +54,12 @@ later release installs over it in place.
   manifest notes the release has no APK, and the release goes on without one. Nothing unsigned
   or debug-signed is ever uploaded under the signed name, and
   `tests/rails/test_ci_contract.py` holds the workflow to that.
+- **A failed APK never stops a release.** On a release, `build` and `sign` go on past their own
+  failure (`continue-on-error` on a `v*` tag ref alone), each ending with a `No Android APK`
+  error that names it, and the release publishes everything else without the APK. A rehearsal,
+  on main, fails loudly instead, so a broken build shows there first. While `ANDROID_APK` is off
+  a release doesn't run the Android build at all, so no Gradle download runs in it. The
+  manifest takes `android` skipped, and still needs every other job to succeed.
 - **A release's APK, by hand.** `gh workflow run android-apk.yml -R PersonalClaw/PersonalClaw
   --ref v0.4.3` builds that tag as it is checked out, with no input choosing the code, and asks
   for the same approval. It uploads the signed APK as the run's `android-apk` artifact alone, and
