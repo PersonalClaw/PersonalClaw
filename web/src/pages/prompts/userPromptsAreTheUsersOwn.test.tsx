@@ -84,20 +84,27 @@ function listed(): string[] {
   return PROMPTS.map((p) => p.name).filter((n) => screen.queryByRole('button', { name: n }))
 }
 
-describe('the Prompts page: your tabs hold your prompts, the shipped ones have their own', () => {
+describe('the Prompts page: User holds your prompts, System every system prompt, the shipped ones have their own', () => {
   it('opens on User with ONLY the user\'s own user-kind prompt', async () => {
     await mountList()
     await screen.findByRole('button', { name: 'q4-status-update' })
     expect(listed()).toEqual(['q4-status-update'])
   })
 
-  it('System holds only the user\'s own system prompt', async () => {
+  it('System holds every system prompt, the user\'s own and the shipped ones, each naming its origin', async () => {
+    // An agent runs as a system prompt whoever wrote it, so a shipped one is listed here too: on an
+    // install whose only system prompts were the shipped ones, this tab read empty.
     const user = userEvent.setup()
     await mountList()
     await screen.findByRole('button', { name: 'q4-status-update' })
     await user.click(screen.getByRole('radio', { name: /System/ }))
     await screen.findByRole('button', { name: 'evening-voice' })
-    expect(listed()).toEqual(['evening-voice'])
+    expect(listed()).toEqual(['system-chat', 'evening-voice'])
+    // A row's button is a zero-content overlay: the row's words sit beside it, in the row.
+    const row = (name: string) => screen.getByRole('button', { name }).parentElement!
+    expect(within(row('system-chat')).getAllByText('bundled').length).toBeGreaterThan(0)
+    expect(within(row('evening-voice')).getByText('user')).toBeTruthy()
+    expect(within(row('evening-voice')).queryByText('bundled')).toBeNull()
   })
 
   it('Bundled holds every shipped prompt, of both kinds, and says what they are', async () => {
