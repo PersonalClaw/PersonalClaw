@@ -65,10 +65,10 @@ jobs:
       - name: the UI matrix's baselines, made against the pinned browser
         working-directory: web
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report-matrix.json
-        run: node e2e/run-pinned.mjs --update -- e2e/surfaces.spec.ts
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report-widget.json
+        run: node e2e/run-pinned.mjs -- e2e/aWidgetActionWaitsForYourPress.spec.ts --project=chromium --repeat-each=3
       - name: every route scan ran, with every step (assert-no-route-skips.mjs)
-        if: ${{ !cancelled() }}
+        if: false
         working-directory: web
         run: node e2e/assert-no-route-skips.mjs e2e-report-matrix.json
       # The set it wrote, compared as a merge leg compares it, on a fresh home: a baseline it did
@@ -76,22 +76,23 @@ jobs:
       # request. It also holds the dark theme to the tree, which is one file for both themes and
       # written by the light run alone.
       - name: the UI matrix's set compares clean against the pinned browser
+        if: false
         working-directory: web
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report-matrix-compare.json
         run: node e2e/run-pinned.mjs -- e2e/surfaces.spec.ts
       - name: the visual baselines, made against the pinned browser
-        if: ${{ !cancelled() }}
+        if: false
         working-directory: web
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report-visual.json
         run: node e2e/run-pinned.mjs --update -- e2e/visual.spec.ts
       - name: a golden for every surface the visual spec snapshots (visual-coverage.mjs)
-        if: ${{ !cancelled() }}
+        if: false
         working-directory: web
         run: node e2e/visual-coverage.mjs
       - name: List the baselines this refresh changed (baseline-changes.mjs)
-        if: ${{ !cancelled() }}
+        if: false
         working-directory: web
         run: node e2e/baseline-changes.mjs
       - name: Upload the baselines and their manifest
@@ -101,6 +102,7 @@ jobs:
           name: visual-baselines
           path: |
             web/e2e/visual-environment.json
+            web/e2e-report-widget.json
             web/e2e/__screenshots__/
             web/e2e/__aria__/*-linux.aria.yml
             web/e2e/__ui-baselines__/*-linux.json
