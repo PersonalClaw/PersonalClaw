@@ -56,4 +56,23 @@ describe('Design reset covers the mode preference (#675)', () => {
     mount()
     expect(localStorage.getItem('mode')).toBe(DEFAULT_PREFERENCE)
   })
+
+  it('on an install that ran before Auto was the default, the first load and the reset are Dark', async () => {
+    // The gateway stamps the install's start mode into index.html (`appearance_start.py`).
+    const start = document.createElement('meta')
+    start.name = 'pclaw-start-mode'
+    start.content = 'dark'
+    document.head.append(start)
+    try {
+      localStorage.clear()
+      mount()
+      expect(localStorage.getItem('mode')).toBe('dark')
+      await act(async () => { fireEvent.click(screen.getByLabelText('Mode: Light')) })
+      expect(localStorage.getItem('mode')).toBe('light')
+      await act(async () => { fireEvent.click(screen.getByText('Reset everything to defaults')) })
+      expect(localStorage.getItem('mode')).toBe('dark')
+    } finally {
+      start.remove()
+    }
+  })
 })

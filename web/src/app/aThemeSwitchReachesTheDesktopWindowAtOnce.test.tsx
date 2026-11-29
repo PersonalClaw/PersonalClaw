@@ -3,7 +3,7 @@ import { act, cleanup, render } from '@testing-library/react'
 import { useEffect } from 'react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ThemeProvider, useMode, type Preference } from './theme'
+import { DEFAULT_PREFERENCE, ThemeProvider, useMode, type Preference } from './theme'
 import { AppearanceProvider, useAppearance } from './appearance'
 import { DARK_CANVAS, LIGHT_CANVAS, hexOf, reportAppearance, resetAppearanceReportForTests } from './windowAppearance'
 
@@ -143,7 +143,8 @@ describe('a theme switch reaches the desktop window at once', () => {
     await act(async () => { setColor('--color-canvas', 'dark', '#101418') })
     await settle()
     expect(changed).toHaveBeenCalledTimes(1)
-    expect(changed).toHaveBeenLastCalledWith({ preference: 'dark', mode: 'dark', canvas: '#101418' })
+    // Nothing saved: a new install's preference (Auto), on the dark system above.
+    expect(changed).toHaveBeenLastCalledWith({ preference: DEFAULT_PREFERENCE, mode: 'dark', canvas: '#101418' })
     expect(meta()).toBe('#101418')
     await act(async () => {
       setColor('--color-canvas', 'light', '#fbfaf7')
