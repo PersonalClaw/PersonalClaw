@@ -145,3 +145,34 @@ def test_a_subject_nothing_answers_to_is_unknown_and_forgotten():
     assert "mcp:notes" not in rd._SINCE
     with pytest.raises(rd.SubjectUnknown):
         rd.capability_readiness("skill:notes")
+
+
+#: Characters no subject holds: a null, a line break, and a mark that reverses how text reads.
+CONTROLS = ("\x00", "\n", "\u202e")
+
+
+@pytest.mark.parametrize("char", CONTROLS, ids=["null", "newline", "right-to-left override"])
+def test_a_subject_holding_a_control_character_is_refused_and_nothing_is_read(char):
+    """A subject that would otherwise parse, with the character in its name, at its end, or in its
+    part: refused by the grammar, unknown to every read, and no app may read it, its own
+    included. Its producer is never asked, so the text never comes back as a label."""
+    rd = readiness()
+    board = Board(facts={"reader:inbox": ("Inbox", []), "reader": ("Reader", [])})
+    for name in (f"no{char}tes", f"notes{char}"):
+        board.facts[name] = (name, [])
+    register_every_kind(board)
+    subjects = (
+        f"mcp:no{char}tes",
+        f"mcp:notes{char}",
+        f"mcp:reader:in{char}box",
+        f"app:reader/cal{char}endar",
+    )
+    for subject in subjects:
+        with pytest.raises(ValueError, match="control character"):
+            rd.parse_subject(subject)
+        with pytest.raises(rd.SubjectUnknown):
+            rd.capability_readiness(subject)
+        assert rd.app_may_read("reader", subject, ["mcp:notes"]) is False, repr(subject)
+    known, unknown = rd.readiness_of(subjects)
+    assert known == [] and unknown == list(subjects)
+    assert board.reads == 0, "no producer is asked about a refused subject"
