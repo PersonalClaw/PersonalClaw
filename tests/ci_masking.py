@@ -249,12 +249,21 @@ TOLERATED: tuple[Tolerated, ...] = (
 )
 
 
+#: The files the row reads, as globs from the root.
+_SCANNED = (".github/workflows/*.yml", "deploy/docker/Dockerfile*", "scripts/**/*.sh")
+
+
 def _paths(root: Path) -> list[Path]:
-    return [
-        *sorted(root.glob(".github/workflows/*.yml")),
-        *sorted(root.glob("deploy/docker/Dockerfile*")),
-        *sorted(root.glob("scripts/**/*.sh")),
-    ]
+    return [path for pattern in _SCANNED for path in sorted(root.glob(pattern))]
+
+
+def _scanned(file: str) -> bool:
+    """Whether *file*, a path from the root, is one the row reads (:data:`_SCANNED`)."""
+    for pattern in _SCANNED:
+        regex = re.escape(pattern).replace(r"\*\*/", "(?:[^/]+/)*").replace(r"\*", "[^/]*")
+        if re.fullmatch(regex, file):
+            return True
+    return False
 
 
 #: The catalogue, which a step that runs an entry through run-job is read by.
@@ -304,6 +313,22 @@ def _masked_lines(root: Path) -> list[tuple[str, str]]:
     return [(rel, line) for rel, line in found if _MASK.search(line)]
 
 
+#: What makes a path more than one file: a glob character.
+_GLOB = re.compile(r"[*?\[]")
+
+
+def pending_problems(entries: tuple[Tolerated, ...] = TOLERATED, root: Path = REPO) -> list[str]:
+    """A pending entry names one literal file the row reads: no glob character, and a path one of
+    :data:`_SCANNED` takes. One the row never reads would never exist to it, so its waiting would
+    never end, a dead entry the row is there to catch."""
+    return [
+        f"{e.file}: a pending entry names one literal file the row reads, not a glob or another"
+        " path"
+        for e in entries
+        if e.pending and (_GLOB.search(e.file) or not _scanned(e.file) or (root / e.file).is_dir())
+    ]
+
+
 def _on(value: object) -> bool:
     return value is not None and value is not False and str(value).strip().lower() != "false"
 
@@ -348,6 +373,7 @@ def violations(root: Path) -> list[str]:
             if not sid or f"steps.{sid}.outcome" not in later:
                 bad.append(f"{where} is continue-on-error, and no later step reads its outcome")
     bad += _read_together(sites, named)
+    bad += pending_problems(root=root)
     for key, entry in named.items():
         if key not in sites:
             rel, job_id, step = key

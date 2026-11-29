@@ -7762,6 +7762,21 @@ _PENDING_FILE = ".github/workflows/android-apk.yml"
 _ON_A_RELEASE = "${{ startsWith(github.ref, 'refs/tags/v') }}"
 
 
+def test_a_pending_masking_entry_names_one_literal_file_the_row_reads() -> None:
+    """A pending entry may match nothing only while its file is absent, so it names one file the
+    row reads: one naming a glob, or a path the row never reads (a typo, a ``.yaml``), would never
+    exist to it and would wait forever."""
+    assert ci_masking.pending_problems() == []
+    for file in (".github/workflows/*.yml", ".github/workflows/x[12].yml", ".github/workflow/x.yml",
+                 ".github/workflows/x.yaml", ".github/workflows", "scripts/ci/x.py"):  # fmt: skip
+        planted = ci_masking.Tolerated(file, ("build",), None, "planted", pending=True)
+        assert ci_masking.pending_problems((planted,)), f"a pending entry naming {file} passed"
+    for file in (".github/workflows/x.yml", "deploy/docker/Dockerfile.x", "scripts/ci/x.sh",
+                 "scripts/x.sh"):  # fmt: skip
+        planted = ci_masking.Tolerated(file, ("build",), None, "planted", pending=True)
+        assert not ci_masking.pending_problems((planted,)), f"{file} is one the row reads"
+
+
 def _the_pending_file(masked: tuple[str, ...]) -> Callable[[Path], None]:
     """The pending entry's file laid out as its use would have it, its jobs ``build`` and ``sign``,
     with ``continue-on-error`` on those *masked* names."""
