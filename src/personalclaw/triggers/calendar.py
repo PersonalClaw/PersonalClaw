@@ -467,7 +467,9 @@ class DutyState(str, Enum):
     OUT_OF_OFFICE = "out_of_office"
 
 
-#: The states that are off duty whatever else a gate says.
+#: The states that are off duty whatever else a gate says: a verdict naming one holds the fire
+#: even with ``on_duty=True`` (:func:`evaluate_duty`), and the conformance kit refuses that
+#: contradiction, so the app's author sees it before an owner does.
 OFF_DUTY_STATES = frozenset({DutyState.OFF_DUTY.value, DutyState.OUT_OF_OFFICE.value})
 
 
@@ -501,14 +503,16 @@ class DutyGateProvider(ABC):
 
     Consulted on every fire of an automation whose ``gates.duty_gate`` names it, within
     :data:`DUTY_GATE_TIMEOUT_SECS`: it must answer from what it already knows, with no model
-    call and no network wait. A gate that raises, times out or answers anything but a
-    :class:`DutyVerdict` is passed over and the fire goes ahead (the gate fails open).
+    call and no network wait. ``on_duty`` is awaited on PersonalClaw's event loop, so it never
+    blocks it. A gate that raises, times out or answers anything but a :class:`DutyVerdict` is
+    passed over and the fire goes ahead (the gate fails open).
     """
 
     @property
     @abstractmethod
     def name(self) -> str:
-        """The name an automation's ``gates.duty_gate.provider`` names this gate by."""
+        """The gate's name within its app. An app's gate is registered as ``<app-id>/<name>``,
+        the name an automation's ``gates.duty_gate.provider`` names it by."""
 
     @abstractmethod
     async def on_duty(self, now: datetime, ctx: dict[str, Any]) -> DutyVerdict:
@@ -520,6 +524,17 @@ class DutyGateProvider(ABC):
 _DUTY_GATES: dict[str, Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]]] = {}
 #: The app that supplied each registered gate, by gate name, so a held fire can say whose it was.
 _DUTY_GATE_APPS: dict[str, str] = {}
+#: Who registered each gate, by gate name: the capability's key for an app's, :data:`CORE_OWNER`
+#: for core's own. A name is never taken over by another owner.
+_DUTY_GATE_OWNERS: dict[str, str] = {}
+#: The owner of core's own gates.
+CORE_OWNER = "personalclaw"
+#: Core's own gate names, which no app's gate may take.
+RESERVED_GATE_NAMES = frozenset({"manual"})
+
+
+class DutyGateNameTaken(ValueError):
+    """A duty gate's name is registered already, by core or another app."""
 
 
 def register_duty_gate(
@@ -527,19 +542,41 @@ def register_duty_gate(
     fn: Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]],
     *,
     app: str = "",
+    owner: str = "",
 ) -> None:
-    """Register a duty-gate provider, supplied by *app* (``""`` for core's own). Last
-    registration wins, as with action providers."""
+    """Register a duty-gate provider as *name*, supplied by *app* (``""`` for core's own) and
+    registered by *owner*. A name another owner holds is refused with a plain reason, never
+    replaced: core's own names are reserved, and one app's gate cannot take over another's. The
+    same owner registering again replaces its own."""
+    if (name in RESERVED_GATE_NAMES or _DUTY_GATE_OWNERS.get(name) == CORE_OWNER) and (
+        owner != CORE_OWNER
+    ):
+        raise DutyGateNameTaken(f"the duty gate name {name!r} is PersonalClaw's own")
+    if name in _DUTY_GATES and _DUTY_GATE_OWNERS.get(name, "") != owner:
+        holder = _DUTY_GATE_APPS.get(name, "")
+        raise DutyGateNameTaken(
+            f"a duty gate named {name!r} is registered already"
+            + (f", by {holder}" if holder else "")
+        )
     _DUTY_GATES[name] = fn
+    _DUTY_GATE_OWNERS[name] = owner
     if app:
         _DUTY_GATE_APPS[name] = app
     else:
         _DUTY_GATE_APPS.pop(name, None)
 
 
-def unregister_duty_gate(name: str) -> None:
+def unregister_duty_gate(name: str, *, owner: str | None = None) -> None:
+    """Remove the gate registered as *name*; with *owner*, only when that owner registered it,
+    so an app leaving never removes core's gate or another app's."""
+    if owner is not None and (
+        _DUTY_GATE_OWNERS.get(name, "") != owner
+        or (name in RESERVED_GATE_NAMES and owner != CORE_OWNER)
+    ):
+        return
     _DUTY_GATES.pop(name, None)
     _DUTY_GATE_APPS.pop(name, None)
+    _DUTY_GATE_OWNERS.pop(name, None)
 
 
 def duty_gate_names() -> list[str]:
@@ -550,6 +587,7 @@ def clear_duty_gates() -> None:
     """Test hook. The registry is process-global, so a test that registers must restore."""
     _DUTY_GATES.clear()
     _DUTY_GATE_APPS.clear()
+    _DUTY_GATE_OWNERS.clear()
 
 
 async def _manual_gate(now: datetime, config: dict[str, Any]) -> DutyVerdict:
@@ -566,7 +604,7 @@ async def _manual_gate(now: datetime, config: dict[str, Any]) -> DutyVerdict:
     )
 
 
-register_duty_gate("manual", _manual_gate)
+register_duty_gate("manual", _manual_gate, owner=CORE_OWNER)
 
 
 async def evaluate_duty(
@@ -586,7 +624,8 @@ async def evaluate_duty(
     * **The provider answered something else** — a bool or ``None`` is not a verdict, and holding a
       fire on one would read the gate's mistake as the owner's absence.
 
-    Only an explicit `on_duty=False` suppresses. That asymmetry is the whole point of a fail-open
+    Only an explicit `on_duty=False`, or a state in :data:`OFF_DUTY_STATES`, suppresses. That
+    asymmetry is the whole point of a fail-open
     classification: the gate can refine WHEN automations run, but it cannot become the reason they
     all stopped.
     """
@@ -629,15 +668,29 @@ async def evaluate_duty(
             f"duty gate {name!r} answered {type(verdict).__name__}, not a DutyVerdict; "
             "the fire proceeds",
         )
-    detail.update(hours=verdict.hours, state=verdict.state)
-    if verdict.on_duty:
+    # The gate's words are an app's: one line each, bounded as a run's summary is.
+    detail.update(hours=_gate_words(verdict.hours), state=_gate_words(verdict.state))
+    # An off-duty state holds the fire whatever `on_duty` says (OFF_DUTY_STATES).
+    if verdict.on_duty and verdict.state not in OFF_DUTY_STATES:
         return CalendarDecision(outcome=GateOutcome.ALLOWED.value, detail=detail)
-    reason = verdict.reason or f"the {name!r} duty gate reports off-duty"
+    said = str(verdict.state).replace("_", " ") if verdict.on_duty else "off-duty"
+    reason = _gate_words(verdict.reason) or f"the {name!r} duty gate reports {said}"
     return CalendarDecision(
         outcome=GateOutcome.OFF_DUTY.value,
         reason=reason,
         detail={**detail, "reason": reason},
     )
+
+
+#: How much of a word a duty gate wrote (its reason, hours, state) a fire's record keeps: as much
+#: as a run's summary (``schedule_history._SUMMARY_CAP``).
+_GATE_WORD_CHARS = 200
+
+
+def _gate_words(text: Any) -> str:
+    """A word a duty gate wrote, on one line and at most :data:`_GATE_WORD_CHARS` long."""
+    line = " ".join(str(text or "").split())
+    return line if len(line) <= _GATE_WORD_CHARS else line[: _GATE_WORD_CHARS - 1] + "…"
 
 
 def _failed_open(detail: dict[str, Any], reason: str) -> CalendarDecision:

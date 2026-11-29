@@ -60,6 +60,7 @@ def _utc_host(monkeypatch):
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(trigger_calendar, "_DUTY_GATES", dict(trigger_calendar._DUTY_GATES))
     monkeypatch.setattr(trigger_calendar, "_DUTY_GATE_APPS", {})
+    monkeypatch.setattr(trigger_calendar, "_DUTY_GATE_OWNERS", {})
     return TriggerStore(base_dir=tmp_path)
 
 
@@ -193,6 +194,7 @@ def test_an_app_gate_is_registered_with_the_apps_name(monkeypatch) -> None:
 
     monkeypatch.setattr(trigger_calendar, "_DUTY_GATES", {})
     monkeypatch.setattr(trigger_calendar, "_DUTY_GATE_APPS", {})
+    monkeypatch.setattr(trigger_calendar, "_DUTY_GATE_OWNERS", {})
 
     class _Record:
         name = "team-calendar"
@@ -202,8 +204,25 @@ def test_an_app_gate_is_registered_with_the_apps_name(monkeypatch) -> None:
             displayName = "Team Calendar"
 
     DutyGateTypeHandler().register(_Record(), _Hours())
-    assert trigger_calendar._DUTY_GATE_APPS == {"team-hours": "Team Calendar"}
+    assert trigger_calendar._DUTY_GATE_APPS == {"team-calendar/team-hours": "Team Calendar"}
     DutyGateTypeHandler().deregister(_Record(), _Hours())
-    assert (
-        trigger_calendar._DUTY_GATE_APPS == {} and "team-hours" not in trigger_calendar._DUTY_GATES
-    )
+    assert trigger_calendar._DUTY_GATE_APPS == {}
+    assert "team-calendar/team-hours" not in trigger_calendar._DUTY_GATES
+
+
+def test_the_gates_words_on_a_held_fires_row_are_capped(store, tmp_path) -> None:
+    """The gate's hours, state and reason are an app's words: kept at the length a run's
+    summary is."""
+
+    class _Wordy(DutyGateProvider):
+        name = "team-hours"
+
+        async def on_duty(self, now, ctx):
+            return DutyVerdict(on_duty=False, reason="r" * 5000, hours="h" * 5000)
+
+    _register(_Wordy())
+    _gated(store)
+    asyncio.run(SVC.tick(store, now=NOW))
+    (row,) = _rows(tmp_path)
+    assert len(row["gate"]["reason"]) == 200 and len(row["gate"]["hours"]) == 200, row["gate"]
+    assert len(row["error"]) <= 200, "the row's own line holds the reason, bounded too"

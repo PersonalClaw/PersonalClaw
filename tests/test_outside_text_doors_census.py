@@ -113,9 +113,11 @@ DOORS: dict[tuple[str, str], Door] = {
         "a worker's finding",
         via="admit",
     ),
-    ("tool_providers/calendar_events.py", "_admit_app"): Door(
-        "an app's calendars, as the calendar tool reads them", via="admit"
+    ("tool_providers/calendar_events.py", "_admit_part"): Door(
+        "a calendar's events as the calendar tool reads them: an app's, or the shared files'",
+        via="admit",
     ),
+    ("calendar_files.py", "for_model"): Door("a calendar file read_file reads", via="admit"),
 }
 
 #: Text fenced where it arrives, and the door that screens it before any model reads it.

@@ -911,13 +911,17 @@ refuses a second when it registers: only the provider can say it is local). The 
 first-party apps keep the singular field until both repositories drop it together (#5665).
 
 **A calendar capability starts off** (#3860). An app's `calendar` provider (`CalendarProvider` from
-`personalclaw.sdk.calendar`: `list_calendars`, `events`, `free_busy`) adds calendars the
+`personalclaw.sdk.calendar`: `list_calendars`, `events`) adds calendars the
 `calendar_events` tool reads beside the owner's `.ics` files. Whatever its manifest says, it is
 installed switched off (`provider_config.STARTS_OFF_TYPES`), so its events reach the agent only
 once the owner switches it on, and that switch is their yes to the agent reading them. Each
 calendar says its source and the time of its last good sync, and an event its `uid` and start
-(`occurrence_id`), so an answer can name both. `CalendarTypeHandler` registers only a
-`CalendarProvider`.
+(`occurrence_id`), so an answer can name both; an event is all-day exactly when its start and
+end are dates. `CalendarTypeHandler` registers only a `CalendarProvider`, under the app's
+identity (`<app-id>/<name>`), so one app's provider never takes another's name; the duty gate
+handler names an app's gate the same way, and core's own gates (`manual`) are reserved. The
+answer hands each app's calendars, and the shared files' events, to the model screened and
+fenced as text from outside (`outside_text.admit`), each named by where it came from.
 
 `GET /api/providers` lists one row per capability, each with its `id`, `key` and `label`, and
 `GET /api/providers/{name}/capabilities/{id}` reads one: its record, whether it runs, and its

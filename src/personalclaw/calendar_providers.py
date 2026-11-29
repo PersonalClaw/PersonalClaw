@@ -41,7 +41,8 @@ class CalendarEvent:
     """One occurrence of an event, its repeats already expanded.
 
     ``start`` and ``end`` are time-zone aware datetimes, or dates for an all-day event (the end
-    the day after its last, as in iCalendar); ``recurrence`` says how it repeats, in words
+    the day after its last, as in iCalendar), both of one kind: an event is all-day exactly when
+    they are dates, so nothing else says it. ``recurrence`` says how it repeats, in words
     (``"repeats weekly"``), ``""`` for a single one; ``timezone`` is the zone it is kept in."""
 
     uid: str
@@ -49,7 +50,6 @@ class CalendarEvent:
     title: str
     start: Moment
     end: Moment
-    all_day: bool = False
     location: str = ""
     notes: str = ""
     recurrence: str = ""
@@ -69,15 +69,6 @@ def occurrence_id(uid: str, start: Moment) -> str:
     else:
         when = start.strftime("%Y%m%d")
     return f"{uid}@{when}"
-
-
-@dataclass(frozen=True)
-class BusyBlock:
-    """A stretch the owner is busy, time-zone aware, and the calendar that says so."""
-
-    start: datetime
-    end: datetime
-    calendar: str = ""
 
 
 class CalendarProvider(ABC):
@@ -102,63 +93,61 @@ class CalendarProvider(ABC):
     ) -> list[CalendarEvent]:
         """The occurrences from *start* to *end* (aware datetimes), in *calendars* (ids) or all."""
 
-    @abstractmethod
-    async def free_busy(self, start: datetime, end: datetime) -> list[BusyBlock]:
-        """When the owner is busy from *start* to *end*, across this provider's calendars."""
-
 
 @dataclass(frozen=True)
 class _Supplied:
     """A registered calendar provider, the app that supplied it as its manifest names it, and
-    the key of the extension that registered it (``""`` for one core registers)."""
+    the key of the capability that registered it (``""`` for one core registers)."""
 
     provider: CalendarProvider
     app: str = ""
     owner: str = ""
 
 
-#: The registry: a flat dict keyed by provider name, as the duty gates and action providers are.
+#: The registry: a flat dict keyed by the name a provider is registered as. An app's provider is
+#: registered as ``<app-id>/<its name>`` (``providers/registry.py::CalendarTypeHandler``), so its
+#: name is its app's identity and never the app's own claim alone.
 _CALENDARS: dict[str, _Supplied] = {}
 
 
 class CalendarNameTaken(ValueError):
-    """A calendar provider's name is registered already, by another app."""
+    """A calendar provider's name is registered already, by another app or capability."""
 
 
 def register_calendar_provider(
-    provider: CalendarProvider, *, app: str = "", owner: str = ""
+    provider: CalendarProvider, *, name: str = "", app: str = "", owner: str = ""
 ) -> None:
-    """Register *provider*, supplied by *app* (its display name) and registered by *owner* (the
-    extension's key). A name another owner registered is refused, never replaced: an app cannot
-    take over the name of another app's calendars. The same owner registering again replaces its
-    own."""
-    held = _CALENDARS.get(provider.name)
+    """Register *provider* as *name* (its own ``name`` when none is given), supplied by *app* (its
+    display name) and registered by *owner* (the capability's key). A name another owner
+    registered is refused with a plain reason, never replaced: one capability cannot take over
+    another's calendars. The same owner registering again replaces its own."""
+    key = name or provider.name
+    held = _CALENDARS.get(key)
     if held is not None and held.owner != owner:
         raise CalendarNameTaken(
-            f"a calendar provider named {provider.name!r} is registered already"
+            f"a calendar provider named {key!r} is registered already"
             + (f", by {held.app}" if held.app else "")
         )
-    _CALENDARS[provider.name] = _Supplied(provider, app=app, owner=owner)
+    _CALENDARS[key] = _Supplied(provider, app=app, owner=owner)
 
 
 def unregister_calendar_provider(name: str, *, owner: str | None = None) -> None:
     """Remove the provider registered as *name*; with *owner*, only when that owner registered
-    it, so an app leaving never removes another app's calendars."""
+    it, so an app leaving never removes another's calendars."""
     held = _CALENDARS.get(name)
     if held is not None and (owner is None or held.owner == owner):
         del _CALENDARS[name]
 
 
 def calendar_providers() -> list[CalendarProvider]:
-    """The calendar providers registered now, by name."""
+    """The calendar providers registered now, by the name each is registered as."""
     return [_CALENDARS[name].provider for name in sorted(_CALENDARS)]
 
 
-def calendar_app(name: str) -> str:
-    """The display name of the app that supplied the provider registered as *name*, ``""`` for
-    one no app supplied."""
-    held = _CALENDARS.get(name)
-    return held.app if held is not None else ""
+def registered_calendars() -> list[tuple[str, CalendarProvider, str]]:
+    """Each calendar provider registered now: the name it is registered as, the provider, and
+    the display name of the app that supplied it (``""`` for one no app supplied), by name."""
+    return [(name, _CALENDARS[name].provider, _CALENDARS[name].app) for name in sorted(_CALENDARS)]
 
 
 def clear_calendar_providers() -> None:

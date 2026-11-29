@@ -111,7 +111,18 @@ def _ask(home, **arguments) -> str:
 
     result = asyncio.run(_call())
     assert result.success, result.error
-    return result.output
+    return _inside(result.output)
+
+
+def _inside(out: str) -> str:
+    """The answer as its files' part says it: the lines inside the fence its events reach the
+    model in (``test_a_shared_calendar_reaches_the_model_as_text_from_outside``), then any after
+    it. An answer with no events part (nothing shared) is as it is."""
+    lines = out.splitlines()
+    if len(lines) < 2 or not lines[1].startswith("<untrusted_content "):
+        return out
+    close = lines.index("</untrusted_content>")
+    return "\n".join(lines[2:close] + lines[close + 1 :])
 
 
 def _add_event(home, body: str) -> None:

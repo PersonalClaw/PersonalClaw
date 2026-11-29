@@ -9,11 +9,9 @@ files. An app's own suite calls it from ``personalclaw.sdk.calendar``. It assert
    a source, distinct ids, and a ``last_synced`` that is a time-zone aware datetime (``None``
    only for a calendar never synced, which then says why in ``last_error``).
 3. **events**: ``events(start, end)`` returns :class:`CalendarEvent` rows, each with a uid, a
-   calendar it listed, a start and an END, aware datetimes (dates for an all-day event), the end
-   not before the start, and inside the window asked for; asked for one calendar, it answers
-   only that calendar's.
-4. **free/busy**: ``free_busy(start, end)`` returns :class:`BusyBlock` rows of aware datetimes,
-   each ending after it starts.
+   calendar it listed, a start and an END of one kind (aware datetimes, or dates for an all-day
+   event), the end not before the start, and inside the window asked for; asked for one
+   calendar, it answers only that calendar's.
 
 Each failure raises :class:`CalendarContractError` naming its clause. The kit is sync, so a
 plain test can call it, and runs the provider's coroutines on a private loop.
@@ -27,7 +25,6 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from personalclaw.calendar_providers import (
-    BusyBlock,
     CalendarEvent,
     CalendarInfo,
     CalendarProvider,
@@ -151,22 +148,6 @@ def assert_calendar_contract(
             f"asked for calendar {calendar!r} alone, events() also answered {strays}",
         )
 
-    # 4. free/busy
-    busy = _run(provider.free_busy(first, last))
-    _require(isinstance(busy, list), "free_busy", f"free_busy() returned {type(busy)}")
-    for block in busy:
-        _require(
-            isinstance(block, BusyBlock),
-            "free_busy",
-            f"free_busy() must return BusyBlock rows, got {type(block).__name__}",
-        )
-        _require(
-            _aware(block.start) and _aware(block.end),
-            "free_busy",
-            f"{block!r} must hold time-zone aware datetimes",
-        )
-        _require(block.end > block.start, "free_busy", f"{block!r} ends before it starts")
-
 
 def _check_event(event: Any, ids: set[str], first: datetime, last: datetime) -> None:
     _require(
@@ -181,8 +162,16 @@ def _check_event(event: Any, ids: set[str], first: datetime, last: datetime) -> 
         f"event {event.uid!r} names calendar {event.calendar!r}, which list_calendars() does not",
     )
     _require(event.end is not None, "events", f"event {event.uid!r} has no end")
-    _check_moment(event.start, event.all_day, "events", f"the start of event {event.uid!r}")
-    _check_moment(event.end, event.all_day, "events", f"the end of event {event.uid!r}")
+    # All-day exactly when the start is a date: the end must be the same kind.
+    all_day = isinstance(event.start, date) and not isinstance(event.start, datetime)
+    _require(
+        isinstance(event.end, datetime) != all_day,
+        "events",
+        f"the start and end of event {event.uid!r} must be of one kind, both dates (all day) or "
+        f"both datetimes, got {type(event.start).__name__} and {type(event.end).__name__}",
+    )
+    _check_moment(event.start, all_day, "events", f"the start of event {event.uid!r}")
+    _check_moment(event.end, all_day, "events", f"the end of event {event.uid!r}")
     start, end = _as_utc(event.start), _as_utc(event.end)
     _require(end >= start, "events", f"event {event.uid!r} ends before it starts")
     _require(

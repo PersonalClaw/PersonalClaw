@@ -682,15 +682,19 @@ class DutyGateTypeHandler(_TypeHandler):
                 f"duty-gate provider {name!r} must be a personalclaw.sdk.duty_gate."
                 "DutyGateProvider, with an async on_duty(now, ctx) -> DutyVerdict"
             )
-        # The app's display name, so a fire the gate held says whose gate it was.
+        # The app's display name, so a fire the gate held says whose gate it was; the gate is
+        # registered under the app's identity, so it never takes core's name or another app's.
         manifest = getattr(ext, "manifest", None)
         app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
-        register_duty_gate(name, instance.on_duty, app=app)
+        register_duty_gate(
+            _app_scoped(ext, name), instance.on_duty, app=app, owner=_capability_key(ext)
+        )
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
         from personalclaw.triggers.calendar import unregister_duty_gate
 
-        unregister_duty_gate(getattr(instance, "name", "") or _flat_name(ext))
+        name = getattr(instance, "name", "") or _flat_name(ext)
+        unregister_duty_gate(_app_scoped(ext, name), owner=_capability_key(ext))
 
 
 class CalendarTypeHandler(_TypeHandler):
@@ -719,23 +723,34 @@ class CalendarTypeHandler(_TypeHandler):
             )
         if not instance.name:
             raise ValueError(f"calendar provider {_flat_name(ext)!r} must name itself")
-        # The app's display name, so an answer says which app a calendar comes from, and the
-        # extension's key, so another app's provider of the same name is refused, not replaced.
+        # The app's display name, so an answer says which app a calendar comes from; registered
+        # under the app's identity, so another app's provider of the same name never meets it.
         manifest = getattr(ext, "manifest", None)
         app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
-        register_calendar_provider(instance, app=app, owner=_calendar_owner(ext))
+        register_calendar_provider(
+            instance, name=_app_scoped(ext, instance.name), app=app, owner=_capability_key(ext)
+        )
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
         from personalclaw.calendar_providers import unregister_calendar_provider
 
-        unregister_calendar_provider(
-            getattr(instance, "name", "") or _flat_name(ext), owner=_calendar_owner(ext)
-        )
+        name = getattr(instance, "name", "") or _flat_name(ext)
+        unregister_calendar_provider(_app_scoped(ext, name), owner=_capability_key(ext))
 
 
-def _calendar_owner(ext: RegisteredProvider) -> str:
-    """The key a calendar provider is registered under: the extension that registered it."""
-    return str(getattr(ext, "registry_name", "") or getattr(ext, "name", "") or "")
+def _app_scoped(ext: RegisteredProvider | None, name: str) -> str:
+    """*name* under its app's identity, ``<app-id>/<name>``: what a calendar or a duty gate an
+    app supplies is registered as, so the name is the app's and never its own claim alone."""
+    app = str(getattr(ext, "name", "") or "")
+    return f"{app}/{name}" if app else name
+
+
+def _capability_key(ext: RegisteredProvider | None) -> str:
+    """The key of the capability that registers a provider, ``<app-id>/<capability>``: the
+    owner a flat registry refuses another registration of the same name from."""
+    app = str(getattr(ext, "name", "") or "")
+    capability = str(getattr(ext, "capability", "") or "")
+    return f"{app}/{capability}" if capability else app
 
 
 class ChannelTypeHandler(_TypeHandler):

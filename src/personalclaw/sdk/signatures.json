@@ -360,18 +360,6 @@
   ],
   "returns": "WorkerState"
  },
- "personalclaw.sdk.calendar.BusyBlock": {
-  "bases": ["object"],
-  "init": {
-   "params": [
-    {"annotation": "datetime", "kind": "positional_or_keyword", "name": "start"},
-    {"annotation": "datetime", "kind": "positional_or_keyword", "name": "end"},
-    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "calendar"}
-   ],
-   "returns": "None"
-  },
-  "kind": "dataclass"
- },
  "personalclaw.sdk.calendar.CalendarContractError": {
   "bases": ["AssertionError"],
   "kind": "class"
@@ -385,7 +373,6 @@
     {"annotation": "str", "kind": "positional_or_keyword", "name": "title"},
     {"annotation": "Moment", "kind": "positional_or_keyword", "name": "start"},
     {"annotation": "Moment", "kind": "positional_or_keyword", "name": "end"},
-    {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "all_day"},
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "location"},
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "notes"},
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "recurrence"},
@@ -427,14 +414,6 @@
      {"annotation": "list[str] | None", "default": "None", "kind": "positional_or_keyword", "name": "calendars"}
     ],
     "returns": "list[CalendarEvent]"
-   },
-   "free_busy": {
-    "kind": "async method",
-    "params": [
-     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "start"},
-     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "end"}
-    ],
-    "returns": "list[BusyBlock]"
    },
    "list_calendars": {
     "kind": "async method",

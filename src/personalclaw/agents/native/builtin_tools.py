@@ -1075,6 +1075,13 @@ class NativeBuiltinToolProvider(ToolProvider):
         # the sentinel-vs-tuple return keeps `_read`'s signature `object`, so name the
         # shape here rather than leaving it inferred.
         text, sha, byte_complete = cast(tuple[str, str, bool], data)
+        if path.suffix.lower() == ".ics":
+            # A calendar file is text from outside, as the calendar tool reads it (#3860).
+            from personalclaw.calendar_files import for_model
+
+            text, refused = for_model(text, name=path.name)
+            if refused:
+                return ToolResult(success=False, error=refused)
         res = _ok_capped(text, session_key=self._session_key)
         # Record what the model is ACTUALLY shown (``res.output`` — the PROJECTED text),
         # not the file's bytes. A gate keyed on "read_file was called" admits an edit to

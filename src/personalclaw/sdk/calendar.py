@@ -11,7 +11,6 @@ stale calendar off as current; an event's occurrence is its ``uid`` and its star
 """
 
 from personalclaw.calendar_providers import (  # noqa: F401
-    BusyBlock,
     CalendarEvent,
     CalendarInfo,
     CalendarProvider,
@@ -23,7 +22,6 @@ from personalclaw.testing.calendar_conformance import (  # noqa: F401
 )
 
 __all__ = [
-    "BusyBlock",
     "CalendarContractError",
     "CalendarEvent",
     "CalendarInfo",

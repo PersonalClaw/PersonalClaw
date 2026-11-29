@@ -4,13 +4,15 @@
 automation's fire path relies on when it asks an app's gate whether the owner is on duty. An
 app's own suite calls it from ``personalclaw.sdk.duty_gate``. It asserts:
 
-1. **identity**: a non-empty ``name``, the one ``gates.duty_gate.provider`` names it by.
+1. **identity**: a non-empty ``name``, its name within its app: core registers it as
+   ``<app-id>/<name>``, the name ``gates.duty_gate.provider`` names it by.
 2. **the answer**: ``on_duty(now, ctx)`` is a coroutine and answers a :class:`DutyVerdict` (a
    bool is not one: the fire path passes it over and the fire goes ahead), within
    :data:`~personalclaw.triggers.calendar.DUTY_GATE_TIMEOUT_SECS`.
 3. **the verdict**: ``state`` is one of :class:`DutyState`'s, or ``""``; a state that is off
-   duty (``off_duty``, ``out_of_office``) comes with ``on_duty=False`` and ``on_duty`` with
-   state ``on_duty``; an off-duty verdict says why in ``reason``, and ``hours`` is text.
+   duty (``off_duty``, ``out_of_office``) comes with ``on_duty=False`` (core holds the fire on
+   that state whatever ``on_duty`` says) and ``on_duty`` with state ``on_duty``; an off-duty
+   verdict says why in ``reason``, and ``hours`` is text.
 
 Each failure raises :class:`DutyGateContractError` naming its clause. The kit is sync and runs
 the gate on a private loop, at each moment it is given (a weekday morning and a Sunday night,

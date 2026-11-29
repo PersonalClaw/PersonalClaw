@@ -590,7 +590,11 @@ class ScheduleRunStore:
         run.trace = _redact_stored(run.trace)[:_TRACE_CAP]
         run.error = _redact_stored(run.error)
         run.job_name = _redact_stored(run.job_name)
-        run.gate = {k: _redact_stored(v) if k in _GATE_TEXT else v for k, v in run.gate.items()}
+        # The gate's words are an app's (its hours, state and reason): capped as a summary is.
+        run.gate = {
+            k: _redact_stored(v)[:_SUMMARY_CAP] if k in _GATE_TEXT else v
+            for k, v in run.gate.items()
+        }
         job_path = self._job_path(run.job_id)
         # Whether the run's row is on its job's file, the one its count reads (`count_since`).
         written = False

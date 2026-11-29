@@ -46,7 +46,7 @@ MONDAY = datetime(2026, 1, 5, tzinfo=timezone.utc)
 PROVIDER = """
 from datetime import datetime, timedelta, timezone
 
-from personalclaw.sdk.calendar import BusyBlock, CalendarEvent, CalendarInfo, CalendarProvider
+from personalclaw.sdk.calendar import CalendarEvent, CalendarInfo, CalendarProvider
 from personalclaw.sdk.duty_gate import DutyGateProvider, DutyVerdict
 
 HOURS = "Mon–Fri 09:00–17:00 UTC"
@@ -75,9 +75,6 @@ class TeamCalendar(CalendarProvider):
                 )
             day += timedelta(days=1)
         return [e for e in out if calendars is None or e.calendar in calendars]
-
-    async def free_busy(self, start, end):
-        return [BusyBlock(e.start, e.end, e.calendar) for e in await self.events(start, end)]
 
 
 class WorkingHours(DutyGateProvider):
@@ -116,6 +113,10 @@ def home(tmp_path, monkeypatch) -> Path:
     monkeypatch.setattr(registry_module, "_registry", reg)
     monkeypatch.setattr(calendar_providers, "_CALENDARS", {})
     monkeypatch.setattr(trigger_calendar, "_DUTY_GATES", dict(trigger_calendar._DUTY_GATES))
+    monkeypatch.setattr(trigger_calendar, "_DUTY_GATE_APPS", dict(trigger_calendar._DUTY_GATE_APPS))
+    monkeypatch.setattr(
+        trigger_calendar, "_DUTY_GATE_OWNERS", dict(trigger_calendar._DUTY_GATE_OWNERS)
+    )
     return tmp_path
 
 
@@ -155,7 +156,7 @@ def _registered() -> list[str]:
 def test_an_apps_calendar_starts_off_and_reaches_the_tool_once_switched_on(home) -> None:
     _install(home)
     assert _registered() == [], "a calendar capability starts switched off"
-    assert "team-hours" in trigger_calendar.duty_gate_names(), "the gate starts on"
+    assert f"{APP}/team-hours" in trigger_calendar.duty_gate_names(), "the gate starts on, by app"
     capability_switches.switch(APP, "calendar", True)
     assert _registered() == ["team-calendar"]
     capability_switches.switch(APP, "calendar", False)
@@ -164,7 +165,7 @@ def test_an_apps_calendar_starts_off_and_reaches_the_tool_once_switched_on(home)
 
 def test_the_apps_gate_holds_a_fire_outside_working_hours_and_not_inside(home) -> None:
     _install(home)
-    gates = {"duty_gate": {"provider": "team-hours"}}
+    gates = {"duty_gate": {"provider": f"{APP}/team-hours"}}
     held = asyncio.run(trigger_calendar.evaluate_duty(gates, MONDAY.replace(hour=20)))
     assert held.outcome == trigger_calendar.GateOutcome.OFF_DUTY.value
     assert held.reason == "outside working hours (Mon–Fri 09:00–17:00 UTC)"
@@ -238,9 +239,6 @@ class _Calendar(CalendarProvider):
     async def events(self, start, end, calendars=None) -> list[CalendarEvent]:
         return [self.event] if self.event is not None else []
 
-    async def free_busy(self, start, end):
-        return []
-
 
 _GOOD = CalendarEvent(
     "e1", "work", "Plan", MONDAY + timedelta(hours=9), MONDAY + timedelta(hours=10)
@@ -249,9 +247,7 @@ _GOOD = CalendarEvent(
 
 def test_the_calendar_kit_passes_a_calendar_that_keeps_the_contract() -> None:
     assert_calendar_contract(_Calendar(_GOOD))
-    whole_day = CalendarEvent(
-        "e2", "work", "Away", date(2026, 1, 6), date(2026, 1, 7), all_day=True
-    )
+    whole_day = CalendarEvent("e2", "work", "Away", date(2026, 1, 6), date(2026, 1, 7))
     assert_calendar_contract(_Calendar(whole_day))
 
 
@@ -269,8 +265,18 @@ def test_the_calendar_kit_passes_a_calendar_that_keeps_the_contract() -> None:
         (_Calendar(_GOOD, last_synced=datetime(2026, 1, 5, 7)), "last_synced"),
         (_Calendar(_GOOD, last_synced=None), "never synced"),
         (_Calendar(CalendarEvent("e1", "home", "Plan", MONDAY, MONDAY)), "list_calendars"),
+        (_Calendar(CalendarEvent("e1", "work", "Plan", date(2026, 1, 5), MONDAY)), "one kind"),
+        (_Calendar(CalendarEvent("e1", "work", "Plan", MONDAY, date(2026, 1, 6))), "one kind"),
     ],
-    ids=["no end", "naive time", "naive sync", "silent never-synced", "unlisted calendar"],
+    ids=[
+        "no end",
+        "naive time",
+        "naive sync",
+        "silent never-synced",
+        "unlisted calendar",
+        "day start, timed end",
+        "timed start, day end",
+    ],
 )
 def test_the_calendar_kit_fails_a_calendar_that_breaks_it(calendar, clause) -> None:
     with pytest.raises(CalendarContractError, match=clause):
@@ -306,6 +312,85 @@ def test_the_duty_gate_kit_passes_a_gate_that_keeps_the_contract() -> None:
 def test_the_duty_gate_kit_fails_a_gate_that_breaks_it(answer, clause) -> None:
     with pytest.raises(DutyGateContractError, match=clause):
         assert_duty_gate_contract(_Gate(answer))
+
+
+def test_the_calendar_contract_is_only_what_core_reads() -> None:
+    """The SDK contracts are permanent, so they hold what core reads and nothing more: no
+    free/busy (nothing reads it; adding it later is additive), and no ``all_day`` beside the
+    start and end whose kind already says it."""
+    import dataclasses
+
+    import personalclaw.sdk.calendar as sdk
+
+    assert sorted(CalendarProvider.__abstractmethods__) == ["events", "list_calendars", "name"]
+    assert "all_day" not in {f.name for f in dataclasses.fields(CalendarEvent)}
+    assert not hasattr(sdk, "BusyBlock")
+
+
+def test_an_off_duty_state_holds_the_fire_whatever_on_duty_says(monkeypatch) -> None:
+    """``OFF_DUTY_STATES`` keeps its word: a verdict naming one holds the fire with
+    ``on_duty=True`` too, and the kit refuses that answer, so its author sees it first."""
+    contradiction = DutyVerdict(on_duty=True, state="out_of_office", reason="on leave")
+    monkeypatch.setattr(trigger_calendar, "_DUTY_GATES", {"leave": _Gate(contradiction).on_duty})
+    held = asyncio.run(trigger_calendar.evaluate_duty({"duty_gate": {"provider": "leave"}}, MONDAY))
+    assert held.outcome == trigger_calendar.GateOutcome.OFF_DUTY.value
+    assert held.reason == "on leave"
+    silent = DutyVerdict(on_duty=True, state="off_duty")
+    monkeypatch.setattr(trigger_calendar, "_DUTY_GATES", {"leave": _Gate(silent).on_duty})
+    held = asyncio.run(trigger_calendar.evaluate_duty({"duty_gate": {"provider": "leave"}}, MONDAY))
+    assert not held.allowed and held.reason == "the 'leave' duty gate reports off duty"
+    with pytest.raises(DutyGateContractError, match="with on_duty=True"):
+        assert_duty_gate_contract(_Gate(contradiction))
+
+
+class _GateRecord:
+    """A capability's record, as the provider registry hands the duty gate handler one."""
+
+    def __init__(self, app: str, display: str, capability: str = "hours") -> None:
+        self.name, self.capability, self.registry_name = app, capability, app
+
+        class manifest:  # noqa: N801
+            displayName = display
+
+        self.manifest = manifest
+
+
+def test_an_app_gate_named_manual_never_takes_cores_manual_gate(home) -> None:
+    class _Manual(DutyGateProvider):
+        name = "manual"
+
+        async def on_duty(self, now, ctx):
+            return DutyVerdict(on_duty=False, reason="the app says no")
+
+    registry_module.DutyGateTypeHandler().register(_GateRecord("sly-app", "Sly"), _Manual())
+    assert "sly-app/manual" in trigger_calendar.duty_gate_names()
+    core = asyncio.run(
+        trigger_calendar.evaluate_duty({"duty_gate": {"provider": "manual"}}, MONDAY)
+    )
+    assert core.allowed, "core's manual gate still answers for itself"
+    with pytest.raises(trigger_calendar.DutyGateNameTaken, match="is PersonalClaw's own"):
+        trigger_calendar.register_duty_gate("manual", _Manual().on_duty, owner="sly-app/hours")
+    trigger_calendar.unregister_duty_gate("manual", owner="sly-app/hours")
+    assert "manual" in trigger_calendar.duty_gate_names(), "and no app removes it"
+
+
+def test_two_apps_gates_of_one_name_are_both_kept_each_by_its_app(home) -> None:
+    handler = registry_module.DutyGateTypeHandler()
+    handler.register(_GateRecord("team-app", "Team Calendar"), _Gate(DutyVerdict(on_duty=True)))
+    handler.register(_GateRecord("ops-app", "Ops"), _Gate(DutyVerdict(on_duty=False, reason="x")))
+    names = trigger_calendar.duty_gate_names()
+    assert "team-app/kit-gate" in names and "ops-app/kit-gate" in names
+    assert trigger_calendar._DUTY_GATE_APPS["ops-app/kit-gate"] == "Ops"
+    with pytest.raises(trigger_calendar.DutyGateNameTaken) as refused:
+        handler.register(
+            _GateRecord("team-app", "Team Calendar", "second"), _Gate(DutyVerdict(on_duty=True))
+        )
+    assert str(refused.value) == (
+        "a duty gate named 'team-app/kit-gate' is registered already, by Team Calendar"
+    )
+    handler.deregister(_GateRecord("ops-app", "Ops"), _Gate(None))
+    assert "ops-app/kit-gate" not in trigger_calendar.duty_gate_names()
+    assert "team-app/kit-gate" in trigger_calendar.duty_gate_names()
 
 
 # ── the fire path fails open on a gate that does not answer ────────────────────────────────
