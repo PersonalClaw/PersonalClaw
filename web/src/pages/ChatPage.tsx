@@ -270,26 +270,20 @@ function ChatSession({ sessionId, navigate, query, setQuery, projectId: initialP
               column (Activity, file peek, chat history, the mobile map drawer — all opaque
               `SidePanel`s) bounds the halo instead of slicing it at the panel's edge. */}
           <DotGlow focused={composerFocused} composerRef={composerRef} />
-          {loadingHistory ? (
-            // Opening an existing session: paint the chat frame instantly (header +
-            // docked composer are already live around this column) and skeleton the
-            // message area while history loads — never a bare "Loading…" text.
-            <>
-              <div className="relative flex-1 overflow-y-auto">
-                <MessagesSkeleton />
-              </div>
-              <div className="relative shrink-0 px-l pb-l">
-                <div className="flex w-full flex-col items-center">
-                  {stage}
-                </div>
-              </div>
-            </>
-          ) : !started ? (
+          {!loadingHistory && !started ? (
             <ChatHero name={name} stage={stage} onPickStarter={applyTemplate} onPickSuggestion={(s) => replaceDraft(s)}
               draftUnderWay={draftUnderWay} onExplainClosed={focusComposerSoon} />
           ) : (
+            // why: docs/architecture/chat-sessions.md#one-composer-while-a-chat-loads
             <>
-              <Transcript transcript={transcript} stream={stream} sessionId={sessionId} memoryMode={memoryMode} navigate={navigate}
+              {loadingHistory ? (
+                // Opening an existing session: paint the chat frame instantly (header +
+                // docked composer are already live around this column) and skeleton the
+                // message area while history loads — never a bare "Loading…" text.
+                <div className="relative flex-1 overflow-y-auto">
+                  <MessagesSkeleton />
+                </div>
+              ) : <Transcript transcript={transcript} stream={stream} sessionId={sessionId} memoryMode={memoryMode} navigate={navigate}
                 onOpenFile={setOpenFile} onQuote={quoteToComposer} onPickFollowup={(t) => { replaceDraft(t); focusComposerSoon() }}
                 send={send} speak={speak} speakingTurn={speakingTurn} mapAudio={mapAudio}
                 liveLine={
@@ -300,8 +294,8 @@ function ChatSession({ sessionId, navigate, query, setQuery, projectId: initialP
                     startedAt={stream.turnStart ? Date.parse(stream.turnStart) || null : null} usage={stream.turnUsage}
                     lastStepAt={stream.turnLastStep ? Date.parse(stream.turnLastStep) || null : null}
                     onStop={composer.stop} onShown={transcript.followEnd} />
-                } />
-              <div ref={setStackSlot} className="contents" />
+                } />}
+              {!loadingHistory && <div ref={setStackSlot} className="contents" />}
               {/* Folded (reading mode), this region floats over the end of the transcript, which then
                   takes the column's whole height; its controls are the only part that takes a click. */}
               <div className={folded ? 'pointer-events-none absolute inset-x-0 bottom-0 z-20 px-l pb-l pt-8' : 'relative shrink-0 px-l pb-l'}>

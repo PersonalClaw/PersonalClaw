@@ -1576,3 +1576,25 @@ prompts are provider-blind.
   [knowledge-memory.md](knowledge-memory.md)
 - Channel delivery and thread linking: [inbox-channels.md](inbox-channels.md)
 - The agent/tool layer a turn can reach: [overview.md](overview.md#capability-seams)
+
+## Notes: web/pages
+
+### One composer while a chat loads
+
+A reopened chat paints its frame at once and skeletons its message area until its detail read
+lands, then shows its transcript. Only the message area changes: `ChatSession` renders one
+composer region for the chat while it loads and once it has loaded, so the composer is the same
+element before and after the transcript comes.
+
+The reason is a Send pressed across that moment. With one composer for the loading chat and
+another for the thread, a press that goes down on the first Send and comes up on the second fires
+no click, and the message stays in the composer, unsent, with Send looking ready (3 of 3 held
+presses in a browser). A plain click doesn't show it: Playwright's click is quick and retries on a
+replaced button, so only a press held across the moment does.
+
+- `web/src/pages/chat/aSendWhileTheChatLoadsIsSent.test.tsx` holds the page's half: the thread
+  keeps the composer the chat loaded with, and a Send on either side of the read landing, or
+  before the chat's connection opens, goes once.
+- `web/src/pages/chat/planModeMidTurnStopsOnlyWhenAsked.test.tsx`: a + menu opened while the
+  history loads stays open as it lands.
+- `web/e2e/aSendHeldWhileTheChatLoads.spec.ts` holds a press held across the moment in a browser.

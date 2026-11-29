@@ -6,17 +6,15 @@ import { runState } from '../../test/runState'
 
 // ── A Send pressed while a chat loads is sent ─────────────────────────────────────────────────
 //
-// An open chat shows its loading layout until its detail read lands: a skeleton, and a composer
-// of its own. Then the thread layout takes over and the composer is built again there, the typed
-// text carried across (`editorKeep`). Someone on a slow link types and presses Send on either side
+// why: docs/architecture/chat-sessions.md#one-composer-while-a-chat-loads
+// Someone on a slow link types and presses Send on either side
 // of that swap, or right on it. Each way, the message goes once, and the composer lets it go.
-// The same holds before the chat's connection is open: a reloaded chat waits a moment for it
-// before it reads, and a Send pressed in that moment still goes, once.
 //
 // Why it is pinned: chat.spec.ts's reload case typed and pressed Send across this swap on a
 // loaded CI shard, and that once sent nothing (#6520's attempt 1, Backlog row 80). The e2e now
 // waits for the chat to load before it types; these rows hold the page's own half, through the
 // real ChatPage with its detail read held, so the swap happens exactly where each row puts it.
+//    the gateway so the overlap between the two is dropped, not painted twice.
 
 const h = vi.hoisted(() => {
   const detail = {
@@ -32,8 +30,6 @@ const h = vi.hoisted(() => {
 })
 
 vi.mock('../../lib/api', async (orig) => {
-  // The send goes through the real client, down to `fetch` (stubbed below): a gate in the request
-  // path (sign-in, pairing) is under these rows too.
   const real = (await orig()) as { api: { sendChat: (...a: unknown[]) => unknown } }
   const ok = () => Promise.resolve([])
   const base: Record<string, unknown> = {
@@ -69,7 +65,6 @@ class FakeSocket {
     FakeSocket.last = this
     if (!FakeSocket.holdClosed) setTimeout(() => this.open(), 0)
   }
-  /** The connection opens: CONNECTING (0) becomes OPEN (1). */
   open(): void { this.readyState = 1; this.onopen?.() }
   send(): void {}
   close(): void { this.readyState = 3 }
@@ -83,7 +78,6 @@ let rafQueue: FrameRequestCallback[] = []
 let ChatPage: typeof import('../ChatPage')['ChatPage']
 let AppearanceProvider: typeof import('../../app/appearance')['AppearanceProvider']
 
-/** The bodies of the POST /api/chat requests the page made. */
 const posts: string[] = []
 beforeEach(async () => {
   posts.length = 0
@@ -172,7 +166,7 @@ describe('a Send pressed while a chat loads', () => {
     await userEvent.setup().click(send())
     await act(async () => { answerDetail() })
     expect(loading()).toBe(false)
-    expect(editorEl(), 'the thread layout built its own composer').not.toBe(before)
+    expect(editorEl(), 'the thread layout kept the composer the chat loaded with').toBe(before)
     await sentOnce()
   })
 
@@ -180,7 +174,7 @@ describe('a Send pressed while a chat loads', () => {
     await openLoading()
     const before = await typeSecond()
     await act(async () => { answerDetail() })
-    expect(editorEl(), 'the thread layout built its own composer').not.toBe(before)
+    expect(editorEl(), 'the thread layout kept the composer the chat loaded with').toBe(before)
     expect(editorEl()?.textContent, 'the keys typed while it loaded came across').toContain(SECOND)
     await userEvent.setup().click(send())
     await sentOnce()
@@ -202,9 +196,6 @@ describe('a Send pressed while a chat loads', () => {
 })
 
 describe('a Send pressed while the chat\'s connection is not open yet', () => {
-  // A reloaded chat waits a moment for its connection before it reads (`streamedAnswerRendersOnce`:
-  // "reads only once the chat is listening"), so on a slow link the composer is up, on the loading
-  // layout, with no connection and no detail read yet.
   it('typed and pressed before the connection opens: the message is not lost', async () => {
     FakeSocket.holdClosed = true
     render(page())
@@ -227,5 +218,29 @@ describe('a Send pressed while the chat\'s connection is not open yet', () => {
     await act(async () => { answerDetail() })
     await userEvent.setup().click(send())
     await sentOnce()
+  })
+})
+
+describe('the composer stays put while the chat loads', () => {
+  it('its Send button is the same element before and after the detail lands', async () => {
+    await openLoading()
+    await typeSecond()
+    const before = send()
+    await act(async () => { answerDetail() })
+    expect(loading()).toBe(false)
+    expect(send(), 'the thread layout built a second Send: a press across the swap is lost').toBe(before)
+  })
+
+  it('the editor keeps its focus, its caret and its own view across the swap', async () => {
+    await openLoading()
+    const el = await typeSecond()
+    const view = EditorView.findFromDOM(el)!
+    act(() => { view.focus(); view.dispatch({ selection: { anchor: 4 } }) })
+    expect(document.activeElement, 'precondition: typing in the loading composer').toBe(el)
+    await act(async () => { answerDetail() })
+    expect(editorEl(), 'the editor is the one typed in').toBe(el)
+    expect(EditorView.findFromDOM(editorEl()!), 'the same view, so a composition under way goes on').toBe(view)
+    expect(document.activeElement, 'focus stays in the editor').toBe(el)
+    expect(view.state.selection.main.head, 'the caret stays where it was').toBe(4)
   })
 })

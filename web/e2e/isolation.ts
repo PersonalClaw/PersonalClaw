@@ -59,6 +59,7 @@ export const SPEC_ISOLATION: Readonly<Record<string, SpecIsolation>> = {
     why: 'adds its own chat sessions and reads only the session it opened',
   },
   'chatHalo.spec.ts': { mode: 'shared', why: 'adds its own chat sessions and reads only its own' },
+  'aSendHeldWhileTheChatLoads.spec.ts': { mode: 'shared', why: 'adds its own chat sessions and reads only the session it opened' },
   'composerStageSettles.spec.ts': { mode: 'shared', why: 'adds its own chat session and reads only its own' },
   'chatHeaderGeometry.spec.ts': { mode: 'shared', why: 'answers its chat reads with route stubs' },
   'mathStaysInItsBox.spec.ts': { mode: 'shared', why: 'answers its inbox and chat reads with route stubs, and writes nothing' },
