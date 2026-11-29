@@ -243,6 +243,25 @@ async def test_the_home_and_a_folder_that_holds_it_are_no_extra_folder(
 
 
 @pytest.mark.asyncio
+async def test_a_home_reached_through_a_link_is_held_by_its_real_parent(
+    home, tmp_path, monkeypatch
+) -> None:
+    """The home is itself a link: the folders above its real place are the ones that hold it."""
+    you = tmp_path / "people" / "you"
+    you.mkdir(parents=True)
+    (tmp_path / "to-you").symlink_to(you)
+    monkeypatch.setenv("HOME", str(tmp_path / "to-you"))
+    pid = _project()
+    async with TestClient(TestServer(_app())) as http:
+        resp = await _put(http, pid, {"extra_folders": [str(you.parent)]})
+        assert resp.status == 400
+        error = (await resp.json())["error"]
+    assert error["key"] == "extra_folders"
+    assert "it holds your home folder, so it would reach all of it" in error["message"]
+    assert HierarchyStore().get_project(pid).defaults == {}
+
+
+@pytest.mark.asyncio
 async def test_a_linked_folder_saves_as_its_real_path(home, tmp_path) -> None:
     real = tmp_path / "real-shared"
     real.mkdir()
