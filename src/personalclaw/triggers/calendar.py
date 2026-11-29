@@ -512,7 +512,9 @@ class DutyGateProvider(ABC):
     @abstractmethod
     def name(self) -> str:
         """The gate's name within its app. An app's gate is registered as ``<app-id>/<name>``,
-        the name an automation's ``gates.duty_gate.provider`` names it by."""
+        the name an automation's ``gates.duty_gate.provider`` names it by. A bare ``<name>``, as
+        automations saved before 0.5.0 store it, keeps resolving to it while no other app's gate
+        has the same name (:func:`resolve_duty_gate`)."""
 
     @abstractmethod
     async def on_duty(self, now: datetime, ctx: dict[str, Any]) -> DutyVerdict:
@@ -579,6 +581,20 @@ def unregister_duty_gate(name: str, *, owner: str | None = None) -> None:
     _DUTY_GATE_OWNERS.pop(name, None)
 
 
+def resolve_duty_gate(name: str) -> tuple[str, list[str]]:
+    """The gate an automation's stored ``gates.duty_gate.provider`` names: *name* itself when it is
+    registered, else the one app gate registered as ``<app-id>/<name>``. Before #3860 an app's gate
+    was registered under its bare name, and automations saved then store that name, so it keeps
+    resolving. Answers ``(name, [])`` when nothing or one gate matches (the gate's registered name
+    for one), and ``(name, matches)`` when more than one app's gate does, which names none."""
+    if name in _DUTY_GATES or "/" in name:
+        return name, []
+    matches = sorted(key for key in _DUTY_GATES if key.endswith(f"/{name}"))
+    if len(matches) == 1:
+        return matches[0], []
+    return name, matches
+
+
 def duty_gate_names() -> list[str]:
     return sorted(_DUTY_GATES)
 
@@ -637,12 +653,19 @@ async def evaluate_duty(
     name = str(spec.get("provider", "") or "").strip()
     if not name:
         return CalendarDecision(outcome=GateOutcome.ALLOWED.value)
+    name, also = resolve_duty_gate(name)
     gate = _DUTY_GATES.get(name)
     detail: dict[str, Any] = {
         "gate": "duty",
         "provider": name,
         "app": _DUTY_GATE_APPS.get(name, ""),
     }
+    if gate is None and also:
+        return _failed_open(
+            detail,
+            f"duty gate {name!r} names more than one app's gate ({', '.join(also)}); the fire "
+            "proceeds (this gate fails open)",
+        )
     if gate is None:
         return _failed_open(
             detail,
