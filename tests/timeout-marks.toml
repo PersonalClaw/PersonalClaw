@@ -285,6 +285,11 @@ cap = 40
 reason = "a census of the routes for every one that reads an uploaded body; 16 s on CI at worst (a merge leg, 2026-10-24)"
 
 [[mark]]
+site = "tests/rails/test_structural_baseline_tree.py::_FIRST_READER"
+cap = 90
+reason = "the tree's structural scan, made once per process and paid by whichever of these rows runs first; 20.7 s alone at load 18 here, past 30 s on a loaded whole-tier CI runner (2026-11-29); the Backlog row that makes the scan cheaper (0.4.4) removes this allowance: revert to the default cap when it lands"
+
+[[mark]]
 site = "tests/rails/test_structural_baseline_tree.py::test_committed_baseline_is_not_stale_on_the_shrink_side"
 cap = 70
 reason = "each structural ratchet's baseline rendered fresh from the tree; 34 s on CI at worst (a merge leg, 2026-10-24)"
