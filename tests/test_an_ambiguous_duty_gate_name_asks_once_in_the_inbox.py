@@ -138,11 +138,18 @@ def test_saving_the_automation_settles_its_row(store, inbox) -> None:  # noqa: F
     assert len(_rows(inbox)) == 2, "still ambiguous after the save: a fresh row"
 
 
-def test_the_editors_save_settles_the_row() -> None:
-    """The editor's save is where the owner fixes it, so the save settles the row."""
-    import inspect
+@pytest.mark.parametrize(("status", "settled"), [(200, ["clock:digest"]), (400, [])])
+def test_the_editors_save_settles_the_row(monkeypatch, status, settled) -> None:
+    """The editor's save is where the owner fixes it, so a save that lands settles the row; one
+    refused settles nothing."""
+    from aiohttp import web
 
     from personalclaw.dashboard.handlers import triggers as handler
 
-    source = inspect.getsource(handler.api_trigger_detail)
-    assert "duty_inbox.settle(raw, state=state)" in source
+    seen: list[str] = []
+    monkeypatch.setattr(
+        handler, "_update_schedule", lambda *a, **k: web.json_response({}, status=status)
+    )
+    monkeypatch.setattr(duty_inbox, "settle", lambda raw, **k: seen.append(raw) or 1)
+    saved = handler._save_schedule(None, "clock:digest", {"name": "Morning digest"})
+    assert saved.status == status and seen == settled

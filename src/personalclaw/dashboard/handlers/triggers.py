@@ -1626,12 +1626,7 @@ async def api_trigger_detail(request: web.Request) -> web.Response:
     if kind == _LIFECYCLE:
         saved = _update_lifecycle(state, raw, body, saving, allowing=allowed)
     else:
-        saved = _update_schedule(state, raw, body, allowing=allowed, her_session=_hers(request))
-        if saved.status == 200:
-            # Saved in its editor: a row its ambiguous duty gate filed is settled (#3860).
-            from personalclaw.triggers import duty_inbox
-
-            duty_inbox.settle(raw, state=state)
+        saved = _save_schedule(state, raw, body, allowing=allowed, her_session=_hers(request))
     if grant is not None and saved.status == 200:
         # The save carried the owner's yes and the action it was asked about, so the save granted
         # exactly what the question named.
@@ -1766,6 +1761,20 @@ def _hers(request: web.Request) -> bool:
     from personalclaw.workflows.command_inputs import of_request
 
     return of_request(request) == ""
+
+
+def _save_schedule(
+    state: DashboardState, raw: str, body: dict, *, allowing: Any = None, her_session: bool = False
+) -> web.Response:
+    """A trigger saved in its editor (:func:`_update_schedule`). A save is where the owner fixes an
+    automation its duty gate's name held, so a saved one settles the Inbox row that hold filed
+    (``triggers.duty_inbox``, #3860)."""
+    saved = _update_schedule(state, raw, body, allowing=allowing, her_session=her_session)
+    if saved.status == 200:
+        from personalclaw.triggers import duty_inbox
+
+        duty_inbox.settle(raw, state=state)
+    return saved
 
 
 def _update_schedule(
