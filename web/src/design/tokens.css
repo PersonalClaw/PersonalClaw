@@ -844,9 +844,20 @@
     backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   }
 }
-/* Reduced-motion / transparency: drop the GPU-costly blur, keep a solid surface. */
+/* Reduced motion: drop the GPU-costly blur, keep a solid surface. */
 @media (prefers-reduced-motion: reduce) {
   .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-surface-container); }
+}
+/* Reduce Transparency (System Settings › Accessibility › Display): nothing frosts what is behind
+   it. Each element with a backdrop-blur utility (the dialog scrims, the slash and mention menus,
+   the chips over the memory graph and the rest) keeps its tint and loses the blur, and a glass
+   surface is the solid one it falls back to without backdrop-filter. The one place this is
+   answered; web/src/design/reduceTransparencyDropsEveryFrost.test.ts holds every frost to it.
+   Unlayered, so it wins over the utilities' layer. */
+@media (prefers-reduced-transparency: reduce) {
+  [class*='backdrop-blur'],
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass { background: var(--color-surface-container); }
 }
 
 /* Squircle — softer superellipse-ish corner for large sheets/modals. On
