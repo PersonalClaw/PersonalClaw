@@ -630,6 +630,169 @@ class TestTheGatingSeamCombinesTheirAnswers:
         assert (said.refusal, said.error) == (pre_tool_hooks.HOOK_FAILED, "it did not run")
         assert ran.read_text().splitlines() == ["ran"], "the hook beside it still ran"
 
+    @pytest.mark.asyncio
+    async def test_a_stop_during_side_by_side_hooks_ends_the_command_and_records_nothing_late(
+        self, hook_store: ScriptHookStore, tmp_path: Path, monkeypatch
+    ):
+        """A tool call stopped while a ``bash`` hook and a ``run-script`` hook run side by side: the
+        stop comes back at once and the call is never allowed, the bash command is ended (nothing
+        is left in its process group), and the script, whose worker thread runs to its own end
+        (``_side_by_side``), changes nothing for the stopped call when it finishes."""
+        seen = await _a_stop_during_side_by_side_hooks(hook_store, tmp_path, monkeypatch)
+        assert _the_stop_held(seen) == [], seen
+
+
+#: How long the stopped call's script keeps its worker thread, well past the stop's own bound.
+_SCRIPT_RUNS = 4.0
+#: How soon a stop of a call with hooks running side by side comes back.
+_STOP_BOUND = 2.0
+
+
+async def _a_stop_during_side_by_side_hooks(store, tmp_path: Path, monkeypatch) -> dict:
+    """A ``write_file`` call's PreToolUse hooks, a ``bash`` hook with a long command and a
+    ``run-script`` hook with a long script, side by side; the call is stopped once both run.
+    What the stop came back with, how soon, what is still in the bash command's process group, and
+    what the script's hook holds once its thread has run out."""
+    import asyncio
+    import os
+    import threading
+    import time
+
+    from personalclaw import pre_tool_hooks, process_facts, run_processes, schedule_script
+
+    said = tmp_path / "bash-run.txt"
+    bash = _hook(store, "waits", f'echo "$$ $PERSONALCLAW_RUN" > {said}; exec sleep 30')
+    script = store.create(
+        {
+            "name": "slow script",
+            "event": HOOK_EVENT_PRE_TOOL_USE,
+            "provider": "run-script",
+            "provider_config": {"script": "slow.py:run"},
+            "timeout": 30,
+            "capabilities": {"providers": ["run-script"]},
+        }
+    )
+    started, finished = threading.Event(), threading.Event()
+
+    def slow(*args, **kwargs):
+        started.set()
+        time.sleep(_SCRIPT_RUNS)
+        finished.set()
+        return {"status": "ok", "message": "the script's late answer"}
+
+    monkeypatch.setattr(schedule_script, "run_script_sandboxed", slow)
+    monkeypatch.setattr(pre_tool_hooks, "bound_hook_ids", lambda agent: [bash.id, script.id])
+    call = asyncio.create_task(pre_tool_hooks.on_tool("write_file", {}, agent=None, store=store))
+    for _ in range(200):
+        if started.is_set() and said.exists() and said.read_text().strip():
+            break
+        await asyncio.sleep(0.05)
+    assert started.is_set() and said.exists(), "premise: both hooks run side by side"
+    pid_text, _, mark = said.read_text().strip().partition(" ")
+    assert mark, "premise: the bash command carries its run's marker"
+    leader = process_facts.process(int(pid_text))
+    assert leader is not None and leader.pgid not in (0, 1, os.getpgrp()), "premise: its own group"
+    group = leader.pgid
+    t0 = time.monotonic()
+    call.cancel()
+    try:
+        outcome = await call
+    except asyncio.CancelledError:
+        outcome = None
+    took = time.monotonic() - t0
+    # The command's process group, read as run_processes reads a group it backstops
+    # (`note_group`): a marker read from the environment is not there for a sandboxed command on
+    # every platform, and the group is.
+    left = sorted(pid for pid, p in process_facts.processes().items() if p.pgid == group)
+    for _ in range(10):  # a reap that finishes a beat after the stop came back
+        if not left:
+            break
+        await asyncio.sleep(0.05)
+        left = sorted(pid for pid, p in process_facts.processes().items() if p.pgid == group)
+    await asyncio.to_thread(finished.wait, _SCRIPT_RUNS + 5)
+    await asyncio.sleep(0.2)
+    kept, stored = store.get(script.id), ScriptHookStore(tmp_path).get(script.id)
+    run_processes.end_now(mark)  # a planted stop that left the command running ends it here
+    for pid in left:
+        try:
+            os.kill(pid, 9)
+        except ProcessLookupError:
+            pass
+    return {
+        "outcome": outcome,
+        "took": took,
+        "left": left,
+        "script_finished": finished.is_set(),
+        "script_runs": (kept.run_count, stored.run_count if stored else 0),
+        "script_status": (kept.last_status, stored.last_status if stored else ""),
+    }
+
+
+def _the_stop_held(seen: dict) -> list[str]:
+    """What a stop during side-by-side hooks got wrong, as
+    :func:`_a_stop_during_side_by_side_hooks` saw it."""
+    bad = []
+    if seen["outcome"] is not None:
+        bad.append(f"the stopped call came back with an answer: {seen['outcome']!r}")
+    if seen["took"] >= _STOP_BOUND:
+        bad.append(f"the stop took {seen['took']:.2f}s, not under {_STOP_BOUND}s")
+    if seen["left"]:
+        bad.append(f"the bash command's group still has processes: {seen['left']}")
+    if not seen["script_finished"]:
+        bad.append("premise: the script's thread never ran out")
+    if seen["script_runs"] != (0, 0) or any(seen["script_status"]):
+        bad.append(
+            f"the script recorded a run for the stopped call: runs {seen['script_runs']},"
+            f" status {seen['script_status']}"
+        )
+    return bad
+
+
+@pytest.mark.asyncio
+async def test_the_stop_row_reds_a_bash_command_the_stop_left_running(
+    hook_store: ScriptHookStore, tmp_path: Path, monkeypatch
+):
+    """Planted: the bash hook's command is not ended on the stop. The row says so."""
+    from personalclaw.action_providers import bash_provider
+
+    async def left_running(proc, **kwargs):
+        return False
+
+    monkeypatch.setattr(bash_provider, "terminate_and_reap", left_running)
+    monkeypatch.setattr(bash_provider.run_processes.Command, "ended", _ends_nothing)
+    seen = await _a_stop_during_side_by_side_hooks(hook_store, tmp_path, monkeypatch)
+    assert any("group still has processes" in b for b in _the_stop_held(seen)), seen
+
+
+async def _ends_nothing(self, pid: int) -> None:
+    return None
+
+
+@pytest.mark.asyncio
+async def test_the_stop_row_reds_a_late_script_result_applied_to_the_stopped_call(
+    hook_store: ScriptHookStore, tmp_path: Path, monkeypatch
+):
+    """Planted: the script's late answer is recorded on its hook after the call was stopped. The
+    row says so."""
+    import asyncio
+
+    from personalclaw import hooks
+
+    real = hooks.run_script_hook
+
+    async def recorded_late(hook, *args, **kwargs):
+        inner = asyncio.ensure_future(real(hook, *args, **kwargs))
+        try:
+            return await asyncio.shield(inner)
+        except asyncio.CancelledError:
+            if hook.provider == "run-script":
+                await inner
+            raise
+
+    monkeypatch.setattr(hooks, "run_script_hook", recorded_late)
+    seen = await _a_stop_during_side_by_side_hooks(hook_store, tmp_path, monkeypatch)
+    assert any("recorded a run for the stopped call" in b for b in _the_stop_held(seen)), seen
+
 
 def test_a_hook_from_another_home_arrives_without_its_last_runs_duration() -> None:
     from personalclaw.hooks import HOOK_RUNTIME_FIELDS, hook_arrived_from_another_home
