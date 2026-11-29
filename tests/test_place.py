@@ -501,3 +501,43 @@ async def test_the_place_route_answers_the_empty_place_for_no_chat(home, key) ->
     got = await _asked(home.state, {"X-Session-Key": key} if key else {})
 
     assert got == {**place.EMPTY.to_dict(), "project_name": ""}
+
+
+class _ContextRequest(dict):
+    """The ``get_context`` tool's call, made by the helper *key*."""
+
+    def __init__(self, state, key: str):
+        super().__init__()
+        self.app = {"state": state}
+        self.headers = {"X-Internal-Secret": "the-gateways-own", "X-Session-Key": key}
+        self.query = {"query": "the seed order"}
+        self.match_info = {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("mode", "withheld"), [("temporary", True), ("incognito", False), ("persistent", False)]
+)
+async def test_a_chats_helper_reads_its_chats_project_and_a_temporary_chats_no_memory(
+    home, tmp_path, mode, withheld
+) -> None:
+    """The context route reads the place of the work it is for: a helper's is its chat's, so it is
+    given that chat's project, where it was given the Personal default. Who may read memory is
+    unchanged (``memory_reads``): a Temporary chat's work reads none of it, and an Incognito
+    chat's reads it and keeps nothing."""
+    from chat_test_helpers import _make_state
+
+    from personalclaw.dashboard.handlers.context import api_context_get
+
+    state = _make_state(tmp_path)
+    state.context_builder = None
+    project = HierarchyStore().create_project("Garden", workspace_dir=home.garden)
+    chat = state.get_or_create_session(name="beds", memory_mode=mode, project_id=project.id)
+    info = SimpleNamespace(parent_session_key=chat.key, app="")
+    state.subagents = SimpleNamespace(get=lambda agent_id: info, count=0)
+
+    resp = await api_context_get(_ContextRequest(state, "subagent:b1c2d3e4"))
+    got = json.loads(resp.body.decode())
+
+    assert (got["project_id"], got["project_name"]) == (project.id, "Garden")
+    assert bool(got["memory_withheld"]) is withheld, got["memory_withheld"]
