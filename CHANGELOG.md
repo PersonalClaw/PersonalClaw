@@ -23,6 +23,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **Needs you shows every card it holds. Show all and Show fewer are gone.**
 - **A list page's side panel slides out from the right again and resizes by dragging its edge; each page keeps its width on this device, and the list takes the rest.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **A workflow's judge passes no longer promise to end its loop: the bundled templates drop `stop_condition`, which nothing read, and a saved workflow that still declares it runs as before.**

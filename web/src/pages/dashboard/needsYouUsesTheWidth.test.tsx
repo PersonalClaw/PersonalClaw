@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { resetDataStore } from '../../lib/data'
 import { NeedsYouHarness, waitingItem, waitingList } from '../../test/needsYouHarness'
-import { REVIEW_WHILE_ASKS } from './NeedsYouPage'
 
 // ── Needs you uses the width it has ─────────────────────────────────────────────────────────────
 //
@@ -69,11 +68,10 @@ describe('the width', () => {
     expect(grid('waiting').className).not.toContain(COLUMNS)
   })
 
-  it.each([[1, 3], [2, 4], [3, 3], [4, 4]])('in %i columns, To review shows %i beside what waits, filling its last row', async (n, shown) => {
-    expect(REVIEW_WHILE_ASKS).toBe(3)
+  it.each([1, 2, 3, 4])('🔴 in %i columns, To review shows every card beside what waits', async (n) => {
     columns(n)
     render(<NeedsYouHarness />)
-    await waitFor(() => expect(reviewCards()).toHaveLength(shown))
+    await waitFor(() => expect(reviewCards()).toHaveLength(5))
   })
 
   it('the all-clear stands centred on the list’s area', async () => {
