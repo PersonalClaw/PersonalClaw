@@ -486,7 +486,7 @@ for (const theme of THEMES) {
     // Measured on the slowest surface; see the commit for the figure.
     test.describe.configure({ timeout: 120_000 })
 
-    for (const { route, id, label } of SURFACES) {
+    for (const { route, id, label, walk } of SURFACES) {
       test(`${label} (#/${route})`, async ({ page }, info) => {
         await seedTheme(page, theme)
         if (FIXED_CLOCK[route]) await page.clock.setFixedTime(new Date(FIXED_CLOCK[route]))
@@ -500,7 +500,7 @@ for (const theme of THEMES) {
           expect((await arranged.arrange(page)).ok(), arranged.why).toBe(true)
         }
         await gotoRoute(page, route)
-        await checkSurface(page, info, { where: `#/${route} (${theme})`, theme, kind: 'route', route }, fileId(id ?? route))
+        await checkSurface(page, info, { where: `#/${route} (${theme})`, theme, kind: 'route', route, walkLimit: walk }, fileId(id ?? route))
       })
     }
 
@@ -555,7 +555,7 @@ for (const theme of THEMES) {
         await checkSurface(
           page,
           info,
-          { where: `${opener.label} [opened] (${theme})`, theme, kind: 'opener', route: opener.route, opener: opener.label },
+          { where: `${opener.label} [opened] (${theme})`, theme, kind: 'opener', route: opener.route, opener: opener.label, walkLimit: opener.walk },
           `opened-${fileId(opener.label)}`,
         )
       })
