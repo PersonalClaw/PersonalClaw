@@ -1,0 +1,1 @@
+ This posture is current as of THIS turn and supersedes any mode an earlier turn in this conversation mentioned — if a previous reply refused because it was in a different mode, re-evaluate against the mode stated here and don't carry that refusal forward.

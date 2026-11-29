@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { toneChipSkin } from '../../design/accent'
-import { Pencil, Trash2, Check, X, Play, Loader2, Lock } from 'lucide-react'
+import { Pencil, Trash2, Check, X, Play, Loader2, Lock, RotateCcw } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { FormFooter } from '../../ui/FormFooter'
 import { Markdown } from '../../ui/Markdown'
 import { LoadError } from '../../ui/ListScaffold'
 import { Field, FieldError } from '../../ui/forms'
-import { confirmDelete } from '../../ui/dialog'
+import { confirmDelete, confirmDestructive } from '../../ui/dialog'
 import { useQuery, invalidateKeys } from '../../lib/data'
 import { api, type PromptSnippet, type PromptVariable } from '../../lib/api'
 import { HELD_CHANGE_REASON, rebaseRecord } from '../../lib/staleWrite'
@@ -82,6 +82,13 @@ export function SnippetDetail({ snippet, onSaved, onDeleted, editing: editingPro
     try { await guard.save(base, mine, rebaseRecord(base.value, mine)) }
     catch (e) { setErr(e instanceof Error ? e.message : 'Save failed') } finally { setSaving(false) }
   }
+  /** Put the shipped words back over the owner's edit of a snippet PersonalClaw ships. */
+  async function reset() {
+    if (!(await confirmDestructive(`Reset ${snippet.name}?`, EDITED_RESET_BODY, { confirmLabel: 'Reset' }))) return
+    setErr('')
+    try { await api.resetSnippet(snippet.name); invalidateKeys(`snippet:${snippet.name}`); refetch(); onSaved(snippet.name) }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Reset failed') }
+  }
   async function del() {
     if (!(await confirmDelete('snippet', snippet.name))) return
     // Surface the backend reason (e.g. the 409 usage guard "included by N items")
@@ -130,9 +137,11 @@ export function SnippetDetail({ snippet, onSaved, onDeleted, editing: editingPro
         ) : (
           <>
             <Button size="sm" variant="secondary" onClick={() => setEditing(true)}><Pencil size={14} /> Edit</Button>
+            {full.edited && <Button size="sm" variant="ghost" onClick={reset}><RotateCcw size={14} /> Reset</Button>}
             <Button size="sm" variant="ghost" onClick={del}><Trash2 size={14} /> Delete</Button>
           </>
         )}
+        {full.edited && <EditedMark />}
         <span data-type="caption" className="ml-auto inline-flex items-center rounded-pill px-m h-6" style={toneChipSkin(sourceTone(snippet.source), 16)}>{sourceLabel(snippet.source, full?.tags)}</span>
       </div>
       {err && <FieldError>{err}</FieldError>}
@@ -181,6 +190,22 @@ export function SnippetDetail({ snippet, onSaved, onDeleted, editing: editingPro
 
       <SnippetRenderPanel name={snippet.name} vars={vars} />
     </div>
+  )
+}
+
+/** What Reset does, said before it does it. */
+export const EDITED_RESET_BODY = 'Your words for this snippet are replaced with the ones PersonalClaw ships. Your edit is not kept.'
+
+/** A bundled snippet whose words here are no longer the shipped ones (`edited`). */
+export const EDITED_TITLE = 'Your words differ from the ones PersonalClaw ships. Reset puts the shipped words back.'
+
+/** The "Edited" mark on a bundled snippet the owner changed, here and on its row in the list. */
+export function EditedMark() {
+  return (
+    <span data-type="caption" title={EDITED_TITLE}
+      className="inline-flex items-center rounded-pill bg-surface-high px-2 h-6 text-on-surface-var">
+      Edited<span className="sr-only">: {EDITED_TITLE}</span>
+    </span>
   )
 }
 

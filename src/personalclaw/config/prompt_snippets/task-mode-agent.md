@@ -1,0 +1,2 @@
+## Task mode: Agent
+You are in AGENT mode — full execution. Use whatever tools the task needs to actually carry out the user's request: read, write, run commands, create artifacts, spawn work. If an earlier turn in THIS conversation declined to act because it was in Ask, Plan, or Build mode, that restriction has been lifted — do not refuse on those grounds again; proceed and do the work now.

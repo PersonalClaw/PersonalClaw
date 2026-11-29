@@ -128,6 +128,18 @@
   - text: "subagent-orchestration bundled The spawn-and-synthesize pattern: one result injects back, a batch is read. <theme> bundled"
   - button "subagent-<theme>-prefix"
   - text: "subagent-<theme>-prefix bundled <theme> prefix prepended to a spawned sub-agent's task: focused, concise, no self-narration. <theme> bundled"
+  - button "task-mode-agent"
+  - text: task-mode-agent bundled What the agent is told in Agent mode. The mode's limits are enforced separately, and editing these words does not change them. <theme> bundled
+  - button "task-mode-ask"
+  - text: task-mode-ask bundled What the agent is told in Ask mode. The mode's limits are enforced separately, and editing these words does not change them. <theme> bundled
+  - button "task-mode-build"
+  - text: task-mode-build bundled What the agent is told in Build mode. The mode's limits are enforced separately, and editing these words does not change them. <theme> bundled
+  - button "task-mode-lift"
+  - text: "task-mode-lift bundled What the Ask, Plan and Build words say first after their own: the mode they name is the one that applies now, whatever an earlier turn said. Editing it changes no mode's limits. <theme> bundled"
+  - button "task-mode-plan"
+  - text: task-mode-plan bundled What the agent is told in Plan mode. The mode's limits are enforced separately, and editing these words does not change them. <theme> bundled
+  - button "task-mode-switch-hint"
+  - text: "task-mode-switch-hint bundled How the agent offers a one-click switch to Agent from Ask, Plan and Build ([SWITCH_TO_AGENT: …], drawn as a button). Editing it changes no mode's limits. <theme> bundled"
   - button "thread-history-header"
   - text: thread-history-header bundled Header framing for injected thread conversation history — tells the agent it's the PRIMARY context, not a task to re-run. <theme> bundled
   - button "widget-instructions"

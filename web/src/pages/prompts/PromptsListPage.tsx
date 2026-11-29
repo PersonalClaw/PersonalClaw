@@ -15,7 +15,7 @@ import { useQuery, invalidateKeys } from '../../lib/data'
 import { api, type PromptItem, type PromptKind, type PromptSnippet } from '../../lib/api'
 import { isBundled, promptVars, sourceTone, sourceLabel } from './promptMeta'
 import { PromptDetail } from './PromptDetail'
-import { SnippetDetail } from './SnippetDetail'
+import { EditedMark, SnippetDetail } from './SnippetDetail'
 import { useQueryParam, useEditFlag, type RouteProps } from '../../app/useQueryState'
 import { PageTitle } from '../../ui/PageTitle'
 
@@ -249,6 +249,7 @@ export function PromptsListPage({ onCreate, onOpen, navigate, query, setQuery }:
                     <span data-type="label-m" className="truncate text-on-surface font-mono" style={fvs(500)}>{r.name}</span>
                     <div data-type="body-s" className="mt-0.5 flex flex-wrap items-center gap-x-m gap-y-0.5 text-on-surface-low">
                       <span>{sourceLabel(r.source, r.tags)}</span>
+                      {isSnips && r.edited && <EditedMark />}
                       {vars.length > 0 && <span>{vars.length} var{vars.length > 1 ? 's' : ''}</span>}
                       {/* 🪤 NO LITERAL `· ` HERE, AND A CONDITIONAL ONE WOULD NOT HELP. This read
                           `· {r.description}` — a separator hard-coded onto the description inside a

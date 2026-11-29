@@ -610,6 +610,7 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
     app.router.add_get("/api/prompt-snippets", handlers.api_snippets)
     app.router.add_post("/api/prompt-snippets", handlers.api_snippet_create)
     app.router.add_post("/api/prompt-snippets/{name:.+}/render", handlers.api_snippet_render)
+    handlers.register_snippet_reset_route(app)  # beside its handler: it discards an edit
     app.router.add_put("/api/prompt-snippets/{name:.+}", handlers.api_snippet_save)
     app.router.add_delete("/api/prompt-snippets/{name:.+}", handlers.api_snippet_delete)
     app.router.add_get("/api/prompt-snippets/{name:.+}", handlers.api_snippet_detail)

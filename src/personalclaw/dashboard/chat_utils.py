@@ -121,95 +121,31 @@ def apply_task_mode(state: DashboardState, session: "_ChatSession", mode: str) -
     state.sessions.set_task_mode(f"dashboard:{session.key}", mode)
 
 
-# Per-task-mode system-prompt framing — appended to the agent's system prompt so
-# the model FRAMES the work to match the mode (the tool gate enforces it; this
-# shapes intent + output so the agent doesn't fight the gate). 'agent' adds nothing.
-# Shared tail for the restricted modes (ask/plan/build). The model can't flip the
-# mode itself (a silent self-escalation out of a read-only posture would defeat the
-# point of Ask/Plan and is a prompt-injection hole), but it CAN propose a switch the
-# user approves with one click — the same propose->approve handshake as a tool
-# approval. End the reply with a [SWITCH_TO_AGENT: <continuation>] marker; the UI
-# renders it as a primary button that flips the session to Agent AND runs the
-# continuation. This is the affordance to use for an escalation — a plain textual
-# suggestion only re-sends literal text and leaves the session restricted.
-_SWITCH_HINT = (
-    " You cannot change the mode yourself, but you can offer a one-click switch: when "
-    "the user wants you to actually do the work, end your reply with a marker "
-    "[SWITCH_TO_AGENT: <short imperative continuation>] — e.g. "
-    "[SWITCH_TO_AGENT: create the file] or [SWITCH_TO_AGENT: execute the plan above]. "
-    "The UI turns it into a 'Switch to Agent & run it' button; clicking it flips this "
-    "session to Agent mode and runs your continuation. Use this marker for the switch."
-)
-
-# Prepended to EVERY restricted-mode framing. The session's mode can change mid-
-# conversation (the user picks a different tab), so an earlier turn may have refused
-# under a DIFFERENT mode (e.g. "I can't, I'm in Ask mode"). This block is authoritative
-# for the current turn: the only mode that applies now is the one named below — judge
-# each tool against THIS posture, not whatever a prior turn said. Without it the model
-# anchors on its earlier refusal and keeps declining work the new mode actually permits
-# (e.g. switching Ask→Build still refusing to produce an artifact). Agent's framing has
-# the same lift; this gives the restricted modes parity.
-_MODE_LIFT = (
-    " This posture is current as of THIS turn and supersedes any mode an earlier turn "
-    "in this conversation mentioned — if a previous reply refused because it was in a "
-    "different mode, re-evaluate against the mode stated here and don't carry that "
-    "refusal forward."
-)
-
-_TASK_MODE_FRAMING = {
-    "agent": (
-        "## Task mode: Agent\n"
-        "You are in AGENT mode — full execution. Use whatever tools the task needs to "
-        "actually carry out the user's request: read, write, run commands, create "
-        "artifacts, spawn work. If an earlier turn in THIS conversation declined to act "
-        "because it was in Ask, Plan, or Build mode, that restriction has been lifted — "
-        "do not refuse on those grounds again; proceed and do the work now."
-    ),
-    "ask": (
-        "## Task mode: Ask\n"
-        "You are in ASK mode — a read-only Q&A posture. Answer the user's question "
-        "directly and concisely from your knowledge, memory, and read-only inspection "
-        "of the workspace. You MAY read files, search, and recall memory, but you MUST "
-        "NOT modify anything — no file writes/edits, no shell commands with side "
-        "effects, no creating artifacts, no spawning work. Mutating tools are blocked "
-        "in this mode; don't attempt them. If the user clearly wants you to *do* "
-        "something, answer their question, then tell them to do the work."
-        + _MODE_LIFT
-        + _SWITCH_HINT
-    ),
-    "plan": (
-        "## Task mode: Plan\n"
-        "You are in PLAN mode. Produce a clear, actionable plan for the work — steps, "
-        "files/areas involved, risks, and the order of operations. You MAY use "
-        "read-only tools (read files, search, inspect) to GROUND the plan in the "
-        "actual state of things — but you MUST NOT execute or mutate anything "
-        "(no writes/edits, no commands with side effects). Inspect as needed, then "
-        "present the plan for the user to review, then tell them to run it."
-        + _MODE_LIFT
-        + _SWITCH_HINT
-    ),
-    "build": (
-        "## Task mode: Build\n"
-        "You are in BUILD mode — focused on producing a concrete deliverable (an "
-        "artifact, widget, document, infographic, or skill). Read what you need, then "
-        "create/iterate the artifact. Tools are scoped to read-only inspection plus "
-        "artifact/widget/skill production; unrelated mutating tools are blocked. Lead "
-        "with the produced artifact rather than a long explanation. If the user asks for "
-        "non-build work (e.g. editing project files, running commands), explain it's out "
-        "of scope for Build, then tell them how to do it." + _MODE_LIFT + _SWITCH_HINT
-    ),
-}
+#: The task modes that state their posture to the model, each in its bundled snippet
+#: ``task-mode-<mode>`` (``config/prompt_snippets``), which the owner reads and rewords in the
+#: Prompts library. The restricted modes (Ask, Plan, Build) include two shared tails,
+#: ``task-mode-lift`` (the mode named now is the one that applies, whatever an earlier turn said)
+#: and ``task-mode-switch-hint`` (how to offer the one-click switch to Agent, the
+#: ``[SWITCH_TO_AGENT: …]`` marker the page draws as a button). The words shape what the agent
+#: does within a mode; what a mode allows is enforced in code (``task_modes``), and nothing there
+#: reads a snippet, so no edit to the words widens a mode.
+_FRAMED_TASK_MODES = ("agent", "ask", "plan", "build")
 
 
 def task_mode_framing(session: "_ChatSession") -> str:
-    """The system-prompt framing block for the session's task mode.
+    """The system-prompt framing block for the session's task mode: its ``task-mode-<mode>``
+    snippet, as the owner may have reworded it, else its shipped words
+    (``prompt_providers.runtime.snippet_or_shipped``); ``""`` for a mode with none.
 
     Every mode (including Agent) states its posture explicitly so a mid-chat
     mode switch is communicated to the model — Agent's block actively lifts any
     Ask/Plan/Build restriction the model declared in an earlier turn, otherwise
     it anchors on that stale history and keeps refusing after the user switches.
     """
-    return _TASK_MODE_FRAMING.get(getattr(session, "_task_mode", "agent"), "")
+    from personalclaw.prompt_providers.runtime import snippet_or_shipped
+
+    mode = getattr(session, "_task_mode", "agent")
+    return snippet_or_shipped(f"task-mode-{mode}") if mode in _FRAMED_TASK_MODES else ""
 
 
 # Deprecated -1m model aliases → base model

@@ -140,9 +140,9 @@ def safety_rules(values: dict[str, Any] | None = None) -> str:
     They are the ``safety-rules`` snippet, rendered through the prompt store with ``values`` as
     the Chat prompt's own ``{{> safety-rules}}`` is, so an edit in Settings → Prompts rewords them
     for every agent at once. Fails CLOSED: when the store cannot produce them (no provider, the
-    snippet missing, or emptied), the snippet's shipped text answers, because these are the rules
-    no agent's turn may go without. A shipped file that cannot be read is a broken install, and
-    that error is raised rather than answered with no rules.
+    snippet missing, or emptied), the snippet's shipped text answers (:func:`snippet_or_shipped`),
+    because these are the rules no agent's turn may go without. A shipped file that cannot be read
+    is a broken install, and that error is raised rather than answered with no rules.
 
     The push rule follows the owner's Settings → Security → Git push switch
     (``allow_git_push``), read here on every render unless *values* names it, so no path can
@@ -152,21 +152,48 @@ def safety_rules(values: dict[str, Any] | None = None) -> str:
     from personalclaw.branch_publish import switch_on
 
     values = {"allow_git_push": switch_on(), **(values or {})}
-    rules = render_snippet_block(SAFETY_RULES_SNIPPET, values).strip()
-    if rules:
-        return rules
+    return snippet_or_shipped(SAFETY_RULES_SNIPPET, values)
+
+
+def snippet_or_shipped(name: str, values: dict[str, Any] | None = None) -> str:
+    """The bundled snippet *name* rendered through the prompt store with *values*, as the owner
+    may have reworded it, or its shipped text when the store's copy is missing or empty: the words
+    a bundled snippet stands for are never nothing. The shipped text's own includes resolve to
+    the shipped snippets they name. ``""`` for a name no bundled snippet has. A shipped file that
+    cannot be read is a broken install, and that error is raised."""
+    text = render_snippet_block(name, values).strip()
+    if text:
+        return text
+    from personalclaw.prompt_providers.engine import render
+
+    shipped = shipped_snippet(name)
+    if shipped is None:
+        return ""
+    logger.warning(
+        "The %r snippet is missing or empty in the prompt store; using its shipped text", name
+    )
+    return render(shipped.content, shipped.variables, values, resolver=shipped_snippet).strip()
+
+
+def shipped_snippet(name: str) -> PromptSnippet | None:
+    """The bundled snippet *name* as PersonalClaw ships it (``config/prompt_snippets``), read from
+    its file each time, or ``None`` for a name no bundled snippet has. Raises when the file of a
+    bundled snippet cannot be read: that is a broken install."""
     from pathlib import Path
 
     from personalclaw.prompt_providers.catalog import BUNDLED_SNIPPETS
-    from personalclaw.prompt_providers.engine import render
 
-    logger.warning(
-        "The %r snippet is missing or empty in the prompt store; using its shipped text",
-        SAFETY_RULES_SNIPPET,
-    )
-    (entry,) = (e for e in BUNDLED_SNIPPETS if e.name == SAFETY_RULES_SNIPPET)
+    entry = next((e for e in BUNDLED_SNIPPETS if e.name == name), None)
+    if entry is None:
+        return None
     shipped = Path(__file__).resolve().parent.parent / "config" / "prompt_snippets"
-    return render((shipped / entry.filename).read_text(encoding="utf-8"), [], values).strip()
+    return PromptSnippet(
+        name=entry.name,
+        description=entry.description,
+        content=(shipped / entry.filename).read_text(encoding="utf-8").rstrip("\n"),
+        variables=list(entry.variables),
+        tags=list(entry.tags),
+    )
 
 
 def with_safety_rules(prompt: str, values: dict[str, Any] | None = None) -> str:

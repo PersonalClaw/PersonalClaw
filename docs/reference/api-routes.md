@@ -6,7 +6,7 @@
      tests/rails/test_docs_api_reference.py. Hand edits are reverted by the next
      regeneration and red CI in the meantime. -->
 
-Every HTTP route the gateway registers: **984 registrations** over **798 distinct paths** — 977 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
+Every HTTP route the gateway registers: **985 registrations** over **799 distinct paths** — 978 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
 
 **This list is generated, not maintained.** It is rendered from the route registrations in the source tree — the same census that produces the offline reference shipped inside the package and the live `GET /api/manifest` — so a route added to the code without a row here reds CI rather than quietly becoming an undocumented surface. The count above is therefore the real count, not an aspiration.
 
@@ -60,11 +60,11 @@ The 136 families the surface divides into, largest first.
 | `/api/security` | 9 | 9 |
 | `/api/agent-marketplace` | 8 | 5 |
 | `/api/devices` | 7 | 7 |
+| `/api/prompt-snippets` | 7 | 4 |
 | `/api/config` | 6 | 3 |
 | `/api/doc-comments` | 6 | 3 |
 | `/api/external-access` | 6 | 6 |
 | `/api/legibility` | 6 | 4 |
-| `/api/prompt-snippets` | 6 | 3 |
 | `/api/spawn` | 6 | 3 |
 | `/api/task-lists` | 6 | 3 |
 | `/api/tools` | 6 | 6 |
@@ -163,7 +163,7 @@ The 136 families the surface divides into, largest first.
 
 ## Agent-callable routes
 
-The 977 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
+The 978 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
 
 | Method | Path | Summary |
 |---|---|---|
@@ -882,6 +882,7 @@ The 977 routes an agent drives directly. After any mutating call (POST/PUT/PATCH
 | `GET` | `/api/prompt-snippets/{name}` | read a snippet (with redacted content). |
 | `PUT` | `/api/prompt-snippets/{name}` | update a snippet. |
 | `POST` | `/api/prompt-snippets/{name}/render` | preview a snippet standalone. |
+| `POST` | `/api/prompt-snippets/{name}/reset` | put a bundled snippet's shipped words back. |
 | `GET` | `/api/prompts` | list prompt templates via the provider. |
 | `POST` | `/api/prompts` | create a new prompt template via the registered provider. |
 | `GET` | `/api/prompts/bindings` | which prompt serves each runtime use-case. |

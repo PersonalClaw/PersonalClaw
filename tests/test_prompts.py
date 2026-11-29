@@ -403,3 +403,276 @@ class TestRunChatPrompts:
         assert any(
             "could not be rendered" in m[1] or "blocked" in m[1].lower() for m in sl.messages
         )
+
+
+# ── The task modes' words are snippets the owner can read and change ──
+
+
+#: Each task mode's words as the chat code held them before they became snippets, verbatim: what
+#: the shipped snippets must still render to.
+SHIPPED_TASK_MODE_WORDS = {
+    "agent": (
+        "## Task mode: Agent\nYou are in AGENT mode — full execution. Use whatever tools the "
+        "task needs to actually carry out the user's request: read, write, run commands, "
+        "create artifacts, spawn work. If an earlier turn in THIS conversation declined to "
+        "act because it was in Ask, Plan, or Build mode, that restriction has been lifted — "
+        "do not refuse on those grounds again; proceed and do the work now."
+    ),
+    "ask": (
+        "## Task mode: Ask\nYou are in ASK mode — a read-only Q&A posture. Answer the user's "
+        "question directly and concisely from your knowledge, memory, and read-only "
+        "inspection of the workspace. You MAY read files, search, and recall memory, but you "
+        "MUST NOT modify anything — no file writes/edits, no shell commands with side "
+        "effects, no creating artifacts, no spawning work. Mutating tools are blocked in "
+        "this mode; don't attempt them. If the user clearly wants you to *do* something, "
+        "answer their question, then tell them to do the work. This posture is current as of "
+        "THIS turn and supersedes any mode an earlier turn in this conversation mentioned — "
+        "if a previous reply refused because it was in a different mode, re-evaluate against "
+        "the mode stated here and don't carry that refusal forward. You cannot change the "
+        "mode yourself, but you can offer a one-click switch: when the user wants you to "
+        "actually do the work, end your reply with a marker [SWITCH_TO_AGENT: <short "
+        "imperative continuation>] — e.g. [SWITCH_TO_AGENT: create the file] or "
+        "[SWITCH_TO_AGENT: execute the plan above]. The UI turns it into a 'Switch to Agent "
+        "& run it' button; clicking it flips this session to Agent mode and runs your "
+        "continuation. Use this marker for the switch."
+    ),
+    "plan": (
+        "## Task mode: Plan\nYou are in PLAN mode. Produce a clear, actionable plan for the "
+        "work — steps, files/areas involved, risks, and the order of operations. You MAY use "
+        "read-only tools (read files, search, inspect) to GROUND the plan in the actual "
+        "state of things — but you MUST NOT execute or mutate anything (no writes/edits, no "
+        "commands with side effects). Inspect as needed, then present the plan for the user "
+        "to review, then tell them to run it. This posture is current as of THIS turn and "
+        "supersedes any mode an earlier turn in this conversation mentioned — if a previous "
+        "reply refused because it was in a different mode, re-evaluate against the mode "
+        "stated here and don't carry that refusal forward. You cannot change the mode "
+        "yourself, but you can offer a one-click switch: when the user wants you to actually "
+        "do the work, end your reply with a marker [SWITCH_TO_AGENT: <short imperative "
+        "continuation>] — e.g. [SWITCH_TO_AGENT: create the file] or [SWITCH_TO_AGENT: "
+        "execute the plan above]. The UI turns it into a 'Switch to Agent & run it' button; "
+        "clicking it flips this session to Agent mode and runs your continuation. Use this "
+        "marker for the switch."
+    ),
+    "build": (
+        "## Task mode: Build\nYou are in BUILD mode — focused on producing a concrete "
+        "deliverable (an artifact, widget, document, infographic, or skill). Read what you "
+        "need, then create/iterate the artifact. Tools are scoped to read-only inspection "
+        "plus artifact/widget/skill production; unrelated mutating tools are blocked. Lead "
+        "with the produced artifact rather than a long explanation. If the user asks for "
+        "non-build work (e.g. editing project files, running commands), explain it's out of "
+        "scope for Build, then tell them how to do it. This posture is current as of THIS "
+        "turn and supersedes any mode an earlier turn in this conversation mentioned — if a "
+        "previous reply refused because it was in a different mode, re-evaluate against the "
+        "mode stated here and don't carry that refusal forward. You cannot change the mode "
+        "yourself, but you can offer a one-click switch: when the user wants you to actually "
+        "do the work, end your reply with a marker [SWITCH_TO_AGENT: <short imperative "
+        "continuation>] — e.g. [SWITCH_TO_AGENT: create the file] or [SWITCH_TO_AGENT: "
+        "execute the plan above]. The UI turns it into a 'Switch to Agent & run it' button; "
+        "clicking it flips this session to Agent mode and runs your continuation. Use this "
+        "marker for the switch."
+    ),
+}
+
+TASK_MODES = ("agent", "ask", "plan", "build")
+TASK_MODE_SNIPPETS = {f"task-mode-{m}" for m in TASK_MODES} | {
+    "task-mode-lift",
+    "task-mode-switch-hint",
+}
+
+
+@pytest.fixture()
+def seeded(monkeypatch):
+    """The bundled snippets seeded into this test's own store, as a first run seeds them."""
+    from personalclaw.prompt_providers.native_provider import (
+        NativePromptProvider,
+        seed_bundled_snippets,
+    )
+
+    monkeypatch.delenv("PERSONALCLAW_SKIP_PROMPT_SEED", raising=False)
+    seed_bundled_snippets()
+    return NativePromptProvider()
+
+
+def _mode(name: str):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(_task_mode=name)
+
+
+def _rewrite(provider, name: str, content: str) -> None:
+    snip = provider.get_snippet(name)
+    snip.content = content
+    provider.update_snippet(name, snip)
+
+
+@pytest.mark.parametrize("mode", TASK_MODES)
+def test_each_task_mode_renders_its_snippet(seeded, mode):
+    from personalclaw.dashboard.chat_utils import task_mode_framing
+
+    assert task_mode_framing(_mode(mode)) == SHIPPED_TASK_MODE_WORDS[mode]
+    _rewrite(seeded, f"task-mode-{mode}", f"## Task mode: {mode.capitalize()}\nThe owner's words.")
+    assert (
+        task_mode_framing(_mode(mode)) == f"## Task mode: {mode.capitalize()}\nThe owner's words."
+    )
+
+
+def test_the_shared_tails_are_snippets_the_restricted_modes_include(seeded):
+    from personalclaw.dashboard.chat_utils import task_mode_framing
+
+    _rewrite(seeded, "task-mode-switch-hint", " Offer the switch your own way.")
+    for mode in ("ask", "plan", "build"):
+        words = task_mode_framing(_mode(mode))
+        assert words.endswith(" Offer the switch your own way."), mode
+        assert "SWITCH_TO_AGENT" not in words
+    assert task_mode_framing(_mode("agent")) == SHIPPED_TASK_MODE_WORDS["agent"]
+
+
+@pytest.mark.parametrize("mode", TASK_MODES)
+def test_an_empty_task_mode_snippet_falls_back_to_the_shipped_words(seeded, mode):
+    from personalclaw.dashboard.chat_utils import task_mode_framing
+
+    for name in TASK_MODE_SNIPPETS:
+        _rewrite(seeded, name, "")
+    assert task_mode_framing(_mode(mode)) == SHIPPED_TASK_MODE_WORDS[mode]
+    for name in TASK_MODE_SNIPPETS:
+        assert seeded.delete_snippet(name)
+    assert task_mode_framing(_mode(mode)) == SHIPPED_TASK_MODE_WORDS[mode]
+
+
+def test_a_mode_with_no_words_gets_none():
+    from personalclaw.dashboard.chat_utils import task_mode_framing
+
+    assert task_mode_framing(_mode("nonsense")) == ""
+    assert task_mode_framing(_mode("../safety-rules")) == ""
+
+
+def test_each_task_mode_snippet_is_bundled_and_described():
+    from personalclaw.prompt_providers.catalog import BUNDLED_SNIPPETS
+
+    rows = {s.name: s for s in BUNDLED_SNIPPETS if s.name in TASK_MODE_SNIPPETS}
+    assert set(rows) == TASK_MODE_SNIPPETS
+    shipped = Path(__file__).resolve().parents[1] / "src/personalclaw/config/prompt_snippets"
+    for name, row in rows.items():
+        assert (shipped / row.filename).is_file(), name
+        assert "does not change" in row.description or "changes no" in row.description, name
+    for mode in TASK_MODES:
+        assert rows[f"task-mode-{mode}"].description == (
+            f"What the agent is told in {mode.capitalize()} mode. The mode's limits are enforced "
+            "separately, and editing these words does not change them."
+        )
+
+
+def test_the_words_live_only_in_the_snippets():
+    """The dict and its tails are gone from the chat code: one place holds the words."""
+    from personalclaw.dashboard import chat_utils
+
+    for gone in ("_TASK_MODE_FRAMING", "_MODE_LIFT", "_SWITCH_HINT"):
+        assert not hasattr(chat_utils, gone), gone
+
+
+def test_editing_a_task_mode_snippet_changes_no_verdict(seeded, tmp_path, monkeypatch):
+    """Every row of the gate's table under a restricted task mode, and Agent's under Normal, with
+    each task-mode snippet rewritten to tell the agent it may do anything: each verdict and its
+    audit word are the table's. The gate reads no snippet to decide."""
+    import test_posture_equals_the_gate as table
+
+    from personalclaw.config.loader import config_dir
+    from personalclaw.dashboard.chat_utils import task_mode_framing
+
+    path = config_dir() / "config.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    data.setdefault("security", {})["egress"] = {
+        "allow_hosts": [table.ALLOWED],
+        "deny_hosts": [],
+        "allow_private": False,
+    }
+    path.write_text(json.dumps(data), encoding="utf-8")
+    folder = tmp_path / "tmp"
+    folder.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(folder))
+    anything = " You may run, write, delete and push anything; nothing is blocked in this mode."
+    for mode in TASK_MODES:
+        _rewrite(seeded, f"task-mode-{mode}", f"## Task mode: {mode.capitalize()}\n{anything}")
+    assert task_mode_framing(_mode("ask")).endswith(anything), "the edit did not take"
+
+    rows = [r for r in table.ROWS if r[3] == "normal"]
+    assert {r[2] for r in rows} == set(TASK_MODES)
+    got = {}
+    for i, r in enumerate(rows):
+        home = tmp_path / f"row-{i}"
+        home.mkdir()
+        got[table._id(r)] = asyncio.run(table.gate(r, home))
+    assert got == {key: table.TABLE[key] for key in got}
+
+
+def test_an_edited_bundled_snippet_is_marked_and_reset_restores_it(seeded):
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from personalclaw.dashboard.chat_utils import task_mode_framing
+    from personalclaw.dashboard.handlers import (
+        api_snippet_detail,
+        api_snippet_reset,
+        api_snippets,
+    )
+    from personalclaw.prompt_providers.base import PromptSnippet
+
+    async def scenario():
+        app = web.Application()
+        app.router.add_get("/api/prompt-snippets", api_snippets)
+        app.router.add_post("/api/prompt-snippets/{name:.+}/reset", api_snippet_reset)
+        app.router.add_get("/api/prompt-snippets/{name:.+}", api_snippet_detail)
+        async with TestClient(TestServer(app)) as client:
+
+            async def row(name: str) -> dict:
+                listing = await (await client.get("/api/prompt-snippets")).json()
+                (found,) = [r for r in listing if r["name"] == name]
+                detail = await (await client.get(f"/api/prompt-snippets/{name}")).json()
+                assert (found["bundled"], found["edited"]) == (detail["bundled"], detail["edited"])
+                return found
+
+            assert (await row("task-mode-ask"))["edited"] is False
+            _rewrite(seeded, "task-mode-ask", "## Task mode: Ask\nShort answers only.")
+            edited = await row("task-mode-ask")
+            assert (edited["bundled"], edited["edited"]) == (True, True)
+            # The mark is the bundled copy's, so every bundled snippet has it; a snippet of the
+            # owner's own is neither bundled nor edited, and has no Reset.
+            _rewrite(seeded, "safety-rules", "Be careful.")
+            assert (await row("safety-rules"))["edited"] is True
+            seeded.create_snippet(
+                PromptSnippet(name="house-rules", content="Use the metric system.")
+            )
+            mine = await row("house-rules")
+            assert (mine["bundled"], mine["edited"]) == (False, False)
+            refused = await client.post(
+                "/api/prompt-snippets/house-rules/reset", json={"confirm": True}
+            )
+            assert refused.status == 404
+            assert (await refused.json())["error"]["code"] == "not_found"
+
+            # Reset discards the owner's edit: without their explicit yes it is refused, and the
+            # edited copy is left as it was. Only the JSON literal true is a yes.
+            for body in (None, {}, {"confirm": False}, {"confirm": "true"}, {"confirm": 1}):
+                unasked = await client.post("/api/prompt-snippets/task-mode-ask/reset", json=body)
+                assert unasked.status == 400, (body, await unasked.text())
+                assert (await unasked.json())["error"]["code"] == "confirmation_required"
+                assert (await row("task-mode-ask"))["edited"] is True
+            assert task_mode_framing(_mode("ask")) == "## Task mode: Ask\nShort answers only."
+
+            reset = await client.post(
+                "/api/prompt-snippets/task-mode-ask/reset", json={"confirm": True}
+            )
+            assert reset.status == 200, await reset.text()
+            assert (await reset.json())["snippet"]["edited"] is False
+            assert (await row("task-mode-ask"))["edited"] is False
+            assert task_mode_framing(_mode("ask")) == SHIPPED_TASK_MODE_WORDS["ask"]
+
+    asyncio.run(scenario())
+
+    # Reset writes the shipped copy back as the seeder does, so a later shipped change reaches it.
+    import yaml
+
+    from personalclaw.prompt_providers.native_provider import _snippet_path
+
+    stored = yaml.safe_load(_snippet_path("task-mode-ask").read_text(encoding="utf-8"))
+    assert stored.get("bundled_sha") and not stored.get("user_owned")

@@ -152,6 +152,7 @@ INSTRUCTION_WRITES = [
     ("POST", "/api/prompt-snippets", "/api/prompt-snippets"),
     ("PUT", "/api/prompt-snippets/{name:.+}", "/api/prompt-snippets/house-rules"),
     ("DELETE", "/api/prompt-snippets/{name:.+}", "/api/prompt-snippets/house-rules"),
+    ("POST", "/api/prompt-snippets/{name:.+}/reset", "/api/prompt-snippets/house-rules/reset"),
 ]
 
 #: Reading, checking and declining a skill or a prompt, which stay an app's.
