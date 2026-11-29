@@ -248,6 +248,24 @@ export const overlayEnter: Variants = {
   exit: () => ({ opacity: 0, transition: spring.effects }),
 }
 
+/** A raised sheet's way in and its way out, along one path (apple-design-motion § 7, "Enter
+ *  and exit along the same path"): it rises from `from` and leaves to the very same values, so
+ *  closing retraces opening. Modal, DialogShell, SnipOverlay and the update sheet spread it on
+ *  the sheet; each keeps its own `transition`. They used to leave to `scale: 0.98, y: 6` whatever
+ *  they rose from, so the way out was not the way in. Values only, no transition in them, so
+ *  nothing here reads the reduced-motion gate at import (see `overlayEnter`). */
+export function samePath(from: { scale: number; y: number }): {
+  initial: { opacity: number; scale: number; y: number }
+  animate: { opacity: number; scale: number; y: number }
+  exit: { opacity: number; scale: number; y: number }
+} {
+  return {
+    initial: { opacity: 0, scale: from.scale, y: from.y },
+    animate: { opacity: 1, scale: 1, y: 0 },
+    exit: { opacity: 0, scale: from.scale, y: from.y },
+  }
+}
+
 /** Thinking glow — slow opacity/scale pulse, one `duration.breath` per cycle. */
 export const thinkingPulse: Variants = {
   animate: () => ({

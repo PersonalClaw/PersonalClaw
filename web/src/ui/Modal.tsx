@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { IconButton } from './IconButton'
 import { useFocusTrap } from './useFocusTrap'
-import { spring, physics, expr } from '../design/motion'
+import { spring, physics, expr, samePath } from '../design/motion'
 import { SURFACE_WIDTHS } from '../app/appearance'
 import { useFramesMayHaveMovedWhenGone } from './framesMayHaveMoved'
 import { PhoneSheetRows } from './PhoneSheet'
@@ -64,7 +64,7 @@ export function Modal({ title, icon, onClose, children, layoutId, size = 'sheet'
         data-phone-sheet={asSheet ? '' : undefined}
         className={asSheet ? 'relative flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-xl bg-surface shadow-sheet' : 'squircle relative flex max-h-full w-full flex-col overflow-hidden bg-surface shadow-sheet'}
         style={asSheet ? undefined : { maxWidth: size === 'compact' ? SURFACE_WIDTHS.compactModal : SURFACE_WIDTHS.modal }}
-        initial={{ opacity: 0, scale: enterScale, y: enterY }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, y: 6 }}
+        {...samePath({ scale: enterScale, y: enterY })}
         transition={reduce ? spring.effects : physics.playful}>
         <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between border-b border-outline-variant/40 bg-surface/95 px-l py-m">
           <div className="flex min-w-0 items-center gap-s">{icon}<span data-type="title-l" className={size === 'compact' ? 'min-w-0 text-on-surface [overflow-wrap:anywhere]' : 'truncate text-on-surface'}>{title}</span></div>
