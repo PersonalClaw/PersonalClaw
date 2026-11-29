@@ -76,6 +76,7 @@
           - 'link "Open it in the Inbox: Keep a weekly digest of what the agents did, Learning"':
             - /url: "#/inbox?open=ib-e#e-#"
             - text: Open it in the Inbox
+  - separator "Resize panel — arrow keys to resize, double-click to reset"
   - region "bash":
     - text: Permission needed Automation “Nightly”
     - button "Close"

@@ -57,6 +57,20 @@ describe('the list beside an open panel', () => {
   })
 })
 
+describe('the row the list and the panel share', () => {
+  // The row clips the panel's slide, which runs past its right edge. A clip on both axes also cut
+  // the focus ring of the list's last row (the Tools grid, surfaceChecks.ts's CLIPPED_RING on
+  // #6542's attempt 1); clipped sideways only, the row leaves the ring its room below.
+  it('🔴 clips sideways only, so the last row\'s focus ring keeps its room below', async () => {
+    render(<Page detail={item('a')} />)
+    const row = document.querySelector<HTMLElement>('[data-list-row]')!
+    expect(row, 'the row is marked').not.toBeNull()
+    const classes = row.className.split(/\s+/)
+    expect(classes).toContain('overflow-x-clip')
+    expect(classes.filter((c) => /^overflow-(hidden|clip|y-(hidden|clip))$/.test(c)), 'nothing clips it vertically').toEqual([])
+  })
+})
+
 describe('the panel slides', () => {
   it('in from the right edge when a row opens it, with the list laid out once at its new width', async () => {
     const view = render(<Page detail={null} />)

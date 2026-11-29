@@ -140,7 +140,10 @@ export function ListBesideDetail({ header, detail, noun, panelKey, children, ...
   return (
     <div ref={box} data-capability-layout className="flex h-full flex-col">
       {header}
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+      {/* Clips sideways only: the panel slides in past the right edge, and nothing else may spill.
+          Down the page it stays open, so the list's last row keeps room under it for its focus ring
+          (a clip on both axes cut the Tools grid's rings, e2e/surfaceChecks.ts's CLIPPED_RING). */}
+      <div data-list-row className="relative flex min-h-0 flex-1 overflow-x-clip">
         <div data-capability-list hidden={(open && compact) || full} className="@container flex min-w-0 flex-1 flex-col">
           {options.edgeFade
             ? <ScrollFade ground="canvas">{children}</ScrollFade>
