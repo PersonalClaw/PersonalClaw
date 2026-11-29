@@ -702,6 +702,8 @@ After any mutating call (POST/PUT/PATCH/DELETE), **read the entity back** to con
 - `GET /api/proactive/digest` — the digest card, assembled from the last digest run.
 - `POST /api/proactive/digest/reply` — one tap or one typed reply. Body ``{run_id, text}``.
 - `POST /api/proactive/install` — the pack card's first install, and the reconcile; yours alone.
+- `GET /api/project-defaults/{project_id}` — a project's defaults and their revision.
+- `PUT /api/project-defaults/{project_id}` — replace a project's defaults, under If-Match.
 - `GET /api/projects` — _(no summary)_
 - `POST /api/projects` — _(no summary)_
 - `POST /api/projects/import` — import a project archive (multipart `file`).
