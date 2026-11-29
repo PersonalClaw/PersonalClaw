@@ -93,15 +93,15 @@ class _ProjectFirst:
 
 def _memory_service(state, project) -> Any:
     """The memory project *project*'s routed context recalls from, or None: the project's own,
-    the folder it binds (``memory_locality.project_folder``), first, then the global memory; the
+    the folder it binds (its place, ``place.of_project``), first, then the global memory; the
     global memory alone for a project that binds none. Reuses the memory handler's resolver so
     the context read can never drift from the agent's own memory view."""
     try:
-        from personalclaw import memory_locality
+        from personalclaw import place
         from personalclaw.dashboard.handlers.memory import _folder_memory, _global_service
 
         shared = _global_service(state)
-        own = _folder_memory(memory_locality.project_folder(str(getattr(project, "id", ""))))
+        own = _folder_memory(place.of_project(str(getattr(project, "id", ""))).source_folder)
         return shared if own is None else _ProjectFirst(own, shared)
     except Exception:
         logger.debug("context: memory service unavailable", exc_info=True)
@@ -122,16 +122,17 @@ def _route_for_project(state, project, query: str, withheld: str = "") -> cr.Rou
 
 
 def _session_project_id(state, request: web.Request) -> str:
-    """The bound project of the chat the request's work is for (``work_of_request``), or "": your
-    pages and an app's own work are no chat's."""
+    """The project of the place of the work the request is for (``work_of_request``,
+    ``place.place_of``): a chat's, or the one a subagent or a workflow step works for. "" for your
+    pages and an app's own work, which are no chat's."""
     if state is None:
         return ""
     sk = work_of_request(request)
     if not sk or sk == session_keys.DASHBOARD_UI or session_keys.APP.names(sk):
         return ""
-    session_name = sk.split(":", 1)[-1] if ":" in sk else sk
-    session = (getattr(state, "_sessions", {}) or {}).get(session_name)
-    return str(getattr(session, "project_id", "") or "") if session else ""
+    from personalclaw import place
+
+    return place.place_of(sk, state=state).project_id
 
 
 async def api_context_get(request: web.Request) -> web.Response:

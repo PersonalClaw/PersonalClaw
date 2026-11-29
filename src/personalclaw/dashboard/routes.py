@@ -779,13 +779,11 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
     # Session templates + transcript export. The literal `templates` segment has
     # the same capture hazard as `bulk` above, so it registers here too.
     session_starters.register_routes(app)
-    # The calling session's bound Project, keyed off `X-Session-Key`.
-    # An ACP CLI's tools run in a separate `mcp-core` process where the
-    # native runtime's per-turn contextvar is empty, so `artifact_save` asks the gateway
-    # instead of having a new argument threaded through the protocol. Same literal-segment
-    # capture hazard as `bulk`/`templates` above, hence this position — and `bound-project`
-    # rather than `project` so it can never be misread as a session named "project".
-    app.router.add_get("/api/chat/sessions/bound-project", chat.api_chat_session_bound_project)
+    # Where the calling session works (`place.place_of`), keyed off `X-Session-Key`: an agent
+    # CLI's tools run in the separate `mcp-core` process, which holds no chat, so they ask the
+    # gateway (`place.calling_place`). Same literal-segment capture hazard as `bulk`/`templates`
+    # above, hence this position.
+    app.router.add_get("/api/chat/sessions/place", chat.api_chat_session_place)
     # Whether the calling session keeps nothing, for the same `mcp-core` process: its tools run
     # outside the gateway's session scope, so each call asks before it hands anything to a model.
     # Registered here for the same capture hazard.

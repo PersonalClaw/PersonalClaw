@@ -563,16 +563,35 @@ class NativeBuiltinToolProvider(ToolProvider):
         return self._display
 
     # ── path confinement ──
-    def _roots(self) -> list[Path]:
-        """Where this turn's file tools reach: the session's folder, then its extra roots."""
-        return [self._cwd.resolve(), *self._extra_roots]
+    def _roots(self, changes: list[Path]) -> list[Path]:
+        """Where this turn's file tools reach: the session's folder, its extra roots, then the
+        extra folders of its place it may change (*changes*, :meth:`_place_folders`)."""
+        return [self._cwd.resolve(), *self._extra_roots, *changes]
+
+    @staticmethod
+    def _place_folders() -> tuple[list[Path], list[Path]]:
+        """The extra folders of the place of the session whose call this is
+        (``place.calling_place``), read now: those it may change, and those it only reads. A folder
+        taken out of the place is out of reach at the next call."""
+        from personalclaw import mcp_core, memory_locality, place  # noqa: F401 - they wire place
+
+        changes: list[Path] = []
+        reads: list[Path] = []
+        try:
+            extras = place.calling_place().extra_folders
+        except place.PlaceUnreadable:
+            return changes, reads  # a place that cannot be read reaches no further folder
+        for extra in extras:
+            (changes if extra.access == "read_write" else reads).append(Path(extra.path))
+        return changes, reads
 
     def file_scope(self) -> FileScope:
         """Where this call's file tools reach (:mod:`personalclaw.file_scope`): the session's
-        folders and the folders its work reads, the allowed working directories and the knowledge
-        sources' folders, read now, so a folder taken out of either is out of reach at the next
-        call."""
-        return FileScope(self._roots(), reads=self._read_roots)
+        folders, its place's extra folders and the folders its work reads, the allowed working
+        directories and the knowledge sources' folders, read now, so a folder taken out of any of
+        them is out of reach at the next call."""
+        changes, reads = self._place_folders()
+        return FileScope(self._roots(changes), reads=[*self._read_roots, *reads])
 
     def _resolve(self, rel: str, scope: FileScope | None = None, *, change: bool = False) -> Path:
         """``rel`` as a real path the tools may read (with *change*, change), or ``OutOfScope``
@@ -885,12 +904,13 @@ class NativeBuiltinToolProvider(ToolProvider):
         if getattr(self, f"_t_{tool_name}", None) is None:
             return None
         try:
+            changes, reads = self._place_folders()
             outside = scope_refusal(
                 tool_name,
                 arguments,
                 cwd=self._cwd,
-                extra_roots=self._extra_roots,
-                reads=self._read_roots,
+                extra_roots=[*self._extra_roots, *changes],
+                reads=[*self._read_roots, *reads],
             )
             if outside is not None:
                 return self._failure(tool_name, outside)

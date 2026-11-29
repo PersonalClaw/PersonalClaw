@@ -1,0 +1,182 @@
+{
+  "comment": "Every read of a .workspace_dir in src/personalclaw outside place.py and memory_locality.py, by file and function, and what each read is of (tests/rails/test_place_has_one_resolver.py). session: a session's own folder, read through place.place_of as its readers move, so these only shrink; project: a project's bound folder; other: another record's own (a loop's, a sandbox's, an agent profile's, an eval run's). A new read reads the place, or is classified here.",
+  "sites": {
+    "config/loader.py::resolve_session_workspace": {
+      "other": 1
+    },
+    "dashboard/chat_claims.py::record_of": {
+      "session": 1
+    },
+    "dashboard/chat_fork.py::api_chat_session_fork": {
+      "session": 1
+    },
+    "dashboard/chat_fork.py::api_chat_session_fork_rewound": {
+      "session": 1
+    },
+    "dashboard/chat_handlers.py::api_chat_session_create": {
+      "project": 1,
+      "session": 1
+    },
+    "dashboard/chat_handlers.py::api_chat_session_detail": {
+      "session": 1
+    },
+    "dashboard/chat_persistence.py::_where_and_whose": {
+      "session": 1
+    },
+    "dashboard/chat_plan.py::_run_in_a_fresh_chat": {
+      "session": 3
+    },
+    "dashboard/chat_refusals.py::refuse_past_bounds": {
+      "session": 2
+    },
+    "dashboard/chat_utils.py::project_context_block": {
+      "project": 1
+    },
+    "dashboard/file_changes.py::_file_change_base": {
+      "session": 2
+    },
+    "dashboard/handlers/autonudge.py::api_autonudge_start": {
+      "session": 1
+    },
+    "dashboard/handlers/context.py::api_project_context_regenerate": {
+      "project": 1
+    },
+    "dashboard/handlers/loop_routes.py::_build_loop_from_body": {
+      "other": 1,
+      "project": 1
+    },
+    "dashboard/handlers/loop_routes.py::api_loop_commit": {
+      "other": 1
+    },
+    "dashboard/handlers/loop_routes.py::api_loop_merge": {
+      "other": 1
+    },
+    "dashboard/handlers/loop_routes.py::api_loop_merge_review": {
+      "other": 1
+    },
+    "dashboard/running_turn.py::answering_label": {
+      "session": 1
+    },
+    "dashboard/running_turn.py::to_agent": {
+      "session": 2
+    },
+    "dashboard/state.py::_ChatSession.to_dict": {
+      "session": 1
+    },
+    "dashboard/turn_prepare.py::assembled": {
+      "session": 1
+    },
+    "dashboard/turn_prepare.py::runtime": {
+      "session": 1
+    },
+    "eval/runner.py::EvalRunner.run_scenario": {
+      "other": 2
+    },
+    "file_roots.py::all_dashboard_roots": {
+      "other": 1,
+      "project": 1
+    },
+    "loop/conflicts.py::choose": {
+      "other": 1
+    },
+    "loop/conflicts.py::review": {
+      "other": 1
+    },
+    "loop/kept_work.py::discard": {
+      "other": 1
+    },
+    "loop/kept_work.py::kept_review": {
+      "other": 1
+    },
+    "loop/kept_work.py::kept_work": {
+      "other": 1
+    },
+    "loop/kept_work.py::merge": {
+      "other": 1
+    },
+    "loop/kinds/general.py::GeneralKind.build_brief": {
+      "other": 1
+    },
+    "loop/kinds/goal.py::GoalKind.build_brief": {
+      "other": 1
+    },
+    "loop/kinds/sdlc.py::CodeKind.build_brief": {
+      "other": 2
+    },
+    "loop/kinds/sdlc.py::CodeKind.launch_blocker": {
+      "other": 1
+    },
+    "loop/kinds/sdlc.py::CodeKind.schedule": {
+      "other": 2
+    },
+    "loop/loop.py::effective_dir": {
+      "other": 1
+    },
+    "loop/manager.py::_is_parallel": {
+      "other": 1
+    },
+    "loop/manager.py::_resume_task_worker": {
+      "other": 2
+    },
+    "loop/manager.py::_settle_worktrees": {
+      "other": 1
+    },
+    "loop/manager.py::_task_worker_session": {
+      "session": 1
+    },
+    "loop/manager.py::start": {
+      "other": 1
+    },
+    "loop/plan_walkthrough.py::_run_pass": {
+      "other": 1
+    },
+    "loop/plan_walkthrough.py::run_design_pass": {
+      "other": 1
+    },
+    "loop/plan_walkthrough.py::run_step_pass": {
+      "other": 1
+    },
+    "loop/watchdog.py::LoopWatchdog._deliverable_file": {
+      "other": 1
+    },
+    "packs/fingerprint.py::scan_project": {
+      "project": 1
+    },
+    "packs/fingerprint.py::unscannable": {
+      "project": 1
+    },
+    "sandbox_providers/docker.py::_DockerHandle.__init__": {
+      "other": 1
+    },
+    "sandbox_providers/docker.py::_DockerHandle.exec": {
+      "other": 1
+    },
+    "sandbox_providers/lima.py::_LimaHandle.__init__": {
+      "other": 1
+    },
+    "sandbox_providers/lima.py::_LimaHandle.exec": {
+      "other": 1
+    },
+    "session_organize.py::_from_workspace": {
+      "session": 1
+    },
+    "tasks/hierarchy.py::HierarchyStore.project_for_path": {
+      "project": 2
+    },
+    "tasks/hierarchy_handlers.py::_project_folder": {
+      "project": 1
+    },
+    "tasks/hierarchy_handlers.py::api_projects_list.read": {
+      "project": 1
+    },
+    "workflows/agent_plans.py::_codebase_context_for": {
+      "project": 1
+    },
+    "workflows/provisioning.py::project_tree": {
+      "project": 1
+    },
+    "workflows/service.py::_run_workspace_dir": {
+      "project": 1
+    }
+  }
+}

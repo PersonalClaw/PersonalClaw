@@ -13,10 +13,13 @@ What lives here:
   every chat starts, shares the global partition (:func:`is_the_workspace`), and a chat working
   there records no folder (:func:`folder_on_record`), so a copy of it in another home, restored or
   moved, works in that home's workspace and shares that home's global memory.
-* :func:`work_folder` — the folder whose partition work that is not a chat's own turn reads: a
-  subagent and a workflow step read the one the chat they work for keeps, and a project's run
-  reads its project's (:func:`project_folder`: the folder the project binds, where its chats
-  work, or the global memory when it binds none).
+* The records a session's place is read from (``personalclaw.place``), handed to it once at this
+  module's import (``place.wire_lookups``): a chat's open session or saved record, a step's run,
+  a project's folder, an agent's, a folder's partition and its trust. :func:`work_folder` — the
+  folder whose partition work that is not a chat's own turn reads — is its place's source folder:
+  a subagent and a workflow step read the one the chat they work for keeps, and a project's run
+  reads its project's (the folder the project binds, where its chats work, or the global memory
+  when it binds none).
 * :func:`compose_recall` — partition-first recall for a folder's session: its own partition,
   then the GLOBAL partition, whose hits are source-labeled and fenced.
 * :func:`partitions`, :func:`open_partition` and :func:`remove_partition` — every folder's
@@ -59,6 +62,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from personalclaw import place
 from personalclaw.config.loader import (
     CONFIG_DIR_NAME,
     EARLIER_DEFAULT_WORKSPACE,
@@ -141,47 +145,20 @@ def project_folder(project_id: str) -> str:
 
 
 def work_folder(state: Any, reach: "Reach") -> str:
-    """The folder whose memory the work *reach* names reads first, "" for the global memory alone.
+    """The folder whose memory the work *reach* names reads first, "" for the global memory alone:
+    the source folder of its place (:func:`personalclaw.place.place_of`).
 
     Work is assembled and recalls as the chat it is done for keeps its memory, read up the chain
     *reach* walks (``memory_reads.reach_of``): a subagent reads the memory of the session it works
     for, a workflow step the memory of the chat that started its run, and that chat's is the
-    folder it works in (:func:`chat_folder`). A project's run reads its project's
-    (:func:`project_folder`), whoever started it. An app's own run, and a call made for no
-    session (your own pages), read the global memory.
+    folder it works in. A project's run reads its project's (:func:`project_folder`), whoever
+    started it. An app's own run, and a call made for no session (your own pages), read the global
+    memory.
 
     *state* is the gateway's dashboard state, for the live chats; a chat it does not hold is read
     from its saved transcript. Whether the work may read memory at all is ``reach.reads``.
     """
-    for key in reach.keys:
-        found = _folder_of(state, key)
-        if found is not None:
-            return found
-    return ""
-
-
-def _folder_of(state: Any, key: str) -> str | None:
-    """The folder whose memory the session *key*'s work reads, or None when it is read further
-    up its chain (a subagent's, and a step of a run no project holds)."""
-    if key.startswith("subagent:"):
-        return None
-    if key.startswith("app:"):
-        return ""
-    from personalclaw.memory_writes import NOT_A_STEP, RUN_UNREADABLE, run_of_step
-
-    run = run_of_step(key)
-    if run is not NOT_A_STEP:
-        if run is None or run is RUN_UNREADABLE:
-            return ""
-        project = str(getattr(run, "project_id", "") or "")
-        return project_folder(project) if project else None
-    sessions = getattr(state, "_sessions", None)
-    if isinstance(sessions, dict) and (key.startswith("dashboard:") or ":" not in key):
-        live = sessions.get(key.split(":", 1)[-1])
-        if live is not None:
-            return chat_folder(live)
-    log = getattr(state, "conversation_log", None)
-    return chat_folder(log.get_metadata(key)) if log is not None else ""
+    return place.place_of(reach.keys[0], state=state).source_folder if reach.keys else ""
 
 
 def chat_folder(chat: Mapping[str, Any] | object) -> str:
@@ -194,6 +171,15 @@ def chat_folder(chat: Mapping[str, Any] | object) -> str:
     """
     value = chat.get(CHAT_FOLDER) if isinstance(chat, Mapping) else getattr(chat, CHAT_FOLDER, "")
     return value.strip() if isinstance(value, str) else ""
+
+
+def restored_folder(record: Mapping[str, Any]) -> str:
+    """The folder the chat whose saved record is *record* works in once it is open again: the one
+    it records, or the workspace of the home it is in for one that records none
+    (:func:`folder_on_record`), as a new chat starts there (``api_chat_session_create``)."""
+    from personalclaw.config.loader import default_workspace_dir
+
+    return chat_folder(record) or default_workspace_dir()
 
 
 def partition_for(cwd: str | None) -> Path:
@@ -1088,3 +1074,158 @@ def _recall_from(store: Any, text: str, *, cap: int) -> str:
     from personalclaw.memory_service import service_for
 
     return service_for(store).active_recall(text, cap=cap) or ""
+
+
+# ── the place's records (``personalclaw.place``, wired once below) ──
+
+
+def _gateway_state(state: Any) -> Any:
+    """*state*, or the gateway's dashboard state when none is given (None outside the gateway)."""
+    if state is not None:
+        return state
+    from personalclaw.inbox_providers.native_source import get_dashboard_state
+
+    return get_dashboard_state()
+
+
+def _place_chain(state: Any, key: str) -> tuple[str, ...]:
+    from personalclaw.memory_reads import reach_of
+
+    return reach_of(_gateway_state(state), key).keys
+
+
+def _chat_name(key: str) -> str | None:
+    """The name a chat's key gives its open session (``dashboard:<name>``, or a bare name), None
+    for work that is no chat's (``cron:``, ``loop:`` and the like)."""
+    from personalclaw import session_keys
+
+    if session_keys.DASHBOARD.names(key):
+        return key.removeprefix(session_keys.DASHBOARD.prefix)
+    return None if ":" in key else key
+
+
+def _text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _unattended(live: Any, key: str) -> bool:
+    """Whether session *key*'s turn runs with nobody watching: as its owner decided it
+    (``_unattended``, a loop's Mode), else as its key says (``is_unattended_session``)."""
+    decided = getattr(live, "_unattended", None) if live is not None else None
+    if decided is not None:
+        return bool(decided)
+    from personalclaw.guardrails.policy import is_unattended_session
+
+    return is_unattended_session(key)
+
+
+def _grants(value: Any) -> tuple[Any, ...]:
+    return tuple(value) if isinstance(value, (list, tuple)) else ()
+
+
+def _place_held(state: Any, log: Any, key: str) -> place.Held:
+    """What session *key*'s own record says of where it works (``place.Held``).
+
+    A subagent is read further up its chain, an app's own work has no place, and a workflow step
+    has its run's project, or is read further up when no project holds the run. A chat is read
+    from its open session, else its saved record (*log*, the gateway's when not given), which a
+    restore would open in the folder it records or the workspace (:func:`restored_folder`).
+    Raises ``place.PlaceUnreadable`` for a chat when there is neither a gateway state nor a log
+    to read it from."""
+    if key.startswith("subagent:"):
+        return place.Held("up")
+    if key.startswith("app:"):
+        return place.Held("none")
+    from personalclaw.memory_writes import NOT_A_STEP, RUN_UNREADABLE, run_of_step
+
+    run = run_of_step(key)
+    if run is not NOT_A_STEP:
+        if run is None or run is RUN_UNREADABLE:
+            return place.Held("none")
+        project = _text(getattr(run, "project_id", ""))
+        return place.Held("step", project_id=project) if project else place.Held("up")
+    state = _gateway_state(state)
+    name = _chat_name(key)
+    sessions = getattr(state, "_sessions", None)
+    live = sessions.get(name) if name is not None and isinstance(sessions, dict) else None
+    if live is not None:
+        return _held_open(live, key)
+    log = log if log is not None else getattr(state, "conversation_log", None)
+    if state is None and log is None and name is not None:
+        # In the gateway its state holds every chat; with none, a chat's place is not known.
+        raise place.PlaceUnreadable("the gateway's open chats could not be read")
+    record = log.get_metadata(key) if log is not None else None
+    if not isinstance(record, Mapping) or not record:
+        return place.Held("none")
+    return place.Held(
+        "chat",
+        project_id=_text(record.get("project_id")),
+        folder=restored_folder(record) if name is not None else chat_folder(record),
+        agent=_text(record.get("agent")),
+        unattended=_unattended(None, key),
+        grants=_grants(record.get("access_grants")),
+    )
+
+
+def _held_open(live: Any, key: str) -> place.Held:
+    """What the open chat session *live* (whose key is *key*) holds of where it works."""
+    return place.Held(
+        "chat",
+        project_id=_text(getattr(live, "project_id", "")),
+        folder=chat_folder(live),
+        agent=_text(getattr(live, "agent", "")),
+        unattended=_unattended(live, key),
+        grants=_grants(getattr(live, "access_grants", ())),
+    )
+
+
+def _place_project(project_id: str) -> str | None:
+    """The folder project *project_id* binds, "" for none; None when there is no such project, or
+    its record cannot be read."""
+    try:
+        from personalclaw.tasks.hierarchy import HierarchyStore
+
+        project = HierarchyStore().get_project(project_id)
+    except Exception:  # noqa: BLE001 - an unreadable project is no project
+        logger.debug("project %r: record unreadable for its place", project_id, exc_info=True)
+        return None
+    return _text(getattr(project, "workspace_dir", "")) if project is not None else None
+
+
+def _agent_folder(agent: str) -> str:
+    """The folder agent *agent* declares it works in (``default_dir``), "" for none."""
+    try:
+        from personalclaw.config.loader import AppConfig
+
+        profile = (AppConfig.load().agents or {}).get(agent)
+    except Exception:  # noqa: BLE001 - an unreadable config declares no folder
+        logger.debug("agent %r: config unreadable for its place", agent, exc_info=True)
+        return ""
+    return _text(getattr(profile, "default_dir", "")) if profile is not None else ""
+
+
+def _partition_id(folder: str) -> str:
+    """The id the memory partition a session working in *folder* reads is listed by:
+    :data:`GLOBAL_PARTITION` for the global memory, else its directory's name."""
+    part = partition_for(folder)
+    return GLOBAL_PARTITION if part == partition_for(None) else part.name
+
+
+def _trusted(folder: str) -> bool:
+    from personalclaw.guardrails.project_trust import DECISION_TRUSTED, project_decision
+
+    return project_decision(folder) == DECISION_TRUSTED
+
+
+place.wire_lookups(
+    place.Lookups(
+        chain=_place_chain,
+        held=_place_held,
+        session=lambda live: _held_open(live, _text(getattr(live, "key", ""))),
+        project=_place_project,
+        agent_folder=_agent_folder,
+        partition=_partition_id,
+        is_the_workspace=is_the_workspace,
+        trusted=_trusted,
+    )
+)

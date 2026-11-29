@@ -542,7 +542,7 @@ MIXED_INTERNAL_ROUTES: frozenset[str] = frozenset(
         "POST /api/prompts/{name:.+}/render",  # `prompt_render`
         "GET /api/autonudge/session/{session_name}",  # `loop_nudge_stop` finds its loop ...
         "DELETE /api/autonudge/{loop_id}",  # ... and stops it
-        "GET /api/chat/sessions/bound-project",  # the artifact tools' project, in `mcp-core`
+        "GET /api/chat/sessions/place",  # the calling session's place, in `mcp-core`
         "GET /api/context",  # `get_context`
         "POST /api/triggers/{id}/run",  # `automation_run`, `personalclaw cron trigger`
         "POST /api/auth/rotate-key",  # `personalclaw auth rotate-key`

@@ -22,8 +22,8 @@ that process. Three properties are worth more than the happy path and are pinned
   worst unservable;
 * an unscoped session must stamp "" and never a default project (filing work under a
   project the user never chose is worse than an unstamped artifact);
-* the endpoint answers for the chat ``X-Session-Key`` names, which the tool server sets to
-  the chat it serves, and with no header, ``dashboard:ui`` or an unknown chat it answers no
+* the place route answers for the session ``X-Session-Key`` names, which the tool server sets
+  to the chat it serves, and with no header, ``dashboard:ui`` or an unknown chat it answers no
   project, never a default.
 """
 
@@ -39,6 +39,12 @@ from personalclaw import artifact_project, mcp_core
 from personalclaw.mcp_core import _CURRENT_SESSION_KEY
 
 
+def _serves(monkeypatch, key: str) -> None:
+    """The tool server serves the session *key* (``mcp_core._resolve_session_key``)."""
+    monkeypatch.setattr(mcp_core, "_resolve_session_key", lambda: key)
+    monkeypatch.setattr(artifact_project, "_resolve_session_key", lambda: key)
+
+
 class TestNativePathNeverAsksTheGateway:
     def test_a_bound_contextvar_short_circuits_before_any_http(self, monkeypatch):
         monkeypatch.setattr(
@@ -46,9 +52,9 @@ class TestNativePathNeverAsksTheGateway:
         )
         called: list[str] = []
         monkeypatch.setattr(
-            artifact_project,
-            "session_bound",
-            lambda: called.append("http") or artifact_project.Project("", ""),
+            artifact_project.place,
+            "calling_place",
+            lambda: called.append("http") or artifact_project.place.EMPTY,
         )
         assert artifact_project.current().id == "p-native"
         assert called == [], "the native path must not fall through to the gateway read"
@@ -91,26 +97,26 @@ class TestAcpPathResolvesFromTheSessionKey:
         _CURRENT_SESSION_KEY.reset(token)
 
     def test_the_bound_project_is_stamped(self, monkeypatch):
-        monkeypatch.setattr(artifact_project, "_resolve_session_key", lambda: "dashboard:acp-chat")
+        _serves(monkeypatch, "dashboard:acp-chat")
         seen: list[str] = []
         monkeypatch.setattr(
             "personalclaw.mcp_core._get",
             lambda path: seen.append(path) or {"project_id": "p-acp"},
         )
         assert artifact_project.current().id == "p-acp"
-        assert seen == ["/api/chat/sessions/bound-project"]
+        assert seen == ["/api/chat/sessions/place"]
 
     def test_an_unscoped_session_stamps_nothing(self, monkeypatch):
         """A 200 with an empty id is the normal unscoped answer — not an error, and not a
         reason to substitute a default."""
-        monkeypatch.setattr(artifact_project, "_resolve_session_key", lambda: "dashboard:acp-chat")
+        _serves(monkeypatch, "dashboard:acp-chat")
         monkeypatch.setattr("personalclaw.mcp_core._get", lambda path: {"project_id": ""})
         assert artifact_project.current().id == ""
 
     def test_no_session_identity_asks_nothing(self, monkeypatch):
         """No session identity at all: the key the class's fixture binds is unbound for this
         test's duration, so the bound key and the resolver agree there is none."""
-        monkeypatch.setattr(artifact_project, "_resolve_session_key", lambda: "")
+        _serves(monkeypatch, "")
         calls: list[str] = []
         monkeypatch.setattr(
             "personalclaw.mcp_core._get", lambda path: calls.append(path) or {"project_id": "p"}
@@ -125,14 +131,14 @@ class TestAcpPathResolvesFromTheSessionKey:
     def test_a_gateway_error_stamps_nothing_and_does_not_raise(self, monkeypatch):
         """``_get`` reports transport failure as ``{"error": ...}`` rather than raising, so
         an unreachable gateway must not become a stamped project OR a failed save."""
-        monkeypatch.setattr(artifact_project, "_resolve_session_key", lambda: "dashboard:acp-chat")
+        _serves(monkeypatch, "dashboard:acp-chat")
         monkeypatch.setattr(
             "personalclaw.mcp_core._get", lambda path: {"error": "Connection refused"}
         )
         assert artifact_project.current().id == ""
 
     def test_a_raising_bridge_stamps_nothing(self, monkeypatch):
-        monkeypatch.setattr(artifact_project, "_resolve_session_key", lambda: "dashboard:acp-chat")
+        _serves(monkeypatch, "dashboard:acp-chat")
 
         def _boom(path):
             raise RuntimeError("socket exploded")
@@ -164,11 +170,8 @@ class TestTheProcessDecidesWhoAnswers:
         )
         token = _CURRENT_SESSION_KEY.set("dashboard:acp-chat")
         try:
-            assert artifact_project.session_bound().id == "p1"
-            assert calls == ["/api/chat/sessions/bound-project"]
-            calls.clear()
             assert artifact_project.current().id == "p1"
-            assert calls == ["/api/chat/sessions/bound-project"]
+            assert calls == ["/api/chat/sessions/place"]
         finally:
             _CURRENT_SESSION_KEY.reset(token)
 
@@ -213,7 +216,7 @@ class TestTheProcessDecidesWhoAnswers:
             monkeypatch.setenv("PERSONALCLAW_SESSION_KEY", "dashboard:native-turn")
             token = _CURRENT_SESSION_KEY.set("")
         try:
-            got = artifact_project.session_bound().id
+            got = artifact_project.current().id
         finally:
             _CURRENT_SESSION_KEY.reset(token)
         assert calls == [], f"the gateway issued a request to itself: {calls}"
@@ -221,10 +224,20 @@ class TestTheProcessDecidesWhoAnswers:
 
 
 class TestTheEndpointKeysOffTheHeaderOnly:
-    """`api_chat_session_bound_project` answers for the chat the call names in X-Session-Key
-    beside PersonalClaw's internal credential (the tool server names the chat it serves), never
-    for one named in its path or query, and answers no Project to an app's token or to work
-    that is no chat's."""
+    """`api_chat_session_place` answers for the session the call names in X-Session-Key beside
+    PersonalClaw's internal credential (the tool server names the chat it serves), never for one
+    named in its path or query, and answers no Project to an app's token or to work that is in
+    no chat or project."""
+
+    @pytest.fixture(autouse=True)
+    def _projects(self, tmp_path, monkeypatch):
+        """The projects the chats are in, in the test's own home: a chat's project is its place's
+        only while it exists."""
+        from personalclaw.tasks.hierarchy import HierarchyStore
+
+        monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path / "home"))
+        store = HierarchyStore()
+        self.ids = {name: store.create_project(name).id for name in ("p-a", "p-harbour", "p")}
 
     def _request(self, headers: dict, sessions: dict):
         """A call an agent CLI's tools make: the internal credential, naming their session."""
@@ -237,46 +250,47 @@ class TestTheEndpointKeysOffTheHeaderOnly:
         request.headers = {"X-Internal-Secret": "the-gateways-own", **headers}
         return request
 
-    async def _call(self, request):
-        from personalclaw.dashboard.chat_handlers import api_chat_session_bound_project
+    def _chat(self, project: str) -> SimpleNamespace:
+        return SimpleNamespace(project_id=self.ids.get(project, project), workspace_dir="")
 
-        resp = await api_chat_session_bound_project(request)
+    async def _call(self, request):
+        from personalclaw.dashboard.chat_handlers import api_chat_session_place
+
+        resp = await api_chat_session_place(request)
         import json
 
-        return json.loads(resp.body.decode())
+        return json.loads(resp.body.decode())["project_id"]
 
     @pytest.mark.asyncio
     async def test_the_header_names_the_session(self):
-        sessions = {"a": SimpleNamespace(project_id="p-a")}
+        sessions = {"a": self._chat("p-a")}
         got = await self._call(self._request({"X-Session-Key": "dashboard:a"}, sessions))
-        assert got == {"project_id": "p-a"}
+        assert got == self.ids["p-a"]
 
     @pytest.mark.asyncio
     async def test_an_absent_header_is_an_empty_id_not_an_error(self):
-        got = await self._call(self._request({}, {"a": SimpleNamespace(project_id="p-a")}))
-        assert got == {"project_id": ""}
+        got = await self._call(self._request({}, {"a": self._chat("p-a")}))
+        assert got == ""
 
     @pytest.mark.asyncio
     async def test_the_ui_pseudo_session_resolves_to_nothing(self):
         """``dashboard:ui`` is the browser's own key, not a chat session — the same
         exclusion ``handlers/context._session_project_id`` makes."""
         got = await self._call(
-            self._request(
-                {"X-Session-Key": "dashboard:ui"}, {"ui": SimpleNamespace(project_id="p")}
-            )
+            self._request({"X-Session-Key": "dashboard:ui"}, {"ui": self._chat("p")})
         )
-        assert got == {"project_id": ""}
+        assert got == ""
 
     @pytest.mark.asyncio
     async def test_an_unknown_session_resolves_to_nothing(self):
         got = await self._call(self._request({"X-Session-Key": "dashboard:ghost"}, {}))
-        assert got == {"project_id": ""}
+        assert got == ""
 
     @pytest.mark.asyncio
     async def test_a_session_with_no_project_resolves_to_empty_never_a_default(self):
-        sessions = {"a": SimpleNamespace(project_id="")}
+        sessions = {"a": self._chat("")}
         got = await self._call(self._request({"X-Session-Key": "dashboard:a"}, sessions))
-        assert got == {"project_id": ""}
+        assert got == ""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -284,23 +298,23 @@ class TestTheEndpointKeysOffTheHeaderOnly:
     )
     async def test_work_that_is_no_chats_resolves_to_nothing(self, work):
         """A chat that has the name after the colon is not this work's chat."""
-        sessions = {"nightly": SimpleNamespace(project_id="p-harbour")}
+        sessions = {"nightly": self._chat("p-harbour")}
         got = await self._call(self._request({"X-Session-Key": work}, sessions))
-        assert got == {"project_id": ""}
+        assert got == ""
 
 
 def test_the_literal_route_is_registered_before_the_dynamic_one():
     """Vacuity floor for the route itself: registered AFTER ``{session}`` it would be
-    captured as a session named "bound-project" and the endpoint would be unreachable —
+    captured as a session named "place" and the endpoint would be unreachable —
     the exact hazard ``bulk``/``templates`` are commented for in ``dashboard/routes.py``."""
     import pathlib
 
     import personalclaw
 
     src = (pathlib.Path(personalclaw.__file__).parent / "dashboard" / "routes.py").read_text()
-    lit = src.index('add_get("/api/chat/sessions/bound-project"')
+    lit = src.index('add_get("/api/chat/sessions/place"')
     dyn = src.index('add_get("/api/chat/sessions/{session}"')
-    assert lit < dyn, "bound-project must register before the {session} pattern"
+    assert lit < dyn, "place must register before the {session} pattern"
 
 
 class TestANameIsDedupedInItsOwnProject:
@@ -495,7 +509,7 @@ class TestAFailedLookupIsSaidAloud:
         caplog.set_level(logging.WARNING)
         said = ma._call_tool("artifact_save", {**args, "name": "Berth plan, final"})
         assert "updated it in place" in said, said
-        assert not [url for url in asked if url.endswith("/api/chat/sessions/bound-project")], asked
+        assert not [url for url in asked if url.endswith("/api/chat/sessions/place")], asked
         assert self._said_aloud(caplog) == []
 
     def test_an_unscoped_docx_of_the_same_name_and_a_failed_lookup_make_a_new_row(

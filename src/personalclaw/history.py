@@ -1596,9 +1596,7 @@ class HistoryConsolidator:
         """Seal the ended session *key* in the memory it keeps (:meth:`_kept_in`) and mirror
         memory to the vault (:meth:`consolidate_session`). The seal is the session's own work
         (:meth:`_as_its_work`)."""
-        from personalclaw import memory_locality
-
-        kept = self._kept_in(memory_locality.chat_folder(self._log.get_metadata(key)))
+        kept = self._kept_in(self._source_folder(key))
         with self._as_its_work(key):
             try:
                 swept = kept.service.seal_session(key) if kept is not None else 0
@@ -1748,8 +1746,15 @@ class HistoryConsolidator:
                 finally:  # a pass that ends before its mark keeps nothing it read either
                     self._log._end_consolidation_read(key)
 
+    def _source_folder(self, key: str) -> str:
+        """The folder whose memory session *key* keeps: its place's source folder
+        (``place.place_of``), read from this consolidator's log for a chat that is not open."""
+        from personalclaw import memory_locality, place  # noqa: F401 - memory_locality wires place
+
+        return place.place_of(key, log=self._log).source_folder
+
     def _kept_in(self, folder: str) -> _KeptMemory | None:
-        """The memory a chat working in *folder* keeps (``memory_locality.chat_folder``): the
+        """The memory a chat working in *folder* keeps (its place's source folder): the
         folder's own partition, as every turn of the chat reads it, or the global memory, this
         consolidator's own, for no folder or the gateway's workspace. None when the folder was one
         of PersonalClaw's own and is gone: its partition went with it, so nothing more is kept."""
@@ -1775,7 +1780,7 @@ class HistoryConsolidator:
 
         A chat deleted while a model answered for it keeps nothing more: its deletion forgot what
         memory held of it, and nothing it would write now is (:meth:`_was_deleted`)."""
-        from personalclaw import memory_locality, memory_writes
+        from personalclaw import memory_writes
         from personalclaw.own_words import her_turns
 
         try:
@@ -1789,7 +1794,7 @@ class HistoryConsolidator:
             hers = her_turns(self._log.read_messages(key)[:total], total - len(unconsolidated))
 
             meta = self._log.get_metadata(key)
-            folder = memory_locality.chat_folder(meta)
+            folder = self._source_folder(key)
             kept = self._kept_in(folder)
             if kept is None:
                 logger.info("Not consolidating %s: the folder it worked in is gone", key)

@@ -1733,8 +1733,9 @@ ROUTE_AUTHZ: dict[str, OwnerOnly | AppMay] = {
     ),
     "GET /api/chat/sessions/templates": OwnerOnly(_CHAT_TEMPLATES),
     # Keyed off the caller's `X-Session-Key`: the chat's own tools ask it, as the chat they run in.
-    "GET /api/chat/sessions/bound-project": OwnerOnly(
-        "which project one of your chats is bound to — the chat's own tools ask, as that chat"
+    "GET /api/chat/sessions/place": OwnerOnly(
+        "where one of your chats works: its project, its folder and the folders it reaches — the "
+        "chat's own tools ask, as that chat"
     ),
     "GET /api/chat/sessions/model-reach": OwnerOnly(
         "whether one of your chats is Incognito or Temporary — the chat's own tools ask, as that "
