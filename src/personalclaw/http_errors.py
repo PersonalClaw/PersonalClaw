@@ -481,6 +481,16 @@ HTTP_ERROR_CODES: dict[str, str] = {
     "one_link_required": "A one-link target is required.",
     "one_link_rejected": "The submitted one-link target was rejected.",
     "project_not_found": "No such project.",
+    # `/api/project-defaults/{id}` (#4256): a default that cannot be saved names its key in
+    # `error.key`; a permission mode looser than Trust reads is refused, not invalid.
+    "project_default_invalid": (
+        "That project default cannot be saved; the message names the key and why. "
+        "Nothing was saved."
+    ),
+    "project_default_refused": (
+        "A project's new chats may start in Normal or Trust reads only. Nothing was saved."
+    ),
+    "project_defaults_owner_only": "Only you set how new chats in your projects start.",
     # `PUT /api/projects/settings` (the default project, or a pin). 409 rather than 404: it exists
     # and the request is valid once it is restored — an archived project is off every picker, so
     # it cannot be where new work starts.

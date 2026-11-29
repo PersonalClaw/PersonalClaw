@@ -331,6 +331,10 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
     from personalclaw.dashboard.handlers.listening import register_listening_routes
 
     register_listening_routes(app)
+    # How new chats in a project start (#4256): the owner's only.
+    from personalclaw.dashboard.handlers.project_defaults import register_project_defaults_routes
+
+    register_project_defaults_routes(app)
     # The buddy's policy (#3901): its knobs and the notification posture, the owner's only.
     from personalclaw.dashboard.handlers.buddy import register_buddy_routes
 

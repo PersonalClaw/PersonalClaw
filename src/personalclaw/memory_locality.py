@@ -1174,6 +1174,7 @@ def _place_held(state: Any, log: Any, key: str) -> place.Held:
         agent=_text(record.get("agent")),
         unattended=_unattended(None, key),
         grants=_grants(record.get("access_grants")),
+        project_folders=_project_folders(record.get("project_defaults")),
     )
 
 
@@ -1186,7 +1187,31 @@ def _held_open(live: Any, key: str) -> place.Held:
         agent=_text(getattr(live, "agent", "")),
         unattended=_unattended(live, key),
         grants=_grants(getattr(live, "access_grants", ())),
+        project_folders=_project_folders(getattr(live, "project_defaults", None)),
     )
+
+
+def taken_defaults(key: str, *, state: Any = None) -> dict[str, Any]:
+    """The copy of its project's defaults the open chat *key* took when it was made
+    (``tasks.project_defaults.taken``): ``{}`` for none, for work that is no chat's, for a chat
+    that is not open and outside the gateway. What its runtime is built from
+    (``providers.provider_bridge``), read once at the build."""
+    from personalclaw.tasks import project_defaults
+
+    name = _chat_name(key) if key else None
+    sessions = getattr(_gateway_state(state), "_sessions", None) if name is not None else None
+    live = sessions.get(name) if isinstance(sessions, dict) else None
+    if live is None:
+        return {}
+    return project_defaults.taken_from(getattr(live, "project_defaults", None))
+
+
+def _project_folders(taken: Any) -> tuple[str, ...]:
+    """The extra folders a chat's copy of its project's defaults gives it, read through the one
+    reader (``tasks.project_defaults.taken_from``)."""
+    from personalclaw.tasks import project_defaults
+
+    return project_defaults.taken_folders(project_defaults.taken_from(taken))
 
 
 def _place_project(project_id: str) -> str | None:

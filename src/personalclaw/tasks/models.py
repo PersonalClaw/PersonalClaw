@@ -1036,6 +1036,11 @@ class Project:
     # A file written before the field existed has no key, and the gateway's boot gives it its
     # answer once (``projects.backfill_made_for``).
     made_for: str | None = None
+    # How a new chat in this project starts (``tasks.project_defaults``): its agent, model,
+    # effort, permission mode, extra folders and starters, every key optional. Only
+    # ``HierarchyStore.set_project_defaults`` writes it, from the owner's route; no request body to
+    # the project routes, no tool and no import sets it, and the project reads omit it.
+    defaults: dict[str, Any] = field(default_factory=dict)
     created_at: str = ""
     updated_at: str = ""
 
@@ -1066,9 +1071,16 @@ class Project:
             brief=str(d.get("brief") or ""),
             origin_harness=str(d.get("origin_harness") or ""),
             made_for=made_for_value(d.get("made_for")),
+            defaults=_project_defaults(d.get("defaults"), d.get("id", "")),
             created_at=d.get("created_at", ""),
             updated_at=d.get("updated_at", ""),
         )
+
+
+def _project_defaults(raw: Any, project_id: Any) -> dict[str, Any]:
+    from personalclaw.tasks import project_defaults
+
+    return project_defaults.read(raw, project_id=str(project_id or ""))
 
 
 #: What a project's ``made_for`` starts with when a loop made it.

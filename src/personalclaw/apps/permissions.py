@@ -333,6 +333,12 @@ OWNER_ONLY_API_PATHS: dict[str, str] = {
     # The buddy's policy (#3901): whether your buddy shows, and whether your notifications are
     # muted or in quiet hours right now.
     "/api/buddy": "your buddy's settings, and whether your notifications are muted or quiet now",
+    # A project's defaults (#4256): the agent, model, permission mode and extra folders every new
+    # chat in the project starts with. An app that could write them would choose how your next
+    # chats there run and what they reach without asking.
+    "/api/project-defaults": (
+        "how new chats in your projects start: their agent, model, permission and folders"
+    ),
     # #2964's measured hole: `GET /api/ws/terminal/{id}` + an app token returned 101 and
     # ran `whoami` as the owner. No handler check existed — `api_terminal_ws` authorizes on
     # `request.get("user")` plus the feature flag, both of which an app-scoped request
@@ -908,6 +914,11 @@ _A_PROJECTS_SESSIONS_ARE_GIVEN = (
         "workspace_dir",
         "choosing the folder a project's sessions work in — they read, write and run commands "
         "there, and an agent CLI follows the instruction files it finds there",
+    ),
+    OwnerOnlyField(
+        "defaults",
+        "choosing how a project's new chats start — their agent, model, permission mode and the "
+        "folders they reach without asking (set on /api/project-defaults alone)",
     ),
 )
 

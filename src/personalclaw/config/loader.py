@@ -5606,9 +5606,14 @@ def resolve_agent_bindings(
 
 
 def resolve_session_workspace(
-    config: "AppConfig", agent_name: str | None, current: str = ""
+    config: "AppConfig", agent_name: str | None, current: str = "", *, project_folder: str = ""
 ) -> str:
     """The working directory a session should carry after binding *agent_name*.
+
+    In the place's order (``place``): a folder set for the chat, then its project's bound folder
+    (*project_folder*), then the agent's declared one, then the workspace. So a chat in a project
+    that binds a folder keeps the folder it works in when its agent changes, and starts in the
+    project's folder when it has none.
 
     Implements ``AgentProfile.default_dir``'s declared contract verbatim — *"Empty
     inherits the workspace root. Overridable per-session."*:
@@ -5623,6 +5628,8 @@ def resolve_session_workspace(
     had explicitly bound elsewhere — the real-home escape, where the relocation
     also landed outside every configured home.
     """
+    if project_folder.strip():
+        return str(current or "").strip() or project_folder.strip()
     profile = (config.agents or {}).get(agent_name) if agent_name else None
     declared = str(getattr(profile, "default_dir", "") or "").strip() if profile else ""
     if declared:

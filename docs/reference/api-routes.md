@@ -6,7 +6,7 @@
      tests/rails/test_docs_api_reference.py. Hand edits are reverted by the next
      regeneration and red CI in the meantime. -->
 
-Every HTTP route the gateway registers: **986 registrations** over **800 distinct paths** — 979 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
+Every HTTP route the gateway registers: **988 registrations** over **801 distinct paths** — 981 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
 
 **This list is generated, not maintained.** It is rendered from the route registrations in the source tree — the same census that produces the offline reference shipped inside the package and the live `GET /api/manifest` — so a route added to the code without a row here reds CI rather than quietly becoming an undocumented surface. The count above is therefore the real count, not an aspiration.
 
@@ -20,7 +20,7 @@ Read [the API overview](api-overview.md) first for the things every route shares
 
 ## Route families
 
-The 136 families the surface divides into, largest first.
+The 137 families the surface divides into, largest first.
 
 | Family | Registrations | Distinct paths |
 |---|---|---|
@@ -98,6 +98,7 @@ The 136 families the surface divides into, largest first.
 | `/api/heartbeat` | 2 | 2 |
 | `/api/incidents` | 2 | 2 |
 | `/api/listening` | 2 | 1 |
+| `/api/project-defaults` | 2 | 1 |
 | `/api/resilience` | 2 | 2 |
 | `/api/running` | 2 | 2 |
 | `/api/session` | 2 | 2 |
@@ -163,7 +164,7 @@ The 136 families the surface divides into, largest first.
 
 ## Agent-callable routes
 
-The 979 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
+The 981 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
 
 | Method | Path | Summary |
 |---|---|---|
@@ -863,6 +864,8 @@ The 979 routes an agent drives directly. After any mutating call (POST/PUT/PATCH
 | `GET` | `/api/proactive/digest` | the digest card, assembled from the last digest run. |
 | `POST` | `/api/proactive/digest/reply` | one tap or one typed reply. Body ``{run_id, text}``. |
 | `POST` | `/api/proactive/install` | the pack card's first install, and the reconcile; yours alone. |
+| `GET` | `/api/project-defaults/{project_id}` | a project's defaults and their revision. |
+| `PUT` | `/api/project-defaults/{project_id}` | replace a project's defaults, under If-Match. |
 | `GET` | `/api/projects` | _(no summary)_ |
 | `POST` | `/api/projects` | _(no summary)_ |
 | `POST` | `/api/projects/import` | import a project archive (multipart `file`). |

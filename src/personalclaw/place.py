@@ -17,11 +17,12 @@ and an unknown session have the empty place (:data:`EMPTY`), never a default pro
 **Read per call.** Nothing is kept between calls, so a chat moved to another folder
 (``running_turn.rebind``) answers its new place at the next call.
 
-**Extra folders** are a chat's own: the folders the owner granted it on the agent's request, kept
-in the chat record's ``access_grants``. One is in the place only for a turn the owner asked for
-(*asked_by* is ``{}``, the landed who-asked rule) that runs attended; for any other turn, and when
-nobody says who asked, the place has none. They widen the file tools' reach (``file_scope``) and
-never an unattended run's bounds (``run_bounds``).
+**Extra folders** are a chat's own: those its project's defaults gave it when it was made (origin
+``project``, kept in its record's ``project_defaults``), and the folders the owner granted it on
+the agent's request, kept in the chat record's ``access_grants`` (origin ``access``). One is in the
+place only for a turn the owner asked for (*asked_by* is ``{}``, the landed who-asked rule) that
+runs attended; for any other turn, and when nobody says who asked, the place has none. They widen
+the file tools' reach (``file_scope``) and never an unattended run's bounds (``run_bounds``).
 
 **Outside the import cycle.** Nearly every unit that asks imports this module, so it imports
 nothing from the package: the units that keep the records are inside the package's biggest import
@@ -115,7 +116,8 @@ class Held:
     a run in no project) or ``none`` (no place: an app's own work, a run that is gone, an unknown
     session). For a chat, ``folder`` is the one it holds (the workspace for a record that holds
     none, as a restore gives it), ``agent`` the agent it runs, ``unattended`` whether its turn runs
-    with nobody watching, and ``grants`` its record's ``access_grants`` as stored."""
+    with nobody watching, ``grants`` its record's ``access_grants`` as stored, and
+    ``project_folders`` the extra folders its project's defaults gave it when it was made."""
 
     kind: str
     project_id: str = ""
@@ -123,6 +125,9 @@ class Held:
     agent: str = ""
     unattended: bool = False
     grants: tuple[Any, ...] = ()
+    #: The extra folders the copy of its project's defaults gives the chat
+    #: (``tasks.project_defaults.taken_folders``), as recorded.
+    project_folders: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -225,7 +230,7 @@ def place_of(
         if held.kind != "chat":
             return EMPTY
         own = n == 0 and asked_by is not None and not asked_by and not held.unattended
-        return _chat_place(lookups, held, grants=held.grants if own else ())
+        return _chat_place(lookups, held, own=own)
     return EMPTY
 
 
@@ -235,7 +240,7 @@ def of_session(session: Any, *, asked_by: Mapping[str, Any] | None = None) -> Pl
     lookups = _wired()
     held = lookups.session(session)
     own = asked_by is not None and not asked_by and not held.unattended
-    return _chat_place(lookups, held, grants=held.grants if own else ())
+    return _chat_place(lookups, held, own=own)
 
 
 def of_project(project_id: str) -> Place:
@@ -327,7 +332,9 @@ def _project_place(lookups: Lookups, project_id: str) -> Place:
     return _place(lookups, project_id, folder, "project" if folder else "none")
 
 
-def _chat_place(lookups: Lookups, held: Held, *, grants: Iterable[Any]) -> Place:
+def _chat_place(lookups: Lookups, held: Held, *, own: bool) -> Place:
+    """*held*'s place. *own*: the turn is the owner's own, attended, so its extra folders are in
+    it: its project's, then its access grants."""
     bound = lookups.project(held.project_id) if held.project_id else None
     project_id = held.project_id if bound is not None else ""
     folder = held.folder
@@ -340,7 +347,18 @@ def _chat_place(lookups: Lookups, held: Held, *, grants: Iterable[Any]) -> Place
         origin = "agent"
     else:
         origin = "thread"
-    return _place(lookups, project_id, folder, origin, _access_folders(grants))
+    extras = [*_project_folders(held.project_folders), *_access_folders(held.grants)] if own else []
+    return _place(lookups, project_id, folder, origin, extras)
+
+
+def _project_folders(folders: Iterable[str]) -> list[ExtraFolder]:
+    """The extra folders the chat's project gave it, each resolved, with no end: the chat may read
+    and change files in them as in its working folder."""
+    return [
+        ExtraFolder(_real(f), "project", "read_write", None)
+        for f in folders
+        if isinstance(f, str) and os.path.isabs(os.path.expanduser(f))
+    ]
 
 
 def _access_folders(grants: Iterable[Any]) -> list[ExtraFolder]:

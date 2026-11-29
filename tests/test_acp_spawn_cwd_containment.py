@@ -167,9 +167,10 @@ def test_the_agent_bind_path_resolves_the_workspace_through_the_contract():
     profile just to read one assignment back; the string this checks IS the seam.
     """
     src = Path(personalclaw.__file__).resolve().parent
-    # The create door binds in chat_handlers; every door that hands a chat to another agent goes
-    # through running_turn.to_agent.
-    for module in ("chat_handlers.py", "running_turn.py"):
+    # The create door binds in chat_defaults.start_in (what a new chat takes, its project's
+    # defaults included); every door that hands a chat to another agent goes through
+    # running_turn.to_agent.
+    for module in ("chat_defaults.py", "running_turn.py"):
         path = src / "dashboard" / module
         assert path.is_file(), f"{module} moved — this rail no longer covers the bind path"
         text = path.read_text(encoding="utf8")

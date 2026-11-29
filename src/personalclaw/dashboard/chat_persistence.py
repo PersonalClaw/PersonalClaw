@@ -34,6 +34,7 @@ from personalclaw.history import (
 )
 from personalclaw.security import redact_credentials, redact_exfiltration_urls, redact_for_display
 from personalclaw.task_modes import VALID_TASK_MODES
+from personalclaw.tasks import project_defaults
 from personalclaw.transcript_rewrites import messages_unchanged
 from personalclaw.turn_source import TURN_STARTS, source_of
 
@@ -212,6 +213,7 @@ _CREATE_TIME_META_KEYS = frozenset(
         "reasoning_effort",
         "workspace_dir",
         "project_id",
+        "project_defaults",
         "task_mode",
         "tab_id",
         "app",
@@ -509,6 +511,9 @@ def _restore_runtime_binding(state: DashboardState, session: _ChatSession, meta:
     _pid = meta.get("project_id")
     if isinstance(_pid, str) and _pid:
         session.project_id = _pid
+    # The copy of its project's defaults it took when it was made, read back through the one
+    # reader, so a hand-edited record yields defaults of the closed table or none.
+    session.project_defaults = project_defaults.taken_from(meta.get("project_defaults"))
     if meta.get("mode"):
         session.mode = meta["mode"]
     # Re-normalized against the closed set on read, so a hand-edited meta line can
@@ -1181,6 +1186,8 @@ def save_session_to_history(
         # merely unsaved: it CLOBBERS any out-of-band write at the end of the next turn.
         if session.project_id:
             meta_line["project_id"] = session.project_id
+        if session.project_defaults:
+            meta_line["project_defaults"] = session.project_defaults
         # Runtime binding. The chat picker's bind endpoint already persists the
         # ephemeral ACP override with ``update_metadata`` — but this function REBUILDS
         # the whole meta line from the in-memory session on every turn, so omitting the

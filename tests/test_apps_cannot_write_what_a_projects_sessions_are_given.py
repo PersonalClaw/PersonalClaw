@@ -108,11 +108,12 @@ MINUTES_LIST = "Planning sync — action items"
 #: What every session in a project is given, or works in, by the field of a create that writes it,
 #: with what an app would send. An empty brief is still a brief named: the refusal is decided on
 #: the field, before its value is read.
-THE_PROJECTS_OWN: list[tuple[str, str]] = [
+THE_PROJECTS_OWN: list[tuple[str, Any]] = [
     ("brief", THE_APPS_BRIEF),
     ("brief", ""),
     ("agent_instructions_template", THE_APPS_STEPS),
     ("workspace_dir", "/srv/garden-plan"),
+    ("defaults", {"permission_mode": "trust_reads", "extra_folders": ["/srv/garden-plan"]}),
 ]
 
 #: Every write only you make, with what a call would send.
