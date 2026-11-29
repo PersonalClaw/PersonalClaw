@@ -55,12 +55,12 @@ export function ScheduleWidget({ navigate }: RouteProps) {
     // `read.schedule` is the only thing separating "nothing fired" from "we have not looked yet".
     // Sits directly against the state it stands in for, so the two arms of the gate are adjacent and
     // the noun comes from the sentence below it (`ui/loadingNounPairing`).
-    if (!read.schedule) return <ListSkeleton rows={4} what="recent scheduled runs" />
+    if (!read.schedule) return <ListSkeleton rows={4} what="runs" />
     return (
       <SlotEmptyState
         icon={CalendarClock}
         action={<SlotAction icon={Plus} onClick={() => navigate('triggers/new')}>New trigger</SlotAction>}
-      >No recent scheduled runs. Triggers you set up appear here as they fire.</SlotEmptyState>
+      >No runs yet. Triggers show here when they run.</SlotEmptyState>
     )
   }
 

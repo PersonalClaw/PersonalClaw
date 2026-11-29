@@ -452,7 +452,7 @@ describe('Discover is the replay entry, and it cannot be lost', () => {
     location.hash = '#/discover'
     renderApp()
     expect(await screen.findByRole('button', { name: 'Start the tour' })).toBeInTheDocument()
-    expect(await screen.findByText('Discover is off')).toBeInTheDocument()
+    expect(await screen.findByText('Tips are off')).toBeInTheDocument()
   })
 
   it('survives a failed tips fetch, which is when a lost user needs it most', async () => {

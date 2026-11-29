@@ -529,7 +529,7 @@ for (const theme of THEMES) {
           },
         })
       })
-      // Recent activity is a band of Home's Overview view.
+      // Recent trigger runs is a band of Home's Overview view.
       await gotoRoute(page, 'dashboard?view=overview')
       await expect(page.getByText('Nothing ran recently.', { exact: true }), 'the stub reached the card').toBeVisible()
       await checkSurface(

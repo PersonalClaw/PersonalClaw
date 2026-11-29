@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { ScheduleRun } from '../../../lib/api'
 
-// ── Recent activity says "Nothing ran recently." and nothing more ───────────────────────────────
+// ── Recent trigger runs says "Nothing ran recently." and nothing more ───────────────────────────────
 //
 // With every recent fire held (quiet hours, a condition, a rung), the card read "Nothing ran
 // recently — every recent fire was held by a gate." and offered to show the held fires: a caveat
@@ -27,7 +27,7 @@ vi.mock('../DashboardLive', () => ({
 const { ScheduleWidget } = await import('./ScheduleWidget')
 const route = { sub: '', navigate: vi.fn(), navEpoch: 0, query: {}, setQuery: vi.fn() }
 
-describe('Recent activity with every recent fire held', () => {
+describe('Recent trigger runs with every recent fire held', () => {
   it('says nothing ran, with no caveat', () => {
     render(<ScheduleWidget {...route} />)
 

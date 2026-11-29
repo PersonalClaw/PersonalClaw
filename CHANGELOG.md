@@ -20,6 +20,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 ### Changed
 
 - **The Nix flake installs 0.4.3.**
+- **Home's sections and empty states say more in fewer words: Your widgets is Pinned, Recent activity is Recent trigger runs (it only ever held those), an agent's spend line reads Unattended today, and an agents' day that couldn't load offers Retry.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
 
 ### Fixed
