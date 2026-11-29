@@ -232,7 +232,6 @@ TOLERATED: tuple[Tolerated, ...] = (
         "never the release. Each job ends by saying so as an error, the manifest notes that the "
         "release has no APK, and a rehearsal, on main, still fails loudly "
         "(tests/rails/test_ci_contract.py, the Android signing row).",
-        pending=True,
     ),
     *(
         Tolerated(

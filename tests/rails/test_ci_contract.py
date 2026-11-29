@@ -7756,8 +7756,8 @@ def _a_masked_shard_list_through_run_job(root: Path) -> None:
     mask.plant(root)
 
 
-#: The file of the masking row's one pending entry (``ci_masking.Tolerated.pending``): absent
-#: until its use lands, so the entry matches nothing and passes.
+#: The Android APK workflow, the file whose entry landed pending (``ci_masking.Tolerated.pending``)
+#: before the file did: it is there now, so its entry must match like any other.
 _PENDING_FILE = ".github/workflows/android-apk.yml"
 _ON_A_RELEASE = "${{ startsWith(github.ref, 'refs/tags/v') }}"
 
@@ -7775,6 +7775,31 @@ def test_a_pending_masking_entry_names_one_literal_file_the_row_reads() -> None:
                  "scripts/x.sh"):  # fmt: skip
         planted = ci_masking.Tolerated(file, ("build",), None, "planted", pending=True)
         assert not ci_masking.pending_problems((planted,)), f"{file} is one the row reads"
+
+
+#: A workflow the masking row reads, named by a planted pending entry and absent from its scaffold.
+_PLANTED_PENDING = ".github/workflows/a-pending-site.yml"
+
+
+def test_a_pending_entry_waits_while_its_file_is_absent_and_unmarked_it_reds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The wait the mark buys, held with no entry on the tree pending: on the masking row's
+    scaffold, a planted pending entry whose file is absent passes, and the same entry unmarked
+    reds as one that matches nothing."""
+    ci_masking.scaffold(tmp_path)
+    assert not (tmp_path / _PLANTED_PENDING).exists()
+    for pending in (True, False):
+        planted = ci_masking.Tolerated(
+            _PLANTED_PENDING, ("build",), None, "planted", pending=pending
+        )
+        monkeypatch.setattr(ci_masking, "TOLERATED", (*ci_masking.TOLERATED, planted))
+        found = ci_masking.violations(tmp_path)
+        if pending:
+            assert found == [], "\n".join(found)
+        else:
+            said = "a-pending-site.yml:build: the entry for the job matches nothing"
+            assert any(said in v for v in found), "\n".join(found)
 
 
 def _the_pending_file(masked: tuple[str, ...]) -> Callable[[Path], None]:
@@ -7814,6 +7839,12 @@ NOTHING_IS_MASKED_UNSEEN = Row(
             "a pending entry's file, once there, masking what the entry names",
             _the_pending_file(("build", "sign")),
             fails=False,
+        ),
+        # Its entry is no longer pending: with the workflow gone, it matches nothing.
+        Control(
+            "the APK workflow gone, its entry no longer pending",
+            _remove(_PENDING_FILE),
+            expect="android-apk.yml:build: the entry for the job matches nothing",
         ),
         _plant(
             "an entry for a job whose mask is gone",
