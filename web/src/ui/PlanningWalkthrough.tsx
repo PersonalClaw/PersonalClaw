@@ -568,7 +568,7 @@ export function PlanningWalkthrough({ id, cfg, onReady, onBack, onCancel, onStop
                         <button type="button" title="Edit this artifact"
                           onClick={() => { const d = draftOf(current); setEditBase({ ...d, step: current.id, title: current.title }); setEditText(d.value) }}
                           data-type="caption"
-                          className="absolute right-0 top-0 z-10 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-on-surface-low opacity-60 transition-opacity hover:bg-surface-high hover:text-on-surface hover:opacity-100 focus-visible:opacity-100 group-hover/art:opacity-100">
+                          className="absolute right-0 top-0 z-10 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-on-surface-low opacity-60 transition-opacity hover:bg-surface-high hover:text-on-surface hover:opacity-100 focus-visible:opacity-100 group-hover/art:opacity-100 hover-none:opacity-100">
                           <Pencil size={12} /> Edit
                         </button>
                         {cfg.renderArtifact(current.kind, current.artifact ?? {}, planningTarget((message) => { void cfg.api.comment(id, current.id, message) }))}

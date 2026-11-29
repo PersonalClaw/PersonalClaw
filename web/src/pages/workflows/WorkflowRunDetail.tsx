@@ -879,7 +879,7 @@ export function WorkflowRunDetail({ runId, onBack, onOpenRun, deepLinkNodeId = n
                     )}
                     <span data-type="caption" className={`shrink-0 ${nl.tone}`}>{nl.label}</span>
                     {(canReenter || !!n.node_id) && (
-                      <span className="flex shrink-0 items-center gap-xs opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <span className="flex shrink-0 items-center gap-xs opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100">
                         {/* Inspect: the reconstructability drawer, on every step. A step still at
                             work answers with its live state (what it was given, no output yet), so
                             the step the run is working on can be looked at while it does; a

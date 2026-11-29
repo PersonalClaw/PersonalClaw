@@ -35,7 +35,7 @@ function BlockerList({ blockers, onOpenTask }: { blockers: { id: string; title: 
           className="group/bl inline-flex max-w-full items-center gap-1 self-start rounded px-1 text-on-surface-var hover:text-primary">
           <Circle size={9} className="shrink-0 opacity-60" />
           <span className="truncate"><MarkdownLine text={b.title} /></span>
-          <ChevronRight size={11} className="shrink-0 opacity-0 transition-opacity group-hover/bl:opacity-100 focus-within:opacity-100" />
+          <ChevronRight size={11} className="shrink-0 opacity-0 transition-opacity group-hover/bl:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
         </button>
       ))}
     </div>

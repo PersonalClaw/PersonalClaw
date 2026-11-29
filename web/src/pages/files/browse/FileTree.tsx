@@ -314,7 +314,9 @@ function TreeNode({ entry, depth, dirs, activePath, gitStatuses, onOpenFile, art
             // exactly where it was: growing an ABSOLUTELY POSITIONED control moves its content unless
             // the offset absorbs the extra width, which is the wrinkle the row-action fixes elsewhere
             // (`-m-0.5` on a flow-positioned button) do not have.
-            className="absolute right-0.5 top-1/2 -translate-y-1/2 grid size-6 place-items-center rounded text-on-surface-low opacity-0 transition-opacity hover:bg-surface-highest hover:text-on-surface focus-visible:opacity-100 group-hover/row:opacity-100">
+            // A screen that cannot hover shows it (`hover-none`): a finger has no hover and a tap gives no
+            // focus-visible, so it is the only touch path to the row's menu.
+            className="absolute right-0.5 top-1/2 -translate-y-1/2 grid size-6 place-items-center rounded text-on-surface-low opacity-0 transition-opacity hover:bg-surface-highest hover:text-on-surface focus-visible:opacity-100 group-hover/row:opacity-100 hover-none:opacity-100">
             <MoreHorizontal size={13} />
           </button>
         )}

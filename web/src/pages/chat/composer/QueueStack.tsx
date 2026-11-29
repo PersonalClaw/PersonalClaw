@@ -69,14 +69,14 @@ export function QueueStack({ items, onCancel, onEdit, onInterrupt, canInterrupt 
         <span className="flex shrink-0 items-center gap-0.5">
           {canInterrupt && onInterrupt && (
             <IconButton icon={PlayCircle} label="Interrupt now — stop the current turn and run this next" onClick={() => onInterrupt(q.id)} size={20} iconSize={13}
-              className="opacity-0 transition-opacity hover:text-primary group-hover/q:opacity-100 focus-within:opacity-100" />
+              className="opacity-0 transition-opacity hover:text-primary group-hover/q:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
           )}
           {waiting && q.restored && onInterrupt && (
             <IconButton icon={PlayCircle} label="Send now" onClick={() => onInterrupt(q.id)} size={20} iconSize={13}
               className="hover:text-primary" />
           )}
           <IconButton icon={Pencil} label="Edit queued message" onClick={() => onEdit(q)} size={20} iconSize={12}
-            className="opacity-0 transition-opacity hover:text-primary group-hover/q:opacity-100 focus-within:opacity-100" />
+            className="opacity-0 transition-opacity hover:text-primary group-hover/q:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
           <IconButton icon={X} label={waiting && q.restored ? 'Remove' : 'Cancel queued message'} onClick={() => onCancel(q.id)} size={20} iconSize={13}
             tone="danger" />
         </span>

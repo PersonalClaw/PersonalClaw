@@ -374,7 +374,7 @@ function Row({ n, now, onOpen, onAck, onUnack, onDelete }: { n: NotificationItem
         </div>
         <p className="mt-0.5 truncate text-on-surface-low text-[0.8125rem]"><Markdown inline>{firstLine(n.body)}</Markdown></p>
       </div>
-      <div className="shrink-0 flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+      <div className="shrink-0 flex items-center opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
         {/* Investigate: a failure notification carries the link to what
             failed, so the chat opens with the run/job state already resolved. */}
         {/* Each of these acts on THIS notification, and there are 83 rows here. Measured in Chrome's

@@ -190,12 +190,12 @@ export function ChatHistoryPage({ navigate, query, setQuery }: { navigate: (p: s
       <SessionOrgMenu orgLoadFailed={!!foldersError || !!tagsError} s={s} folders={folders} tags={tags} onSetFolder={setFolder} onToggleTag={toggleTag} />
       <SquareIconButton label={s.pinned ? 'Unpin chat' : 'Pin chat'} title={s.pinned ? 'Unpin' : 'Pin to top'} on={s.pinned}
         onClick={(e) => { e.stopPropagation(); togglePin(s.key, !s.pinned) }}
-        className={`shrink-0 transition-opacity ${s.pinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}>
+        className={`shrink-0 transition-opacity ${s.pinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100'}`}>
         <Pin size={14} className={s.pinned ? 'fill-current' : ''} />
       </SquareIconButton>
       <IconButton icon={Trash2} label="Delete chat" onClick={(e) => { e.stopPropagation(); del(s) }} size={26} iconSize={14}
         tone="danger"
-        className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" />
+        className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
     </>
   )
 
@@ -224,7 +224,7 @@ export function ChatHistoryPage({ navigate, query, setQuery }: { navigate: (p: s
           also opens the peek panel — two intents on one click target. */}
       <Checkbox checked={selected.has(s.key)} onChange={() => toggleSelected(s.key)}
         ariaLabel={`Select ${sessionTitle(s)}`}
-        className={`transition-opacity ${selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`} />
+        className={`transition-opacity ${selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-visible:opacity-100'}`} />
       <span className="grid size-9 shrink-0 place-items-center rounded-lg" style={{ background: 'color-mix(in srgb, var(--color-primary) 14%, transparent)' }}>
         <MessageSquare size={17} className="text-primary" />
       </span>
@@ -258,7 +258,7 @@ export function ChatHistoryPage({ navigate, query, setQuery }: { navigate: (p: s
       {...dragProps(s)}
       className="group relative cursor-grab active:cursor-grabbing select-none rounded-xl bg-surface-container px-3 py-2.5 transition-colors hover:bg-surface-high">
       <span data-board-card-tick
-        className={`absolute right-0 top-0 z-10 flex translate-x-1/2 -translate-y-1/2 rounded-sm bg-surface transition-opacity ${selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-within:opacity-100'}`}>
+        className={`absolute right-0 top-0 z-10 flex translate-x-1/2 -translate-y-1/2 rounded-sm bg-surface transition-opacity ${selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover-none:opacity-100 group-focus-visible:opacity-100 focus-within:opacity-100'}`}>
         <Checkbox checked={selected.has(s.key)} onChange={() => toggleSelected(s.key)} ariaLabel={`Select ${sessionTitle(s)}`} />
       </span>
       <div data-board-card-body className="min-w-0">
@@ -596,7 +596,7 @@ function SessionOrgMenu({ s, folders, tags, orgLoadFailed, onSetFolder, onToggle
           the prop, so it announced `aria-pressed` for an open menu. */}
       <Popover width={240} align="right" placement="bottom" portal trigger={(open, toggle) => (
         <SquareIconButton icon={TagIcon} label="Organize chat" title="Folder & tags" ariaExpanded={open} onClick={toggle}
-          className={`shrink-0 transition-opacity ${open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`} />
+          className={`shrink-0 transition-opacity ${open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100'}`} />
       )}>
         {() => (
           <div className="max-h-[320px] overflow-y-auto py-1">

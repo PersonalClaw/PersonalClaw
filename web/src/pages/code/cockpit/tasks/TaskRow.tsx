@@ -42,7 +42,7 @@ export function TaskRow({ task, state, preview, active, onSelect }: {
       {/* `ready` is the actionable state — a quiet chip (matches the others' pattern)
           so it reads as available-to-queue, not just an unlabeled inert row. */}
       {state === 'ready' && <span data-type="caption" className="shrink-0 text-on-surface-low/70" title="Ready to queue">ready</span>}
-      <ChevronRight size={13} className="shrink-0 text-on-surface-low opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" />
+      <ChevronRight size={13} className="shrink-0 text-on-surface-low opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
     </button>
   )
 }
