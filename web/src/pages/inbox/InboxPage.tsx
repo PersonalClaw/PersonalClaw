@@ -20,7 +20,7 @@ import { api, type InboxItem, type InboxStatus } from '../../lib/api'
 import { ForeignBadge } from './ForeignContent'
 import { rowSubject } from '../../lib/rowSubject'
 import { previewText } from '../../lib/previewText'
-import { verdictMeta, confMeta, statusMeta, kindMeta, channelLabel, relPast, isOpen, isSettled, isForeignItem, ITEM_KINDS, isChannelItem, isOpenWithVerdict, itemKindOf, refTarget, refLabel } from './inboxMeta'
+import { verdictMeta, confMeta, statusMeta, kindMeta, channelLabel, relPast, isOpen, isSettled, isForeignItem, ITEM_KINDS, isChannelItem, isOpenWithVerdict, itemKindOf, isYourInboxes, refTarget, refLabel } from './inboxMeta'
 import { InboxDetail } from './InboxDetail'
 import { AttachmentCount } from './InboxAttachments'
 import { InboxSettingsPanel } from './InboxSettingsPanel'
@@ -86,7 +86,12 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
   const { data: items, error: itemsErr, stale: itemsStale, refresh: refreshItems } = useQuery<InboxItem[]>('inbox:items', () => api.inbox(), { persist: false })
   const { data: status, refresh: refreshStatus } = useQuery<InboxStatus | null>('inbox:status', () => api.inboxStatus().catch(() => null), { persist: false })
   const [filter, setFilter] = useQueryParam(query, setQuery, 'filter', 'open', { replace: true })
+  // `''` = your inboxes, the default: every kind but the ones whose home is elsewhere
+  // (`ELSEWHERE_KINDS`: system notices and what Needs you holds). `all` = every kind. Any other
+  // value is that one kind.
   const [kind, setKind] = useQueryParam(query, setQuery, 'kind', '', { replace: true })
+  /** The one kind predicate the list, the counts and the header all read. */
+  const inKind = (it: InboxItem) => (kind === '' ? isYourInboxes(it) : kind === 'all' || itemKindOf(it) === kind)
   // `''` = every owner (the shared view's default: hiding a teammate's rows by default would
   // make the shared inbox look empty). `mine` is the pseudo-value for the owner's own scope —
   // it means `belongs_to`, which INCLUDES unattributed rows, so it cannot be expressed as an
@@ -148,7 +153,7 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
       // deliberately, because a starred item the user then handled is still the thing they
       // starred. Same predicate Knowledge uses for the same field (issue 620).
       .filter((it) => filter === 'all' ? true : filter === 'favorites' ? !!it.favorited : filter === 'open' ? isOpen(it.status) : filter === 'handled' ? isSettled(it.status) : filter === 'filtered' ? it.status === 'filtered' : isOpenWithVerdict(it, filter))
-      .filter((it) => !kind || itemKindOf(it) === kind)
+      .filter(inKind)
       .filter((it) => !n || `${it.sender_name} ${it.channel_name} ${it.message} ${kindMeta(it.item_kind).label}`.toLowerCase().includes(n))
   }, [items, filter, kind, q, ownerFilter, me])
   const open = items?.find((it) => it.id === openId) ?? null
@@ -286,10 +291,11 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
   // chip. Shared by the empty state's title AND hint so the two can never disagree about which state
   // the list is in.
   const narrowed = !!(q.trim() || filter !== 'open' || kind || ownerFilter)
+  /** The one kind a narrowed list is cut to, in words, or '' (every kind, or the default view). */
+  const kindWord = kind && kind !== 'all' ? kindMeta(kind).label.toLowerCase() : ''
 
   // Live per-filter counts so the menu shows where items sit. Counts respect the active
-  // KIND chip — a count that ignored it would disagree with the list right beside it.
-  const inKind = (it: InboxItem) => !kind || itemKindOf(it) === kind
+  // KIND (`inKind`) — a count that ignored it would disagree with the list right beside it.
   const filterCount = (key: string) => {
     if (!items) return undefined
     const scoped = items.filter(inKind)
@@ -340,6 +346,19 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
     () => (items ?? []).filter((it) => !isForeignItem(it, me) && isOpen(it.status)).length,
     [items, me],
   )
+  // The header's counts. The server's (`status`) cover every kind; the default view leaves some
+  // out (`ELSEWHERE_KINDS`), so there the header counts what that view holds, from the same rows,
+  // and "3 open" never sits over an empty list. Any other Kind choice keeps the server's counts.
+  const counts = useMemo(() => {
+    if (!status) return null
+    if (kind !== '' || !items) return { open: status.open_count, total: status.total_count, mine: status.my_open_count }
+    const yours = items.filter(isYourInboxes)
+    return {
+      open: yours.filter((it) => isOpen(it.status)).length,
+      total: yours.length,
+      mine: status.my_open_count === undefined ? undefined : yours.filter((it) => !isForeignItem(it, me) && isOpen(it.status)).length,
+    }
+  }, [status, kind, items, me])
   const filterSections: FilterSectionDef[] = [{
     title: 'Show', value: filter, defaultKey: 'open',
     // To the feed, leaving the item that is open here behind: `?open` names a note there.
@@ -358,13 +377,15 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
       NOTIFICATIONS_OPTION,
     ],
   },
-  // Kind, once MORE THAN ONE kind is present: on an inbox that only ever receives messages, a
-  // "Messages" choice is a control with nothing to choose. Counts are of OPEN items, so a choice
-  // says how much is waiting there.
-  ...(kindChips.length > 1 ? [{
-    title: 'Kind', value: kind || 'all', defaultKey: 'all', quiet: true,
-    onChange: (k: string) => setKind(k === 'all' ? '' : k),
+  // Kind, once MORE THAN ONE kind is present, or once the default view leaves a kind out: on an
+  // inbox that only ever receives messages, a "Messages" choice is a control with nothing to
+  // choose, but a notice left out by default must have a way back in. Counts are of OPEN items, so
+  // a choice says how much is waiting there.
+  ...(kindChips.length > 1 || kindChips.some((k) => !isYourInboxes({ item_kind: k.key })) ? [{
+    title: 'Kind', value: kind || 'yours', defaultKey: 'yours', quiet: true,
+    onChange: (k: string) => setKind(k === 'yours' ? '' : k),
     options: [
+      { key: 'yours', label: 'Your inboxes', icon: InboxIcon },
       { key: 'all', label: 'Every kind', icon: LayoutGrid },
       ...kindChips.map((k) => ({ key: k.key, label: k.label, icon: k.icon, count: k.open })),
     ],
@@ -407,10 +428,10 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
           // filter cannot disagree — pairing the new open total with the old PENDING owner-count
           // would have rebuilt this very defect inside the sentence that fixes it. Solo installs
           // render the two-part open count exactly as before.
-          left={<PageTitle className="flex min-w-0 items-baseline gap-s"><span className="shrink-0">Inbox</span> {status && <span data-type="caption" className="min-w-0 truncate text-on-surface-low">
-            {shared && status.my_open_count !== undefined
-              ? <>{status.my_open_count} of {status.open_count} open are yours · {status.total_count} total</>
-              : <>{status.open_count} open · {status.total_count} total</>}
+          left={<PageTitle className="flex min-w-0 items-baseline gap-s"><span className="shrink-0">Inbox</span> {counts && <span data-type="caption" className="min-w-0 truncate text-on-surface-low">
+            {shared && counts.mine !== undefined
+              ? <>{counts.mine} of {counts.open} open are yours · {counts.total} total</>
+              : <>{counts.open} open · {counts.total} total</>}
           </span>}</PageTitle>}
           right={
             // Every page-level control in the cluster, in its one order: the search, the filter
@@ -597,7 +618,7 @@ function InboxItems({ query, setQuery, navigate }: Pick<RouteProps, 'query' | 's
           <EmptyState icon={InboxIcon}
             title={narrowed ? 'Nothing here' : neverReceived ? 'Nothing has arrived yet' : 'Inbox zero'}
             hint={narrowed
-              ? (kind ? `No ${kindMeta(kind).label.toLowerCase()} matches the current search or filter.` : 'Try a different search or filter.')
+              ? (kindWord ? `No ${kindWord} matches the current search or filter.` : 'Try a different search or filter.')
               : neverReceived
                 ? 'Messages, questions and notifications from your agents land here for triage — they post directly, so nothing needs connecting first. Add a filesystem or Slack source to collect from outside too.'
                 : 'Messages your agents and connected sources surface for triage land here. You’re all caught up.'}

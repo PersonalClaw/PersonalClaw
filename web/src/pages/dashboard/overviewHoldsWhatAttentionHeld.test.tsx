@@ -34,7 +34,7 @@ vi.mock('../../app/appSdk', () => ({ launchChat: () => {}, notify: () => {} }))
 vi.mock('../../lib/useChatSocket', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useChatSocket: () => {} }))
 vi.mock('./DashboardLive', () => ({ DashboardLiveProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('./agents/AgentDay', () => ({ AgentDay: () => <h2>Your agents today</h2> }))
-vi.mock('./widgets/Discover', () => ({ Discover: () => null }))
+vi.mock('./widgets/Discover', () => ({ DiscoverBand: () => <h2>Discover</h2> }))
 vi.mock('./widgets/PinnedArtifacts', () => ({ PinnedArtifacts: () => null }))
 vi.mock('./widgets/ScheduleWidget', () => ({ ScheduleWidget: () => null }))
 vi.mock('../../ui/surfaces/SurfaceOverlay', () => ({ SurfaceOverlay: ({ surface }: { surface: string }) => <div data-testid={`overlay-${surface}`} /> }))
@@ -54,7 +54,7 @@ describe("the Overview holds what Home's Attention view held", () => {
     const tiles = await screen.findByTestId('pinned-tiles')
     const agents = screen.getByRole('heading', { name: 'Your agents today' })
     expect(agents.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING, 'the tiles come after the band').toBeTruthy()
-    const section = screen.getByRole('heading', { name: 'Shown on Home' }).closest('section')!
+    const section = screen.getByRole('heading', { name: 'Your widgets' }).closest('section')!
     expect(section.contains(tiles)).toBe(true)
   })
 

@@ -1,10 +1,26 @@
 {
   "dark": {
     "targets": {
-      "320": [],
-      "390": [],
-      "412": [],
-      "768": []
+      "320": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ],
+      "390": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ],
+      "412": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ],
+      "768": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ]
     },
     "known": {
       "200% text zoom": [
@@ -14,10 +30,26 @@
   },
   "light": {
     "targets": {
-      "320": [],
-      "390": [],
-      "412": [],
-      "768": []
+      "320": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ],
+      "390": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ],
+      "412": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ],
+      "768": [
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
+      ]
     },
     "known": {
       "200% text zoom": [

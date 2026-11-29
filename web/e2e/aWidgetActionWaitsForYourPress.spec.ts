@@ -105,10 +105,27 @@ const tileFrame = (page: Page, i = 0) => page.frameLocator('[data-testid="pinned
 
 /** Where *selector* sits in *frame*, in the page's viewport: the page scrolls the frame into view
  *  itself, since a frame's own scroll may not reach its parent, and the frame is
- *  checked to be in view first. */
+ *  checked to be in view first.
+ *
+ *  Where that scroll moved anything, the press waits as a person's would after a scroll. A scroll
+ *  the owner didn't make (this one, and the transcript's own follow after it) reads to the shell
+ *  as the frame moving under a resting pointer for half a second (`SETTLE_MS`,
+ *  `useWidgetActionBridge.ts`), so a tap at once, which no pointer move leads in, would be
+ *  offered as a chip. */
 async function inView(frame: FrameLocator, selector: string): Promise<{ x: number; y: number }> {
   const owner = frame.owner()
-  await owner.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const scrolled = await owner.evaluate((el) => new Promise<boolean>((done) => {
+    let seen = false
+    const saw = () => { seen = true }
+    document.addEventListener('scroll', saw, { capture: true, passive: true })
+    el.scrollIntoView({ block: 'center' })
+    // A scroll's event comes with the next frame.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.removeEventListener('scroll', saw, { capture: true })
+      done(seen)
+    }))
+  }))
+  if (scrolled) await owner.page().waitForTimeout(700)
   await expect(owner).toBeInViewport()
   const box = await frame.locator(selector).boundingBox()
   if (!box) throw new Error('nothing there to press')

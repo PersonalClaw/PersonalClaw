@@ -93,7 +93,8 @@ describe('Needs reply', () => {
   })
 
   it('reads a kind it does not know as a system notice, not as a message from "apps"', async () => {
-    renderInbox({ filter: 'all' })
+    // On its Kind filter's system notices: the default view leaves notices to their place.
+    renderInbox({ filter: 'all', kind: 'system' })
     const notice = await waitFor(() => screen.getByRole('button', { name: /Update available for Notes Sync/ }))
     expect(notice.getAttribute('aria-label') ?? notice.textContent).toMatch(/^System/)
     expect(notice.textContent).not.toContain('#apps')

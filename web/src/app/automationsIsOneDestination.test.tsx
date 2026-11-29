@@ -120,12 +120,12 @@ const openRun = () => [...document.querySelectorAll('button[aria-expanded="true"
 /** The deeper addresses each old route had, each with the tab it opens on and the heading its page
  *  draws there. Each opens as itself. */
 const OLD = [
-  ['triggers', 'Automations', 'Automations'],
-  ['triggers?view=week', 'Automations', 'Automations'],
-  ['triggers/new', 'Automations', 'New trigger'],
-  ['triggers/new?kind=lifecycle', 'Automations', 'New trigger'],
-  [`triggers/new?kind=schedule&preset=${SAMPLE.preset}`, 'Automations', 'New trigger'],
-  [`triggers?open=${SAMPLE.trigger}`, 'Automations', 'Automations'],
+  ['triggers', 'Triggers', 'Triggers'],
+  ['triggers?view=week', 'Triggers', 'Triggers'],
+  ['triggers/new', 'Triggers', 'New trigger'],
+  ['triggers/new?kind=lifecycle', 'Triggers', 'New trigger'],
+  [`triggers/new?kind=schedule&preset=${SAMPLE.preset}`, 'Triggers', 'New trigger'],
+  [`triggers?open=${SAMPLE.trigger}`, 'Triggers', 'Triggers'],
   ['workflows', 'Workflows', 'Workflows'],
   ['workflows?tab=defs', 'Workflows', 'Workflows'],
   [`workflows/runs/${SAMPLE.run}`, 'Workflows', null],
@@ -138,8 +138,8 @@ const OLD = [
 describe('Automations is one destination', () => {
   it('#/automations, the sidebar row\'s own address, opens the one list', async () => {
     await open('automations')
-    expect(checkedTab()).toBe('Automations')
-    expect(heading()).toBe('Automations')
+    expect(checkedTab()).toBe('Triggers')
+    expect(heading()).toBe('Triggers')
     expect(location.hash).toBe('#/automations')
     expect(railLit()).toEqual(['Automations'])
   })
@@ -156,7 +156,7 @@ describe('Automations is one destination', () => {
   it('#/automations/new is the create page, and the list\'s New opens it', async () => {
     await open('automations/new')
     expect(heading()).toBe('New trigger')
-    expect(checkedTab()).toBe('Automations')
+    expect(checkedTab()).toBe('Triggers')
   })
 
   it('choosing a tab writes its address in place of the one before, and keeps the strip', async () => {
@@ -169,7 +169,7 @@ describe('Automations is one destination', () => {
     expect(heading()).toBe('Workflows')
     expect(history.length, 'a tab replaces the entry: Back leaves Automations').toBe(entries)
     expect(strip()).toBe(before)
-    fireEvent.click(within(strip()!).getByRole('radio', { name: 'Automations' }))
+    fireEvent.click(within(strip()!).getByRole('radio', { name: 'Triggers' }))
     await settle()
     expect(location.hash).toBe('#/automations')
   })

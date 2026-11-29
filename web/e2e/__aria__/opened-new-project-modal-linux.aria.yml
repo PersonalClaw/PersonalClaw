@@ -26,7 +26,10 @@
   - button "Choose a model"
   - heading "Projects" [level=#]
   - searchbox "Search projects and chats"
-  - 'button "Show: Active"'
+  - radiogroup "Show":
+    - radio "Active" [checked]
+    - radio "Archived"
+    - radio "All"
   - button "More actions"
   - button "New project"
   - paragraph: # projects

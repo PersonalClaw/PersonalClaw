@@ -1,8 +1,8 @@
-import { History, Compass, Package, Monitor, Globe } from 'lucide-react'
+import { History, Package, Monitor, Globe } from 'lucide-react'
 import { DashboardLiveProvider } from './DashboardLive'
 import { AgentDay } from './agents/AgentDay'
 import { Section } from './Section'
-import { Discover } from './widgets/Discover'
+import { DiscoverBand } from './widgets/Discover'
 import { PinnedArtifacts } from './widgets/PinnedArtifacts'
 import { DesktopLiveView, useDesktopLive } from './widgets/DesktopLiveView'
 import { BrowseMirror, useBrowseLive } from './widgets/BrowseMirror'
@@ -44,9 +44,10 @@ export function HomeOverview(route: RouteProps) {
           <AgentDay />
         </EntranceRegion>
 
-        {/* Shown on Home: a pin is a slug in a list that THIS component renders. */}
+        {/* Your widgets: the tiles and pins you keep on Home. A pin is a slug in a list that THIS
+            component renders. */}
         <EntranceRegion className="min-w-0">
-          <Section label="Shown on Home" icon={Package}>
+          <Section label="Your widgets" icon={Package}>
             {/* The tiles you keep on Home, above the pins: each renders nothing when it holds nothing. */}
             <WidgetBoundary what="your pinned tiles"><PinnedTiles /></WidgetBoundary>
             <PinnedArtifacts {...route} />
@@ -76,11 +77,11 @@ export function HomeOverview(route: RouteProps) {
         )}
 
         {/* Discover: a curated spotlight of the parts of PersonalClaw you haven't tried yet, each a
-            deep link. The full grouped list is the Discover hub (the widget's "See all"). */}
-        <EntranceRegion className="min-w-0">
-          <Section label="Discover" icon={Compass}>
-            <Discover {...route} />
-          </Section>
+            deep link, until you have: then it leaves Home (`DiscoverBand`). The full grouped list is
+            the Discover hub (the widget's "See all"). */}
+        {/* `empty:hidden`: a band that left draws nothing, so its region takes no gap in the column. */}
+        <EntranceRegion className="min-w-0 empty:hidden">
+          <DiscoverBand {...route} />
         </EntranceRegion>
 
         <EntranceRegion className="min-w-0">

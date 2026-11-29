@@ -25,9 +25,9 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Automations":
-    - radio "Automations" [checked]
+    - radio "Triggers" [checked]
     - radio "Workflows"
-  - heading "Automations" [level=#]
+  - heading "Triggers" [level=#]
   - searchbox "Search triggers"
   - 'button "Show: All triggers"'
   - radiogroup "Triggers view":

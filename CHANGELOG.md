@@ -24,20 +24,29 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **Settings › Appearance shows a backdrop dial only when the chosen Background uses it: with no backdrop, the dot and glow dials are hidden.**
+- **The Projects list shows Active, Archived or All from a segmented switch, and its Not in a project section is gone: Chat history holds those chats.**
+- **A project's page lists every recent chat with no Show more, an untitled chat is named by more of its first message, and its search reads Search project.**
+- **Home's Shown on Home is now Your widgets.**
 - **Needs you shows every card it holds. Show all and Show fewer are gone.**
 - **A list page's side panel slides out from the right again and resizes by dragging its edge; each page keeps its width on this device, and the list takes the rest.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **A workflow's judge passes no longer promise to end its loop: the bundled templates drop `stop_condition`, which nothing read, and a saved workflow that still declares it runs as before.**
+- **The Inbox lists your inboxes and notes. App notices and what Needs you holds wait behind its Kind filter, and the header counts what is shown.**
 - **Hooks on a tool call now run at the same time: the policy commands and scripts bound to an agent start together, so a call waits only for the slowest one, and the first block in the hooks' order still refuses the call in its words. Copies of one hook (the same action, matcher, timeout and grant) run once per fire. A hook that doesn't answer in time refuses the call too, naming itself and how long it had, and each hook keeps how long its last run took. A policy script that writes a file another hook also writes should lock it, or the two should be merged into one hook. A hook that sends a message, writes a store or comes from an app, and every hook on any other event, still runs one after another in its configured order.**
 - **Where a session works is resolved in one place; an agent CLI's tools ask `GET /api/chat/sessions/place`, which replaces `GET /api/chat/sessions/bound-project`.**
 - **`personalclaw run --format json` prints one typed result, a refused setup included: a script reading `.result` reads `.text`, and one reading `.outcome` for how the run ended reads `.ending`.**
 - **`personalclaw run` exits 0 only for an answer and 1 for any other ending, and 3 where no gateway of this home could be reached or started, which exited 1 before: a script that starts the gateway after a failed run checks for 3, and reads the result's `ending` for why a run exited 1.**
 - **The chat-completions endpoint ends `finish_reason: "stop"` only for an answer, where every turn ended so before: a reply cut off part way ends `"length"` with the text that arrived, a turn waiting on an approval answers `409 needs_approval`, and a stopped or failed turn `502` with its code, each in OpenAI's error shape with `x-should-retry: false`, so an OpenAI client raises it once, to catch and branch on by its `code`.**
 - **`personalclaw run --format streaming-json` starts with a `run_started` record and ends with the `run_result` that `--format json` prints: a reader of the turn's frames skips the lines whose `type` is `run_started` or `run_result`, and reads the last line for how the run ended.**
+- **Automations' first tab, the list of what runs on its own, is called Triggers.**
 - **The Nix flake installs 0.4.2.**
 
 ### Fixed
 
+- **Discover leaves Home once every tip is used or hidden. Settings › Account restarts the guided tour and shows hidden tips again.**
+- **A widget you can change, in a chat or on Home, says its changes aren't saved yet.**
+- **Prompts › System lists the system prompts PersonalClaw ships too, each marked bundled, so it no longer reads empty.**
 - **A library card renders a markdown body as its page does, never its raw marks, a document saved in markdown included.**
 - **Voice input never hangs. A recording's transcription stops at a deadline its length sets and says why, and one stuck model answers at once; the composer shows Transcribing with Cancel and keeps the recording, in memory only, to Retry or Discard; a speech model running inside PersonalClaw no longer stalls it; and the Doctor names a speech model that won't start.**
 - **An automation's workflow run, or its action, that the day's spend ceiling refused no longer counts toward pausing the automation: its run is held, as an agent the ceiling ended is, with the refusal's own sentence. A run its own spend cap stopped still counts, since nothing resets that cap. For apps, `personalclaw.sdk.action.ActionResult` has `budget_scope`: `"day"` on a failure classed `"budget"` that the day's ceiling refused, `"run"` for a run's own cap, and `""` when not said, which counts as before.**

@@ -7,7 +7,7 @@ import { Button } from '../../ui/Button'
 import { Field, TextInput, FieldError } from '../../ui/forms'
 import { confirmDelete } from '../../ui/dialog'
 import { ColorControl, ScalarControl, SelectControl } from '../../ui/TokenControls'
-import { TOKENS, type ColorToken, type ScalarToken, type SelectToken } from '../../design/tokenRegistry'
+import { TOKENS, dialApplies, type BgStyle, type ColorToken, type ScalarToken, type SelectToken } from '../../design/tokenRegistry'
 import { useAppearance } from '../../app/appearance'
 import type { ThemeWrite } from '../../lib/api'
 import { HELD_CHANGE_REASON, rebaseRecord } from '../../lib/staleWrite'
@@ -263,8 +263,15 @@ function Preview() {
 
 /** A group of non-color token controls (scalars + selects), always visible. `note` is one
  *  more sentence under the subtitle, for what an owner needs to know before tuning them. */
+/** The Background select, whose choice decides which backdrop dials are shown (`dialApplies`). */
+const BG_STYLE_TOKEN = TOKENS.find((t): t is SelectToken => t.kind === 'select' && t.varName === '--bg-style')
+
 function ControlSection({ title, icon: Icon, subtitle, note, groups }: { title: string; icon: typeof Boxes; subtitle: string; note?: string; groups: string[] }) {
-  const tokens = TOKENS.filter((t) => groups.includes(t.group))
+  const { selectValue } = useAppearance()
+  // A dial the chosen Background does not use is hidden: with no backdrop, the dot and glow dials
+  // tuned nothing and filled the section.
+  const bg = (BG_STYLE_TOKEN ? selectValue(BG_STYLE_TOKEN) : 'none') as BgStyle
+  const tokens = TOKENS.filter((t) => groups.includes(t.group) && dialApplies(t.varName, bg))
   if (!tokens.length) return null
   return (
     <Section title={title} icon={Icon} hint={note ? `${subtitle} ${note}` : subtitle}>

@@ -34,9 +34,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "390": [
@@ -72,9 +72,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "412": [
@@ -110,9 +110,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "768": [
@@ -148,9 +148,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ]
     },
@@ -195,9 +195,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "390": [
@@ -233,9 +233,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "412": [
@@ -271,9 +271,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ],
       "768": [
@@ -309,9 +309,9 @@
         "button \"Run self-qa\"",
         "button \"Run thesis-tracker\"",
         "button \"Run trending-repo-digest\"",
-        "button[role=radio] \"Automations\"",
         "button[role=radio] \"Definitions\"",
         "button[role=radio] \"Runs\"",
+        "button[role=radio] \"Triggers\"",
         "button[role=radio] \"Workflows\""
       ]
     },

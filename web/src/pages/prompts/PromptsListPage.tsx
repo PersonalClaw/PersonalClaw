@@ -19,10 +19,13 @@ import { EditedMark, SnippetDetail } from './SnippetDetail'
 import { useQueryParam, useEditFlag, type RouteProps } from '../../app/useQueryState'
 import { PageTitle } from '../../ui/PageTitle'
 
-/** `user` / `system` are YOUR prompts of that kind; `bundled` is every prompt PersonalClaw and its
- *  apps ship, whatever its kind. Origin decides first, because `kind` is a prompt's role in a model
- *  call, not its audience — see `isBundled`. The internal prompts used to be split across User and
- *  System by kind, so the default tab listed 39 of them around the user's own. */
+/** `user` is YOUR prompts of that kind; `system` is every system prompt, yours and the shipped
+ *  ones, each row naming its origin; `bundled` is every prompt PersonalClaw and its apps ship,
+ *  whatever its kind. Origin decides User, because `kind` is a prompt's role in a model call, not
+ *  its audience — see `isBundled`: the internal prompts used to be split across User and System by
+ *  kind, so the default tab listed 39 of them around the user's own. A system prompt is what an
+ *  agent runs as, so System lists the shipped ones too; it read empty on an install whose only
+ *  system prompts were the shipped ones. */
 type Tab = 'system' | 'user' | 'bundled' | 'snippets'
 const TABS: { key: Tab; label: string; icon: typeof User }[] = [
   { key: 'user', label: 'User', icon: User },
@@ -33,9 +36,17 @@ const TABS: { key: Tab; label: string; icon: typeof User }[] = [
 
 const BUNDLED_HINT = 'Shipped with PersonalClaw and its apps, and run by them for their own work — agent system prompts, titles, classifiers, judges. Editing one changes how that task behaves. They stay out of your chat prompt picker.'
 
-/** The tab a prompt lives on — the same rule the list filters with, so "Open full page" and its
- *  Back land on the tab the row came from. */
-function tabOf(p: PromptItem): Tab {
+/** Whether a prompt is listed on a prompt tab: the rule the list filters with. */
+function onTab(p: PromptItem, tab: Tab): boolean {
+  if (tab === 'system') return p.kind === 'system'
+  if (tab === 'bundled') return isBundled(p)
+  return tab === 'user' && !isBundled(p) && (p.kind ?? 'user') === 'user'
+}
+
+/** The tab a prompt opens back to: the tab it is listed on now, else its home (`bundled` for a
+ *  shipped one, else its kind's), so "Open full page" and its Back land where the row came from. */
+function tabOf(p: PromptItem, current: Tab): Tab {
+  if (onTab(p, current)) return current
   return isBundled(p) ? 'bundled' : ((p.kind ?? 'user') as Tab)
 }
 
@@ -148,8 +159,8 @@ export function PromptsListPage({ onCreate, onOpen, navigate, query, setQuery }:
   const rows = useMemo<Row[] | null>(() => {
     if (isSnips) return snippets ? applyView(snippets as Row[], q, sort, source) : null
     if (!items) return null
-    const onTab = (items as Row[]).filter((p) => tabOf(p) === tab)
-    return applyView(onTab, q, sort, source)
+    const listed = (items as Row[]).filter((p) => onTab(p, tab))
+    return applyView(listed, q, sort, source)
   }, [isSnips, items, snippets, q, sort, source, tab])
 
   const openPrompt = items?.find((p) => p.name === openName) ?? null
@@ -187,7 +198,7 @@ export function PromptsListPage({ onCreate, onOpen, navigate, query, setQuery }:
         icon: <FileText size={18} style={{ color: sourceTone(openPrompt.source) }} />,
         body: (
           <>
-            <OpenFullPageBar onOpen={() => onOpen(tabOf(openPrompt), openPrompt.name)} />
+            <OpenFullPageBar onOpen={() => onOpen(tabOf(openPrompt, tab), openPrompt.name)} />
             <PromptDetail prompt={openPrompt} editing={editing} onEditingChange={setEditing} onSaved={() => load()} onDeleted={() => onDeleted(openPrompt.name)} onNavigate={navigate} />
           </>
         ),
@@ -238,7 +249,7 @@ export function PromptsListPage({ onCreate, onOpen, navigate, query, setQuery }:
               // panel's OpenFullPageBar uses (tab-resolved per snippet vs kind).
               const menuItems: ContextMenuItem[] = [
                 { icon: <Icon size={15} />, label: 'Open', onSelect: () => setQuery({ open: r.name, edit: null }) },
-                { icon: <Maximize2 size={15} />, label: 'Open full page', onSelect: () => onOpen(isSnips ? 'snippets' : tabOf(r), r.name) },
+                { icon: <Maximize2 size={15} />, label: 'Open full page', onSelect: () => onOpen(isSnips ? 'snippets' : tabOf(r, tab), r.name) },
               ]
               return (
                 <Disintegrate key={r.name} active={deletingName === r.name} onDone={finishDelete}>

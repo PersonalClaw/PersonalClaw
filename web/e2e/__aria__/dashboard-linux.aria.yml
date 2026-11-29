@@ -31,7 +31,7 @@
   - link "Manage agents":
     - /url: "#/agents"
   - paragraph: Nothing ran today.
-  - heading "Shown on Home" [level=#]
+  - heading "Your widgets" [level=#]
   - paragraph: Nothing shown here yet. Choose Show on Home on a page in your library.
   - heading "Discover" [level=#]
   - paragraph: Start a conversation

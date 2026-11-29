@@ -224,7 +224,7 @@ export function TriggersListPage({ onCreate, query, setQuery }: {
       header={
         <TopBar
           keepCornerPadding
-          left={<PageTitle>Automations</PageTitle>}
+          left={<PageTitle>Triggers</PageTitle>}
           right={
             <HeaderActions>
               {/* Search and the type filter belong to the LIST. The week grid plots every enabled

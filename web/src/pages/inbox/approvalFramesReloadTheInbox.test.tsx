@@ -49,7 +49,8 @@ vi.mock('./TriageDigestCard', () => ({ TriageDigestCard: () => null }))
 describe('the Inbox follows the approval registry', () => {
   it('drops the row of an approval answered elsewhere, without a reload', async () => {
     const { InboxPage } = await import('./InboxPage')
-    render(<InboxPage query={{}} setQuery={() => {}} navigate={() => {}} />)
+    // On its Kind filter's agent requests: the default view leaves what Needs you holds out.
+    render(<InboxPage query={{ kind: 'agent_request' }} setQuery={() => {}} navigate={() => {}} />)
     await waitFor(() => expect(screen.getByText(/Approval needed: bash/)).toBeTruthy())
     const before = h.reads
 

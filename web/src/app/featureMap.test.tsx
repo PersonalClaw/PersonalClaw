@@ -166,7 +166,7 @@ beforeAll(async () => {
       { row: 'library', tabs: LIBRARY_TABS },
       { row: 'capabilities', tabs: CAPABILITY_TABS },
       // Automations' tabs, and the list at the address it had as the Triggers page (#3816).
-      { row: 'automations', tabs: [...AUTOMATIONS_TABS, { label: 'Automations', address: 'triggers' }] },
+      { row: 'automations', tabs: [...AUTOMATIONS_TABS, { label: 'Triggers', address: 'triggers' }] },
     ],
     palette: paletteRows(rows),
     links: linksByPage(new Set(ROUTES.map((r) => r.page))),
