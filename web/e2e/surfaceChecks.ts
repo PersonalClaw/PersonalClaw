@@ -66,9 +66,9 @@ const HOST_FOLDS: [RegExp, string][] = [
 //   4. the keyboard walk, with focus order and the rendered contrast of each focus indicator read
 //      off the same walk; then a blur, and on a route's row Escape, so nothing it opened stays open
 //      (an opener's row keeps its window: the visit is of that window);
-//   5. the widths LAST, and WIDEST FIRST: 1440, then 1024 down to 320. Overflow at each, 44 px
-//      targets at the compact ones, each read with every scroller back at its start and once the
-//      controls hold still (`settleControls`).
+//   5. the widths LAST, and WIDEST FIRST: 1440, then 1024 down to 320. Overflow and reach at each,
+//      44 px targets at the compact ones, each read with every scroller back at its start and once
+//      the controls hold still (`settleControls`).
 //
 // 🪤 WHY THE WIDTHS ONLY EVER STEP DOWN. A width reached by resizing must measure what a load at
 // that width measures, and the responsive header does not promise that in both directions: it
@@ -114,6 +114,7 @@ export const STEPS = {
 } as const
 
 export const overflowStep = (w: number): string => `overflow at ${w}px`
+export const reachStep = (w: number): string => `reach at ${w}px`
 export const targetStep = (w: number): string => `44 px targets at ${w}px`
 const isCompact = (w: number) => (COMPACT_WIDTHS as readonly number[]).includes(w)
 
@@ -129,6 +130,7 @@ export const BASELINED_STEPS: readonly string[] = [
   STEPS.order,
   STEPS.contrast,
   ...WIDTHS.map(overflowStep),
+  ...WIDTHS.map(reachStep),
 ]
 
 /** What a baseline keys a finding by: the finding with its measured numbers folded, so a ratio
@@ -166,7 +168,7 @@ export const STEP_NAMES: readonly string[] = [
   STEPS.coverage,
   STEPS.order,
   STEPS.contrast,
-  ...WIDTHS.flatMap((w) => (isCompact(w) ? [overflowStep(w), targetStep(w)] : [overflowStep(w)])),
+  ...WIDTHS.flatMap((w) => (isCompact(w) ? [overflowStep(w), reachStep(w), targetStep(w)] : [overflowStep(w), reachStep(w)])),
 ]
 
 export interface SurfaceContext {
@@ -515,6 +517,27 @@ export async function smallTargets(page: Page): Promise<string[]> {
     }
     return [...out].sort()
   }, [MIN_TARGET_PX, CONTROLS] as const)
+}
+
+/** Every shown control that lies wholly past the page's start edge once each scroller is back at
+ *  its start: a right-aligned row too wide for its column runs off the LEFT, where nothing scrolls,
+ *  so no scrollbar or overflow says so, and the 44 px targets skip what is off screen. Measured:
+ *  where the session inspector squeezes the chat's thread (320 to 412 wide), a user turn's Copy,
+ *  Edit & resend and Rewind sat there. A 1 px box is the visually hidden pattern (a skip link that
+ *  shows on focus), not a control in reach of a look. Keyed for a baseline, as the targets are. */
+export async function reachFindings(page: Page): Promise<string[]> {
+  await page.evaluate(install)
+  return page.evaluate((SEL) => {
+    const q = (window as unknown as { __pcq: Pcq }).__pcq
+    const out = new Set<string>()
+    for (const el of document.querySelectorAll(SEL)) {
+      if (!q.shown(el)) continue
+      const r = el.getBoundingClientRect()
+      if (r.width <= 1 || r.height <= 1) continue
+      if (r.right <= 0) out.add(`wholly past the start edge, out of reach: ${q.key(el)}`)
+    }
+    return [...out].sort()
+  }, CONTROLS)
 }
 
 /** Findings for one compact width: a small target the baseline does not name, and a baseline entry
@@ -1237,6 +1260,7 @@ export async function runMatrix(page: Page, ctx: SurfaceContext, baselines: Base
     await resize(page, w, isCompact(w) ? PHONE_HEIGHT : REST_VIEWPORT.height)
     await settleControls(page, `${ctx.where} at ${w}px`)
     await baselined(overflowStep(w), () => overflowFindings(page))
+    await baselined(reachStep(w), () => reachFindings(page))
     if (isCompact(w)) {
       await step(targetStep(w), async () => {
         measured.targets[String(w)] = await smallTargets(page)
