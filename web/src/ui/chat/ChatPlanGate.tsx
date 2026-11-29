@@ -257,7 +257,7 @@ export function ChatPlanGate({ session, refreshKey, onTaskMode, onOpenChat }: {
           <div className="group/plan relative">
             {/* Faintly visible rather than hover-only: a hover-gated action is
                 unreachable on touch (the PlanningWalkthrough edit affordance, same class). */}
-            <Button size="xs" variant="ghost" className="absolute right-0 top-0 z-10 opacity-60 group-hover/plan:opacity-100"
+            <Button size="xs" variant="ghost" className="absolute right-0 top-0 z-10 opacity-60 group-hover/plan:opacity-100 focus-visible:opacity-100 hover-none:opacity-100"
               onClick={() => { setEditBase({ ...draftOf(step), step: step.id }); setEditText(markdown) }} ariaLabel="Edit this plan">
               <Pencil size={12} /> Edit
             </Button>

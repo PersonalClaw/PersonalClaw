@@ -1257,7 +1257,7 @@ function OutputsPanel({ loop, artifacts, tasks, report, active, outputsError, wi
                   data-type="body-s" className="group flex w-full items-center gap-s rounded-md px-2 py-1 -mx-2 text-left hover:bg-surface-high transition-colors"
                   title="Open task">
                   {box}{label}{status}
-                  <ChevronRight size={14} className="shrink-0 text-on-surface-low opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" />
+                  <ChevronRight size={14} className="shrink-0 text-on-surface-low opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100 transition-opacity" />
                 </button>
               ) : (
                 <div key={t.id} data-type="body-s" className="flex items-center gap-s">
@@ -1390,7 +1390,7 @@ function RailRow({ icon, label, hint, onClick }: {
       <span className="shrink-0 text-primary">{icon}</span>
       <span data-type="label-s" className="flex-1 truncate text-on-surface" style={fvs(500)}>{label}</span>
       {hint && <span data-type="caption" className="shrink-0 text-on-surface-low">{hint}</span>}
-      <ChevronRight size={15} className="shrink-0 text-on-surface-low opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" />
+      <ChevronRight size={15} className="shrink-0 text-on-surface-low opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100 transition-opacity" />
     </button>
   )
 }
@@ -1468,7 +1468,7 @@ function CycleNode({ f, verdict, dur, hasNudge, current = false, onClick, delay 
         {hasNudge && <MessageSquarePlus size={13} className="text-info shrink-0" />}
         {verdict?.check && <CheckOutcome check={verdict.check} judge={verdict.judge} done={verdict.done} />}
         {typeof verdict?.marginal_value === 'number' && <span data-type="caption" className="shrink-0 text-on-surface-low tabular-nums" title="judge's marginal value (return this cycle)">▲{verdict.marginal_value.toFixed(1)}</span>}
-        <ChevronRight size={15} className="shrink-0 text-on-surface-low opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" />
+        <ChevronRight size={15} className="shrink-0 text-on-surface-low opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100 transition-opacity" />
       </div>
       {dur != null && dur > 0 && <div data-type="caption" className="mt-1 pl-7 text-on-surface-low tabular-nums">took {fmt(dur)}</div>}
     </motion.button>

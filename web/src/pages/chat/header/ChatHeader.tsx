@@ -98,7 +98,7 @@ export function ChatHeader({ header, stream, composer, panes, transcript, starte
           <button type="button" onClick={beginRename} title="Rename chat"
             className="group inline-flex items-center gap-1.5 min-w-0 max-w-[420px] text-on-surface hover:text-on-surface-var transition-colors">
             <span data-type="title-l" className="truncate">{sessionTitle({ key: sessionRef.current ?? '', title, prompt_preview: firstAsk ? turnText(firstAsk) : undefined })}</span>
-            <Pencil size={13} className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" />
+            <Pencil size={13} className="shrink-0 opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100 transition-opacity" />
           </button>
           {/* Regenerate title — a small magic-stars affordance hugging the title's
               top-right edge, not a space-hungry header control. A chat that is not

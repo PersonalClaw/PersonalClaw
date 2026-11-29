@@ -241,7 +241,7 @@ export function TagManager({ onChanged, onFilter }: {
               {busy === tag.id
                 ? <Loader2 size={13} className="shrink-0 animate-spin text-on-surface-low" />
                 : (
-                  <span className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <span className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100">
                     <QuietButton onClick={() => rename(tag)} title={`Rename ${tag.name}`}>
                       <Pencil size={12} /> Rename
                     </QuietButton>

@@ -13,9 +13,11 @@ import { TOUCH_TARGET } from '../../ui/Toggle'
  *  This used to be the whole row. It was split so a timestamp can sit in the row and stay visible
  *  while the buttons keep their hover reveal: "Show timestamps" is a setting a reader switches ON to
  *  read times while scanning, and a time that only appears under the pointer does not do that.
- *  `focus-within` stays here rather than on the row, because it is the buttons that take focus. */
+ *  `focus-within` stays here rather than on the row, because it is the buttons that take focus.
+ *  Where nothing hovers (a phone), `hover-none` shows them at rest: hidden there, they still took a
+ *  tap, so a thumb could Rewind or Regenerate without seeing the button. */
 const REVEAL = 'flex items-center gap-0.5 translate-y-0.5 opacity-0 transition duration-(--duration-effects)'
-  + ' group-hover/msg:translate-y-0 group-hover/msg:opacity-100 focus-within:translate-y-0 focus-within:opacity-100'
+  + ' group-hover/msg:translate-y-0 group-hover/msg:opacity-100 hover-none:translate-y-0 hover-none:opacity-100 focus-within:translate-y-0 focus-within:opacity-100'
 
 /** An answer's actions wrap below the large breakpoint. React is a 44 px target there
  *  (`TOUCH_TARGET`), and the widest row (its time, its reaction, the answer pager and the five
