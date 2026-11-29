@@ -40,9 +40,18 @@ def extra_folder(folder: str) -> tuple[str, str]:
         return resolved, "it is not a folder on this computer"
     if is_sensitive_path(resolved) or is_system_path(resolved):
         return resolved, "it is a system or sensitive location"
-    if workspace_write_target_errors(resolved, refuse_holders=True):
-        return resolved, "it is your home folder, holds it, or is a system or credential location"
+    for problem in workspace_write_target_errors(resolved, refuse_holders=True):
+        return resolved, _WHY.get(problem, "it is a system or credential location")
     return resolved, ""
+
+
+#: Why a folder the workspace rule refuses cannot be an extra folder, by the rule's own sentence.
+_WHY = {
+    "Workspace directory cannot be your home directory itself.": "it is your home folder",
+    "A folder that holds your home directory cannot be one.": (
+        "it holds your home folder, so it would reach all of it"
+    ),
+}
 
 
 def checks(cfg: Any) -> project_defaults.Checks:

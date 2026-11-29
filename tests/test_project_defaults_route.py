@@ -182,30 +182,37 @@ async def test_a_default_that_cannot_be_saved_names_its_key(home, defaults, key,
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "named",
-    ["{home}", "{holder}", "{home}/..", "{home}/code/../..", "/"],
-    ids=["the-home", "its-parent", "dot-dot", "climbs-out", "the-root"],
+    ("named", "why"),
+    [
+        ("{home}", "it is your home folder"),
+        ("{link}", "it is your home folder"),
+        ("{home}/code/..", "it is your home folder"),
+        ("{holder}", "it holds your home folder, so it would reach all of it"),
+        ("{home}/..", "it holds your home folder, so it would reach all of it"),
+        ("{home}/code/../../..", "it holds your home folder, so it would reach all of it"),
+        ("/", "system or sensitive location"),
+    ],
+    ids=["the-home", "a-link-to-it", "dot-dot-home", "its-parent", "dot-dot", "climbs-out", "root"],
 )
 async def test_the_home_and_a_folder_that_holds_it_are_no_extra_folder(
-    home, tmp_path, monkeypatch, named
+    home, tmp_path, monkeypatch, named, why
 ) -> None:
     """A reach over a folder the home lies inside is a reach over the whole home."""
     you = tmp_path / "people" / "you"
     (you / "code").mkdir(parents=True)
+    (tmp_path / "to-you").symlink_to(you)
     monkeypatch.setenv("HOME", str(you))
+    folder = named.format(home=you, holder=you.parent, link=tmp_path / "to-you")
     pid = _project()
     async with TestClient(TestServer(_app())) as http:
-        resp = await _put(http, pid, {"extra_folders": [named.format(home=you, holder=you.parent)]})
+        resp = await _put(http, pid, {"extra_folders": [folder]})
         assert resp.status == 400
         error = (await resp.json())["error"]
         inside = await _put(http, pid, {"extra_folders": [str(you / "code")]}, confirm=True)
         assert inside.status == 200, await inside.text()
     assert (error["code"], error["key"]) == ("project_default_invalid", "extra_folders")
-    assert (
-        "it is your home folder, holds it, or is a system or credential location"
-        in (error["message"])
-        or "system or sensitive location" in error["message"]
-    )
+    assert error["message"].startswith(f"{folder} cannot be an extra folder: ")
+    assert why in error["message"]
     assert HierarchyStore().get_project(pid).defaults == {
         "extra_folders": [str((you / "code").resolve())]
     }
