@@ -17,14 +17,16 @@ import { TOUCH_TARGET } from '../../ui/Toggle'
 const REVEAL = 'flex items-center gap-0.5 translate-y-0.5 opacity-0 transition duration-(--duration-effects)'
   + ' group-hover/msg:translate-y-0 group-hover/msg:opacity-100 focus-within:translate-y-0 focus-within:opacity-100'
 
-/** An answer's actions wrap below the large breakpoint. React is a 44 px target there
- *  (`TOUCH_TARGET`), and the widest row (its time, its reaction, the answer pager and the five
- *  actions) measured 348 px, past a 320 px screen's 288 px column, so the row and this group break
- *  onto further lines rather than run off the edge. At 1024 and up nothing wraps, so the row is as
- *  wide as it always was: a wrapping row is narrower at its narrowest, and a panel docked beside
- *  the chat then pushes the chat column narrower too, down to where the composer's own controls
- *  wrap. A user turn's actions (`UserActions`) keep the plain `REVEAL`. */
-const ANSWER_WRAP = 'max-lg:flex-wrap'
+/** A turn's actions wrap below the large breakpoint. React and a user turn's actions are 44 px
+ *  targets there (`TOUCH_TARGET`), and an answer's widest row (its time, its reaction, the answer
+ *  pager and the five actions) measured 348 px, past a 320 px screen's 288 px column, so the row and
+ *  its group break onto further lines rather than run off the edge. A user turn's row is
+ *  right-aligned, so where a docked inspector squeezed the thread (320 to 412 wide) it ran off the
+ *  LEFT edge, where nothing scrolls: Copy, Edit & resend and Rewind could not be reached at all. At
+ *  1024 and up nothing wraps, so a row is as wide as it always was: a wrapping row is narrower at
+ *  its narrowest, and a panel docked beside the chat then pushes the chat column narrower too, down
+ *  to where the composer's own controls wrap. */
+const ROW_WRAP = 'max-lg:flex-wrap'
 
 /** A message's clock time, in the type role the design system reserves for it (`caption` — whose
  *  token comment names "timestamp micro-text" as its purpose).
@@ -84,12 +86,12 @@ export function AssistantActions({ text, isLast, speaking, canFork = true, varia
   const copy = async () => { if (await copyText(text, 'this message')) { setCopied(true); setTimeout(() => setCopied(false), 1500) }; onCopy() }
   const hasVariants = variantCount > 1 && !!onSwitchVariant
   return (
-    // Wraps below the large breakpoint (`ANSWER_WRAP`), and only there.
-    <div className={`mt-m flex items-center gap-1.5 ${ANSWER_WRAP}`}>
+    // Wraps below the large breakpoint (`ROW_WRAP`), and only there.
+    <div className={`mt-m flex items-center gap-1.5 ${ROW_WRAP}`}>
       <Stamp ts={ts} />
       {/* The reaction stays in sight with the time, not only on hover: it is what the owner said back. */}
       {reacted && <span id={reactedId} role="img" aria-label={`You reacted ${reacted.name}`} className="select-none leading-none">{reacted.emoji}</span>}
-      <div className={`${REVEAL} ${ANSWER_WRAP}`}>
+      <div className={`${REVEAL} ${ROW_WRAP}`}>
         {hasVariants && <VariantSwitcher count={variantCount} idx={variantIdx} onSwitch={onSwitchVariant!} />}
         <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} />
         {onReact && <ReactControl reaction={reaction} describedBy={reacted ? reactedId : undefined} onReact={onReact} />}
@@ -168,13 +170,15 @@ export function UserActions({ text, canFork = true, canRewind = false, ts, onEdi
   const copy = async () => { if (await copyText(text, 'this message')) { setCopied(true); setTimeout(() => setCopied(false), 1500) } }
   return (
     // Right-aligned to match the user bubble, so the stamp trails the buttons here and leads them on
-    // an assistant turn — both end up on the same edge as the message they belong to.
-    <div className="mt-1.5 flex items-center justify-end gap-1.5">
-      <div className={REVEAL}>
-        <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} />
-        <ActBtn icon={Pencil} label="Edit & resend" onClick={onEdit} />
-        {canRewind && onRewind && <ActBtn icon={Rewind} label="Rewind to here" onClick={onRewind} />}
-        {canFork && <ActBtn icon={GitBranch} label="Branch from here" onClick={onFork} />}
+    // an assistant turn — both end up on the same edge as the message they belong to. Below the
+    // large breakpoint each action is a 44 px target and the row wraps (`ROW_WRAP`), its lines still
+    // on the right.
+    <div className={`mt-1.5 flex items-center justify-end gap-1.5 ${ROW_WRAP}`}>
+      <div className={`${REVEAL} justify-end ${ROW_WRAP}`}>
+        <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} touch />
+        <ActBtn icon={Pencil} label="Edit & resend" onClick={onEdit} touch />
+        {canRewind && onRewind && <ActBtn icon={Rewind} label="Rewind to here" onClick={onRewind} touch />}
+        {canFork && <ActBtn icon={GitBranch} label="Branch from here" onClick={onFork} touch />}
       </div>
       <Stamp ts={ts} />
     </div>
@@ -190,8 +194,8 @@ function ActBtn({ icon: Icon, label, onClick, done, active, expanded, pressed, d
    *  and the element that says which. */
   expanded?: boolean; pressed?: boolean; describedBy?: string
   /** A 44 px target below the large breakpoint (`TOUCH_TARGET`) around the same 32 px face, so it
-   *  draws as its neighbours do and a finger still lands on it. React carries it: the UI quality
-   *  matrix measured it at 32 px at 320 to 768 wide. */
+   *  draws as its neighbours do and a finger still lands on it. React and a user turn's actions
+   *  carry it: the UI quality matrix measured them at 32 px at 320 to 768 wide. */
   touch?: boolean
 }) {
   const icon = <Icon size={14} className={active ? 'fill-current' : ''} />
