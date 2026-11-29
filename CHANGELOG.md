@@ -24,6 +24,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **Home's Shown on Home is now Your widgets.**
 - **Needs you shows every card it holds. Show all and Show fewer are gone.**
 - **A list page's side panel slides out from the right again and resizes by dragging its edge; each page keeps its width on this device, and the list takes the rest.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
@@ -37,6 +38,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **Discover leaves Home once every tip is used or hidden. Settings › Account restarts the guided tour and shows hidden tips again.**
 - **A widget you can change, in a chat or on Home, says its changes aren't saved yet.**
 - **Prompts › System lists the system prompts PersonalClaw ships too, each marked bundled, so it no longer reads empty.**
 - **A library card renders a markdown body as its page does, never its raw marks, a document saved in markdown included.**

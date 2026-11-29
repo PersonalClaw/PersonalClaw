@@ -5,7 +5,7 @@ import { notify } from '../../app/appSdk'
 import { failureSentence, reportActionFailure } from '../../app/reportingWrite'
 import { HeaderControl } from '../../ui/HeaderActions'
 
-/** Show the open artifact on Home, or remove it from there: the control Home's "Shown on Home" card
+/** Show the open artifact on Home, or remove it from there: the control Home's "Your widgets" card
  *  sends people to ("Choose Show on Home on a page in your library").
  *
  *  Offered on every artifact, a read-only record included: a pin is a bookmark in Home's list

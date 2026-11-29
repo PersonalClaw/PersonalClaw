@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Check, RotateCcw } from 'lucide-react'
+import { Check, Compass, Lightbulb, RotateCcw } from 'lucide-react'
 import { useIdentity, DEFAULT_USER_NAME, suggestHandle } from '../../app/identity'
 import { requestSetupRerun } from '../../app/onboarding/rerun'
+import { requestProductTour } from '../../app/onboarding/tourLaunch'
+import { reportingWrite } from '../../app/reportingWrite'
 import { confirm } from '../../ui/dialog'
 import { notify } from '../../app/appSdk'
 import { api } from '../../lib/api'
@@ -19,6 +21,14 @@ import { FormSkeleton, InlineLoadError } from '../../ui/ListScaffold'
    the handle too: two surfaces suggesting a slug from the display name need
    ONE rule, not a copy each. The server stays authoritative either way — it
    re-normalizes whatever we send. */
+
+/** Bring back the Discover tips you hid. `restored` counts the hidden tips cleared, not the tips that
+ *  show: a tip whose part of the app you have since used stays hidden on its own. */
+async function showTipsAgain() {
+  let restored = 0
+  const ok = await reportingWrite('show your hidden tips again', async () => { restored = (await api.restoreDiscoverTips()).restored })
+  if (ok) notify(restored ? 'Your hidden tips are back.' : 'No tips were hidden.', restored ? 'success' : 'info')
+}
 
 export function AccountPanel() {
   const { name, setName } = useIdentity()
@@ -187,6 +197,14 @@ export function AccountPanel() {
             data-type="body-s" className="inline-flex items-center gap-1.5 rounded-md px-3 h-9 text-on-surface-var hover:bg-surface-high transition-colors">
             <RotateCcw size={14} /> Run setup
           </button>
+        </Row>
+        {/* The way back to Discover, which leaves Home once every tip is used or hidden: the guided
+            tour from its first stop, and the tips you hid (`restoreDiscoverTips`). */}
+        <Row label="Guided tour" hint="Five stops through the app.">
+          <Button size="sm" variant="secondary" onClick={requestProductTour}><Compass size={14} /> Restart</Button>
+        </Row>
+        <Row label="Tips on Home" hint="The Discover tips you hid.">
+          <Button size="sm" variant="secondary" onClick={showTipsAgain}><Lightbulb size={14} /> Show again</Button>
         </Row>
       </Section>
 

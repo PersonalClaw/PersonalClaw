@@ -7,7 +7,7 @@ import type { BrowseStatus, ComputerUseLiveView } from '../../lib/api'
 //
 // Tasks are what agents keep their goals in and track them by. The owner works with the agents, not
 // with their tasks, so Home's Overview has no Tasks band: tasks keep their own page (`#/tasks`, and
-// each project's). The Overview's bands run, top to bottom: Your agents today, Shown on Home,
+// each project's). The Overview's bands run, top to bottom: Your agents today, Your widgets,
 // the live views while something is live, Discover, and Recent activity last.
 //
 // The bands' contents are stubs: what is pinned is which bands the Overview draws, and in what order.
@@ -33,7 +33,7 @@ vi.mock('../../lib/useVisiblePoll', async () => {
 vi.mock('./DashboardLive', () => ({ DashboardLiveProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 // Your agents today holds its own heading (`AgentDay`'s `Section`); the stand-in keeps just that.
 vi.mock('./agents/AgentDay', () => ({ AgentDay: () => <h2>Your agents today</h2> }))
-vi.mock('./widgets/Discover', () => ({ Discover: () => null }))
+vi.mock('./widgets/Discover', () => ({ DiscoverBand: () => <h2>Discover</h2> }))
 vi.mock('./widgets/PinnedArtifacts', () => ({ PinnedArtifacts: () => null }))
 vi.mock('./widgets/ScheduleWidget', () => ({ ScheduleWidget: () => null }))
 
@@ -55,11 +55,11 @@ beforeEach(() => {
 })
 
 describe("Home's Overview", () => {
-  it('🔴 runs Your agents today, Shown on Home, Discover, then Recent activity, with no Tasks band', async () => {
+  it('🔴 runs Your agents today, Your widgets, Discover, then Recent activity, with no Tasks band', async () => {
     render(<HomeOverview {...route} />)
     await waitFor(() => expect(browseStatus).toHaveBeenCalled())
 
-    expect(bands()).toEqual(['Your agents today', 'Shown on Home', 'Discover', 'Recent activity'])
+    expect(bands()).toEqual(['Your agents today', 'Your widgets', 'Discover', 'Recent activity'])
     expect(screen.queryByRole('button', { name: /new task/i })).toBeNull()
     expect(document.querySelector('a[href^="#/tasks"]')).toBeNull()
   })
@@ -72,7 +72,7 @@ describe("Home's Overview", () => {
     await screen.findByRole('heading', { name: 'Desktop live view' })
 
     expect(bands()).toEqual([
-      'Your agents today', 'Shown on Home', 'Desktop live view', 'Browse live view', 'Discover', 'Recent activity',
+      'Your agents today', 'Your widgets', 'Desktop live view', 'Browse live view', 'Discover', 'Recent activity',
     ])
   })
 })

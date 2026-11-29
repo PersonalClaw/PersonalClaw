@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Compass, ArrowUpRight, ArrowRight, Settings, X } from 'lucide-react'
 import { useDashboardLive } from '../DashboardLive'
+import { Section } from '../Section'
 import { SlotEmptyState, SlotAction } from './kit'
 import { instant, physics, spring } from '../../../design/motion'
 import { Button } from '../../../ui/Button'
@@ -25,6 +26,22 @@ const STEP_OPACITY = 0.3
 // Room above the front card for the receding lips. Derived, so changing BEHIND or
 // STEP_Y can't silently clip the topmost one.
 const DECK_PAD = BEHIND * STEP_Y + 2
+
+/** Discover's band on Home, while it has something to say. Once every tip is used or hidden it
+ *  leaves Home rather than lying there done; Settings › Account restarts the guided tour and shows
+ *  the hidden tips again, and the Discover hub keeps the whole list. Before its first read it draws
+ *  nothing, so a done band never flashes in and out. A failed read and tips switched off still say
+ *  so here, each with its own sentence (`Discover`). */
+export function DiscoverBand(route: RouteProps) {
+  const { discover, discoverErr } = useDashboardLive()
+  const done = !!discover && discover.enabled && discover.areas.every((a) => a.tips.length === 0)
+  if (done || (!discover && !discoverErr)) return null
+  return (
+    <Section label="Discover" icon={Compass}>
+      <Discover {...route} />
+    </Section>
+  )
+}
 
 /** Discover — the dashboard's curated spotlight, rendered as a physical DECK:
  *  one tip in front, the rest stacked behind it, receding and dimming with depth.
@@ -82,13 +99,8 @@ export function Discover({ navigate }: RouteProps) {
     )
   }
   const tips = discover.areas.flatMap((a) => a.tips)
-  if (tips.length === 0) {
-    return (
-      <SlotEmptyState icon={Compass}>
-        You&rsquo;ve explored every part of PersonalClaw. Nice.
-      </SlotEmptyState>
-    )
-  }
+  // Done: the band leaves Home (`DiscoverBand`), so a deck with nothing in it draws nothing.
+  if (tips.length === 0) return null
 
   // Only the front card plus its backing layers are mounted. `dismissDiscoverTip`
   // refetches the slice, so the deck refills from the server rather than from a
