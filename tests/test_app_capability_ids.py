@@ -527,7 +527,7 @@ def test_a_handler_driven_with_a_stand_in_record_keeps_its_name() -> None:
     ``name`` (``local-image-gen``'s model test) or with ``None`` (the channel apps' trigger-source
     fixtures), and run against every core."""
     from personalclaw.providers.registry import DutyGateTypeHandler, ModelTypeHandler
-    from personalclaw.triggers.calendar import _DUTY_GATES
+    from personalclaw.triggers.calendar import _DUTY_GATES, DutyGateProvider
 
     class _Stand:
         name = "stand-in-app"
@@ -536,7 +536,9 @@ def test_a_handler_driven_with_a_stand_in_record_keeps_its_name() -> None:
             capabilities = ["stt"]
             multiInstance = False
 
-    class _Gate:
+    class _Gate(DutyGateProvider):
+        name = ""  # names none, so the flat registry keeps it under the record's name
+
         async def on_duty(self, now, ctx):
             return None
 
@@ -591,7 +593,12 @@ def test_a_repeated_type_s_names_are_read_where_each_registry_is_read(monkeypatc
         "vector_store": registry_module.VectorStoreTypeHandler(),
     }
 
-    class _Gate:
+    class _Gate(calendar.DutyGateProvider):
+        name = ""  # each takes its record's name, which tells the two apart
+
+        def __init__(self, config=None):
+            pass
+
         async def on_duty(self, now, ctx):
             return calendar.DutyVerdict(on_duty=False, reason="off")
 

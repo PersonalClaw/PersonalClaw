@@ -10,17 +10,19 @@ Two halves, and the split is the point:
 * **The provider stub is DERIVED from the SDK contract.** For a type whose contract is
   published on the app boundary (``personalclaw.sdk.<type>``), the ABC and its abstract
   methods are introspected and the stub is generated from those real signatures. A type
-  with no published SDK ABC (``agent``, ``task``, ``workflow``, ``duty_gate`` today) gets an
+  with no published SDK ABC (``agent``, ``task``, ``workflow`` today) gets an
   honestly-labelled duck-typed stub instead of a fabricated import — apps import core ONLY
   via ``personalclaw.sdk.*``, so the generator refuses to teach a boundary violation.
-  (``notification`` has left that list: ``sdk/notification.py`` now publishes
-  ``NotificationDeliveryProvider``, so the stub is derived like any other contract's.)
+  (``notification`` and ``duty_gate`` have left that list: ``sdk/notification.py`` publishes
+  ``NotificationDeliveryProvider`` and ``sdk/duty_gate.py`` ``DutyGateProvider``, so their stubs
+  are derived like any other contract's.)
 * **The generated suite CALLS the type's conformance kit** when the type ships one
-  (``channel`` today — see :data:`_CONFORMANCE_KITS`). A suite that asserts only the
-  stub's shape reports ``7 passed`` while saying nothing about the contract core resolves
-  the app through, which is exactly how a freshly scaffolded channel app used to sail past
-  the two vendor seams it was missing (issue #2577). The kit call ships with a negative
-  test beside it, because a kit call that can never fail is the same silence relocated.
+  (``channel``, ``calendar`` and ``duty_gate`` — see :data:`_CONFORMANCE_KITS`). A suite that
+  asserts only the stub's shape reports ``7 passed`` while saying nothing about the contract
+  core resolves the app through, which is exactly how a freshly scaffolded channel app used
+  to sail past the two vendor seams it was missing (issue #2577). The kit call ships with a
+  negative test beside it, because a kit call that can never fail is the same silence
+  relocated.
 
 Generated output is MIT-licensed, carries no credentials or placeholder secrets, ignores
 what a build or a test run leaves behind (compiled bytecode records the absolute path it
@@ -87,15 +89,13 @@ _DISPLAY_PROPERTIES = ("display_name", "displayName")
 # raises "must expose an async on_duty(now, ctx)" — not invented here. This is NOT a second
 # type list: a type absent from this table still scaffolds and still appears in
 # ``--list-types``; the table only adds members a handler would otherwise reject.
-_DUCK_CONTRACT_MEMBERS: dict[str, tuple[tuple[str, bool, str, str], ...]] = {
-    "duty_gate": (
-        (
-            "on_duty",
-            True,
-            "(self, now, ctx)",
-            "Is the user on duty right now? Return a DutyVerdict.",
-        ),
-    ),
+_DUCK_CONTRACT_MEMBERS: dict[str, tuple[tuple[str, bool, str, str], ...]] = {}
+
+#: A stub body for a method whose contract returns one of the SDK's own value types, so a fresh
+#: scaffold answers its kit rather than raising: (the body, the SDK name it needs imported). A
+#: duty gate that has not been written yet says the owner is on duty, which holds nothing.
+_SDK_NEUTRAL_RETURNS: dict[str, tuple[str, str]] = {
+    "dutyverdict": ('return DutyVerdict(on_duty=True, state="on_duty")', "DutyVerdict"),
 }
 
 
@@ -356,6 +356,8 @@ def _body_for(name: str, func: Callable[..., Any], abc_name: str) -> list[str]:
     """The stub body: neutral for a plainly-typed return, explicit refusal otherwise."""
     ann = _annotation_text(func).strip().lower()
     is_gen = "iterator" in ann or "generator" in ann
+    if ann in _SDK_NEUTRAL_RETURNS:
+        return [_SDK_NEUTRAL_RETURNS[ann][0]]
     if not is_gen:
         for token, stmt in _NEUTRAL_RETURNS:
             if ann == token or ann.startswith(token + "["):
@@ -541,6 +543,22 @@ _CONFORMANCE_KITS: dict[str, ConformanceKit] = {
         # which is the kit's own honesty clause and the mistake a channel author makes.
         extra_names=("ChannelCapabilities",),
     ),
+    "calendar": ConformanceKit(
+        type="calendar",
+        sdk_module="personalclaw.sdk.calendar",
+        assert_fn="assert_calendar_contract",
+        error_name="CalendarContractError",
+        # The negative test lists a calendar and answers an event of it with a naive start:
+        # a time read in no zone, the mistake a calendar author makes first.
+        extra_names=("CalendarEvent", "CalendarInfo"),
+    ),
+    "duty_gate": ConformanceKit(
+        type="duty_gate",
+        sdk_module="personalclaw.sdk.duty_gate",
+        assert_fn="assert_duty_gate_contract",
+        error_name="DutyGateContractError",
+        # The negative test answers a bool where a DutyVerdict belongs.
+    ),
 }
 
 
@@ -721,7 +739,14 @@ def _render_provider_py(
             "imports on the SDK surface (personalclaw.sdk.*), never a core internal.\n"
         )
         header += '"""\n\n'
-        imports = f"from {contract.sdk_module} import {contract.abc_name}\n"
+        used = sorted(
+            {
+                sdk_name
+                for stmt, sdk_name in _SDK_NEUTRAL_RETURNS.values()
+                if any(line == stmt for m in members for line in m.body)
+            }
+        )
+        imports = f"from {contract.sdk_module} import {', '.join([contract.abc_name, *used])}\n"
         bases = f"({contract.abc_name})"
     else:
         header = f'"""The {app_name} {contract.type} provider.\n\n'
@@ -854,11 +879,97 @@ def test_the_conformance_kit_can_actually_fail(isolated_home: Path) -> None:
 '''
 
 
+_ISOLATED_HOME = '''
+
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A throwaway PERSONALCLAW_HOME, so no test here can touch the real one."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("PERSONALCLAW_HOME", str(home))
+    return home
+'''
+
+
+def _render_calendar_kit_tests(kit: ConformanceKit, *, class_name: str) -> str:
+    """The ``calendar`` kit call + the negative test that proves it can fail: an event whose
+    start has no time zone, the time a calendar author most often hands over."""
+    return f'''
+
+# ── Core's conformance kit: the ONE executable statement of the calendar contract ──
+#
+# `{kit.assert_fn}` reads your calendars, a week of events and the free/busy blocks,
+# and raises `{kit.error_name}` naming the clause broken: an event without an end, a time
+# with no time zone, a calendar that does not say its source or its last good sync.
+# Grow the call as you fill the stub in: pass `start=` and `end=` (aware datetimes) for a
+# window your fake backend holds events in.
+{_ISOLATED_HOME}
+
+def test_meets_the_calendar_contract(isolated_home: Path) -> None:
+    {kit.assert_fn}(create_provider({{}}))
+
+
+def test_the_conformance_kit_can_actually_fail(isolated_home: Path) -> None:
+    """A kit call that can never fail is the same silence with a new location.
+
+    So prove this one bites: an event whose start and end have no time zone.
+    """
+
+    class NaiveTimes({class_name}):
+        async def list_calendars(self) -> list[CalendarInfo]:
+            work = CalendarInfo("work", "Work", "a test", last_error="not synced")
+            return [work]
+
+        async def events(self, start, end, calendars=None) -> list[CalendarEvent]:
+            naive = start.replace(tzinfo=None)
+            plan = CalendarEvent("e1", "work", "Plan", start=naive, end=naive)
+            return [plan]
+
+    with pytest.raises({kit.error_name}):
+        {kit.assert_fn}(NaiveTimes({{}}))
+'''
+
+
+def _render_duty_gate_kit_tests(kit: ConformanceKit, *, class_name: str) -> str:
+    """The ``duty_gate`` kit call + the negative test that proves it can fail: a gate that
+    answers a bool, which the fire path cannot hold a fire on."""
+    return f'''
+
+# ── Core's conformance kit: the ONE executable statement of the duty gate contract ──
+#
+# `{kit.assert_fn}` asks your gate about a weekday morning and a Sunday night and raises
+# `{kit.error_name}` naming the clause broken: an answer that is not a DutyVerdict, one
+# slower than the two seconds the fire path waits, an off-duty verdict with no reason.
+# Grow the call as you fill the stub in: pass `ctx=` (the gate config an automation sets)
+# and `moments=` (aware datetimes inside and outside your working hours).
+{_ISOLATED_HOME}
+
+def test_meets_the_duty_gate_contract(isolated_home: Path) -> None:
+    {kit.assert_fn}(create_provider({{}}))
+
+
+def test_the_conformance_kit_can_actually_fail(isolated_home: Path) -> None:
+    """A kit call that can never fail is the same silence with a new location.
+
+    So prove this one bites: a gate that answers a bool instead of a DutyVerdict.
+    """
+
+    class AnswersABool({class_name}):
+        async def on_duty(self, now, ctx):  # type: ignore[override]
+            return True
+
+    with pytest.raises({kit.error_name}):
+        {kit.assert_fn}(AnswersABool({{}}))
+'''
+
+
 #: Per-type renderer for the kit block appended to the generated ``test_provider.py``.
 #: A kit in :data:`_CONFORMANCE_KITS` without a renderer here is a scaffold bug, caught by
 #: :func:`resolve_kit`'s caller rather than by generating a file with a dangling call.
 _KIT_RENDERERS: dict[str, Callable[..., str]] = {
     "channel": _render_channel_kit_tests,
+    "calendar": _render_calendar_kit_tests,
+    "duty_gate": _render_duty_gate_kit_tests,
 }
 
 

@@ -545,6 +545,11 @@ backend has no access to the gateway's SecurityEventLog).
   `core_has`): an app declares the ones it relies on in `requiresCoreFeatures`,
   which install, update and enable check (above), and asks `core_has` about one it
   can do without.
+- **Contracts an app's own suite runs**: three provider types ship a conformance kit on the SDK,
+  the contract executable, which `personalclaw app new --type <type>` calls from the generated
+  suite beside a case that proves it can fail: `channel` (`assert_channel_contract`), `calendar`
+  (`personalclaw.sdk.calendar.assert_calendar_contract`) and `duty_gate`
+  (`personalclaw.sdk.duty_gate.assert_duty_gate_contract`, #3860).
 - **Its signatures are a reviewed contract**: every name each `sdk` module publishes
   is recorded in `src/personalclaw/sdk/signatures.json`
   (`scripts/sdk_signature_snapshot.py`), `tests/test_sdk_signature_snapshot.py`
@@ -904,6 +909,15 @@ keeps the app's name, since bindings and automations name it, so two of one type
 share a use or an event, and an app has one local-model capability (the local-model registry
 refuses a second when it registers: only the provider can say it is local). The 36 native bundles declare `providers[]` with ids and labels;
 first-party apps keep the singular field until both repositories drop it together (#5665).
+
+**A calendar capability starts off** (#3860). An app's `calendar` provider (`CalendarProvider` from
+`personalclaw.sdk.calendar`: `list_calendars`, `events`, `free_busy`) adds calendars the
+`calendar_events` tool reads beside the owner's `.ics` files. Whatever its manifest says, it is
+installed switched off (`provider_config.STARTS_OFF_TYPES`), so its events reach the agent only
+once the owner switches it on, and that switch is their yes to the agent reading them. Each
+calendar says its source and the time of its last good sync, and an event its `uid` and start
+(`occurrence_id`), so an answer can name both. `CalendarTypeHandler` registers only a
+`CalendarProvider`.
 
 `GET /api/providers` lists one row per capability, each with its `id`, `key` and `label`, and
 `GET /api/providers/{name}/capabilities/{id}` reads one: its record, whether it runs, and its

@@ -309,6 +309,23 @@ relative to `PersonalClaw/src/personalclaw/`.
   task expires a day after its own time at the earliest, so one set further
   out than the week-long default still runs.
 
+### The duty gate
+
+An automation whose `gates.duty_gate` names a gate (`{"provider": <name>, "config": {…}}`) asks it,
+on each fire, whether the owner is on duty (`triggers/calendar.py::evaluate_duty`). Core ships one,
+`manual` (an on/off toggle in its own config); an app supplies others through the `duty_gate`
+provider type, implementing `DutyGateProvider` from `personalclaw.sdk.duty_gate`
+(`DutyGateTypeHandler` registers nothing else). Its answer is a `DutyVerdict`: `on_duty` decides
+the fire, `state` says what the owner is doing (`on_duty`, `off_duty`, `busy`, `focus`,
+`out_of_office`), `reason` says why a fire was held, and `hours` names the working hours it
+judged against (#3860).
+
+The gate is asked within `DUTY_GATE_TIMEOUT_SECS` (2 s) and fails open: an unknown name, a gate
+that raises, times out, or answers anything but a `DutyVerdict` lets the fire go ahead, with a
+reason saying so. Only an explicit off-duty verdict holds a fire. The conformance kit,
+`assert_duty_gate_contract`, holds an app's gate to this; `personalclaw app new --type duty_gate`
+generates a suite that calls it.
+
 ### Action providers
 
 `action_providers/` is the pluggable "what a trigger does" registry: `bash`,

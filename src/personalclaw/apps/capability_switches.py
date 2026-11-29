@@ -28,6 +28,8 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from personalclaw.apps.provider_config import STARTS_OFF_TYPES
+
 if TYPE_CHECKING:
     from personalclaw.apps.manager import InstalledApp
     from personalclaw.apps.manifest import AppManifest
@@ -78,9 +80,10 @@ def _ids(manifest: AppManifest) -> list[str]:
 
 
 def initial(manifest: AppManifest) -> dict[str, dict[str, bool]]:
-    """The switches an install writes: each capability as its provider's ``startsOn`` says."""
+    """The switches an install writes: each capability as its provider's ``startsOn`` says, and
+    off for a type that always starts off (``STARTS_OFF_TYPES``)."""
     return {
-        cid: {"on": provider.startsOn}
+        cid: {"on": provider.startsOn and provider.type not in STARTS_OFF_TYPES}
         for cid, provider in zip(_ids(manifest), manifest.all_providers())
     }
 

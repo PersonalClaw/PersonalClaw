@@ -674,20 +674,54 @@ class DutyGateTypeHandler(_TypeHandler):
         return factory(config)
 
     def register(self, ext: RegisteredProvider, instance: Any) -> None:
-        from personalclaw.triggers.calendar import register_duty_gate
+        from personalclaw.triggers.calendar import DutyGateProvider, register_duty_gate
 
         name = getattr(instance, "name", "") or _flat_name(ext)
-        gate = getattr(instance, "on_duty", None)
-        if not callable(gate):
+        if not isinstance(instance, DutyGateProvider):
             raise ValueError(
-                f"duty-gate provider {name!r} must expose an async on_duty(now, ctx) -> DutyVerdict"
+                f"duty-gate provider {name!r} must be a personalclaw.sdk.duty_gate."
+                "DutyGateProvider, with an async on_duty(now, ctx) -> DutyVerdict"
             )
-        register_duty_gate(name, gate)
+        register_duty_gate(name, instance.on_duty)
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
         from personalclaw.triggers.calendar import _DUTY_GATES
 
         _DUTY_GATES.pop(getattr(instance, "name", "") or _flat_name(ext), None)
+
+
+class CalendarTypeHandler(_TypeHandler):
+    """Handler for ``provider.type == 'calendar'`` extensions (#3860).
+
+    Calendars an app supplies, registered in ``calendar_providers``' flat registry, which the
+    ``calendar_events`` tool reads beside the owner's shared ``.ics`` files. The capability starts
+    switched off, and a switched-off capability is never built, so an app's calendar reaches the
+    agent only once the owner turns it on.
+
+    Lands in the SAME commit as its ``PROVIDER_TYPES`` entry, as every type handler does.
+    """
+
+    def create(self, ext: RegisteredProvider) -> Any:
+        from personalclaw.providers.loader import load_factory
+
+        return load_factory(ext)(_settings_of(ext))
+
+    def register(self, ext: RegisteredProvider, instance: Any) -> None:
+        from personalclaw.calendar_providers import CalendarProvider, register_calendar_provider
+
+        if not isinstance(instance, CalendarProvider):
+            raise ValueError(
+                f"calendar provider {_flat_name(ext)!r} must be a personalclaw.sdk.calendar."
+                "CalendarProvider"
+            )
+        if not instance.name:
+            raise ValueError(f"calendar provider {_flat_name(ext)!r} must name itself")
+        register_calendar_provider(instance)
+
+    def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
+        from personalclaw.calendar_providers import unregister_calendar_provider
+
+        unregister_calendar_provider(getattr(instance, "name", "") or _flat_name(ext))
 
 
 class ChannelTypeHandler(_TypeHandler):
@@ -1483,6 +1517,7 @@ def get_provider_registry() -> ProviderRegistry:
         _registry.register_type_handler("search", SearchTypeHandler())
         _registry.register_type_handler("action", ActionTypeHandler())
         _registry.register_type_handler("duty_gate", DutyGateTypeHandler())
+        _registry.register_type_handler("calendar", CalendarTypeHandler())
         _registry.register_type_handler("prompt", PromptTypeHandler())
         _registry.register_type_handler("ocr", OcrTypeHandler())
         # Enable/disable + Settings seams only — each names where the entity

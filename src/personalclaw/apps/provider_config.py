@@ -57,6 +57,10 @@ PROVIDER_TYPES = frozenset(
         # An app-contributed is-the-user-on-duty predicate. Its
         # `DutyGateTypeHandler` lands in the same commit.
         "duty_gate",
+        # Calendars an app supplies, which the `calendar_events` tool reads beside the owner's
+        # `.ics` files (#3860). Its `CalendarTypeHandler` lands in the same commit, and the
+        # capability starts switched off (`STARTS_OFF_TYPES`).
+        "calendar",
         # An app-contributed sync transport (git-sync, dir-sync). Its
         # `SyncTypeHandler` lands in the same commit.
         "sync",
@@ -89,6 +93,11 @@ PROVIDER_TYPES = frozenset(
         "vector_store",
     }
 )
+
+#: The types whose capability starts switched off whatever the manifest says (#3860): a calendar
+#: an app supplies reaches the agent only once the owner turns it on, which is their yes to the
+#: agent reading its events.
+STARTS_OFF_TYPES = frozenset({"calendar"})
 # NOTE: this set MUST equal the runtime type-handler registry
 # (providers/registry.py register_type_handler(...) calls). ``prompt`` was a
 # registered handler (PromptTypeHandler) but was missing here — so
@@ -323,7 +332,11 @@ class ProviderConfig:
             multiInstance=strict_bool(data.get("multiInstance"), field="multiInstance"),
             settingsSchema=dict(data.get("settingsSchema", {})),  # noqa: N815
             settingsCheck=str(data.get("settingsCheck", "") or ""),  # noqa: N815
-            startsOn=strict_bool(data.get("startsOn"), field="startsOn", absent=True),
+            startsOn=strict_bool(
+                data.get("startsOn"),
+                field="startsOn",
+                absent=str(data.get("type", "")) not in STARTS_OFF_TYPES,
+            ),
             capabilities=[str(c) for c in data.get("capabilities", [])],
             entity=str(data.get("entity", "")),
             providerType=str(data.get("providerType", "")),  # noqa: N815

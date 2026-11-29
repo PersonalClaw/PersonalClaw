@@ -215,6 +215,7 @@
       "app_cli",
       "app_code",
       "approval_decision",
+      "calendar_providers",
       "check_work",
       "cli",
       "cli_app_new",

@@ -1435,6 +1435,7 @@ const PROVIDER_ENTITY_LABEL: Record<string, string> = {
   // ("trigger_source provider", "duty_gate provider"). Named here so the install-consent card reads
   // as prose — the card is where a user decides what to grant, so its wording is part of the control.
   trigger_source: 'Trigger source', duty_gate: 'Duty gate', sync: 'Sync', sandbox: 'Sandbox',
+  calendar: 'Calendar',
   // 🔴 AND `trigger` FELL THROUGH THE SAME WAY, which is why the comment above is now a pattern and
   // not an anecdote. `shared-automations` ships `provider.type: "trigger"` (a STORE of trigger
   // rows, distinct from `trigger_source`, which supplies the stimulus), so its Store card read

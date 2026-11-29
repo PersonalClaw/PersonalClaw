@@ -38,6 +38,7 @@ import contextlib
 import logging
 import re
 import time
+from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -443,19 +444,63 @@ def evaluate_quiet(
 # ── the duty-gate provider seam ──
 
 
+class DutyState(str, Enum):
+    """What a duty gate says the owner is doing (#3860). ``on_duty`` still decides a fire; the
+    state says which kind of off duty held it."""
+
+    ON_DUTY = "on_duty"
+    OFF_DUTY = "off_duty"
+    BUSY = "busy"
+    FOCUS = "focus"
+    OUT_OF_OFFICE = "out_of_office"
+
+
+#: The states that are off duty whatever else a gate says.
+OFF_DUTY_STATES = frozenset({DutyState.OFF_DUTY.value, DutyState.OUT_OF_OFFICE.value})
+
+
 @dataclass
 class DutyVerdict:
     """A duty-gate provider's answer.
 
     `reason` is mandatory in spirit: an off-duty verdict with no reason tells the user their
     automation was suppressed and nothing about why, which is indistinguishable from a bug.
+    `state` names what the owner is doing (:class:`DutyState`, ``""`` when the gate does not
+    say), and `hours` the working hours the gate judged against, as the owner reads them
+    (``"Mon–Fri 09:00–17:30"``), so a held fire can say both.
     """
 
     on_duty: bool
     reason: str = ""
+    state: str = ""
+    hours: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"on_duty": self.on_duty, "reason": self.reason}
+        out: dict[str, Any] = {"on_duty": self.on_duty, "reason": self.reason}
+        if self.state:
+            out["state"] = self.state
+        if self.hours:
+            out["hours"] = self.hours
+        return out
+
+
+class DutyGateProvider(ABC):
+    """An app's answer to "is the owner on duty right now" (``duty_gate`` provider type).
+
+    Consulted on every fire of an automation whose ``gates.duty_gate`` names it, within
+    :data:`DUTY_GATE_TIMEOUT_SECS`: it must answer from what it already knows, with no model
+    call and no network wait. A gate that raises, times out or answers anything but a
+    :class:`DutyVerdict` is passed over and the fire goes ahead (the gate fails open).
+    """
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """The name an automation's ``gates.duty_gate.provider`` names this gate by."""
+
+    @abstractmethod
+    async def on_duty(self, now: datetime, ctx: dict[str, Any]) -> DutyVerdict:
+        """Whether the owner is on duty at *now*, given the automation's gate config *ctx*."""
 
 
 #: The registry. A flat dict, matching the `action_providers` shape rather than inventing a second
@@ -510,6 +555,8 @@ async def evaluate_duty(
     * **The provider raised** — a broken third-party gate must not become a global kill switch.
     * **The provider timed out** — this runs on EVERY fire, so a hanging gate would otherwise stall
       the whole automation surface.
+    * **The provider answered something else** — a bool or ``None`` is not a verdict, and holding a
+      fire on one would read the gate's mistake as the owner's absence.
 
     Only an explicit `on_duty=False` suppresses. That asymmetry is the whole point of a fail-open
     classification: the gate can refine WHEN automations run, but it cannot become the reason they
@@ -543,6 +590,14 @@ async def evaluate_duty(
         return CalendarDecision(
             outcome=GateOutcome.ALLOWED.value,
             reason=f"duty gate {name!r} failed ({type(exc).__name__}); the fire proceeds",
+        )
+    if not isinstance(verdict, DutyVerdict):
+        # A gate answering `False` (or anything but a verdict) has said nothing a fire can be
+        # held on, and reading `.on_duty` off it would raise into the fire path.
+        return CalendarDecision(
+            outcome=GateOutcome.ALLOWED.value,
+            reason=f"duty gate {name!r} answered {type(verdict).__name__}, not a DutyVerdict; "
+            "the fire proceeds",
         )
     if verdict.on_duty:
         return CalendarDecision(outcome=GateOutcome.ALLOWED.value)

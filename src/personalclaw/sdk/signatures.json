@@ -360,6 +360,107 @@
   ],
   "returns": "WorkerState"
  },
+ "personalclaw.sdk.calendar.BusyBlock": {
+  "bases": ["object"],
+  "init": {
+   "params": [
+    {"annotation": "datetime", "kind": "positional_or_keyword", "name": "start"},
+    {"annotation": "datetime", "kind": "positional_or_keyword", "name": "end"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "calendar"}
+   ],
+   "returns": "None"
+  },
+  "kind": "dataclass"
+ },
+ "personalclaw.sdk.calendar.CalendarContractError": {
+  "bases": ["AssertionError"],
+  "kind": "class"
+ },
+ "personalclaw.sdk.calendar.CalendarEvent": {
+  "bases": ["object"],
+  "init": {
+   "params": [
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "uid"},
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "calendar"},
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "title"},
+    {"annotation": "Moment", "kind": "positional_or_keyword", "name": "start"},
+    {"annotation": "Moment", "kind": "positional_or_keyword", "name": "end"},
+    {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "all_day"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "location"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "notes"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "recurrence"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "timezone"}
+   ],
+   "returns": "None"
+  },
+  "kind": "dataclass",
+  "members": {
+   "occurrence_id": {"kind": "property", "returns": "str", "settable": false}
+  }
+ },
+ "personalclaw.sdk.calendar.CalendarInfo": {
+  "bases": ["object"],
+  "init": {
+   "params": [
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "id"},
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "name"},
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "source"},
+    {"annotation": "datetime | None", "default": "None", "kind": "positional_or_keyword", "name": "last_synced"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "last_error"}
+   ],
+   "returns": "None"
+  },
+  "kind": "dataclass"
+ },
+ "personalclaw.sdk.calendar.CalendarProvider": {
+  "bases": ["ABC"],
+  "init": {
+   "params": []
+  },
+  "kind": "class",
+  "members": {
+   "events": {
+    "kind": "async method",
+    "params": [
+     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "start"},
+     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "end"},
+     {"annotation": "list[str] | None", "default": "None", "kind": "positional_or_keyword", "name": "calendars"}
+    ],
+    "returns": "list[CalendarEvent]"
+   },
+   "free_busy": {
+    "kind": "async method",
+    "params": [
+     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "start"},
+     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "end"}
+    ],
+    "returns": "list[BusyBlock]"
+   },
+   "list_calendars": {
+    "kind": "async method",
+    "params": [],
+    "returns": "list[CalendarInfo]"
+   },
+   "name": {"kind": "property", "returns": "str", "settable": false}
+  }
+ },
+ "personalclaw.sdk.calendar.assert_calendar_contract": {
+  "kind": "function",
+  "params": [
+   {"annotation": "CalendarProvider", "kind": "positional_or_keyword", "name": "provider"},
+   {"annotation": "datetime | None", "default": "None", "kind": "keyword_only", "name": "start"},
+   {"annotation": "datetime | None", "default": "None", "kind": "keyword_only", "name": "end"}
+  ],
+  "returns": "None"
+ },
+ "personalclaw.sdk.calendar.occurrence_id": {
+  "kind": "function",
+  "params": [
+   {"annotation": "str", "kind": "positional_or_keyword", "name": "uid"},
+   {"annotation": "Moment", "kind": "positional_or_keyword", "name": "start"}
+  ],
+  "returns": "str"
+ },
  "personalclaw.sdk.channel.AcpError": {
   "bases": ["Exception"],
   "kind": "class"
@@ -5102,6 +5203,62 @@
    {"annotation": "SheetModel", "kind": "positional_or_keyword", "name": "model"}
   ],
   "returns": "dict[str, Any]"
+ },
+ "personalclaw.sdk.duty_gate.DutyGateContractError": {
+  "bases": ["AssertionError"],
+  "kind": "class"
+ },
+ "personalclaw.sdk.duty_gate.DutyGateProvider": {
+  "bases": ["ABC"],
+  "init": {
+   "params": []
+  },
+  "kind": "class",
+  "members": {
+   "name": {"kind": "property", "returns": "str", "settable": false},
+   "on_duty": {
+    "kind": "async method",
+    "params": [
+     {"annotation": "datetime", "kind": "positional_or_keyword", "name": "now"},
+     {"annotation": "dict[str, Any]", "kind": "positional_or_keyword", "name": "ctx"}
+    ],
+    "returns": "DutyVerdict"
+   }
+  }
+ },
+ "personalclaw.sdk.duty_gate.DutyState": {
+  "bases": ["str", "Enum"],
+  "kind": "enum",
+  "members": {"BUSY": "'busy'", "FOCUS": "'focus'", "OFF_DUTY": "'off_duty'", "ON_DUTY": "'on_duty'", "OUT_OF_OFFICE": "'out_of_office'"}
+ },
+ "personalclaw.sdk.duty_gate.DutyVerdict": {
+  "bases": ["object"],
+  "init": {
+   "params": [
+    {"annotation": "bool", "kind": "positional_or_keyword", "name": "on_duty"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "reason"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "state"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "hours"}
+   ],
+   "returns": "None"
+  },
+  "kind": "dataclass",
+  "members": {
+   "to_dict": {
+    "kind": "method",
+    "params": [],
+    "returns": "dict[str, Any]"
+   }
+  }
+ },
+ "personalclaw.sdk.duty_gate.assert_duty_gate_contract": {
+  "kind": "function",
+  "params": [
+   {"annotation": "DutyGateProvider", "kind": "positional_or_keyword", "name": "gate"},
+   {"annotation": "tuple[datetime, ...] | None", "default": "None", "kind": "keyword_only", "name": "moments"},
+   {"annotation": "dict[str, Any] | None", "default": "None", "kind": "keyword_only", "name": "ctx"}
+  ],
+  "returns": "None"
  },
  "personalclaw.sdk.embedding.EmbeddingModel": {
   "bases": ["object"],

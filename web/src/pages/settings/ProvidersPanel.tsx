@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import {
   Bot, Cpu, Hash, Inbox, Bell, Wrench, ListChecks, Webhook, Sparkles,
-  BookOpen, Database, FileText, Workflow, Search, RefreshCw, type LucideIcon,
+  BookOpen, Database, FileText, Workflow, Search, RefreshCw, CalendarDays, type LucideIcon,
 } from 'lucide-react'
 import { api, type SettingsProvider, type AgentRuntime, type ChannelRuntime, type SearchProviderInfo } from '../../lib/api'
 import { useQuery, invalidateKeys } from '../../lib/data'
@@ -40,8 +40,11 @@ const ENTITY_META: Record<string, { label: string; icon: LucideIcon; hint: strin
   // chosen there. Named rather than left to the unknown-type fallback, which labelled a
   // real entity "sync providers" with a wrench.
   sync: { label: 'Sync transports', icon: RefreshCw, hint: 'Storage you own that more than one machine syncs through — a git repo, a synced folder, a bucket. Configure one here, then choose it under Backups → Sync.' },
+  // A `type: "calendar"` app's calendars, which the agent reads beside the calendar files you
+  // share once you switch the capability on (it starts off).
+  calendar: { label: 'Calendar providers', icon: CalendarDays, hint: 'Calendars an app adds for the agent to read beside the calendar files you share. Each starts off: switching one on lets the agent read its events.' },
 }
-const ENTITY_ORDER = ['agent', 'model', 'search', 'channel', 'inbox', 'notification', 'tool', 'task', 'action', 'skills', 'knowledge', 'memory', 'prompt', 'workflow', 'sync']
+const ENTITY_ORDER = ['agent', 'model', 'search', 'channel', 'inbox', 'notification', 'tool', 'task', 'calendar', 'action', 'skills', 'knowledge', 'memory', 'prompt', 'workflow', 'sync']
 
 /** How often the panel re-reads a list that still holds a `checking` answer. The gateway serves
  *  those answers from memory, so this polls a cache — it never re-runs a check. */
