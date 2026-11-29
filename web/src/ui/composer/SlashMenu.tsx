@@ -51,10 +51,17 @@ export function SlashMenu({ query, anchorRef, open, onSelect, onClose, idPrefix,
 
   useEffect(() => { selItemRef.current?.scrollIntoView({ block: 'nearest' }) }, [sel])
 
-  // capture-phase key handling so it wins over the editor while open.
+  // Capture-phase key handling so it wins over the editor while open, for keys pressed IN the
+  // composer only. It listens on `document`, and it claimed every Tab, Enter, arrow and Escape on the
+  // page while open: Shift+Tab out of the composer picked an item, the command palette opened over it
+  // lost its Enter and arrows to it, and Escape never reached a dialog that had focus.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
+      if (!anchorRef.current?.contains(e.target as Node)) return
+      // Shift+Tab closes the menu without picking and lets focus go back. Tab picks and stays, for
+      // the command's arguments or the text after the name.
+      if (e.key === 'Tab' && e.shiftKey) { onClose(); return }
       const r = resultsRef.current
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return }
       if (r.length === 0) return
@@ -64,7 +71,7 @@ export function SlashMenu({ query, anchorRef, open, onSelect, onClose, idPrefix,
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [open, onClose, choose])
+  }, [open, onClose, choose, anchorRef])
 
   // dismiss on click outside the menu AND outside the composer.
   useEffect(() => {
@@ -97,11 +104,18 @@ export function SlashMenu({ query, anchorRef, open, onSelect, onClose, idPrefix,
     : { bottom: window.innerHeight - rect.top + 8, maxHeight: Math.min(maxH, roomAbove) }
 
   return createPortal(
+    // 🪤 axe reports this list as `scrollable-region-focusable` (serious), and its golden records it as
+    // known. The list scrolls and no option is a Tab stop, by design: the box keeps focus and its
+    // arrows move the cursor (`aria-activedescendant`, `aria-controls`), which scrolls the option into
+    // view, so the keyboard reaches every one. axe exempts that only for a `role=combobox` owner, and
+    // the box is a multi-line `textbox`, where `aria-expanded` is not allowed (MarkdownInput's note).
+    // The scroll below is pinned by `theSlashListScrollsToTheCursor.test.tsx`; the way out is the
+    // Backlog row "The chat box owns its slash and @ lists as a combobox".
     <div ref={menuRef} role="listbox" aria-label="Slash commands" id={`${idPrefix}-list`}
       className="fixed z-[var(--z-menu)] overflow-y-auto rounded-lg border border-outline-variant/50 bg-surface/95 p-1 shadow-xl ring-1 ring-black/5 backdrop-blur-md"
       style={{ left: rect.left, width: w, ...pos }}>
       {results.map((c, i) => (
-        <button key={c.name} type="button" role="option" aria-selected={i === sel} title={c.description}
+        <button key={c.name} type="button" role="option" aria-selected={i === sel} title={c.description} tabIndex={-1}
           id={`${idPrefix}-opt-${i}`}
           ref={i === sel ? selItemRef : undefined}
           onMouseEnter={() => setSel(i)}
