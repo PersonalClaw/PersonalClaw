@@ -17,6 +17,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **A workflow's judge passes no longer promise to end its loop: the bundled templates drop `stop_condition`, which nothing read, and a saved workflow that still declares it runs as before.**
 - **Hooks on a tool call now run at the same time: the policy commands and scripts bound to an agent start together, so a call waits only for the slowest one, and the first block in the hooks' order still refuses the call in its words. Copies of one hook (the same action, matcher, timeout and grant) run once per fire. A hook that doesn't answer in time refuses the call too, naming itself and how long it had, and each hook keeps how long its last run took. A policy script that writes a file another hook also writes should lock it, or the two should be merged into one hook. A hook that sends a message, writes a store or comes from an app, and every hook on any other event, still runs one after another in its configured order.**
 - **`personalclaw run --format json` prints one typed result, a refused setup included: a script reading `.result` reads `.text`, and one reading `.outcome` for how the run ended reads `.ending`.**

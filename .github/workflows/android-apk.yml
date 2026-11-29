@@ -10,12 +10,13 @@
 # The sign job runs only on a v* tag ref, so release.yml dispatched on main and the weekly
 # rehearsal skip it by its `if`, never reaching the environment, which admits v* tags alone.
 #
-# `build` holds no secret: it regenerates the native project, copies the committed icon set in,
-# stamps the version, and builds the release APK unsigned. `sign` is the one job that holds the
-# key, in the `android-signing` environment, behind the owner's approval: it decodes the key to
-# this runner's temp folder, signs, checks the certificate is the release key's, and removes the
-# key in an always() step. Without the key it says so and signs nothing, and no unsigned or
-# debug-signed APK is ever uploaded under the signed name (tests/rails/test_ci_contract.py).
+# `build` holds no secret: it regenerates the native project, copies the committed icon set and
+# Gradle's dependency verification in, stamps the version, and builds the release APK unsigned.
+# `sign` is the one job that holds the key, in the `android-signing` environment, behind the
+# owner's approval: it decodes the key to this runner's temp folder, signs, checks the
+# certificate is the release key's, and removes the key in an always() step. Without the key it
+# says so and signs nothing, and no unsigned or debug-signed APK is ever uploaded under the
+# signed name (tests/rails/test_ci_contract.py).
 name: Android APK
 
 on:
@@ -98,6 +99,11 @@ jobs:
         # Generated once from mobile/assets with @capacitor/assets and committed, so the build
         # runs no image tool (tests/rails/test_the_android_icon_set_is_committed_tree.py).
         run: cp -R mobile/assets/android/res/. mobile/android/app/src/main/res/
+      - name: Gradle's dependency verification, after the regeneration
+        # Every library and plugin Gradle resolves is held to its committed sha256, and one the
+        # record doesn't hold stops the build, as a changed download does
+        # (tests/rails/test_the_android_dependencies_are_verified_tree.py).
+        run: cp mobile/gradle-verification/verification-metadata.xml mobile/android/gradle/
       - name: Stamp the version, and the Gradle wrapper's checksum
         env:
           VERSION: ${{ steps.ver.outputs.version }}
@@ -107,7 +113,9 @@ jobs:
         # Capacitor 8 compiles for Java 21 ("invalid source release: 21" on the runner's default
         # JDK 17): the runner image's JDK 21. The image sets JAVA_HOME_21_X64 in the shell's own
         # environment, which the workflow's `env` context does not hold, so it is read there.
-        run: JAVA_HOME="${JAVA_HOME_21_X64:?no JDK 21 on this runner}" ./gradlew --no-daemon assembleRelease
+        run: >-
+          JAVA_HOME="${JAVA_HOME_21_X64:?no JDK 21 on this runner}" ./gradlew --no-daemon
+          --dependency-verification strict assembleRelease
       - name: It is unsigned, aligned, and named for its version
         env:
           VERSION: ${{ steps.ver.outputs.version }}

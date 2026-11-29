@@ -74,7 +74,22 @@ def test_each_release_in_order_has_a_larger_version_code():
 
 
 @pytest.mark.parametrize(
-    "version", ["0.4", "v0.4.3", "0.4.3-dev.1", "0.4.3-rc.33", "0.1000.0", "0.4.3+build", "21.0.0"]
+    "version",
+    [
+        "0.4",
+        "v0.4.3",
+        "0.4.3-dev.1",
+        # A bare stage is its first, so a number 0 would share its code.
+        "0.4.3-alpha.0",
+        "0.4.3-rc.0",
+        "0.4.3-alpha.33",
+        "0.4.3-beta.33",
+        "0.4.3-rc.33",
+        "0.1000.0",
+        "0.0.1000",
+        "0.4.3+build",
+        "21.0.0",
+    ],
 )
 def test_a_version_with_no_place_in_the_order_has_no_version_code(version):
     with pytest.raises(ValueError):

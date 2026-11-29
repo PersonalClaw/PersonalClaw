@@ -73,17 +73,30 @@ later release installs over it in place.
   the key is on the runner the job checks nothing out and runs none of the repository's code:
   the one file it checks out, the build-record tool, runs after the key is removed.
 - **versionCode.** `((major × 1000 + minor) × 1000 + patch) × 100 + stage`. The stage is 99
-  for a release, and `alpha.N` 0+N, `beta.N` 33+N, `rc.N` 66+N, so 0.4.3 is 400399 and every
-  prerelease of a version sits below it. A tag outside that scheme (a minor or patch over 999,
-  a prerelease number over 32, any other suffix) stops the build rather than take a code out of
-  order: `tests/test_android_release_stamp.py`.
+  for a release, and `alpha.N` 0+N, `beta.N` 33+N, `rc.N` 66+N, where a bare `-rc` is the
+  stage's first and N runs from 1 to 32, so 0.4.3 is 400399 and every prerelease of a version
+  sits below it. A tag outside that scheme (a minor or patch over 999, a prerelease number of 0
+  or over 32, any other suffix) stops the build rather than take a code out of order or share
+  one: `tests/test_android_release_stamp.py`.
 - **What it holds the downloads to.** The npm side comes from the root lockfile
   (`npm ci --workspace mobile`, no install scripts), and the Gradle wrapper is held to the
-  checksum Gradle publishes for its distribution. The Android libraries Gradle resolves from
-  Google's and Maven Central's repositories are **not** checked against a hash, and the SBOM
-  lists the npm side alone. Gradle's own dependency verification
-  (`gradle/verification-metadata.xml`, written after the regeneration) closes that, and is the
-  next change: no release signs an APK (`ANDROID_APK` stays off) until it is in place.
+  checksum Gradle publishes for its distribution. Every library and plugin Gradle resolves, from
+  Google's Maven repository, Maven Central and the Gradle plugin portal, is held to its sha256 in
+  `mobile/gradle-verification/verification-metadata.xml`, as the npm side is to the lockfile's
+  hashes. The build copies the record in after the regeneration and runs Gradle with
+  `--dependency-verification strict`, so a changed download, or one the record doesn't hold,
+  stops the build (`tests/rails/test_the_android_dependencies_are_verified_tree.py`). No
+  publisher's key is trusted in place of a pin. The SBOM lists the npm side alone.
+- **Refreshing the Gradle record.** A Capacitor or Android Gradle plugin upgrade changes what
+  Gradle resolves, and the build then stops on the first download the record doesn't hold. On a
+  scratch branch, run the release build once with `--write-verification-metadata sha256` in
+  place of the strict flag and without the record copied in, and upload the
+  `mobile/android/gradle/verification-metadata.xml` it writes. Before committing it, check it
+  from a second network:
+  `python3 -I mobile/scripts/check_gradle_record.py verification-metadata.xml downloads.log`,
+  run with no token in its environment, streams every pinned artifact from the public
+  repositories, hashes it, and logs every request in `downloads.log`. Nothing it fetches is
+  written to disk. A record that signs instead of pins, trusting a key, fails the rail.
 - **Push.** The release APK carries no `google-services.json`, so it has no push. Everything
   else in the companion works while the app is open. Turning on phone notifications ends in a
   named error instead **(not exercised on a handset)**. Push needs the owner's Firebase project
@@ -160,9 +173,8 @@ branch runs.
    The sign job compares it as apksigner prints a digest: it drops keytool's colons and
    lowercases it.
 
-**Turning it on** (an admin, last): the repository variable `ANDROID_APK` set to `on`, once
-Gradle's dependency verification holds the Android libraries to their hashes (above). Until
-then a release builds the APK and signs nothing.
+**Turning it on** (an admin, last): the repository variable `ANDROID_APK` set to `on`. Until
+then a release runs no Android build and signs nothing.
 
 ```bash
 gh variable set ANDROID_APK --body on -R PersonalClaw/PersonalClaw
