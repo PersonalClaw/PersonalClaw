@@ -260,8 +260,9 @@ class Action:
 
 @dataclass(frozen=True)
 class Readiness:
-    """Whether *subject* can be used now: its *state*, one masked sentence saying why not
-    (*reason*, ``""`` for ready), the owner's next step and the instant it entered the state."""
+    """Whether *subject* can be used now: its *label* and one sentence saying why not (*reason*,
+    ``""`` for ready), both through its producer's mask, its *state*, the owner's next step and the
+    instant it entered the state."""
 
     subject: str
     label: str
@@ -395,9 +396,10 @@ _READ: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
 
 def register_producer(kind: str, producer: Producer, *, mask: Callable[[str], str]) -> None:
     """Make *producer* the one answer for subjects of *kind*, once, at its module's import. Every
-    reason and action label it writes passes *mask*: ``security.redact_for_display``, which this
-    module, outside the import cycle, cannot import itself (``test_readiness_maps_every_producer``
-    holds every producer to it). Registering the same producer again keeps it; another refuses."""
+    subject label, reason and action label it writes passes *mask*: ``security.redact_for_display``,
+    which this module, outside the import cycle, cannot import itself
+    (``test_readiness_maps_every_producer`` holds every producer to it). A fact's place is only one
+    this module builds. Registering the same producer again keeps it; another refuses."""
     if kind not in SUBJECT_KINDS:
         raise ValueError(f"{kind!r} is not a readiness subject kind")
     if not callable(producer) or not callable(mask):
@@ -475,7 +477,7 @@ def _read(subject: str) -> Readiness:
         _forget(subject)
         raise SubjectUnknown(subject)
     label, facts = answer
-    return _combine(subject, kind, name, label or name, list(facts), mask)
+    return _combine(subject, kind, name, _masked(label, mask) or name, list(facts), mask)
 
 
 def _combine(
@@ -494,11 +496,31 @@ def _combine(
     reason = "" if state == "ready" else _masked(_and_more(first.reason, len(same) - 1), mask)
     kind_of_action = first.action or DEFAULT_ACTION[state]
     words = _masked(first.label, mask) if first.label else ACTION_LABELS[kind_of_action]
-    where = "" if kind_of_action == "none" else first.where or where_for(kind, name, kind_of_action)
+    where = "" if kind_of_action == "none" else _place_for(first.where, kind, name, kind_of_action)
     until = first.until if kind_of_action == "wait_until" else ""
     action = Action(kind=kind_of_action, label=words, where=where, until=until)
     since = _since(subject, state, first.measured_at)
     return Readiness(subject, label, state, reason, action, since)
+
+
+#: The kinds whose place names no subject: a page an action can send the owner to from any subject.
+_PAGE_KINDS = ("model", "usage", "security")
+
+
+def _place_for(asked: str, kind: str, name: str, action: str) -> str:
+    """Where *action* is taken for *name* of *kind*: the subject's own place for it, or the place
+    its fact *asked* for when that is one readiness builds for this subject or a page that names
+    none. Any other route, or text after a place, is not carried: the frame and every route show
+    only places this module built."""
+    own = where_for(kind, name, action)
+    if not asked or asked == own:
+        return own
+    allowed = {where_for(kind, name, a) for a in ACTION_KINDS if a != "none"}
+    allowed |= {where_for(page, "", "open_details") for page in _PAGE_KINDS}
+    if asked in allowed:
+        return asked
+    logger.warning("readiness: a %s fact asked for a place readiness does not build", kind)
+    return own
 
 
 def _and_more(reason: str, more: int) -> str:
@@ -543,7 +565,8 @@ def app_may_read(app: str, subject: str, declared: Iterable[str] = ()) -> bool:
     (``app:<app>``, ``app:<app>/*``, ``channel:<app>``, ``mcp:<app>:*``), and the MCP servers its
     manifest declares it uses, *declared* being its ``dependencies.marketplace`` keys
     (``apps/dependency_ledger.manifest_dep_keys``: ``mcp:<id>`` for each server, with that server's
-    tools). Anything else, and anything that is not a subject, it may not."""
+    tools). A declared key that names another app's own server reads nothing of it: that server
+    is that app's alone. Anything else, and anything that is not a subject, it may not."""
     if not app:
         return False
     try:
@@ -553,7 +576,9 @@ def app_may_read(app: str, subject: str, declared: Iterable[str] = ()) -> bool:
     if kind in ("app", "channel"):
         return name == app
     if kind == "mcp":
-        return name.startswith(f"{app}:") or f"mcp:{name}" in set(declared)
+        if ":" in name:  # an app's own server, ``<app>:<server>``: that app's alone
+            return name.startswith(f"{app}:")
+        return f"mcp:{name}" in set(declared)
     return False
 
 

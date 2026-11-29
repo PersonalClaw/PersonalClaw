@@ -86,8 +86,11 @@ Each kind has exactly one producer, registered once at its module's import with
 exist. A producer that raises reads as `unknown` with "PersonalClaw couldn't read whether it can be
 used."
 
-Every reason and action label a producer writes passes the display mask it registered with
-(`security.redact_for_display`). A mask that fails shows no reason, never the unmasked one. A
+Every subject label, reason and action label a producer writes passes the display mask it
+registered with (`security.redact_for_display`). A mask that fails shows no reason, and the subject
+by its own name, never the unmasked text. A fact may send the owner to another of the subject's own
+places, or to Settings → Models & Providers → Models, Settings → Usage or Settings → Security; any
+other route, or text after a place, is replaced by the subject's own place for that action. A
 reason may name a program or a host, never a command line, an argument or a secret.
 
 The producers for MCP servers, apps, channels, providers and models come in their own changes.
@@ -127,8 +130,9 @@ for `sign_in`; `#/apps/<name>` for an app or a channel; `#/settings/providers/<n
 `#/settings/models`; and `#/settings/usage` and `#/settings/security` for a spend cap and the
 operator ceiling. `{place}` names each in words: "the Tools page", "the app's panel in Apps",
 "Settings → Models & Providers → Providers", "Settings → Models & Providers → Models",
-"Settings → Usage", "Settings → Security". A fact may name another of these places; it may not
-name one outside them. The words name the Settings pages as they are today
+"Settings → Usage", "Settings → Security". A fact may name another of its subject's own places or
+a Settings page that names no subject (see Producers); anything else reads as the subject's own
+place. The words name the Settings pages as they are today
 (`tests/rails/test_settings_names_in_text_are_pages_tree.py` holds them to it).
 
 ### The frame
@@ -153,7 +157,9 @@ the app may read the subject.
 - its own subjects: `app:<name>`, `app:<name>/*`, `channel:<name>` and `mcp:<name>:*`;
 - the MCP servers its manifest declares it uses under `dependencies.marketplace.mcp` (a server id or
   `{id, managedBy}`), with their tools. `declared` is the manifest's
-  `apps/dependency_ledger.manifest_dep_keys`, whose `mcp:<id>` keys are the subjects.
+  `apps/dependency_ledger.manifest_dep_keys`, whose `mcp:<id>` keys are the subjects. A declared
+  key that names another app's own server (`<app>:<server>`) reads nothing of it: that server is
+  that app's alone.
 
 It may read nothing else. `ws_state.readiness_reach(app, subject)` reads the manifest and asks this
 rule, and the socket gate calls it.

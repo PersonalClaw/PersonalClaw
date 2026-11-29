@@ -186,3 +186,40 @@ def test_the_display_mask_takes_a_credential_out_of_a_reason():
     reason = "It exited: the server says password=fake-test-password-value is wrong."
     answer = _answer([rd.Fact(state="failed", reason=reason)])
     assert answer.reason == "It exited: the server says [REDACTED: credential] is wrong."
+
+
+def test_the_subjects_label_passes_the_producers_mask_too():
+    rd = readiness()
+
+    def mask(text: str) -> str:
+        return text.replace("fake-secret-value", "[masked]")
+
+    board = Board(facts={"notes": ("notes fake-secret-value", [])})
+    rd.register_producer("mcp", board.producer, mask=mask)
+    answer = rd.capability_readiness("mcp:notes")
+    assert answer.label == "notes [masked]"
+    rd._PRODUCERS.clear()
+
+    def broken(text: str) -> str:
+        raise RuntimeError("mask unavailable")
+
+    rd.register_producer("mcp", board.producer, mask=broken)
+    assert rd.capability_readiness("mcp:notes").label == "notes", "the subject's own name"
+
+
+def test_a_facts_place_is_one_readiness_builds_and_carries_no_text_of_its_own():
+    rd = readiness()
+    for where in (
+        "#/tools/mcp/notes/fake-secret-value",
+        "#/tools?fake-secret-value",
+        "#/tools/mcp/another-server",
+        "#/apps/notes",
+    ):
+        answer = _answer([rd.Fact(state="needs_setup", where=where)])
+        assert answer.action.where == "#/tools/mcp/notes/edit", where
+        rd._PRODUCERS.clear()
+        rd._SINCE.clear()
+    for where in ("#/settings/security", "#/settings/usage", "#/tools/mcp/notes/sign-in"):
+        assert _answer([rd.Fact(state="needs_setup", where=where)]).action.where == where
+        rd._PRODUCERS.clear()
+        rd._SINCE.clear()

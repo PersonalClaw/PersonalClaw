@@ -76,7 +76,9 @@ def home(tmp_path: Path) -> Iterator[Path]:
     with _home(tmp_path):
         events = {"events": [FRAME]}
         uses = {"marketplace": {"mcp": ["shared-notes", {"id": "team-wiki", "managedBy": READER}]}}
-        _install(tmp_path, READER, events, dependencies=uses)
+        # A key naming another app's own server is no server the reader may hear of.
+        reaches = {"marketplace": {"mcp": [*uses["marketplace"]["mcp"], f"{OTHER}:inbox"]}}
+        _install(tmp_path, READER, events, dependencies=reaches)
         _install(tmp_path, OTHER, events)
         _install(tmp_path, DEAF, {"events": ["sessions"]}, dependencies=uses)
         yield tmp_path
@@ -210,6 +212,18 @@ def test_the_frame_names_its_subject_and_a_malformed_one_reaches_no_app():
     assert frame_subject(FRAME, None) == ("readiness", "None")
     rd = readiness()
     assert not rd.app_may_read(READER, "None", [])
+
+
+def test_a_declared_key_naming_another_apps_server_reads_nothing_of_it():
+    """A manifest's ``dependencies.marketplace.mcp`` entry is any string, so it can name another
+    app's own server, ``<app>:<server>``. That server is the other app's alone: declaring it reads
+    nothing of it, while a marketplace server declared beside it still reads."""
+    rd = readiness()
+    declared = [f"mcp:{OTHER}:inbox", "mcp:shared-notes"]
+    assert not rd.app_may_read(READER, f"mcp:{OTHER}:inbox", declared)
+    assert not rd.app_may_read(READER, f"mcp:{OTHER}:inbox/search", declared)
+    assert rd.app_may_read(READER, "mcp:shared-notes", declared)
+    assert rd.app_may_read(OTHER, f"mcp:{OTHER}:inbox", [])
 
 
 @pytest.mark.parametrize(
