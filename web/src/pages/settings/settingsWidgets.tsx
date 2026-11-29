@@ -773,7 +773,7 @@ export const SETTINGS_WIDGETS: SettingsWidget[] = [
             {/* Said, not switched: this is the Inbox part of the Notifications & Inbox card (#5897),
                 whose three controls are Notifications'. Cleanup is set on the page. */}
             <div data-type="caption" className="mt-1.5 text-on-surface-low">
-              {s.auto_cleanup_enabled ? 'Older items are cleaned up automatically' : 'Auto-cleanup is off'}
+              {s.auto_cleanup_enabled ? 'Older items are cleaned up automatically' : 'Old items are kept'}
             </div>
           </>}
         </BentoCard>
@@ -796,13 +796,13 @@ export const SETTINGS_WIDGETS: SettingsWidget[] = [
               flag, and quiet hours as a switch, with its window beside it once it is on. */}
           {s && <KVList query={query} rows={[
             { k: 'Mute all notifications', control: true, v: <Switch on={!!s.mute_all} label="Mute all notifications" onToggle={(v) => save({ mute_all: v })} /> },
-            { k: 'Enable quiet hours', control: true, vText: s.quiet_hours_enabled ? `${s.quiet_hours_start}-${s.quiet_hours_end}` : undefined,
+            { k: 'Quiet hours', control: true, vText: s.quiet_hours_enabled ? `${s.quiet_hours_start}-${s.quiet_hours_end}` : undefined,
               v: <span className="inline-flex items-center gap-2">
                 {s.quiet_hours_enabled && <span className="tabular-nums text-on-surface-low">{s.quiet_hours_start}–{s.quiet_hours_end}</span>}
-                <Switch on={!!s.quiet_hours_enabled} label="Enable quiet hours" onToggle={(v) => save({ quiet_hours_enabled: v })} />
+                <Switch on={!!s.quiet_hours_enabled} label="Quiet hours" onToggle={(v) => save({ quiet_hours_enabled: v })} />
               </span> },
-            { k: 'Min severity', control: true, v: <SegToggle value={s.min_severity} onPick={(v) => save({ min_severity: v })} ariaLabel="Min severity"
-              options={[{ key: 'info', label: 'All' }, { key: 'warning', label: 'Warn+' }, { key: 'error', label: 'Errors' }]} /> },
+            { k: 'Minimum severity', control: true, v: <SegToggle value={s.min_severity} onPick={(v) => save({ min_severity: v })} ariaLabel="Minimum severity"
+              options={[{ key: 'info', label: 'All' }, { key: 'warning', label: 'Warnings and up' }, { key: 'error', label: 'Errors only' }]} /> },
           ]} />}
         </BentoCard>
       )

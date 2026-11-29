@@ -91,7 +91,7 @@ describe('a toggle’s accessible name contains its visible row label', () => {
     const notif = readSource(join(SRC, 'pages/settings/NotificationsPanel.tsx'))
     const chat = readSource(join(SRC, 'pages/settings/ChatPanel.tsx'))
     expect(notif).toMatch(/label="Mute all notifications" \/>/)
-    expect(notif).toMatch(/label="Enable quiet hours" \/>/)
+    expect(notif).toMatch(/label="Quiet hours" \/>/)
     expect(chat).toMatch(/label="Restore sessions on startup" \/>/)
     expect(readSource(join(SRC, 'pages/settings/NotificationRulesMatrix.tsx')))
       .toMatch(/label="Escalate on name mention" \/>/)
@@ -101,8 +101,8 @@ describe('a toggle’s accessible name contains its visible row label', () => {
     // The fix must not have quietly reworded what the user reads.
     const notif = readSource(join(SRC, 'pages/settings/NotificationsPanel.tsx'))
     const chat = readSource(join(SRC, 'pages/settings/ChatPanel.tsx'))
-    expect(notif).toMatch(/<Row label="Mute all notifications" hint="Pause every notification regardless of severity\.">/)
-    expect(notif).toMatch(/<Row label="Enable quiet hours">/)
+    expect(notif).toMatch(/<Row label="Mute all notifications">/)
+    expect(notif).toMatch(/<Row label="Quiet hours">/)
     expect(chat).toMatch(/<Row label="Restore sessions on startup"/)
   })
 

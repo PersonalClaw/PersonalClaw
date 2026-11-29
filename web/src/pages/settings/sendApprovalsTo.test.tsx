@@ -71,11 +71,25 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.doUnmock('../../lib/api') })
 
+describe('with no channel that knows you', () => {
+  it('links its Configure page to where each chat channel is set up', async () => {
+    mockApi('')
+    const { approvalRouteSentence, withConfigureLink, CHANNELS_HREF } = await import('./ApprovalChannelSection')
+    render(<p data-testid="hint">{withConfigureLink(approvalRouteSentence('', []))}</p>)
+    const link = screen.getByRole('link', { name: 'Configure page' })
+    expect(link.getAttribute('href')).toBe(CHANNELS_HREF)
+    expect(link.className.split(' '), 'told apart from its sentence without colour').toContain('underline')
+    expect(CHANNELS_HREF).toBe('#/settings/models?section=providers')
+    expect(screen.getByTestId('hint').textContent).toBe(
+      'No channel knows you yet, so approvals wait here. To be asked on a channel, pair yourself on its Configure page.')
+  })
+})
+
 describe('Send approvals to', () => {
   it('🔑 lists the channels that know you, keeps name order as the default, and says so', async () => {
     const select = await mount()
     expect(select.value).toBe('')
-    expect(options(select)).toEqual(['The first connected channel that knows you', 'Discord', 'Telegram'])
+    expect(options(select)).toEqual(['First channel that knows you', 'Discord', 'Telegram'])
     expect(screen.getByText(
       'A chat that started on a chat channel is asked in that chat. When Approval needed below delivers to Channel DM, everything else (a chat here, an unattended run, a trigger) asks the first connected channel that knows you, in name order: Discord, Telegram. Choose one to be asked only there.',
     )).toBeInTheDocument()
@@ -132,10 +146,10 @@ describe('Send approvals to', () => {
     expect(within(row.closest('label') as HTMLElement).getByText(/Send approvals to/)).toBeInTheDocument()
   })
 
-  it('says a chat that started on a channel is always asked there, and what the setting decides', async () => {
+  it('says a chat from a channel asks there, and what the setting decides', async () => {
     await mount()
     expect(screen.getByText(
-      'A chat that started on a chat channel is always asked in that chat. This setting decides where the rest ask you: when Approval needed below delivers to Channel DM, and when a subagent asks to start. Approve and Deny on the channel answer it, and so does PersonalClaw.',
+      'A chat from a channel asks in that chat. Choose where everything else asks you. You can answer on the channel or here.',
     )).toBeInTheDocument()
   })
 })

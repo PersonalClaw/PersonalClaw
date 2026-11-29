@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api, type ChannelRuntime } from '../../lib/api'
 import { useQuery } from '../../lib/data'
 import { Field, Section } from './settingsUI'
 import { Select } from '../../ui/forms'
 import { LoadError } from '../../ui/ListScaffold'
 import { notify } from '../../app/appSdk'
+import { TextLink } from '../../ui/TextLink'
 
 /** The in-app transport is how this dashboard talks, not a channel that can reach you elsewhere. */
 const WEB_UI = 'webui'
@@ -35,7 +36,7 @@ export function approvalRouteSentence(chosen: string, channels: ChannelRuntime[]
   const paired = pairedInNameOrder(channels)
   if (!chosen) {
     if (paired.length === 0) {
-      return `${ORIGIN_FIRST} ${THE_REST} waits here in PersonalClaw, because no chat channel knows you yet. Pair yourself as a channel's owner on its Configure page to be asked there.`
+      return "No channel knows you yet, so approvals wait here. To be asked on a channel, pair yourself on its Configure page."
     }
     if (paired.length === 1) {
       return `${ORIGIN_FIRST} ${THE_REST} asks on ${paired[0].display_name}, the only chat channel that knows you. When it can't reach you, the approval waits here in PersonalClaw.`
@@ -51,6 +52,19 @@ export function approvalRouteSentence(chosen: string, channels: ChannelRuntime[]
     return `${ORIGIN_FIRST} ${THE_REST} waits here in PersonalClaw, because ${name} doesn't know who you are yet, and no other channel asks. Pair yourself as its owner on its Configure page.`
   }
   return `${ORIGIN_FIRST} ${THE_REST} asks only on ${name}. When it can't reach you, the approval waits here in PersonalClaw, and no other channel is asked.`
+}
+
+/** Where each chat channel's Configure page is: the Providers list, where a channel's row opens it. */
+export const CHANNELS_HREF = '#/settings/models?section=providers'
+
+/** A route sentence with each "Configure page" a link to where every chat channel's is. */
+export function withConfigureLink(sentence: string): ReactNode {
+  const parts = sentence.split('Configure page')
+  if (parts.length === 1) return sentence
+  return parts.flatMap((part, i) => (i === 0 ? [part] : [
+    // Underlined at rest: in a sentence a link must not be told apart by its colour alone.
+    <TextLink key={i} href={CHANNELS_HREF} size="inherit" ink="emphasis" className="underline">Configure page</TextLink>, part,
+  ]))
 }
 
 /** "Send approvals to" — which chat channel asks you to approve a tool call (`agent.approval_channel`).
@@ -70,7 +84,7 @@ export function ApprovalChannelSection({ onSaved }: { onSaved: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null)
   useEffect(() => { if (data) setChosen(data.chosen) }, [data])
 
-  const hint = 'A chat that started on a chat channel is always asked in that chat. This setting decides where the rest ask you: when Approval needed below delivers to Channel DM, and when a subagent asks to start. Approve and Deny on the channel answer it, and so does PersonalClaw.'
+  const hint = 'A chat from a channel asks in that chat. Choose where everything else asks you. You can answer on the channel or here.'
   if (!data && error) return <LoadError what="where approvals go" error={error} onRetry={refresh} />
   if (!data || chosen === null) {
     return (
@@ -82,7 +96,7 @@ export function ApprovalChannelSection({ onSaved }: { onSaved: () => void }) {
 
   const paired = pairedInNameOrder(data.channels)
   const options = [
-    { value: '', label: 'The first connected channel that knows you' },
+    { value: '', label: 'First channel that knows you' },
     ...paired.map((c) => ({ value: c.name, label: c.display_name })),
   ]
   // A stored choice that can no longer ask stays visible as what it is, rather than the select
@@ -106,7 +120,7 @@ export function ApprovalChannelSection({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Section title="Approvals on chat channels" hint={hint}>
-      <Field label="Send approvals to" hint={approvalRouteSentence(chosen, data.channels)}>
+      <Field label="Send approvals to" hint={withConfigureLink(approvalRouteSentence(chosen, data.channels))}>
         <Select value={chosen} onChange={save} options={options} />
       </Field>
     </Section>

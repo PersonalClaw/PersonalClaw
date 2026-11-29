@@ -38,24 +38,26 @@
           - /url: "#/settings/notifications?section=inbox"
   - region "Notifications":
     - heading "Notifications" [level=#]
-    - paragraph: Control how and when PersonalClaw notifies you.
     - status
     - heading "Delivery" [level=#]
-    - text: Mute all notifications Pause every notification regardless of severity.
+    - text: Mute all notifications
     - switch "Mute all notifications"
-    - text: Minimum severity Only notify at or above this level.
+    - text: Minimum severity
     - 'button "Minimum severity: All" [pressed]': All
-    - 'button "Minimum severity: Warnings+"': Warnings+
+    - 'button "Minimum severity: Warnings and up"': Warnings and up
     - 'button "Minimum severity: Errors only"': Errors only
     - heading "Quiet hours" [level=#]
-    - paragraph: Only errors ping you during these hours. A notice your rules send to the digest or as a badge still arrives that way, and one that needs your answer waits silently in the bell.
-    - text: Enable quiet hours
-    - switch "Enable quiet hours"
+    - paragraph: Only errors interrupt. The rest arrives quietly, and questions wait in the bell.
+    - text: Quiet hours
+    - switch "Quiet hours"
     - heading "Approvals on chat channels" [level=#]
-    - paragraph: "A chat that started on a chat channel is always asked in that chat. This setting decides where the rest ask you: when Approval needed below delivers to Channel DM, and when a subagent asks to start. Approve and Deny on the channel answer it, and so does PersonalClaw."
-    - text: Send approvals to A chat that started on a chat channel is asked in that chat. When Approval needed below delivers to Channel DM, everything else (a chat here, an unattended run, a trigger) waits here in PersonalClaw, because no chat channel knows you yet. Pair yourself as a channel's owner on its Configure page to be asked there.
+    - paragraph: A chat from a channel asks in that chat. Choose where everything else asks you. You can answer on the channel or here.
+    - text: Send approvals to No channel knows you yet, so approvals wait here. To be asked on a channel, pair yourself on its
+    - link "Configure page":
+      - /url: "#/settings/models?section=providers"
+    - text: .
     - combobox "Send approvals to":
-      - option "The first connected channel that knows you" [selected]
+      - option "First channel that knows you" [selected]
     - heading "Per-kind delivery" [level=#]
     - paragraph: What happens to each kind of notification once it passes the settings above. Never = dropped; Badge = kept in the list without interrupting; Notify = a toast; Digest = batched into the daily summary. By default only approvals, questions and errors notify; everything else is a badge.
     - text: agent Agent message
@@ -304,36 +306,28 @@
     - textbox "Digest schedule": # # * * *
   - region "Inbox":
     - heading "Inbox" [level=#]
-    - paragraph: What gets flagged in the unified inbox, and how long items are kept.
     - status
-    - heading "Alerts" [level=#]
-    - paragraph: Keyword and name-mention alerts are now per-notification-kind.
-    - text: Where to configure One place for every kind of notification, not just inbox items.
-    - link "Open notification rules":
-      - /url: "#/settings/notifications"
     - heading "Collection" [level=#]
-    - paragraph: What the inbox gathers, and how it is ordered.
-    - text: "Poll the drop folder Collect the messages a program on this machine drops as JSON files in the inbox's incoming folder. Off unless you use one: anything that can write to this machine can drop a file there. Inbox apps you install (Mail Inbox, Slack) are collected while they are enabled, and agents can always post here directly."
+    - text: Poll the drop folder Collects JSON files a program drops in the inbox folder. Anything on this computer can write there, so leave it off unless you use it.
     - switch "Poll the drop folder"
-    - text: "Sort new messages The background model reads each new message and sorts it into Needs reply, FYI or Noise, a few messages per call, inside your daily budget. Off: messages arrive unsorted, nothing is sent to a model for them, and you sort them yourself."
+    - text: Sort new messages Sends each new message to the background model to sort into Needs reply, FYI or Noise, within your daily budget.
     - switch "Sort new messages" [checked]
-    - text: Engagement ranking Rank the inbox by how much you engage with each channel/sender (favorites, opens, replies boost; dismisses lower) on top of recency. Off = pure newest-first.
+    - text: "Engagement ranking Puts senders you engage with first. Off: newest first."
     - switch "Engagement ranking"
     - heading "Proactive triage" [level=#]
-    - paragraph: One scheduled digest of what accumulated, with proposals you answer. Off by default; nothing is collected or spent while it is off.
-    - text: Morning triage digest Collect, filter and propose on a schedule. Turning this off retires the schedule and keeps every rule you taught — turning it back on is lossless.
+    - paragraph: A scheduled digest of what came in, with proposals you answer. Costs nothing while off.
+    - text: Morning triage digest Turning it off keeps every rule you taught.
     - switch "Morning triage digest"
-    - text: Auto-execute the trivial tier Let the digest perform reversible inbox actions (archive, mark read, mute) on its own, inside your daily budget and per-run cap. Every one is a ledger row with a one-click undo.
-    - switch "Auto-execute the trivial tier" [disabled]
+    - text: Let the digest tidy up on its own Archive, mark read and mute, within your budget. Each one can be undone.
+    - switch "Let the digest tidy up on its own" [disabled]
     - heading "Triage rules" [level=#]
-    - paragraph: What you taught the digest by answering “always” — one row per pattern. Deny beats approve, and the most specific pattern wins.
-    - paragraph: You haven't taught the digest any rules yet. Answer “Always” or “Never” on a digest proposal and the pattern shows up here, where you can revoke it.
+    - paragraph: Patterns you taught by answering Always or Never. Never beats Always, and the most specific wins.
+    - paragraph: No rules yet. Answer Always or Never on a digest proposal to add one.
     - heading "Retention" [level=#]
-    - paragraph: Automatically clean up old inbox items.
-    - text: Auto-cleanup Remove items past their retention window.
-    - switch "Auto-cleanup" [checked]
-    - text: Retention How long to keep inbox items (all sources).
-    - spinbutton "Retention (days)": "#"
+    - text: Clean up old items
+    - switch "Clean up old items" [checked]
+    - text: Keep items for
+    - spinbutton "Days to keep items": "#"
     - text: days
 - contentinfo "Status":
   - button "<theme> status — Gateway connected"

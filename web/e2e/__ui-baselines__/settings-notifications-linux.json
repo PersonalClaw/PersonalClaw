@@ -2,9 +2,9 @@
   "dark": {
     "targets": {
       "320": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -168,7 +168,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
         "button \"Show delivery detail for Agent request\"",
@@ -209,14 +209,14 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ],
       "390": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -380,7 +380,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
         "button \"Show delivery detail for Agent request\"",
@@ -421,14 +421,14 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ],
       "412": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -592,7 +592,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
         "button \"Show delivery detail for Agent request\"",
@@ -633,14 +633,14 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ],
       "768": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -804,7 +804,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Settings\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
@@ -846,9 +846,9 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ]
     },
     "known": {
@@ -860,9 +860,9 @@
   "light": {
     "targets": {
       "320": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -1026,7 +1026,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
         "button \"Show delivery detail for Agent request\"",
@@ -1067,14 +1067,14 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ],
       "390": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -1238,7 +1238,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
         "button \"Show delivery detail for Agent request\"",
@@ -1279,14 +1279,14 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ],
       "412": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -1450,7 +1450,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
         "button \"Show delivery detail for Agent request\"",
@@ -1491,14 +1491,14 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ],
       "768": [
+        "a \"Configure page\"",
         "a \"Inbox\"",
         "a \"Notifications\"",
-        "a \"Open notification rules\"",
         "button \"Back to Settings\"",
         "button \"Delivery mode for Action held for your approval: Badge\"",
         "button \"Delivery mode for Action held for your approval: Digest\"",
@@ -1662,7 +1662,7 @@
         "button \"Delivery mode for Uncategorized: Notify\"",
         "button \"Minimum severity: All\"",
         "button \"Minimum severity: Errors only\"",
-        "button \"Minimum severity: Warnings+\"",
+        "button \"Minimum severity: Warnings and up\"",
         "button \"Settings\"",
         "button \"Show delivery detail for Action held for your approval\"",
         "button \"Show delivery detail for Agent message\"",
@@ -1704,9 +1704,9 @@
         "button \"Show delivery detail for Trigger fired\"",
         "button \"Show delivery detail for Triggers brought over for review\"",
         "button \"Show delivery detail for Uncategorized\"",
+        "input \"Days to keep items\"",
         "input \"Digest schedule\"",
-        "input \"Retention (days)\"",
-        "select \"The first connected channel that knows you\""
+        "select \"First channel that knows you\""
       ]
     },
     "known": {

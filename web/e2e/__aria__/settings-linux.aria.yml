@@ -54,12 +54,12 @@
     - heading "Notifications & Inbox" [level=#]
     - text: Mute all notifications
     - switch "Mute all notifications"
-    - text: Enable quiet hours
-    - switch "Enable quiet hours"
-    - text: Min severity
-    - 'button "Min severity: All" [pressed]': All
-    - 'button "Min severity: Warn+"': Warn+
-    - 'button "Min severity: Errors"': Errors
+    - text: Quiet hours
+    - switch "Quiet hours"
+    - text: Minimum severity
+    - 'button "Minimum severity: All" [pressed]': All
+    - 'button "Minimum severity: Warnings and up"': Warnings and up
+    - 'button "Minimum severity: Errors only"': Errors only
     - text: Inbox # day retention Older items are cleaned up automatically
     - button "Open Speech & Transcription settings"
     - heading "Speech & Transcription" [level=#]

@@ -9,7 +9,6 @@ import { FormSkeleton, LoadError } from '../../ui/ListScaffold'
 import { InlineError } from '../../ui/InlineError'
 import { notify } from '../../app/appSdk'
 import { reportActionFailure } from '../../app/reportingWrite'
-import { TextLink } from '../../ui/TextLink'
 
 /** Inbox settings → /api/inbox/settings: auto-cleanup retention for the unified inbox.
  *  Alerting lives in the notification rules matrix now. */
@@ -164,7 +163,7 @@ export function InboxSettingsPanel() {
   if (!data || !s) return <FormSkeleton sections={2} what="inbox settings" />
   return (
     <div>
-      <PanelHeader title="Inbox" hint="What gets flagged in the unified inbox, and how long items are kept." />
+      <PanelHeader title="Inbox" />
       <div className="mb-l flex justify-end"><SavedToast show={saved} /></div>
 
       {/* ONE read backs the Collection and Proactive-triage switches, so its failure is reported
@@ -175,29 +174,23 @@ export function InboxSettingsPanel() {
         </div>
       )}
 
-      {/* Alerting moved to Notifications → Per-kind delivery: keyword /
-          name-mention escalation is a `conditions` block on ANY notification rule now, so
-          the same rules cover loops and proposals, not just inbox messages. */}
-      <Section title="Alerts" hint="Keyword and name-mention alerts are now per-notification-kind.">
-        <Row label="Where to configure" hint="One place for every kind of notification, not just inbox items.">
-          <TextLink href="#/settings/notifications" ink="emphasis" size="sm">Open notification rules</TextLink>
-        </Row>
-      </Section>
+      {/* Keyword and name-mention alerts are a `conditions` block on any notification rule, set
+          under Per-kind delivery on this same page, so this panel has no pointer to them. */}
 
       {/* Collection + ordering. These two were reachable ONLY from the Inbox side panel, so a
           user who went to Settings → Inbox (the canonical home for every other inbox setting)
           could not turn the drop folder on, and could not find the ranking switch at all. */}
-      <Section title="Collection" hint="What the inbox gathers, and how it is ordered.">
+      <Section title="Collection">
         <Row label="Poll the drop folder"
-          hint="Collect the messages a program on this machine drops as JSON files in the inbox's incoming folder. Off unless you use one: anything that can write to this machine can drop a file there. Inbox apps you install (Mail Inbox, Slack) are collected while they are enabled, and agents can always post here directly.">
+          hint="Collects JSON files a program drops in the inbox folder. Anything on this computer can write there, so leave it off unless you use it.">
           <Toggle on={!!sourcesOn} onChange={setSources} label="Poll the drop folder" disabled={sourcesOn === null} />
         </Row>
         <Row label="Sort new messages"
-          hint="The background model reads each new message and sorts it into Needs reply, FYI or Noise, a few messages per call, inside your daily budget. Off: messages arrive unsorted, nothing is sent to a model for them, and you sort them yourself.">
+          hint="Sends each new message to the background model to sort into Needs reply, FYI or Noise, within your daily budget.">
           <Toggle on={!!sortOn} onChange={setSort} label="Sort new messages" disabled={sortOn === null} disabledReason={cfgUnread} />
         </Row>
         <Row label="Engagement ranking"
-          hint="Rank the inbox by how much you engage with each channel/sender (favorites, opens, replies boost; dismisses lower) on top of recency. Off = pure newest-first.">
+          hint="Puts senders you engage with first. Off: newest first.">
           <Toggle on={!!engagementOn} onChange={setEngagement} label="Engagement ranking" disabled={engagementOn === null} />
         </Row>
         {sourcesErr ? (
@@ -213,14 +206,14 @@ export function InboxSettingsPanel() {
           Kept together and in this order because the rules are meaningless without the switch:
           a rules list under a disabled digest reads as dormant-but-kept only when
           the switch that made it dormant is directly above it. */}
-      <Section title="Proactive triage" hint="One scheduled digest of what accumulated, with proposals you answer. Off by default; nothing is collected or spent while it is off.">
-        <Row label="Morning triage digest" hint="Collect, filter and propose on a schedule. Turning this off retires the schedule and keeps every rule you taught — turning it back on is lossless.">
+      <Section title="Proactive triage" hint="A scheduled digest of what came in, with proposals you answer. Costs nothing while off.">
+        <Row label="Morning triage digest" hint="Turning it off keeps every rule you taught.">
           <Toggle on={!!triageOn} onChange={setTriage} label="Morning triage digest"
             disabled={triageOn === null}
             disabledReason={cfgUnread} />
         </Row>
-        <Row label="Auto-execute the trivial tier" hint="Let the digest perform reversible inbox actions (archive, mark read, mute) on its own, inside your daily budget and per-run cap. Every one is a ledger row with a one-click undo.">
-          <Toggle on={!!autoExecOn} onChange={setAutoExec} label="Auto-execute the trivial tier"
+        <Row label="Let the digest tidy up on its own" hint="Archive, mark read and mute, within your budget. Each one can be undone.">
+          <Toggle on={!!autoExecOn} onChange={setAutoExec} label="Let the digest tidy up on its own"
             disabled={autoExecOn === null || !triageOn}
             disabledReason={autoExecOn === null
               ? cfgUnread
@@ -230,14 +223,14 @@ export function InboxSettingsPanel() {
 
       <TriageRulesCard />
 
-      <Section title="Retention" hint="Automatically clean up old inbox items.">
-        <Row label="Auto-cleanup" hint="Remove items past their retention window.">
-          <Toggle on={s.auto_cleanup_enabled} onChange={(v) => patch({ auto_cleanup_enabled: v })} label="Auto-cleanup" />
+      <Section title="Retention">
+        <Row label="Clean up old items">
+          <Toggle on={s.auto_cleanup_enabled} onChange={(v) => patch({ auto_cleanup_enabled: v })} label="Clean up old items" />
         </Row>
         {s.auto_cleanup_enabled && (
-          <Row label="Retention" hint="How long to keep inbox items (all sources).">
+          <Row label="Keep items for">
             <div className="flex items-center gap-s">
-              <NumberField value={s.retention_days} min={1} max={3650} onChange={(v) => patch({ retention_days: v })} width="w-20" ariaLabel="Retention (days)" />
+              <NumberField value={s.retention_days} min={1} max={3650} onChange={(v) => patch({ retention_days: v })} width="w-20" ariaLabel="Days to keep items" />
               <span data-type="caption" className="text-on-surface-low">days</span>
             </div>
           </Row>

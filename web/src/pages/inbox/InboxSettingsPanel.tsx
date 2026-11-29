@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type InboxSettings } from '../../lib/api'
 import { Loading, LoadError } from '../../ui/ListScaffold'
 import { InlineError } from '../../ui/InlineError'
-import { Row, Field, Toggle, SavedToast, StrListField } from '../settings/settingsUI'
+import { Row, Toggle, SavedToast, StrListField } from '../settings/settingsUI'
 import { useQuery } from '../../lib/data'
 import { storedChannels, watchedChannelReaders, watchedChannelsHint } from './watchedChannels'
 import { FieldError, NumberField } from '../../ui/forms'
@@ -103,7 +103,7 @@ export function InboxSettingsPanel() {
       )}
 
       <Row label="Poll the drop folder"
-        hint="Collect the messages a program on this machine drops as JSON files in the inbox's incoming folder. Off unless you use one: anything that can write to this machine can drop a file there. Inbox apps you install (Mail Inbox, Slack) are collected while they are enabled, and agents can always post here directly.">
+        hint="Collects JSON files a program drops in the inbox folder. Anything on this computer can write there, so leave it off unless you use it.">
         <Toggle on={!!sourcesOn} onChange={setSources} label="Poll the drop folder"
           disabled={sourcesOn === null} />
       </Row>
@@ -117,27 +117,28 @@ export function InboxSettingsPanel() {
       )}
 
       <Row label="Engagement ranking"
-        hint="Rank the inbox by how much you engage with each channel/sender (favorites, opens, replies boost; dismisses lower) on top of recency. Off = pure newest-first.">
+        hint="Puts senders you engage with first. Off: newest first.">
         <Toggle on={!!engagementOn} onChange={setEngagement} label="Engagement ranking"
           disabled={engagementOn === null} />
       </Row>
 
-      {/* Alerting moved to Settings → Notifications → Per-kind delivery:
-          keyword / name-mention escalation is now a `conditions` block on ANY notification
-          rule, not two inbox-only fields. Pointing there beats leaving controls that write
-          to a store nothing reads. */}
-      <Row label="Alerts" hint="Keyword and name-mention alerts are now per-notification-kind, so the same rules cover loops, proposals and messages alike.">
-        <TextLink href="#/settings/notifications" ink="emphasis" size="sm">Open notification rules</TextLink>
+      {/* Keyword and name-mention alerts are a `conditions` block on any notification rule, set
+          under Settings › Notifications › Per-kind delivery: this panel points there. */}
+      <Row label="Keyword alerts" hint="Set per kind, under Per-kind delivery.">
+        <TextLink href="#/settings/notifications" ink="emphasis" size="sm">Open Per-kind delivery</TextLink>
       </Row>
 
-      <Row label="Auto-cleanup" hint="Automatically prune items past the retention window.">
-        <Toggle on={s.auto_cleanup_enabled} onChange={(v) => patch({ auto_cleanup_enabled: v })} label="Auto cleanup" />
+      <Row label="Clean up old items">
+        <Toggle on={s.auto_cleanup_enabled} onChange={(v) => patch({ auto_cleanup_enabled: v })} label="Clean up old items" />
       </Row>
 
       {s.auto_cleanup_enabled && (
-        <Field label="Retention (days)" hint="How long to keep inbox items (all sources).">
-          <NumberField value={s.retention_days} min={1} max={3650} step={1} onChange={(v) => patch({ retention_days: v })} width="w-28" ariaLabel="Retention (days)" />
-        </Field>
+        <Row label="Keep items for">
+          <div className="flex items-center gap-s">
+            <NumberField value={s.retention_days} min={1} max={3650} step={1} onChange={(v) => patch({ retention_days: v })} width="w-20" ariaLabel="Days to keep items" />
+            <span data-type="caption" className="text-on-surface-low">days</span>
+          </div>
+        </Row>
       )}
     </div>
   )

@@ -10,7 +10,7 @@ import { notify } from '../../app/appSdk'
 
 const SEVERITIES = [
   { key: 'info', label: 'All' },
-  { key: 'warning', label: 'Warnings+' },
+  { key: 'warning', label: 'Warnings and up' },
   { key: 'error', label: 'Errors only' },
 ]
 
@@ -64,7 +64,7 @@ export function NotificationsPanel() {
   if (!s) return <FormSkeleton sections={2} what="notification settings" />
   return (
     <div>
-      <PanelHeader title="Notifications" hint="Control how and when PersonalClaw notifies you." />
+      <PanelHeader title="Notifications" />
       <div className="mb-l flex justify-end"><SavedToast show={saved} /></div>
 
       <Section title="Delivery">
@@ -73,21 +73,21 @@ export function NotificationsPanel() {
             "Mute all" against a visible "Mute all notifications". Measured from the accessibility tree,
             not the source: `ui/Toggle` puts `label` on the switch as `aria-label`, which OVERRIDES every
             other naming source, so the row's visible text is not in the name at all. */}
-        <Row label="Mute all notifications" hint="Pause every notification regardless of severity.">
+        <Row label="Mute all notifications">
           <Toggle on={s.mute_all} onChange={(v) => patch({ mute_all: v })} label="Mute all notifications" />
         </Row>
-        <Field label="Minimum severity" hint="Only notify at or above this level.">
+        <Field label="Minimum severity">
           <SegPills ariaLabel="Minimum severity" value={s.min_severity} onChange={(v) => patch({ min_severity: v })} options={SEVERITIES} />
         </Field>
       </Section>
 
-      <Section title="Quiet hours" hint="Only errors ping you during these hours. A notice your rules send to the digest or as a badge still arrives that way, and one that needs your answer waits silently in the bell.">
-        <Row label="Enable quiet hours">
-          <Toggle on={s.quiet_hours_enabled} onChange={(v) => patch({ quiet_hours_enabled: v })} label="Enable quiet hours" />
+      <Section title="Quiet hours" hint="Only errors interrupt. The rest arrives quietly, and questions wait in the bell.">
+        <Row label="Quiet hours">
+          <Toggle on={s.quiet_hours_enabled} onChange={(v) => patch({ quiet_hours_enabled: v })} label="Quiet hours" />
         </Row>
         {/* The window is read in the configured timezone, the timed automations' one, named here. */}
         {s.quiet_hours_enabled && (
-          <Row label="Window" hint={`Start and end (24-hour, in ${s.quiet_hours_zone || 'the configured timezone'}).`}>
+          <Row label="Window" hint={`In ${s.quiet_hours_zone || 'the configured time zone'}, 24-hour.`}>
             <div className="flex items-center gap-2">
               <TimeInput ariaLabel="Quiet hours window start" value={s.quiet_hours_start} onChange={(v) => patch({ quiet_hours_start: v })} />
               <span data-type="body-s" className="text-on-surface-low">to</span>

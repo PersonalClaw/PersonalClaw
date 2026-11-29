@@ -173,7 +173,7 @@ async function page(id: string) {
 const CONTROLS: { id: string; card: string; page: string; sends: Call }[] = [
   { id: 'notifications', card: 'Mute all notifications', page: 'Mute all notifications',
     sends: { method: 'PUT', url: '/api/notifications/settings', body: { mute_all: true } } },
-  { id: 'notifications', card: 'Enable quiet hours', page: 'Enable quiet hours',
+  { id: 'notifications', card: 'Quiet hours', page: 'Quiet hours',
     sends: { method: 'PUT', url: '/api/notifications/settings', body: { quiet_hours_enabled: true } } },
   { id: 'buddy', card: 'Buddy status', page: 'Buddy status',
     sends: { method: 'PATCH', url: '/api/config/personalclaw', body: { path: 'buddy.show', value: true } } },
