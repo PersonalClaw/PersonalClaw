@@ -32,6 +32,7 @@ from personalclaw.dashboard import (
     chat_turns,
     headless_run,
     running_turn,
+    yolo_switch,
 )
 from personalclaw.dashboard.approval_state import (
     SESSION_APPROVAL_ACTIONS,
@@ -2928,11 +2929,29 @@ async def api_chat_mode(request: web.Request) -> web.Response:
     # One posture change at a time (`DashboardState.posture_lock`): a change landing while this
     # one writes its rows waits for them, so the security log names the changes in their order.
     async with state.posture_lock:
-        return await _switch_posture(request, state, mode, session_name)
+        return await _switch_posture(
+            request, state, mode, session_name, picked=body.get("pick") is not None
+        )
+
+
+async def _off(state: DashboardState, *, picked: bool) -> str:
+    """YOLO off for a mode other than YOLO. Her own pick on the composer's control (*picked*: a
+    numbered pick, `stale_pick`) is her off, which takes the lasting state out of the config too
+    (`yolo_switch.owner_off`); any other call (a new chat's first mode, a script) ends only the
+    live state, as before, and leaves her `agent.yolo` alone."""
+    if picked:
+        return await yolo_switch.owner_off(state, source="dashboard:mode")
+    state.disable_yolo()
+    return ""
 
 
 async def _switch_posture(
-    request: web.Request, state: DashboardState, mode: str, session_name: str | None
+    request: web.Request,
+    state: DashboardState,
+    mode: str,
+    session_name: str | None,
+    *,
+    picked: bool = False,
 ) -> web.Response:
     """The mode switch's changes and then its rows (`api_chat_mode`), under the posture lock."""
     # The switch makes every change (the posture, the answers, the policy each chat's runtime
@@ -2941,18 +2960,22 @@ async def _switch_posture(
     # one whole, not a YOLO walk still answering asks after a switch back to normal.
     rows: list[dict[str, str]] = []
 
+    # The owner's switch (`yolo_switch`): on is for a day; the lasting state is Settings' write of
+    # `agent.yolo`, with its consent. Any other mode is her off, which ends the lasting state too.
+    config_error = ""
     if mode == "yolo":
-        state.enable_yolo()  # TTL enforced internally (state._YOLO_TTL)
+        config_error = await yolo_switch.on_for_a_day(state, source="dashboard:mode")
         rows.append(
             {
                 "caller": "dashboard:mode",
                 "operation": "mode_change:yolo",
                 "outcome": "enabled",
-                "resources": ",".join(s.key for s in state._sessions.values()),
+                "resources": f"length={yolo_switch.DAY};"
+                + ",".join(s.key for s in state._sessions.values()),
             }
         )
     elif mode == "trust_reads":
-        state.disable_yolo()
+        config_error = await _off(state, picked=picked)
         if session_name is not None:
             if session_name not in state._sessions:
                 return web.json_response({"ok": False, "error": "unknown session"}, status=400)
@@ -2969,7 +2992,7 @@ async def _switch_posture(
             }
         )
     elif mode == "trust":
-        state.disable_yolo()
+        config_error = await _off(state, picked=picked)
         if session_name is not None:
             if session_name not in state._sessions:
                 return web.json_response({"ok": False, "error": "unknown session"}, status=400)
@@ -2986,7 +3009,7 @@ async def _switch_posture(
             }
         )
     else:  # normal
-        state.disable_yolo()
+        config_error = await _off(state, picked=picked)
         if session_name is not None:
             if session_name not in state._sessions:
                 return web.json_response({"ok": False, "error": "unknown session"}, status=400)
@@ -3081,7 +3104,10 @@ async def _switch_posture(
             logger.warning(
                 "SEL audit failed for %s (%s)", row["operation"], row["resources"], exc_info=True
             )
-    return web.json_response({"ok": True, "mode": mode})
+    answer: dict[str, Any] = {"ok": True, "mode": mode, "yolo_lasting": yolo_switch.lasting()}
+    if config_error:
+        answer["config_error"] = config_error
+    return web.json_response(answer)
 
 
 VALID_TASK_MODES = ("agent", "ask", "plan", "build")

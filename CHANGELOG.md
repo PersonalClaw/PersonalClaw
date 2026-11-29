@@ -63,6 +63,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Security
 
+- **Turning YOLO off in a chat now turns it off for good. When it was on from Settings (until you turn it off), your off on the chat's control also takes it out of your settings, so the next start no longer turns it back on, and if that can't be saved you are told. Turning it on for a day while it was on until you turn it off starts the day in its place.**
 - **Calendar entries, from apps or shared .ics files, now reach the model screened and fenced as outside text.**
 
 ## [0.4.2] — 2026-11-27

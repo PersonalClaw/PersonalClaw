@@ -1189,6 +1189,11 @@ async def api_personalclaw_config_patch(request: web.Request) -> web.Response:
     state = request.app.get("state")
     yolo = path_key == "agent.yolo"
     async with state.posture_lock if yolo and state is not None else contextlib.nullcontext():
+        # Her off ends the live state first, whatever the write below does (`yolo_switch`): a
+        # config that cannot be written must never keep the bypass on. A refused or failed write
+        # then leaves YOLO off now, and says so.
+        if yolo and not value and state is not None:
+            state.disable_yolo()
         try:
             await mutate_config_async(_apply)
         except RefusedInConfigTransaction as stopped:
