@@ -12,6 +12,7 @@ project write and the project create neither carry nor take the defaults.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -191,8 +192,20 @@ async def test_a_default_that_cannot_be_saved_names_its_key(home, defaults, key,
         ("{home}/..", "it holds your home folder, so it would reach all of it"),
         ("{home}/code/../../..", "it holds your home folder, so it would reach all of it"),
         ("/", "system or sensitive location"),
+        ("{home_spelled}", "it is your home folder"),
+        ("{holder_spelled}", "it holds your home folder, so it would reach all of it"),
     ],
-    ids=["the-home", "a-link-to-it", "dot-dot-home", "its-parent", "dot-dot", "climbs-out", "root"],
+    ids=[
+        "the-home",
+        "a-link-to-it",
+        "dot-dot-home",
+        "its-parent",
+        "dot-dot",
+        "climbs-out",
+        "root",
+        "the-home-spelled-otherwise",
+        "its-parent-spelled-otherwise",
+    ],
 )
 async def test_the_home_and_a_folder_that_holds_it_are_no_extra_folder(
     home, tmp_path, monkeypatch, named, why
@@ -202,7 +215,18 @@ async def test_the_home_and_a_folder_that_holds_it_are_no_extra_folder(
     (you / "code").mkdir(parents=True)
     (tmp_path / "to-you").symlink_to(you)
     monkeypatch.setenv("HOME", str(you))
-    folder = named.format(home=you, holder=you.parent, link=tmp_path / "to-you")
+    spelled = str(you).upper()
+    if "spelled" in named and not (
+        os.path.isdir(spelled) and os.path.samefile(spelled, you) and spelled != str(you)
+    ):
+        pytest.skip("this volume reads no other spelling of a folder as the same folder")
+    folder = named.format(
+        home=you,
+        holder=you.parent,
+        link=tmp_path / "to-you",
+        home_spelled=spelled,
+        holder_spelled=str(you.parent).upper(),
+    )
     pid = _project()
     async with TestClient(TestServer(_app())) as http:
         resp = await _put(http, pid, {"extra_folders": [folder]})

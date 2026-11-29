@@ -141,8 +141,30 @@ def workspace_write_target_errors(workspace_dir: str, *, refuse_holders: bool = 
         msg = "Workspace directory cannot be your home directory itself."
         if msg not in errors:
             errors.append(msg)
-    elif refuse_holders and home.startswith(resolved.rstrip(os.sep) + os.sep):
-        errors.append("A folder that holds your home directory cannot be one.")
+    elif refuse_holders:
+        # By the folder's identity, not its spelling: the home and each folder above it to the
+        # root, so a spelling the disk reads as the same folder is the same folder.
+        try:
+            target = os.stat(resolved)
+        except OSError:
+            return errors
+        place, above = home, False
+        while True:
+            try:
+                seen = os.stat(place)
+            except OSError:
+                seen = None
+            if seen is not None and (seen.st_dev, seen.st_ino) == (target.st_dev, target.st_ino):
+                errors.append(
+                    "A folder that holds your home directory cannot be one."
+                    if above
+                    else "Workspace directory cannot be your home directory itself."
+                )
+                break
+            parent = os.path.dirname(place)
+            if parent == place:
+                break
+            place, above = parent, True
     return errors
 
 
