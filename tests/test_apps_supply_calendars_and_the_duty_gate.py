@@ -386,6 +386,20 @@ def test_an_automation_saved_with_the_bare_gate_name_is_still_held_after_the_upg
     assert asyncio.run(trigger_calendar.evaluate_duty(saved, MONDAY.replace(hour=10))).allowed
 
 
+def test_a_bare_gate_name_matches_a_gates_whole_name_after_its_app(home) -> None:
+    """An app gate named ``x/hours`` is registered as ``app/x/hours``: the bare name ``hours``
+    is not its name, so it does not find it."""
+    trigger_calendar.register_duty_gate(
+        "team-app/x/hours", _Gate(DutyVerdict(on_duty=False, reason="a")).on_duty, owner="t/h"
+    )
+    assert trigger_calendar.resolve_duty_gate("hours") == ("hours", [])
+    assert trigger_calendar.resolve_duty_gate("x/hours") == ("x/hours", [])
+    trigger_calendar.register_duty_gate(
+        "ops-app/hours", _Gate(DutyVerdict(on_duty=False, reason="b")).on_duty, owner="o/h"
+    )
+    assert trigger_calendar.resolve_duty_gate("hours") == ("ops-app/hours", [])
+
+
 def test_a_bare_gate_name_two_apps_share_holds_and_names_both(home) -> None:
     """The owner set a gate expecting holds, so an ambiguity the 0.5.0 names made holds the
     fire, naming the automation and both gates, until she picks one in its editor."""

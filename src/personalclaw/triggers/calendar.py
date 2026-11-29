@@ -590,7 +590,8 @@ def resolve_duty_gate(name: str) -> tuple[str, list[str]]:
     gate does: that names none, and :func:`evaluate_duty` holds the fire until the owner picks."""
     if name in _DUTY_GATES or "/" in name:
         return name, []
-    matches = sorted(key for key in _DUTY_GATES if key.endswith(f"/{name}"))
+    # The name after the app's id, whole: an app gate named "x/y" answers "x/y", never "y".
+    matches = sorted(key for key in _DUTY_GATES if key.partition("/")[2] == name)
     if len(matches) == 1:
         return matches[0], []
     return name, matches
