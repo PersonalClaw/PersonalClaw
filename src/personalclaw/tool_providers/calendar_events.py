@@ -12,10 +12,14 @@ It reaches what the file tools reach and nothing more: the calendars in the fold
 ``FileScope.resolve`` admits. It only reads, so it asks nobody.
 
 It also reads the calendars apps supply (:mod:`personalclaw.calendar_providers`, #3860), each
-switched on by the owner first. The answer names where each one comes from and when it last
-synced, so a stale calendar is never read as current; one whose latest sync failed is named with
-that failure, and one that fails or does not answer in time is listed as not read while the rest
-are still read. Each event line ends with its occurrence's id (its uid and its start in UTC), so a
+switched on by the owner first. Each app's calendars are a part of the answer of their own, named
+by the app as its manifest names it, and are the app's words: they reach the model through the one
+door for text from outside (``outside_text.admit``), screened and fenced with the app as the
+source, every word the app wrote on one line and bounded. The answer names where each calendar
+comes from and when it last synced, so a stale calendar is never read as current; one whose latest
+sync failed is named with that failure. An app that fails, does not answer in time or answers
+something that is not a calendar is listed as not read, and the files and every other app are
+still read. Each event line ends with its occurrence's id (its uid and its start in UTC), so a
 follow-up can point at one occurrence.
 """
 
@@ -42,6 +46,12 @@ _DEFAULT_DAYS = 7
 _NOTE_CHARS = 160
 #: How long the tool waits on one app's calendars before listing them as not read.
 _PROVIDER_TIMEOUT_SECS = 5.0
+#: The most events one app's answer is read for, before they are sorted.
+_MAX_APP_EVENTS = 1000
+#: How much of a word an app wrote (a calendar's name, its source, a sync's error) the answer says.
+_FIELD_CHARS = 200
+#: How much of an app's name the answer's own lines say.
+_LABEL_CHARS = 80
 
 _NONE_SHARED = (
     "No calendar (.ics) file is in the folders the user shares with PersonalClaw, so there is no "
@@ -213,11 +223,32 @@ class _Entry:
 
 @dataclass
 class _Read:
-    """What one source of calendars gave a call: its entries, the calendars it read (as the
-    answer names them) and the ones it could not, each with why."""
+    """What the calendar files gave a call: its entries, the calendars it read (as the answer
+    names them) and the ones it could not, each with why."""
 
     entries: list[_Entry]
     read: list[str]
+    unread: list[str]
+
+
+@dataclass
+class _AppRead:
+    """What one app's calendars gave a call: the app as its manifest names it, the calendars read
+    (as the answer names them) and their entries."""
+
+    app: str
+    provider: str
+    read: list[str]
+    entries: list[_Entry]
+    #: Said when the app answered more events than are read of one app.
+    cut: str = ""
+
+
+@dataclass
+class _Apps:
+    """What every app's calendars gave a call."""
+
+    read: list[_AppRead]
     unread: list[str]
     #: The app calendars' names, for a call that names one that is not there.
     names: tuple[str, ...] = ()
@@ -263,108 +294,198 @@ def _file_entries(
     return out
 
 
-async def _app_calendars(first: date, last: date, zone: tzinfo, named: str) -> _Read:
-    """The events on the calendars apps supply, each provider waited on for at most
-    :data:`_PROVIDER_TIMEOUT_SECS`; one that fails is listed as not read, never hiding the rest."""
+async def _app_calendars(first: date, last: date, zone: tzinfo, named: str) -> _Apps:
+    """The events on the calendars apps supply. Each provider is read inside its own guard and
+    waited on for at most :data:`_PROVIDER_TIMEOUT_SECS`: one that fails, answers late or answers
+    something that is not a calendar is listed as not read, and never hides the files or another
+    app."""
     start = datetime(first.year, first.month, first.day, tzinfo=zone)
     after = last + timedelta(days=1)
     end = datetime(after.year, after.month, after.day, tzinfo=zone)
-    out = _Read([], [], [])
+    out = _Apps([], [])
     names: list[str] = []
     for provider in calendar_providers.calendar_providers():
+        label = _label(calendar_providers.calendar_app(provider.name) or provider.name)
         try:
-            listed = await asyncio.wait_for(provider.list_calendars(), _PROVIDER_TIMEOUT_SECS)
-            infos = {info.id: info for info in listed}
-            names.extend(info.name for info in infos.values())
-            wanted = [i for i, info in infos.items() if info.name.casefold() == named.casefold()]
-            if named and not wanted:
-                continue
-            out.chosen = out.chosen or bool(wanted)
-            events = await asyncio.wait_for(
-                provider.events(start, end, wanted or None), _PROVIDER_TIMEOUT_SECS
-            )
+            read = await _one_app(provider, label, start, end, zone, named, names)
         except asyncio.TimeoutError:
             out.unread.append(
-                f"the calendars of {provider.name} (no answer within {_PROVIDER_TIMEOUT_SECS:g}s)"
+                f"the calendars of {label} (no answer within {_PROVIDER_TIMEOUT_SECS:g}s)"
             )
             continue
         except Exception as exc:  # noqa: BLE001 - one app's calendar must not hide the others
-            out.unread.append(f"the calendars of {provider.name} (it failed: {type(exc).__name__})")
+            out.unread.append(f"the calendars of {label} (it failed: {type(exc).__name__})")
             continue
-        out.read.extend(_named(i, zone) for i in infos.values() if not wanted or i.id in wanted)
-        for event in events:
-            owner = infos.get(event.calendar)
-            if owner is None or (wanted and event.calendar not in wanted):
-                continue
-            out.entries.append(_app_entry(event, owner, zone))
+        if read is None:
+            continue
+        out.chosen = out.chosen or bool(named)
+        out.read.append(read)
     out.names = tuple(names)
     return out
 
 
+async def _one_app(
+    provider: calendar_providers.CalendarProvider,
+    label: str,
+    start: datetime,
+    end: datetime,
+    zone: tzinfo,
+    named: str,
+    names: list[str],
+) -> _AppRead | None:
+    """One app's calendars and events from *start* to *end*, every field it wrote checked and
+    flattened; ``None`` when the call names a calendar this app does not have. Raises when the
+    app fails or answers something that is not a calendar, so the caller lists it as not read."""
+    listed = await asyncio.wait_for(provider.list_calendars(), _PROVIDER_TIMEOUT_SECS)
+    infos: dict[str, calendar_providers.CalendarInfo] = {}
+    for info in list(listed)[:_MAX_APP_EVENTS]:
+        if not isinstance(info, calendar_providers.CalendarInfo):
+            raise TypeError(f"list_calendars() answered a {type(info).__name__}")
+        infos[str(info.id)] = info
+    names.extend(_flat(info.name) for info in infos.values())
+    wanted = [i for i, info in infos.items() if _flat(info.name).casefold() == named.casefold()]
+    if named and not wanted:
+        return None
+    events = await asyncio.wait_for(
+        provider.events(start, end, wanted or None), _PROVIDER_TIMEOUT_SECS
+    )
+    cut = ""
+    if len(events) > _MAX_APP_EVENTS:
+        cut = f"it answered {len(events)} events; the first {_MAX_APP_EVENTS} were read"
+        events = events[:_MAX_APP_EVENTS]
+    entries = []
+    for event in events:
+        if not isinstance(event, calendar_providers.CalendarEvent):
+            raise TypeError(f"events() answered a {type(event).__name__}")
+        owner = infos.get(str(event.calendar))
+        if owner is None or (wanted and str(event.calendar) not in wanted):
+            continue
+        entries.append(_app_entry(event, owner, zone))
+    shown = [_named(info, zone) for key, info in infos.items() if not wanted or key in wanted]
+    return _AppRead(app=label, provider=_flat(provider.name), read=shown, entries=entries, cut=cut)
+
+
 def _named(info: calendar_providers.CalendarInfo, zone: tzinfo) -> str:
     """An app calendar as the answer names it: its source and its last good sync, or its sync's
-    failure."""
-    synced = (
-        f"last synced {_moment(info.last_synced.astimezone(zone))}"
-        if info.last_synced is not None
-        else "never synced"
-    )
+    failure, every word the app wrote on one line and bounded."""
+    if info.last_synced is not None:
+        if not isinstance(info.last_synced, datetime):
+            raise TypeError("last_synced is not a datetime")
+        synced = f"last synced {_moment(info.last_synced.astimezone(zone))}"
+    else:
+        synced = "never synced"
+    name, source = _flat(info.name), _flat(info.source)
     if info.last_error:
-        return f"{info.name} ({info.source}; its latest sync failed: {info.last_error}; {synced})"
-    return f"{info.name} ({info.source}, {synced})"
+        failed = _flat(info.last_error)
+        return f"{name} ({source}; its latest sync failed: {failed}; {synced})"
+    return f"{name} ({source}, {synced})"
 
 
 def _app_entry(
     event: calendar_providers.CalendarEvent, info: calendar_providers.CalendarInfo, zone: tzinfo
 ) -> _Entry:
     start, end = event.start, event.end
+    if not isinstance(start, date) or not isinstance(end, date):
+        raise TypeError("an event's start and end must be dates or datetimes")
     if isinstance(start, datetime) and isinstance(end, datetime):
         start, end = start.astimezone(zone), end.astimezone(zone)
     return _Entry(
         start=start,
         end=end,
-        title=event.title,
-        calendar=info.name,
-        occurrence=event.occurrence_id,
-        location=event.location,
+        title=_flat(event.title),
+        calendar=_flat(info.name),
+        occurrence=calendar_providers.occurrence_id(_flat(event.uid), event.start),
+        location=_flat(event.location),
         notes=event.notes,
-        recurrence=event.recurrence,
+        recurrence=_flat(event.recurrence),
     )
 
 
-def _answer(files: _Read, apps: _Read, first: date, last: date, query: str, zone_name: str) -> str:
-    """The events read from files and apps, *first* to *last*, as the lines the model reads."""
+def _answer(files: _Read, apps: _Apps, first: date, last: date, query: str, zone_name: str) -> str:
+    """The events read from files and apps, *first* to *last*, as the lines the model reads.
+
+    The files' part is PersonalClaw's reading of the owner's own files. Each app's part is that
+    app's words, so it goes to the model through the one door for text from outside
+    (``outside_text.admit``): screened, then fenced with the app as its source. An app whose part
+    the screen refuses is listed as not read."""
     from personalclaw.schedule import get_local_tz
 
     _, zone = get_local_tz()
     words = query.casefold().split()
-    events = [
-        e
-        for e in (*files.entries, *apps.entries)
-        if all(w in f"{e.title} {e.location} {e.notes}".casefold() for w in words)
-    ]
-    events.sort(key=lambda e: (calendar_files.sort_key(e.start, zone), e.title))
-    read = [*files.read, *apps.read]
-    names = ", ".join(read) or "no calendar"
-    when = _stretch(first, last)
     matching = f" matching {query!r}" if query else ""
-    lines: list[str] = []
-    if events:
-        count = f"{len(events)} event{'s' if len(events) != 1 else ''}{matching}"
-        lines.append(f"{names}, {when}, times in {zone_name}: {count}.")
-        several = len(read) > 1
-        for entry in events[:_MAX_LISTED]:
-            lines.append(_line(entry, several))
-        if len(events) > _MAX_LISTED:
-            lines.append(
-                f"… and {len(events) - _MAX_LISTED} more. Ask for fewer days, or add a query."
-            )
-    else:
-        lines.append(f"No events{matching} {_on(first, last)} in {names}.")
+    when = _stretch(first, last)
     unread = [*files.unread, *apps.unread]
+    lines: list[str] = []
+    if files.read or files.unread or not apps.read:
+        lines += _part(files.entries, files.read, words, zone, first, last, query, zone_name)
+    for app in apps.read:
+        found = _matching(app.entries, words, zone)
+        said = _part(app.entries, app.read, words, zone, first, last, query, zone_name)
+        if app.cut:
+            said.append(f"({app.cut}.)")
+        admitted = _admit_app(app, "\n".join(said))
+        if admitted is None:
+            unread.append(
+                f"the calendars of {app.app} (what they hold reads as instructions to the model, "
+                "so it was left out)"
+            )
+            continue
+        count = f"{len(found)} event{'s' if len(found) != 1 else ''}{matching}"
+        lines.append(f"From the calendars of {app.app}, an app, {when}: {count}.")
+        lines.append(admitted)
     if unread:
         lines.append("Not read: " + "; ".join(unread) + ".")
     return "\n".join(lines)
+
+
+def _admit_app(app: _AppRead, text: str) -> str | None:
+    """*text*, one app's part of the answer, through the door for text from outside; ``None`` when
+    the screen refuses it."""
+    from personalclaw.outside_text import admit
+
+    admitted = admit(
+        text,
+        source=f"the {app.app} app's calendars",
+        source_type="calendar",
+        source_id=app.provider,
+        transformation_path="calendar_events",
+    )
+    return admitted.text if not admitted.refused else None
+
+
+def _matching(entries: list[_Entry], words: list[str], zone: tzinfo) -> list[_Entry]:
+    found = [
+        e
+        for e in entries
+        if all(w in f"{e.title} {e.location} {e.notes}".casefold() for w in words)
+    ]
+    found.sort(key=lambda e: (calendar_files.sort_key(e.start, zone), e.title))
+    return found
+
+
+def _part(
+    entries: list[_Entry],
+    read: list[str],
+    words: list[str],
+    zone: tzinfo,
+    first: date,
+    last: date,
+    query: str,
+    zone_name: str,
+) -> list[str]:
+    """One source's lines: the calendars it read and its events, at most :data:`_MAX_LISTED`."""
+    events = _matching(entries, words, zone)
+    names = ", ".join(read) or "no calendar"
+    matching = f" matching {query!r}" if query else ""
+    if not events:
+        return [f"No events{matching} {_on(first, last)} in {names}."]
+    count = f"{len(events)} event{'s' if len(events) != 1 else ''}{matching}"
+    lines = [f"{names}, {_stretch(first, last)}, times in {zone_name}: {count}."]
+    several = len(read) > 1
+    lines += [_line(entry, several) for entry in events[:_MAX_LISTED]]
+    if len(events) > _MAX_LISTED:
+        lines.append(f"… and {len(events) - _MAX_LISTED} more. Ask for fewer days, or add a query.")
+    return lines
 
 
 def _line(entry: _Entry, several: bool) -> str:
@@ -425,3 +546,20 @@ def _on(first: date, last: date) -> str:
 
 def _one_line(text: str) -> str:
     return " ".join(str(text).split())
+
+
+def _flat(text: Any, chars: int = _FIELD_CHARS) -> str:
+    """A word an app wrote, on one line and at most *chars* long."""
+    line = _one_line(text)
+    return line if len(line) <= chars else line[:chars] + "…"
+
+
+def _label(text: Any) -> str:
+    """An app's name as the answer's own lines say it, outside the fence its calendars are in: on
+    one line, short, with no tag or chat-template token left whole, so it can neither close the
+    fence nor open a turn."""
+    from personalclaw.security import strip_role_tokens
+
+    return (
+        _flat(strip_role_tokens(_one_line(text)), _LABEL_CHARS).replace("<", "‹").replace(">", "›")
+    )

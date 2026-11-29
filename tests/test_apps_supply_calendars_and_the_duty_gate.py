@@ -196,6 +196,32 @@ def test_a_calendar_declared_to_start_on_still_starts_off() -> None:
     assert capability_switches.starts_on(m, "calendar") is False
 
 
+def test_an_update_whose_old_manifest_is_unreadable_still_starts_an_added_calendar_off() -> None:
+    """A record from before the switches runs every capability; with the old manifest unreadable
+    there is nothing to tell an added capability by, and a calendar still waits for the owner's
+    yes while the rest run as they did."""
+    from personalclaw.apps.manager import InstalledApp
+    from personalclaw.apps.manifest import AppManifest
+
+    new = AppManifest.from_dict(
+        {
+            "name": APP,
+            "version": "2.0.0",
+            "displayName": "Team Calendar",
+            "description": "d",
+            "providers": [
+                {"type": "calendar", "id": "calendar", "label": "c", "implementation": "p:c"},
+                {"type": "duty_gate", "id": "hours", "label": "h", "implementation": "p:g"},
+            ],
+        }
+    )
+    meta = InstalledApp(name=APP, version="1.0.0")
+    assert meta.capabilities is None, "a record from before the switches"
+    capability_switches.after_update(meta, None, new)
+    assert not capability_switches.is_on(meta, "calendar")
+    assert capability_switches.is_on(meta, "hours")
+
+
 # ── the kits ─────────────────────────────────────────────────────────────────────────────────
 
 

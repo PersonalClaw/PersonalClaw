@@ -719,12 +719,23 @@ class CalendarTypeHandler(_TypeHandler):
             )
         if not instance.name:
             raise ValueError(f"calendar provider {_flat_name(ext)!r} must name itself")
-        register_calendar_provider(instance)
+        # The app's display name, so an answer says which app a calendar comes from, and the
+        # extension's key, so another app's provider of the same name is refused, not replaced.
+        manifest = getattr(ext, "manifest", None)
+        app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
+        register_calendar_provider(instance, app=app, owner=_calendar_owner(ext))
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
         from personalclaw.calendar_providers import unregister_calendar_provider
 
-        unregister_calendar_provider(getattr(instance, "name", "") or _flat_name(ext))
+        unregister_calendar_provider(
+            getattr(instance, "name", "") or _flat_name(ext), owner=_calendar_owner(ext)
+        )
+
+
+def _calendar_owner(ext: RegisteredProvider) -> str:
+    """The key a calendar provider is registered under: the extension that registered it."""
+    return str(getattr(ext, "registry_name", "") or getattr(ext, "name", "") or "")
 
 
 class ChannelTypeHandler(_TypeHandler):

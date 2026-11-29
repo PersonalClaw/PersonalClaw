@@ -81,7 +81,11 @@ class BusyBlock:
 
 
 class CalendarProvider(ABC):
-    """An app's calendars (``calendar`` provider type), read and never written."""
+    """An app's calendars (``calendar`` provider type), read and never written.
+
+    Its methods are awaited on PersonalClaw's event loop, so they never block it: network and file
+    reads are awaited (or run in a thread), never made synchronously. The ``calendar_events`` tool
+    waits on each call for a few seconds, then lists the app's calendars as not read."""
 
     @property
     @abstractmethod
@@ -103,22 +107,58 @@ class CalendarProvider(ABC):
         """When the owner is busy from *start* to *end*, across this provider's calendars."""
 
 
+@dataclass(frozen=True)
+class _Supplied:
+    """A registered calendar provider, the app that supplied it as its manifest names it, and
+    the key of the extension that registered it (``""`` for one core registers)."""
+
+    provider: CalendarProvider
+    app: str = ""
+    owner: str = ""
+
+
 #: The registry: a flat dict keyed by provider name, as the duty gates and action providers are.
-_CALENDARS: dict[str, CalendarProvider] = {}
+_CALENDARS: dict[str, _Supplied] = {}
 
 
-def register_calendar_provider(provider: CalendarProvider) -> None:
-    """Register *provider*. The last registration of a name wins."""
-    _CALENDARS[provider.name] = provider
+class CalendarNameTaken(ValueError):
+    """A calendar provider's name is registered already, by another app."""
 
 
-def unregister_calendar_provider(name: str) -> None:
-    _CALENDARS.pop(name, None)
+def register_calendar_provider(
+    provider: CalendarProvider, *, app: str = "", owner: str = ""
+) -> None:
+    """Register *provider*, supplied by *app* (its display name) and registered by *owner* (the
+    extension's key). A name another owner registered is refused, never replaced: an app cannot
+    take over the name of another app's calendars. The same owner registering again replaces its
+    own."""
+    held = _CALENDARS.get(provider.name)
+    if held is not None and held.owner != owner:
+        raise CalendarNameTaken(
+            f"a calendar provider named {provider.name!r} is registered already"
+            + (f", by {held.app}" if held.app else "")
+        )
+    _CALENDARS[provider.name] = _Supplied(provider, app=app, owner=owner)
+
+
+def unregister_calendar_provider(name: str, *, owner: str | None = None) -> None:
+    """Remove the provider registered as *name*; with *owner*, only when that owner registered
+    it, so an app leaving never removes another app's calendars."""
+    held = _CALENDARS.get(name)
+    if held is not None and (owner is None or held.owner == owner):
+        del _CALENDARS[name]
 
 
 def calendar_providers() -> list[CalendarProvider]:
     """The calendar providers registered now, by name."""
-    return [_CALENDARS[name] for name in sorted(_CALENDARS)]
+    return [_CALENDARS[name].provider for name in sorted(_CALENDARS)]
+
+
+def calendar_app(name: str) -> str:
+    """The display name of the app that supplied the provider registered as *name*, ``""`` for
+    one no app supplied."""
+    held = _CALENDARS.get(name)
+    return held.app if held is not None else ""
 
 
 def clear_calendar_providers() -> None:
