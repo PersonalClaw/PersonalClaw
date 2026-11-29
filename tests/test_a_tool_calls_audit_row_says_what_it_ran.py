@@ -587,6 +587,7 @@ async def test_an_unattended_refusal_keeps_what_it_refused_beside_the_answers_of
         AsyncMock(),
         agent="pcfixture-agent",
         said="refused: no one to approve",
+        refused_by="no_one_to_ask",
         reason="unattended",
         decided_by="unattended",
         why="the run is unattended: no one to approve",

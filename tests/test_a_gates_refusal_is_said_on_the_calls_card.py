@@ -19,7 +19,7 @@ import pytest
 from test_acp_permission_authority import _context_builder, _drive, _make_state, _session
 from test_acp_permission_authority import _set_stream as _stream
 
-from personalclaw.dashboard.step_notes import ABOUT_CALL, NOTE
+from personalclaw.dashboard.step_notes import ABOUT_CALL, NOTE, REFUSED_BY, REFUSED_RULE
 from personalclaw.hooks import ToolHookResult
 from personalclaw.llm.base import (
     EVENT_COMPLETE,
@@ -151,6 +151,10 @@ async def test_a_call_an_unattended_run_refused_says_so_on_its_card(tmp_path):
     assert line["meta"] == {
         ABOUT_CALL: "tc-1",
         NOTE: "Not run: an unattended run has nobody to approve it, so it was auto-denied.",
+        # The gate that refused it, by its word, and its rule (#4010): what a read of the turn
+        # names the refusal by.
+        REFUSED_BY: "no_one_to_ask",
+        REFUSED_RULE: "an unattended run has nobody to approve it, so it was auto-denied",
     }
 
 

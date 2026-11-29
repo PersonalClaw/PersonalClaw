@@ -18,7 +18,9 @@ the one the run-again question reads a replaced attempt through (``dashboard.rep
   else its approval card's when the card established it reads, else what *declared* gives for its
   tool read as the approval gate reads it (``task_modes.resolve_effective_risk``), else
   ``unchecked`` and ``write``: fail closed. A call its approval refused (rejected, expired,
-  cancelled), or a gate's line on it says was not run (``step_notes.NOT_RUN``), is ``refused``; one
+  cancelled), or a gate's line on it says was not run (``step_notes.NOT_RUN``), or its result's row
+  says a gate of the runtime's own refused, is ``refused``, with the gate and its rule
+  (``refused_by``, ``refused_rule``) when the line or the row names them; one
   done is ``completed``, or ``failed`` when ``ok`` is false; one never done, in a turn that ended,
   is ``unknown`` as a write and ``cancelled`` as a read. A line about a call is its notes, and a
   line about none a notice.
@@ -52,6 +54,7 @@ from datetime import datetime
 from typing import Any
 
 from personalclaw import ids, turns
+from personalclaw.dashboard.step_notes import REFUSED_BY, REFUSED_RULE
 from personalclaw.instants import as_instant
 from personalclaw.tool_families import family_of
 from personalclaw.turn_source import (
@@ -282,6 +285,10 @@ class _Call:
     result: Mapping[str, Any] | None = None
     error: dict[str, Any] | None = None
     question: dict[str, Any] | None = None
+    #: The gate that refused the call before it ran, as its result's row names it (a runtime's own
+    #: gate) or a gate's line about it does, and the rule it refused it by.
+    refused_by: str = ""
+    refused_rule: str = ""
 
     def take(self, row: Mapping[str, Any], title: str) -> None:
         meta = _meta(row)
@@ -298,6 +305,12 @@ class _Call:
             self.done, self.result = True, meta
         self.failed = self.failed or meta.get("ok") is False
         self.error = _obj(meta, "agent_error") or self.error
+        self.refused(meta)
+
+    def refused(self, meta: Mapping[str, Any]) -> None:
+        """Take the gate and the rule *meta* names, when it names one."""
+        if by := _str(meta, REFUSED_BY):
+            self.refused_by, self.refused_rule = by, _str(meta, REFUSED_RULE)
 
 
 class _Reader:
@@ -549,7 +562,6 @@ class _Reader:
         cards: dict[str, dict[str, Any]] = {}
         approvals: dict[str, str] = {}
         refused: set[str] = set()
-        notes: dict[str, list[str]] = {}
         for row in rows:
             meta, role = _meta(row), row.get("role")
             if role == "tool" and (call_id := str(meta.get("tool_call_id") or "")):
@@ -562,14 +574,7 @@ class _Reader:
                 approvals[call_id] = self._id("p", row)
                 if card.get("resolved") == "rejected" or card.get("resolved") in words.unanswered:
                     refused.add(call_id)
-        for row in rows:
-            meta = _meta(row)
-            about = _str(meta, words.about_call)
-            if row.get("role") == "tool" and not meta.get("tool_call_id") and about in calls:
-                note = _str(meta, words.note) or str(row.get("content") or "")
-                notes.setdefault(about, []).append(note)
-                if note.startswith(words.not_run):
-                    refused.add(about)
+        notes = self._noted(rows, calls, refused)
         tool_ids = {call_id: self._id("p", call.first) for call_id, call in calls.items()}
         parts: list[turns.Part] = []
         made: set[str] = set()
@@ -618,6 +623,24 @@ class _Reader:
                 parts.append(_delivered(_json(row.get("content")), text, stamp))
         return parts
 
+    def _noted(
+        self, rows: list[Mapping[str, Any]], calls: dict[str, _Call], refused: set[str]
+    ) -> dict[str, list[str]]:
+        """Each call's notes, from the lines about it (``about_call``): a note that says the call
+        did not run marks it *refused*, and the call takes the gate the line names."""
+        words = self.words
+        notes: dict[str, list[str]] = {}
+        for row in rows:
+            meta = _meta(row)
+            about = _str(meta, words.about_call)
+            if row.get("role") == "tool" and not meta.get("tool_call_id") and about in calls:
+                note = _str(meta, words.note) or str(row.get("content") or "")
+                notes.setdefault(about, []).append(note)
+                if note.startswith(words.not_run):
+                    refused.add(about)
+                    calls[about].refused(meta)
+        return notes
+
     def _tool(
         self,
         call: _Call,
@@ -650,8 +673,10 @@ class _Reader:
             ungated=call.ungated,
             notes=tuple(notes),
         )
-        if refused:
-            part = turns.advance(part, "refused", now=end)
+        if refused or call.refused_by:
+            # A gate refused it before it ran: its line, or its result's row, names the gate.
+            gate = {"refused_by": call.refused_by, "refused_rule": call.refused_rule}
+            part = turns.advance(part, "refused", now=end, **{k: v for k, v in gate.items() if v})
         elif call.done:
             part = turns.advance(part, "running", now=at)
             ended: dict[str, Any] = {"result": _result(call.result or {})}

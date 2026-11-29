@@ -31,6 +31,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **A workflow step whose helper a spend cap stopped ends as the cap's stop, saying how to lift the cap, with Retry, instead of telling you to change the step.**
 - **For apps, `personalclaw.sdk.channel.SubagentInfo` has `spend_cap`: the spend ceiling's own words when one refused a call the helper made (`headline`, `fix`, `scope`), `{}` otherwise. Core sets it; a channel app that builds a `SubagentInfo` needs no change.**
 - **A write to your editor's project settings (`.vscode/settings.json`, a `.code-workspace` file, `.zed/settings.json`), which name the interpreter, formatter or terminal your editor starts when you open the folder, asks you every time, whatever Trust, YOLO or a standing grant would answer. The card names the file and what runs it, and unattended work is refused it.**
+- **A call refused before it ran is read as refused, never as a failed step: Retry does not ask about it, and a turn read by its message id names the gate that refused it.**
 
 ## [0.4.2] — 2026-11-27
 

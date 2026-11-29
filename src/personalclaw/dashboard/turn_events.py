@@ -23,7 +23,7 @@ from personalclaw.dashboard.chat_utils import (
 )
 from personalclaw.dashboard.file_changes import _capture_declared_file_change, _capture_file_change
 from personalclaw.dashboard.state import resolve_effective_risk, tool_input_to_str
-from personalclaw.dashboard.step_notes import note_on_call
+from personalclaw.dashboard.step_notes import REFUSED_BY, REFUSED_RULE, note_on_call
 from personalclaw.dashboard.turn_state import Next, TurnRecord
 from personalclaw.dashboard.ungated_calls import report_ungated_call
 from personalclaw.guardrails.loop_breaker import (
@@ -39,6 +39,8 @@ from personalclaw.llm.events import (
     COMPACTION_AUTOMATIC,
     TOOL_META_APPROVAL_WAIVED,
     TOOL_META_AUTO_DENIED,
+    TOOL_META_REFUSED_BY,
+    TOOL_META_REFUSED_RULE,
     is_length_stop,
     is_refusal_stop,
     refusal_audit,
@@ -622,6 +624,16 @@ async def on_call_result(turn: TurnRecord, event: Any) -> None:
                     turn._meta["agent_error"] = _agent_error
                 if turn._tool_ok is not None and not turn._tool_ok:
                     turn._meta["ok"] = False
+                # A gate of the runtime's own refused it before it ran, or it needed an
+                # approval nobody could give: its part says which gate, and its rule.
+                _refused_by = str(turn._tmeta.get(TOOL_META_REFUSED_BY) or "") or (
+                    "no_one_to_ask" if turn._tmeta.get(TOOL_META_AUTO_DENIED) else ""
+                )
+                if _refused_by:
+                    turn._meta[REFUSED_BY] = _refused_by
+                    turn._meta[REFUSED_RULE] = str(
+                        turn._tmeta.get(TOOL_META_REFUSED_RULE) or turn._out
+                    )[:300]
                 break
     # Fire PostToolUse hooks
     turn._tool_name = turn._pending_tools.pop(event.tool_call_id, "")

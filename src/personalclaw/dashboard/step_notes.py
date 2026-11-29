@@ -29,6 +29,12 @@ NOTE = "note"
 #: reader of the transcript knows a refused call by, as a Retry does (``repeated_steps``).
 NOT_RUN = "Not run: "
 
+#: The ``meta`` keys of that line naming the gate that refused the call, in the gates' own words
+#: (``llm.events.REFUSED_BY_WORDS``, or a tool's own control), and the rule it refused it by: what
+#: the call's part in the turn says (``turns.ToolPart.refused_by``, ``refused_rule``).
+REFUSED_BY = "refused_by"
+REFUSED_RULE = "refused_rule"
+
 
 def _masked(text: str) -> str:
     masked, _ = redact_exfiltration_urls(text)
@@ -36,8 +42,11 @@ def _masked(text: str) -> str:
     return masked
 
 
-def note_on_call(session: Any, *, call_id: str, title: str, note: str) -> str:
-    """Write the line about the call *call_id* (titled *title*) that says *note*; return the line.
+def note_on_call(
+    session: Any, *, call_id: str, title: str, note: str, meta: dict[str, str] | None = None
+) -> str:
+    """Write the line about the call *call_id* (titled *title*) that says *note*, with *meta*
+    beside it; return the line.
 
     Both are masked as a call's title is where it is shown: a shell call's title is its command,
     and a gate's reason can quote it. A call with no id is said on the turn.
@@ -48,21 +57,30 @@ def note_on_call(session: Any, *, call_id: str, title: str, note: str) -> str:
         "tool",
         line,
         "msg msg-tool",
-        meta={NOTE: note, **({ABOUT_CALL: call_id} if call_id else {})},
+        meta={**(meta or {}), NOTE: note, **({ABOUT_CALL: call_id} if call_id else {})},
     )
     return line
 
 
-def note_refusal(session: Any, event: Any, why: str) -> str:
-    """The line for *event*'s call, which a gate refused before it ran: that it did not run, and
-    *why*, in the gate's own words."""
+def note_refusal(session: Any, event: Any, why: str, *, refused_by: str) -> str:
+    """The line for *event*'s call, which the gate *refused_by* names refused before it ran: that
+    it did not run, and *why*, in the gate's own words, which are the rule it refused it by."""
     why = why.strip().rstrip(".")
     return note_on_call(
         session,
         call_id=str(getattr(event, "tool_call_id", "") or ""),
         title=str(getattr(event, "title", "") or ""),
         note=f"{NOT_RUN}{why}.",
+        meta={REFUSED_BY: refused_by, REFUSED_RULE: _masked(why)},
     )
 
 
-__all__ = ["ABOUT_CALL", "NOTE", "NOT_RUN", "note_on_call", "note_refusal"]
+__all__ = [
+    "ABOUT_CALL",
+    "NOTE",
+    "NOT_RUN",
+    "REFUSED_BY",
+    "REFUSED_RULE",
+    "note_on_call",
+    "note_refusal",
+]
