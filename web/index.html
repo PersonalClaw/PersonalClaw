@@ -23,8 +23,9 @@
     <!-- The stored theme on the page before it paints, with app/theme.tsx's key and default, so no
          frame shows the other mode; app/windowAppearance.ts keeps it current after. With none
          stored, the theme the desktop app kept, since its own gateway opens on a new port, a new
-         origin, at each launch. Inline, not a file: a file at the root would need the browser
-         sign-in's pair. -->
+         origin, at each launch; with none kept, the install's start mode the gateway stamps first
+         in <head> (pclaw-start-mode: Dark on an install that ran before Auto was the default),
+         else Auto. Inline, not a file: a file at the root would need the browser sign-in's pair. -->
     <script>
       (function () {
         try {
@@ -34,7 +35,9 @@
             var shell = window.pclawDesktop && window.pclawDesktop.appearance;
             var kept = shell ? shell.kept : null;
             if (valid(kept)) localStorage.setItem('mode', kept);
-            p = valid(kept) ? kept : 'dark';
+            var start = document.querySelector('meta[name="pclaw-start-mode"]');
+            var s = start ? start.getAttribute('content') : null;
+            p = valid(kept) ? kept : (s === 'dark' || s === 'auto' ? s : 'auto');
           }
           var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
           var m = p === 'auto' ? (light ? 'light' : 'dark') : p;
