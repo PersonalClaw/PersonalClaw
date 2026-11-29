@@ -30,6 +30,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **`personalclaw run` exits 0 only for an answer and 1 for any other ending, and 3 where no gateway of this home could be reached or started, which exited 1 before: a script that starts the gateway after a failed run checks for 3, and reads the result's `ending` for why a run exited 1.**
 - **The chat-completions endpoint ends `finish_reason: "stop"` only for an answer, where every turn ended so before: a reply cut off part way ends `"length"` with the text that arrived, a turn waiting on an approval answers `409 needs_approval`, and a stopped or failed turn `502` with its code, each in OpenAI's error shape with `x-should-retry: false`, so an OpenAI client raises it once, to catch and branch on by its `code`.**
 - **`personalclaw run --format streaming-json` starts with a `run_started` record and ends with the `run_result` that `--format json` prints: a reader of the turn's frames skips the lines whose `type` is `run_started` or `run_result`, and reads the last line for how the run ended.**
+- **Automations' first tab, the list of what runs on its own, is called Schedules.**
 
 ### Fixed
 
