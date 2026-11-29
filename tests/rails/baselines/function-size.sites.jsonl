@@ -22,7 +22,6 @@
 {"site": "src/personalclaw/cli_commands.py::_cron", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 318, "complexity": 76}
 {"site": "src/personalclaw/cli_config.py::_run_config_action", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 309, "complexity": 35}
 {"site": "src/personalclaw/cli_doctor.py::_doctor", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 479, "complexity": 75}
-{"site": "src/personalclaw/cli_run.py::_run_one", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 134, "complexity": 32}
 {"site": "src/personalclaw/command_effects.py::_parse", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 101, "complexity": 47}
 {"site": "src/personalclaw/config/edit_spec.py::coerce_edit_value", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 297, "complexity": 94}
 {"site": "src/personalclaw/config/loader.py::AppConfig.load_with_migration_state", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 1228, "complexity": 150}

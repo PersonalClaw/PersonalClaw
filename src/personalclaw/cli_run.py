@@ -73,7 +73,8 @@ import urllib.request
 from collections.abc import AsyncIterator, Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
-from personalclaw import home_gateway, session_keys
+from personalclaw import home_gateway, ids, run_result, session_keys
+from personalclaw.api_version import VERSION_HEADER
 
 # What `_run_one` prints of a run is words a model, a provider or the gateway wrote (the reply, an
 # error row, a refused stop's answer), shown with each character a terminal would act on as an
@@ -137,14 +138,19 @@ class RunError(Exception):
 
 
 class RouteRefused(RunError):
-    """A gateway route answered with an error: its HTTP *status* and its *reason*, what its answer
+    """A gateway route answered with an error: its HTTP *status*, its *reason*, what its answer
     says (``home_gateway.error_text``), for a caller that tells the owner why in the route's
-    words."""
+    words, and its envelope's *code*, "" when it named none."""
 
-    def __init__(self, message: str, *, status: int, reason: str) -> None:
+    def __init__(self, message: str, *, status: int, reason: str, code: str = "") -> None:
         super().__init__(message)
         self.status = status
         self.reason = reason
+        self.code = code
+
+
+class GatewayUnreachable(RunError):
+    """No gateway of this home could be reached, nor one started for the run."""
 
 
 class TurnTimedOut(RunError):
@@ -431,8 +437,12 @@ def _api(port: int, token: str, path: str, body: dict | None = None) -> dict:
             if isinstance(answer, dict)
             else detail.strip() or f"HTTP {exc.code}"
         )
+        error = answer.get("error") if isinstance(answer, dict) else None
         raise RouteRefused(
-            f"{path} failed: HTTP {exc.code} {detail}", status=exc.code, reason=reason
+            f"{path} failed: HTTP {exc.code} {detail}",
+            status=exc.code,
+            reason=reason,
+            code=str(error.get("code") or "") if isinstance(error, dict) else "",
         ) from exc
     except (urllib.error.URLError, OSError) as exc:
         raise RunError(f"{path} failed: {exc}") from exc
@@ -447,13 +457,17 @@ def _api(port: int, token: str, path: str, body: dict | None = None) -> dict:
 
 
 class _Collector:
-    """Accumulates the WS frames of one turn into the ``json`` document."""
+    """Follows the WS frames of one turn, the one *message_id* starts: its streamed text (what a
+    run says when the turn's own document cannot be read), its error rows, how many calls it made,
+    and how its final ``chat_done`` says it ended. Which call a gate refused is the turn
+    document's to say (``run_result``), never this one's."""
 
-    def __init__(self, session_key: str, fmt: str) -> None:
+    def __init__(self, session_key: str, fmt: str, message_id: str = "") -> None:
         self.session_key = session_key
         self.fmt = fmt
+        self.message_id = message_id
         self.text_parts: list[str] = []
-        self.tool_calls: list[dict[str, Any]] = []
+        self.calls = 0
         self.errors: list[str] = []
         self.done = False
         # How the turn ended, as its final `chat_done` says: "complete", "stopped", "error" or
@@ -472,23 +486,11 @@ class _Collector:
             # Emitted only for the three frame kinds below so the contract is a promise
             # about a named set, not "whatever the gateway happened to broadcast".
             if kind in ("chat_chunk", "tool_call", "chat_done"):
-                sys.stdout.write(json.dumps(envelope, separators=(",", ":")) + "\n")
-                sys.stdout.flush()
+                _write_record(envelope)
         if kind == "chat_chunk":
             self.text_parts.append(str(data.get("content", "")))
         elif kind == "tool_call":
-            self.tool_calls.append(
-                {"name": str(data.get("tool", "")), "ok": True, "kind": str(data.get("kind", ""))}
-            )
-        elif kind == "tool_result":
-            # A denied tool is reported as a tool_result carrying the deny reason, and a call
-            # that failed (an agent CLI's call refused at the gate among them) as one saying
-            # `ok: false`; mark the matching call not-ok so `tool_calls[].ok` is a measured
-            # field rather than a constant True (which would make the json doc's `ok` decorative).
-            out = str(data.get("output", ""))
-            failed = data.get("ok") is False
-            if self.tool_calls and (failed or "mode —" in out or "denied" in out.lower()):
-                self.tool_calls[-1]["ok"] = False
+            self.calls += 1
         elif kind == "chat_message" and str(data.get("role", "")) == "error":
             self.errors.append(str(data.get("content", "")))
         elif kind == "chat_done":
@@ -499,12 +501,19 @@ class _Collector:
         return "".join(self.text_parts).strip()
 
 
+def _write_record(record: dict[str, Any]) -> None:
+    """One line of ``--format streaming-json``."""
+    sys.stdout.write(json.dumps(record, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+
+
 @contextlib.asynccontextmanager
 async def _turn_socket(
-    port: int, token: str, session_key: str, prompt: str
+    port: int, token: str, session_key: str, prompt: str, *, message_id: str = ""
 ) -> AsyncIterator[tuple[aiohttp.ClientSession, aiohttp.ClientWebSocketResponse]]:
-    """Post *prompt* as the next turn of chat *session_key*, and yield the socket it streams on
-    with the HTTP session that posted it (which can still ask the gateway for more, as a stop).
+    """Post *prompt* as the next turn of chat *session_key*, named *message_id* when given (the
+    id its turn document is read by), and yield the socket it streams on with the HTTP session
+    that posted it (which can still ask the gateway for more, as a stop).
 
     The WS is opened BEFORE the POST: ``POST /api/chat?ws=1`` returns as soon as the
     turn task is created, so a reader attached afterwards races the first chunk. No
@@ -526,7 +535,11 @@ async def _turn_socket(
             async with http.ws_connect(base + "/api/ws") as ws:
                 resp = await http.post(
                     base + "/api/chat?ws=1",
-                    json={"message": prompt, "session": session_key},
+                    json={
+                        "message": prompt,
+                        "session": session_key,
+                        **({"client_message_id": message_id} if message_id else {}),
+                    },
                 )
                 async with resp:
                     if resp.status != 200:
@@ -712,7 +725,9 @@ async def _run_the_turn(
     stops waiting for it first (:func:`_stop`)."""
     import aiohttp
 
-    async with _turn_socket(port, token, collector.session_key, prompt) as (http, ws):
+    async with _turn_socket(
+        port, token, collector.session_key, prompt, message_id=collector.message_id
+    ) as (http, ws):
         if ending.stopping:  # a stop signal came while the turn was being posted
             ending.stop(CANCELLED)
         else:
@@ -760,35 +775,264 @@ async def _stop(
     ending.ended = collector.done
 
 
-def _token_total(session_key: str) -> int:
-    """Total tokens this session billed, from the usage ledger. 0 when unreadable.
-
-    No WS frame carries token counts, so the count comes from the ledger the gateway
-    writes under ``config_dir()/usage/turns.jsonl`` — readable here precisely because
-    ``run`` talks only to the gateway of its own home (``home_gateway.reach``). Best-effort:
-    a missing ledger reports 0 rather than failing a turn that already succeeded.
-
-    🔴 The ledger keys rows by the DASHBOARD-WRAPPED provider key
-    (``dashboard:inbound:cli:<id>``), not by the session name. Querying the bare key
-    matched nothing and reported a confident ``"tokens": 0`` on a turn that had really
-    billed 22,979 — a decorative field, not a measured one. ``dashboard_history_key`` is
-    the write site's own rule, so the query cannot drift from it. It is imported from
-    ``constants``, NOT from ``dashboard.chat_utils``: reaching up into the HTTP surface for
-    a naming rule is the inversion ``core-must-not-import-the-http-surface`` exists to
-    catch, and the gate caught it here.
-    """
+def _reach(args: Any, timeout: float) -> tuple[int, str, home_gateway.HomeGateway | None, Any]:
+    """This home's gateway, signed in to: its port, a token for this run, the gateway when it was
+    already running, and the transient one this run started when none was. Raises
+    :class:`GatewayUnreachable` when none could be reached nor started."""
     try:
-        from personalclaw import usage_ledger
-        from personalclaw.constants import dashboard_history_key
+        gateway = home_gateway.reach(getattr(args, "port", None))
+    except home_gateway.NoGatewayRunning:
+        print(
+            "personalclaw run: no gateway of this home is running — starting a transient one.",
+            file=sys.stderr,
+            flush=True,
+        )
+        try:
+            port, token, transient = start_transient_gateway()
+        except RunError as exc:
+            raise GatewayUnreachable(str(exc)) from exc
+        return port, token, None, transient
+    except home_gateway.GatewayError as exc:
+        raise GatewayUnreachable(str(exc)) from exc
+    return gateway.port, mint_local_token(gateway, ttl=_token_ttl(timeout)), gateway, None
 
-        agg = usage_ledger.totals(session_key=dashboard_history_key(session_key))
-        return int(agg.get("input_tokens", 0)) + int(agg.get("output_tokens", 0))
-    except Exception:  # noqa: BLE001 — telemetry must never fail a completed turn
-        return 0
+
+def _set_up(port: int, token: str, args: Any, session_key: str, task_mode: str) -> None:
+    """The run's chat, made or found, in the posture the run asked for, before its turn."""
+    _api(
+        port,
+        token,
+        "/api/chat/sessions",
+        {
+            "name": session_key,
+            "agent": getattr(args, "agent", "") or "",
+            "model": getattr(args, "model", "") or "",
+        },
+    )
+    # The read-only rail, set BEFORE the turn is posted so it is in force for the
+    # first tool call rather than applied after one has already run.
+    #
+    # 🔴 It must go through `/api/chat/task-mode`, NOT the session-create body's
+    # `mode` key. Those are different fields: create's `mode` writes
+    # `_ChatSession.mode`, while the tool gate reads `_ChatSession._task_mode`, and
+    # `apply_task_mode` is the ONE write path because the mode is TWO writes (the
+    # session's posture AND the runtime's, via `set_task_mode`). Creating
+    # the session with `{"mode": "ask"}` left `_task_mode` at its `"agent"` default,
+    # and a headless run then wrote a file to disk while announcing "read-only" on
+    # stderr — a read-only promise that denied nothing.
+    _api(port, token, "/api/chat/task-mode", {"mode": task_mode, "session": session_key})
+    cwd = getattr(args, "cwd", "") or ""
+    if cwd:
+        _api(
+            port,
+            token,
+            f"/api/chat/sessions/{session_key}/workspace-dir",
+            {"workspace_dir": str(os.path.abspath(os.path.expanduser(cwd)))},
+        )
+    # The write grant last, just before the turn it is for, so a setup that fails leaves it
+    # standing nowhere.
+    if task_mode == "agent":
+        grant_writes(port, token, session_key)
+
+
+#: How long a run waits for the turn it saw end to be recorded as settled in its document.
+_SETTLE_WAIT_SECS = 3.0
+
+
+def _turn_document(
+    port: int, token: str, session_key: str, message_id: str, *, settled: bool
+) -> dict[str, Any] | None:
+    """The turn document of the run's turn (``GET …/turns/{message_id}``), or ``None`` when the
+    gateway does not answer it. A turn whose ``chat_done`` came (*settled*) is read until its
+    document says it settled too, for a moment: the gateway records how it ended as it ends."""
+    quoted = urllib.parse.quote(session_key, safe="")
+    path = f"/api/chat/sessions/{quoted}/turns/{message_id}"
+    deadline = time.monotonic() + _SETTLE_WAIT_SECS
+    while True:
+        try:
+            document = _api(port, token, path)
+        except RunError:
+            return None
+        if not settled or document.get("state") != "running" or time.monotonic() >= deadline:
+            return document
+        time.sleep(0.1)
+
+
+def _run_errors(ending: _Ending | None, timeout: float) -> tuple[run_result.Failure, ...]:
+    """The errors a run that stopped waiting for its turn ended with, its own."""
+    if ending is None:
+        return ()
+    if ending.why == TIMED_OUT:
+        said = f"The turn did not finish within {timeout:.0f}s, so the run stopped it."
+        return (run_result.Failure("turn_timeout", said, retryable=True),)
+    if ending.why == CONNECTION_LOST:
+        said = "The connection to the gateway closed before the turn finished."
+        return (run_result.Failure("turn_connection_lost", said, retryable=True),)
+    return ()
+
+
+def _result(
+    document: dict[str, Any] | None,
+    collector: _Collector,
+    ending: _Ending | None,
+    *,
+    timeout: float,
+    duration_ms: int,
+) -> run_result.RunResult:
+    """The run's result: read from its turn's document, and when the gateway did not answer
+    that, from what the turn's frames said."""
+    run_stop = ending.why if ending is not None else ""
+    errors = _run_errors(ending, timeout)
+    if document is not None and document.get("state") in ("settled", "running"):
+        return run_result.of(
+            document,
+            session=collector.session_key,
+            message_id=collector.message_id,
+            ending=run_result.BY_RUN_STOP[run_stop] if run_stop else None,
+            duration_ms=duration_ms,
+            errors=errors,
+        )
+    outcome = collector.outcome or None
+    said = [run_result.Failure("turn_failed", e) for e in collector.errors]
+    return run_result.RunResult(
+        session=collector.session_key,
+        message_id=collector.message_id,
+        outcome=outcome,
+        ending=run_result.ending_of(outcome, run_stop=run_stop),
+        duration_ms=duration_ms,
+        errors=(*(said if outcome not in (None, "complete") else ()), *errors),
+        text=collector.result_text(),
+    )
+
+
+def _refused_to_start(
+    exc: RunError, *, session_key: str, message_id: str, duration_ms: int
+) -> run_result.RunResult:
+    """The result of a run whose turn never started: why, as the gateway said it when it did."""
+    if isinstance(exc, GatewayUnreachable):
+        code = "gateway_unreachable"
+    elif isinstance(exc, RouteRefused):
+        code = exc.code or "request_refused"
+    else:
+        code = "run_not_started"
+    message = exc.reason if isinstance(exc, RouteRefused) else str(exc)
+    return run_result.RunResult(
+        session=session_key,
+        message_id=message_id,
+        outcome=None,
+        ending=run_result.REFUSED_TO_START,
+        duration_ms=duration_ms,
+        errors=(run_result.Failure(code, message),),
+    )
+
+
+def _gateway_facts(port: int, token: str) -> dict[str, Any] | None:
+    """The gateway's version and the API version it answers with, or ``None`` when it says
+    neither."""
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/api/status", headers=owner_headers(token), method="GET"
+    )
+    try:
+        with home_gateway.open_loopback(req, timeout=10) as resp:
+            api_version = str(resp.headers.get(VERSION_HEADER) or "")
+            body = json.loads(resp.read())
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    version = body.get("version") if isinstance(body, dict) else None
+    return {
+        "version": str(version) if version else None,
+        "api_version": int(api_version) if api_version.isdigit() else None,
+    }
+
+
+def _run_started(
+    args: Any, session_key: str, task_mode: str, *, port: int = 0, token: str = ""
+) -> dict[str, Any]:
+    """The first record of ``--format streaming-json``: who answers the run, under what posture.
+    What the gateway was not asked (it was not reached) is null, and so is the readiness of the
+    run's tools, MCP servers and apps until contracts §7 says it."""
+    detail: dict[str, Any] = {}
+    if port:
+        quoted = urllib.parse.quote(session_key, safe="")
+        with contextlib.suppress(RunError):
+            detail = _api(port, token, f"/api/chat/sessions/{quoted}")
+    agent = str(detail.get("agent") or getattr(args, "agent", "") or "")
+    cli = agent_cli_of(agent)
+    return {
+        "type": "run_started",
+        "format_version": run_result.FORMAT_VERSION,
+        "gateway": _gateway_facts(port, token) if port else None,
+        "session": session_key,
+        "agent": agent,
+        "runtime": f"acp:{cli}" if cli else "native",
+        "model_ref": str(detail.get("model") or getattr(args, "model", "") or ""),
+        "task_mode": task_mode,
+        "memory_mode": None,
+        "grants": ["trust"] if task_mode == "agent" else [],
+        "tools": None,
+        "mcp": None,
+        "apps": None,
+    }
+
+
+def _print_result(result: run_result.RunResult, fmt: str) -> None:
+    """The result as the run's format prints it: the reply's text, the result, or its last
+    record."""
+    if fmt == "json":
+        print(json.dumps(result.to_dict(), indent=2))
+    elif fmt == "streaming-json":
+        _write_record({"type": "run_result", **result.to_dict()})
+    elif result.text:
+        print(terminal_text(result.text))
+
+
+def _how_the_turn_ended(
+    result: run_result.RunResult, collector: _Collector, reply: Any
+) -> list[str]:
+    """What a run says on stderr of a turn that ended in the gateway without its answer."""
+    if result.ending == run_result.STOPPED:
+        return ["the turn was stopped before it finished"]
+    if result.ending == run_result.GATEWAY_INTERRUPTED:
+        # Its error row says which: the gateway restarted, or shut down, before the reply finished.
+        said = collector.errors or ["the gateway stopped before the turn finished"]
+        return [*said, _what_became_of_its_work(reply)]
+    words = [e.message for e in result.errors if e.message] or collector.errors
+    return [f"turn failed: {w}" for w in words or ["the gateway reported no reason"]]
+
+
+def _what_became_of_its_work(reply: Any) -> str:
+    """For a turn the gateway cut off: this run does not send it again, and whether its work is
+    left for review (a call that may have changed something) or nothing it did would repeat."""
+    from personalclaw import turns
+
+    summary = turns.ending_summary(reply) if isinstance(reply, turns.Message) else None
+    if summary is None:
+        return "this run does not send the turn again; the chat in the dashboard shows what it did."
+    changed = summary.completed + len(summary.failed) + len(summary.unknown)
+    if changed:
+        return (
+            f"this run does not send the turn again: {changed} of its calls may have changed "
+            "something, so its work is left for you to review in the chat."
+        )
+    return (
+        "this run does not send the turn again: no call of it changed anything, so sending it "
+        "again repeats nothing."
+    )
+
+
+def _shown_reply(document: dict[str, Any] | None) -> Any:
+    """The shown reply of *document*, typed, or ``None``."""
+    from personalclaw import turns
+
+    reply = document.get("reply") if document else None
+    return turns.Message.from_dict(dict(reply)) if isinstance(reply, dict) else None
 
 
 def _run_one(args) -> int:
-    """Execute one headless turn. Returns the process exit code."""
+    """Execute one headless turn, print its result (``run_result``), and return the process exit
+    code: 0 for a turn that answered, 1 for any other ending, 2 for a usage error, 3 when no gateway
+    of this home could be reached or started, and 128 plus a stop signal's number for a run that
+    signal ended."""
     prompt = (getattr(args, "prompt", "") or "").strip()
     if not prompt:
         # -p is `required=True` at the parser, so argparse already refuses an omitted
@@ -799,12 +1043,12 @@ def _run_one(args) -> int:
             "personalclaw run: -p/--prompt must be a non-empty prompt.",
             file=sys.stderr,
         )
-        return 2
+        return run_result.EXIT_USAGE
 
     fmt = getattr(args, "format", "plain") or "plain"
     if fmt not in VALID_FORMATS:  # pragma: no cover — argparse `choices` fences this
         print(f"personalclaw run: unknown --format {fmt!r}", file=sys.stderr)
-        return 2
+        return run_result.EXIT_USAGE
 
     session_key = session_key_for(getattr(args, "session", "") or "")
     task_mode = task_mode_for(bool(getattr(args, "allow", False)))
@@ -812,91 +1056,44 @@ def _run_one(args) -> int:
     print(grant_notice(session_key, task_mode, agent_cli=agent_cli), file=sys.stderr, flush=True)
 
     timeout = float(getattr(args, "timeout", 0) or _DEFAULT_TURN_TIMEOUT_SECS)
+    collector = _Collector(session_key, fmt, ids.new_id("msg"))
     gateway: home_gateway.HomeGateway | None = None
     transient: subprocess.Popen | None = None
     started = time.monotonic()
+    opened = False
+    ending: _Ending | None = None
+    document: dict[str, Any] | None = None
     try:
-        try:
-            gateway = home_gateway.reach(getattr(args, "port", None))
-        except home_gateway.NoGatewayRunning:
-            print(
-                "personalclaw run: no gateway of this home is running — starting a transient one.",
-                file=sys.stderr,
-                flush=True,
-            )
-            port, token, transient = start_transient_gateway()
-        except home_gateway.GatewayError as exc:
-            raise RunError(str(exc)) from exc
-        else:
-            port, token = gateway.port, mint_local_token(gateway, ttl=_token_ttl(timeout))
-
-        _api(
-            port,
-            token,
-            "/api/chat/sessions",
-            {
-                "name": session_key,
-                "agent": getattr(args, "agent", "") or "",
-                "model": getattr(args, "model", "") or "",
-            },
-        )
-        # The read-only rail, set BEFORE the turn is posted so it is in force for the
-        # first tool call rather than applied after one has already run.
-        #
-        # 🔴 It must go through `/api/chat/task-mode`, NOT the session-create body's
-        # `mode` key. Those are different fields: create's `mode` writes
-        # `_ChatSession.mode`, while the tool gate reads `_ChatSession._task_mode`, and
-        # `apply_task_mode` is the ONE write path because the mode is TWO writes (the
-        # session's posture AND the runtime's, via `set_task_mode`). Creating
-        # the session with `{"mode": "ask"}` left `_task_mode` at its `"agent"` default,
-        # and a headless run then wrote a file to disk while announcing "read-only" on
-        # stderr — a read-only promise that denied nothing.
-        _api(port, token, "/api/chat/task-mode", {"mode": task_mode, "session": session_key})
-        cwd = getattr(args, "cwd", "") or ""
-        if cwd:
-            _api(
-                port,
-                token,
-                f"/api/chat/sessions/{session_key}/workspace-dir",
-                {"workspace_dir": str(os.path.abspath(os.path.expanduser(cwd)))},
-            )
-        # The write grant last, just before the turn it is for, so a setup that fails leaves it
-        # standing nowhere.
-        if task_mode == "agent":
-            grant_writes(port, token, session_key)
-
-        collector = _Collector(session_key, fmt)
+        port, token, gateway, transient = _reach(args, timeout)
+        _set_up(port, token, args, session_key, task_mode)
+        if fmt == "streaming-json":
+            _write_record(_run_started(args, session_key, task_mode, port=port, token=token))
+            opened = True
         ending = asyncio.run(_consume(port, token, collector, prompt, timeout))
+        document = _turn_document(
+            port, token, session_key, collector.message_id, settled=collector.done
+        )
     except RunError as exc:
+        refused = _refused_to_start(
+            exc,
+            session_key=session_key,
+            message_id=collector.message_id,
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+        if fmt == "streaming-json" and not opened:
+            _write_record(_run_started(args, session_key, task_mode))
+        _print_result(refused, fmt)
         print(f"personalclaw run: {terminal_text(str(exc))}", file=sys.stderr)
-        return 1
+        if isinstance(exc, GatewayUnreachable):
+            return run_result.EXIT_NO_GATEWAY
+        return run_result.exit_status(refused.ending)
     finally:
         _shutdown_transient(transient)
 
     duration_ms = int((time.monotonic() - started) * 1000)
-    outcome = ending.why if ending is not None else collector.outcome
-    ok = outcome == "complete"
-    if fmt == "json":
-        print(
-            json.dumps(
-                {
-                    "result": collector.result_text(),
-                    "session": session_key,
-                    "outcome": outcome,
-                    "turns": 1,
-                    "tool_calls": [
-                        {"name": t["name"], "ok": t["ok"]} for t in collector.tool_calls
-                    ],
-                    "tokens": _token_total(session_key),
-                    "duration_ms": duration_ms,
-                },
-                indent=2,
-            )
-        )
-    elif fmt == "plain":
-        _print_plain(collector)
-    # streaming-json already wrote its NDJSON as frames arrived.
-    _offer_a_check(collector, args, finished=ending is None and ok)
+    result = _result(document, collector, ending, timeout=timeout, duration_ms=duration_ms)
+    _print_result(result, fmt)
+    _offer_a_check(collector, args, finished=result.ending == run_result.ANSWERED)
 
     if ending is not None:
         said = _how_the_run_ended(
@@ -909,23 +1106,13 @@ def _run_one(args) -> int:
         for line in said:
             print(f"personalclaw run: {terminal_text(line)}", file=sys.stderr)
         # A stop signal's exit is the one the shell reads for that signal (`_run` ends with it).
-        return 128 + ending.signum if ending.signum else 1
-    if collector.outcome == "stopped":
-        print("personalclaw run: the turn was stopped before it finished", file=sys.stderr)
-    elif collector.outcome == "interrupted":
-        # Its error row says which: the gateway restarted, or shut down, before the reply finished.
-        for err in collector.errors or ["the gateway stopped before the turn finished"]:
-            print(f"personalclaw run: {terminal_text(err)}", file=sys.stderr)
-    elif not ok:
-        for err in collector.errors or ["the gateway reported no reason"]:
-            print(f"personalclaw run: turn failed: {terminal_text(err)}", file=sys.stderr)
-    return 0 if ok else 1
-
-
-def _print_plain(collector: _Collector) -> None:
-    text = collector.result_text()
-    if text:
-        print(terminal_text(text))
+        if ending.signum:
+            return 128 + ending.signum
+        return run_result.exit_status(result.ending)
+    if result.ending != run_result.ANSWERED:
+        for line in _how_the_turn_ended(result, collector, _shown_reply(document)):
+            print(f"personalclaw run: {terminal_text(line)}", file=sys.stderr)
+    return run_result.exit_status(result.ending)
 
 
 def _offer_a_check(collector: _Collector, args: Any, *, finished: bool) -> None:
@@ -940,7 +1127,7 @@ def check_work_offer(collector: _Collector, args: Any) -> str:
     owner's choice and costs a turn, so this only says how to ask for it."""
     from personalclaw.dashboard.chat_followups import turn_earns_check_work_offer
 
-    if not turn_earns_check_work_offer(collector.result_text(), len(collector.tool_calls)):
+    if not turn_earns_check_work_offer(collector.result_text(), collector.calls):
         return ""
     name = str(getattr(args, "session", "") or "").strip()
     if not name:

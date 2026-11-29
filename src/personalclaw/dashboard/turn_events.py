@@ -856,6 +856,8 @@ def on_usage(turn: TurnRecord, event: Any) -> None:
 
 def on_complete(turn: TurnRecord, event: Any) -> Next:
     """The runtime's end of the turn: its stop reason, and the usage it reports."""
+    # The inferences the runtime says it made, whether or not it reports what they used.
+    turn._turn_steps = int(getattr(event, "num_turns", 0) or 0)
     on_usage(turn, event)
     turn._stop_reason, turn._output_cap = event.stop_reason, getattr(event, "output_cap", 0)
     turn._answered = not is_cancelled_stop(turn._stop_reason)

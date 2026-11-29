@@ -125,7 +125,9 @@ async def _serve(monkeypatch, *, turns=None, persistent=True):
     state = _State()
     app = web.Application()
     app["state"] = state
-    dialect.register_routes(app, turn_runner=_fake_run, agent_mover=_no_other_agent)
+    dialect.register_routes(
+        app, turn_runner=_fake_run, agent_mover=_no_other_agent, turn_reader=door_fakes.read_turn
+    )
     server = TestServer(app)
     await server.start_server()
     return server, state, seen_prompts

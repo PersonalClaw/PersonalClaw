@@ -101,7 +101,9 @@ async def _surface_client(surface: str) -> TestClient:
     elif surface == "a2a":
         a2a.register_routes(app)
     elif surface == "openai":
-        openai_dialect.register_routes(app, turn_runner=_never, agent_mover=_never)
+        openai_dialect.register_routes(
+            app, turn_runner=_never, agent_mover=_never, turn_reader=_never
+        )
     else:
         app.router.add_get("/actions", bridge.handle_actions)
     client = TestClient(TestServer(app))

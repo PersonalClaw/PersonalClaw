@@ -1645,6 +1645,7 @@ async def send(turn: TurnRecord) -> None:
     # at EVENT_COMPLETE; _turn_priced is False only when nothing prices the turn
     # (`routing.rates.price_event`) → render "unpriced", never $0.00.
     turn._turn_input_tokens = 0
+    turn._turn_steps = 0  # the inferences the runtime says it made, when it says
     turn._turn_output_tokens = 0
     # Kept SPLIT, never pre-summed: reads are the saving, writes are what
     # it cost — one total can express neither the hit rate nor the saved USD.

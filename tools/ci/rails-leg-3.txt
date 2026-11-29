@@ -1,3 +1,4 @@
+tests/rails/test_a_headless_door_answers_with_the_run_result_tree.py
 tests/rails/test_a_long_response_header_reads_tree.py
 tests/rails/test_a_loops_records_writer_census_tree.py
 tests/rails/test_agent_safety_rules_census_tree.py
@@ -16,6 +17,7 @@ tests/rails/test_each_tree_check_runs_in_one_place.py
 tests/rails/test_every_conftest_but_the_suites_own_is_in_a_package_tree.py
 tests/rails/test_every_cpu_budget_reads_through_the_limit_tree.py
 tests/rails/test_every_door_takes_messages_in_one_way_tree.py
+tests/rails/test_every_ending_has_its_name_tree.py
 tests/rails/test_every_model_call_writes_its_usage_row_tree.py
 tests/rails/test_every_run_reader_says_whose_runs_it_reads_tree.py
 tests/rails/test_every_run_start_passes_a_supervisor_tree.py

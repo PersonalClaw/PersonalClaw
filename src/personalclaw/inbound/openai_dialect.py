@@ -28,8 +28,13 @@ The caller is not the tool executor; the headless profile is. A dialect that
 emitted `tool_calls` would be inviting the client to run PersonalClaw's tools in the
 client's own trust domain, and would hang waiting for a `tool` message that a
 one-shot HTTP caller is never going to send. Tool activity therefore reaches the wire
-as content, and a run that stops on an approval returns the dashboard-pointer message
-with ``finish_reason: "stop"`` rather than holding the socket open for a human.
+as content, and a run that stops on an approval is answered at once, ``409
+needs_approval``, rather than holding the socket open for a human.
+
+**Only an answer ends ``stop``.** The door reads how its turn ended from the turn's
+document, as every headless door does (``run_result``): ``finish_reason: "stop"`` for a
+turn that answered, ``"length"`` for a reply cut off part way (its text kept), and the
+turn's error, ``502`` with its code, for every other ending.
 
 **Zero provider names in this path.** The `/v1` shapes are a protocol many vendors
 implement, not one vendor's API (`docs/architecture/provider-boundary.md` says so
@@ -55,11 +60,12 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from aiohttp import web
 
-from personalclaw import session_keys
+from personalclaw import run_result, session_keys
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.inbound import auth, clients, tokens
 from personalclaw.inbound.audit import audit
@@ -101,9 +107,9 @@ SESSION_HEADER = "X-PersonalClaw-Session"
 #: What a caller sees when its turn stopped on an approval nobody was there to give.
 #: Deliberately actionable and deliberately terminal: the alternative is a socket held
 #: open for a human who is not looking at this client.
+#: What a request whose turn waits on an approval is answered with (``409 needs_approval``).
 APPROVAL_NOTICE = (
-    "This run needs your approval before it can continue. "
-    "Open your PersonalClaw dashboard to review and approve it, then ask again."
+    "The turn is waiting for an approval in PersonalClaw; answer it there, then read the turn."
 )
 
 #: How long one inbound turn may take before the caller is answered anyway. Matches
@@ -130,6 +136,8 @@ TURN_RUNNER_KEY = "inbound_openai_turn_runner"
 
 #: ``app`` key holding the injected change of a session's agent, injected for the same reason.
 AGENT_MOVER_KEY = "inbound_openai_agent_mover"
+#: The app key the composition root injects the turn-document reader under (``turn_reader``).
+TURN_READER_KEY = "inbound_openai_turn_reader"
 
 
 # ── Wire shapes ───────────────────────────────────────────────────────────────
@@ -739,7 +747,8 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse:
 
         # The program that sent it, not the dashboard: this conversation and the client's id. Taken
         # in the one way a message enters a chat; the chat is idle (`_busy` refused it otherwise).
-        session.take_in_at_door(state, prompt, source=arrived_on(key, client_id))
+        receipt = session.take_in_at_door(state, prompt, source=arrived_on(key, client_id))
+        turn = _Turn(session, receipt.turn_message_id, started, request.app[TURN_READER_KEY])
         task = asyncio.create_task(runner(state, session, prompt))
         session.task = task
         with _quiet():
@@ -748,10 +757,10 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse:
 
         if stream:
             return await _stream_completion(
-                request, session, key, model, client_id, (before_in, before_out), started
+                request, turn, key, model, client_id, (before_in, before_out), started
             )
         return await _buffered_completion(
-            session, key, model, client_id, (before_in, before_out), started
+            turn, key, model, client_id, (before_in, before_out), started
         )
     finally:
         _finish(session)
@@ -763,25 +772,26 @@ async def _drain_turn(
     on_text,
     deadline: float,
 ) -> tuple[bool, bool]:
-    """Consume the turn's transcript rows until done. ``(completed, needs_approval)``.
+    """Consume the turn's transcript rows until it is done, or until it waits on an approval,
+    which a one-shot caller is answered for at once rather than held open for a human.
+    ``(completed, needs_approval)``.
 
     ``on_text`` is awaited per content fragment, which is what makes one loop serve
     both the streaming and the buffered response: the difference between them is
     entirely in that callback.
     """
-    needs_approval = False
     while True:
         for msg in session.drain():
             if _is_approval_stop(msg):
-                needs_approval = True
+                return False, True
             if _is_done(msg):
-                return True, needs_approval
+                return True, False
             text = _content_of(msg)
             if text:
                 await on_text(text)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            return False, needs_approval
+            return False, False
         try:
             await asyncio.wait_for(session.event.wait(), timeout=min(remaining, _POLL_TIMEOUT_SECS))
         except (asyncio.TimeoutError, TimeoutError):
@@ -804,28 +814,142 @@ def _finish(session: Any) -> None:
         session._has_reader = False
 
 
+@dataclass(frozen=True)
+class _Turn:
+    """The turn a request started: its chat, the id of the message it started with, and when the
+    request began."""
+
+    session: Any
+    message_id: str
+    started: float
+    #: The composition root's turn-document reader (:data:`TURN_READER_KEY`).
+    read: Any
+
+    async def result(
+        self, *, completed: bool, needs_approval: bool
+    ) -> tuple[run_result.RunResult | None, bool]:
+        """The turn's result, read from its document (``run_result.of``), and whether its reply was
+        cut off part way; ``(None, False)`` for a turn still running past the door's deadline. A
+        turn seen done is read until its document says it settled, for a moment."""
+        if not (completed or needs_approval):
+            return None, False
+        document = self.read(self.session, self.message_id)
+        settle_by = time.monotonic() + _SETTLE_SECS
+        while (
+            completed
+            and document is not None
+            and document.get("state") == "running"
+            and time.monotonic() < settle_by
+        ):
+            await asyncio.sleep(0.05)
+            document = self.read(self.session, self.message_id)
+        result = run_result.of(
+            document,
+            session=str(self.session.key),
+            message_id=self.message_id,
+            ending=run_result.NEEDS_APPROVAL if needs_approval else None,
+            duration_ms=int((time.monotonic() - self.started) * 1000),
+        )
+        return result, _cut_off(document)
+
+
+#: How long the door waits for a turn it saw end to be recorded as settled in its document.
+_SETTLE_SECS = 3.0
+
+#: The code a turn that ended without its answer is answered with, when its document names none.
+_ENDING_CODES: dict[str, str] = {
+    run_result.STOPPED: "turn_stopped",
+    run_result.GATEWAY_INTERRUPTED: "turn_interrupted",
+    run_result.ERROR: "turn_failed",
+}
+
+
+def _cut_off(document: Any) -> bool:
+    """Whether *document*'s reply was cut off part way: its model ran out of room, or the reply
+    was cut short (``turns.MessageFacts.finish_reason``, a ``cut_short`` notice)."""
+    from personalclaw import turns
+
+    reply = document.get("reply") if isinstance(document, dict) else None
+    if not isinstance(reply, dict):
+        return False
+    said = turns.Message.from_dict(dict(reply))
+    return said.facts.finish_reason in ("length", "incomplete") or any(
+        isinstance(p, turns.NoticePart) and p.notice == "cut_short" for p in said.parts
+    )
+
+
+def _failure(result: run_result.RunResult) -> tuple[str, str]:
+    """The code and the words a turn that ended without its answer is answered with: its
+    ending's code (:data:`_ENDING_CODES`; a turn's own error is ``turn_failed``), and its error's
+    words, else the code's meaning."""
+    code = _ENDING_CODES.get(result.ending, "turn_failed")
+    said = next((e.message for e in result.errors if e.message), "")
+    return code, said or HTTP_ERROR_CODES[code]
+
+
+#: The header an OpenAI client reads to know whether to send a failed request again.
+SHOULD_RETRY_HEADER = "x-should-retry"
+
+
+def _no_answer(result: run_result.RunResult, client_id: str) -> web.Response:
+    """The buffered answer of a turn with no answer to give: ``409 needs_approval`` while it waits
+    on an approval, else ``502`` with its ending's code.
+
+    Each says not to send the request again (:data:`SHOULD_RETRY_HEADER`): the turn ran, and an
+    OpenAI client sends a 409 or a 5xx again on its own unless told not to, so each try would be
+    another turn on the same prompt, with its model calls and its tools."""
+    code, message = _failure(result)
+    if result.ending == run_result.NEEDS_APPROVAL:
+        code, message = "needs_approval", APPROVAL_NOTICE
+    status = 409 if code == "needs_approval" else 502
+    audit(OPENAI_SURFACE, route=ROUTE_CHAT, status=status, client_id=client_id, refused=code)
+    if code == "needs_approval":
+        response = openai_error(message, code="needs_approval", status=409)
+    elif code == "turn_stopped":
+        response = openai_error(message, code="turn_stopped", type_="server_error", status=502)
+    elif code == "turn_interrupted":
+        response = openai_error(message, code="turn_interrupted", type_="server_error", status=502)
+    else:
+        response = openai_error(message, code="turn_failed", type_="server_error", status=502)
+    response.headers[SHOULD_RETRY_HEADER] = "false"
+    return response
+
+
+def _finish_reason(result: run_result.RunResult | None, cut: bool, said: bool) -> str | None:
+    """How the answer ends (``finish_reason``), or ``None`` when the turn has no answer to give:
+    ``stop`` only for a turn that answered, ``length`` for a reply cut off part way or one still
+    running past the door's deadline, with the text that arrived."""
+    if result is None:
+        return "length"
+    if result.ending == run_result.ANSWERED and not cut:
+        return "stop"
+    if result.ending != run_result.NEEDS_APPROVAL and cut and said:
+        return "length"
+    return None
+
+
 async def _buffered_completion(
-    session: Any,
+    turn: _Turn,
     key: str,
     model: str,
     client_id: str,
     before: tuple[int, int],
     started: float,
 ) -> web.Response:
-    """Non-stream: wait for the whole turn, answer with one `chat.completion`."""
+    """Non-stream: wait for the whole turn, answer with one `chat.completion`, or the error the
+    turn ended with: ``409 needs_approval`` while it waits on an approval, else ``502`` with its
+    code."""
     parts: list[str] = []
 
     async def _collect(text: str) -> None:
         parts.append(text)
 
     completed, needs_approval = await _drain_turn(
-        session, on_text=_collect, deadline=time.monotonic() + TURN_TIMEOUT_SECS
+        turn.session, on_text=_collect, deadline=time.monotonic() + TURN_TIMEOUT_SECS
     )
 
     content = "".join(parts).strip()
-    if needs_approval:
-        content = (content + "\n\n" + APPROVAL_NOTICE).strip() if content else APPROVAL_NOTICE
-    if not completed and not content:
+    if not completed and not needs_approval and not content:
         audit(
             OPENAI_SURFACE,
             route=ROUTE_CHAT,
@@ -839,6 +963,10 @@ async def _buffered_completion(
             type_="server_error",
             status=504,
         )
+    result, cut = await turn.result(completed=completed, needs_approval=needs_approval)
+    finish = _finish_reason(result, cut, bool(content))
+    if finish is None and result is not None:
+        return _no_answer(result, client_id)
 
     after_in, after_out = _token_totals(key)
     audit(
@@ -863,7 +991,7 @@ async def _buffered_completion(
                 {
                     "index": 0,
                     "message": {"role": "assistant", "content": content},
-                    "finish_reason": "stop",
+                    "finish_reason": finish,
                 }
             ],
             "usage": _usage_block(
@@ -877,14 +1005,16 @@ async def _buffered_completion(
 
 async def _stream_completion(
     request: web.Request,
-    session: Any,
+    turn: _Turn,
     key: str,
     model: str,
     client_id: str,
     before: tuple[int, int],
     started: float,
 ) -> web.StreamResponse:
-    """SSE: `chat.completion.chunk` frames, a usage-bearing final frame, `[DONE]`."""
+    """SSE: `chat.completion.chunk` frames, a usage-bearing final frame, `[DONE]`. A turn that has
+    no answer to give (it waits on an approval, or it ended without one) ends with an error frame
+    in the dialect's envelope instead of a final one."""
     completion_id = _completion_id()
     created = int(time.time())
     resp = web.StreamResponse()
@@ -905,6 +1035,10 @@ async def _stream_completion(
             chunk["usage"] = usage
         return f"data: {json.dumps(chunk, separators=(',', ':'))}\n\n".encode()
 
+    def _error_frame(code: str, message: str, type_: str) -> bytes:
+        error = {"error": {"message": message, "type": type_, "code": code}}
+        return f"data: {json.dumps(error, separators=(',', ':'))}\n\n".encode()
+
     written = 0
     try:
         await resp.write(_frame({"role": "assistant", "content": ""}))
@@ -915,23 +1049,30 @@ async def _stream_completion(
             await resp.write(_frame({"content": text}))
 
         completed, needs_approval = await _drain_turn(
-            session, on_text=_emit, deadline=time.monotonic() + TURN_TIMEOUT_SECS
+            turn.session, on_text=_emit, deadline=time.monotonic() + TURN_TIMEOUT_SECS
         )
-        if needs_approval:
-            await resp.write(_frame({"content": ("\n\n" if written else "") + APPROVAL_NOTICE}))
-        after_in, after_out = _token_totals(key)
-        # The usage block rides the FINAL frame: clients budget off
-        # it, and one carried on an earlier frame is one a client stops reading for.
-        await resp.write(
-            _frame(
-                {},
-                finish="stop" if completed or needs_approval else "length",
-                usage=_usage_block(
-                    max(after_in - before[0], 0),
-                    max(after_out - before[1], 0),
-                ),
+        result, cut = await turn.result(completed=completed, needs_approval=needs_approval)
+        finish = _finish_reason(result, cut, bool(written))
+        if finish is not None:
+            after_in, after_out = _token_totals(key)
+            # The usage block rides the FINAL frame: clients budget off
+            # it, and one carried on an earlier frame is one a client stops reading for.
+            await resp.write(
+                _frame(
+                    {},
+                    finish=finish,
+                    usage=_usage_block(
+                        max(after_in - before[0], 0),
+                        max(after_out - before[1], 0),
+                    ),
+                )
             )
-        )
+        elif result is not None and result.ending == run_result.NEEDS_APPROVAL:
+            await resp.write(
+                _error_frame("needs_approval", APPROVAL_NOTICE, "invalid_request_error")
+            )
+        elif result is not None:
+            await resp.write(_error_frame(*_failure(result), "server_error"))
         await resp.write(b"data: [DONE]\n\n")
     except (ConnectionResetError, asyncio.CancelledError):
         # The caller hung up. The turn itself keeps running — it is the user's own
@@ -1414,7 +1555,9 @@ async def _read_json(request: web.Request) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
-def register_routes(app: web.Application, *, turn_runner: Any, agent_mover: Any) -> None:
+def register_routes(
+    app: web.Application, *, turn_runner: Any, agent_mover: Any, turn_reader: Any
+) -> None:
     """Mount `/v1/*`. ``turn_runner`` and ``agent_mover`` are INJECTED, never imported.
 
     Registered UNCONDITIONALLY and refusing per request, like the capture proxy and
@@ -1445,9 +1588,14 @@ def register_routes(app: web.Application, *, turn_runner: Any, agent_mover: Any)
     instructions. Setting the session's agent here would be a second, partial copy of that
     change, and it was: the record said one agent while another one's runtime answered. Called
     as ``await agent_mover(state, session, agent)``, and only between turns.
+
+    **And ``turn_reader``.** How the request's turn ended is read from its turn document, as every
+    headless door reads it (``run_result``), and the document is built from the chat's rows
+    (``dashboard.chat_turns.document``). Called as ``turn_reader(session, message_id)``.
     """
     app[TURN_RUNNER_KEY] = turn_runner
     app[AGENT_MOVER_KEY] = agent_mover
+    app[TURN_READER_KEY] = turn_reader
     app.router.add_post(ROUTE_CHAT, handle_chat_completions)
     app.router.add_get(ROUTE_MODELS, handle_models)
     app.router.add_post(ROUTE_SPEECH, handle_speech)

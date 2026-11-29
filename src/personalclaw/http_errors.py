@@ -1704,6 +1704,16 @@ HTTP_ERROR_CODES: dict[str, str] = {
     # 403: an owner-only route a caller other than the owner's own session reached
     # (workflows/handlers.py `_not_hers_to_publish`), in the words an app's refusal of it uses
     "owner_only": "Only the owner's own session may do this, so nothing changed.",
+    # A headless turn's result (`run_result`): the chat-completions door's 409 for a turn that
+    # waits on an approval, its 502s for a turn that ended without its answer, and the codes
+    # `personalclaw run` names a run's own ending by.
+    "needs_approval": "The turn is waiting for an approval, so it has no answer yet.",
+    "turn_stopped": "The turn was stopped before it finished.",
+    "turn_interrupted": "The gateway restarted or shut down before the turn finished.",
+    "gateway_unreachable": "No gateway of this home could be reached or started.",
+    "turn_connection_lost": "The connection to the gateway closed before the turn finished.",
+    "request_refused": "The gateway refused a request the run made before its turn.",
+    "run_not_started": "The run's turn could not be started.",
 }
 
 

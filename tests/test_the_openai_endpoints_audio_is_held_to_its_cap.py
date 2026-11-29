@@ -112,7 +112,9 @@ async def _server() -> TestClient:
 
     app = web.Application(middlewares=[memory_write_middleware()])
     app["state"] = None
-    dialect.register_routes(app, turn_runner=_no_turns, agent_mover=_no_turns)
+    dialect.register_routes(
+        app, turn_runner=_no_turns, agent_mover=_no_turns, turn_reader=_no_turns
+    )
     client = TestClient(TestServer(app))
     await client.start_server()
     return client

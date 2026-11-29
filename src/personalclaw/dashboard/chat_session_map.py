@@ -420,6 +420,7 @@ def build_turn_telemetry(
     provider: str,
     chosen: str,
     line: str,
+    steps: int | None = None,
 ) -> dict[str, Any] | None:
     """The structured per-turn telemetry record, or ``None`` when the turn reported none.
 
@@ -441,6 +442,8 @@ def build_turn_telemetry(
       from, the two its usage row names; ``chosen`` says how that model was chosen ("from your
       Code & tools chain", "picked for this chat", ``""`` when the runtime does not say), so the
       turn's chip and the composer's Auto name it after a reload as they did live.
+    * ``steps`` is the inferences the runtime says the turn made (its ``num_turns``), ``None``
+      when it does not say, as an agent CLI often does not.
 
     ``None`` (no record at all) when the turn reported no events, no tool calls and no
     tokens — the same gate the live stats line uses, so a turn that says nothing live
@@ -463,6 +466,7 @@ def build_turn_telemetry(
         "provider": str(provider or ""),
         "chosen": str(chosen or ""),
         "line": str(line),
+        "steps": int(steps) if steps else None,
     }
 
 

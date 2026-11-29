@@ -58,3 +58,22 @@ def give(session: Any) -> Any:
     """*session*, a ``MagicMock`` stand-in, with the door (:func:`take_in_at_door`)."""
     session.take_in_at_door = functools.partial(take_in_at_door, session)
     return session
+
+
+def read_turn(session: Any, message_id: str) -> dict[str, Any]:
+    """A stand-in for the turn document (``dashboard.chat_turns.document``) of a fake chat's turn:
+    settled, and ended as its rows say: ``error`` when one is an error row, else ``complete``. It
+    shows no reply: a door's tests read the answer's text from the rows it streamed."""
+    rows = getattr(session, "messages", []) or []
+    failed = any(isinstance(r, dict) and r.get("role") == "error" for r in rows)
+    return {
+        "session": getattr(session, "key", ""),
+        "message_id": message_id,
+        "state": "settled",
+        "outcome": "error" if failed else "complete",
+        "reply": None,
+        "attempts": 1,
+        "usage": None,
+        "error": None,
+        "run_state": None,
+    }

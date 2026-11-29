@@ -102,6 +102,7 @@ def say(turn: TurnRecord) -> None:
         provider=turn._turn_provider,
         chosen=turn._turn_chosen,
         line=turn._turn_line,
+        steps=turn._turn_steps,
     )
     stamp_turn_telemetry(turn.session, turn._turn_telemetry)
     stamp_context_fed(turn.session, turn._context_fed)

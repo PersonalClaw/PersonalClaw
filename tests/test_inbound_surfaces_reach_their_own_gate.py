@@ -79,9 +79,16 @@ async def _refuse_to_move_an_agent(*_a, **_k):  # noqa: ANN002, ANN003
     raise AssertionError("a request in this file must never change a session's agent")
 
 
+def _refuse_to_read_a_turn(*_a, **_k):  # noqa: ANN002, ANN003
+    raise AssertionError("a request in this file must never read a turn's document")
+
+
 def _register(app: web.Application) -> None:
     openai.register_routes(
-        app, turn_runner=_refuse_to_run_a_turn, agent_mover=_refuse_to_move_an_agent
+        app,
+        turn_runner=_refuse_to_run_a_turn,
+        agent_mover=_refuse_to_move_an_agent,
+        turn_reader=_refuse_to_read_a_turn,
     )
     a2a.register_routes(app)
     capture.register_routes(app)

@@ -229,7 +229,7 @@ unattended (see the safety posture below): nobody is there to answer an approval
 | Flag | Effect |
 |---|---|
 | `-p, --prompt TEXT` | **Required.** The prompt for this turn. An empty or whitespace-only value is refused (exit 2). |
-| `--format {plain,json,streaming-json}` | `plain` (default) = final text only, pipes cleanly; `json` = one `{result, session, outcome, turns, tool_calls, tokens, duration_ms}` document; `streaming-json` = NDJSON of the `chat_chunk`/`tool_call`/`chat_done` WS frames the dashboard consumes. `outcome` (and the final `chat_done`'s) says how the turn ended: `complete`, `stopped`, `error` or `interrupted` (the gateway restarted or shut down); the JSON document's says `timed_out`, `cancelled` or `connection_lost` when the run ended the turn itself ([below](#when-a-run-ends-before-its-turn)). |
+| `--format {plain,json,streaming-json}` | `plain` (default) = the reply's text only, pipes cleanly; `json` = the run's [result](#the-result), printed on every path, a refused setup included; `streaming-json` = NDJSON: a `run_started` record first, then the `chat_chunk`/`tool_call`/`chat_done` WS frames the dashboard consumes, and last a `run_result` record, the same result `json` prints. |
 | `--agent NAME` | Agent to run the turn as (default: the configured default agent). |
 | `--model NAME` | Model override for this turn. |
 | `--session KEY` | Continue a **named persistent** session (`inbound:cli:<key>`). Omitted = a fresh stateless one-shot per invocation. |
@@ -238,13 +238,54 @@ unattended (see the safety posture below): nobody is there to answer an approval
 | `--timeout SECS` | Ceiling on the turn (default 600). When it passes, `run` stops the turn in the gateway before it exits. |
 | `--port PORT` | Port of this home's gateway (default: the port it recorded when it started; `PERSONALCLAW_PORT` names one too). A gateway there that is not this home's is refused. |
 
-Exit code is `0` when the turn completed, `1` when it ended with an error, was stopped before
-it finished, ran past its `--timeout`, the transport failed, or `--allow` could not grant the
-run's writes (the operator's approval ceiling refuses it), and `2` on a refused invocation (a
-blank prompt). A run that Ctrl+C, SIGTERM or a closed terminal ended exits as that signal ends
-a program (130 for Ctrl+C, 143 for SIGTERM), so a script running it stops too. The code
-follows how the gateway says the turn ended, not the
-error rows along the way: a transient failure the gateway retried and then finished exits `0`.
+The exit code follows the result's `ending`: `0` for `answered`, `1` for any other ending (the
+turn stopped or failed, ran past its `--timeout`, lost its connection, or never started: a
+refused setup, or `--allow` the operator's approval ceiling refuses), `2` on a refused
+invocation (a blank prompt), and `3` when no gateway of this home could be reached or started.
+A run that Ctrl+C, SIGTERM or a closed terminal ended exits as that signal ends a program (130
+for Ctrl+C, 143 for SIGTERM), so a script running it stops too. The code follows how the gateway
+says the turn ended, not the error rows along the way: a transient failure the gateway retried
+and then finished exits `0`.
+
+### The result
+
+`--format json` prints one `RunResult` (`run_result.py`, shared contracts §3.9), read from the
+turn's own record (`GET /api/chat/sessions/{session}/turns/{message_id}`, by the id the run
+names its message with). Every field is always there:
+
+| Field | What it holds |
+|---|---|
+| `format_version` | `1`. |
+| `session`, `message_id` | The run's chat, and the id of the message its turn started with. |
+| `outcome` | How the turn ended in the gateway: `complete`, `stopped`, `error` or `interrupted`; `null` when it never started, or the gateway could not be asked. |
+| `ending` | How the run ended, as one closed word (below). |
+| `steps` | The inferences the runtime says it made; `null` when it does not say. |
+| `duration_ms` | How long the run took. |
+| `usage`, `usage_with_helpers` | The turn's tokens and cost (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_creation_tokens`, `cost_usd`, `priced`, …), and with the helpers it started added; `null` when the runtime reported none. |
+| `refused` | Each call a gate refused before it ran: `tool_call_id`, `tool`, `refused_by` (the gate: `task_mode`, `deny_list`, `hook`, `run_bounds`, `no_one_to_ask`, …) and `refused_rule`. A call that ran is never listed, whatever its output says. |
+| `errors` | Each error the turn, or the run, ended with: `code`, `message`, `retryable`. |
+| `text` | The shown reply's text. |
+| `structured` | `null`; a turn with a result schema fills it. |
+| `helpers` | Each helper the turn started: `work`, `agent`, `state`, `ended_at`. |
+
+`ending` is one of:
+
+| Ending | When |
+|---|---|
+| `answered` | The turn finished its answer. |
+| `stopped` | A Stop, or a stop signal to the run, ended it. |
+| `time_limit` | The run's `--timeout` passed, and the run stopped the turn (`errors`: `turn_timeout`). |
+| `connection_lost` | The run's connection to the gateway closed (`errors`: `turn_connection_lost`). |
+| `gateway_interrupted` | The gateway restarted or shut down before the turn finished. The run does not send it again, and says on stderr whether its work is left for you to review (a call that may have changed something) or nothing it did would repeat. |
+| `refused_to_start` | The run's chat, its task mode or its grant was refused before the turn, or no gateway could be reached (`errors`: the gateway's code, or `gateway_unreachable`). |
+| `needs_approval` | The door answered while the turn waits on an approval (the chat-completions door; a `run` turn has nobody to ask). |
+| `error` | Any other failure; `errors` says which. |
+
+`run_started`, the first line of `--format streaming-json`, says who answers the run, under
+what posture: `format_version`, `gateway` (`version`, `api_version`), `session`, `agent`,
+`runtime` (`native`, or `acp:<cli>`), `model_ref`, `task_mode`, `memory_mode`, `grants`
+(`["trust"]` with `--allow`), and `tools`, `mcp` and `apps`, which are `null` until the gateway
+reports their readiness. A field the gateway was not asked (it could not be reached) is `null`.
 
 ### Safety posture
 
@@ -284,9 +325,9 @@ there first, as Stop does in the dashboard: when its `--timeout` passes, on Ctrl
 job cancelled, a `timeout` wrapper) or its terminal closing, and when its connection to the
 gateway closes. The gateway ends the run's Trust before it asks the turn to stop, so no call is
 approved on it while the turn winds down, and the run follows the turn until the gateway says it
-has ended. stderr says what ended the run and what the gateway did; the JSON document's
-`outcome` is `timed_out`, `cancelled` or `connection_lost`, and its `result` is what the turn
-said before it stopped. A second Ctrl+C stops the waiting at once.
+has ended. stderr says what ended the run and what the gateway did; the result's `ending` is
+`time_limit`, `stopped` or `connection_lost`, and its `text` is what the turn said before it
+stopped. A second Ctrl+C stops the waiting at once.
 
 When the gateway cannot be told (it has gone away), `run` says so, with the command that starts
 it again. A turn still running in a gateway nothing reaches keeps going to its end, and the
@@ -303,8 +344,8 @@ it by pid on exit.
 ### CI smoke test
 
 ```bash
-# One turn, machine-readable, fails the job on a turn that did not complete.
-personalclaw run -p 'Reply with exactly: OK' --format json | jq -er 'select(.outcome == "complete") | .result'
+# One turn, machine-readable, fails the job on a turn that did not answer.
+personalclaw run -p 'Reply with exactly: OK' --format json | jq -er 'select(.ending == "answered") | .text'
 ```
 
 A ready-made script and GitHub Action live at `scripts/ci_smoke_run.sh` and
@@ -660,6 +701,20 @@ answered, reaches the next one's model. A request that names another agent than 
 hands the session to that agent first, the way the dashboard's agent picker hands a chat over, so
 its turn runs on a runtime built for that agent, with its model and its instructions, and what
 the conversation records names it.
+
+A chat completion says `finish_reason: "stop"` only for a turn that answered: how its turn ended
+is read from the turn's record, as `personalclaw run` reads it ([the result](#the-result)). A
+reply cut off part way keeps the text that arrived and ends `"length"`, in a whole answer and a
+streamed one alike. A turn that waits on an approval is answered at once, `409 needs_approval`
+("The turn is waiting for an approval in PersonalClaw; answer it there, then read the turn.").
+Any other ending is a `502` with its code: `turn_stopped`, `turn_interrupted` (the gateway
+restarted or shut down) or `turn_failed`, with the error's words; a streamed answer ends with
+that error in place of its final chunk.
+Each error is in OpenAI's error shape (`{"error": {"message", "type", "param", "code"}}`), so
+an OpenAI client raises it with its code in `code` (`APIStatusError`, or `APIError` in a stream).
+The 409 and the 502 say `x-should-retry: false`: the turn ran, and a client that sent the request
+again, as an OpenAI client does with a 409 or a 5xx unless told not to, would run the prompt as
+another turn.
 
 Whether a registered client keeps its conversation is your choice, and it keeps none until you
 make it. Register the client with `"persistent_sessions": true` (`POST

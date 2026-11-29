@@ -154,6 +154,7 @@ class TurnRecord:
     event_stream: AsyncIterator[AgentEvent] = field(init=False)
     _turn_event_count: int = field(init=False)
     _turn_input_tokens: int = field(init=False)
+    _turn_steps: int = field(init=False)
     _turn_output_tokens: int = field(init=False)
     _turn_cache_read_tokens: int = field(init=False)
     _turn_cache_creation_tokens: int = field(init=False)
