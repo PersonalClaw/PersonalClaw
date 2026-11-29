@@ -211,4 +211,25 @@ export const TOKENS: Token[] = [
   s('--status-pulse-speed', 'Status dot pulse', 'Motion', 2.4, 0.6, 6, 0.1, 's', 'statusPulse'),
 ]
 
+/** The backdrop dials that do something for only some Backgrounds, by what `ui/DotGlow` draws for
+ *  each: the dot lattice's (its view, its dots, the wave's height) for 'waves' and 'still', the halo's
+ *  glow for 'waves' and 'glow'. 'none' uses none of them. Every other dial applies whatever the
+ *  Background, and Appearance hides a dial the chosen Background does not use (`dialApplies`). */
+const BACKDROP_DIAL_USES: Readonly<Record<string, readonly BgStyle[]>> = {
+  '--surface-angle': ['waves', 'still'],
+  '--surface-distance': ['waves', 'still'],
+  '--dot-size': ['waves', 'still'],
+  '--dot-density': ['waves', 'still'],
+  '--dot-shape': ['waves', 'still'],
+  '--dot-pattern': ['waves', 'still'],
+  '--wave-amount': ['waves', 'still'],
+  '--glow': ['waves', 'glow'],
+}
+
+/** Whether the dial `varName` does anything under the Background `bg`. */
+export function dialApplies(varName: string, bg: BgStyle): boolean {
+  const uses = BACKDROP_DIAL_USES[varName]
+  return !uses || uses.includes(bg)
+}
+
 export const GROUPS = ['Brand', 'Surfaces', 'Content', 'Semantic', 'Glow & gradient', 'Typography', 'Layout', 'Shape', 'Elevation & glass', '3D surface', 'Motion']

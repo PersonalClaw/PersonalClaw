@@ -24,6 +24,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **Settings › Appearance shows a backdrop dial only when the chosen Background uses it: with no backdrop, the dot and glow dials are hidden.**
 - **The Projects list shows Active, Archived or All from a segmented switch, and its Not in a project section is gone: Chat history holds those chats.**
 - **A project's page lists every recent chat with no Show more, an untitled chat is named by more of its first message, and its search reads Search project.**
 - **Home's Shown on Home is now Your widgets.**
