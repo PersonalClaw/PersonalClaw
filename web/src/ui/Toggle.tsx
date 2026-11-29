@@ -7,8 +7,9 @@ import { useFieldDescription } from './forms'
 export const TOUCH_TARGET = 'max-lg:min-h-11 max-lg:min-w-11'
 
 /** The ONE canonical on/off switch for the whole app. A pill track + a knob that
- *  springs across on toggle (bounce-tier settle). On: the primary track and an on-primary
- *  knob. Off: a neutral track ringed in the muted ink, with a muted knob. role="switch" + aria-checked for
+ *  springs across on toggle and stops at its end, never past it (`spring.settle`). On: the primary
+ *  track and an on-primary knob. Off: a neutral track ringed in the muted ink, with a muted knob.
+ *  role="switch" + aria-checked for
  *  a11y. Replaces ~11 hand-rolled inline-styled copies scattered across pages. */
 export function Toggle({
   on, onChange, label, disabled = false, disabledReason, size = 'md', readOnly = false, decorative = false,
@@ -76,7 +77,7 @@ export function Toggle({
       className="ml-0.5 inline-block rounded-full"
       style={{ width: knob, height: knob, background: on ? 'var(--color-on-primary)' : 'var(--color-on-surface-low)' }}
       animate={{ x: on ? travel : 0 }}
-      transition={spring.spatialFast}
+      transition={spring.settle}
     />
   )
   if (readOnly || !onChange) {

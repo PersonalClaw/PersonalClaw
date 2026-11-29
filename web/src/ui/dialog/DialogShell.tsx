@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { AlertTriangle } from 'lucide-react'
-import { duration, spring, physics, expr, samePath } from '../../design/motion'
+import { duration, spring, expr, samePath } from '../../design/motion'
 import { useFocusTrap } from '../useFocusTrap'
 import { unavailableWhen } from '../unavailable'
 import type { DialogField, DialogResult, DialogRequest } from './dialogStore'
@@ -224,7 +224,7 @@ export function DialogShell({ request, onClose }: {
         className="relative max-h-[calc(100dvh-2*var(--spacing-2xl))] w-full max-w-[420px] overflow-y-auto rounded-xl bg-surface shadow-sheet"
         {...samePath({ scale: 0.97, y: 8 + expr(10, 0.3) })}
         onAnimationComplete={() => setShown(true)}
-        transition={physics.playful}>
+        transition={spring.settle}>
         <div className="flex items-start gap-3 px-l pt-l">
           {(danger || Icon) && (
             // On a destructive confirm, the icon gives ONE attention pulse (scale
