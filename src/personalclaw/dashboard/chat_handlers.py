@@ -2938,7 +2938,7 @@ def _numbered_pick(body: dict) -> bool:
     """Whether *body* carries a pick in the numbered shape `stale_pick` takes: the composer's,
     her own choice on its control."""
     pick = body.get("pick")
-    return isinstance(pick, int) and not isinstance(pick, bool) and pick >= 0
+    return type(pick) is int and pick >= 0  # a whole number, never True or False
 
 
 async def _off(state: DashboardState, *, picked: bool) -> str:
