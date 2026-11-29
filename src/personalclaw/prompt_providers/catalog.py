@@ -1565,6 +1565,43 @@ BUNDLED_SNIPPETS: tuple[BundledSnippet, ...] = (
         filename="consolidation-refined_skill.md",
         description="Consolidation key: refined_skill (improved existing auto/ skill or null).",
     ),
+    BundledSnippet(
+        name="task-mode-agent",
+        filename="task-mode-agent.md",
+        description="What the agent is told in Agent mode. The mode's limits are enforced "
+        "separately, and editing these words does not change them.",
+    ),
+    BundledSnippet(
+        name="task-mode-ask",
+        filename="task-mode-ask.md",
+        description="What the agent is told in Ask mode. The mode's limits are enforced "
+        "separately, and editing these words does not change them.",
+    ),
+    BundledSnippet(
+        name="task-mode-plan",
+        filename="task-mode-plan.md",
+        description="What the agent is told in Plan mode. The mode's limits are enforced "
+        "separately, and editing these words does not change them.",
+    ),
+    BundledSnippet(
+        name="task-mode-build",
+        filename="task-mode-build.md",
+        description="What the agent is told in Build mode. The mode's limits are enforced "
+        "separately, and editing these words does not change them.",
+    ),
+    BundledSnippet(
+        name="task-mode-lift",
+        filename="task-mode-lift.md",
+        description="What the Ask, Plan and Build words say first after their own: the mode they "
+        "name is the one that applies now, whatever an earlier turn said. Editing it changes no "
+        "mode's limits.",
+    ),
+    BundledSnippet(
+        name="task-mode-switch-hint",
+        filename="task-mode-switch-hint.md",
+        description="How the agent offers a one-click switch to Agent from Ask, Plan and Build "
+        "([SWITCH_TO_AGENT: …], drawn as a button). Editing it changes no mode's limits.",
+    ),
 )
 
 

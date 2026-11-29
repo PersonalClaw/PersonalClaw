@@ -63,7 +63,9 @@ def _provider_prompt_to_listing(tpl: "Any") -> dict[str, Any]:
 
 
 def _snippet_to_listing(snip: "Any") -> dict[str, Any]:
-    """Adapter: format a PromptSnippet into the listing shape."""
+    """Adapter: format a PromptSnippet into the listing shape, with whether PersonalClaw ships it
+    (``bundled``) and, for one it ships, whether its copy here differs from the shipped words
+    (``edited``), which the Prompts library marks and offers to Reset."""
     return {
         "name": snip.name,
         "title": snip.title,
@@ -72,7 +74,23 @@ def _snippet_to_listing(snip: "Any") -> dict[str, Any]:
         "variables": [v.to_dict() for v in snip.variables],
         "tags": list(snip.tags),
         "updated_at": getattr(snip, "updated_at", 0.0),
+        **_shipped_state(snip),
     }
+
+
+def _shipped_state(snip: "Any") -> dict[str, bool]:
+    """``bundled``: PersonalClaw ships a snippet of this name; ``edited``: its copy here no longer
+    reads as shipped. A shipped file that cannot be read says neither."""
+    from personalclaw.prompt_providers.runtime import shipped_snippet
+
+    try:
+        shipped = shipped_snippet(snip.name)
+    except OSError:
+        logger.warning("the shipped copy of snippet %r cannot be read", snip.name, exc_info=True)
+        shipped = None
+    if shipped is None:
+        return {"bundled": False, "edited": False}
+    return {"bundled": True, "edited": str(snip.content or "").rstrip("\n") != shipped.content}
 
 
 # ── What a detail read's `revision` describes ──
@@ -918,6 +936,48 @@ async def api_snippet_delete(request: web.Request) -> web.Response:
     if not provider.delete_snippet(bare):
         return web.json_response({"error": "not found"}, status=404)
     return web.json_response({"ok": True})
+
+
+async def api_snippet_reset(request: web.Request) -> web.Response:
+    """POST /api/prompt-snippets/{name}/reset — put a bundled snippet's shipped words back.
+
+    The owner's Reset of a snippet PersonalClaw ships that they edited: its copy is written back
+    as shipped, so a later shipped change reaches it again. It discards their edit, so it needs
+    their explicit ``{"confirm": true}`` (``safety_flags.confirm_granted``), which the Prompts
+    library's Reset sends once they have said yes; ``400 confirmation_required`` without it, and
+    the copy is left as it was. ``404 not_found`` for a snippet PersonalClaw does not ship.
+    Answers the snippet as the detail read does, with its revision.
+    """
+    from personalclaw.prompt_providers.native_provider import reset_bundled_snippet
+    from personalclaw.request_validation import json_object_body
+    from personalclaw.safety_flags import confirm_granted
+
+    bare = request.match_info["name"]
+    if not confirm_granted(await json_object_body(request)):
+        return json_error("confirmation_required", status=400)
+    try:
+        written = reset_bundled_snippet(bare)
+    except OSError:
+        logger.warning("could not reset snippet %r", bare, exc_info=True)
+        return json_error("internal_error", status=500)
+    provider = _get_default_prompt_provider()
+    snip = provider.get_snippet(bare) if written and provider is not None else None
+    if snip is None:
+        return json_error("not_found", status=404)
+    return web.json_response(
+        {
+            "ok": True,
+            "snippet": {**_snippet_to_listing(snip), "content": redact_for_display(snip.content)},
+            "revision": revision_of(_snippet_document(snip)),
+        }
+    )
+
+
+def register_snippet_reset_route(app: web.Application) -> None:
+    """``POST /api/prompt-snippets/{name}/reset`` (:func:`api_snippet_reset`), registered beside
+    its handler: a route whose verb discards state is read with the handler it names, which must
+    gate on the owner's confirm (``tests/rails/test_destructive_actions_confirm_tree.py``)."""
+    app.router.add_post("/api/prompt-snippets/{name:.+}/reset", api_snippet_reset)
 
 
 async def api_snippet_render(request: web.Request) -> web.Response:

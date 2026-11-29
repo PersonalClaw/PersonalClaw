@@ -1521,6 +1521,7 @@ ROUTE_AUTHZ: dict[str, OwnerOnly | AppMay] = {
     "POST /api/prompt-snippets": OwnerOnly(_WRITES_SNIPPET),
     "PUT /api/prompt-snippets/{name}": OwnerOnly(_WRITES_SNIPPET),
     "DELETE /api/prompt-snippets/{name}": OwnerOnly("removing your prompt snippets"),
+    "POST /api/prompt-snippets/{name}/reset": OwnerOnly(_WRITES_SNIPPET),
     "POST /api/prompt-snippets/{name}/render": AppMay(_RENDERS),
     # ── config ──
     "PATCH /api/config/personalclaw": AppMay(_SCREENED_CONFIG),

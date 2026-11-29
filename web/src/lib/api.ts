@@ -3263,6 +3263,9 @@ export interface PromptItem {
 export interface PromptSnippet {
   name: string; title?: string; description?: string; content?: string
   variables?: PromptVariable[]; tags?: string[]; source?: string; updated_at?: number
+  /** PersonalClaw ships a snippet of this name; `edited`: the copy here no longer reads as
+   *  shipped, which the Prompts library marks and offers to Reset (`resetSnippet`). */
+  bundled?: boolean; edited?: boolean
   // detail-only: the prompts + other snippets that include this one ({{> name}}).
   used_by?: { prompts: string[]; snippets: string[] }
   // detail-only: the revision a save names, as on `PromptItem`.
@@ -10531,6 +10534,8 @@ export const api = {
   // carries the backend message (e.g. the 409 "included by N items" usage guard) so
   // the UI can explain why a delete was refused — not the generic del() "delete failed".
   deleteSnippet: (name: string) => pairFetch(`/api/prompt-snippets/${encodeURIComponent(name)}`, { method: 'DELETE', headers: { ...SK } }).then(async (r) => { if (!r.ok) throw await apiError(r) }),
+  // Put a bundled snippet's shipped words back over the owner's edit (owner only).
+  resetSnippet: (name: string) => post<{ ok: boolean; snippet: PromptSnippet; revision: string }>(`/api/prompt-snippets/${encodeURIComponent(name)}/reset`, { confirm: true }),
   renderSnippet: (name: string, variables: Record<string, unknown>) => post<{ name: string; rendered: string }>(`/api/prompt-snippets/${encodeURIComponent(name)}/render`, { variables }),
   // prompt use-case bindings (which prompt serves each runtime context and internal task)
   promptBindings: () => get<PromptBindings>('/api/prompts/bindings'),

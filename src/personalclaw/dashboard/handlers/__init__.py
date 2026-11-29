@@ -358,8 +358,10 @@ from personalclaw.dashboard.handlers.prompts import (  # noqa: E402, F401
     api_snippet_delete,
     api_snippet_detail,
     api_snippet_render,
+    api_snippet_reset,
     api_snippet_save,
     api_snippets,
+    register_snippet_reset_route,
 )
 
 # ── Lessons (handlers/schedule.py — schedule CRUD moved to triggers.py) ──

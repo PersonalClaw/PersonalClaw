@@ -517,13 +517,34 @@ def seed_bundled_snippets() -> None:
             variables=list(entry.variables),
             tags=list(entry.tags),
         )
-        payload = _snippet_payload(snip)
-        payload["bundled_sha"] = bundled_sha  # stamp for the pristine-check on next seed
         try:
-            path.write_text(_yaml_dumps(payload), encoding="utf-8")
+            _write_pristine(path, snip)
             logger.info("Seeded/updated bundled snippet %r", entry.name)
         except OSError:
             logger.debug("Failed to seed bundled snippet %r", entry.name, exc_info=True)
+
+
+def _write_pristine(path: Path, snip: PromptSnippet) -> None:
+    """Write the bundled snippet *snip*, as shipped, to *path*, stamped with its ``bundled_sha``
+    so the seeder knows it for a pristine copy and a later shipped change reaches it."""
+    import hashlib
+
+    payload = _snippet_payload(snip)
+    payload["bundled_sha"] = hashlib.sha256(snip.content.encode("utf-8")).hexdigest()
+    path.write_text(_yaml_dumps(payload), encoding="utf-8")
+
+
+def reset_bundled_snippet(name: str) -> bool:
+    """Write the bundled snippet *name*'s shipped text back over the store's copy, as the seeder
+    writes a pristine one (the owner's Reset in the Prompts library). ``False`` for a name no
+    bundled snippet has. Raises ``OSError`` when the copy cannot be written."""
+    from personalclaw.prompt_providers.runtime import shipped_snippet
+
+    shipped = shipped_snippet(name)
+    if shipped is None:
+        return False
+    _write_pristine(_snippet_path(name), shipped)
+    return True
 
 
 def create_provider(config: dict[str, Any] | None = None) -> "NativePromptProvider":

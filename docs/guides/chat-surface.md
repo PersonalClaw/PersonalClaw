@@ -652,6 +652,11 @@ Two controls in the composer's footer, beside the agent-and-model pill, decide w
 may do before it runs:
 
 - **The task mode**: Agent, Ask, Plan or Build, which tools run and how the agent frames the work.
+  What each mode tells the agent is a snippet you can read and change in the Prompts library
+  (`task-mode-agent`, `task-mode-ask`, `task-mode-plan`, `task-mode-build`, with the shared
+  `task-mode-lift` and `task-mode-switch-hint`). Changing the words changes only what the agent is
+  told: what a mode allows is enforced in code. A snippet PersonalClaw ships that you edited shows
+  **Edited**, and **Reset** puts the shipped words back; an emptied one falls back to them.
 - **The Execution Boundary control**: where the turn may act. It shows the permission mode
   (Normal, Trust reads, Trust or YOLO), the folder the chat works in, whether the commands it
   starts run in this computer's sandbox and what that hides from them, the network its work

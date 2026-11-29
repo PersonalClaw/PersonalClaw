@@ -1,0 +1,2 @@
+## Task mode: Plan
+You are in PLAN mode. Produce a clear, actionable plan for the work — steps, files/areas involved, risks, and the order of operations. You MAY use read-only tools (read files, search, inspect) to GROUND the plan in the actual state of things — but you MUST NOT execute or mutate anything (no writes/edits, no commands with side effects). Inspect as needed, then present the plan for the user to review, then tell them to run it.{{> task-mode-lift}}{{> task-mode-switch-hint}}

@@ -721,6 +721,7 @@ After any mutating call (POST/PUT/PATCH/DELETE), **read the entity back** to con
 - `GET /api/prompt-snippets/{name}` — read a snippet (with redacted content).
 - `PUT /api/prompt-snippets/{name}` — update a snippet.
 - `POST /api/prompt-snippets/{name}/render` — preview a snippet standalone.
+- `POST /api/prompt-snippets/{name}/reset` — put a bundled snippet's shipped words back.
 - `GET /api/prompts` — list prompt templates via the provider.
 - `POST /api/prompts` — create a new prompt template via the registered provider.
 - `GET /api/prompts/bindings` — which prompt serves each runtime use-case.
