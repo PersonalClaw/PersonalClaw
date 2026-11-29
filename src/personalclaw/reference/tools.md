@@ -653,7 +653,7 @@ Schedule YOURSELF to do something REPEATEDLY on a cadence — 'every weekday at 
 
 ### `calendar_events`
 
-Read the user's calendars: the calendar (.ics) files in the folders they share, which the turn's [file places] note names. Lists the events between two days, each with its day, its start and end in the user's time zone, its title and its place, repeating events expanded and an all-day event shown through its last day. Use it for any question about plans or the schedule: what is on a day, when or where something is. Args: optional start and end (YYYY-MM-DD, both included; default today and the six days after), optional query (words that must all appear in an event's title, place or notes), optional calendar (one calendar's name, or the path of an .ics file the file tools reach).
+Read the user's calendars: the calendar (.ics) files in the folders they share, which the turn's [file places] note names, and the calendars apps add that the user switched on. Lists the events between two days, each with its day, its start and end in the user's time zone, its title and its place, repeating events expanded and an all-day event shown through its last day. Use it for any question about plans or the schedule: what is on a day, when or where something is. Args: optional start and end (YYYY-MM-DD, both included; default today and the six days after), optional query (words that must all appear in an event's title, place or notes), optional calendar (one calendar's name, or the path of an .ics file the file tools reach).
 
 **Response type:** `calendar.events.result`
 
