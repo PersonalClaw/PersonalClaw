@@ -11,6 +11,7 @@ import ast
 
 import pytest
 import source_index
+import turn_engine
 from agent_safety_rules_census_shared import (
     _ASSEMBLERS,
     ASSEMBLED,
@@ -86,8 +87,12 @@ def _uses(rel: str, qualname: str, names: frozenset[str] | set[str]) -> bool:
 
 
 def _package() -> dict[str, ast.Module]:
-    """Every module of the package, parsed, from the suite's one source index."""
-    return {path.relative_to(SRC).as_posix(): tree for path, tree in source_index.package_trees()}
+    """Every module of the package, parsed, from the suite's one source index; the chat turn's
+    phases read as ``run_chat``'s body (#4016), one site as before the split."""
+    package = (
+        (path.relative_to(SRC).as_posix(), tree) for path, tree in source_index.package_trees()
+    )
+    return dict(turn_engine.folded(package))
 
 
 def _sites(attr: str, *, skip: frozenset[str] = frozenset()) -> set[tuple[str, str]]:

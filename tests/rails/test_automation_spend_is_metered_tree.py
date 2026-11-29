@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Callable
 
 import source_index
+import turn_engine
 from automation_spend_is_metered_shared import (
     DECIDED,
     INTERACTIVE,
@@ -38,8 +39,11 @@ RESOLVER_HOMES = frozenset({"providers/provider_bridge.py", "providers/image_inp
 
 def src_sites(counted: Callable[[ast.Call], bool] = _acquires) -> list[Site]:
     sites: list[Site] = []
-    for path, tree in source_index.package_trees():
-        rel = path.relative_to(SRC).as_posix()
+    # The chat turn's phases are read as run_chat's body (#4016): one site, as before the split.
+    package = (
+        (path.relative_to(SRC).as_posix(), tree) for path, tree in source_index.package_trees()
+    )
+    for rel, tree in turn_engine.folded(package):
         if counted is _resolves and rel in RESOLVER_HOMES:
             continue
         sites.extend(census(tree, rel, counted))

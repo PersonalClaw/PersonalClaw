@@ -1,0 +1,62 @@
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Waiting to start", "phase": "queued", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"push": "sessions"}
+{"ws": ["activity_event", {"kind": "session", "session": "golden", "text": "Session created · default · auto · via scripted"}]}
+{"log": ["INFO", "personalclaw.dashboard.chat_runner", "Chat session=golden is_new=True mode=''"]}
+{"ws": ["activity_event", {"kind": "context", "session": "golden", "text": "Injected 0 chars of context (memory, lessons, history, episodic)"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Waiting to start", "phase": "queued", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Thinking", "phase": "thinking", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["tool_call", {"input": null, "input_preview": "{\"command\": \"git status\"}", "kind": "execute", "purpose": "", "session": "golden", "tool": "Run command", "tool_call_id": "c1"}]}
+{"ws": ["work_phase", {"act": "run", "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Run command", "phase": "tool", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"broadcast": {"_type": "chat_message", "cls": "msg msg-tool", "content": "Run command", "meta": {"effect": "read", "input": "{\"command\": \"git status\"}", "kind": "execute", "purpose": "", "risk": "safe", "tool_call_id": "c1"}, "role": "tool", "session": "golden", "ts": "<time>"}}
+{"ws": ["tool_call", {"detail": "git status", "input": null, "input_preview": "{\"command\": \"git status --short\"}", "session": "golden", "tool": "Run command", "tool_call_id": "c1", "update": true}]}
+{"ws": ["tool_result", {"content_type": "", "original_length": null, "output": "nothing to commit", "raw_ref": "", "recovery_hints": [], "session": "golden", "tool_call_id": "c1", "truncated": false}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Thinking", "phase": "thinking", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["tool_call", {"input": null, "input_preview": "{\"path\": \"README.md\"}", "kind": "read", "purpose": "", "session": "golden", "tool": "Read README.md", "tool_call_id": "c2"}]}
+{"ws": ["work_phase", {"act": "read", "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Read README.md", "phase": "tool", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"broadcast": {"_type": "chat_message", "cls": "msg msg-tool", "content": "Read README.md", "meta": {"effect": "write", "input": "{\"path\": \"README.md\"}", "kind": "read", "purpose": "", "risk": "caution", "tool_call_id": "c2"}, "role": "tool", "session": "golden", "ts": "<time>"}}
+{"ws": ["tool_result", {"content_type": "", "original_length": null, "output": "missing", "raw_ref": "", "recovery_hints": [], "session": "golden", "tool_call_id": "c2", "truncated": false}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Thinking", "phase": "thinking", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["chat_segment", {"seq": "<time>", "session": "golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Writing", "phase": "streaming", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["chat_chunk", {"content": "Nothing to commit, and there is no README.", "seq": "<time>", "session": "golden"}]}
+{"ws": ["context_usage", {"pct": 10.0, "session": "golden", "window": null}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Writing", "phase": "streaming", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": "complete", "last_step_at": "<iso>", "line": "Done in <dur>", "phase": "done", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": null, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"push": "sessions"}
+{"ws": ["chat_done", {"outcome": "complete", "session": "golden"}]}
+{"push": ["refresh", ["history"]]}
+{"rows": [{"cls": "msg msg-u", "content": "check the repo", "meta": {"message_id": "msg_<ulid>", "turn": {"outcome": "complete", "settled_at": "<iso>"}}, "role": "user", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-tool", "content": "Run command", "meta": {"detail": "git status", "done": true, "effect": "read", "input": "{\"command\": \"git status --short\"}", "kind": "execute", "output": "nothing to commit", "purpose": "", "risk": "safe", "tool_call_id": "c1"}, "role": "tool", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-tool", "content": "Read README.md", "meta": {"done": true, "effect": "write", "input": "{\"path\": \"README.md\"}", "kind": "read", "output": "missing", "purpose": "", "risk": "caution", "tool_call_id": "c2"}, "role": "tool", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-a", "content": "Nothing to commit, and there is no README.", "meta": {"context_fed": {"kind": "context", "text": "Injected 0 chars of context (memory, lessons, history, episodic)"}, "summary": "check the repo — ran Run command, Read README.md"}, "role": "assistant", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}]}
+{"served": {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": "complete", "last_step_at": "<iso>", "line": "", "phase": "idle", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": null, "wait": null, "waiting": [], "work": "chat:golden"}}
+{"client0": ["model_provider.served_context_window", [], {}]}
+{"client0": ["set_steer_source", ["<callable <lambda>>"], {}]}
+{"client0": ["set_secret_file_asks", [true], {}]}
+{"client0": ["announce_failover", [], {}]}
+{"client0": ["stage_context_parts", [null], {}]}
+{"client0": ["stream", ["hello"], {}]}
+{"client0": ["served_ref.__str__", [], {}]}
+{"client0": ["context_usage_pct", [], {}]}
+{"client0": ["context_parts", [], {}]}
+{"client0": ["undelivered_steers", [], {}]}
+{"sessions": ["register_turn_stop_hook", ["<callable DashboardApprovalState.cancel_turn_approvals>"], {}]}
+{"sessions": ["register_child_stopper", ["<callable <lambda>>"], {}]}
+{"sessions": ["register_dashboard_sessions", ["<callable DashboardState.chat_session_keys>"], {}]}
+{"sessions": ["get_channel_link", ["dashboard:golden"], {}]}
+{"sessions": ["get_channel_link().__getitem__", [0], {}]}
+{"sessions": ["get_or_create", ["dashboard:golden"], {"acp_mode": null, "agent": null, "asked_apart": false, "cwd": null, "extra_tool_roots": null, "hooks_take_no_folder": false, "model": null, "model_axis": "", "project_id": "", "provider_kind": null, "reasoning_effort_override": null, "self_approval": false, "unattended": false, "unmetered": false}]}
+{"sessions": ["set_approval_policy", ["dashboard:golden", "auto"], {}]}
+{"sessions": ["set_task_mode", ["dashboard:golden", "agent"], {}]}
+{"sessions": ["get_pid", ["dashboard:golden"], {}]}
+{"sessions": ["_sessions.get", ["dashboard:golden"], {}]}
+{"sessions": ["set_steer_drains", ["dashboard:golden", true], {}]}
+{"sessions": ["get_channel_provider", ["dashboard:golden"], {}]}
+{"sessions": ["check_context_usage", ["dashboard:golden", "<mock>"], {}]}
+{"sessions": ["record_success", ["dashboard:golden"], {}]}
+{"sessions": ["set_steer_drains", ["dashboard:golden", false], {}]}
+{"sessions": ["set_steer_drains().__iter__", [], {}]}
+{"sessions": ["set_steer_drains().__len__", [], {}]}
+{"sessions": ["release", ["dashboard:golden"], {}]}
+{"sel": ["", [], {}]}
+{"sel": ["().log_tool_invocation", [], {"agent": "PersonalClaw", "metadata": {"decided_by": "no_approval_needed", "reason": "no_approval_needed", "risk": "safe"}, "outcome": "invoked", "request_id": "c1", "session_key": "dashboard:golden", "source": "dashboard", "tool_input": "{\"command\": \"git status\"}", "tool_kind": "", "tool_name": "Run command"}]}
+{"sel": ["", [], {}]}
+{"sel": ["().log_tool_invocation", [], {"agent": "PersonalClaw", "metadata": {"decided_by": "no_approval_needed", "reason": "no_approval_needed", "risk": "caution"}, "outcome": "invoked", "request_id": "c2", "session_key": "dashboard:golden", "source": "dashboard", "tool_input": "{\"path\": \"README.md\"}", "tool_kind": "", "tool_name": "Read README.md"}]}
+{"beside_the_turn": []}

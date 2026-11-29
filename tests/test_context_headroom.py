@@ -568,22 +568,31 @@ def test_the_chat_seam_branches_on_all_three_states():
     """A contract nothing consumes is an inert control. The runner must resolve the verdict
     BEFORE the provider call and handle each state: refuse, send the compressed text, or
     proceed — so this asserts the CALL SITE, not just the mechanism."""
+    import turn_engine
+
     from personalclaw.dashboard import chat_runner
 
-    src = inspect.getsource(chat_runner)
-    assert "check_headroom(_assembled, window=_window)" in src
+    # The runner, then the phases it runs a turn as (#4016, tests/turn_engine.py): the call site
+    # moved with the turn, and this pin is still the runner's source-text pin.
+    phases = [path for path in turn_engine.PATHS if path.stem != "chat_runner"]
+    src = "\n".join(
+        [inspect.getsource(chat_runner), *(p.read_text(encoding="utf-8") for p in phases)]
+    )
+    assert "check_headroom(turn._assembled, window=turn._window)" in src
     assert "HeadroomState.CANNOT_FIT" in src
     assert "HeadroomState.FITS_AFTER_COMPRESSION" in src
     # The refusal reaches the user as an error card, and the notice as an activity line.
     assert '"kind": "headroom"' in src
     # The window is resolved ONCE, before assembly (on a worker thread), and the check reads that
     # same one…
-    assembly = re.search(r"_assembled = await asyncio\.to_thread\(\s*assemble_context,", src)
+    assembly = re.search(
+        r"turn\._assembled = await asyncio\.to_thread\(\s*_runner\.assemble_context,", src
+    )
     assert assembly is not None, "the turn no longer assembles its context through assemble_context"
-    assert src.index("await resolve_window(") < assembly.start()
+    assert src.index("await _runner.resolve_window(") < assembly.start()
     # …and it is decided before the message is handed on.
-    assert src.index("check_headroom(_assembled") < src.index(
-        "full_message = _apply_incognito_prefix"
+    assert src.index("check_headroom(turn._assembled") < src.index(
+        "turn.full_message = _apply_incognito_prefix"
     )
 
 

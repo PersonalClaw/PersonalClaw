@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hook_advisory_status_shared
 import source_index
+import turn_engine
 from rails_repo import REPO
 
 _isolated = hook_advisory_status_shared._isolated
@@ -26,9 +27,16 @@ def test_only_gating_callers_exist():
 
     root = REPO / "src" / "personalclaw"
     callers = {p for p in source_index.package_files() if ".fire_for_ids(" in source_index.text(p)}
-    assert {p.name for p in callers} == {"chat_runner.py", "pre_tool_hooks.py"}
+    # The chat runner is its turn's engine: run_chat and the phases it runs a turn as (#4016).
+    engine = set(turn_engine.PATHS)
+    assert callers & engine, "the chat runner no longer fires its turn's hooks: the census drifted"
+    assert {p.name for p in callers - engine} == {"pre_tool_hooks.py"}
     step = source_index.text(root / "pre_tool_hooks.py")
     assert "HOOK_EVENT_PRE_TOOL_USE" in step and "== _BLOCKS" in step, "the step must gate exit 2"
-    chat_runner = source_index.tree(root / "dashboard" / "chat_runner.py")
-    names = {n.id for n in ast.walk(chat_runner) if isinstance(n, ast.Name)}
+    names = {
+        n.id
+        for path in turn_engine.PATHS
+        for n in ast.walk(source_index.tree(path))
+        if isinstance(n, ast.Name)
+    }
     assert "HOOK_EVENT_PRE_TOOL_USE" not in names, "the chat runner fires the pre-tool hooks itself"

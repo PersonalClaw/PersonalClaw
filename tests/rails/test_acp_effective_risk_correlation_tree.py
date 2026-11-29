@@ -8,7 +8,8 @@ hold to.
 from __future__ import annotations
 
 import ast
-import pathlib
+
+from turn_engine import folded_runner
 
 
 class TestTheProductionCallShapes:
@@ -16,9 +17,23 @@ class TestTheProductionCallShapes:
 
     @staticmethod
     def _chat_runner() -> ast.Module:
-        import personalclaw.dashboard.chat_runner as cr
+        """The chat runner as one tree: ``run_chat`` with the phases it runs a turn as read into
+        it (#4016, ``tests/turn_engine.py``), so a call site that moved to a phase is still the
+        runner's, and a second one a phase adds is still counted."""
+        return folded_runner()
 
-        return ast.parse(pathlib.Path(cr.__file__).read_text())
+    @staticmethod
+    def _bound(target: ast.expr, name: str) -> bool:
+        """Whether *target* binds the turn's local *name*: ``name``, or ``turn.name``, the record
+        field a local used by more than one phase became."""
+        if isinstance(target, ast.Name):
+            return target.id == name
+        return (
+            isinstance(target, ast.Attribute)
+            and target.attr == name
+            and isinstance(target.value, ast.Name)
+            and target.value.id == "turn"
+        )
 
     def test_the_card_and_the_sel_row_share_one_risk_vocabulary(self):
         """Requirement: the SEL row and the approval notification derive from ONE place.
@@ -28,17 +43,16 @@ class TestTheProductionCallShapes:
         consumer of ``classify_invocation``. No second risk vocabulary.
         """
         tree = self._chat_runner()
-        bound_from_resolver = {
-            t.id
+        bound_from_resolver = [
+            t
             for node in ast.walk(tree)
             if isinstance(node, ast.Assign)
             for t in node.targets
-            if isinstance(t, ast.Name)
-            and isinstance(node.value, ast.Call)
+            if isinstance(node.value, ast.Call)
             and isinstance(node.value.func, ast.Name)
             and node.value.func.id == "resolve_effective_risk"
-        }
-        assert "effective_risk" in bound_from_resolver
+        ]
+        assert any(self._bound(t, "effective_risk") for t in bound_from_resolver)
 
         # The approval's one publication — the registry entry every surface (the card, the
         # listing, the Inbox row and its notification) reads its risk from.

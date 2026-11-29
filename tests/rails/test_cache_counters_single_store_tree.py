@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 import source_index
+import turn_engine
 from cache_counters_single_store_shared import _CACHE_NAMES, _accumulators, _target_names
 
 import personalclaw
-from personalclaw.dashboard import chat_runner
 
 SRC = Path(personalclaw.__file__).parent
 
@@ -110,20 +110,26 @@ def _tally_writer_calls() -> dict[str, list[str]]:
 
 
 def _turn_local_bindings() -> dict[str, list[ast.AST]]:
-    """Every statement in ``chat_runner`` that binds one of the two turn locals."""
-    tree = source_index.tree(Path(chat_runner.__file__).resolve())
+    """Every statement of the chat turn's engine (the runner and its phases, #4016) that binds
+    one of the two turn locals: a field of the turn's record now (``turn.<name>``)."""
     bindings: dict[str, list[ast.AST]] = {name: [] for name in _TURN_LOCALS}
-    for node in ast.walk(tree):
-        targets: list[ast.expr] = []
-        if isinstance(node, ast.Assign):
-            targets = list(node.targets)
-        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
-            targets = [node.target]
-        else:
-            continue
-        for target in targets:
-            if isinstance(target, ast.Name) and target.id in bindings:
-                bindings[target.id].append(node)
+    for path in turn_engine.PATHS:
+        for node in ast.walk(source_index.tree(path)):
+            targets: list[ast.expr] = []
+            if isinstance(node, ast.Assign):
+                targets = list(node.targets)
+            elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+                targets = [node.target]
+            else:
+                continue
+            for target in targets:
+                name = (
+                    target.id
+                    if isinstance(target, ast.Name)
+                    else target.attr if isinstance(target, ast.Attribute) else ""
+                )
+                if name in bindings:
+                    bindings[name].append(node)
     return bindings
 
 
@@ -695,10 +701,12 @@ def test_a_planted_sum_into_a_module_tally_is_not_a_record_field() -> None:
 def test_the_only_tally_writers_are_the_stats_mutators() -> None:
     """One module writes the tally, and it writes both halves of it."""
     calls = _tally_writer_calls()
-    assert set(calls) == {
-        "dashboard/chat_runner.py"
-    }, f"expected exactly one module to write the cache tally, found: {sorted(calls)}"
-    written = {entry.split(":")[0] for entry in calls["dashboard/chat_runner.py"]}
+    assert len(calls) == 1 and all(turn_engine.holds(rel) for rel in calls), (
+        "expected exactly one module, of the chat turn's engine, to write the cache tally, "
+        f"found: {sorted(calls)}"
+    )
+    (written_by,) = calls.values()
+    written = {entry.split(":")[0] for entry in written_by}
     # Vacuity: a census finding nothing would satisfy an "is a subset of" assertion.
     assert written == set(_TALLY_WRITERS), f"expected both mutators to be called, found {written}"
 
@@ -713,7 +721,7 @@ def test_the_turn_locals_are_assigned_never_accumulated() -> None:
     bindings = _turn_local_bindings()
     for name, nodes in bindings.items():
         # Vacuity: a renamed local would leave this loop with nothing to check.
-        assert nodes, f"{name} is bound nowhere in chat_runner.py — has it been renamed?"
+        assert nodes, f"{name} is bound nowhere in the chat turn's engine — has it been renamed?"
         offenders = [n.lineno for n in nodes if isinstance(n, ast.AugAssign)]
         assert offenders == [], (
             f"{name} is accumulated at line(s) {offenders}; it must be assigned from "

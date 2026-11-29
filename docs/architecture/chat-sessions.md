@@ -703,7 +703,11 @@ chat, channel thread, loop worker, webhook, subagent).
 
 ## The dashboard chat pipeline
 
-`dashboard/chat_runner.py` is the turn engine. A turn flows:
+`dashboard/chat_runner.py` is the turn engine. Its `run_chat` runs a turn as phases over one
+record (`TurnRecord`, `dashboard/turn_state.py`): `turn_prepare` (the prompt, the runtime and the
+posture it runs under), `turn_stream` (each event to its handler in `turn_events`, and a
+permission request through the gates in `turn_permission`), `turn_settle`, `turn_say`, and
+`turn_persist` (the last save and the queue's drain, in `run_chat`'s finally). A turn flows:
 
 1. **Prompt-mention expansion** — a leading `@name key=value` expands a saved
    prompt via `_expand_prompt_mention` (user prompts live at

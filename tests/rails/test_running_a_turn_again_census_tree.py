@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 import source_index
+import turn_engine
 from running_a_turn_again_census_shared import _called, _functions, _send_again_calls
 
 import personalclaw
@@ -47,14 +48,15 @@ _ASKS = ("ask_first", "_reopening_asks")
 #: The gateway's own re-send of a turn: after a lost connection, an empty reply or an agent that
 #: stayed busy. Nobody presses anything, so it sends only a turn that made no call.
 ON_ITS_OWN: dict[tuple[str, str], str] = {
-    ("dashboard/chat_runner.py", "run_chat._send_again"): (
+    ("dashboard/turn_prepare.py", "begin._send_again"): (
         "the turn that just ended, queued to run again as the same turn"
     ),
 }
 
 
-#: How many places in ``run_chat`` call ``_send_again()``: the floor that keeps the guard check
-#: below from passing over a tree it no longer reads.
+#: How many places in the chat turn's engine (``run_chat`` and the phases it runs a turn as,
+#: #4016) call ``_send_again()``: the floor that keeps the guard check below from passing over a
+#: tree it no longer reads.
 SEND_AGAIN_CALLS = 5
 
 
@@ -166,13 +168,19 @@ def test_each_door_asks_through_the_one_function_before_it_runs_anything(door):
 
 
 def test_the_gateway_re_sends_only_a_turn_that_made_no_call():
-    calls = _send_again_calls(_function(("dashboard/chat_runner.py", "run_chat")))
+    # Each function of the engine is read for its own body, so every call is counted once.
+    calls = [
+        (rel, line, guarded)
+        for rel in turn_engine.RELS
+        for func in _functions(ast.parse((SRC / rel).read_text(encoding="utf-8"))).values()
+        for line, guarded in _send_again_calls(func)
+    ]
     assert len(calls) == SEND_AGAIN_CALLS, (
-        f"run_chat sends a turn again from {len(calls)} places, not {SEND_AGAIN_CALLS}: read each "
-        "new one, and give it the check that the turn made no call"
+        f"the chat turn sends a turn again from {len(calls)} places, not {SEND_AGAIN_CALLS}: read "
+        "each new one, and give it the check that the turn made no call"
     )
-    unguarded = [line for line, guarded in calls if not guarded]
+    unguarded = [f"{rel}:{line}" for rel, line, guarded in calls if not guarded]
     assert not unguarded, (
-        f"chat_runner.py sends a turn again with no check that it made no call, at lines "
-        f"{unguarded}: a turn that made a call is not sent again on its own"
+        f"the chat turn sends a turn again with no check that it made no call, at {unguarded}: "
+        "a turn that made a call is not sent again on its own"
     )

@@ -66,7 +66,7 @@ describe('incognito copy matches the backend contract', () => {
     expect(read('llm_helpers.py')).toMatch(/own = memory_writes\.own_model\(\)/)
     // The turn names the model it runs on (an agent CLI's chat, its CLI), and the work it starts
     // away from the turn stays on it.
-    expect(read('dashboard', 'chat_runner.py')).toMatch(/memory_writes\.answered_by\(turn_model_ref\(client\)\)/)
+    expect(read('dashboard', 'turn_prepare.py')).toMatch(/memory_writes\.answered_by\(turn_model_ref\(turn\.client\)\)/)
     expect(read('providers', 'provider_bridge.py')).toMatch(/served = getattr\(runtime, "served_model_ref", None\)/)
     // Every consolidation pass runs as deriving from its session (as the work of the app that
     // started it, if one did) and is skipped for one: the answer to whether one runs asks in that

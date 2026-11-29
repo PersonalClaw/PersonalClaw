@@ -1,0 +1,44 @@
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Waiting to start", "phase": "queued", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"push": "sessions"}
+{"ws": ["activity_event", {"kind": "session", "session": "golden", "text": "Session created · default · auto · via scripted"}]}
+{"log": ["INFO", "personalclaw.dashboard.chat_runner", "Chat session=golden is_new=True mode=''"]}
+{"ws": ["activity_event", {"kind": "context", "session": "golden", "text": "Injected 0 chars of context (memory, lessons, history, episodic)"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Waiting to start", "phase": "queued", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": null, "line": "Thinking", "phase": "thinking", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Writing", "phase": "streaming", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": true, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["chat_chunk", {"content": "Revenue rose 12% in Q3, and", "seq": "<time>", "session": "golden"}]}
+{"log": ["WARNING", "personalclaw.dashboard.chat_runner", "Chat turn in session golden failed: The model's answer was cut off: its stream ended before the model said it was finished. Try again; if it keeps happening, check the model's provider and the gateway log."]}
+{"broadcast": {"_type": "chat_message", "cls": "msg msg-err", "content": "The model's answer was cut off: its stream ended before the model said it was finished. Try again; if it keeps happening, check the model's provider and the gateway log.", "meta": {"cut_off": {"adapter": "OpenAI-compatible", "missing": "a finish_reason", "model": "m"}}, "role": "error", "session": "golden", "ts": "<time>"}}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": null, "last_step_at": "<iso>", "line": "Writing", "phase": "streaming", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": {"message_id": "msg_<ulid>", "started_at": "<time>"}, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"ws": ["work_phase", {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": "error", "last_step_at": "<iso>", "line": "Stopped: The model's answer was cut off: its stream ended before the model said it was finished. Try again; if it keeps happening, check the model's provider…", "phase": "error", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": null, "wait": null, "waiting": [], "work": "chat:golden"}]}
+{"push": "sessions"}
+{"ws": ["chat_done", {"outcome": "error", "session": "golden"}]}
+{"push": ["refresh", ["history"]]}
+{"rows": [{"cls": "msg msg-u", "content": "check the repo", "meta": {"message_id": "msg_<ulid>", "turn": {"outcome": "error", "settled_at": "<iso>"}}, "role": "user", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-a", "content": "Revenue rose 12% in Q3, and", "meta": {"finish_reason": "incomplete"}, "role": "assistant", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}, {"cls": "msg msg-err", "content": "The model's answer was cut off: its stream ended before the model said it was finished. Try again; if it keeps happening, check the model's provider and the gateway log.", "meta": {"cut_off": {"adapter": "OpenAI-compatible", "missing": "a finish_reason", "model": "m"}}, "role": "error", "source_thread": "dashboard", "source_user": "dashboard", "ts": "<time>"}]}
+{"served": {"act": null, "helpers_waiting": [], "kind": "chat", "last_outcome": "error", "last_step_at": "<iso>", "line": "", "phase": "idle", "queue": null, "queued_messages": 0, "retry": null, "seq": "<time>", "session": "golden", "since": "<time>", "steerable": false, "stopping": false, "turn": null, "wait": null, "waiting": [], "work": "chat:golden"}}
+{"client0": ["model_provider.served_context_window", [], {}]}
+{"client0": ["set_steer_source", ["<callable <lambda>>"], {}]}
+{"client0": ["set_secret_file_asks", [true], {}]}
+{"client0": ["announce_failover", [], {}]}
+{"client0": ["stage_context_parts", [null], {}]}
+{"client0": ["stream", ["hello"], {}]}
+{"client0": ["served_ref.__str__", [], {}]}
+{"client0": ["undelivered_steers", [], {}]}
+{"sessions": ["register_turn_stop_hook", ["<callable DashboardApprovalState.cancel_turn_approvals>"], {}]}
+{"sessions": ["register_child_stopper", ["<callable <lambda>>"], {}]}
+{"sessions": ["register_dashboard_sessions", ["<callable DashboardState.chat_session_keys>"], {}]}
+{"sessions": ["get_channel_link", ["dashboard:golden"], {}]}
+{"sessions": ["get_channel_link().__getitem__", [0], {}]}
+{"sessions": ["get_or_create", ["dashboard:golden"], {"acp_mode": null, "agent": null, "asked_apart": false, "cwd": null, "extra_tool_roots": null, "hooks_take_no_folder": false, "model": null, "model_axis": "", "project_id": "", "provider_kind": null, "reasoning_effort_override": null, "self_approval": false, "unattended": false, "unmetered": false}]}
+{"sessions": ["set_approval_policy", ["dashboard:golden", "auto"], {}]}
+{"sessions": ["set_task_mode", ["dashboard:golden", "agent"], {}]}
+{"sessions": ["get_pid", ["dashboard:golden"], {}]}
+{"sessions": ["_sessions.get", ["dashboard:golden"], {}]}
+{"sessions": ["set_steer_drains", ["dashboard:golden", true], {}]}
+{"sessions": ["get_channel_provider", ["dashboard:golden"], {}]}
+{"sessions": ["record_failure", ["dashboard:golden"], {}]}
+{"sessions": ["set_steer_drains", ["dashboard:golden", false], {}]}
+{"sessions": ["set_steer_drains().__iter__", [], {}]}
+{"sessions": ["set_steer_drains().__len__", [], {}]}
+{"sessions": ["release", ["dashboard:golden"], {}]}
+{"beside_the_turn": []}
