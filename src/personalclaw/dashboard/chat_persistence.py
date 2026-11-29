@@ -4,7 +4,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from personalclaw import chat_record, memory_locality
@@ -12,6 +12,7 @@ from personalclaw.agent import agents_dir
 from personalclaw.chat_traces import TEMPORARY
 from personalclaw.config.loader import AppConfig, default_workspace_dir
 from personalclaw.constants import DASHBOARD_SESSION_PREFIX
+from personalclaw.dashboard import chat_queue
 from personalclaw.dashboard.chat_forget import (
     forget_ended_temporary_chats,
     forget_if_ended,
@@ -786,6 +787,32 @@ def continue_kept_chat(
 
         session._side = SideState.from_dict(_side_meta)
     _seed_transcript(state, session, history_key)
+    # What waited in it when the gateway stopped: it waits again, sent by nothing on its own.
+    chat_queue.rebuild(session, chat_record.read(log._path(history_key)))
+
+
+def queue_keeper(state: DashboardState, session: _ChatSession) -> Callable[[dict[str, list]], bool]:
+    """What writes what waits in *session* into its record (``chat_queue.keep_in_record``): under
+    the key its transcript is saved under, once that transcript is there, and never for a chat a
+    save would not write (:func:`save_session_to_history`): one that ended, one whose kept record
+    could not be read, or a transcript that is another chat's. Says whether it wrote."""
+
+    def keeper(waiting: dict[str, list]) -> bool:
+        log = state.conversation_log
+        if log is None or _has_ended(state, session) or getattr(session, "_kept_unread", False):
+            return False
+        key = persisted_history_key(log, session.key)
+        if not log.has_log(key) or _another_chats_transcript(state, session, key):
+            return False
+        try:
+            wrote = chat_record.update(log._path(key), waiting)
+        except chat_record.ChatRecordUnreadable:
+            logger.warning("the record of %s could not be read: its queue is not kept", key)
+            return False
+        log._invalidate_cache(key)
+        return wrote
+
+    return keeper
 
 
 def resolve_session(state: DashboardState, name: str):
@@ -1238,6 +1265,8 @@ def save_session_to_history(
         chat_record.write(path, meta_line, "".join(lines))
         state.conversation_log._invalidate_cache(history_key)
         state.conversation_log.invalidate_tab_id_cache()
+        # A queue that waited for its transcript to be there (a new chat's first turn) is kept now.
+        chat_queue.keep(session)
         # Keep cross-session search current. Runs after the
         # cache invalidation so the re-read sees the file we just wrote, and after
         # the write so a search-index failure can never cost a transcript.

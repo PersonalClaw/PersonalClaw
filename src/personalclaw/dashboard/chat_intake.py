@@ -17,9 +17,10 @@ of the message by the rules a send has always had, and records it:
 
 What a chat took is read from the chat itself, once, when it is first sent to: its rows (a row's
 ``meta.message_id`` and ``meta.receipt``, a steer's ``meta.steered_into``, a merged row's
-``meta.merged``), its steers waiting to be taken and its queue. Every take-in after that is kept
-beside the chat, so one withdrawn from the queue stays taken; a message still queued when the
-gateway restarts is lost with the queue, and a repeat of it after the restart runs as new.
+``meta.merged``), its steers waiting to be taken, its queue and the messages withdrawn from it
+unsent (``chat_queue.withdrawn``). The queue and what was withdrawn are kept in the chat's record
+(``chat_queue``), so a message queued, or removed unsent, before a restart is still taken after it:
+a repeat of it runs nothing.
 """
 
 from __future__ import annotations
@@ -479,7 +480,7 @@ def _taken(session: _ChatSession) -> dict[str, _Taken | _Held]:
 
 def _read(session: _ChatSession) -> dict[str, _Taken | _Held]:
     """What *session* holds of the messages it took: its rows, with the tails it was rewound past,
-    its steers and its queue."""
+    its steers, its queue and what was withdrawn from it."""
     held: dict[str, _Taken | _Held] = {}
     rows = [
         r
@@ -496,6 +497,10 @@ def _read(session: _ChatSession) -> dict[str, _Taken | _Held]:
                 if isinstance(each, Mapping):
                     _note(session, held, each)
     for item in session._queue:
+        _note(session, held, item)
+    from personalclaw.dashboard.chat_queue import withdrawn  # it imports this module
+
+    for item in withdrawn(session):
         _note(session, held, item)
     return held
 

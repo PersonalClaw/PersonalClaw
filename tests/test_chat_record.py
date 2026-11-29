@@ -273,7 +273,7 @@ def test_a_drop_cannot_remove_the_records_own_fields(tmp_path, key):
     assert chat_record.path_of(garden).read_bytes() == before
 
 
-@pytest.mark.parametrize("key", sorted(chat_record.RECORD_ONLY - {"created_by_client"}))
+@pytest.mark.parametrize("key", sorted(chat_record.NEVER_SET))
 def test_a_change_cannot_write_the_records_own_fields(tmp_path, key):
     sessions = tmp_path / "sessions"
     garden = _home(sessions)[GARDEN]

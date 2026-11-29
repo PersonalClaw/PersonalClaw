@@ -31,7 +31,7 @@ from personalclaw.config.loader import DASHBOARD_PORT
 from personalclaw.constants import DASHBOARD_SESSION_PREFIX, dashboard_history_key
 from personalclaw.dashboard import channel_links, chat_intake, chat_phase, notification_log
 from personalclaw.dashboard.approval_state import DashboardApprovalState
-from personalclaw.dashboard.chat_queue import ChatQueue
+from personalclaw.dashboard.chat_queue import ChatQueue, keep_in_record
 from personalclaw.dashboard.desktop_registry import DesktopRegistry
 from personalclaw.dashboard.sse import SseRegistry
 from personalclaw.dashboard.ws_state import DashboardWebSocketState
@@ -2392,6 +2392,8 @@ class DashboardState(DashboardWebSocketState, DashboardApprovalState):
             chat_persistence.open_kept_chat(self, session, *kept, memory_mode=memory_mode)
         elif ephemeral:
             self._ephemeral_keys.add(f"dashboard:{name}")
+        # From here on its queue is kept in its record (after a kept chat's queue is read back).
+        keep_in_record(session, chat_persistence.queue_keeper(self, session))
         self._sessions[name] = session
         # The `session.created` platform-event emit site — a new session row just
         # became true here. Fanned out ONLY to apps that declared the subscription (deny by

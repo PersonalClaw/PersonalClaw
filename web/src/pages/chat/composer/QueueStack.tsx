@@ -29,6 +29,9 @@ export function QueueStack({ items, onCancel, onEdit, onInterrupt, canInterrupt 
   const reduce = useReducedMotion()
   const [expanded, setExpanded] = useState(false)
   if (!items.length) return null
+  // Messages that waited through a restart, in a chat where no turn runs: nothing sends them on
+  // their own, so each says so and offers Send now (the same call, which starts it) and Remove.
+  const waiting = !canInterrupt && items.some((q) => q.restored)
   // Flat list when reduced-motion OR a small queue (a single card needs no deck).
   const stacked = !reduce && items.length > 1 && !expanded
   // Depth falloff for the collapsed deck: each card behind the top peeks down a few
@@ -44,7 +47,7 @@ export function QueueStack({ items, onCancel, onEdit, onInterrupt, canInterrupt 
     <button type="button" onClick={() => items.length > 1 && setExpanded((e) => !e)}
       aria-expanded={items.length > 1 ? !stacked : undefined}
       className={`flex items-center gap-1.5 px-1 text-[0.75rem] uppercase tracking-wide text-on-surface-low ${items.length > 1 ? 'hover:text-on-surface-var' : 'cursor-default'}`}>
-      <Clock size={11} className="shrink-0" /> {items.length} queued · sent one at a time as each turn finishes
+      <Clock size={11} className="shrink-0" /> {waiting ? 'Waiting to send · PersonalClaw restarted' : `${items.length} queued · sent one at a time as each turn finishes`}
       {items.length > 1 && <ChevronDown size={11} className={`shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />}
     </button>
   )
@@ -68,9 +71,13 @@ export function QueueStack({ items, onCancel, onEdit, onInterrupt, canInterrupt 
             <IconButton icon={PlayCircle} label="Interrupt now — stop the current turn and run this next" onClick={() => onInterrupt(q.id)} size={20} iconSize={13}
               className="opacity-0 transition-opacity hover:text-primary group-hover/q:opacity-100 focus-within:opacity-100" />
           )}
+          {waiting && q.restored && onInterrupt && (
+            <IconButton icon={PlayCircle} label="Send now" onClick={() => onInterrupt(q.id)} size={20} iconSize={13}
+              className="hover:text-primary" />
+          )}
           <IconButton icon={Pencil} label="Edit queued message" onClick={() => onEdit(q)} size={20} iconSize={12}
             className="opacity-0 transition-opacity hover:text-primary group-hover/q:opacity-100 focus-within:opacity-100" />
-          <IconButton icon={X} label="Cancel queued message" onClick={() => onCancel(q.id)} size={20} iconSize={13}
+          <IconButton icon={X} label={waiting && q.restored ? 'Remove' : 'Cancel queued message'} onClick={() => onCancel(q.id)} size={20} iconSize={13}
             tone="danger" />
         </span>
       )}

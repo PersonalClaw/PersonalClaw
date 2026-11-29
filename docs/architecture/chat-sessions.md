@@ -507,6 +507,24 @@ chat, channel thread, loop worker, webhook, subagent).
   opens read-only, its memory mode reads as unreadable, a backup leaves it out,
   and a transcript the start could not copy is named by the Doctor
   (`durability.chat_records`). Deleting a chat deletes its record.
+- **What waits in a chat is kept in its record too** (`chat_record.WAITING`):
+  `queue`, the messages queued behind a turn, each with every key it carries
+  (its id and receipt, pastes, files, own words, who asked for it, a steer whose
+  row is written, a notice, a retry), and `withdrawn`, the newest 50 messages
+  removed from it unsent (a cancel, a soft Stop, the eviction of the oldest
+  notice), each its id and receipt. `chat_queue` writes them on every change to
+  the queue, through the keeper `DashboardState.get_or_create_session` registers
+  (`chat_persistence.queue_keeper`), under the guards a save has; neither is in
+  the first line, so a queue change never rewrites the transcript. A chat that
+  comes back rebuilds its queue from its record (`chat_queue.rebuild`), each
+  message marked `restored`: nothing sends it on its own, and a turn's end runs
+  only what was queued since. The page shows the strip "Waiting to send ·
+  PersonalClaw restarted", each message with **Send now** (`POST
+  …/interrupt {queue_id}`, which in an idle chat starts it at once, alone,
+  through the drain a turn's end uses, `chat_drain.run_next_queued`, and
+  answers `{ok: true, started: true}`) and **Remove** (`DELETE
+  …/queue/{queue_id}`). The intake reads `withdrawn` as taken, so a repeat of a
+  withdrawn message after a restart runs nothing.
 - **Background compression shortens what the model reads, never the file**
   (`bg_compress.py`). An idle chat gets a derived record beside its
   transcript, `{safe_key}.summary.json`, naming the span it covers — counted

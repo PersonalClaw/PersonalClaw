@@ -1344,8 +1344,12 @@ every key the line holds today, plus `v`, `line_digest`, `line_bytes`, `kind`, `
 is copied, not moved, and stays until the cut. Each start copies it into a record that has none and takes
 back a line written since its record matched it (the line wins for each key it holds), a save that
 rewrites the transcript writes it as the record says, and a clean stop writes it for every chat whose
-record changed since; readers read the record, and the line when a chat has none. `queue`, `withdrawn`
-and the other fields below join in their own changes.
+record changed since; readers read the record, and the line when a chat has none. As built for
+`queue` and `withdrawn` (#4013): both are the record's alone (`chat_record.WAITING`, never in the line),
+written by `chat_queue` on every append, retry, promote, cancel, eviction, soft Stop and drain through
+the keeper `get_or_create_session` registers, and rebuilt as the chat loads, each item marked `restored`;
+`withdrawn` is `[{message_id, receipt}]`, the receipt holding `body_digest`. `sent_at` and `held` join
+with the channels that hold messages; the other fields below join in their own changes.
 
 Fields: every key the line holds today (`chat_persistence.py:914-1033`): `created_at`,
 `last_consolidated`, `closed`, `memory_mode`, `title`, `agent`, `model`, `reasoning_effort`, `mode`,
