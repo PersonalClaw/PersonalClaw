@@ -122,15 +122,21 @@ class DueFire:
     #: the one place holding both the slot and the start, and the run's record is written by the
     #: dispatch once the run settles, so the decision rides the fire to it.
     late: str = ""
+    #: What a duty gate that failed said, when it let this fire through (`FireDecision.detail`):
+    #: the run's record says the fire went ahead because the gate failed open (#3860).
+    gate: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "trigger_id": self.trigger.id,
             "kind": self.trigger.kind,
             "scheduled_for": self.scheduled_for,
             "reason": self.reason,
             "late": self.late,
         }
+        if self.gate:
+            out["gate"] = dict(self.gate)
+        return out
 
 
 @dataclass
@@ -672,6 +678,7 @@ async def tick(
                     scheduled_for=scheduled_for,
                     reason="due",
                     late=late_reason,
+                    gate=dict(getattr(decision, "detail", {}) or {}),
                 )
             )
 
@@ -704,6 +711,26 @@ def _review_held(trigger: Trigger, decision: Any, *, slot: float, base_dir: Any)
         cause=review.HELD,
     )
     review.record([card], base_dir=base_dir)
+
+
+def _duty_gate_inbox(trigger: Trigger, decision: Any) -> None:
+    """The Inbox row for a fire its duty gate's name held (``triggers.duty_inbox``): filed on an
+    ambiguous hold, once per automation, and settled by any duty decision that is not ambiguous
+    (its gate answered, on duty or off): the ambiguity went away."""
+    if not isinstance((trigger.gates or {}).get("duty_gate"), dict):
+        return
+    from personalclaw.triggers import duty_inbox
+
+    detail = getattr(decision, "detail", {}) or {}
+    if decision.gate == "duty" and detail.get("state") == "ambiguous":
+        duty_inbox.note_ambiguous(
+            trigger.id,
+            str(trigger.name or ""),
+            str(detail.get("provider", "")),
+            list(detail.get("could_be") or []),
+        )
+    elif decision.gate == "duty" or "duty" in (getattr(decision, "passed", None) or []):
+        duty_inbox.settle(trigger.id)
 
 
 def _arm_unarmed(
@@ -863,6 +890,7 @@ async def admit_fire(
         slot_map = claims.slot_holders(store, now=now, base_dir=base_dir)
     ctx = fp.FireContext(
         trigger_id=trigger.id,
+        trigger_name=str(getattr(trigger, "name", "") or ""),
         gates=trigger.gates or {},
         capabilities=trigger.capabilities,
         holder=holder,
@@ -920,6 +948,8 @@ async def admit_fire(
     )
     decision = await fp.evaluate(ctx)
     row = fp.ledger_row(decision, ctx)
+    if persist:
+        _duty_gate_inbox(trigger, decision)
     if not decision.allowed:
         # Gated on `persist` so `automation doctor`'s dry run stays side-effect free, which is the
         # whole point of that flag.
@@ -1077,6 +1107,7 @@ async def persist_suppression(
                 finished_at=now,
                 status=outcome,
                 error=str(row.get("reason") or ""),
+                gate=dict(row.get("detail") or {}),
             )
         )
     except Exception:  # noqa: BLE001 - see the docstring

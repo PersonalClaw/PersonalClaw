@@ -6,6 +6,7 @@ The extension-provider taxonomy (the capability types an app can contribute) and
 
 - `action`
 - `agent`
+- `calendar`
 - `channel`
 - `duty_gate`
 - `inbox`

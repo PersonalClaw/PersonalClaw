@@ -2323,6 +2323,14 @@ export interface ScheduleRun {
   // The work a launched run started, which ends later: `workflow:<run id>` for a workflow run,
   // `subagent:<id>` for an agent (`schedule_history.ScheduleRun.work_id`).
   work_id?: string
+  // What the duty gate said about this fire (#3860): on a fire it held, the gate, the app that
+  // supplied it, the working hours it judged against and its reason; on a fire it let through
+  // because it failed, the same with `failed_open` (`schedule_history.ScheduleRun.gate`).
+  gate?: RunGate
+}
+export interface RunGate {
+  gate?: string; provider?: string; app?: string; hours?: string; state?: string; reason?: string
+  failed_open?: boolean
 }
 // Task entity. The wired-today fields match the backend Task dataclass
 // (open/in_progress/done/cancelled/blocked, flat `project` string, `labels`).

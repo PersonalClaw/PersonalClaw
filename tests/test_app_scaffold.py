@@ -239,10 +239,15 @@ def test_a_resolved_contract_names_real_abstract_methods(provider_type: str) -> 
     assert contract.methods, f"{provider_type}: resolved an ABC with no abstract methods"
 
 
-def test_a_duck_typed_type_still_carries_what_its_handler_demands() -> None:
-    """``duty_gate`` publishes no SDK ABC, but its handler rejects a provider without
-    ``on_duty`` — so the contract carries it."""
-    assert resolve_contract("duty_gate").methods == ("on_duty",)
+def test_the_duty_gate_contract_is_derived_from_its_sdk_abc() -> None:
+    """``duty_gate`` publishes ``DutyGateProvider`` now (#3860), so its stub is derived from the
+    ABC like every other contract's, ``on_duty`` and the ``name`` its handler keys it by."""
+    contract = resolve_contract("duty_gate")
+    assert (contract.sdk_module, contract.abc_name) == (
+        "personalclaw.sdk.duty_gate",
+        "DutyGateProvider",
+    )
+    assert set(contract.methods) == {"name", "on_duty"}
 
 
 # ---------------------------------------------------------------------------
@@ -446,16 +451,18 @@ def test_generated_manifest_declares_its_seams(provider_type: str, tmp_path: Pat
     assert "permissions" not in data
 
 
-#: The type whose generated suite is run here as the apps repo runs it. The suite is one template
-#: in two shapes: an SDK ABC's, which the channel kit tests below run (with the kit's block), and
-#: a duck-typed one's, which ``duty_gate`` takes. Every type's provider is built from its factory
-#: in-process by the registration table further down.
-_SUITE_RUN_TYPE = "duty_gate"
+#: The types whose generated suites are run here as the apps repo runs them: a duck-typed stub's
+#: (``task``, no SDK ABC), and the two kits #3860 added (``calendar``, ``duty_gate``), whose stubs
+#: must answer their kit out of the box. The channel kit's suite is run by the kit tests below.
+#: Every type's provider is built from its factory in-process by the registration table further
+#: down.
+_SUITE_RUN_TYPES = ("task", "calendar", "duty_gate")
 
 
-def test_generated_tests_pass(tmp_path: Path) -> None:
+@pytest.mark.parametrize("provider_type", _SUITE_RUN_TYPES)
+def test_generated_tests_pass(provider_type: str, tmp_path: Path) -> None:
     """apps-repo job ``tests``: ``python -m pytest <dir>`` on the generated bundle."""
-    app = _generate(_SUITE_RUN_TYPE, tmp_path)
+    app = _generate(provider_type, tmp_path)
     env = dict(os.environ)
     env["PYTHONPATH"] = SRC_ROOT
     env["PERSONALCLAW_HOME"] = str(tmp_path / "home")

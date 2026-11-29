@@ -1887,6 +1887,7 @@ class GatewayOrchestrator:
                 started_at=fire_started,
                 result=result,
                 late=str(payload.get("late") or ""),
+                gate=dict(payload.get("gate") or {}),
                 source=source,
                 state=getattr(self, "dashboard_state", None),
                 on_attention=self._surface_attention_card,

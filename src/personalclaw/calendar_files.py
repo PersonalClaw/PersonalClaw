@@ -823,3 +823,24 @@ def _positions(days: list[date], bysetpos: tuple[int, ...]) -> list[date]:
         return days
     picked = {days[p - 1 if p > 0 else p] for p in bysetpos if 1 <= abs(p) <= len(days)}
     return sorted(picked)
+
+
+def for_model(text: str, *, name: str) -> tuple[str, str]:
+    """A calendar file's text as ``read_file`` hands it to a model: ``(said, "")``, screened and
+    fenced as text from outside, or ``("", why)`` when the screen refuses it.
+
+    The ``calendar_events`` tool fences what it reads of these files, and a file read whole is the
+    same words: whoever made the calendar, or sent an invite into it, wrote them. So it takes the
+    same door (``outside_text.admit``), and never reaches the model raw past the tool's fence."""
+    from personalclaw.outside_text import admit, withheld
+
+    admitted = admit(
+        text,
+        source=f"the calendar file {name}",
+        source_type="calendar",
+        source_id=name,
+        transformation_path="read_file",
+    )
+    if admitted.refused:
+        return "", withheld(f"The calendar file {name}", admitted.refused)
+    return admitted.text, ""

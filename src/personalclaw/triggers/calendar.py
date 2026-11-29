@@ -38,6 +38,7 @@ import contextlib
 import logging
 import re
 import time
+from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -388,10 +389,20 @@ class CalendarDecision:
     reason: str = ""
     catch_up_at: float = 0.0
     window: QuietWindow | None = None
+    #: What the duty gate said, for the fire's run record (#3860): the gate (``duty``), the
+    #: provider asked, the app that supplied it, the working hours it judged against, the state it
+    #: named, its reason, and ``failed_open`` when the fire went ahead because the gate failed.
+    #: Empty when no duty gate was asked.
+    detail: dict[str, Any] = field(default_factory=dict)
 
     @property
     def allowed(self) -> bool:
         return self.outcome == GateOutcome.ALLOWED.value
+
+    @property
+    def failed_open(self) -> dict[str, Any]:
+        """What the duty gate said when it let a fire through because it failed, else ``{}``."""
+        return dict(self.detail) if self.detail.get("failed_open") else {}
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"outcome": self.outcome, "reason": self.reason}
@@ -399,6 +410,8 @@ class CalendarDecision:
             out["catch_up_at"] = self.catch_up_at
         if self.window is not None:
             out["window"] = self.window.to_dict()
+        if self.detail:
+            out["detail"] = dict(self.detail)
         return out
 
 
@@ -443,31 +456,146 @@ def evaluate_quiet(
 # ── the duty-gate provider seam ──
 
 
+class DutyState(str, Enum):
+    """What a duty gate says the owner is doing (#3860). ``on_duty`` still decides a fire; the
+    state says which kind of off duty held it."""
+
+    ON_DUTY = "on_duty"
+    OFF_DUTY = "off_duty"
+    BUSY = "busy"
+    FOCUS = "focus"
+    OUT_OF_OFFICE = "out_of_office"
+
+
+#: The states that are off duty whatever else a gate says: a verdict naming one holds the fire
+#: even with ``on_duty=True`` (:func:`evaluate_duty`), and the conformance kit refuses that
+#: contradiction, so the app's author sees it before an owner does.
+OFF_DUTY_STATES = frozenset({DutyState.OFF_DUTY.value, DutyState.OUT_OF_OFFICE.value})
+
+
 @dataclass
 class DutyVerdict:
     """A duty-gate provider's answer.
 
     `reason` is mandatory in spirit: an off-duty verdict with no reason tells the user their
     automation was suppressed and nothing about why, which is indistinguishable from a bug.
+    `state` names what the owner is doing (:class:`DutyState`, ``""`` when the gate does not
+    say), and `hours` the working hours the gate judged against, as the owner reads them
+    (``"Mon–Fri 09:00–17:30"``), so a held fire can say both.
     """
 
     on_duty: bool
     reason: str = ""
+    state: str = ""
+    hours: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"on_duty": self.on_duty, "reason": self.reason}
+        out: dict[str, Any] = {"on_duty": self.on_duty, "reason": self.reason}
+        if self.state:
+            out["state"] = self.state
+        if self.hours:
+            out["hours"] = self.hours
+        return out
+
+
+class DutyGateProvider(ABC):
+    """An app's answer to "is the owner on duty right now" (``duty_gate`` provider type).
+
+    Consulted on every fire of an automation whose ``gates.duty_gate`` names it, within
+    :data:`DUTY_GATE_TIMEOUT_SECS`: it must answer from what it already knows, with no model
+    call and no network wait. ``on_duty`` is awaited on PersonalClaw's event loop, so it never
+    blocks it. A gate that raises, times out or answers anything but a :class:`DutyVerdict` is
+    passed over and the fire goes ahead (the gate fails open).
+    """
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """The gate's name within its app. An app's gate is registered as ``<app-id>/<name>``,
+        the name an automation's ``gates.duty_gate.provider`` names it by. A bare ``<name>``, as
+        automations saved before 0.5.0 store it, keeps resolving to it while no other app's gate
+        has the same name (:func:`resolve_duty_gate`)."""
+
+    @abstractmethod
+    async def on_duty(self, now: datetime, ctx: dict[str, Any]) -> DutyVerdict:
+        """Whether the owner is on duty at *now*, given the automation's gate config *ctx*."""
 
 
 #: The registry. A flat dict, matching the `action_providers` shape rather than inventing a second
 #: registry idiom — this seam is deliberately `action_providers`-shaped.
 _DUTY_GATES: dict[str, Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]]] = {}
+#: The app that supplied each registered gate, by gate name, so a held fire can say whose it was.
+_DUTY_GATE_APPS: dict[str, str] = {}
+#: Who registered each gate, by gate name: the capability's key for an app's, :data:`CORE_OWNER`
+#: for core's own. A name is never taken over by another owner.
+_DUTY_GATE_OWNERS: dict[str, str] = {}
+#: The owner of core's own gates.
+CORE_OWNER = "personalclaw"
+#: Core's own gate names, which no app's gate may take.
+RESERVED_GATE_NAMES = frozenset({"manual"})
+
+
+class DutyGateNameTaken(ValueError):
+    """A duty gate's name is registered already, by core or another app."""
 
 
 def register_duty_gate(
-    name: str, fn: Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]]
+    name: str,
+    fn: Callable[[datetime, dict[str, Any]], Awaitable[DutyVerdict]],
+    *,
+    app: str = "",
+    owner: str = "",
 ) -> None:
-    """Register a duty-gate provider. Last registration wins, as with action providers."""
+    """Register a duty-gate provider as *name*, supplied by *app* (``""`` for core's own) and
+    registered by *owner*. A name another owner holds is refused with a plain reason, never
+    replaced: core's own names are reserved, and one app's gate cannot take over another's. The
+    same owner registering again replaces its own."""
+    if (name in RESERVED_GATE_NAMES or _DUTY_GATE_OWNERS.get(name) == CORE_OWNER) and (
+        owner != CORE_OWNER
+    ):
+        raise DutyGateNameTaken(f"the duty gate name {name!r} is PersonalClaw's own")
+    if name in _DUTY_GATES and _DUTY_GATE_OWNERS.get(name, "") != owner:
+        holder = _DUTY_GATE_APPS.get(name, "")
+        raise DutyGateNameTaken(
+            f"a duty gate named {name!r} is registered already"
+            + (f", by {holder}" if holder else "")
+        )
     _DUTY_GATES[name] = fn
+    _DUTY_GATE_OWNERS[name] = owner
+    if app:
+        _DUTY_GATE_APPS[name] = app
+    else:
+        _DUTY_GATE_APPS.pop(name, None)
+
+
+def unregister_duty_gate(name: str, *, owner: str | None = None) -> None:
+    """Remove the gate registered as *name*; with *owner*, only when that owner registered it,
+    so an app leaving never removes core's gate or another app's."""
+    if owner is not None and (
+        _DUTY_GATE_OWNERS.get(name, "") != owner
+        or (name in RESERVED_GATE_NAMES and owner != CORE_OWNER)
+    ):
+        return
+    _DUTY_GATES.pop(name, None)
+    _DUTY_GATE_APPS.pop(name, None)
+    _DUTY_GATE_OWNERS.pop(name, None)
+
+
+def resolve_duty_gate(name: str) -> tuple[str, list[str]]:
+    """The gate an automation's stored ``gates.duty_gate.provider`` names: *name* itself when it is
+    registered, else the one app gate registered as ``<app-id>/<name>``. Before #3860 an app's gate
+    was registered under its bare name, and automations saved then store that name, so it keeps
+    resolving. Core's own names are core's. Answers ``(name, [])`` when nothing or one gate
+    matches (the gate's registered name for one), and ``(name, matches)`` when more than one app's
+    gate does: that names none, and :func:`evaluate_duty` holds the fire until the owner picks."""
+    if name in _DUTY_GATES:
+        return name, []
+    # The name after the app's id, whole: an app gate named "x/y" answers "x/y" (a 0.4.0 name may
+    # hold a "/" too), never "y".
+    matches = sorted(key for key in _DUTY_GATES if key.partition("/")[2] == name)
+    if len(matches) == 1:
+        return matches[0], []
+    return name, matches
 
 
 def duty_gate_names() -> list[str]:
@@ -477,6 +605,8 @@ def duty_gate_names() -> list[str]:
 def clear_duty_gates() -> None:
     """Test hook. The registry is process-global, so a test that registers must restore."""
     _DUTY_GATES.clear()
+    _DUTY_GATE_APPS.clear()
+    _DUTY_GATE_OWNERS.clear()
 
 
 async def _manual_gate(now: datetime, config: dict[str, Any]) -> DutyVerdict:
@@ -493,11 +623,15 @@ async def _manual_gate(now: datetime, config: dict[str, Any]) -> DutyVerdict:
     )
 
 
-register_duty_gate("manual", _manual_gate)
+register_duty_gate("manual", _manual_gate, owner=CORE_OWNER)
 
 
 async def evaluate_duty(
-    gates: dict[str, Any] | None, moment: datetime, *, timeout: float = DUTY_GATE_TIMEOUT_SECS
+    gates: dict[str, Any] | None,
+    moment: datetime,
+    *,
+    timeout: float = DUTY_GATE_TIMEOUT_SECS,
+    automation: str = "",
 ) -> CalendarDecision:
     """The duty gate. FAILS OPEN, time-boxed.
 
@@ -510,10 +644,16 @@ async def evaluate_duty(
     * **The provider raised** — a broken third-party gate must not become a global kill switch.
     * **The provider timed out** — this runs on EVERY fire, so a hanging gate would otherwise stall
       the whole automation surface.
+    * **The provider answered something else** — a bool or ``None`` is not a verdict, and holding a
+      fire on one would read the gate's mistake as the owner's absence.
 
-    Only an explicit `on_duty=False` suppresses. That asymmetry is the whole point of a fail-open
+    Only an explicit `on_duty=False`, or a state in :data:`OFF_DUTY_STATES`, suppresses. That
+    asymmetry is the whole point of a fail-open
     classification: the gate can refine WHEN automations run, but it cannot become the reason they
-    all stopped.
+    all stopped. One more holds: a bare name an automation saved before 0.5.0 that more than one
+    app's gate now carries (:func:`resolve_duty_gate`). The owner chose a gate there expecting it
+    to hold, so the ambiguity 0.5.0's app-scoped names made holds the fire and says so, rather
+    than letting fires through, until she picks one in the automation's editor.
     """
     import asyncio
 
@@ -523,32 +663,82 @@ async def evaluate_duty(
     name = str(spec.get("provider", "") or "").strip()
     if not name:
         return CalendarDecision(outcome=GateOutcome.ALLOWED.value)
+    name, also = resolve_duty_gate(name)
     gate = _DUTY_GATES.get(name)
-    if gate is None:
+    detail: dict[str, Any] = {
+        "gate": "duty",
+        "provider": name,
+        "app": _DUTY_GATE_APPS.get(name, ""),
+    }
+    if gate is None and also:
+        # An ambiguity the 0.5.0 names made: the owner set a gate expecting holds, so it holds
+        # until she picks one, and says which automation and which gates.
+        who = f"{automation!r}" if automation else "This automation"
+        reason = (
+            f"{who} names the duty gate {name!r}, which more than one app supplies "
+            f"({', '.join(also)}); its fires are held until you pick one in its editor"
+        )
         return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} is not registered; the fire proceeds "
-            "(this gate fails open)",
+            outcome=GateOutcome.OFF_DUTY.value,
+            reason=reason,
+            detail={**detail, "state": "ambiguous", "reason": reason, "could_be": list(also)},
+        )
+    if gate is None:
+        return _failed_open(
+            detail,
+            f"duty gate {name!r} is not registered; the fire proceeds (this gate fails open)",
         )
     raw_config = spec.get("config")
     config: dict[str, Any] = dict(raw_config) if isinstance(raw_config, dict) else {}
     try:
         verdict = await asyncio.wait_for(gate(moment, config), timeout=max(0.1, timeout))
     except asyncio.TimeoutError:
-        return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} did not answer within {timeout:g}s; the fire proceeds",
+        return _failed_open(
+            detail, f"duty gate {name!r} did not answer within {timeout:g}s; the fire proceeds"
         )
     except Exception as exc:  # noqa: BLE001 - a broken gate must not become a kill switch
-        return CalendarDecision(
-            outcome=GateOutcome.ALLOWED.value,
-            reason=f"duty gate {name!r} failed ({type(exc).__name__}); the fire proceeds",
+        return _failed_open(
+            detail, f"duty gate {name!r} failed ({type(exc).__name__}); the fire proceeds"
         )
-    if verdict.on_duty:
-        return CalendarDecision(outcome=GateOutcome.ALLOWED.value)
+    if not isinstance(verdict, DutyVerdict):
+        # A gate answering `False` (or anything but a verdict) has said nothing a fire can be
+        # held on, and reading `.on_duty` off it would raise into the fire path.
+        return _failed_open(
+            detail,
+            f"duty gate {name!r} answered {type(verdict).__name__}, not a DutyVerdict; "
+            "the fire proceeds",
+        )
+    # The gate's words are an app's: one line each, bounded as a run's summary is.
+    detail.update(hours=_gate_words(verdict.hours), state=_gate_words(verdict.state))
+    # An off-duty state holds the fire whatever `on_duty` says (OFF_DUTY_STATES).
+    if verdict.on_duty and verdict.state not in OFF_DUTY_STATES:
+        return CalendarDecision(outcome=GateOutcome.ALLOWED.value, detail=detail)
+    said = str(verdict.state).replace("_", " ") if verdict.on_duty else "off-duty"
+    reason = _gate_words(verdict.reason) or f"the {name!r} duty gate reports {said}"
     return CalendarDecision(
         outcome=GateOutcome.OFF_DUTY.value,
-        reason=verdict.reason or f"the {name!r} duty gate reports off-duty",
+        reason=reason,
+        detail={**detail, "reason": reason},
+    )
+
+
+#: How much of a word a duty gate wrote (its reason, hours, state) a fire's record keeps: as much
+#: as a run's summary (``schedule_history._SUMMARY_CAP``).
+_GATE_WORD_CHARS = 200
+
+
+def _gate_words(text: Any) -> str:
+    """A word a duty gate wrote, on one line and at most :data:`_GATE_WORD_CHARS` long."""
+    line = " ".join(str(text or "").split())
+    return line if len(line) <= _GATE_WORD_CHARS else line[: _GATE_WORD_CHARS - 1] + "…"
+
+
+def _failed_open(detail: dict[str, Any], reason: str) -> CalendarDecision:
+    """A fire the duty gate let through because it failed: allowed, and saying so."""
+    return CalendarDecision(
+        outcome=GateOutcome.ALLOWED.value,
+        reason=reason,
+        detail={**detail, "reason": reason, "failed_open": True},
     )
 
 

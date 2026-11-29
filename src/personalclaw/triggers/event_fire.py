@@ -166,6 +166,9 @@ class EventRouter:
             # The last allowance: the trigger retires, visibly.
             retire_if_spent(store, trigger)
             payload, context = fire_payload(trigger.id, event)
+            # What a failed duty gate said when it let the fire through, for its run record.
+            if detail := getattr(admission.decision, "detail", None):
+                payload["gate"] = dict(detail)
             self._track(
                 asyncio.create_task(
                     self._run(trigger, payload, context=context, event=event, base_dir=base_dir)

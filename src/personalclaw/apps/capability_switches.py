@@ -28,6 +28,8 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from personalclaw.apps.provider_config import STARTS_OFF_TYPES
+
 if TYPE_CHECKING:
     from personalclaw.apps.manager import InstalledApp
     from personalclaw.apps.manifest import AppManifest
@@ -78,9 +80,10 @@ def _ids(manifest: AppManifest) -> list[str]:
 
 
 def initial(manifest: AppManifest) -> dict[str, dict[str, bool]]:
-    """The switches an install writes: each capability as its provider's ``startsOn`` says."""
+    """The switches an install writes: each capability as its provider's ``startsOn`` says, and
+    off for a type that always starts off (``STARTS_OFF_TYPES``)."""
     return {
-        cid: {"on": provider.startsOn}
+        cid: {"on": provider.startsOn and provider.type not in STARTS_OFF_TYPES}
         for cid, provider in zip(_ids(manifest), manifest.all_providers())
     }
 
@@ -136,7 +139,12 @@ def after_update(meta: InstalledApp, before: list[str] | None, new: AppManifest)
         return
     if before is None:
         if meta.capabilities is None:
-            return  # nothing to tell an added capability by: it runs as it did
+            # Nothing to tell an added capability by, so each runs as it did, on; but a type that
+            # always starts off (a calendar) is written down off, to wait for the owner's yes.
+            off = {cid for cid, p in zip(after, new.all_providers()) if p.type in STARTS_OFF_TYPES}
+            if off:
+                meta.capabilities = {cid: {"on": cid not in off} for cid in after}
+            return
         before = list(meta.capabilities)
     was = {cid: is_on(meta, cid) for cid in before if readable(meta, cid)}
     unread = set(before) - set(was)

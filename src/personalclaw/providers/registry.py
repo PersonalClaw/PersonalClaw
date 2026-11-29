@@ -674,20 +674,89 @@ class DutyGateTypeHandler(_TypeHandler):
         return factory(config)
 
     def register(self, ext: RegisteredProvider, instance: Any) -> None:
-        from personalclaw.triggers.calendar import register_duty_gate
+        from personalclaw.triggers.calendar import DutyGateProvider, register_duty_gate
 
         name = getattr(instance, "name", "") or _flat_name(ext)
-        gate = getattr(instance, "on_duty", None)
-        if not callable(gate):
+        if not isinstance(instance, DutyGateProvider):
             raise ValueError(
-                f"duty-gate provider {name!r} must expose an async on_duty(now, ctx) -> DutyVerdict"
+                f"duty-gate provider {name!r} must be a personalclaw.sdk.duty_gate."
+                "DutyGateProvider, with an async on_duty(now, ctx) -> DutyVerdict"
             )
-        register_duty_gate(name, gate)
+        # The app's display name, so a fire the gate held says whose gate it was; the gate is
+        # registered under the app's identity, so it never takes core's name or another app's.
+        manifest = getattr(ext, "manifest", None)
+        app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
+        register_duty_gate(
+            _gate_key(ext, instance), instance.on_duty, app=app, owner=_capability_key(ext)
+        )
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
-        from personalclaw.triggers.calendar import _DUTY_GATES
+        from personalclaw.triggers.calendar import unregister_duty_gate
 
-        _DUTY_GATES.pop(getattr(instance, "name", "") or _flat_name(ext), None)
+        unregister_duty_gate(_gate_key(ext, instance), owner=_capability_key(ext))
+
+
+class CalendarTypeHandler(_TypeHandler):
+    """Handler for ``provider.type == 'calendar'`` extensions (#3860).
+
+    Calendars an app supplies, registered in ``calendar_providers``' flat registry, which the
+    ``calendar_events`` tool reads beside the owner's shared ``.ics`` files. The capability starts
+    switched off, and a switched-off capability is never built, so an app's calendar reaches the
+    agent only once the owner turns it on.
+
+    Lands in the SAME commit as its ``PROVIDER_TYPES`` entry, as every type handler does.
+    """
+
+    def create(self, ext: RegisteredProvider) -> Any:
+        from personalclaw.providers.loader import load_factory
+
+        return load_factory(ext)(_settings_of(ext))
+
+    def register(self, ext: RegisteredProvider, instance: Any) -> None:
+        from personalclaw.calendar_providers import CalendarProvider, register_calendar_provider
+
+        if not isinstance(instance, CalendarProvider):
+            raise ValueError(
+                f"calendar provider {_flat_name(ext)!r} must be a personalclaw.sdk.calendar."
+                "CalendarProvider"
+            )
+        if not instance.name:
+            raise ValueError(f"calendar provider {_flat_name(ext)!r} must name itself")
+        # The app's display name, so an answer says which app a calendar comes from; registered
+        # under the app's identity, so another app's provider of the same name never meets it.
+        manifest = getattr(ext, "manifest", None)
+        app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
+        register_calendar_provider(
+            instance, name=_app_scoped(ext, instance.name), app=app, owner=_capability_key(ext)
+        )
+
+    def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
+        from personalclaw.calendar_providers import unregister_calendar_provider
+
+        name = getattr(instance, "name", "") or _flat_name(ext)
+        unregister_calendar_provider(_app_scoped(ext, name), owner=_capability_key(ext))
+
+
+def _app_scoped(ext: RegisteredProvider | None, name: str) -> str:
+    """*name* under its app's identity, ``<app-id>/<name>``: what a calendar or a duty gate an
+    app supplies is registered as, so the name is the app's and never its own claim alone."""
+    app = str(getattr(ext, "name", "") or "")
+    return f"{app}/{name}" if app else name
+
+
+def _gate_key(ext: RegisteredProvider | None, instance: Any) -> str:
+    """The name a duty gate is registered as: its own name under its app's identity, or, for a
+    gate that names none, its record's name as it always was (that is the app's already)."""
+    own = getattr(instance, "name", "") or ""
+    return _app_scoped(ext, own) if own else _flat_name(ext)
+
+
+def _capability_key(ext: RegisteredProvider | None) -> str:
+    """The key of the capability that registers a provider, ``<app-id>/<capability>``: the
+    owner a flat registry refuses another registration of the same name from."""
+    app = str(getattr(ext, "name", "") or "")
+    capability = str(getattr(ext, "capability", "") or "")
+    return f"{app}/{capability}" if capability else app
 
 
 class ChannelTypeHandler(_TypeHandler):
@@ -1483,6 +1552,7 @@ def get_provider_registry() -> ProviderRegistry:
         _registry.register_type_handler("search", SearchTypeHandler())
         _registry.register_type_handler("action", ActionTypeHandler())
         _registry.register_type_handler("duty_gate", DutyGateTypeHandler())
+        _registry.register_type_handler("calendar", CalendarTypeHandler())
         _registry.register_type_handler("prompt", PromptTypeHandler())
         _registry.register_type_handler("ocr", OcrTypeHandler())
         # Enable/disable + Settings seams only — each names where the entity

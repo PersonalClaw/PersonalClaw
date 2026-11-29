@@ -10,6 +10,9 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Added
 
+- **Apps can supply calendars the agent reads and say whether you are on duty, through published SDK contracts. For apps, `personalclaw.sdk.calendar` (`CalendarProvider`) adds calendars beside the calendar files you share, and a calendar capability starts off until you switch it on; `personalclaw.sdk.duty_gate` (`DutyGateProvider`, whose `DutyVerdict` gains `state` and `hours`) answers an automation's duty gate, and a gate must now subclass it. An app's calendar and gate are named by the app (`<app-id>/<name>`), so neither takes another app's name or core's own `manual` gate. An answer in an off-duty state holds the fire, whatever its `on_duty` says. Each ships a conformance kit, which `personalclaw app new --type calendar` and `--type duty_gate` call. No shipped app needs a change.**
+- **Asked about your plans, the agent reads the calendars apps add beside the calendar files you share, once you switch them on. Its answer names where each comes from and when it last synced, says when a calendar's latest sync failed, lists an app whose calendars fail or don't answer as not read while still reading the rest, leaves out an event it cannot place and says so, and gives each event an id a follow-up can point at.**
+- **A fire an app's duty gate held says, on its run in the Triggers page, whose gate held it, the working hours it judged against and why. A fire that went ahead because the gate failed (an error, a timeout, a gate no app supplies any more) says "fired: the duty gate failed open", with the reason.**
 - **A release can carry an Android APK of the companion shell, signed with the project's one release key, so a phone installs it from the release's page and each later release installs over it in place.**
 - **Switching off a model app's capability stops the image, video, embedding and speech adapters it served: a media scanner an app registers acts only while a capability that declares its kind is running. No shipped app needs a change.**
 - **Each finished answer in a chat has a React control: 👍, 👎, ❤️, 🎉 or 🤔. The agent is told in PersonalClaw's own words, "The user reacted 👍 (thumbs up) to your message from 2:31 PM: …", the way a typed message reaches it: a running turn takes it at its next step, else it starts one. A quick change sends one message, a change or a removal says so, the answer keeps its reaction after a reload, and the Markdown and JSON exports carry it. A reaction answers no approval card or question, and memory learns nothing from it by itself.**
@@ -39,6 +42,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **For apps, `personalclaw.sdk.channel.SubagentInfo` has `spend_cap`: the spend ceiling's own words when one refused a call the helper made (`headline`, `fix`, `scope`), `{}` otherwise. Core sets it; a channel app that builds a `SubagentInfo` needs no change.**
 - **A write to your editor's project settings (`.vscode/settings.json`, a `.code-workspace` file, `.zed/settings.json`), which name the interpreter, formatter or terminal your editor starts when you open the folder, asks you every time, whatever Trust, YOLO or a standing grant would answer. The card names the file and what runs it, and unattended work is refused it.**
 - **A call refused before it ran is read as refused, never as a failed step: Retry does not ask about it, and a turn read by its message id names the gate that refused it.**
+
+### Security
+
+- **Calendar entries, from apps or shared .ics files, now reach the model screened and fenced as outside text.**
 
 ## [0.4.2] — 2026-11-27
 
