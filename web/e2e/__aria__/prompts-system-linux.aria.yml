@@ -42,8 +42,15 @@
     - radio "Snippets"
   - button "New prompt"
   - status
-  - heading "No <theme> prompts" [level=#]
-  - paragraph: <theme> prompts are bound to a use-case (chat / background / code / goal loop) and injected as the agent <theme> prompt. The prompts PersonalClaw ships for its own work are on the Bundled tab.
-  - button "New prompt"
+  - button "<theme>-background"
+  - text: <theme>-background bundled # vars The bundled PersonalClaw <theme> prompt for the background context. <theme> bundled
+  - button "<theme>-chat"
+  - text: <theme>-chat bundled # vars The bundled PersonalClaw <theme> prompt for the chat context. <theme> bundled
+  - button "task-orchestrator-skill"
+  - text: "task-orchestrator-skill bundled # var The always-loaded orchestrator SKILL.md: agent-delegation guidance + the installed specialist roster. <theme> bundled"
+  - button "task-prompt-optimizer"
+  - text: task-prompt-optimizer bundled <theme> prompt for the prompt optimizer — rewrites vague prompts into specific, scoped instructions. <theme> bundled
+  - button "task-side-chat"
+  - text: task-side-chat bundled <theme> envelope for a side-chat turn — read-only Q&A against a frozen conversation snapshot. <theme> bundled
 - contentinfo "Status":
   - button "<theme> status — Gateway connected"
