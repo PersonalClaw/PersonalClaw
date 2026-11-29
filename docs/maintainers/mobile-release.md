@@ -56,10 +56,12 @@ later release installs over it in place.
   `tests/rails/test_ci_contract.py` holds the workflow to that.
 - **A failed APK never stops a release.** On a release, `build` and `sign` go on past their own
   failure (`continue-on-error` on a `v*` tag ref alone), each ending with a `No Android APK`
-  error that names it, and the release publishes everything else without the APK. A rehearsal,
-  on main, fails loudly instead, so a broken build shows there first. While `ANDROID_APK` is off
-  a release doesn't run the Android build at all, so no Gradle download runs in it. The
-  manifest takes `android` skipped, and still needs every other job to succeed.
+  error that names it, and the release publishes everything else without the APK. `sign` runs
+  only once this run's build uploaded its unsigned APK, so no one is asked to approve a signing
+  that can only fail. A rehearsal, on main, fails loudly instead, so a broken build shows there
+  first. While `ANDROID_APK` is off a release doesn't run the Android build at all, so no Gradle
+  download runs in it. The manifest takes `android` skipped, and still needs every other job to
+  succeed.
 - **A release's APK, by hand.** `gh workflow run android-apk.yml -R PersonalClaw/PersonalClaw
   --ref v0.4.3` builds that tag as it is checked out, with no input choosing the code, and asks
   for the same approval. It uploads the signed APK as the run's `android-apk` artifact alone, and
@@ -117,7 +119,8 @@ gh api -X POST repos/PersonalClaw/PersonalClaw/environments/android-signing/depl
 only there: never at repository or organization level, where a secret reaches every workflow a
 branch runs.
 
-0. A folder of its own, never inside a project folder. The steps after it run there:
+0. A folder of its own, never inside a project folder, and kept out of any cloud sync that does
+   not encrypt it. The steps after it run there:
 
    ```bash
    mkdir -p ~/PersonalClaw-signing && cd ~/PersonalClaw-signing
@@ -129,6 +132,7 @@ branch runs.
    ```bash
    keytool -genkeypair -v -keystore personalclaw-release.p12 -storetype PKCS12 \
      -alias personalclaw -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PersonalClaw"
+   chmod 600 personalclaw-release.p12
    ```
 
 2. The key into the environment, read from stdin:

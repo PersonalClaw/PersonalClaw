@@ -65,6 +65,8 @@ jobs:
       npm: ${{ steps.tools.outputs.npm }}
       python: ${{ steps.tools.outputs.python }}
       uv: ${{ steps.tools.outputs.uv }}
+      # `built` once the unsigned APK is up: the sign job runs on nothing else.
+      unsigned: ${{ steps.built.outputs.unsigned }}
     steps:
       - name: Runner identity
         # The image this job ran on, so a runner image that moves is visible in the log.
@@ -154,6 +156,9 @@ jobs:
           path: apk/
           if-no-files-found: error
           retention-days: ${{ inputs.retention-days || 7 }}
+      - name: The unsigned APK is up, for the sign job
+        id: built
+        run: echo "unsigned=built" >> "$GITHUB_OUTPUT"
       - name: Say a failure here leaves the release without an APK
         if: failure()
         run: |
@@ -161,11 +166,12 @@ jobs:
 
   sign:
     # The one job that holds the release key (tests/rails/test_ci_contract.py): only on a v* tag
-    # ref, and only when told to (a call passes `sign`, a dispatch defaults it to true). While the
-    # key is on this runner, no code of the repository runs: the only file it checks out is the
-    # build-record tool, run after the key is removed.
+    # ref, only when told to (a call passes `sign`, a dispatch defaults it to true), and only once
+    # this run's build uploaded its unsigned APK, so no one is asked to approve a signing that can
+    # only fail. While the key is on this runner, no code of the repository runs: the only file it
+    # checks out is the build-record tool, run after the key is removed.
     needs: [build]
-    if: startsWith(github.ref, 'refs/tags/v') && inputs.sign
+    if: startsWith(github.ref, 'refs/tags/v') && inputs.sign && needs.build.outputs.unsigned == 'built'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # As the build's: on a release a failure here skips the APK, never the release.
