@@ -237,6 +237,49 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     expect(keyboardFindings(walk, ctxOf(theme, 'trap')).join('\n')).toContain('probe-trap')
   })
 
+  // A field with its own menu open (the composer's slash and @ menus): Tab picks the highlighted item
+  // and keeps focus in the field, for what comes after it. One such press, closing the menu, is the
+  // field's completion; the walk goes on. Each way it could hide a real trap stays one.
+  const COMBO = '<input id="probe-combo" aria-label="probe-combo" aria-controls="probe-pop" aria-activedescendant="probe-opt">' +
+    '<div role="listbox" id="probe-pop" aria-label="probe-pop"><div role="option" id="probe-opt">probe-opt</div></div>' +
+    '<button>probe-after</button>'
+  const comboKeys = (page: Page, how: 'picks' | 'stays open' | 'eats the next Tab' | 'no menu') =>
+    page.evaluate((how) => {
+      const f = document.getElementById('probe-combo')!
+      if (how === 'no menu') {
+        f.removeAttribute('aria-controls'); f.removeAttribute('aria-activedescendant'); document.getElementById('probe-pop')!.remove()
+      }
+      f.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || e.shiftKey) return
+        const pop = document.getElementById('probe-pop')
+        if (!pop && how === 'picks') return
+        e.preventDefault()
+        // As the composer's own effect does after the pick commits: the menu and the editor's
+        // attributes go a moment later, not in the key's own handler.
+        if (pop && how !== 'stays open') setTimeout(() => { pop.remove(); f.removeAttribute('aria-controls'); f.removeAttribute('aria-activedescendant') }, 0)
+      })
+    }, how)
+
+  test(`a field whose one Tab picks from its open menu and stays is no trap, and the walk goes on (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await plantTop(page, COMBO)
+    await comboKeys(page, 'picks')
+    const walk = await tabWalk(page)
+    expect(walk.trapped, 'one completion press is no trap').toBeNull()
+    expect(names(walk), 'the walk reads the stop after it').toContain('probe-after')
+  })
+
+  for (const how of ['stays open', 'eats the next Tab', 'no menu'] as const) {
+    test(`a field whose Tab ${how === 'no menu' ? 'is eaten with no menu open' : how === 'stays open' ? 'picks and leaves its menu open' : 'picks, then eats the next Tab too'} is a keyboard trap (${theme})`, async ({ page }) => {
+      await loadClean(page, theme)
+      await plantTop(page, COMBO)
+      await comboKeys(page, how)
+      const walk = await tabWalk(page)
+      expect(keyboardFindings(walk, ctxOf(theme, how)).join('\n')).toContain('keyboard trap (WCAG 2.1.2)')
+      expect(walk.trapped).toContain('probe-combo')
+    })
+  }
+
   test(`a walk that stops at its limit says so, and a surface's own limit clears itself (${theme})`, async ({ page }) => {
     await loadClean(page, theme)
     await plantTop(page, Array.from({ length: TAB_CAP + 10 }, (_, i) => `<button>probe-many-${i}</button>`).join(''))
