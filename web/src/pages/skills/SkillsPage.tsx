@@ -11,7 +11,7 @@ import { useQueryParam, type RouteProps } from '../../app/useQueryState'
 import { Modal } from '../../ui/Modal'
 import { EmptyState, ListRow, ListSkeleton, LoadError } from '../../ui/ListScaffold'
 import { ContextMenu, type ContextMenuItem } from '../../ui/motion'
-import { ListBesideDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail } from '../../ui/ListBesideDetail'
 import { compareSkills } from '../capabilities/capabilityOrder'
 import { TextInput, TextArea, FieldError } from '../../ui/forms'
 import { useQuery, invalidateKeys } from '../../lib/data'
@@ -55,7 +55,7 @@ export function SkillsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQ
 // ── Proposals ─────────────────────────────────────────────────────────────────
 function ProposalsView({ toggle }: { toggle: React.ReactNode }) {
   return (
-    <ListBesideDetail noun="skill proposals" detail={null}
+    <ListBesideDetail noun="skill proposals" panelKey="skill-proposals" detail={null}
       header={
         <TopBar
           keepCornerPadding
@@ -116,7 +116,7 @@ function Installed({ toggle, onBrowse, query, setQuery }: { toggle: React.ReactN
 
   return (
     <>
-      <ListBesideDetail noun="skills"
+      <ListBesideDetail noun="skills" panelKey="skills"
         header={
           <TopBar
             keepCornerPadding
@@ -314,7 +314,7 @@ function Browse({ toggle, query, setQuery }: { toggle: React.ReactNode } & Pick<
   const totalMatches = Object.values(counts).reduce((a, b) => a + b, 0)
 
   return (
-    <ListBesideDetail noun="results"
+    <ListBesideDetail noun="results" panelKey="skill-results"
       header={
         <TopBar
           keepCornerPadding

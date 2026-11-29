@@ -20,7 +20,7 @@ import { type FilterSectionDef, type FilterOption } from '../../ui/FilterMenu'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { HeaderFilter } from '../../ui/HeaderFilter'
 import { Modal } from '../../ui/Modal'
-import { ListBesideDetail, type CapabilityDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { byName, compareApps, orderSaid } from '../capabilities/capabilityOrder'
 import { EmptyState, ListSkeleton, LoadError } from '../../ui/ListScaffold'
 import { Markdown } from '../../ui/Markdown'
@@ -726,7 +726,7 @@ export function AppsSection({ query, setQuery, navigate }: Pick<RouteProps, 'que
 
   return (
     <>
-      <ListBesideDetail noun="apps" detail={detail}
+      <ListBesideDetail noun="apps" panelKey="apps" detail={detail}
         header={<TopBar
           keepCornerPadding
           left={<PageTitle>{isStore ? 'Store' : 'Apps'}</PageTitle>}

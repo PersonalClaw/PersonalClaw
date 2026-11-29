@@ -16,7 +16,7 @@ import { PageTitle } from '../../ui/PageTitle'
 import { TextLink } from '../../ui/TextLink'
 import { TOUCH_TARGET } from '../../ui/Toggle'
 import { TopBar } from '../../ui/TopBar'
-import { ListBesideDetail, type CapabilityDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { Group } from './Group'
 import { ENDED_ELSEWHERE, NeedCard, NeedTagRow, NeedsUnreadable, needHeading, needName, rowKey, type Outcome } from './NeedCards'
 import { NeedPanel, panelOwnsBody } from './needs/NeedPanel'
@@ -321,8 +321,8 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
   )
 
   return (
-    <ListBesideDetail header={header} detail={detail} noun="Needs you"
-      listWidth={720} splitWidth={440} headingScrolls compactTargets focusOnOpen edgeFade decideBar>
+    <ListBesideDetail header={header} detail={detail} noun="Needs you" panelKey="needs-you"
+      headingScrolls compactTargets focusOnOpen edgeFade decideBar>
       <section ref={listRef} role="region" aria-label="Needs you" data-tour="approvals" onKeyDown={onListKey}
         className="flex min-h-full w-full min-w-0 flex-col gap-l px-l py-l">
         {offline ? (

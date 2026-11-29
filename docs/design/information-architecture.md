@@ -131,7 +131,12 @@ always did, inside Automations, so no address is retired.
 A list beside a detail shows both from 840 px of content up: the room the page has beside the
 sidebar, not the window, so a collapsed and an expanded sidebar at one window width each get the
 layout their room allows. Below it they show one at a time, the detail in place of the list, and
-Back returns to the list.
+Back returns to the list. Beside the list, the detail is a panel that slides out from the right
+edge and back on close (at once under reduced motion), and the list takes the rest of the room.
+The panel opens at 480 px; its left edge is a splitter (drag, arrow keys, Home and End, a double
+click back to 480), and the list keeps at least 24rem beside it. Each page keeps its own width in
+the browser's storage (`web/src/ui/ListBesideDetail.tsx`, `list-panel-<page>-w`), so it is per
+device. A page whose detail reads well at full width (a file, an artifact) offers Expand.
 
 ## Inside a thread
 

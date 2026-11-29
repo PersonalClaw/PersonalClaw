@@ -40,6 +40,7 @@ const SRC = join(process.cwd(), 'src')
 const css = readSource(join(SRC, 'design/tokens.css'))
 const navRail = readSource(join(SRC, 'ui/NavRail.tsx'))
 const sidePanel = readSource(join(SRC, 'ui/SidePanel.tsx'))
+const listPanel = readSource(join(SRC, 'ui/ListBesideDetail.tsx'))
 // `pages/chat/SessionMapRail.tsx` is deliberately NOT read here any more — see the ADOPTERS note.
 // The derived-list test below is what notices if it (or anything else) adopts the utility again.
 
@@ -104,14 +105,19 @@ function code(src: string): string {
  *  So the utility is back to its two splitters. If a future non-splitter adopter appears, the
  *  derivation below will demand it be named here, and the per-adopter precondition (kept, and NOT
  *  narrowed back to `role="separator"`) is what will measure it. */
+//
+// 🔑 A THIRD SPLITTER: `ui/ListBesideDetail.tsx`, a list page's panel edge. Unlike SidePanel's, its
+// handle is centred on the seam (`-translate-x-1/2`) and sits outside the panel's clip, so the band's
+// two halves lie over the list's edge and the panel's padding and neither is cut.
 const ADOPTERS: [string, string][] = [
+  ['ui/ListBesideDetail.tsx', code(listPanel)],
   ['ui/NavRail.tsx', code(navRail)],
   ['ui/SidePanel.tsx', code(sidePanel)],
 ]
 
-/** The two window-splitters, which additionally owe the resize contract. Kept separate from
+/** The window-splitters, which additionally owe the resize contract. Kept separate from
  *  `ADOPTERS` so a non-splitter adopter is not asserted to be one. */
-const SPLITTERS = ['ui/NavRail.tsx', 'ui/SidePanel.tsx']
+const SPLITTERS = ['ui/ListBesideDetail.tsx', 'ui/NavRail.tsx', 'ui/SidePanel.tsx']
 
 /** Every `.tsx` under `src`, so a fourth adopter cannot appear in a directory this file forgot to
  *  look in — which is exactly how the Session Map rail hid. As `/`-separated paths under `dir`. */

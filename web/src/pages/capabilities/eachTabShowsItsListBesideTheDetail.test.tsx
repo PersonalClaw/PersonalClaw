@@ -15,7 +15,7 @@
  *  queries answer to, and the tab's box is that window less the sidebar beside it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { AppCatalogEntry, AppDisclosure, AppSummary } from '../../lib/api'
 
 /** What the gateway answers; every other read stays on its way. */
@@ -299,16 +299,20 @@ describe('the header holds the tab’s controls, the one that adds last', () => 
 })
 
 describe('the list sits beside the selected item\'s detail', () => {
-  it.each(TABS)('$tab: the list keeps a fixed width, and the detail takes the rest', async ({ address, open: id, row, other }) => {
+  it.each(TABS)('$tab: the detail opens in a panel of its own width, and the list takes the rest', async ({ address, open: id, row, other }) => {
     await open(withOpen(address, id))
     const pane = detail(row)
     expect(pane, `no detail named ${row}`).toBeTruthy()
     const list = listPane()
     expect(list, 'no list pane').toBeTruthy()
-    expect(list!.style.width, 'the list keeps its fixed width beside a detail').toBe('22.5rem')
-    expect(list!.parentElement, 'the list and the detail share one row').toBe(pane!.parentElement)
-    expect(list!.compareDocumentPosition(pane!) & Node.DOCUMENT_POSITION_FOLLOWING, 'the detail is to the right').toBeTruthy()
-    expect(pane!.className).toContain('flex-1')
+    expect(list!.style.width, 'the list has no width of its own beside a panel').toBe('')
+    expect(list!.className.split(/\s+/)).toContain('flex-1')
+    const frame = pane!.closest<HTMLElement>('[data-list-panel]')
+    expect(frame, 'the detail is in the panel').toBeTruthy()
+    // The detail comes with the tab's read, after the list.
+    await waitFor(() => expect(frame!.style.width, 'the panel opens at its default width').toBe('480px'))
+    expect(list!.parentElement, 'the list and the panel share one row').toBe(frame!.parentElement)
+    expect(list!.compareDocumentPosition(frame!) & Node.DOCUMENT_POSITION_FOLLOWING, 'the panel is to the right').toBeTruthy()
     expect(within(list!).getAllByText(other).length, 'the rest of the list stays in view').toBeGreaterThan(0)
   })
 
@@ -347,14 +351,14 @@ describe('the list sits beside the selected item\'s detail', () => {
   })
 })
 
-/** Whether the list and the detail sit side by side: the detail with its Close beside a list kept
- *  in view at its fixed width, or the detail in the list's place with Back to it. */
+/** Whether the list and the detail sit side by side: the detail with its Close in a panel beside a
+ *  list kept in view, or the detail in the list's place with Back to it. */
 function layoutOf(name: string): 'beside' | 'one at a time' {
   const pane = detail(name)
   expect(pane, `no detail named ${name}`).toBeTruthy()
   const list = listPane()!
   if (!list.hidden) {
-    expect(list.style.width, 'beside a detail the list keeps its fixed width').toBe('22.5rem')
+    expect(pane!.closest('[data-list-panel]'), 'beside the list, the detail is in its panel').toBeTruthy()
     expect(within(pane!).getByRole('button', { name: 'Close' })).toBeTruthy()
     return 'beside'
   }

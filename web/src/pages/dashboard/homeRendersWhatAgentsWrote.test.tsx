@@ -206,14 +206,14 @@ describe("no file on Needs you or Home draws what an agent wrote raw", () => {
   const FIELDS = ['title', 'name', 'line', 'reason', 'prompt', 'question', 'subtitle', 'last_message', 'content']
   const FILES = [
     'pages/dashboard/NeedsYouPage.tsx', 'pages/dashboard/NeedCards.tsx', 'pages/dashboard/RunningLane.tsx', 'pages/dashboard/widgets/ScheduleWidget.tsx',
-    'pages/dashboard/PinnedTiles.tsx', 'pages/capabilities/ListBesideDetail.tsx', 'pages/dashboard/agents/AgentDay.tsx',
+    'pages/dashboard/PinnedTiles.tsx', 'ui/ListBesideDetail.tsx', 'pages/dashboard/agents/AgentDay.tsx',
   ]
   /** Sinks in these files that draw no agent's words: an artifact's name, the pane's plain title
    *  where its caller gave no rendered heading, and an agent's own name on the band. */
   const NOT_WRITTEN: Record<string, string[]> = {
     'pages/dashboard/agents/AgentDay.tsx': ['{row.name}'],
     'pages/dashboard/PinnedTiles.tsx': ['{artifact?.name || slug}'],
-    'pages/capabilities/ListBesideDetail.tsx': ['{detail.heading ?? detail.title}'],
+    'ui/ListBesideDetail.tsx': ['{detail.heading ?? detail.title}'],
   }
   const read = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8')
   const raw = (rel: string, source = read(rel)) =>

@@ -1,10 +1,10 @@
 // The list beside a detail takes Needs you's layout only where a page asks for it, each part a
-// named opt-in a Capabilities tab doesn't pass: the list's px widths beside a pane, the heading in
-// the pane's scroller, 44 px Back and Close, focus on every open, and a fade at each cut edge.
+// named opt-in a Capabilities tab doesn't pass: the heading in the pane's scroller, 44 px Back and
+// Close, focus on every open, and a fade at each cut edge.
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LIST_WIDTH, ListBesideDetail, besideWidth, type CapabilityDetail, type PaneOptions } from './ListBesideDetail'
-import { TOUCH_TARGET } from '../../ui/Toggle'
+import { ListBesideDetail, type CapabilityDetail, type PaneOptions } from './ListBesideDetail'
+import { TOUCH_TARGET } from './Toggle'
 
 let room = 1084
 
@@ -19,7 +19,7 @@ beforeEach(() => {
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); room = 1084 })
 
-const NEEDS_YOU: PaneOptions = { listWidth: 720, splitWidth: 440, headingScrolls: true, compactTargets: true, focusOnOpen: true, edgeFade: true }
+const NEEDS_YOU: PaneOptions = { headingScrolls: true, compactTargets: true, focusOnOpen: true, edgeFade: true }
 
 function detail(over: Partial<CapabilityDetail> = {}): CapabilityDetail {
   return { id: 'a', title: 'Deletes files in ~/code/site', onClose: () => {}, body: <p>the ask</p>, ...over }
@@ -27,7 +27,7 @@ function detail(over: Partial<CapabilityDetail> = {}): CapabilityDetail {
 
 function open(options: PaneOptions, over: Partial<CapabilityDetail> = {}) {
   return render(
-    <ListBesideDetail header={<h1>Needs you</h1>} noun="Needs you" detail={detail(over)} {...options}>
+    <ListBesideDetail header={<h1>Needs you</h1>} noun="Needs you" panelKey="needs-you" detail={detail(over)} {...options}>
       <button type="button">a card</button>
     </ListBesideDetail>,
   )
@@ -38,23 +38,6 @@ function list(container: HTMLElement): HTMLElement {
 }
 
 describe('a pane opts into its own layout', () => {
-  it('keeps the list at its width beside the pane while the pane still gets its floor, else snaps to the floor', () => {
-    expect(besideWidth(1084, { listWidth: 720, splitWidth: 440 })).toBe('440px')
-    expect(besideWidth(1160, { listWidth: 720, splitWidth: 440 })).toBe('720px')
-    expect(besideWidth(1600, { listWidth: 720, splitWidth: 440 })).toBe('720px')
-    expect(besideWidth(1600, {})).toBe(LIST_WIDTH)
-  })
-
-  it('draws the list at the width its room gives', () => {
-    room = 1600
-    const wide = open(NEEDS_YOU)
-    expect(list(wide.container).style.width).toBe('720px')
-    wide.unmount()
-    room = 1084
-    const narrower = open(NEEDS_YOU)
-    expect(list(narrower.container).style.width).toBe('440px')
-  })
-
   it('puts the heading first in the pane\'s scroller, wrapping in full, with the eyebrow in the header', () => {
     const { container } = open(NEEDS_YOU, { eyebrow: <span data-testid="tags">Permission needed</span> })
     const heading = screen.getByRole('heading', { level: 2, name: 'Deletes files in ~/code/site' })
@@ -92,7 +75,7 @@ describe('a pane opts into its own layout', () => {
 
   it('changes nothing for a page that passes none of them', () => {
     const { container } = open({})
-    expect(list(container).style.width).toBe(LIST_WIDTH)
+    expect(list(container).style.width).toBe('')
     const heading = screen.getByRole('heading', { level: 2 })
     expect(heading.getAttribute('title')).toBe('Deletes files in ~/code/site')
     expect(heading.className.split(/\s+/)).toContain('truncate')

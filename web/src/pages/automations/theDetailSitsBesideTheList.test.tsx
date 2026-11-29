@@ -1,7 +1,7 @@
 /** The selected automation's detail sits beside the list, or in its place where the room is short (#3816).
  *
  *  The Automations list is a list beside a detail (`ListBesideDetail`): from 840 px of the page's
- *  own room the list keeps a fixed width and the detail with its run history takes the rest; below
+ *  own room the detail with its run history opens in a panel and the list takes the rest; below
  *  it the detail shows in the list's place, and its Back returns to the list, which closes the
  *  selection in the address.
  */
