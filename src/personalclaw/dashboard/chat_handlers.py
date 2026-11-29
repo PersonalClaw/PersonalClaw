@@ -2964,16 +2964,7 @@ async def _switch_posture(
     # `agent.yolo`, with its consent. Any other mode is her off, which ends the lasting state too.
     config_error = ""
     if mode == "yolo":
-        config_error = await yolo_switch.on_for_a_day(state, source="dashboard:mode")
-        rows.append(
-            {
-                "caller": "dashboard:mode",
-                "operation": "mode_change:yolo",
-                "outcome": "enabled",
-                "resources": f"length={yolo_switch.DAY};"
-                + ",".join(s.key for s in state._sessions.values()),
-            }
-        )
+        config_error = await _on_for_a_day(state, rows)
     elif mode == "trust_reads":
         config_error = await _off(state, picked=picked)
         if session_name is not None:
@@ -3104,10 +3095,34 @@ async def _switch_posture(
             logger.warning(
                 "SEL audit failed for %s (%s)", row["operation"], row["resources"], exc_info=True
             )
-    answer: dict[str, Any] = {"ok": True, "mode": mode, "yolo_lasting": yolo_switch.lasting()}
+    return _posture_answer(mode, config_error)
+
+
+async def _on_for_a_day(state: DashboardState, rows: list[dict[str, str]]) -> str:
+    """YOLO on for a day (`yolo_switch.on_for_a_day`), and its row, which names the length:
+    ``""``, or the sentence saying the lasting state could not be taken out of the config."""
+    config_error = await yolo_switch.on_for_a_day(state, source="dashboard:mode")
+    rows.append(
+        {
+            "caller": "dashboard:mode",
+            "operation": "mode_change:yolo",
+            "outcome": "enabled",
+            "resources": f"length={yolo_switch.DAY};"
+            + ",".join(s.key for s in state._sessions.values()),
+        }
+    )
+    return config_error
+
+
+def _posture_answer(mode: str, config_error: str) -> web.Response:
+    """The switch's answer: the mode taken, whether YOLO now lasts until she turns it off, and the
+    sentence saying her off could not take it out of the config, when it could not."""
+    lasting = yolo_switch.lasting()
     if config_error:
-        answer["config_error"] = config_error
-    return web.json_response(answer)
+        return web.json_response(
+            {"ok": True, "mode": mode, "yolo_lasting": lasting, "config_error": config_error}
+        )
+    return web.json_response({"ok": True, "mode": mode, "yolo_lasting": lasting})
 
 
 VALID_TASK_MODES = ("agent", "ask", "plan", "build")
