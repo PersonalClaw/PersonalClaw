@@ -56,11 +56,13 @@ import { chatLaunchPath } from '../../app/linkState'
  *  list with its search, and `?peek=<id>` on the project's own page. */
 
 /** Show: which projects the list holds (`?show=`), a segmented switch: three fixed choices, all in
- *  view, rather than a menu to open. Active by default (`?show=` unset). */
+ *  view, rather than a menu to open. Active by default (`?show=` unset). Each has an icon, so where
+ *  the header runs short the switch draws its icons alone, still named, and folds to its 44 px pill
+ *  (`HeaderSegmented`): with its three words at 390 it took the room the title needed. */
 const SHOW_OPTIONS = [
-  { key: 'active', label: 'Active' },
-  { key: 'archived', label: 'Archived' },
-  { key: 'all', label: 'All' },
+  { key: 'active', label: 'Active', icon: FolderOpen },
+  { key: 'archived', label: 'Archived', icon: Archive },
+  { key: 'all', label: 'All', icon: FolderKanban },
 ]
 
 /** What each built-in project is for, its row's second line. */

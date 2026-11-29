@@ -23,6 +23,14 @@ describe("the Projects list's Show", () => {
     expect(await cards()).toEqual(['Garden'])
   })
 
+  it('draws an icon on each choice, so a short header can draw the icons alone and fold it', async () => {
+    // With three words and no icons the switch could not give up its labels, and at 390 it took the
+    // room the "Projects" title needed (e2e/theProjectsTitleReadsWholeOnAPhone.spec.ts).
+    mountList({ projects: [GARDEN, TAXES], waiting: [], running: [] })
+    const show = await screen.findByRole('radiogroup', { name: 'Show' })
+    for (const r of within(show).getAllByRole('radio')) expect(r.querySelector('svg'), r.textContent ?? '').not.toBeNull()
+  })
+
   it('lists the archived, then every project, as each is chosen', async () => {
     const user = userEvent.setup()
     mountList({ projects: [GARDEN, TAXES], waiting: [], running: [] })
