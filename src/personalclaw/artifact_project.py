@@ -43,9 +43,8 @@ NO_PROJECT_NOTE = (
 def current() -> Project:
     """The Project this save scopes under: the project of the calling session's place.
 
-    * The **native** runtime runs in the gateway and binds the turn's project for its tools
-      (``builtin_tools.bind_tool_context``, from the turn's place), so reading it is exact and
-      free.
+    * The **native** runtime runs in the gateway and binds the turn's chat's project for its
+      tools (``builtin_tools.bind_tool_context``), so reading it is exact and free.
     * Otherwise the place of the session whose call it is answers (``place.calling_place``). In
       the gateway that is the session the call is bound to, as for an image or video the gateway
       makes for an agent CLI (``POST /api/tools/invoke``, which binds the session key and no

@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from personalclaw import (
     approval_grants,
-    memory_locality,
     memory_writes,
+    place,
     quoted_credentials,
     secret_file_grants,
 )
@@ -1203,7 +1203,7 @@ def hook_folder_of(session: _ChatSession) -> str:
     the chat works in, or "" for a chat an app started (:func:`started_by_app`), whose hooks run in
     the workspace. An app may set its own chat's folder, and the hooks are the owner's commands,
     run with her authority: they never run in a folder an app chose."""
-    return "" if started_by_app(session) else memory_locality.chat_folder(session)
+    return "" if started_by_app(session) else place.of_session(session).folder
 
 
 def _apply_approval_floor(
