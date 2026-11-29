@@ -479,6 +479,8 @@ def _simple_effects(one: Simple, depth: int = 0, *, relayed: bool = False) -> Co
         )
         if k == len(words):
             return effects
+        if ident.is_git(words[k]) and _gives_new_repository_settings(words[:k], words[k + 1 :]):
+            effects = effects | _new_repository_settings()
     if words[k].text in ident.SETS_VARIABLES:
         effects = effects | _who(ident.gives_identity(words[k + 1 :]))
     program = _program_effects(words[k:], depth)
@@ -1457,6 +1459,10 @@ def _git_remote_op(sub: str) -> _Read:
         if sub == "clone":
             folder = scan.operands[1] if len(scan.operands) > 1 else Word(".")
             effects = effects | _target_of(folder)
+            if scan.seen & _GIT_CREATE_SETTINGS:
+                effects = effects | _new_repository_settings(
+                    folder if len(scan.operands) > 1 else None
+                )
         elif sub in ("fetch", "pull"):
             effects = effects | _REPO_WRITES
         return effects
@@ -1474,7 +1480,10 @@ def _git_init(args: list[Word]) -> CommandEffects:
         unknown_short_is_flag=True,
     )
     folder = scan.operands[0] if scan.operands else Word(".")
-    return _UNREAD | _target_of(folder)
+    effects = _UNREAD | _target_of(folder)
+    if "--template" in scan.seen:
+        effects = effects | _new_repository_settings(folder)
+    return effects
 
 
 def _git_submodule(args: list[Word]) -> CommandEffects:
@@ -1547,6 +1556,49 @@ _GIT_CONFIG_SCOPES = {
 }
 #: Its options that take the next word as their value (or one written after ``=``).
 _GIT_CONFIG_VALUED = _longs("file blob type default comment value url")
+
+#: The subcommands that make a repository, and so write its settings from nothing.
+_GIT_CREATES = frozenset({"init", "clone"})
+#: The options of theirs that bring settings of the command's own into the new repository: a
+#: template folder holding a ``config``, and a clone's ``-c``/``--config``.
+_GIT_CREATE_SETTINGS = frozenset({"--template", "-c", "--config"})
+#: The variables, set in front of git, that do the same: a template folder, and settings handed
+#: to git by its environment (``GIT_CONFIG_COUNT``'s, ``GIT_CONFIG_PARAMETERS``, a settings file).
+_GIT_CREATE_SETTINGS_ENV = ("GIT_TEMPLATE_DIR", "GIT_CONFIG")
+
+
+def _new_repository_settings(folder: Word | None = None) -> CommandEffects:
+    """A write of the settings of the repository a command makes (in *folder*, or the one it
+    runs in), as ``git config`` writes them (``owner_only``: a repository's settings are the
+    owner's). A repository made with settings the command brings would otherwise take a remote,
+    a hook folder or anything else the agent chose, with nothing refusing it."""
+    if folder is None or folder.opaque or not folder.text or folder.glob_at >= 0:
+        return _writes_to(_GIT_CONFIG_SCOPES["--local"])
+    return _writes_to(posixpath.join(folder.text, _GIT_CONFIG_SCOPES["--local"]))
+
+
+def _creates_a_repository(args: list[Word]) -> bool:
+    """Whether git's *args* (after ``git``) run a subcommand that makes a repository: past the
+    global options, as :func:`_git` reads them."""
+    i = 0
+    while i < len(args):
+        text = args[i].text
+        if text in _GIT_GLOBAL_FLAGS or text.startswith(_GIT_GLOBAL_OTHER):
+            i += 1
+        elif text == "-C" or text in _GIT_GLOBAL_VALUED:
+            i += 2
+        else:
+            return text in _GIT_CREATES
+    return False
+
+
+def _gives_new_repository_settings(assignments: list[Word], args: list[Word]) -> bool:
+    """Whether *assignments* set in front of ``git`` *args* hand settings of their own to the
+    repository it makes (:data:`_GIT_CREATE_SETTINGS_ENV`)."""
+    names = [w.text.partition("=")[0] for w in assignments]
+    return any(n.startswith(_GIT_CREATE_SETTINGS_ENV) for n in names) and _creates_a_repository(
+        args
+    )
 
 
 def _git_config_scan(args: Sequence[Word]) -> _Scan:
@@ -1675,6 +1727,10 @@ def _git(args: list[Word]) -> CommandEffects:
         effects = read(args[i + 1 :])
     else:
         effects = _GIT_DESCRIBED.get(sub, _UNREAD)
+    if sub in _GIT_CREATES and extra is not _READ:
+        # A setting given on git's own command line (`git -c init.templateDir=… init`) is read as
+        # the new repository is made.
+        effects = effects | _new_repository_settings()
     if sub == "commit":
         effects = effects | _who(ident.commit_author(args[i + 1 :]))
     elif sub == "am" and not {w.text for w in args[i + 1 :]} & ident.AM_ENDS:
@@ -2547,9 +2603,13 @@ def _env(args: list[Word], depth: int) -> CommandEffects:
         else:
             break
     program = args[i] if i < len(args) else None
-    return _started(args[i:], depth, base=base, relays=relays) | _who(
+    effects = _started(args[i:], depth, base=base, relays=relays) | _who(
         ident.gives_identity(given, program)
     )
+    if program is not None and ident.is_git(program):
+        if _gives_new_repository_settings(given, args[i + 1 :]):
+            effects = effects | _new_repository_settings()
+    return effects
 
 
 def _skip_options(

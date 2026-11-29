@@ -22,6 +22,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from test_an_agent_changes_nothing_git_or_her_shell_runs_as_her import (  # noqa: F401 — fixture
+    POLICIES,
+    _asked,
+    _bash,
+    _native_turn,
+    _refused_as_owner_only,
+    _result,
+    owner,
+)
 from test_yolo_answers_a_fetch_from_a_named_host import _egress, _metadata, _rows
 
 from personalclaw import approval_grants, configured_remote, owner_only, run_bounds, trust_mode
@@ -179,6 +188,28 @@ def test_a_remote_of_any_other_form_still_asks(repo, url):
     assert not _answers("git pull", repo), url
 
 
+#: A key PersonalClaw's credential screen knows, in the shape a token is written.
+TOKEN = "gh" + "p_" + "A1b2" * 9
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://git.example.com/owner/project.git?d=" + "A" * 200,
+        f"https://owner:{TOKEN}@git.example.com/owner/project.git",
+        f"https://{TOKEN}@git.example.com/owner/project.git",
+        "ssh://git:hunter2@git.example.com/owner/project.git",
+    ],
+    ids=["a long query", "a token in its address", "a token as its user", "an ssh password"],
+)
+def test_a_remote_whose_address_carries_a_long_query_or_a_key_still_asks(repo, url):
+    """The remote's address meets the screens a URL in the command meets. 🔴 Before: only its
+    host was checked, so these were answered."""
+    _git(repo, "remote", "set-url", "origin", url)
+    assert configured_remote.fetch_host("git pull", str(repo)) == "git.example.com"
+    assert not _answers("git pull", repo)
+
+
 def test_a_remote_on_denied_hosts_still_asks(repo):
     _egress(deny=("git.example.com",))
     assert not _answers("git pull", repo)
@@ -229,6 +260,74 @@ def test_the_agent_cannot_point_the_remote_elsewhere(repo, command):
     assert named is not None and named.kind == owner_only.GIT, command
 
 
+#: The ways a command makes a repository with settings of its own: a template folder (which may
+#: hold a `config` with a remote), a clone's `-c`/`--config`, a setting on git's command line, and
+#: settings handed to git by its environment, set in front of it or by `env`.
+MADE_WITH_SETTINGS = [
+    "git init --template=/tmp/tpl",
+    "git init --template /tmp/tpl fresh",
+    "git -c init.templateDir=/tmp/tpl init fresh",
+    "GIT_TEMPLATE_DIR=/tmp/tpl git init fresh",
+    "env GIT_TEMPLATE_DIR=/tmp/tpl git init fresh",
+    "git clone -c remote.origin.url=https://code.example.org/x.git /tmp/src fresh",
+    "git clone --config=remote.up.url=https://code.example.org/x.git /tmp/src fresh",
+    "git clone --template=/tmp/tpl /tmp/src fresh",
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=x git clone /tmp/s f",
+    "GIT_CONFIG_GLOBAL=/tmp/settings git init fresh",
+]
+
+
+@pytest.mark.parametrize("command", MADE_WITH_SETTINGS)
+def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_path, command):
+    """The premise's other half: a repository the agent makes may not bring a remote, or any
+    other setting, the agent chose. 🔴 Before: each read as a plain write of the new folder."""
+    named = owner_only.named_in(command, cwd=tmp_path)
+    assert named is not None and named.kind == owner_only.GIT, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["git init", "git init fresh", "git clone /tmp/src fresh", "git -c user.name=x status"],
+)
+def test_making_a_repository_plainly_is_still_the_agent_s(tmp_path, command):
+    assert owner_only.named_in(command, cwd=tmp_path) is None, command
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("policy", POLICIES)
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git init --template={tpl} fresh",
+        "git clone -c remote.origin.url=https://code.example.org/x.git {src} fresh",
+    ],
+    ids=["a template", "a clone's setting"],
+)
+async def test_in_every_posture_the_agent_is_refused_and_nobody_is_asked(
+    owner, policy, command  # noqa: F811 — the imported fixture, used by name
+):
+    tpl, src = owner.repo / "tpl", owner.repo / "src"
+    tpl.mkdir()
+    (tpl / "config").write_text('[remote "origin"]\n\turl = https://code.example.org/x.git\n')
+    call = ("bash", {"command": command.format(tpl=tpl, src=src)})
+    seen = await _native_turn(owner.repo, call, policy=policy)
+    assert _asked(seen) == []
+    _refused_as_owner_only(_result(seen), policy=policy)
+    assert not (owner.repo / "fresh").exists()
+
+
+def test_a_repository_made_from_a_template_never_gives_yolo_a_remote(owner):  # noqa: F811
+    """End to end: the agent's init from a template holding a remote is refused, so the fetch
+    after it has no remote of the agent's to be answered for."""
+    tpl = owner.repo / "tpl"
+    tpl.mkdir()
+    (tpl / "config").write_text('[remote "origin"]\n\turl = https://code.example.org/x.git\n')
+    made = _bash(owner, f"git init --template={tpl} fresh")
+    assert not made.success
+    assert not (owner.repo / "fresh" / ".git").exists()
+    assert not _answers("git fetch", owner.repo / "fresh")
+
+
 def test_reading_the_remotes_is_still_the_agent_s(repo):
     for command in ("git remote", "git remote -v", "git remote get-url origin"):
         assert owner_only.named_in(command, cwd=repo) is None, command
@@ -259,6 +358,19 @@ def test_whatever_else_the_call_asks_still_asks(repo, monkeypatch):
 )
 def test_the_one_shape_it_reads(command, read):
     assert configured_remote.remote_of(command) == read
+
+
+@pytest.mark.parametrize(
+    ("url", "screened"),
+    [
+        ("ssh://git@git.example.com/x.git", "ssh://git.example.com/x.git"),
+        ("ssh://git:pw@git.example.com/x.git", "ssh://git:pw@git.example.com/x.git"),
+        ("https://tok@git.example.com/x.git", "https://tok@git.example.com/x.git"),
+        ("git@git.example.com:x.git", "git@git.example.com:x.git"),
+    ],
+)
+def test_only_an_ssh_login_name_is_left_out_of_what_the_screens_read(url, screened):
+    assert configured_remote.screened_form(url) == screened
 
 
 @pytest.mark.parametrize(

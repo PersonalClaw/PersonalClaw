@@ -21,7 +21,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Security
 
-- **An agent can no longer point your repository's remotes elsewhere: `git remote add`, `set-url`, `rename`, `remove` and `set-branches` change your repository's git settings (`.git/config`), which only you change, as `git config` already did.**
+- **An agent can no longer choose where your repositories' remotes point: `git remote add`, `set-url`, `rename`, `remove` and `set-branches`, and making a repository with settings of its own (`git init --template`, `git clone -c`, `--config` or `--template`, or git settings handed in by a variable), change a repository's git settings, which only you change, as `git config` already did.**
 
 ## [0.4.3] — 2026-11-29
 

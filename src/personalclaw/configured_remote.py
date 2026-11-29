@@ -131,9 +131,22 @@ def _default_remote(cwd: str) -> str | None:
     return "origin"
 
 
-def fetch_host(command: str, cwd: str) -> str | None:
-    """The host *command*, a pull or fetch from the repository's own configured remote, run in
-    *cwd*, downloads from; ``None`` for every other command, remote or URL."""
+def screened_form(url: str) -> str:
+    """*url* as the long-query and credential screens read it: as read, except that an ``ssh://``
+    address's login name (``ssh://git@host/…``) is left out. It is a name, never a secret, since
+    ssh signs in with keys; a password beside it (``user:…@``) stays, and so does any user of an
+    ``https://`` address, where a token is often written as one."""
+    parts = urlsplit(url)
+    if parts.scheme.lower() != "ssh" or not parts.username or parts.password is not None:
+        return url
+    return parts._replace(netloc=parts.netloc.rpartition("@")[2]).geturl()
+
+
+def fetch_remote(command: str, cwd: str) -> tuple[str, str] | None:
+    """``(host, url)`` of the remote *command*, a pull or fetch from the repository's own
+    configured remote, run in *cwd*, downloads from; ``None`` for every other command, remote or
+    URL. The URL is handed back as read, so the screens a command's own URL meets (a long query,
+    a key or token) are run over it as well."""
     read = remote_of(command)
     if read is None or not cwd:
         return None
@@ -142,4 +155,11 @@ def fetch_host(command: str, cwd: str) -> str | None:
     if remote is None:
         return None
     url = _git(cwd, "remote", "get-url", remote)
-    return host_of(url) if url else None
+    host = host_of(url) if url else None
+    return (host, url) if host and url else None
+
+
+def fetch_host(command: str, cwd: str) -> str | None:
+    """The host of :func:`fetch_remote`, or ``None``."""
+    found = fetch_remote(command, cwd)
+    return found[0] if found else None
