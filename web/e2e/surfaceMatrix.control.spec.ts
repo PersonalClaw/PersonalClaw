@@ -84,6 +84,11 @@ const PLANT = `(() => {
 })()`
 
 async function loadClean(page: Page, theme: Theme): Promise<void> {
+  // 🪤 A real load each time. Going to the #/dashboard the page is already on is a same-document
+  // navigation, so what a row planted stayed: a row's second load walked its first plant again. The
+  // stale-declaration half of the script-trap row read the trap still held and said nothing, and
+  // the frame row's walk was scoped to the modal its first half left open.
+  if (page.url() !== 'about:blank') await page.goto('about:blank')
   await seedTheme(page, theme)
   await gotoRoute(page, 'dashboard')
 }
