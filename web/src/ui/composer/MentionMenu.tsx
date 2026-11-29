@@ -145,10 +145,17 @@ export function MentionMenu({ query, anchorRef, open, project, leading, onSelect
     selItemRef.current?.scrollIntoView({ block: 'nearest' })
   }, [sel])
 
-  // capture-phase key handling so it wins over the textarea while open.
+  // Capture-phase key handling so it wins over the editor while open, for keys pressed IN the
+  // composer only. It listens on `document`, and it claimed every Tab, Enter, arrow and Escape on the
+  // page while open: Shift+Tab out of the composer picked an item, the command palette opened over it
+  // lost its Enter and arrows to it, and Escape never reached a dialog that had focus.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
+      if (!anchorRef.current?.contains(e.target as Node)) return
+      // Shift+Tab closes the menu without picking and lets focus go back. Tab picks and stays, for
+      // the command's arguments or the text after the name.
+      if (e.key === 'Tab' && e.shiftKey) { onClose(); return }
       const r = resultsRef.current
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return }
       if (r.length === 0) return
@@ -158,7 +165,7 @@ export function MentionMenu({ query, anchorRef, open, project, leading, onSelect
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [open, onClose, choose])
+  }, [open, onClose, choose, anchorRef])
 
   // dismiss on click/focus outside the menu AND outside the composer textarea.
   useEffect(() => {
@@ -220,7 +227,7 @@ export function MentionMenu({ query, anchorRef, open, project, leading, onSelect
       ) : results.map((r, i) => {
         const Icon = r.kind === 'knowledge' ? BookText : r.kind === 'prompt' ? ScrollText : FileText
         return (
-          <button key={`${r.kind}:${r.id}`} type="button" role="option" aria-selected={i === sel} title={r.sub}
+          <button key={`${r.kind}:${r.id}`} type="button" role="option" aria-selected={i === sel} title={r.sub} tabIndex={-1}
             id={`${idPrefix}-opt-${i}`}
             ref={i === sel ? selItemRef : undefined}
             onMouseEnter={() => setSel(i)}
