@@ -5,7 +5,7 @@ import { Crop } from 'lucide-react'
 import { framesMayHaveMoved } from './framesMayHaveMoved'
 import { Button } from './Button'
 import { useFocusTrap } from './useFocusTrap'
-import { spring, physics, expr, samePath } from '../design/motion'
+import { spring, expr, samePath } from '../design/motion'
 import { cropViewStyle, type SnipRect } from './composer/displayCapture'
 import { SURFACE_WIDTHS } from '../app/appearance'
 
@@ -154,7 +154,7 @@ export function SnipOverlay({ frame, width, height, onCancel, onConfirm }: {
         className="squircle relative flex max-h-full w-full flex-col overflow-hidden bg-surface shadow-sheet"
         style={{ maxWidth: SURFACE_WIDTHS.snipOverlay }}
         {...samePath({ scale: enterScale, y: enterY })}
-        transition={reduce ? spring.effects : physics.playful}>
+        transition={reduce ? spring.effects : spring.settle}>
         <div className="flex shrink-0 items-center gap-s border-b border-outline-variant/40 px-l py-m">
           <Crop size={16} className="shrink-0 text-on-surface-var" />
           <span data-type="title-l" className="truncate text-on-surface">Crop the capture</span>
