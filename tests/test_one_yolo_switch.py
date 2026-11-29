@@ -141,6 +141,27 @@ async def test_a_removal_that_fails_says_so_and_yolo_is_off_now(home, tmp_path, 
 
 
 @pytest.mark.asyncio
+async def test_a_day_that_could_not_start_is_logged_as_an_error(home, tmp_path, monkeypatch):
+    """The security log never records an on that did not happen."""
+    _lasting_on(home)
+    rows: list[dict] = []
+
+    async def _broken(_mutator, **_kw):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("personalclaw.config.transactions.mutate_config_async", _broken)
+    with patch(
+        "personalclaw.dashboard.chat_handlers.sel",
+        return_value=type("L", (), {"log_api_access": lambda self, **row: rows.append(row)})(),
+    ):
+        status, answer = await _mode(home, tmp_path, "yolo")
+    assert status == 200 and answer["config_error"] == yolo_switch.REMOVAL_FAILED
+    (on,) = [r for r in rows if r["operation"] == "mode_change:yolo"]
+    assert on["outcome"] == "error"
+    assert trust_mode.yolo_from_config(), "YOLO stays as it was"
+
+
+@pytest.mark.asyncio
 async def test_settings_off_ends_yolo_even_when_its_write_fails(home, monkeypatch):
     from aiohttp import web
 

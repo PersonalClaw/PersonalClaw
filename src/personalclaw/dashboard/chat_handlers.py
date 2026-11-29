@@ -2930,8 +2930,15 @@ async def api_chat_mode(request: web.Request) -> web.Response:
     # one writes its rows waits for them, so the security log names the changes in their order.
     async with state.posture_lock:
         return await _switch_posture(
-            request, state, mode, session_name, picked=body.get("pick") is not None
+            request, state, mode, session_name, picked=_numbered_pick(body)
         )
+
+
+def _numbered_pick(body: dict) -> bool:
+    """Whether *body* carries a pick in the numbered shape `stale_pick` takes: the composer's,
+    her own choice on its control."""
+    pick = body.get("pick")
+    return isinstance(pick, int) and not isinstance(pick, bool) and pick >= 0
 
 
 async def _off(state: DashboardState, *, picked: bool) -> str:
@@ -3099,14 +3106,16 @@ async def _switch_posture(
 
 
 async def _on_for_a_day(state: DashboardState, rows: list[dict[str, str]]) -> str:
-    """YOLO on for a day (`yolo_switch.on_for_a_day`), and its row, which names the length:
-    ``""``, or the sentence saying the lasting state could not be taken out of the config."""
+    """YOLO on for a day (`yolo_switch.on_for_a_day`), and its row, which names the length and
+    says `error` when no day started: ``""``, or the sentence saying the lasting state could not
+    be taken out of the config."""
     config_error = await yolo_switch.on_for_a_day(state, source="dashboard:mode")
     rows.append(
         {
             "caller": "dashboard:mode",
             "operation": "mode_change:yolo",
-            "outcome": "enabled",
+            # No day starts when the lasting state could not be taken out first.
+            "outcome": "error" if config_error else "enabled",
             "resources": f"length={yolo_switch.DAY};"
             + ",".join(s.key for s in state._sessions.values()),
         }
