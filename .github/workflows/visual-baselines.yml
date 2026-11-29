@@ -65,8 +65,8 @@ jobs:
       - name: the UI matrix's baselines, made against the pinned browser
         working-directory: web
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report-matrix.json
-        run: node e2e/run-pinned.mjs --update -- e2e/surfaces.spec.ts
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report-control.json
+        run: node e2e/run-pinned.mjs -- e2e/surfaceMatrix.control.spec.ts
       - name: every route scan ran, with every step (assert-no-route-skips.mjs)
         if: ${{ !cancelled() }}
         working-directory: web
@@ -104,5 +104,6 @@ jobs:
             web/e2e/__screenshots__/
             web/e2e/__aria__/*-linux.aria.yml
             web/e2e/__ui-baselines__/*-linux.json
+            web/e2e-report-control.json
           if-no-files-found: error
           retention-days: 7
