@@ -11,8 +11,9 @@ build instead of running in it.
     python3 -I scripts/stamp_android.py <android-dir> <version>
 
 *version* is the release's version as ``scripts/release_tags.py`` yields it: ``X.Y.Z``, or
-``X.Y.Z-alpha.N``, ``-beta.N`` or ``-rc.N``. Any other prerelease is refused: it has no place in
-the order.
+``X.Y.Z-alpha.N``, ``-beta.N`` or ``-rc.N``, where a bare stage (``-rc``) is its first and N
+starts at 1, so no two spellings share a code. Any other prerelease is refused: it has no place
+in the order.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ GRADLE_DISTRIBUTIONS = {
 
 _VERSION = re.compile(
     r"^(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)\.(?P<patch>0|[1-9][0-9]*)"
-    r"(?:-(?P<stage>alpha|beta|rc)(?:\.(?P<n>0|[1-9][0-9]*))?)?$"
+    r"(?:-(?P<stage>alpha|beta|rc)(?:\.(?P<n>[1-9][0-9]*))?)?$"
 )
 #: Where each prerelease stage starts in a version's last two digits; a stable release is 99.
 _STAGES = {"alpha": 0, "beta": 33, "rc": 66}
@@ -46,7 +47,8 @@ def version_code(version: str) -> int:
     match = _VERSION.match(version)
     if match is None:
         raise ValueError(
-            f"{version!r} is not X.Y.Z or X.Y.Z-alpha.N, -beta.N or -rc.N: it has no versionCode"
+            f"{version!r} is not X.Y.Z or X.Y.Z-alpha.N, -beta.N or -rc.N (N from 1): it has no"
+            " versionCode"
         )
     minor, patch = int(match["minor"]), int(match["patch"])
     if minor > 999 or patch > 999:

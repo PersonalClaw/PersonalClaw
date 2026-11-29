@@ -73,10 +73,11 @@ later release installs over it in place.
   the key is on the runner the job checks nothing out and runs none of the repository's code:
   the one file it checks out, the build-record tool, runs after the key is removed.
 - **versionCode.** `((major × 1000 + minor) × 1000 + patch) × 100 + stage`. The stage is 99
-  for a release, and `alpha.N` 0+N, `beta.N` 33+N, `rc.N` 66+N, so 0.4.3 is 400399 and every
-  prerelease of a version sits below it. A tag outside that scheme (a minor or patch over 999,
-  a prerelease number over 32, any other suffix) stops the build rather than take a code out of
-  order: `tests/test_android_release_stamp.py`.
+  for a release, and `alpha.N` 0+N, `beta.N` 33+N, `rc.N` 66+N, where a bare `-rc` is the
+  stage's first and N runs from 1 to 32, so 0.4.3 is 400399 and every prerelease of a version
+  sits below it. A tag outside that scheme (a minor or patch over 999, a prerelease number of 0
+  or over 32, any other suffix) stops the build rather than take a code out of order or share
+  one: `tests/test_android_release_stamp.py`.
 - **What it holds the downloads to.** The npm side comes from the root lockfile
   (`npm ci --workspace mobile`, no install scripts), and the Gradle wrapper is held to the
   checksum Gradle publishes for its distribution. Every library and plugin Gradle resolves, from
