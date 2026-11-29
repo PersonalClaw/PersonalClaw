@@ -88,7 +88,7 @@
             "default": "",
             "x-meta": {
               "label": "Approval",
-              "help": "Set 'auto' to let its agent approve every tool call it makes without asking you (read-only unless Capability is mutating). Empty: its agent asks you before each call that needs approval, unless Settings → Agent defaults → Approval mode is Auto.",
+              "help": "Set 'auto' to let its agent approve every tool call it makes without asking you (read-only unless Access is Write access). Empty: its agent asks you before each call that needs approval, unless Settings → Agent defaults → Approval mode is Auto.",
               "tags": [
                 "advanced"
               ]
@@ -101,8 +101,8 @@
               "mutating"
             ],
             "x-meta": {
-              "label": "Capability",
-              "help": "Read-only by default: an auto-fired child agent gets read/search tools only, and write/execute is denied. Set 'mutating' to grant this hook write and execute tools (the creation-time write grant), which it gets in a Working folder only once you trust that folder.",
+              "label": "Access",
+              "help": "Read only by default: an auto-fired child agent gets read/search tools only, and write/execute is denied. Write access grants this hook write and execute tools (the creation-time write grant), which it gets in a Working folder only once you trust that folder.",
               "tags": [
                 "advanced"
               ]
