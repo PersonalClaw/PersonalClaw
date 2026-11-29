@@ -25,6 +25,15 @@ describe("an answer's actions", () => {
     }
   })
 
+  it('are each a 44 px target below the large breakpoint, around the same 32 px face', () => {
+    render(<AssistantActions text="Done." isLast onCopy={() => {}} onRegenerate={() => {}} onFork={() => {}} onSpeak={() => {}} onReact={vi.fn()} />)
+    for (const name of ['Copy', 'React', 'Regenerate', 'Branch from here', 'Speak']) {
+      const b = screen.getByRole('button', { name })
+      expect(classes(b), name).toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
+      expect(classes(b.querySelector('[data-act-face]')), `${name}'s face`).toEqual(expect.arrayContaining(['inline-flex', 'h-8', 'rounded-md', 'px-2']))
+    }
+  })
+
   it("wrap a user turn's actions there too, on the right, each a 44 px target", () => {
     const { container } = render(<UserActions text="Hi." canRewind onEdit={() => {}} onRewind={() => {}} onFork={() => {}} />)
     const row = classes(container.firstElementChild)

@@ -20,6 +20,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **An answer's Copy, Regenerate, Branch and Speak are each a 44 px target on a phone, as its React is, so the row's actions sit evenly and a finger lands on each.**
 - **A message you sent keeps its actions in reach on a phone: Copy, Edit & resend, Rewind and Branch are each a 44 px target there, and wrap onto a second line instead of running off the left edge beside the session inspector.**
 - **The chat box's slash and @ menus take keys only while you type in the box: Escape closes a dialog open over them, the command palette's Enter and arrow keys work while one is open, and Shift+Tab leaves the box without picking. Tab still picks and stays, for what you type next.**
 - **A pick-one group of pills in Settings, and on the Design panel, is one Tab stop: Tab lands on the chosen option and Left and Right move between the options, so a page of settings takes a press a row, not a press an option.**
