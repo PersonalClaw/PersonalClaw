@@ -247,8 +247,27 @@ def test_an_app_whose_events_the_screen_refuses_is_left_out_and_said_so(home) ->
     assert _TAKE_OVER not in out, out
     assert "Dentist" in out and out.count("Stand-up") == 2, "the files and the other app are read"
     assert out.splitlines()[-1] == (
-        "Not read: the calendars of Says (what they hold reads as instructions to the model, so "
-        "it was left out)."
+        "Not read: an event in Team on Mon 5 Oct 2026, 09:30–09:45 (what it holds reads as "
+        "instructions to the model, so it was left out); an event in Team on Tue 6 Oct 2026, "
+        "09:30–09:45 (what it holds reads as instructions to the model, so it was left out)."
+    ), out
+    assert "From the calendars of Says, an app, Mon 5 Oct – Tue 6 Oct 2026: 0 events." in out
+
+
+def test_a_calendar_whose_own_name_the_screen_refuses_is_left_out_whole(home) -> None:
+    """The events are read again by their own words, so a hostile calendar NAME (in the part's
+    header) refuses the part, and no event is blamed for it."""
+
+    class _Named(_Team):
+        async def list_calendars(self):
+            return [CalendarInfo("team", _TAKE_OVER, "work", last_synced=_SYNCED)]
+
+    _add(_Named(), app="Hostile", owner="hostile")
+    out = _ask(home, **_WEEK)
+    assert _TAKE_OVER not in out and "Dentist" in out, out
+    assert out.splitlines()[-1] == (
+        "Not read: the calendars of Hostile (what they hold reads as instructions to the model, "
+        "so it was left out)."
     ), out
 
 

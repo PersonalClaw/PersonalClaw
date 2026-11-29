@@ -585,8 +585,9 @@ def resolve_duty_gate(name: str) -> tuple[str, list[str]]:
     """The gate an automation's stored ``gates.duty_gate.provider`` names: *name* itself when it is
     registered, else the one app gate registered as ``<app-id>/<name>``. Before #3860 an app's gate
     was registered under its bare name, and automations saved then store that name, so it keeps
-    resolving. Answers ``(name, [])`` when nothing or one gate matches (the gate's registered name
-    for one), and ``(name, matches)`` when more than one app's gate does, which names none."""
+    resolving. Core's own names are core's. Answers ``(name, [])`` when nothing or one gate
+    matches (the gate's registered name for one), and ``(name, matches)`` when more than one app's
+    gate does: that names none, and :func:`evaluate_duty` holds the fire until the owner picks."""
     if name in _DUTY_GATES or "/" in name:
         return name, []
     matches = sorted(key for key in _DUTY_GATES if key.endswith(f"/{name}"))
@@ -624,7 +625,11 @@ register_duty_gate("manual", _manual_gate, owner=CORE_OWNER)
 
 
 async def evaluate_duty(
-    gates: dict[str, Any] | None, moment: datetime, *, timeout: float = DUTY_GATE_TIMEOUT_SECS
+    gates: dict[str, Any] | None,
+    moment: datetime,
+    *,
+    timeout: float = DUTY_GATE_TIMEOUT_SECS,
+    automation: str = "",
 ) -> CalendarDecision:
     """The duty gate. FAILS OPEN, time-boxed.
 
@@ -643,7 +648,10 @@ async def evaluate_duty(
     Only an explicit `on_duty=False`, or a state in :data:`OFF_DUTY_STATES`, suppresses. That
     asymmetry is the whole point of a fail-open
     classification: the gate can refine WHEN automations run, but it cannot become the reason they
-    all stopped.
+    all stopped. One more holds: a bare name an automation saved before 0.5.0 that more than one
+    app's gate now carries (:func:`resolve_duty_gate`). The owner chose a gate there expecting it
+    to hold, so the ambiguity 0.5.0's app-scoped names made holds the fire and says so, rather
+    than letting fires through, until she picks one in the automation's editor.
     """
     import asyncio
 
@@ -661,10 +669,17 @@ async def evaluate_duty(
         "app": _DUTY_GATE_APPS.get(name, ""),
     }
     if gate is None and also:
-        return _failed_open(
-            detail,
-            f"duty gate {name!r} names more than one app's gate ({', '.join(also)}); the fire "
-            "proceeds (this gate fails open)",
+        # An ambiguity the 0.5.0 names made: the owner set a gate expecting holds, so it holds
+        # until she picks one, and says which automation and which gates.
+        who = f"{automation!r}" if automation else "This automation"
+        reason = (
+            f"{who} names the duty gate {name!r}, which more than one app supplies "
+            f"({', '.join(also)}); its fires are held until you pick one in its editor"
+        )
+        return CalendarDecision(
+            outcome=GateOutcome.OFF_DUTY.value,
+            reason=reason,
+            detail={**detail, "state": "ambiguous", "reason": reason},
         )
     if gate is None:
         return _failed_open(

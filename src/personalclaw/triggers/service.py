@@ -870,6 +870,7 @@ async def admit_fire(
         slot_map = claims.slot_holders(store, now=now, base_dir=base_dir)
     ctx = fp.FireContext(
         trigger_id=trigger.id,
+        trigger_name=str(getattr(trigger, "name", "") or ""),
         gates=trigger.gates or {},
         capabilities=trigger.capabilities,
         holder=holder,

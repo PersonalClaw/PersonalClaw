@@ -127,6 +127,8 @@ class FireContext:
     """
 
     trigger_id: str
+    #: The automation's name as the owner reads it, for a gate's sentence that must name it.
+    trigger_name: str = ""
     #: The untrusted text a payload carries — an inbox item body, a webhook field, a file's
     #: name. "" for
     #: a clock trigger, which has no external content.
@@ -409,7 +411,7 @@ async def evaluate(ctx: FireContext) -> FireDecision:
     # ── 5. the duty gate ──
     from personalclaw.triggers.calendar import evaluate_duty
 
-    duty = await evaluate_duty(ctx.gates, moment)
+    duty = await evaluate_duty(ctx.gates, moment, automation=ctx.trigger_name)
     if not duty.allowed:
         return _refuse("duty", duty.reason or "the duty gate refused", passed, detail=duty.detail)
     passed.append("duty")

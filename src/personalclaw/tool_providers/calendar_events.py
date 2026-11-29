@@ -432,7 +432,8 @@ def _answer(files: _Read, apps: _Apps, first: date, last: date, query: str, zone
     calendar or sent the invite, and each app's calendars, the app's words. So each goes to the
     model through the one door for it (``outside_text.admit``): screened, then fenced with where
     it came from, after a line of PersonalClaw's own saying what it is. A part the screen refuses
-    is listed as not read, and the rest are still read."""
+    is read again event by event: the clean events are kept and each refused one is listed as not
+    read by its calendar and time, so one invite never hides the rest."""
     from personalclaw.schedule import get_local_tz
 
     _, zone = get_local_tz()
@@ -456,6 +457,13 @@ def _answer(files: _Read, apps: _Apps, first: date, last: date, query: str, zone
         said = _part(entries, read, words, zone, first, last, query, zone_name) + notes
         admitted = _admit_part("\n".join(said), source=source, source_id=source_id)
         if admitted is None:
+            # One invite must not hide the rest: the part's events, screened one by one.
+            entries, refused = _without_refused(entries, words, zone, source, source_id)
+            if refused:
+                said = _part(entries, read, words, zone, first, last, query, zone_name) + notes
+                admitted = _admit_part("\n".join(said), source=source, source_id=source_id)
+                unread += [_refused_event(entry) for entry in refused]
+        if admitted is None:
             unread.append(
                 f"{named.removesuffix(', an app')} (what they hold reads as instructions to the "
                 "model, so it was left out)"
@@ -468,6 +476,33 @@ def _answer(files: _Read, apps: _Apps, first: date, last: date, query: str, zone
     if unread:
         lines.append("Not read: " + "; ".join(unread) + ".")
     return "\n".join(lines)
+
+
+def _without_refused(
+    entries: list[_Entry], words: list[str], zone: tzinfo, source: str, source_id: str
+) -> tuple[list[_Entry], list[_Entry]]:
+    """A part the screen refused, read again event by event: the events the answer lists, each
+    through the door alone, by its own words (not its calendar's name, which the part's header
+    holds: a refused header refuses the part). Answers the part's events less the refused ones,
+    and the refused. Run only on a refused part, and over at most :data:`_MAX_LISTED` events, so
+    its cost is bounded."""
+    listed = _matching(entries, words, zone)[:_MAX_LISTED]
+    refused = [
+        entry
+        for entry in listed
+        if _admit_part(_line(entry, False), source=source, source_id=source_id) is None
+    ]
+    gone = {id(entry) for entry in refused}
+    return [entry for entry in entries if id(entry) not in gone], refused
+
+
+def _refused_event(entry: _Entry) -> str:
+    """A refused event as the answer's own lines name it: its calendar and its time, never its
+    words."""
+    return (
+        f"an event in {_label(entry.calendar)} on {_when(entry)} (what it holds reads as "
+        "instructions to the model, so it was left out)"
+    )
 
 
 def _skipped(count: int) -> str:

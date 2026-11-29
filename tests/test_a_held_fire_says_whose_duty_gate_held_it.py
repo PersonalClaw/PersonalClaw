@@ -210,6 +210,35 @@ def test_an_app_gate_is_registered_with_the_apps_name(monkeypatch) -> None:
     assert "team-calendar/team-hours" not in trigger_calendar._DUTY_GATES
 
 
+def test_an_automation_saved_before_0_5_0_keeps_holding_by_its_bare_gate_name(store, tmp_path):
+    """0.4.0 kept an app's gate under its bare name, and this automation stores it: under the
+    app's identity it still finds that gate, and its fire is still held."""
+    gate = _Hours()
+    trigger_calendar.register_duty_gate(
+        "team-calendar/team-hours", gate.on_duty, app="Team Calendar", owner="team-calendar/hours"
+    )
+    _gated(store)  # stores gates.duty_gate.provider "team-hours"
+    assert asyncio.run(SVC.tick(store, now=NOW)).fires == []
+    (row,) = _rows(tmp_path)
+    assert row["status"] == "skipped_gate" and row["gate"]["provider"] == "team-calendar/team-hours"
+
+
+def test_a_saved_gate_name_two_apps_now_carry_holds_its_fire_and_names_both(store, tmp_path):
+    for app in ("ops-app", "team-app"):
+        trigger_calendar.register_duty_gate(
+            f"{app}/team-hours", _Hours().on_duty, app=app, owner=f"{app}/hours"
+        )
+    _gated(store, at=NOW + 2 * 3600)  # inside working hours: only the ambiguity holds it
+    assert asyncio.run(SVC.tick(store, now=NOW + 2 * 3600)).fires == []
+    (row,) = _rows(tmp_path)
+    assert row["status"] == "skipped_gate"
+    assert row["error"] == (
+        "'Morning digest' names the duty gate 'team-hours', which more than one app supplies "
+        "(ops-app/team-hours, team-app/team-hours); its fires are held until you pick one in its "
+        "editor"
+    )
+
+
 def test_the_gates_words_on_a_held_fires_row_are_capped(store, tmp_path) -> None:
     """The gate's hours, state and reason are an app's words: kept at the length a run's
     summary is."""

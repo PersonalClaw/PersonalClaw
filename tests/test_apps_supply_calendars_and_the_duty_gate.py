@@ -386,18 +386,24 @@ def test_an_automation_saved_with_the_bare_gate_name_is_still_held_after_the_upg
     assert asyncio.run(trigger_calendar.evaluate_duty(saved, MONDAY.replace(hour=10))).allowed
 
 
-def test_a_bare_gate_name_two_apps_share_names_neither_and_says_so(home) -> None:
+def test_a_bare_gate_name_two_apps_share_holds_and_names_both(home) -> None:
+    """The owner set a gate expecting holds, so an ambiguity the 0.5.0 names made holds the
+    fire, naming the automation and both gates, until she picks one in its editor."""
     handler = registry_module.DutyGateTypeHandler()
     handler.register(_GateRecord("team-app", "Team"), _Gate(DutyVerdict(on_duty=False, reason="a")))
     handler.register(_GateRecord("ops-app", "Ops"), _Gate(DutyVerdict(on_duty=False, reason="b")))
     decision = asyncio.run(
-        trigger_calendar.evaluate_duty({"duty_gate": {"provider": "kit-gate"}}, MONDAY)
+        trigger_calendar.evaluate_duty(
+            {"duty_gate": {"provider": "kit-gate"}}, MONDAY, automation="Morning digest"
+        )
     )
-    assert decision.allowed and decision.detail["failed_open"] is True
+    assert not decision.allowed and decision.outcome == trigger_calendar.GateOutcome.OFF_DUTY.value
     assert decision.reason == (
-        "duty gate 'kit-gate' names more than one app's gate (ops-app/kit-gate, "
-        "team-app/kit-gate); the fire proceeds (this gate fails open)"
+        "'Morning digest' names the duty gate 'kit-gate', which more than one app supplies "
+        "(ops-app/kit-gate, team-app/kit-gate); its fires are held until you pick one in its "
+        "editor"
     )
+    assert decision.detail["state"] == "ambiguous" and "failed_open" not in decision.detail
 
 
 def test_two_apps_gates_of_one_name_are_both_kept_each_by_its_app(home) -> None:
