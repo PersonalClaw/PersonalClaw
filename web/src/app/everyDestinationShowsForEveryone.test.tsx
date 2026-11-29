@@ -142,7 +142,7 @@ describe('every destination shows for everyone', () => {
     const writes = vi.spyOn(Storage.prototype, 'setItem')
     location.hash = '#/triggers'
     renderApp()
-    expect(await screen.findByRole('heading', { name: 'Automations', level: 1 })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Schedules', level: 1 })).toBeTruthy()
     expect(writes.mock.calls.filter(([key]) => key === 'nav-disclosure')).toEqual([])
     writes.mockRestore()
   })

@@ -27,7 +27,7 @@
   - button "Back to Settings"
   - button "Settings"
   - text: Automations
-  - heading "Automations" [level=#]
+  - heading "Schedules" [level=#]
   - navigation "On this page":
     - list:
       - listitem:
