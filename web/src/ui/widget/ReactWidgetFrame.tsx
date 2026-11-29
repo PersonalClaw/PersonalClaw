@@ -9,6 +9,7 @@ import { useReactPreview } from './reactPreview'
 import { useWidgetWire } from './useWidgetActionBridge'
 import { SquareIconButton } from '../SquareIconButton'
 import { BlueprintSkeleton } from './BlueprintSkeleton'
+import { canChange, UNSAVED_LINE } from './widgetChanges'
 
 const MIN_HEIGHT = 80
 const MAX_HEIGHT = 640
@@ -95,6 +96,8 @@ export function ReactWidgetFrame({ jsx, title = 'React widget' }: Props) {
         : 'my-3 overflow-hidden rounded-lg border border-outline-variant/40 bg-surface-low'}>
       <div className="flex items-center gap-2 border-b border-outline-variant/40 bg-surface-container px-3 py-1.5">
         <span data-type="label-s" className="truncate text-on-surface" style={fvs(500)}>{title}</span>
+        {/* What a person changes in the frame is not kept yet (`widgetChanges`). */}
+        {!compileError && canChange(jsx) && <span data-type="caption" className="truncate text-on-surface-low">{UNSAVED_LINE}</span>}
         {(error || compileError) && (
           <span data-type="caption" className="inline-flex items-center gap-1" style={{ color: 'var(--color-danger)' }}>
             <AlertTriangle size={11} /> error

@@ -31,6 +31,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **A widget you can change, in a chat or on Home, says its changes aren't saved yet.**
 - **Prompts › System lists the system prompts PersonalClaw ships too, each marked bundled, so it no longer reads empty.**
 - **A library card renders a markdown body as its page does, never its raw marks, a document saved in markdown included.**
 - **An automation's workflow run, or its action, that the day's spend ceiling refused no longer counts toward pausing the automation: its run is held, as an agent the ceiling ended is, with the refusal's own sentence. A run its own spend cap stopped still counts, since nothing resets that cap. For apps, `personalclaw.sdk.action.ActionResult` has `budget_scope`: `"day"` on a failure classed `"budget"` that the day's ceiling refused, `"run"` for a run's own cap, and `""` when not said, which counts as before.**
