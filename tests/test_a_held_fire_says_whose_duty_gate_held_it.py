@@ -154,6 +154,32 @@ def test_a_fire_a_failed_gate_let_through_says_so_on_its_row(store, tmp_path, ga
     assert row["gate"]["failed_open"] is True
 
 
+def test_a_failed_open_run_reads_back_failed_open_from_the_store(store, tmp_path) -> None:
+    """What the store keeps of a failed-open fire is read back as failed-open, as the history
+    API lists it and as a run record parses it (``ScheduleRun.from_dict``)."""
+    from personalclaw.schedule_history import ScheduleRun
+
+    _register(_Raises())
+    _gated(store)
+    (fire,) = asyncio.run(SVC.tick(store, now=NOW)).fires
+    asyncio.run(
+        run_record.record_run(
+            store.get("clock:digest").trigger,
+            started_at=NOW,
+            result=ActionResult(success=True, summary="Sent the digest"),
+            gate=wakeup_for(fire, seq=1, now=NOW).payload["gate"],
+            source=run_source.SCHEDULE,
+            store=store,
+            runs=ScheduleRunStore(tmp_path),
+        )
+    )
+    (row,) = _rows(tmp_path)
+    assert row["gate"]["failed_open"] is True
+    parsed = ScheduleRun.from_dict(row)
+    assert parsed.gate["failed_open"] is True and parsed.gate["provider"] == "team-hours"
+    assert ScheduleRun.from_dict(parsed.to_dict()).gate == parsed.gate
+
+
 def test_a_gate_that_does_not_answer_in_time_is_recorded_as_failed_open(monkeypatch) -> None:
     class _Slow(DutyGateProvider):
         name = "slow"

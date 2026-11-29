@@ -687,14 +687,13 @@ class DutyGateTypeHandler(_TypeHandler):
         manifest = getattr(ext, "manifest", None)
         app = str(getattr(manifest, "displayName", "") or getattr(ext, "name", "") or "")
         register_duty_gate(
-            _app_scoped(ext, name), instance.on_duty, app=app, owner=_capability_key(ext)
+            _gate_key(ext, instance), instance.on_duty, app=app, owner=_capability_key(ext)
         )
 
     def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
         from personalclaw.triggers.calendar import unregister_duty_gate
 
-        name = getattr(instance, "name", "") or _flat_name(ext)
-        unregister_duty_gate(_app_scoped(ext, name), owner=_capability_key(ext))
+        unregister_duty_gate(_gate_key(ext, instance), owner=_capability_key(ext))
 
 
 class CalendarTypeHandler(_TypeHandler):
@@ -743,6 +742,13 @@ def _app_scoped(ext: RegisteredProvider | None, name: str) -> str:
     app supplies is registered as, so the name is the app's and never its own claim alone."""
     app = str(getattr(ext, "name", "") or "")
     return f"{app}/{name}" if app else name
+
+
+def _gate_key(ext: RegisteredProvider | None, instance: Any) -> str:
+    """The name a duty gate is registered as: its own name under its app's identity, or, for a
+    gate that names none, its record's name as it always was (that is the app's already)."""
+    own = getattr(instance, "name", "") or ""
+    return _app_scoped(ext, own) if own else _flat_name(ext)
 
 
 def _capability_key(ext: RegisteredProvider | None) -> str:

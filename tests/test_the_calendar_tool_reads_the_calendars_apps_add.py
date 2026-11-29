@@ -213,6 +213,27 @@ def test_naming_an_apps_calendar_reads_it_alone(home) -> None:
     assert all("Dentist" not in line for line in out), out
 
 
+def test_naming_one_apps_calendar_reads_no_other_apps_events(home) -> None:
+    """A call that names app A's calendar asks app B for no events and shows none of B's."""
+    asked: list[str] = []
+
+    class _Ops(_Team):
+        name = "ops-calendar"
+
+        async def list_calendars(self):
+            return [CalendarInfo("ops", "Ops", "Ops calendar", last_synced=_SYNCED)]
+
+        async def events(self, start, end, calendars=None):
+            asked.append("ops")
+            return [CalendarEvent("deploy", "ops", "Deploy", start, start + timedelta(hours=1))]
+
+    _add(_Team())
+    _add(_Ops(), app="Ops Calendar")
+    out = _ask(home, calendar="team", **_WEEK)
+    assert "Stand-up" in out and "Deploy" not in out and "Ops Calendar" not in out, out
+    assert asked == [], "app B was asked for no events"
+
+
 def test_with_only_an_apps_calendar_it_reads_that(home) -> None:
     (home.calendar / "family.ics").unlink()
     _add(_Team())
