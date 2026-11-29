@@ -38,9 +38,14 @@ export function useResizablePanel(
      *  `SidePanel`'s original `EDGE_PEEK`, kept as the default because every edge-docked panel
      *  wants it. Only affects `fitWidth`; the stored `width` is untouched. */
     edgePeek?: number
+    /** The widest the panel may draw right now, in px, where something beside it keeps a share of a
+     *  box narrower than the viewport (a list beside its panel). It bounds `fitWidth` and the
+     *  returned `max`, and a drag or a key starts from the width drawn, never from a stored one
+     *  wider than it, so the first step moves what the person sees. The stored width is kept. */
+    ceiling?: number
   },
 ) {
-  const { def, min, max, side, collapsible = false, edgePeek = 32 } = opts
+  const { def, min, max, side, collapsible = false, edgePeek = 32, ceiling } = opts
   const vertical = side === 'top' || side === 'bottom'
   const wKey = opts.storageKey ?? `${key}-w`
   // A dynamic max is read through a ref so it never enters a callback's dep array (the thunk
@@ -97,7 +102,10 @@ export function useResizablePanel(
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [vertical])
-  const fitWidth = Math.min(width, Math.max(0, viewport - edgePeek))
+  const fitWidth = Math.min(width, Math.max(0, viewport - edgePeek), ceiling ?? Infinity)
+  // Where a drag or a key starts, and the most either may reach: with a ceiling, what is drawn.
+  const from = ceiling === undefined ? width : fitWidth
+  const top = () => Math.min(resolveMax(), ceiling ?? Infinity)
 
   // Persist the width, but DEBOUNCED: a pointer drag fires setWidth on every
   // pointermove (60+/sec), and an un-debounced effect did a synchronous localStorage
@@ -143,14 +151,14 @@ export function useResizablePanel(
     e.preventDefault()
     const handle = e.currentTarget as HTMLElement
     const start = vertical ? e.clientY : e.clientX
-    const startW = width
+    const startW = from
     try { handle.setPointerCapture(e.pointerId) } catch { /* unsupported → falls back to bubbling */ }
     const move = (ev: PointerEvent) => {
       // The handle sits on the panel's INNER edge; dragging away from that edge grows
       // the panel. left/top: delta = pos − start; right/bottom: delta = start − pos.
       const pos = vertical ? ev.clientY : ev.clientX
       const delta = side === 'left' || side === 'top' ? pos - start : start - pos
-      setWidth(Math.max(min, Math.min(resolveMax(), startW + delta)))
+      setWidth(Math.max(min, Math.min(top(), startW + delta)))
     }
     const up = () => {
       handle.removeEventListener('pointermove', move)
@@ -164,7 +172,7 @@ export function useResizablePanel(
     handle.addEventListener('pointermove', move)
     handle.addEventListener('pointerup', up)
     handle.addEventListener('pointercancel', up)
-  }, [width, min, side, wKey])
+  }, [from, min, side, wKey, ceiling])
 
   // Keyboard resize (WAI-ARIA window-splitter pattern): arrows step the inner edge,
   // Home/End jump to min/max. Left/Right map to the visual direction the panel grows
@@ -180,16 +188,22 @@ export function useResizablePanel(
     const altGrow = vertical ? 'ArrowRight' : 'ArrowUp'
     const altShrink = vertical ? 'ArrowLeft' : 'ArrowDown'
     let next: number | null = null
-    if (e.key === grow || e.key === altGrow) next = width + STEP
-    else if (e.key === shrink || e.key === altShrink) next = width - STEP
+    if (e.key === grow || e.key === altGrow) next = from + STEP
+    else if (e.key === shrink || e.key === altShrink) next = from - STEP
     else if (e.key === 'Home') next = min
-    else if (e.key === 'End') next = resolveMax()
+    else if (e.key === 'End') next = top()
     if (next == null) return
     e.preventDefault()
-    setWidth(Math.max(min, Math.min(resolveMax(), next)))
-  }, [width, min, side])
+    setWidth(Math.max(min, Math.min(top(), next)))
+  }, [from, min, side, ceiling])
+
+  // Back to the default size, kept at once (the splitter's double click).
+  const reset = useCallback(() => {
+    setWidth(def)
+    localStorage.setItem(wKey, String(def))
+  }, [def, wKey])
 
   // `width` is the user's stored choice — persist it, report it to `aria-valuenow`. `fitWidth` is
   // what to put in a style. They differ only while the viewport cannot hold the choice.
-  return { width, fitWidth, collapsed, setCollapsed, onHandleDown, onHandleKey, min, max: resolvedMax }
+  return { width, fitWidth, collapsed, setCollapsed, onHandleDown, onHandleKey, reset, min, max: ceiling === undefined ? resolvedMax : Math.max(min, Math.min(resolvedMax, ceiling)) }
 }

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { fvs } from '../../design/fontWeight'
 import { Plus, Zap, Clock, Pencil, CalendarDays, Users, ShieldOff, Send } from 'lucide-react'
 import { TopBar } from '../../ui/TopBar'
-import { ListBesideDetail, type CapabilityDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { HeaderActions, HeaderControl, HeaderSegmented } from '../../ui/HeaderActions'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { HeaderFilter } from '../../ui/HeaderFilter'
@@ -220,7 +220,7 @@ export function TriggersListPage({ onCreate, query, setQuery }: {
   }
 
   return (
-    <ListBesideDetail noun="automations" detail={detail}
+    <ListBesideDetail noun="automations" panelKey="schedules" detail={detail}
       header={
         <TopBar
           keepCornerPadding

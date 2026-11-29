@@ -10,7 +10,7 @@ import { ListStatus } from '../../ui/ListControls'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { EmptyState, ListRow, ListSkeleton, LoadError } from '../../ui/ListScaffold'
 import { ContextMenu, type ContextMenuItem } from '../../ui/motion'
-import { ListBesideDetail, type CapabilityDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { compareAgents } from '../capabilities/capabilityOrder'
 import { useAgentsData, type NativeGroup, type DiscoveredGroup } from './agentsData'
 import { providerMeta, isReservedAgent, isBuiltinDefaultAgent } from './agentMeta'
@@ -164,7 +164,7 @@ export function AgentsListPage({ onCreate, query, setQuery }: { onCreate: () => 
   const openKey = open?.kind === 'native' ? `native:${open.name}` : open ? `acp|${open.providerId}|${open.id}` : ''
 
   return (
-    <ListBesideDetail noun="agents" detail={detail}
+    <ListBesideDetail noun="agents" panelKey="agents" detail={detail}
       header={
         <TopBar
           keepCornerPadding

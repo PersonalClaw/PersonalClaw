@@ -182,7 +182,7 @@ describe('every page-level control is in the page header', () => {
   })
 
   it('and the page layouts keep no slot for a bar under the header', () => {
-    for (const f of ['ui/WorkbenchLayout.tsx', 'pages/capabilities/ListBesideDetail.tsx']) {
+    for (const f of ['ui/WorkbenchLayout.tsx', 'ui/ListBesideDetail.tsx']) {
       expect(strip(readSource(join(SRC, f))), `${f}: a controls slot is a bar under the header`).not.toMatch(/\bcontrols\??:/)
     }
   })

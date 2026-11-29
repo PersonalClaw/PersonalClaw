@@ -130,7 +130,7 @@ describe('the two right-docked panels both render the clamped width', () => {
 
   it('the primitive itself carries the mechanism', () => {
     const src = read('ui/useResizablePanel.ts')
-    expect(src).toMatch(/const fitWidth = Math\.min\(width, Math\.max\(0, viewport - edgePeek\)\)/)
+    expect(src).toMatch(/const fitWidth = Math\.min\(width, Math\.max\(0, viewport - edgePeek\), ceiling \?\? Infinity\)/)
     expect(src, 'returned alongside the stored width, not instead of it').toMatch(/return \{ width, fitWidth,/)
   })
 })

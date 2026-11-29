@@ -8,7 +8,7 @@ import { type FilterSectionDef } from '../../ui/FilterMenu'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { HeaderFilter } from '../../ui/HeaderFilter'
 import { EmptyState, ListRow, ListSkeleton, LoadError } from '../../ui/ListScaffold'
-import { ListBesideDetail, type CapabilityDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { comparePrompts, orderSaid } from '../capabilities/capabilityOrder'
 import { ContextMenu, type ContextMenuItem, Disintegrate } from '../../ui/motion'
 import { useQuery, invalidateKeys } from '../../lib/data'
@@ -194,7 +194,7 @@ export function PromptsListPage({ onCreate, onOpen, navigate, query, setQuery }:
       }
 
   return (
-    <ListBesideDetail noun={isSnips ? 'snippets' : 'prompts'} detail={detail}
+    <ListBesideDetail noun={isSnips ? 'snippets' : 'prompts'} panelKey={isSnips ? 'snippets' : 'prompts'} detail={detail}
       header={
         <TopBar
           keepCornerPadding

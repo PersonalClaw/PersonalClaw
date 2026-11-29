@@ -27,7 +27,7 @@ vi.mock('../lib/useNeedsYou', () => ({ useNeedsYou: () => ({ rows: [{ id: 'one' 
 vi.mock('../lib/useChatSocket', () => ({ useChatSocket: () => {} }))
 
 const { ApprovalCard } = await import('../pages/chat/ApprovalCard')
-const { ListBesideDetail } = await import('../pages/capabilities/ListBesideDetail')
+const { ListBesideDetail } = await import('./ListBesideDetail')
 const { ShellCornerLeft, ShellCornerRight } = await import('./ShellCorners')
 const { bindingLabel } = await import('../app/keymap')
 const { WebLink, REFUSED } = await import('./WebLink')
@@ -69,7 +69,7 @@ describe('no native tooltip on Needs you', () => {
 
   it("the panel's heading, Back and Close", () => {
     render(
-      <ListBesideDetail header={<h1>Needs you</h1>} noun="Needs you" listWidth={720} splitWidth={440}
+      <ListBesideDetail header={<h1>Needs you</h1>} noun="Needs you" panelKey="needs-you"
         headingScrolls compactTargets focusOnOpen edgeFade
         detail={{ id: 'a', title: 'Deletes files in ~/code/site', onClose: () => {}, body: <p>the ask</p> }}>
         <button type="button">a card</button>

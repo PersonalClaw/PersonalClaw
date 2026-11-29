@@ -76,6 +76,8 @@ describe('a declared splitter implements the splitter contract', () => {
       'pages/code/cockpit/BottomTerminal.tsx',
       'pages/code/cockpit/CollapsiblePanel.tsx',
       'pages/terminal/TerminalDrawer.tsx',
+      // A list page's panel, on its left edge.
+      'ui/ListBesideDetail.tsx',
       'ui/NavRail.tsx',
       // The shared pane host's handle, on the edge that faces the work.
       'ui/PaneHost.tsx',

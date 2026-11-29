@@ -7,7 +7,7 @@ import { ListStatus } from '../../ui/ListControls'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { HeaderFilter } from '../../ui/HeaderFilter'
 import { EmptyState, ListSkeleton, LoadError } from '../../ui/ListScaffold'
-import { ListBesideDetail } from '../capabilities/ListBesideDetail'
+import { ListBesideDetail } from '../../ui/ListBesideDetail'
 import { CapabilityPermissions, toolPermissions } from '../capabilities/CapabilityPermissions'
 import { compareToolProviders, compareTools } from '../capabilities/capabilityOrder'
 import { Modal } from '../../ui/Modal'
@@ -585,7 +585,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
 
   const hasTools = tools === null || tools.length > 0
   return (
-    <ListBesideDetail noun="tools"
+    <ListBesideDetail noun="tools" panelKey="tools"
       header={
         <TopBar
           keepCornerPadding
