@@ -1,6 +1,6 @@
 # Scratch, not for merge: the Android release build's unsigned half on a runner (android-apk.yml,
 # sign false, so the signing job is skipped and its environment is never named in a run), with
-# Gradle verifying every download strictly against the committed sha256 record, with no sign job.
+# Gradle verifying strictly against the sha256 record with one pin planted wrong: it must fail.
 name: Refresh visual baselines
 
 on:
