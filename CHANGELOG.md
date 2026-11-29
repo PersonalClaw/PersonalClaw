@@ -14,6 +14,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **Switching off a model app's capability stops the image, video, embedding and speech adapters it served: a media scanner an app registers acts only while a capability that declares its kind is running. No shipped app needs a change.**
 - **Each finished answer in a chat has a React control: 👍, 👎, ❤️, 🎉 or 🤔. The agent is told in PersonalClaw's own words, "The user reacted 👍 (thumbs up) to your message from 2:31 PM: …", the way a typed message reaches it: a running turn takes it at its next step, else it starts one. A quick change sends one message, a change or a removal says so, the answer keeps its reaction after a reload, and the Markdown and JSON exports carry it. A reaction answers no approval card or question, and memory learns nothing from it by itself.**
 - **A workflow step, an automation's run or a loop's cycle whose model fails before it replies is answered by the next model of its chain in Settings › Models, as a chat turn is, and the switch is said where that run is read: on the step's row, in the automation's run and in the loop's activity. For apps, `personalclaw.sdk.channel.SubagentInfo` has `model_substituted`, each "Ran on Y instead of X" its run said; core sets it, and no shipped app needs a change.**
+- **With YOLO on, `git pull` and `git fetch` from your repository's own remote run without asking, in your own chats with PersonalClaw's own agent: the address is the one you configured, read with `git remote get-url`, and it must be https, ssh or git with a host off Denied. Any other option of git's, another command beside it, a remote helper, a local path, an agent CLI's pull (its shell keeps the folder an earlier `cd` left it in) and every push still ask.**
 
 ### Changed
 
@@ -37,6 +38,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **For apps, `personalclaw.sdk.channel.SubagentInfo` has `spend_cap`: the spend ceiling's own words when one refused a call the helper made (`headline`, `fix`, `scope`), `{}` otherwise. Core sets it; a channel app that builds a `SubagentInfo` needs no change.**
 - **A write to your editor's project settings (`.vscode/settings.json`, a `.code-workspace` file, `.zed/settings.json`), which name the interpreter, formatter or terminal your editor starts when you open the folder, asks you every time, whatever Trust, YOLO or a standing grant would answer. The card names the file and what runs it, and unattended work is refused it.**
 - **A call refused before it ran is read as refused, never as a failed step: Retry does not ask about it, and a turn read by its message id names the gate that refused it.**
+
+### Security
+
+- **An agent can no longer point your repository's remotes elsewhere: `git remote add`, `set-url`, `rename`, `remove` and `set-branches` change your repository's git settings (`.git/config`), which only you change, as `git config` already did.**
 
 ## [0.4.2] — 2026-11-27
 

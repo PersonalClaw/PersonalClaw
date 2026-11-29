@@ -794,8 +794,9 @@ write, edit and patch where it asks (`acp.permission_authority.screen_tool_call`
 call's input names, a patch's changes included); a file-backed artifact, which never points at one
 (`artifacts/source_files.py`), so no save of it writes one; an automation's files to change
 (`write_scope.problem`); and the agent's shell, whose screen refuses a command that names one and
-does more than read it, and a `git config` that sets, unsets or edits a setting at any scope
-(`command_effects` reads which settings it writes). Reading them is untouched, and so is running a
+does more than read it, a `git config` that sets, unsets or edits a setting at any scope, and a
+`git remote` that adds, renames, removes or re-points a remote, which writes the repository's
+settings the same way (`command_effects` reads which settings it writes). Reading them is untouched, and so is running a
 startup file in the agent's own shell (`source ~/.zshrc`).
 
 The fence holds less of them. The macOS profile denies writes to the owner's own git settings and
@@ -1580,7 +1581,13 @@ starts do not, so what they reach is read from the command they run
   and put to a person in an attended one: every grant that would answer a call unasked (Trust,
   YOLO, a hook's auto-approve, a subagent's standing grant, the relay's grant) skips it, and the
   pending approval carries the host (`reach`) to every surface that shows it, a channel's prompt
-  included (the approval brief's `reach`), none of which offers a standing answer for it. A switch
+  included (the approval brief's `reach`), none of which offers a standing answer for it. YOLO in
+  the owner's own watched dashboard chat is the one exception (`approval_grants.yolo_fetch_hosts`,
+  `run_bounds.fetched_from`): a command that only downloads from a host it names, or a plain `git
+  pull` or `git fetch` from the repository's own remote, whose host `configured_remote` reads with
+  `git remote get-url` (https, ssh or git only; the native runtime's shell only, which runs every
+  command in the chat's folder, the one read), goes ahead when the host is off Denied hosts and
+  the command sends nothing; each answer is audited with its hosts. A switch
   the owner turns on while it waits does not answer it either: a Trust or YOLO switch, which
   answers every pending approval it covers, leaves it asking (`DashboardState.answered_alone`). A
   channel's own turn asks it on the channel's prompt (`chat_trust.chat_grant`), and an
