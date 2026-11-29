@@ -170,13 +170,15 @@ def test_the_agent_bind_path_resolves_the_workspace_through_the_contract():
     # The create door binds in chat_defaults.start_in (what a new chat takes, its project's
     # defaults included); every door that hands a chat to another agent goes through
     # running_turn.to_agent.
-    for module in ("chat_defaults.py", "running_turn.py"):
+    # chat_handlers.py is still scanned for an assignment that bypasses the contract: it holds the
+    # chat routes, though its create route no longer binds a folder itself.
+    for module in ("chat_defaults.py", "running_turn.py", "chat_handlers.py"):
         path = src / "dashboard" / module
         assert path.is_file(), f"{module} moved — this rail no longer covers the bind path"
         text = path.read_text(encoding="utf8")
 
         # Vacuity floor: the module must still contain the seam this rail is about.
-        assert "resolve_session_workspace" in text, (
+        assert module == "chat_handlers.py" or "resolve_session_workspace" in text, (
             f"{module} no longer references resolve_session_workspace at all — either the bind "
             "path moved (re-point this rail) or the fix that keeps a bound workspace was removed"
         )

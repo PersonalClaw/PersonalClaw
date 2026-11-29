@@ -171,6 +171,32 @@ async def test_project_extra_folders_reach_the_place(home) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_chat_keeps_the_folders_it_took_when_the_project_changes_them(home) -> None:
+    """A folder saved later reaches the chats made after it; a folder dropped later stays with
+    the chats that took it, open or read from their record."""
+    state = _make_state(home["tmp"])
+    chat = await _create(state, project_id=home["project"])
+    took = [str(Path(home["shared"]).resolve())]
+    now = str(Path(home["elsewhere"]).resolve())
+    HierarchyStore().set_project_defaults(home["project"], {"extra_folders": [now]}, by="you")
+
+    def folders(where: Any) -> list[str]:
+        return [extra.path for extra in where.extra_folders]
+
+    key = f"dashboard:{chat.key}"
+    assert folders(place.of_session(chat, asked_by={})) == took
+    assert folders(place.place_of(key, state=state, asked_by={})) == took
+    chat.append("user", "what is overdue", "msg msg-u")
+    chat.drain()
+    save_session_to_history(state, chat, force=True)
+    state._sessions.pop(chat.key)
+    kept = place.place_of(key, state=state, log=state.conversation_log, asked_by={})
+    assert folders(kept) == took, "read from the record, it is the copy the chat took"
+    later = await _create(state, project_id=home["project"])
+    assert folders(place.of_session(later, asked_by={})) == [now]
+
+
+@pytest.mark.asyncio
 async def test_agent_switch_keeps_the_project_folder(home) -> None:
     state = _make_state(home["tmp"])
     chat = await _create(state, project_id=home["project"])

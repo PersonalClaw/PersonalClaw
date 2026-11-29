@@ -181,6 +181,60 @@ async def test_a_default_that_cannot_be_saved_names_its_key(home, defaults, key,
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "named",
+    ["{home}", "{holder}", "{home}/..", "{home}/code/../..", "/"],
+    ids=["the-home", "its-parent", "dot-dot", "climbs-out", "the-root"],
+)
+async def test_the_home_and_a_folder_that_holds_it_are_no_extra_folder(
+    home, tmp_path, monkeypatch, named
+) -> None:
+    """A reach over a folder the home lies inside is a reach over the whole home."""
+    you = tmp_path / "people" / "you"
+    (you / "code").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(you))
+    pid = _project()
+    async with TestClient(TestServer(_app())) as http:
+        resp = await _put(http, pid, {"extra_folders": [named.format(home=you, holder=you.parent)]})
+        assert resp.status == 400
+        error = (await resp.json())["error"]
+        inside = await _put(http, pid, {"extra_folders": [str(you / "code")]}, confirm=True)
+        assert inside.status == 200, await inside.text()
+    assert (error["code"], error["key"]) == ("project_default_invalid", "extra_folders")
+    assert (
+        "it is your home folder, holds it, or is a system or credential location"
+        in (error["message"])
+        or "system or sensitive location" in error["message"]
+    )
+    assert HierarchyStore().get_project(pid).defaults == {
+        "extra_folders": [str((you / "code").resolve())]
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_linked_folder_saves_as_its_real_path(home, tmp_path) -> None:
+    real = tmp_path / "real-shared"
+    real.mkdir()
+    (tmp_path / "linked").symlink_to(real)
+    pid = _project()
+    async with TestClient(TestServer(_app())) as http:
+        resp = await _put(http, pid, {"extra_folders": [str(tmp_path / "linked")]}, confirm=True)
+        assert resp.status == 200, await resp.text()
+    assert HierarchyStore().get_project(pid).defaults["extra_folders"] == [str(real.resolve())]
+
+
+def test_the_one_writer_checks_the_shape_again(home) -> None:
+    from personalclaw.tasks.project_defaults import DefaultRefused
+
+    pid = _project()
+    with pytest.raises(DefaultRefused):
+        HierarchyStore().set_project_defaults(pid, {"permission_mode": "yolo"}, by="you")
+    with pytest.raises(ValueError, match="set by someone"):
+        HierarchyStore().set_project_defaults(pid, {"effort": "low"}, by="")
+    assert HierarchyStore().get_project(pid).defaults == {}
+
+
+@pytest.mark.asyncio
 async def test_loosening_a_project_default_asks_first(home, tmp_path, logged) -> None:
     pid = _project()
     shared = tmp_path / "shared"

@@ -25,8 +25,10 @@ logger = logging.getLogger(__name__)
 
 def extra_folder(folder: str) -> tuple[str, str]:
     """*folder* resolved, with why it cannot be an extra folder (``""`` when it can): an absolute
-    path to a directory on this computer that is not a credential or system location nor the
-    home folder itself, the rules a project's bound folder and a chat's working folder keep."""
+    path to a directory on this computer that is not a credential or system location, the home
+    folder itself, or a folder the home lies inside (``/Users``, ``~/..``), which would reach
+    the whole home. The rules a project's bound folder and a chat's working folder keep, and
+    the last one besides."""
     from personalclaw.loop.validation import workspace_write_target_errors
     from personalclaw.security import is_sensitive_path, is_system_path
 
@@ -38,8 +40,8 @@ def extra_folder(folder: str) -> tuple[str, str]:
         return resolved, "it is not a folder on this computer"
     if is_sensitive_path(resolved) or is_system_path(resolved):
         return resolved, "it is a system or sensitive location"
-    if workspace_write_target_errors(resolved):
-        return resolved, "it is your home folder or a system or credential location"
+    if workspace_write_target_errors(resolved, refuse_holders=True):
+        return resolved, "it is your home folder, holds it, or is a system or credential location"
     return resolved, ""
 
 
