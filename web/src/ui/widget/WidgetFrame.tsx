@@ -13,6 +13,7 @@ import { useWidgetWire } from './useWidgetActionBridge'
 import { useArtifactIteration } from './useArtifactIteration'
 import { ArtifactIterationRail } from './ArtifactIterationRail'
 import { BlueprintSkeleton } from './BlueprintSkeleton'
+import { canChange, UNSAVED_LINE } from './widgetChanges'
 import { SquareIconButton } from '../SquareIconButton'
 import { cx } from '../cx'
 import { spring } from '../../design/motion'
@@ -78,6 +79,9 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
     return () => document.removeEventListener('keydown', onEsc)
   }, [expanded])
   const key = useMemo(() => contentHash(html), [html])
+  // What a person changes in the frame is not kept yet (`widgetChanges`): a widget that can be
+  // changed says so under its frame.
+  const changeable = useMemo(() => canChange(html), [html])
   const [height, setHeight] = useState(() => heightCache.get(key) ?? 200)
   // The widget's NATURAL content width (reported by the child) + the host
   // column's width (measured) → drives the dynamic layout decision below.
@@ -332,6 +336,9 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
           />
         ) : null}
       </AnimatePresence>
+      {changeable && !streaming && (
+        <p data-type="caption" className={cx('px-s pt-xs text-on-surface-low', expanded && 'shrink-0 pb-xs')}>{UNSAVED_LINE}</p>
+      )}
       {railOpen && !streaming && (
         <ArtifactIterationRail it={iteration} onClose={() => setRailOpen(false)}
           className="w-full rounded-b-md border-t" />

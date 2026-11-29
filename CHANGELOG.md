@@ -37,6 +37,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **A widget you can change, in a chat or on Home, says its changes aren't saved yet.**
 - **Prompts › System lists the system prompts PersonalClaw ships too, each marked bundled, so it no longer reads empty.**
 - **A library card renders a markdown body as its page does, never its raw marks, a document saved in markdown included.**
 - **Voice input never hangs. A recording's transcription stops at a deadline its length sets and says why, and one stuck model answers at once; the composer shows Transcribing with Cancel and keeps the recording, in memory only, to Retry or Discard; a speech model running inside PersonalClaw no longer stalls it; and the Doctor names a speech model that won't start.**
