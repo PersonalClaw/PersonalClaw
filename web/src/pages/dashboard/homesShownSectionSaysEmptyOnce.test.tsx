@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 
 // ── Home's section of what you keep on it says it is empty once, and only when it is ─────────────
 //
-// The tiles you keep on Home moved into the Overview's Shown on Home section, above the
+// The tiles you keep on Home moved into the Overview's Your widgets section, above the
 // pins. The pins' own list said "No pinned artifacts. Pin one from its page to keep it here." when
 // it held none, so with a tile there the section said it was empty under the tile. Now the
 // sentence is said only when the section holds neither, and once.
@@ -31,7 +31,7 @@ vi.mock('../../app/appSdk', () => ({ launchChat: () => {}, notify: () => {} }))
 vi.mock('../../lib/useChatSocket', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useChatSocket: () => {} }))
 vi.mock('./DashboardLive', () => ({ DashboardLiveProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('./agents/AgentDay', () => ({ AgentDay: () => <h2>Your agents today</h2> }))
-vi.mock('./widgets/Discover', () => ({ Discover: () => null }))
+vi.mock('./widgets/Discover', () => ({ DiscoverBand: () => <h2>Discover</h2> }))
 vi.mock('./widgets/ScheduleWidget', () => ({ ScheduleWidget: () => null }))
 vi.mock('../../ui/surfaces/SurfaceOverlay', () => ({ SurfaceOverlay: () => null }))
 
@@ -43,7 +43,7 @@ registerBuiltinContentTypes()
 const route = { sub: '', navigate: vi.fn(), navEpoch: 0, query: {}, setQuery: vi.fn() }
 const EMPTY = /Nothing shown here yet\. Choose Show on Home on a page in your library\./
 const TILE = { ref: 'artifact:metrics', size: 'm', order: 0, added_by: 'user', refresh: { mode: 'manual', ttl_secs: 0, skeleton: '', data: [] } }
-const section = () => screen.getByRole('heading', { name: 'Shown on Home' }).closest('section')!
+const section = () => screen.getByRole('heading', { name: 'Your widgets' }).closest('section')!
 
 beforeEach(() => {
   resetDataStore(); sessionStorage.clear(); localStorage.clear()

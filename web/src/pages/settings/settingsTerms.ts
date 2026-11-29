@@ -8,7 +8,7 @@
  *
  *  Pure data, no imports. */
 export const SETTINGS_TERMS: Readonly<Record<string, readonly string[]>> = {
-  account: ['Identity', 'Your name', 'Username', 'Assistant name', 'Run setup again',
+  account: ['Identity', 'Your name', 'Username', 'Assistant name', 'Run setup again', 'Guided tour', 'Tips on Home',
     'Offer password sign-in', 'Require a 2FA code'],
   design: ['Color scheme'],
   chat: ['Chat starters', 'Mid-turn messages', 'Default handling', 'Agent Rooms', 'Agent routing',

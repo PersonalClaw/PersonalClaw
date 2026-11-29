@@ -43,6 +43,10 @@
   - 'button "Save: Assistant name" [disabled]': Save
   - text: Run setup again Walks through first-run setup once more. Your name, handle and everything already set up are kept.
   - button "Run setup"
+  - text: Guided tour Five stops through the app.
+  - button "Restart"
+  - text: Tips on Home The Discover tips you hid.
+  - button "Show again"
   - heading "Sign in from outside your network" [level=#]
   - paragraph: Off by default. Turn this on only if you reach this dashboard over a tunnel or from the internet — on your home network the token link is simpler and safer.
   - text: "Set a sign-in username and password Both are saved together, in one step — so changing the username means entering the password again. At least # characters: length matters more than symbols. Stored as an argon#id hash; it is never shown again, and never leaves this box."
