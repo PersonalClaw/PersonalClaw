@@ -517,7 +517,7 @@ def test_the_pause_kind_is_a_registered_attention_kind(enabled):
 
     kind = resolve_kind(AGENT, arbiter.PAUSE_KIND)
     assert kind.attention is True, "a standing request, so it belongs in the attention path"
-    assert kind.label == "Room paused"
+    assert kind.label == "Agents waiting for you in a room"
     assert kind.owner == "personalclaw.rooms.arbiter"
     assert kind.verifiable is False, "a turn count is arithmetic, not a claim to second-guess"
 

@@ -26,12 +26,27 @@ const doc = (rows: NotificationRuleRow[]): NotificationRulesDoc => ({
 
 afterEach(() => vi.restoreAllMocks())
 
+/** A row's detail toggle, by its name: the kind, then ", conditions set" when it has any (the dot
+ *  beside it says the same). */
+const detailName = (r: NotificationRuleRow) =>
+  `Show delivery detail for ${r.label}${r.conditions.keywords.length > 0 || r.conditions.name_mention ? ', conditions set' : ''}`
+
 function open(r: NotificationRuleRow = row()) {
   const save = vi.spyOn(api, 'saveNotificationRules').mockResolvedValue({ ok: true, ...doc([r]) })
   render(<NotificationRulesMatrix doc={doc([r])} onSaved={vi.fn()} />)
-  fireEvent.click(screen.getByRole('button', { name: `Show delivery detail for ${r.label}` }))
+  fireEvent.click(screen.getByRole('button', { name: detailName(r) }))
   return save
 }
+
+describe('a row says when it has conditions', () => {
+  it('in its detail toggle\'s name, and a row without any does not', () => {
+    const plain = row({ key: 'skills/plain', kind: 'plain', label: 'Plain kind', conditions: { keywords: [], name_mention: false } })
+    vi.spyOn(api, 'saveNotificationRules').mockResolvedValue({ ok: true, ...doc([row(), plain]) })
+    render(<NotificationRulesMatrix doc={doc([row(), plain])} onSaved={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Show delivery detail for Skill proposal, conditions set' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show delivery detail for Plain kind' })).toBeTruthy()
+  })
+})
 
 describe('a notification rule list is edited one entry at a time', () => {
   it('ticking a target adds that target — not this row’s list with it appended', async () => {

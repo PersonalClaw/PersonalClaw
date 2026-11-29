@@ -40,12 +40,12 @@ const KINDS: Record<string, KindMeta> = {
   agent_request: { label: 'Agent request', icon: ShieldQuestion, tone: phaseColor('approval') },
   // system/auto_denied: a call denied with no answer — an approval nobody answered in time,
   // or one an unattended run could not ask about. Warn: work the user asked for did not happen.
-  auto_denied: { label: 'Denied without an answer', icon: ShieldX, tone: 'var(--color-warn)' },
+  auto_denied: { label: 'Skipped: no one answered', icon: ShieldX, tone: 'var(--color-warn)' },
   // agent/room_paused. Its bare kind IS its wire string — no legacy flat
   // name existed — so one row covers both. Info tone, not warn: the room reached the round
   // budget the user configured, so nothing failed and nothing is at risk, and it resumes on
   // their next message. Warn is reserved here for rows where something has already gone wrong.
-  room_paused: { label: 'Room paused', icon: PauseCircle, tone: 'var(--color-info)' },
+  room_paused: { label: 'Agents waiting for you in a room', icon: PauseCircle, tone: 'var(--color-info)' },
   heartbeat: { label: 'Heartbeat', icon: HeartPulse, tone: 'var(--color-info)' },
   status: { label: 'Heartbeat', icon: HeartPulse, tone: 'var(--color-info)' },
   inbox_alert: { label: 'Inbox alert', icon: BellRing, tone: 'var(--color-warn)' },
@@ -68,7 +68,7 @@ const KINDS: Record<string, KindMeta> = {
   proposal: { label: 'Skill proposal', icon: Lightbulb, tone: 'var(--color-primary)' },
   // guardrails/autonomy_revocation (mechanical revocation). Warn tone, like the other
   // rows the user has to act on: the floor has already dropped and only they can re-grant it.
-  autonomy_revocation: { label: 'Earned autonomy revoked', icon: ShieldOff, tone: 'var(--color-warn)' },
+  autonomy_revocation: { label: 'Autonomy taken back', icon: ShieldOff, tone: 'var(--color-warn)' },
   // Their own rows, because the backend now emits distinct wire strings for them. Without an
   // entry each would fall to `kindMeta`'s default and display the raw wire value.
   learning_proposal: { label: 'Learning proposal', icon: Lightbulb, tone: 'var(--color-primary)' },
@@ -87,7 +87,7 @@ const KINDS: Record<string, KindMeta> = {
   // mcp/description_changed — a server whose read-only labels she does not trust changed what one
   // of its tools says. Info tone: nothing ran and nothing failed; a description is text the model
   // reads, and the note opens the Tools page on that server.
-  mcp_description_changed: { label: 'MCP tool description changed', icon: Server, tone: 'var(--color-info)' },
+  mcp_description_changed: { label: "A tool's description changed", icon: Server, tone: 'var(--color-info)' },
   // The four decisions that were plain `warning`s: each waits on her (Allow or Deny, a raised
   // budget, a sign-in, an approval). The approval tone for the two she answers, warn for the two
   // where work has stopped.
@@ -96,7 +96,7 @@ const KINDS: Record<string, KindMeta> = {
   // cron/budget_paused — automations paused by the spend ceiling until it resets or she raises it.
   budget_paused: { label: 'Automations paused by the budget', icon: PauseCircle, tone: 'var(--color-warn)' },
   // mcp/sign_in_ended — a server's sign-in ended; its tools stop until she signs in again.
-  mcp_sign_in_ended: { label: 'MCP sign-in ended', icon: Server, tone: 'var(--color-warn)' },
+  mcp_sign_in_ended: { label: 'A tool server signed out', icon: Server, tone: 'var(--color-warn)' },
   // guardrails/action_held — an unattended action the denylist held for her approval.
   action_held: { label: 'Action held for your approval', icon: ShieldQuestion, tone: phaseColor('approval') },
   // knowledge/research_finding. Newspaper like the digest — both are written
@@ -119,15 +119,15 @@ const KINDS: Record<string, KindMeta> = {
   // than a toast — which is why it says whose note it is.
   user_note: { label: 'Note you captured', icon: StickyNote, tone: 'var(--color-primary)' },
   session: { label: 'Session notice', icon: MessageCircle, tone: 'var(--color-on-surface-low)' },
-  retire: { label: 'Retired a learned signal', icon: Archive, tone: 'var(--color-primary)' },
-  feedback_retire: { label: 'Retired a learned signal', icon: Archive, tone: 'var(--color-primary)' },
-  route_drift: { label: 'App route drift', icon: Route, tone: 'var(--color-primary)' },
-  'app.route.drift': { label: 'App route drift', icon: Route, tone: 'var(--color-primary)' },
+  retire: { label: 'Forgot something it learned', icon: Archive, tone: 'var(--color-primary)' },
+  feedback_retire: { label: 'Forgot something it learned', icon: Archive, tone: 'var(--color-primary)' },
+  route_drift: { label: "An app's pages changed", icon: Route, tone: 'var(--color-primary)' },
+  'app.route.drift': { label: "An app's pages changed", icon: Route, tone: 'var(--color-primary)' },
   success: { label: 'Success', icon: CheckCircle2, tone: 'var(--color-ok)' },
   warning: { label: 'System warning', icon: AlertTriangle, tone: 'var(--color-warn)' },
   error: { label: 'System error', icon: AlertTriangle, tone: 'var(--color-danger)' },
   info: { label: 'Notice', icon: Info, tone: 'var(--color-on-surface-low)' },
-  generic: { label: 'Uncategorized', icon: Bell, tone: 'var(--color-on-surface-low)' },
+  generic: { label: 'Other', icon: Bell, tone: 'var(--color-on-surface-low)' },
 }
 // The fallback is KEPT deliberately: the backend registry is fail-OPEN (an unregistered
 // pair still delivers, as system/generic), so a kind added backend-side before this map

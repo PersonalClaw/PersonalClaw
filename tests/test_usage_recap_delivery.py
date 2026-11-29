@@ -473,7 +473,7 @@ def test_the_provider_is_in_BOTH_the_registry_and_the_validation_allowlist():
 
 def test_the_recap_kind_is_registered_with_digest_as_its_default():
     """An unregistered kind falls open to system/generic: it would carry generic's mode, never
-    appear as a row in Settings → Notifications, and be grouped in the digest as "Uncategorized"."""
+    appear as a row in Settings → Notifications, and be grouped in the digest as "Other"."""
     from personalclaw import notification_kinds as nk
 
     kind = nk.kind_for_legacy(nk.USAGE_RECAP)
