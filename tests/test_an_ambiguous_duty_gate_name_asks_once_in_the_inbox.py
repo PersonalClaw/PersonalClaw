@@ -103,6 +103,18 @@ def test_after_the_gate_answers_a_later_ambiguity_files_anew(store, inbox) -> No
     assert len(rows) == 2 and rows[1].status in ("pending", "seen"), rows
 
 
+def test_a_gate_that_resolves_and_holds_settles_the_row_too(store, inbox) -> None:  # noqa: F811
+    """The ambiguity is gone once one gate answers, on duty or off: an off-duty hold settles it."""
+    _two_apps()
+    _gated(store, at=INSIDE)
+    _tick(store)
+    trigger_calendar.unregister_duty_gate("ops-app/team-hours")
+    _again(store, NOW)  # before working hours: the one gate left holds it, off duty
+    assert _tick(store, NOW).fires == []
+    (row,) = _rows(inbox)
+    assert row.status == ItemStatus.HANDLED.value and row.refs[duty_inbox.SETTLED] is True
+
+
 def test_a_row_dismissed_without_a_fix_stands_and_files_no_more(store, inbox) -> None:  # noqa: F811
     _two_apps()
     _gated(store, at=INSIDE)

@@ -715,7 +715,8 @@ def _review_held(trigger: Trigger, decision: Any, *, slot: float, base_dir: Any)
 
 def _duty_gate_inbox(trigger: Trigger, decision: Any) -> None:
     """The Inbox row for a fire its duty gate's name held (``triggers.duty_inbox``): filed on an
-    ambiguous hold, once per automation, and settled once its duty gate answers again."""
+    ambiguous hold, once per automation, and settled by any duty decision that is not ambiguous
+    (its gate answered, on duty or off): the ambiguity went away."""
     if not isinstance((trigger.gates or {}).get("duty_gate"), dict):
         return
     from personalclaw.triggers import duty_inbox
@@ -728,7 +729,7 @@ def _duty_gate_inbox(trigger: Trigger, decision: Any) -> None:
             str(detail.get("provider", "")),
             list(detail.get("could_be") or []),
         )
-    elif "duty" in (getattr(decision, "passed", None) or []):
+    elif decision.gate == "duty" or "duty" in (getattr(decision, "passed", None) or []):
         duty_inbox.settle(trigger.id)
 
 
