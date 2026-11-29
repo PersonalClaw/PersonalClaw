@@ -713,6 +713,25 @@ def _review_held(trigger: Trigger, decision: Any, *, slot: float, base_dir: Any)
     review.record([card], base_dir=base_dir)
 
 
+def _duty_gate_inbox(trigger: Trigger, decision: Any) -> None:
+    """The Inbox row for a fire its duty gate's name held (``triggers.duty_inbox``): filed on an
+    ambiguous hold, once per automation, and settled once its duty gate answers again."""
+    if not isinstance((trigger.gates or {}).get("duty_gate"), dict):
+        return
+    from personalclaw.triggers import duty_inbox
+
+    detail = getattr(decision, "detail", {}) or {}
+    if decision.gate == "duty" and detail.get("state") == "ambiguous":
+        duty_inbox.note_ambiguous(
+            trigger.id,
+            str(trigger.name or ""),
+            str(detail.get("provider", "")),
+            list(detail.get("could_be") or []),
+        )
+    elif "duty" in (getattr(decision, "passed", None) or []):
+        duty_inbox.settle(trigger.id)
+
+
 def _arm_unarmed(
     store: Any,
     triggers: list[Trigger],
@@ -928,6 +947,8 @@ async def admit_fire(
     )
     decision = await fp.evaluate(ctx)
     row = fp.ledger_row(decision, ctx)
+    if persist:
+        _duty_gate_inbox(trigger, decision)
     if not decision.allowed:
         # Gated on `persist` so `automation doctor`'s dry run stays side-effect free, which is the
         # whole point of that flag.

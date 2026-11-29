@@ -1627,6 +1627,11 @@ async def api_trigger_detail(request: web.Request) -> web.Response:
         saved = _update_lifecycle(state, raw, body, saving, allowing=allowed)
     else:
         saved = _update_schedule(state, raw, body, allowing=allowed, her_session=_hers(request))
+        if saved.status == 200:
+            # Saved in its editor: a row its ambiguous duty gate filed is settled (#3860).
+            from personalclaw.triggers import duty_inbox
+
+            duty_inbox.settle(raw, state=state)
     if grant is not None and saved.status == 200:
         # The save carried the owner's yes and the action it was asked about, so the save granted
         # exactly what the question named.

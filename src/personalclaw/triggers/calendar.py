@@ -681,7 +681,7 @@ async def evaluate_duty(
         return CalendarDecision(
             outcome=GateOutcome.OFF_DUTY.value,
             reason=reason,
-            detail={**detail, "state": "ambiguous", "reason": reason},
+            detail={**detail, "state": "ambiguous", "reason": reason, "could_be": list(also)},
         )
     if gate is None:
         return _failed_open(

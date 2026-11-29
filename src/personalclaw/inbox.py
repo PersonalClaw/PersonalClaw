@@ -1050,6 +1050,7 @@ def emit_attention_item(
     store: "InboxStore | None" = None,
     dedup_key: str = "",
     raised_by_app: str = "",
+    notify: bool = True,
 ) -> str:
     """Raise a standing attention item AND deliver one notification for it.
 
@@ -1071,6 +1072,10 @@ def emit_attention_item(
     ``raised_by_app`` names the app the item is raised for (its proposal), which the
     notification carries so that app may read it back (``DashboardState.notification_reaches``).
     Only the door an app raises an item through passes it.
+
+    ``notify=False`` raises the row with no notification at all, for a row the owner reads where
+    the thing it is about is (an automation held until she picks its duty gate): it is still
+    written and still reaches every open surface, and no bell, push or channel hears of it.
 
     Returns the inbox item id ("" only if the store could not be reached, which is logged;
     a failure to persist must not also lose the notification, so delivery still happens).
@@ -1137,7 +1142,7 @@ def emit_attention_item(
     # runs on. A DECISION (an approval, a gate, a trust prompt, a paused room) never reaches it:
     # a decision kind is never verifiable (`notification_kinds.register` refuses the pair), so
     # its row is open and its notification fires the moment it is raised.
-    checking = _verification_opted_in(source, kind)
+    checking = notify and _verification_opted_in(source, kind)
     if checking:
         item.refs["verify"] = VERIFY_CHECKING
         item.refs["verify_withheld"] = note
@@ -1164,7 +1169,7 @@ def emit_attention_item(
         verify_in_background(
             title, body, lambda verdict: apply_verdict(state, target, item, verdict)
         )
-    elif state is not None:
+    elif state is not None and notify:
         _notify_view(state, item, item_id, note)
     return item_id
 
