@@ -25,6 +25,7 @@ import { useQuery } from '../lib/data'
 import { usePushToTalk, ensureMicGrant, useCaptureReport } from '../lib/pushToTalk'
 import { desktopBridge } from '../lib/desktopBridge'
 import { MicCaptureChip } from './MicCaptureChip'
+import { ClipChip } from './composer/ClipChip'
 import { ContextDisclosure, nearLimit, nearLimitSaid } from './composer/ContextDisclosure'
 
 // MIN_MAX_H is the resize FLOOR (user can shrink to ~1 line); DEFAULT_REST_H is
@@ -312,6 +313,11 @@ export function Composer({
           state, so a denied microphone (no stream) shows nothing — and a capture that
           ends any way at all takes the chip with it. */}
       {mic.state === 'recording' && <MicCaptureChip onStop={listening ? () => setListening(false) : mic.toggle} />}
+      {/* The dictated clip: Cancel while it is transcribed, then Retry or Discard when it did not
+          become text, so a slow or stuck speech model never leaves the composer waiting. */}
+      {(mic.state === 'transcribing' || (mic.held && mic.state === 'idle')) && (
+        <ClipChip held={mic.state !== 'transcribing'} onCancel={mic.cancel} onRetry={mic.retry} onDiscard={mic.discard} />
+      )}
       {/* Its neighbour's twin: transcription is in flight, so it is `loading`. "Stop recording"
           stays a real name change (the action genuinely differs); "Transcribing…" was progress
           wearing the name, and `aria-busy` carries that now. */}

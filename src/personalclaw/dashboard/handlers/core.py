@@ -303,9 +303,132 @@ async def font_asset(request: web.Request) -> web.StreamResponse:
 
 # ── STT (Speech-to-Text) ──
 
+#: How long the microphone's route waits for the bound speech model to say whether it is ready.
+_STT_READY_WITHIN_S = 45.0
+_STT_NOT_READY_IN_TIME = (
+    "The speech model didn't say whether it's ready within 45 seconds. Pick another speech model "
+    "in Settings → Models & Providers → Models, or see Settings → Health → Doctor."
+)
+
+
+async def _stt_refusal() -> web.Response | None:
+    """Why the microphone can't transcribe now, as its answer, or ``None`` when it can: the
+    bound model's own reason (``stt_unavailable``), or that it didn't say in time."""
+    from personalclaw.transcribe import is_available, unavailable_sentence
+
+    try:
+        ready = await asyncio.wait_for(is_available(), timeout=_STT_READY_WITHIN_S)
+    except asyncio.TimeoutError:
+        return json_error("stt_timeout", message=_STT_NOT_READY_IN_TIME, status=504)
+    if ready:
+        return None
+    # Why, in a sentence the composer shows as it is (the provider's own reason, or what is
+    # missing), and the code it keys on: it matched "not available" in the words, and sent
+    # the user to set up a model already bound.
+    return web.json_response(
+        {"error": await unavailable_sentence(), "code": "stt_unavailable"}, status=503
+    )
+
+
+async def _spool_clip(field: Any) -> tuple[str, int] | web.Response:
+    """The uploaded clip in a temp file, ``(path, size)``, or the 413 once it passes the cap.
+
+    This is the composer's mic-recording transcribe path — a short voice clip, NOT a
+    large-audio-file upload (those go through Files/Knowledge and get the ffmpeg-segmented STT
+    path). It is capped well below the audio-upload category via the shared policy's
+    per-surface override so a runaway mic blob can't fill disk."""
+    import tempfile
+
+    from personalclaw.uploads.policy import check_upload
+    from personalclaw.uploads.spool import Spool
+
+    # Use uploaded filename extension (recording.webm / .mp4 / .ogg)
+    fname = getattr(field, "filename", None) or "recording.webm"
+    ext = os.path.splitext(fname)[1] or ".webm"
+    field_mime = (getattr(field, "headers", {}) or {}).get("Content-Type") or None
+    fd, tmp = tempfile.mkstemp(suffix=ext)
+    kept = False
+    try:
+        os.close(fd)
+        size = 0
+        with open(tmp, "wb") as f:
+            spool = Spool(f)
+            while chunk := await field.read_chunk(8192):
+                size += len(chunk)
+                if size > _STT_MIC_CAP_BYTES:
+                    reason = check_upload(
+                        fname, field_mime, size=size, override_limit=_STT_MIC_CAP_BYTES
+                    ).reason
+                    return web.json_response({"error": reason}, status=413)
+                await spool.write(chunk)
+            await spool.flush()
+        kept = True
+        return tmp, size
+    finally:
+        if not kept:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+
+
+def _clip_seconds(request: web.Request) -> float | None:
+    """The clip's length the composer sends (``?seconds=``), or ``None`` when it sends none."""
+    try:
+        seconds = float(request.query.get("seconds", ""))
+    except ValueError:
+        return None
+    return seconds if 0 < seconds < 24 * 3600 else None
+
+
+async def _stt_bias_terms() -> list[str] | None:
+    """The Lexicon's terms to bias the decoder toward, or ``None``.
+
+    Lexicon wiring: the mic is a transcription surface like any other, so it gets the same two
+    Lexicon halves knowledge ingestion has — bias the decoder toward the user's terms before
+    decoding (here), and run the learned-corrections pass after (:func:`_stt_corrected`). Both
+    halves are best-effort: a Lexicon failure must never break dictation."""
+    try:
+        from personalclaw.lexicon import select_bias_terms  # noqa: F811
+
+        return (await select_bias_terms()) or None
+    except Exception:
+        logger.debug("lexicon bias-term selection failed (non-fatal)", exc_info=True)
+        return None
+
+
+def _stt_corrected(result: Any) -> str:
+    """The transcript's text after the Lexicon's learned corrections, then redaction.
+
+    The redaction MUST stay downstream of correction: correct() re-derives the flat text from
+    raw segment words, which would undo any redaction applied further up the transcribe layer."""
+    if result.segments:
+        try:
+            from personalclaw.lexicon import current_lexicon  # noqa: F811
+
+            svc = current_lexicon()
+            if svc.store.count_terms() > 0:
+                svc.correct(result)
+        except Exception:
+            logger.debug("lexicon correction failed (non-fatal)", exc_info=True)
+    text = result.text
+    if text:
+        from personalclaw.security import (  # noqa: F811
+            redact_credentials,
+            redact_exfiltration_urls,
+        )
+
+        text, _ = redact_exfiltration_urls(text)
+        text, _ = redact_credentials(text)
+    return text or ""
+
 
 async def api_stt_transcribe(request: web.Request) -> web.Response:
     """POST /api/stt/transcribe — transcribe uploaded audio via the active STT model.
+
+    The wait is held to a deadline that scales with the clip (``?seconds=<length>``, which the
+    composer sends; else the clip's own header or its size): past it the answer is
+    ``stt_timeout`` with a sentence, while the run goes on, so a retry of the same clip picks it
+    up (``stt.runs``). An in-process model runs off the gateway's event loop, and one stuck on
+    earlier clips answers ``stt_busy`` at once.
 
     Two duplex-loop behaviors ride on this endpoint. Both keyed
     off the query string, because the body is a streamed multipart upload whose
@@ -318,23 +441,13 @@ async def api_stt_transcribe(request: web.Request) -> web.Response:
     * The response carries ``input_origin: "voice"`` and, when the disclaimer is
       enabled, the line the frontend submits with the turn.
     """
-    import tempfile  # noqa: F811
-
+    from personalclaw.stt import runs
     from personalclaw.stt.provider import SttError
-    from personalclaw.transcribe import (  # noqa: F811
-        is_available,
-        transcribe_audio_detailed,
-        unavailable_sentence,
-    )
     from personalclaw.voice.duplex import VOICE_DISCLAIMER, is_echo
 
-    if not await is_available():
-        # Why, in a sentence the composer shows as it is (the provider's own reason, or what is
-        # missing), and the code it keys on: it matched "not available" in the words, and sent
-        # the user to set up a model already bound.
-        return web.json_response(
-            {"error": await unavailable_sentence(), "code": "stt_unavailable"}, status=503
-        )
+    refused = await _stt_refusal()
+    if refused is not None:
+        return refused
 
     ctype = request.headers.get("Content-Type", "")
     if not ctype.lower().startswith("multipart/"):
@@ -353,79 +466,19 @@ async def api_stt_transcribe(request: web.Request) -> web.Response:
     if field is None or not hasattr(field, "name") or field.name != "audio":  # type: ignore[union-attr]  # noqa: E501
         return web.json_response({"error": "missing audio field"}, status=400)
 
-    # Use uploaded filename extension (recording.webm / .mp4 / .ogg)
-    fname = getattr(field, "filename", None) or "recording.webm"
-    ext = os.path.splitext(fname)[1] or ".webm"
-    # This is the composer's mic-recording transcribe path — a short voice clip,
-    # NOT a large-audio-file upload (those go through Files/Knowledge and get the
-    # ffmpeg-segmented STT path). Cap it well below the audio-upload category via
-    # the shared policy's per-surface override so a runaway mic blob can't fill disk.
-    from personalclaw.uploads.policy import check_upload
-    from personalclaw.uploads.spool import Spool
-
-    _stt_cap = _STT_MIC_CAP_BYTES
-    field_mime = (getattr(field, "headers", {}) or {}).get("Content-Type") or None
-    fd, tmp = tempfile.mkstemp(suffix=ext)
+    clip = await _spool_clip(field)
+    if isinstance(clip, web.Response):
+        return clip
+    tmp, size = clip
     try:
-        os.close(fd)
-        size = 0
-        with open(tmp, "wb") as f:
-            spool = Spool(f)
-            while True:
-                chunk = await field.read_chunk(8192)  # type: ignore[union-attr]
-                if not chunk:
-                    break
-                size += len(chunk)
-                if size > _stt_cap:
-                    return web.json_response(
-                        {
-                            "error": check_upload(
-                                fname, field_mime, size=size, override_limit=_stt_cap
-                            ).reason
-                        },
-                        status=413,
-                    )
-                await spool.write(chunk)
-            await spool.flush()
-
-        # Lexicon wiring: the mic is a transcription surface like any other, so it
-        # gets the same two Lexicon halves knowledge ingestion has — bias the
-        # decoder toward the user's terms before decoding, and run the
-        # learned-corrections pass after. Both halves are best-effort: a Lexicon
-        # failure must never break dictation.
-        bias_terms: list[str] | None = None
-        try:
-            from personalclaw.lexicon import select_bias_terms  # noqa: F811
-
-            bias_terms = (await select_bias_terms()) or None
-        except Exception:
-            logger.debug("lexicon bias-term selection failed (non-fatal)", exc_info=True)
-
+        bias_terms = await _stt_bias_terms()
         # A transcript (empty when there was no speech), or SttError saying why there is none
-        # — answered below as a 502 with that sentence, never as an empty recording.
-        result = await transcribe_audio_detailed(tmp, bias_terms=bias_terms)
-        if result.segments:
-            try:
-                from personalclaw.lexicon import current_lexicon  # noqa: F811
-
-                svc = current_lexicon()
-                if svc.store.count_terms() > 0:
-                    svc.correct(result)
-            except Exception:
-                logger.debug("lexicon correction failed (non-fatal)", exc_info=True)
-        text = result.text
-        # The redaction below MUST stay downstream of correction: correct()
-        # re-derives the flat text from raw segment words, which would undo any
-        # redaction applied further up the transcribe layer.
-        if text:
-            from personalclaw.security import (  # noqa: F811
-                redact_credentials,
-                redact_exfiltration_urls,
-            )
-
-            text, _ = redact_exfiltration_urls(text)
-            text, _ = redact_credentials(text)
-        text = text or ""
+        # — answered below as a 502 with that sentence, never as an empty recording. The run owns
+        # the clip's file from here.
+        result = await runs.transcribe_clip(
+            tmp, seconds=_clip_seconds(request), size=size, bias_terms=bias_terms
+        )
+        text = _stt_corrected(result)
 
         cfg = AppConfig.load().voice
         duplex = str(request.query.get("duplex", "")).strip().lower() in ("1", "true", "yes")
@@ -438,6 +491,10 @@ async def api_stt_transcribe(request: web.Request) -> web.Response:
         if text and cfg.voice_disclaimer_enabled:
             payload["disclaimer"] = VOICE_DISCLAIMER
         return web.json_response(payload)
+    except runs.TooSlow as exc:
+        return json_error("stt_timeout", message=str(exc), status=504)
+    except runs.Busy as exc:
+        return json_error("stt_busy", message=str(exc), status=503)
     except SttError as exc:
         # The provider said why it could not transcribe; an empty transcript would read as a
         # recording with no speech in it.
@@ -446,11 +503,6 @@ async def api_stt_transcribe(request: web.Request) -> web.Response:
     except Exception:
         logger.exception("STT transcribe failed")
         return web.json_response({"error": "transcription failed"}, status=500)
-    finally:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
 
 
 # ── Security Event Log API ──

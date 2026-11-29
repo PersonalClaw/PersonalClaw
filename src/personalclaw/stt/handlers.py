@@ -30,6 +30,15 @@ async def api_stt_ffmpeg(request: web.Request) -> web.Response:
     return web.json_response({"path": path, "message": "" if path else ffmpeg_not_found()})
 
 
+async def _forget_runs(_app: web.Application) -> None:
+    """The gateway is stopping: the microphone's kept transcripts go with it (``stt.runs``)."""
+    from personalclaw.stt import runs
+
+    runs.forget()
+
+
 def register_stt_routes(app) -> None:
-    """The STT-only routes; the transcription action is registered beside the dashboard's own."""
+    """The STT-only routes; the transcription action is registered beside the dashboard's own.
+    Its kept transcripts are dropped when the gateway stops."""
     app.router.add_get("/api/stt/ffmpeg", api_stt_ffmpeg)
+    app.on_cleanup.append(_forget_runs)

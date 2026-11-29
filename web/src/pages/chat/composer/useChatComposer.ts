@@ -1301,8 +1301,8 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
       reportActionFailure(`rewind to turn ${turn}`)(e)
     }
   }
-  async function transcribe(blob: Blob, opts?: { duplex?: boolean }): Promise<string> {
-    const r = await api.transcribeAudio(blob, { duplex: opts?.duplex, session: sessionRef.current || '' })
+  async function transcribe(blob: Blob, opts?: { duplex?: boolean; seconds?: number; signal?: AbortSignal }): Promise<string> {
+    const r = await api.transcribeAudio(blob, { duplex: opts?.duplex, session: sessionRef.current || '', seconds: opts?.seconds, signal: opts?.signal })
     // Surface failures: otherwise a denied/unconfigured STT just drops the
     // recording silently after the spinner — the user has no idea why no text
     // appeared. The reason stays until it is dismissed or the next send.

@@ -4,6 +4,10 @@ import { analyserLevel, registerAudioSource, type AudioSourceHandle } from '../.
 
 export type MicState = 'idle' | 'recording' | 'transcribing'
 
+/** A dictated clip that did not become text (it was cancelled, refused or ran out of time), kept
+ *  so the owner can send it again or let it go. */
+export interface HeldClip { blob: Blob; seconds: number }
+
 /** How long one hands-free piece records before it is transcribed. A webm MediaRecorder recording
  *  is only decodable from its own header, so hands-free records a chain of short recordings on one
  *  open microphone rather than slicing one recording. */
@@ -59,7 +63,7 @@ interface Piece {
  *  floor, so the assistant's own voice cannot re-enter as input. A blocked or stopped microphone, or
  *  a piece that cannot be transcribed, ends the loop (`onEnded`). */
 export function useMicRecorder(
-  onTranscribe?: (blob: Blob, opts?: { duplex?: boolean }) => Promise<string>,
+  onTranscribe?: (blob: Blob, opts?: { duplex?: boolean; seconds?: number; signal?: AbortSignal }) => Promise<string>,
   onText?: (text: string) => void,
   onError?: (msg: string) => void,
   handsFree?: HandsFreeOptions,
@@ -78,6 +82,11 @@ export function useMicRecorder(
   transcribeRef.current = onTranscribe
   const errorRef = useRef(onError)
   errorRef.current = onError
+  const textRef = useRef(onText)
+  textRef.current = onText
+  // Dictation's clip in flight (its Cancel), and the one kept after it did not become text.
+  const abortRef = useRef<AbortController | null>(null)
+  const [held, setHeld] = useState<HeldClip | null>(null)
   const bufferRef = useRef('')
   const loopingRef = useRef(false)
   // Hands-free's one microphone stream, open from the mode's first piece until the mode ends or a
@@ -201,7 +210,7 @@ export function useMicRecorder(
       const transcribe = transcribeRef.current
       if (!piece.discard && blob.size && transcribe) {
         // Started now, folded in turn; settled at once so a refusal is never an unhandled rejection.
-        const answer = transcribe(blob, { duplex: true }).then(
+        const answer = transcribe(blob, { duplex: true, seconds: HANDS_FREE_SEGMENT_MS / 1000 }).then(
           (text) => ({ text }),
           (error: unknown) => ({ error }),
         )
@@ -250,6 +259,50 @@ export function useMicRecorder(
     startPiece()
   }
 
+  /** Transcribe one dictated clip into the draft. Cancelled, refused or out of time, the clip is
+   *  kept (`held`) for a retry; a failure the host has not said is said through `onError`. */
+  async function transcribeClip(clip: HeldClip) {
+    const transcribe = transcribeRef.current
+    if (!transcribe) return
+    const ctl = new AbortController()
+    abortRef.current = ctl
+    setHeld(null)
+    setState('transcribing')
+    try {
+      const text = await transcribe(clip.blob, { duplex: false, seconds: clip.seconds, signal: ctl.signal })
+      if (ctl.signal.aborted) { if (mountedRef.current) setHeld(clip); return }
+      if (text) textRef.current?.(text)
+    } catch (e) {
+      if (!mountedRef.current) return
+      setHeld(clip)
+      // A transcribe failure (STT down / network) must not reject unhandled —
+      // route it through the same error channel as a mic-permission failure so
+      // every composer surfaces it, not just ones whose wrapper happens to catch.
+      // A cancel is the owner's own, and says nothing.
+      if (!ctl.signal.aborted) {
+        const msg = transcribeFailed(e)
+        if (msg) errorRef.current?.(msg)
+      }
+    } finally {
+      if (abortRef.current === ctl) abortRef.current = null
+      if (mountedRef.current) setState((s) => (s === 'transcribing' ? 'idle' : s))
+    }
+  }
+
+  /** Stop waiting for the clip being transcribed; it is kept for a retry. */
+  const cancel = useCallback(() => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setState((s) => (s === 'transcribing' ? 'idle' : s))
+  }, [])
+  /** Send the kept clip again. The gateway picks up its run if it is still going. */
+  const retry = useCallback(() => {
+    if (held && !abortRef.current && !pieceRef.current) void transcribeClip(held)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held])
+  /** Let the kept clip go. */
+  const discard = useCallback(() => setHeld(null), [])
+
   // Dictation (the mic button and the desktop chord): one recording per press, transcribed when
   // it stops and handed to `onText`.
   const start = useCallback(async () => {
@@ -270,8 +323,9 @@ export function useMicRecorder(
       }
       const rec = new MediaRecorder(stream)
       const piece: Piece = { rec, chunks: [], discard: false }
+      let startedAt = 0
       rec.ondataavailable = (e) => { if (e.data.size) piece.chunks.push(e.data) }
-      rec.onstop = async () => {
+      rec.onstop = () => {
         clearSegmentTimer()
         presenceRef.current?.unregister()
         presenceRef.current = null
@@ -283,21 +337,12 @@ export function useMicRecorder(
           setState('idle')
           return
         }
-        setState('transcribing')
-        try {
-          const text = await onTranscribe(blob, { duplex: false })
-          if (text) onText?.(text)
-        } catch (e) {
-          // A transcribe failure (STT down / network) must not reject unhandled —
-          // route it through the same error channel as a mic-permission failure so
-          // every composer surfaces it, not just ones whose wrapper happens to catch.
-          const msg = transcribeFailed(e)
-          if (msg) onError?.(msg)
-        } finally {
-          setState('idle')
-        }
+        void transcribeClip({ blob, seconds: Math.max(0, (Date.now() - startedAt) / 1000) })
       }
       rec.start()
+      startedAt = Date.now()
+      // A new recording replaces one kept from before.
+      setHeld(null)
       // Only a recording that started holds the microphone: a recorder that could not start leaves
       // the next press free to try again.
       presenceRef.current?.unregister()
@@ -313,7 +358,7 @@ export function useMicRecorder(
     } finally {
       startingRef.current = false
     }
-  }, [onTranscribe, onText, onError])
+  }, [onTranscribe, onError])
 
   const toggle = useCallback(() => {
     if (state === 'recording') {
@@ -366,6 +411,7 @@ export function useMicRecorder(
     return () => { mountedRef.current = false }
   }, [])
   useEffect(() => () => {
+    abortRef.current?.abort()
     loopingRef.current = false
     sessionRef.current += 1
     const piece = pieceRef.current
@@ -376,7 +422,7 @@ export function useMicRecorder(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return { state, toggle, drain, listening: loopingRef.current, muted }
+  return { state, toggle, drain, listening: loopingRef.current, muted, held: !!held, cancel, retry, discard }
 }
 
 /** The microphone stream a recording ALREADY holds, as an audio-presence source. Nothing is

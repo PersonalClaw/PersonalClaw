@@ -6839,19 +6839,36 @@ export interface ProviderModels {
 // budget probe, which reads as "unknown" everywhere downstream.
 export interface AvailableModelsResponse { providers: ProviderModels[]; fit?: HostModelFit }
 /** A recording's transcription, or why there is none. `code` is `stt_unavailable` when speech-to-text
- *  can't run at all: `error` is then the gateway's whole sentence, naming what to change. */
+ *  can't run at all, `stt_timeout` when it didn't finish in the time the clip's length gives it, and
+ *  `stt_busy` when the model is stuck on earlier clips: `error` is then the gateway's whole
+ *  sentence, naming what to do. */
 export interface Transcription {
   text?: string; error?: string; code?: string; filtered?: string; input_origin?: string; disclaimer?: string
 }
 /** What a composer says when a recording did not become text, or null when it did: the gateway's
- *  own sentence when speech-to-text can't run, else the transcription's failure after "Couldn’t
+ *  own sentence when speech-to-text can't run or ran out of time, else the transcription's failure after "Couldn’t
  *  transcribe audio:". Keyed on the code, never the words: ChatPage matched `/not available/i`, and
  *  a provider's reason that happened to say so was replaced with advice to set up a model that
  *  was already bound. */
 export function transcriptionFailure(r: Transcription): string | null {
   if (!r.error) return null
-  return r.code === 'stt_unavailable' ? r.error : `Couldn’t transcribe audio: ${r.error}`
+  return r.code === 'stt_unavailable' || r.code === 'stt_timeout' || r.code === 'stt_busy' ? r.error : `Couldn’t transcribe audio: ${r.error}`
 }
+/** How long the gateway gives a clip's transcription (`transcribe.transcription_deadline`): a floor,
+ *  so many seconds per second of audio, a cap, and the bitrate a clip of unknown length is
+ *  estimated at. Mirrored here, so the composer stops waiting on its own a margin after the gateway
+ *  would, and a gateway that never answers still ends the wait. */
+const STT_DEADLINE = { floorS: 45, perAudioS: 3, capS: 600, bytesPerS: 4000 }
+/** The gateway's own wait for the model to say it is ready, before the clip's deadline starts. */
+const STT_READY_S = 45
+const STT_MARGIN_S = 15
+/** How long the composer waits for a clip of `seconds` (or, unknown, `size` bytes) to come back. */
+export function transcribeDeadlineMs(seconds: number | undefined, size: number): number {
+  const s = seconds && seconds > 0 ? seconds : size / STT_DEADLINE.bytesPerS
+  const deadline = Math.min(STT_DEADLINE.capS, STT_DEADLINE.floorS + STT_DEADLINE.perAudioS * s)
+  return (STT_READY_S + deadline + STT_MARGIN_S) * 1000
+}
+const waitSaid = (ms: number) => (ms < 120_000 ? `${Math.round(ms / 1000)} seconds` : `${Math.round(ms / 60_000)} minutes`)
 export interface ProviderTestResult { ok: boolean; status?: string; message: string; connection?: ModelConnection }
 // One HF-token cascade source's status. The token VALUE never crosses the wire —
 // only `masked` (hf_…abcd). `active` marks the single winning source (first whoami-valid).
@@ -9994,22 +10011,48 @@ export const api = {
    *  checks the transcript against what it last spoke and answers
    *  `{ text: '', filtered: 'echo' }` when the microphone heard the assistant.
    *  `input_origin`/`disclaimer` ride back so the turn can be
-   *  honest about having been dictated. */
+   *  honest about having been dictated.
+   *
+   *  `seconds` is the clip's length: the gateway's deadline scales with it, and so does the wait
+   *  here (`transcribeDeadlineMs`), which ends as `stt_timeout` when the gateway never answers.
+   *  Aborting `signal` (the composer's Cancel) rejects with the abort, for the caller to handle. */
   transcribeAudio: async (
     blob: Blob,
-    opts?: { duplex?: boolean; session?: string },
+    opts?: { duplex?: boolean; session?: string; seconds?: number; signal?: AbortSignal },
   ): Promise<Transcription> => {
     const fd = new FormData()
     fd.append('audio', blob, 'recording.webm')
     const qs = new URLSearchParams()
     if (opts?.duplex) qs.set('duplex', 'true')
     if (opts?.session) qs.set('session', opts.session)
+    if (opts?.seconds && opts.seconds > 0) qs.set('seconds', opts.seconds.toFixed(1))
     const url = qs.toString() ? `/api/stt/transcribe?${qs}` : '/api/stt/transcribe'
-    const r = await pairFetch(url, { method: 'POST', headers: { ...SK }, body: fd })
-    const data = await r.json().catch(() => ({}))
-    // `code` rides along so a composer keys on it, never on the words (`transcriptionFailure`).
-    if (!r.ok) return { error: data?.error || `HTTP ${r.status}`, code: data?.code }
-    return data
+    const ms = transcribeDeadlineMs(opts?.seconds, blob.size)
+    const waited = new AbortController()
+    const timer = setTimeout(() => waited.abort(), ms)
+    const cancel = () => waited.abort()
+    opts?.signal?.addEventListener('abort', cancel, { once: true })
+    const timedOut = (): Transcription => ({ error: `PersonalClaw didn’t answer within ${waitSaid(ms)}. Try again.`, code: 'stt_timeout' })
+    try {
+      const r = await pairFetch(url, { method: 'POST', headers: { ...SK }, body: fd, signal: waited.signal })
+      const data = await r.json().catch(() => ({}))
+      if (opts?.signal?.aborted) throw new DOMException('Transcription cancelled', 'AbortError')
+      if (waited.signal.aborted) return timedOut()
+      // `code` rides along so a composer keys on it, never on the words (`transcriptionFailure`).
+      // A deadline answers in the gateway's one envelope (`{"error": {"code", "message"}}`).
+      if (!r.ok) {
+        const e = data?.error
+        const said = typeof e === 'string' ? e : e?.message
+        return { error: said || `HTTP ${r.status}`, code: (e && typeof e === 'object' ? e.code : undefined) ?? data?.code }
+      }
+      return data
+    } catch (e) {
+      if (!opts?.signal?.aborted && waited.signal.aborted) return timedOut()
+      throw e
+    } finally {
+      clearTimeout(timer)
+      opts?.signal?.removeEventListener('abort', cancel)
+    }
   },
 
   // send / control

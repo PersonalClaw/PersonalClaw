@@ -608,6 +608,13 @@ HTTP_ERROR_CODES: dict[str, str] = {
     # it beside that sentence too, so a composer keys on the code and shows the words as they are.
     "stt_unavailable": "No speech-to-text model is installed on this instance.",
     "transcription_failed": "Transcription was attempted and raised.",
+    # A 504 from `/api/stt/transcribe`: the clip was not transcribed within the deadline its
+    # length gives it (`transcribe.transcription_deadline`), or the bound model did not say in
+    # time whether it is ready. The run goes on, and a retry of the same clip picks it up.
+    "stt_timeout": "Speech-to-text did not finish within the time a recording this long is given.",
+    # A 503 from `/api/stt/transcribe`, answered at once: the in-process speech model is still
+    # running earlier recordings past their deadlines in every slot it has (`stt.runs.Busy`).
+    "stt_busy": "Speech-to-text is stuck on earlier recordings, so this one did not start.",
     "missing_file": "The upload carried no file field.",
     "invalid_content_type": "The request's Content-Type is not supported on this route.",
     "invalid_upload": "The multipart upload could not be parsed.",

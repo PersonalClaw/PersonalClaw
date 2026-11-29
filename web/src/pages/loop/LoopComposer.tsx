@@ -16,6 +16,7 @@ import { api, isCreatedLoopRun, transcriptionFailure, type Granularity, type Loo
 import { notify } from '../../app/appSdk'
 import { optimizeFailure, optimizeOutcome } from '../../ui/composer/optimizeOutcome'
 import { ComposerNoticeLine, useComposerNotice } from '../../ui/composer/ComposerNotice'
+import { TranscriptionRefused } from '../../ui/composer/useMicRecorder'
 import { classifyFailure } from './classifyFailure'
 import type { ComposerControls } from '../../ui/composer/types'
 import { LoopRuntimePill } from './LoopRuntimePill'
@@ -193,10 +194,11 @@ export function LoopComposer({ onCreated, onHistory, initialProjectId, initialKi
   }
   // A recording that did not become text says why, as the chat composer's does; this dropped it
   // with nothing said, so a microphone that "worked" left the task box empty.
-  async function transcribe(blob: Blob): Promise<string> {
-    const r = await api.transcribeAudio(blob)
+  async function transcribe(blob: Blob, opts?: { seconds?: number; signal?: AbortSignal }): Promise<string> {
+    // A failure is said once, here, and refused, so the composer keeps the recording for a retry.
+    const r = await api.transcribeAudio(blob, { seconds: opts?.seconds, signal: opts?.signal })
     const failed = transcriptionFailure(r)
-    if (failed) { notice.showError(failed); return '' }
+    if (failed) { notice.showError(failed); throw new TranscriptionRefused(failed) }
     return r.text ?? ''
   }
 
