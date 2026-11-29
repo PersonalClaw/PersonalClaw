@@ -199,6 +199,7 @@ _RUNS_NO_WRITTEN_COMMAND: dict[str, str] = {
     "transcribe.py::audio_seconds::subprocess.run": _PROBE,
     "triggers/liveness.py::_dirty_git_active::subprocess.run": _GIT,
     "turn_claims.py::_git_names::subprocess.run": _GIT,
+    "configured_remote.py::_git::subprocess.run": _GIT,
     "uploads/content_scan.py::_ask_child::asyncio.create_subprocess_exec": (
         "PersonalClaw's own CLI, scanning an upload's window it reads on stdin"
     ),
