@@ -338,7 +338,9 @@ function AppliedRefinements({ name, refinements, intro, draft }: {
   return (
     <div className="flex flex-col gap-s">
       <p data-type="body-s" className="text-on-surface-low">{intro}</p>
-      <ol aria-label={`Accepted refinements of ${name}`} className="flex flex-col gap-s">
+      {/* Capped, as the agent's prompt box is: a long run of refinements scrolls in its own box
+          rather than pushing the rest of the skill out of view. */}
+      <ol aria-label={`Accepted refinements of ${name}`} className="flex max-h-72 flex-col gap-s overflow-y-auto">
         {refinements.map((r) => (
           <li key={r.id} className="flex items-start gap-s rounded-md bg-surface-container px-m py-s">
             <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-on-surface text-[0.75rem]">{r.text}</pre>

@@ -67,12 +67,12 @@ describe('the agent system-prompt box is a named region', () => {
 
   it('renders the capped scroll box at all — the scan is not vacuous', () => {
     const { container } = mount()
-    expect(container.querySelector('.max-h-72.overflow-y-auto'), 'the prompt scroll box').toBeTruthy()
+    expect(container.querySelector('.overflow-y-auto[class*="max-h-"]'), 'the prompt scroll box').toBeTruthy()
   })
 
   it('carries the canonical trio: tab stop, group role, explicit name', () => {
     const { container } = mount()
-    const box = container.querySelector('.max-h-72.overflow-y-auto')!
+    const box = container.querySelector('.overflow-y-auto[class*="max-h-"]')!
     expect(box.getAttribute('tabindex'), 'operable without relying on Chrome auto-focusing scrollers').toBe('0')
     expect(box.getAttribute('role'), 'announced as a labelled container').toBe('group')
     expect(box.getAttribute('aria-label'), 'borrowed from its own Section label').toBe('System prompt')
@@ -82,7 +82,7 @@ describe('the agent system-prompt box is a named region', () => {
     // The defect: with no `aria-label`, the computed name was 2,700+ characters of prompt. A short
     // name is the fix — so assert it is short, not merely present.
     const { container } = mount()
-    const label = container.querySelector('.max-h-72.overflow-y-auto')!.getAttribute('aria-label')!
+    const label = container.querySelector('.overflow-y-auto[class*="max-h-"]')!.getAttribute('aria-label')!
     expect(label.length, `an assembled name must stay a name: ${label.slice(0, 60)}`).toBeLessThan(40)
     expect(label).not.toMatch(/You are personalclaw-loop/)
   })

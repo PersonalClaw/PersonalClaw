@@ -193,8 +193,10 @@ export function NativeAgentDetail({ agent, isDefault, onSaved, onDeleted, onSetD
 
       {agent.description && <p className="text-on-surface text-[0.9375rem] leading-relaxed">{agent.description}</p>}
 
+      {/* The prompt is the agent: its box takes most of the panel's height before it scrolls, where an
+          18rem cap left the panel's lower half empty under a prompt that scrolled. */}
       {agent.system_prompt ? (
-        <Section label="System prompt"><div tabIndex={0} role="group" aria-label="System prompt" className="rounded-md bg-surface-container px-m py-2 max-h-72 overflow-y-auto text-on-surface-var text-[0.8125rem] leading-relaxed"><Markdown>{agent.system_prompt}</Markdown></div></Section>
+        <Section label="System prompt"><div tabIndex={0} role="group" aria-label="System prompt" className="rounded-md bg-surface-container px-m py-2 max-h-[70vh] overflow-y-auto text-on-surface-var text-[0.8125rem] leading-relaxed"><Markdown>{agent.system_prompt}</Markdown></div></Section>
       ) : isBuiltinDefaultAgent(agent) && (
         // The default agent's prompt is NOT empty in effect — it is the bound one. Hiding the
         // section made it look like this agent ran with no instructions at all.
