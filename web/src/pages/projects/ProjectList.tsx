@@ -9,14 +9,13 @@ import { DEFAULT_PROJECT_KEY, useDefaultProject, useProjectPins } from '../../li
 import { downloadFrom } from '../../lib/download'
 import { clockTime } from '../../lib/epoch'
 import { previewLine } from '../../lib/previewText'
-import { projectOrder, projectPulse, pulseWords, type LiveRow, type ProjectPulse } from '../../lib/projectPulse'
+import { projectOrder, projectPulse, pulseWords, type ProjectPulse } from '../../lib/projectPulse'
 import { useNeedsYou } from '../../lib/useNeedsYou'
 import { useRunningList } from '../../lib/useRunningList'
-import { NO_PROJECT, useThreads, type Thread } from '../../lib/useThreads'
+import { useThreads, type Thread } from '../../lib/useThreads'
 import { Button } from '../../ui/Button'
 import { cx } from '../../ui/cx'
-import { HeaderActions, HeaderControl } from '../../ui/HeaderActions'
-import { HeaderFilter } from '../../ui/HeaderFilter'
+import { HeaderActions, HeaderControl, HeaderSegmented } from '../../ui/HeaderActions'
 import { HeaderSearch } from '../../ui/HeaderSearch'
 import { InlineError } from '../../ui/InlineError'
 import { ListStatus } from '../../ui/ListControls'
@@ -56,9 +55,10 @@ import { chatLaunchPath } from '../../app/linkState'
  *  way); the picker opens only within the palette's press. The retired `?view=chats` lands on the
  *  list with its search, and `?peek=<id>` on the project's own page. */
 
-/** Show: which projects the list holds (`?show=`). Active by default. */
+/** Show: which projects the list holds (`?show=`), a segmented switch: three fixed choices, all in
+ *  view, rather than a menu to open. Active by default (`?show=` unset). */
 const SHOW_OPTIONS = [
-  { key: '', label: 'Active' },
+  { key: 'active', label: 'Active' },
   { key: 'archived', label: 'Archived' },
   { key: 'all', label: 'All' },
 ]
@@ -75,7 +75,7 @@ const LIVE_ROWS = 3
 const MATCH_ROWS = 5
 
 /** Both folds following the search, open while it matches inside: no choice of the owner's. */
-const FOLDS_AT_REST: { madeFor: boolean | null; loose: boolean | null } = { madeFor: null, loose: null }
+const FOLDS_AT_REST: { madeFor: boolean | null } = { madeFor: null }
 
 /** The state families' tones, as every row and fold marks them (`tokens.css`). */
 const STATE_TONE = { waiting: 'var(--color-state-waiting)', active: 'var(--color-state-active)' } as const
@@ -317,14 +317,7 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
   const listed = needle ? shown.filter((p) => p.name.toLowerCase().includes(needle) || matchesOf(p.id).length > 0) : shown
   const mine = listed.filter((p) => !p.made_for)
   const madeFor = listed.filter((p) => !!p.made_for)
-  const loose = threads.filter((t) => t.projectId === NO_PROJECT && (!needle || t.title.toLowerCase().includes(needle)))
-  const looseLive: LiveRow[] = useMemo(() => {
-    const items = (waitingList?.waiting ?? []).filter((w) => !w.project_id && /^(chat|subagent|loop):/.test(w.work))
-    const asked = new Set(items.map((w) => w.work))
-    const rows = (runningList?.running ?? []).filter((r) => !r.project_id && ['chat', 'subagent', 'loop'].includes(r.kind) && r.waiting.length === 0 && !asked.has(r.work))
-    return [...items.map((item) => ({ kind: 'waiting' as const, item })), ...rows.map((row) => ({ kind: 'running' as const, row }))]
-  }, [waitingList, runningList])
-  const matchCount = needle ? listed.reduce((n, p) => n + matchesOf(p.id).length, 0) + loose.length : 0
+  const matchCount = needle ? listed.reduce((n, p) => n + matchesOf(p.id).length, 0) : 0
   // While searching, a project counts as a match by its own name; one found only by its chats is
   // counted by those chats. At rest the count is the list's own cards, the folds aside.
   const named = needle ? listed.filter((p) => p.name.toLowerCase().includes(needle)).length : 0
@@ -341,17 +334,12 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
   const unreadable = needs.unreadable.map((k) => SOURCE_WORDS[k] ?? k)
   const madeForLive = madeFor.reduce((n, p) => n + pulseOf(p).running.length, 0)
   const madeForNeeds = madeFor.reduce((n, p) => n + pulseOf(p).needsYou.length, 0)
-  const looseNeeds = looseLive.filter((r) => r.kind === 'waiting').length
-  const looseRunning = looseLive.length - looseNeeds
   const liveOf = (needsN: number, runningN: number): FoldLive[] => [
     ...(needsN > 0 ? [{ text: `${needsN} ${needsN === 1 ? 'needs' : 'need'} you`, tone: STATE_TONE.waiting }] : []),
     ...(runningN > 0 ? [{ text: `${runningN} running`, tone: STATE_TONE.active }] : []),
   ]
   // A search that matches inside a fold opens it, until the owner closes it.
   const madeForOpen = open.madeFor ?? (!!needle && madeFor.length > 0)
-  const looseOpen = open.loose ?? (!!needle && loose.length > 0)
-  // During a search the loose fold is drawn only when a chat in no project matches.
-  const looseShown = needle ? loose.length > 0 : loose.length > 0 || looseLive.length > 0
   const lastOf = (pid: string): Thread | undefined => threads.reduce<Thread | undefined>((best, t) => (t.projectId === pid && (!best || t.activeAt > best.activeAt) ? t : best), undefined)
 
   const rowMenu = (p: ProjectItem): RowMenuItem[] => {
@@ -392,7 +380,7 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
         // a 44 px target at the compact widths.
         right={<HeaderActions overflowClassName={TOUCH_TARGET}>
           <HeaderSearch value={q} onChange={setQ} placeholder="Search projects and chats" />
-          <HeaderFilter sections={[{ title: 'Show', value: show, defaultKey: '', options: SHOW_OPTIONS, onChange: setShow }]} />
+          <HeaderSegmented ariaLabel="Show" value={show || 'active'} options={SHOW_OPTIONS} onChange={(k) => setShow(k === 'active' ? '' : k)} />
           <HeaderControl icon={Upload} label="Import a project…" onClick={() => importInput.current?.click()} inOverflow
             disabled={offline} disabledReason={offReason} hint="A project archive (.zip) exported from PersonalClaw" />
           <HeaderControl icon={ListChecks} label="All tasks" onClick={onOpenTasks} inOverflow />
@@ -445,7 +433,7 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
               <EmptyState icon={FolderKanban} title="No projects yet"
                 hint="Projects keep related work together. Each one shows what needs you, what is running and what its work made."
                 action={{ label: 'New project', onClick: () => setCreating(true), icon: Plus, className: TOUCH_TARGET, disabledReason: offReason }} />
-            ) : needle && !listed.length && !loose.length && !threadsFailed ? (
+            ) : needle && !listed.length && !threadsFailed ? (
               <OutlinedNote>
                 <p data-type="body-m" className="min-w-0 flex-1">{`No project or chat matches “${q.trim()}”.`}</p>
                 <TextLink onClick={() => setQ('')} ink="emphasis" className={LINK_TARGET}>Clear search</TextLink>
@@ -492,21 +480,6 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
                     <ul aria-label="Made for goal loops" className={CARD_GRID}>
                       {madeFor.map((p) => card(p))}
                     </ul>
-                  </FoldRow>
-                )}
-                {looseShown && (
-                  <FoldRow label="Not in a project" count={loose.length > 0 ? chatsWord(loose.length) : ''} live={liveOf(looseNeeds, looseRunning)}
-                    open={looseOpen} onToggle={() => setOpen((o) => ({ ...o, loose: !looseOpen }))}>
-                    <div className="flex flex-col gap-s rounded-lg bg-surface-container px-m py-s">
-                      {(needle || !pulseFailed) && (
-                        <ul className="flex flex-col">
-                          {needle
-                            ? loose.slice(0, MATCH_ROWS).map((t) => <ProjectWorkRow key={t.key} work={{ kind: 'thread', thread: t, waiting: firstAsk(waitingList?.waiting ?? [], t) }} onOpen={navigate} mark={(text) => marked(text, needle)} />)
-                            : looseLive.map((w) => <ProjectWorkRow key={w.kind === 'waiting' ? w.item.id : w.row.work} work={w} onOpen={navigate} />)}
-                        </ul>
-                      )}
-                      <TextLink onClick={() => navigate('chat/history')} ink="emphasis" size="sm" className={cx('self-start', LINK_TARGET)}>Open Chat history</TextLink>
-                    </div>
                   </FoldRow>
                 )}
               </>

@@ -21,6 +21,8 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **The Projects list shows Active, Archived or All from a segmented switch, and its Not in a project section is gone: Chat history holds those chats.**
+- **A project's page lists every recent chat with no Show more, an untitled chat is named by more of its first message, and its search reads Search project.**
 - **Home's Shown on Home is now Your widgets.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **A workflow's judge passes no longer promise to end its loop: the bundled templates drop `stop_condition`, which nothing read, and a saved workflow that still declares it runs as before.**

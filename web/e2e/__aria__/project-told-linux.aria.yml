@@ -29,7 +29,7 @@
   - button "Choose a model"
   - button "Projects"
   - heading "Garden" [level=#]
-  - searchbox "Search Garden"
+  - searchbox "Search project"
   - button "More actions"
   - button "New"
   - button "/srv/code/garden"

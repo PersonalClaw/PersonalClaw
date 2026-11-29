@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Code2, Repeat, Workflow } from 'lucide-react'
 import type { LibraryItem, TaskItem, WorkRow } from '../../lib/api'
 import { previewLine } from '../../lib/previewText'
@@ -185,9 +185,6 @@ export function TasksGroup({ tasks, failed, onRetry, openTask, onOpenTask, onNew
   )
 }
 
-/** How many Recent rows show before Show more. */
-export const RECENT_SHOWN = 6
-
 export function RecentGroup({ rows, threadsFailed, runsFailed, onRetry, onOpen }: {
   rows: RecentRow[]
   threadsFailed: boolean
@@ -196,9 +193,7 @@ export function RecentGroup({ rows, threadsFailed, runsFailed, onRetry, onOpen }
   onOpen: (route: string) => void
 }) {
   const id = useId()
-  const [more, setMore] = useState(false)
   if (rows.length === 0 && !threadsFailed && !runsFailed) return null
-  const shown = more ? rows : rows.slice(0, RECENT_SHOWN)
   const row = (r: RecentRow) => r.kind === 'thread'
     ? <ProjectThreadRow key={r.key} thread={r.thread} onOpen={onOpen} />
     : <RunRow key={r.key} row={r.row} onOpen={onOpen} />
@@ -207,19 +202,15 @@ export function RecentGroup({ rows, threadsFailed, runsFailed, onRetry, onOpen }
       <GroupHeader id={id} title="Recent" />
       {threadsFailed ? <SourceFailed text="Couldn't load its chats and loops." onRetry={onRetry} /> : null}
       {runsFailed ? <SourceFailed text="Couldn't load its runs." onRetry={onRetry} /> : null}
-      {more && rows.length > WINDOWING_THRESHOLD ? (
+      {/* Every row, with no Show more: the page scrolls, and a long list draws only what is in view. */}
+      {rows.length > WINDOWING_THRESHOLD ? (
         <WindowedList items={rows} rowKey={(r) => r.key} rowHeights="uniform" estimateRowHeight={44} noun="rows"
           findHint="use the header's search to find one." ariaLabel="Recent" className="flex flex-col gap-0.5">
           {(r) => row(r)}
         </WindowedList>
       ) : (
-        <ul className="flex min-w-0 flex-col gap-0.5">{shown.map(row)}</ul>
+        <ul className="flex min-w-0 flex-col gap-0.5">{rows.map(row)}</ul>
       )}
-      {rows.length > RECENT_SHOWN && !more ? (
-        <div>
-          <Button size="xs" variant="ghost-accent" ariaExpanded={false} onClick={() => setMore(true)} className={TOUCH_TARGET}>Show more</Button>
-        </div>
-      ) : null}
     </section>
   )
 }

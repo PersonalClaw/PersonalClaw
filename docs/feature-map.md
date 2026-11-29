@@ -12,7 +12,7 @@ file and the app differ.
 | Route | Opens | In the sidebar | Palette | Linked from |
 |---|---|---|---|---|
 | `#/dashboard` | Home | Home | Home | `app/CommandPalette.tsx`, `app/onboarding/exitTo.ts`, `app/onboarding/steps.ts`, `lib/api.ts` and 10 more |
-| `#/chat` | Chat | Chat | Chat | `app/approvalDestination.ts`, `app/threadRail.tsx`, `lib/api.ts`, `lib/epoch.ts` and 20 more |
+| `#/chat` | Chat | Chat | Chat | `app/approvalDestination.ts`, `app/threadRail.tsx`, `lib/api.ts`, `lib/epoch.ts` and 19 more |
 | `#/projects` | Projects | Projects | Projects | `app/paletteProjectRows.tsx`, `pages/code/CodeSection.tsx`, `pages/library/LibraryPage.tsx`, `pages/library/libraryActions.tsx` and 3 more |
 | `#/library` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |
 | `#/knowledge` | Library | Library | Follow a feed or folder (Action); Library; Library settings; Library › Conflicts; Library › Decisions; Library › Graph; Library › Tags; Library: feeds, intents and reports (Action); New intent (Action); Schedule a report (Action); Turn on Power user view (Action) | `app/itemBack.ts`, `pages/knowledge/KnowledgeSection.tsx`, `pages/projects/ProjectWork.tsx`, `pages/schedule/ScheduleDetail.tsx` and 1 more |

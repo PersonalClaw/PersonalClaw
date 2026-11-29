@@ -35,7 +35,10 @@ export function isRawSessionId(title: string | undefined | null, key?: string): 
   return RAW_SESSION_KEY.test(t)
 }
 
-const MAX_SNIPPET = 60
+/** Long enough for the widest row that shows an untitled chat (a project's Recent, on a wide
+ *  screen), where a 60-character cut ended the name in "…" with half the row empty; a narrower
+ *  sink (the sidebar) cuts it with CSS. Still a bound, for the attributes it names. */
+const MAX_SNIPPET = 160
 
 /** Collapse whitespace and clip to `MAX_SNIPPET`, breaking on a nearby word
  *  boundary so a long first message truncates cleanly rather than mid-word. */
