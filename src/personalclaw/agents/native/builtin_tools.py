@@ -40,9 +40,17 @@ from personalclaw.agents.native.project_run_tool_defs import project_run_tool_de
 from personalclaw.agents.native.smart_case import LineQuery, glob_case_sensitive
 from personalclaw.agents.native.task_tool_defs import task_tool_definitions, task_write_fields
 from personalclaw.doc_parser import DOC_EXTENSIONS, extract_text, text_for_model
-from personalclaw.file_scope import FileScope, OutOfScope, memory_named_in, pattern_refusal
+from personalclaw.file_scope import (
+    PATH_TOOLS,
+    FileScope,
+    OutOfScope,
+    memory_named_in,
+    pattern_refusal,
+)
 from personalclaw.file_scope import refusal as scope_refusal
-from personalclaw.file_scope import store_named_in
+from personalclaw.file_scope import (
+    store_named_in,
+)
 from personalclaw.file_view import BINARY_SNIFF_BYTES, is_binary
 from personalclaw.guardrails.denylist import check_command
 from personalclaw.knowledge_providers.dir_source import note_path
@@ -568,19 +576,25 @@ class NativeBuiltinToolProvider(ToolProvider):
         extra folders of its place it may change (*changes*, :meth:`_place_folders`)."""
         return [self._cwd.resolve(), *self._extra_roots, *changes]
 
-    @staticmethod
-    def _place_folders() -> tuple[list[Path], list[Path]]:
-        """The extra folders of the place of the session whose call this is
-        (``place.calling_place``), read now: those it may change, and those it only reads. A folder
-        taken out of the place is out of reach at the next call."""
-        from personalclaw import mcp_core, memory_locality, place  # noqa: F401 - they wire place
+    def _place_folders(self) -> tuple[list[Path], list[Path]]:
+        """The extra folders of the place of the session whose call this is, with the running
+        turn's asker (``memory_writes.asker``), read now: those it may change, and those it only
+        reads. A folder taken out of the place is out of reach at the next call.
+
+        Read in this process (``place.place_of``), never asked of the gateway: these tools run in
+        the gateway, and a request to it from its own loop waits on the loop that has to answer it.
+        No session, or a place that cannot be read, reaches no further folder."""
+        from personalclaw import memory_locality, memory_writes, place  # noqa: F401 - wires place
 
         changes: list[Path] = []
         reads: list[Path] = []
+        key = self._session_key
+        if not key:
+            return changes, reads
         try:
-            extras = place.calling_place().extra_folders
+            extras = place.place_of(key, asked_by=memory_writes.asker()).extra_folders
         except place.PlaceUnreadable:
-            return changes, reads  # a place that cannot be read reaches no further folder
+            return changes, reads
         for extra in extras:
             (changes if extra.access == "read_write" else reads).append(Path(extra.path))
         return changes, reads
@@ -904,7 +918,8 @@ class NativeBuiltinToolProvider(ToolProvider):
         if getattr(self, f"_t_{tool_name}", None) is None:
             return None
         try:
-            changes, reads = self._place_folders()
+            # Only a tool that names a path reads the place.
+            changes, reads = self._place_folders() if tool_name in PATH_TOOLS else ([], [])
             outside = scope_refusal(
                 tool_name,
                 arguments,

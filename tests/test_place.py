@@ -541,3 +541,29 @@ async def test_a_chats_helper_reads_its_chats_project_and_a_temporary_chats_no_m
 
     assert (got["project_id"], got["project_name"]) == (project.id, "Garden")
     assert bool(got["memory_withheld"]) is withheld, got["memory_withheld"]
+
+
+@pytest.mark.asyncio
+async def test_the_native_tools_read_their_place_here_and_never_ask_the_gateway(
+    home, bound, monkeypatch
+) -> None:
+    """The native tools run in the gateway, so they read their place in this process. 🔴 Before:
+    they asked ``GET /api/chat/sessions/place`` whenever the process said it serves an agent CLI,
+    and a gateway in such a process waited on its own loop for the answer, every tool call 10 s.
+    Only a tool that names a path reads the place at all. The owner asked for the turn (who asked
+    is ``memory_writes``' to say, and in such a process it asks the gateway too)."""
+    from personalclaw import mcp_core, memory_writes
+    from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
+
+    asked: list[str] = []
+    monkeypatch.setattr(mcp_core, "_SERVES_AN_AGENT_CLI", True)
+    monkeypatch.setattr(memory_writes, "asker", dict)
+    monkeypatch.setattr("personalclaw.mcp_core._get", lambda path, **_kw: asked.append(path) or {})
+    bound.access_grants = [{"path": home.garden, "access": "read_write", "lasts": "chat"}]
+    tools = NativeBuiltinToolProvider(cwd=Path(home.notes))
+    write = {"path": str(Path(home.garden) / "beds.md"), "content": "five raised beds\n"}
+
+    assert await tools.preflight("write_file", write) is None
+    assert tools.file_scope().resolve(str(Path(home.garden) / "beds.md"), change=True)
+    await tools.preflight("inbox_list", {})
+    assert asked == []
