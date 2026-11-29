@@ -132,7 +132,7 @@ def assert_calendar_contract(
             _require(
                 _aware(info.last_synced),
                 "calendars",
-                f"calendar {info.id!r}'s last_synced must be a time-zone aware datetime, got "
+                f"the last_synced of calendar {info.id!r} must be a time-zone aware datetime, got "
                 f"{info.last_synced!r}",
             )
 
@@ -181,8 +181,8 @@ def _check_event(event: Any, ids: set[str], first: datetime, last: datetime) -> 
         f"event {event.uid!r} names calendar {event.calendar!r}, which list_calendars() does not",
     )
     _require(event.end is not None, "events", f"event {event.uid!r} has no end")
-    _check_moment(event.start, event.all_day, "events", f"event {event.uid!r}'s start")
-    _check_moment(event.end, event.all_day, "events", f"event {event.uid!r}'s end")
+    _check_moment(event.start, event.all_day, "events", f"the start of event {event.uid!r}")
+    _check_moment(event.end, event.all_day, "events", f"the end of event {event.uid!r}")
     start, end = _as_utc(event.start), _as_utc(event.end)
     _require(end >= start, "events", f"event {event.uid!r} ends before it starts")
     _require(
