@@ -533,7 +533,7 @@ export async function reachFindings(page: Page): Promise<string[]> {
     for (const el of document.querySelectorAll(SEL)) {
       // An inert subtree is out of reach by design, as the Tab walk reads it: the phone's closed
       // navigation drawer parks past the start edge, inert, and reported its whole rail here.
-      if (!q.shown(el) || el.closest('[inert]')) continue
+      if (!q.shown(el)) continue
       const r = el.getBoundingClientRect()
       if (r.width <= 1 || r.height <= 1) continue
       if (r.right <= 0) out.add(`wholly past the start edge, out of reach: ${q.key(el)}`)
