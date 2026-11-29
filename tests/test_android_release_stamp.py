@@ -53,12 +53,24 @@ def test_each_release_in_order_has_a_larger_version_code():
         "0.4.3",
         "0.4.4",
         "0.5.0",
+        "0.9.9",
         "0.10.0",
+        "0.999.999",
+        "1.0.0-alpha",
+        "1.0.0-rc.32",
         "1.0.0",
+        "1.0.1",
+        "1.1.0",
+        "20.999.999",
     ]
     codes = [stamp_android.version_code(v) for v in order]
     assert codes == sorted(codes) and len(set(codes)) == len(codes)
+    # ((major * 1000 + minor) * 1000 + patch) * 100 + stage: a minor or patch of 10 or more never
+    # reaches the next major's codes, and the largest version fits under Google Play's cap.
     assert stamp_android.version_code("0.4.3") == 400399
+    assert stamp_android.version_code("0.10.0") == 1000099
+    assert stamp_android.version_code("1.0.0") == 100000099
+    assert stamp_android.version_code("20.999.999") == 2099999999 <= 2_100_000_000
 
 
 @pytest.mark.parametrize(
