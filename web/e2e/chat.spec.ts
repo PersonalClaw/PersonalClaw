@@ -260,8 +260,10 @@ test.describe('scripted chat turn', () => {
     // and a single mutable releaser would close over whichever connected last rather than
     // the one actually holding this turn's frames.
     const connections = new Set<HeldConnection>()
-    let markHeld!: () => void
-    const doneHeld = new Promise<void>((resolve) => { markHeld = resolve })
+    // Read by bounded, named waits below: a turn that never starts fails at the step that
+    // missed, not as 120 s of silence on a bare promise (Backlog row 80).
+    let doneIsHeld = false
+    let relayed = 0
     let passthrough = false
     let chunksReleased = 0
     let doneReleased = 0
@@ -297,6 +299,8 @@ test.describe('scripted chat turn', () => {
       timeout: 30_000,
     })
     await expect(page.getByText(SCRIPTED.reply, { exact: true })).toHaveCount(1)
+    const session = page.url().split('#/chat/')[1]?.split(/[?&]/)[0] || ''
+    expect(session, 'the first send named the chat in the address').not.toBe('')
 
     await page.routeWebSocket(/\/api\/ws$/, async (ws) => {
       const connection: HeldConnection = { client: ws, chunks: [], done: null }
@@ -315,23 +319,55 @@ test.describe('scripted chat turn', () => {
           }
           if (type === 'chat_done') {
             connection.done = { message, type }
-            markHeld()
+            doneIsHeld = true
             return
           }
         }
         ws.send(message)
+        relayed += 1
       })
     })
 
     // Reconnect the existing session through the intercepted socket before the
     // second turn starts.
+    //
+    // 🔴 Wait for the chat to have LOADED, not for a composer to be visible. Until its detail
+    // read lands, the reloaded chat shows its loading layout (a skeleton and a composer of its
+    // own), then rebuilds the composer in the thread layout; the composer is visible on both
+    // sides of that swap. A shard that typed and pressed Send across it once sent nothing:
+    // the gateway ran one turn in that chat, the second message stayed in the composer, and
+    // the test sat on a bare promise until its 120 s timeout (#6520's attempt 1, Backlog row
+    // 80). So: the detail read done, the first answer in the transcript (the thread layout),
+    // and a frame through the intercepted socket, before a key is typed.
+    const SECOND = 'Exercise the terminal flush batch.'
+    const detailRead = page.waitForResponse((r) => {
+      const url = new URL(r.url())
+      return r.request().method() === 'GET' && r.ok()
+        && decodeURIComponent(url.pathname) === `/api/chat/sessions/${session}`
+    }, { timeout: 30_000 })
     await page.reload()
-    await expect(composer).toBeVisible()
+    await detailRead
+    await expect(page.getByText(SCRIPTED.reply, { exact: true }), {
+      message: 'the reloaded chat never showed its first answer: it is still loading',
+    }).toHaveCount(1, { timeout: 30_000 })
+    await expect.poll(() => relayed, {
+      message: "the reloaded chat's socket never came live through the interception",
+      timeout: 30_000,
+    }).toBeGreaterThan(0)
     await composer.click()
-    await composer.pressSequentially('Exercise the terminal flush batch.', { delay: 2 })
+    await composer.pressSequentially(SECOND, { delay: 2 })
+    const taken = page.waitForResponse((r) => r.request().method() === 'POST'
+      && r.url().includes('/api/chat?ws=1') && (r.request().postData() || '').includes(SECOND), { timeout: 30_000 })
     await page.getByRole('button', { name: 'Send message', exact: true }).click()
+    const receipt = await taken.catch((e: unknown) => {
+      throw new Error('second turn never started: no POST /api/chat for the second message came back', { cause: e })
+    })
+    expect(receipt.ok(), 'the gateway refused the second message').toBe(true)
 
-    await doneHeld                 // every frame of this turn is now held
+    await expect.poll(() => doneIsHeld, {
+      message: "the second turn's chat_done never reached the page's socket",
+      timeout: 30_000,
+    }).toBe(true)                  // every frame of this turn is now held
     releaseChunks()                // the streamed text arrives...
     await expect(page.getByText(SCRIPTED.reply, { exact: true })).toHaveCount(2, {
       timeout: 30_000,
