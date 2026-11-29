@@ -99,7 +99,7 @@ describe("an answer's React", () => {
     const cls = react.className.split(/\s+/)
     expect(cls).toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
     // Its face is the pill Copy and Branch draw, so it looks as they do.
-    const copyFace = screen.getByRole('button', { name: 'Copy' }).className.split(/\s+/)
+    const copyFace = (screen.getByRole('button', { name: 'Copy' }).querySelector('[data-act-face]') as HTMLElement).className.split(/\s+/)
     const face = (react.querySelector('[data-act-face]') as HTMLElement).className.split(/\s+/)
     for (const c of ['inline-flex', 'h-8', 'rounded-md', 'px-2']) {
       expect(face, c).toContain(c)

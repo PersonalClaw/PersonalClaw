@@ -17,8 +17,8 @@ import { TOUCH_TARGET } from '../../ui/Toggle'
 const REVEAL = 'flex items-center gap-0.5 translate-y-0.5 opacity-0 transition duration-(--duration-effects)'
   + ' group-hover/msg:translate-y-0 group-hover/msg:opacity-100 focus-within:translate-y-0 focus-within:opacity-100'
 
-/** A turn's actions wrap below the large breakpoint. React and a user turn's actions are 44 px
- *  targets there (`TOUCH_TARGET`), and an answer's widest row (its time, its reaction, the answer
+/** A turn's actions wrap below the large breakpoint. Every action is a 44 px target there
+ *  (`ActBtn`), and an answer's widest row (its time, its reaction, the answer
  *  pager and the five actions) measured 348 px, past a 320 px screen's 288 px column, so the row and
  *  its group break onto further lines rather than run off the edge. A user turn's row is
  *  right-aligned, so where a docked inspector squeezed the thread (320 to 412 wide) it ran off the
@@ -110,7 +110,7 @@ function ReactControl({ reaction, describedBy, onReact }: { reaction?: ReactionP
   return (
     // Portaled: the transcript scrolls, and a flyout inside it would be clipped at its edge.
     <Popover placement="top" portal trigger={(open, toggle) => (
-      <ActBtn icon={SmilePlus} label="React" onClick={toggle} expanded={open} pressed={!!reaction} describedBy={describedBy} touch />
+      <ActBtn icon={SmilePlus} label="React" onClick={toggle} expanded={open} pressed={!!reaction} describedBy={describedBy} />
     )}>
       {(close) => (
         <div role="group" aria-label="React to this answer" className="flex items-center gap-0.5 p-1">
@@ -175,10 +175,10 @@ export function UserActions({ text, canFork = true, canRewind = false, ts, onEdi
     // on the right.
     <div className={`mt-1.5 flex items-center justify-end gap-1.5 ${ROW_WRAP}`}>
       <div className={`${REVEAL} justify-end ${ROW_WRAP}`}>
-        <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} touch />
-        <ActBtn icon={Pencil} label="Edit & resend" onClick={onEdit} touch />
-        {canRewind && onRewind && <ActBtn icon={Rewind} label="Rewind to here" onClick={onRewind} touch />}
-        {canFork && <ActBtn icon={GitBranch} label="Branch from here" onClick={onFork} touch />}
+        <ActBtn icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy'} onClick={copy} done={copied} />
+        <ActBtn icon={Pencil} label="Edit & resend" onClick={onEdit} />
+        {canRewind && onRewind && <ActBtn icon={Rewind} label="Rewind to here" onClick={onRewind} />}
+        {canFork && <ActBtn icon={GitBranch} label="Branch from here" onClick={onFork} />}
       </div>
       <Stamp ts={ts} />
     </div>
@@ -188,26 +188,22 @@ export function UserActions({ text, canFork = true, canRewind = false, ts, onEdi
 /** An action's face: the 32 px pill its icon sits on. */
 const ACT_FACE = 'inline-flex h-8 items-center gap-1.5 rounded-md px-2 transition-colors'
 
-function ActBtn({ icon: Icon, label, onClick, done, active, expanded, pressed, describedBy, touch }: {
+/** A turn's action: a 44 px target below the large breakpoint (`TOUCH_TARGET`) around its 32 px
+ *  face, so a finger lands on it and it draws as its neighbours do; at 1024 and up the box is the
+ *  face. The UI quality matrix measured the actions at 32 px at 320 to 768 wide. */
+function ActBtn({ icon: Icon, label, onClick, done, active, expanded, pressed, describedBy }: {
   icon: typeof Copy; label: string; onClick: () => void; done?: boolean; active?: boolean
   /** For a button that opens a flyout (React): whether it is open, whether a choice is made,
    *  and the element that says which. */
   expanded?: boolean; pressed?: boolean; describedBy?: string
-  /** A 44 px target below the large breakpoint (`TOUCH_TARGET`) around the same 32 px face, so it
-   *  draws as its neighbours do and a finger still lands on it. React and a user turn's actions
-   *  carry it: the UI quality matrix measured them at 32 px at 320 to 768 wide. */
-  touch?: boolean
 }) {
-  const icon = <Icon size={14} className={active ? 'fill-current' : ''} />
   return (
     <button type="button" onClick={onClick} title={label} aria-label={label}
       aria-expanded={expanded} aria-pressed={pressed} aria-describedby={describedBy}
       data-type="caption"
-      className={touch
-        ? `group/act inline-flex items-center justify-center rounded-md text-on-surface-low transition-colors hover:text-on-surface ${TOUCH_TARGET}`
-        : `${ACT_FACE} text-on-surface-low hover:bg-surface-high hover:text-on-surface`}
+      className={`group/act inline-flex items-center justify-center rounded-md text-on-surface-low transition-colors hover:text-on-surface ${TOUCH_TARGET}`}
       style={done ? { color: 'var(--color-ok)' } : active ? { color: 'var(--color-primary)' } : undefined}>
-      {touch ? <span data-act-face className={`${ACT_FACE} group-hover/act:bg-surface-high`}>{icon}</span> : icon}
+      <span data-act-face className={`${ACT_FACE} group-hover/act:bg-surface-high`}><Icon size={14} className={active ? 'fill-current' : ''} /></span>
     </button>
   )
 }
