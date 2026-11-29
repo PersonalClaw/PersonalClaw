@@ -645,9 +645,11 @@ export interface Walk {
 
 /** Tab through the focus ring once, from the top of the page, reading every stop. It ends when
  *  focus comes back to a control it has already read (the ring wrapped), stays on one control (a
- *  trap) or reaches the cap, and says which. Focus that leaves the page past its last stop comes
- *  back at the top on the next press, so the walk goes on round; only a page where nothing takes
- *  focus ends it there.
+ *  trap) or reaches the cap, and says which. One press that picks from a menu the focused field had
+ *  open, closing it, and leaves focus in the field is the field's completion, not a trap (Tab picks
+ *  a slash command and stays, for its arguments); the next press must move focus. Focus that
+ *  leaves the page past its last stop comes back at the top on the next press, so the walk goes on
+ *  round; only a page where nothing takes focus ends it there.
  *
  *  A repeat is the same ELEMENT again, never a look-alike. It once ended at the first stop whose
  *  description matched an earlier one, so an answer's Copy, drawn as the user turn's Copy above it,
@@ -688,7 +690,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       const h = c as HTMLElement
       return h !== s && h.tabIndex >= 0 && !c.matches(':disabled') && !c.closest('[inert]') && q.shown(c)
     })
-    ;(window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk = { seen: new WeakSet(), order: [], last: null, wrapTo: null, census, traps }
+    ;(window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk = { seen: new WeakSet(), order: [], last: null, owned: false, took: false, wrapTo: null, census, traps }
   }, [...trapSelectors])
   const stops: Stop[] = []
   let trapped: string | null = null
@@ -696,7 +698,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
   let ended = false
   // Focus that leaves the page (past its last stop) comes back at the top on the next press, as a
   // user's next Tab does: the walk goes on round, and ends on a repeat. So a page whose first press
-  // a script takes (an open slash menu takes Tab to choose its command) is still read from the top.
+  // a script takes for itself is still read from the top.
   let left = false
   let leftEver = false
   while (presses < cap) {
@@ -707,10 +709,23 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
       if (!el || el === document.body) {
         walk.last = null
+        walk.owned = walk.took = false
         return null
       }
       const q = (window as unknown as { __pcq: Pcq }).__pcq
       const e = el as HTMLElement
+      // A field with a menu open: the editor names the option its cursor is on, or the listbox it
+      // controls is on screen (the composer sets both only while its slash or @ menu is open).
+      const owns = (x: Element) => !!x.getAttribute('aria-activedescendant') ||
+        (x.getAttribute('aria-controls') ?? '').split(/\s+/).some((id) => {
+          const t = id ? document.getElementById(id) : null
+          return !!t && t.getAttribute('role') === 'listbox' && q.shown(t)
+        })
+      // Each stop's read ends by noting whether it is left owning an open menu, for the next press.
+      const done = <T>(r: T): T => {
+        walk.owned = document.activeElement === el && owns(el)
+        return r
+      }
       const again = el === walk.last
       walk.last = el
       if (again && el.tagName === 'IFRAME') return { end: 'inside' as const }
@@ -721,7 +736,20 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
         walk.wrapTo = el
         return { end: 'wrapped' as const }
       }
+      // The field's completion: it had a menu open before the press, and the press picked from it and
+      // closed it, leaving focus where it was. Only once: a second press in place, or one that closed
+      // no menu, is a trap (a field that eats Tab, or puts a tab character in, is caught at once). Two
+      // frames first: the menu's own effect takes the editor's attributes off after the pick commits.
+      if (again && walk.owned && !walk.took) {
+        await new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())))
+        if (!owns(el)) {
+          walk.took = true
+          walk.owned = false
+          return { end: 'took' as const }
+        }
+      }
       if (again) return { end: 'trapped' as const, desc: q.desc(el) }
+      walk.took = false
       if (walk.seen.has(el)) {
         walk.wrapTo = el
         return { end: 'wrapped' as const }
@@ -813,13 +841,13 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
         // A field whose own fill already stands out has that fill as its boundary.
         if (q.contrast(own, behind) < 3) boundary = q.contrast(q.over(q.rgba(cs.borderTopColor), behind), behind)
       }
-      if (e.isContentEditable && cs.caretColor !== 'transparent') return { ...base, announced: true, credited: true, ring, boundary }
+      if (e.isContentEditable && cs.caretColor !== 'transparent') return done({ ...base, announced: true, credited: true, ring, boundary })
       const settle = () => settled(260)
       const focused = sig()
       e.blur()
       const resting = sig()
       e.focus()
-      if (focused !== resting) return { ...base, announced: true, credited: false, ring, boundary }
+      if (focused !== resting) return done({ ...base, announced: true, credited: false, ring, boundary })
       // A settled re-check before flagging: focus treatments paint through `transition-colors`,
       // and an in-flight transition reads as the value it is leaving.
       await settle()
@@ -828,7 +856,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
       await settle()
       const restingSettled = sig()
       e.focus()
-      return { ...base, announced: focusedSettled !== restingSettled, credited: false, ring, boundary }
+      return done({ ...base, announced: focusedSettled !== restingSettled, credited: false, ring, boundary })
     })
     if (!s) {
       // Twice running: nothing on the page takes focus at all.
@@ -841,7 +869,7 @@ export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: 
     }
     left = false
     if ('end' in s) {
-      if (s.end === 'inside') continue
+      if (s.end === 'inside' || s.end === 'took') continue
       if (s.end === 'trapped') trapped = s.desc
       ended = true
       break
@@ -912,6 +940,11 @@ interface PcqWalk {
   /** The stops read, in order. */
   order: Element[]
   last: Element | null
+  /** The last stop read was left with a menu of its own open (`aria-activedescendant`, or the
+   *  listbox its `aria-controls` names on screen). */
+  owned: boolean
+  /** The last press was that stop's completion: it picked from the menu and stayed. */
+  took: boolean
   /** The stop focus came back to, when the walk ended that way. */
   wrapTo: Element | null
   census: Element[]
