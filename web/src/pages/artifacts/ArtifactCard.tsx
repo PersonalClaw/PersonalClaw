@@ -10,6 +10,9 @@ import { resolveContentType, isSandboxed } from '../../ui/content/contentTypes'
 import { TileButton } from '../../ui/TileButton'
 import { useMode } from '../../app/theme'
 import { SignedImg } from '../../ui/SignedMedia'
+import { Markdown } from '../../ui/Markdown'
+import { looksLikeMarkdown } from '../../ui/content/looksLikeMarkdown'
+import { cutMarkdown } from '../../lib/cutMarkdown'
 
 /** Live-preview card for the artifacts library grid (ARTIFACTS S2).
  *
@@ -23,7 +26,9 @@ import { SignedImg } from '../../ui/SignedMedia'
  *      module-level registry; older previews demote back to placeholders.
  *    • INERT — the preview is pointer-events-none (the card is one click target),
  *      so a script-bearing widget can't capture grid scroll/clicks.
- *  Text kinds render a cheap excerpt (no iframe at all); images use the raw URL. */
+ *  Markdown renders through the app's one markdown renderer, drawn still (no iframe at all), as a
+ *  document saved with a markdown body does; other text kinds render a cheap excerpt; images use
+ *  the raw URL. */
 
 // At most this many LIVE preview iframes across the grid (LRU-evicted).
 export const IFRAME_CAP = 12
@@ -65,6 +70,26 @@ const PREVIEW_SCALE = 0.4
  *  path is cheaper + safer than a scaled in-DOM sanitizer render. */
 function previewsAsIframe(ctype: ReturnType<typeof resolveContentType>): boolean {
   return isSandboxed(ctype) || ctype.id === 'document' || ctype.id === 'svg'
+}
+
+/** How much of a body a markdown face parses: more than a card shows, so the parse stays cheap. */
+const FACE_CHARS = 1500
+
+/** The scale a markdown face draws at: the body laid out at 1/0.6 of the card's width, so its
+ *  headings and lists read as a page's, at a size the eye still reads. */
+const FACE_SCALE = 0.6
+
+/** A markdown body as its full view draws it (`Markdown`), still: headings, lists, quotes and
+ *  fences, and nothing in it to press, since the whole card is one click target. Inert and hidden
+ *  from the accessible tree, like every face: the tile's name is the artifact's (`TileButton`). */
+function MarkdownFace({ content }: { content: string }) {
+  return (
+    <div inert aria-hidden="true" className="pointer-events-none h-full w-full overflow-hidden">
+      <div className="origin-top-left px-m py-s" style={{ width: `${100 / FACE_SCALE}%`, transform: `scale(${FACE_SCALE})` }}>
+        <Markdown still>{cutMarkdown(content, FACE_CHARS)}</Markdown>
+      </div>
+    </div>
+  )
 }
 
 function ExcerptPreview({ content }: { content: string }) {
@@ -174,7 +199,14 @@ export function ArtifactFace({ art, tone, onDirty }: {
   // videos alike and rendered a broken-image glyph for every one of them.
   const isThumbnail = ctype.id === 'image'
   const isKindTile = !!ctype.binary && !isThumbnail
-  const isExcerpt = !isIframeKind && !isThumbnail && !isKindTile // markdown/text/json
+  const isMarkdownKind = ctype.id === 'markdown'
+  const isExcerpt = !isIframeKind && !isThumbnail && !isKindTile && !isMarkdownKind // text/json
+  // A markdown body draws as markdown: a markdown artifact's, and a document's saved with a
+  // markdown body, as its full view (`DocumentPreview`) sniffs it. It takes no iframe slot.
+  const asMarkdown = useMemo(
+    () => content !== null && (isMarkdownKind || (ctype.id === 'document' && looksLikeMarkdown(content))),
+    [content, isMarkdownKind, ctype.id],
+  )
 
   // Observe viewport proximity (one observer per card is fine at grid scale; the
   // 200-artifact perf proof measures this).
@@ -203,12 +235,12 @@ export function ArtifactFace({ art, tone, onDirty }: {
 
   // Acquire an LRU slot for iframe kinds once content is in; demote when evicted.
   useEffect(() => {
-    if (!near || !isIframeKind || content === null) return
+    if (!near || !isIframeKind || content === null || asMarkdown) return
     setLive(true)
     const id = acquireLiveSlot(() => setLive(false))
     slotRef.current = id
     return () => { releaseLiveSlot(id); slotRef.current = null }
-  }, [near, isIframeKind, content])
+  }, [near, isIframeKind, content, asMarkdown])
 
   // Theme switch: srcdoc rebuilds via `mode` in LivePreview's memo — nothing to do here.
 
@@ -224,6 +256,7 @@ export function ArtifactFace({ art, tone, onDirty }: {
       return <SignedImg src={`/api/artifacts/${encodeURIComponent(art.slug)}/raw?version=${art.version}`} alt={art.name} loading="lazy" className="h-full w-full object-cover" />
     }
     if (content === null) return <Placeholder tone={ink} label={km.label} />
+    if (asMarkdown) return <MarkdownFace content={content} />
     if (isExcerpt) return <ExcerptPreview content={content} />
     if (live) return <LivePreview art={art} content={content} mode={mode} pending={<Placeholder tone={ink} label={km.label} />} />
     return <Placeholder tone={ink} label={km.label} />
