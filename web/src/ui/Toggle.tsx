@@ -7,8 +7,8 @@ import { useFieldDescription } from './forms'
 export const TOUCH_TARGET = 'max-lg:min-h-11 max-lg:min-w-11'
 
 /** The ONE canonical on/off switch for the whole app. A pill track + a knob that
- *  springs across on toggle (bounce-tier settle). Track = primary when on, neutral
- *  when off; knob uses the on-primary ink token. role="switch" + aria-checked for
+ *  springs across on toggle (bounce-tier settle). On: the primary track and an on-primary
+ *  knob. Off: a neutral track ringed in the muted ink, with a muted knob. role="switch" + aria-checked for
  *  a11y. Replaces ~11 hand-rolled inline-styled copies scattered across pages. */
 export function Toggle({
   on, onChange, label, disabled = false, disabledReason, size = 'md', readOnly = false, decorative = false,
@@ -62,11 +62,19 @@ export function Toggle({
   const knob = sm ? 14 : 16
   const travel = sm ? 16 : 18
   const trackCls = `relative inline-flex shrink-0 items-center rounded-pill transition-colors ${sm ? 'h-5 w-9' : 'h-6 w-10'}`
-  const trackStyle = { background: on ? 'var(--color-primary)' : 'var(--color-surface-highest)' }
+  // Off, the knob and a 1 px ring round the track are the muted ink, so the knob's place on the track
+  // (the state) and the track's edge on the page (the control) both clear the 3:1 a control needs
+  // (WCAG 1.4.11): the knob 4.42:1 on the track in dark and 7.77:1 in light, the ring at least
+  // 5.17:1 on every ground a switch sits on. Off used to draw the knob in on-primary with no ring,
+  // 1.32:1 and 1.21:1, an empty pill (`anOffSwitchShowsItsState.test.tsx`). The ring is an inset
+  // shadow, so the switch keeps its size. On is unchanged.
+  const trackStyle = on
+    ? { background: 'var(--color-primary)' }
+    : { background: 'var(--color-surface-highest)', boxShadow: 'inset 0 0 0 1px var(--color-on-surface-low)' }
   const knobEl = (
     <motion.span
       className="ml-0.5 inline-block rounded-full"
-      style={{ width: knob, height: knob, background: 'var(--color-on-primary)' }}
+      style={{ width: knob, height: knob, background: on ? 'var(--color-on-primary)' : 'var(--color-on-surface-low)' }}
       animate={{ x: on ? travel : 0 }}
       transition={spring.spatialFast}
     />
