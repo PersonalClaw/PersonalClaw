@@ -349,11 +349,29 @@ function harvestTransitions(): { path: string; t: Record<string, unknown> }[] {
  *   • `swipeDismiss` is the one genuine transition producer here — it needs a velocity,
  *     and both its branches are pinned by name in `gesture helpers` below.
  *   • `viewTransition` returns void; `expr`/`exprHeavy`/`dragElastic`/
- *     `prefersReducedMotion` return scalars; `ease`/`duration` are raw token bags. */
+ *     `prefersReducedMotion` return scalars; `ease`/`duration` are raw token bags.
+ *   • `samePath` returns a sheet's start and rest values and no transition (each caller
+ *     keeps its own), and needs the values it is handed. */
 const NOT_WALKED = [
   'duration', 'dragElastic', 'ease', 'expr', 'exprHeavy', 'prefersReducedMotion',
-  'swipeDismiss', 'viewTransition',
+  'samePath', 'swipeDismiss', 'viewTransition',
 ]
+
+describe('samePath is values only, which is why the walk leaves it out', () => {
+  // `samePath` is in NOT_WALKED because it holds no transition: each caller keeps its own, gated one. Held
+  // here, so the exemption cannot hide an ungated spring put into it later.
+  it('🔴 no value it returns, at any depth, carries a transition', () => {
+    const hasTransition = (o: unknown): boolean =>
+      !!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => k === 'transition' || hasTransition(v))
+    for (const from of [{ scale: 0.96, y: 8 }, { scale: 1, y: 0 }, { scale: 0.9, y: -12 }]) {
+      const path = motion.samePath(from)
+      expect(Object.keys(path).sort()).toEqual(['animate', 'exit', 'initial'])
+      expect(hasTransition(path), `samePath(${JSON.stringify(from)})`).toBe(false)
+      // And its way out is its way in, the property it exists for.
+      expect(path.exit).toEqual({ ...path.initial })
+    }
+  })
+})
 
 describe('the reduced-motion off-switch, enumerated over the module', () => {
   it('finds every family — the vacuity guard on the walk itself', () => {
