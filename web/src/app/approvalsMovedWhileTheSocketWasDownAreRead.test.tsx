@@ -158,7 +158,8 @@ describe('an approval raised while the socket was down', () => {
     approvals.mockResolvedValue([])
     inbox.mockResolvedValue([])
     const { InboxPage } = await import('../pages/inbox/InboxPage')
-    render(<InboxPage query={{}} setQuery={() => {}} navigate={() => {}} />)
+    // On its Kind filter's agent requests: the default view leaves what Needs you holds out.
+    render(<InboxPage query={{ kind: 'agent_request' }} setQuery={() => {}} navigate={() => {}} />)
     latest().open()
     await settle()
     expect(screen.queryByText(/Approval needed: subagent_run/)).toBeNull()

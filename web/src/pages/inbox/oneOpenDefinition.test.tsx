@@ -31,16 +31,17 @@ import { headerFilter } from '../../test/headerFilter'
 const SRC = join(process.cwd(), 'src')
 
 /** 3 PENDING + 2 SEEN + 3 resolved. `open` (5) and `pending` (3) are different numbers, which is
- *  what makes every assertion below able to fail. */
+ *  what makes every assertion below able to fail. Every kind is one the default view lists
+ *  (`inboxMeta.isYourInboxes`), so the header's count and the server's are the same set. */
 const ITEMS: InboxItem[] = ([
-  ['a1', 'pending', 'proposal'],
-  ['a2', 'pending', 'proposal'],
+  ['a1', 'pending', 'user_note'],
+  ['a2', 'pending', 'user_note'],
   ['a3', 'pending', 'message'],
-  ['b1', 'seen', 'proposal'],
+  ['b1', 'seen', 'user_note'],
   ['b2', 'seen', 'message'],
-  ['c1', 'handled', 'proposal'],
+  ['c1', 'handled', 'user_note'],
   ['c2', 'dismissed', 'message'],
-  ['c3', 'filtered', 'system'],
+  ['c3', 'filtered', 'email'],
 ] as Array<[string, InboxItemStatus, string]>).map(([id, status, kind], i) => ({
   id, status, item_kind: kind,
   channel: 'agent', channel_name: '', thread_ts: null,

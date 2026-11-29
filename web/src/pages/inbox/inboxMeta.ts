@@ -168,6 +168,18 @@ export function kindMeta(k?: string | null): KindMeta {
  *  machinery and sat under "Needs reply" beside the user's own note. */
 export const CHANNEL_ITEM_KINDS: readonly InboxItemKind[] = ['message', 'mention', 'email']
 
+/** The kinds whose home is elsewhere, left out of the Inbox until asked for: a system notice (an
+ *  app's update, a source's state), and what Needs you already holds and answers (a question, an
+ *  agent's request, a proposal). Listed here too, each was a second nudge for the same thing, and
+ *  they crowded out the inboxes the owner connects (mail, mentions, messages) and the notes they
+ *  write. The Kind filter's "Every kind", or a kind of its own, shows them. */
+export const ELSEWHERE_KINDS: readonly InboxItemKind[] = ['system', 'needs_input', 'agent_request', 'proposal']
+
+/** Whether a row is in the Inbox's default view: every kind but `ELSEWHERE_KINDS`. */
+export function isYourInboxes(it: Pick<InboxItem, 'item_kind'>): boolean {
+  return !ELSEWHERE_KINDS.includes(itemKindOf(it))
+}
+
 /** Whether a row has a channel behind it (`CHANNEL_ITEM_KINDS`). */
 export function isChannelItem(it: Pick<InboxItem, 'item_kind'>): boolean {
   return CHANNEL_ITEM_KINDS.includes(itemKindOf(it))
