@@ -532,7 +532,7 @@ function WeekPanel({ week }: { week: StagingWeek }) {
               <span data-type="title-s" style={{ ...fvs(600), color: DAY_TONE[state] }}>
                 {day.passes === 0 ? '—' : day.passes}
               </span>
-              <span className="text-on-surface-low text-[0.6875rem]">
+              <span className="text-on-surface-low text-[0.75rem]">
                 {state === 'not_started' ? 'not started' : state === 'silent' ? 'silent' : day.produced > 0 ? `${day.produced} filed` : state === 'error' ? 'error' : 'ok'}
               </span>
             </div>

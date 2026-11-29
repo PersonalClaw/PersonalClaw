@@ -178,7 +178,7 @@ export function NativeAgentDetail({ agent, isDefault, onSaved, onDeleted, onSetD
         {!reserved && agent.model && (
           <span className="rounded-pill bg-surface-high px-m h-7 inline-flex items-center gap-1 font-mono text-on-surface-var text-[0.75rem]">
             {agent.model}
-            {agent.model_unavailable && <span className="font-sans text-[0.6875rem]" style={{ color: 'var(--color-warning)' }}>· unavailable</span>}
+            {agent.model_unavailable && <span className="font-sans text-[0.75rem]" style={{ color: 'var(--color-warning)' }}>· unavailable</span>}
           </span>
         )}
       </div>
@@ -557,7 +557,7 @@ function Caps({ label, items, resolve }: { label: string; items?: string[]; reso
         return (
           <span key={i} className="rounded-pill bg-surface-high px-2 h-6 inline-flex items-center gap-1 text-on-surface-var text-[0.75rem]">
             {name ?? i}
-            {dangling && <span className="text-[0.6875rem]" style={{ color: 'var(--color-warning)' }}>· trigger no longer exists</span>}
+            {dangling && <span className="text-[0.75rem]" style={{ color: 'var(--color-warning)' }}>· trigger no longer exists</span>}
           </span>
         )
       })}</div>
