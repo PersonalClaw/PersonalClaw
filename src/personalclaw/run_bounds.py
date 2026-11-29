@@ -1236,7 +1236,7 @@ def _named_fetch(event: Any, session_key: str, cwd: str) -> tuple[str, ...]:
     return reach.hosts
 
 
-def _configured_remote(event: Any, runs: str, cwd: str) -> tuple[str, ...]:
+def _configured_remote(event: Any, runs: str | None, cwd: str) -> tuple[str, ...]:
     """The host of the repository's own configured remote, when *event* is the native runtime's
     own shell call and *runs* is exactly a ``git pull`` or ``git fetch`` from it, run in *cwd*
     (``configured_remote.fetch_host``, F1b): its reading names no host, and the remote is the

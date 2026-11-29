@@ -25,7 +25,6 @@ Only one shape is read, and anything else answers ``None`` (the call asks, as be
 
 from __future__ import annotations
 
-import os
 import re
 import shlex
 import subprocess
@@ -99,18 +98,21 @@ def host_of(url: str) -> str | None:
 
 
 def _git(cwd: str, *args: str) -> str | None:
-    """One read-only ``git`` answer in *cwd*, or ``None``. It runs in the gateway's own
-    environment (the command's never reaches it: the one shape read sets no variable), so the URL
-    it reads is the one git itself would use, every ``insteadOf`` applied; it never prompts and
-    takes no lock."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
+    """One read-only ``git`` answer in *cwd*, or ``None``. It runs as every git PersonalClaw runs
+    in a repository an agent can write (``net.git``: ``git_argv``'s settings, so the repository's
+    own configuration runs no program, and ``git_env``'s allowlist, which keeps the files git reads
+    its configuration from), so the URL it reads is the one git itself would use, every
+    ``insteadOf`` applied. It never prompts."""
+    from personalclaw.net import git as net_git
+
+    git_argv, git_env = net_git.git_argv, net_git.git_env  # by the names its audits read
     try:
-        done = subprocess.run(  # noqa: S603 - a fixed git read, no shell
-            ["git", "-C", cwd, *args],
+        done = subprocess.run(  # noqa: S603 - a fixed git read, through net.git
+            git_argv(["-C", cwd, *args]),
             capture_output=True,
             text=True,
             timeout=TIMEOUT_S,
-            env=env,
+            env=git_env(site="configured-remote-git"),
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
