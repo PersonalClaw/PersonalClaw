@@ -507,7 +507,11 @@ async def test_what_a_chat_turn_puts_ahead_of_the_request_is_masked(tmp_path, mo
         ]
     )
     session = state.get_or_create_session("s1")
-    session.project_id = "p1"
+    # A project of the test's own home: a chat's project is its place's while the project exists.
+    from personalclaw.tasks.hierarchy import HierarchyStore
+
+    monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path / "home"))
+    session.project_id = HierarchyStore().create_project("Deploys").id
     session._pending_context.append(
         {"source": "mail", "content": f"reset link token={TOKEN}", "injectedAt": _time.time()}
     )

@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING, Any, cast
 from personalclaw import (
     agent_cli_self_approval,
     approval_grants,
-    memory_locality,
     memory_reads,
     memory_writes,
+    place,
     secret_file_grants,
     subagent_endings,
 )
@@ -1217,8 +1217,9 @@ async def owed_context(turn: TurnRecord) -> None:
     # context — workspace, loop history, context-dir — so the session operates
     # with the project's cohesive shared context. First turn only (is_new); the
     # workspace is already the session cwd (bound at create).
-    if turn.is_new and turn.session.project_id:
-        _proj_pre = _runner._project_context_preamble(turn.session.project_id)
+    _project = place.of_session(turn.session).project_id if turn.is_new else ""
+    if _project:
+        _proj_pre = _runner._project_context_preamble(_project)
         if _proj_pre:
             turn.message = _runner._ahead_of_the_request(_proj_pre, turn.message)
     # Goal-loop capabilities (planner/quorum): a loop's confirmed
@@ -1319,7 +1320,8 @@ async def assembled(turn: TurnRecord) -> Next:
         session_key=turn.session_key,
         agent=turn.provider_agent or turn.session.agent or None,
         resumed=turn.resumed,
-        cwd=memory_locality.chat_folder(turn.session) or None,
+        # The folder whose memory the turn recalls: its place's source folder.
+        cwd=place.of_session(turn.session).source_folder or None,
         memory_store=turn.memory_store,
         compressed_history=turn.compressed,
         # The session's own prior turns — what a fresh runtime is restored FROM

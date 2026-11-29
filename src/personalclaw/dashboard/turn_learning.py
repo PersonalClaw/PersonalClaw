@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 
-from personalclaw import memory_locality, memory_writes
+from personalclaw import memory_writes, place
 from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_session_map import stamp_learned
 from personalclaw.dashboard.chat_utils import _agent_label
@@ -134,10 +134,10 @@ def _maybe_after_turn_review(
     correction = atr.is_correction_signal(user_message)
     from personalclaw.memory_service import service_for
 
-    # The memory this chat's turns read (``memory_locality.chat_folder``), handed over with its
-    # record store: what a folder chat learns stays in its folder, kept before any embedding model
-    # is bound.
-    folder = memory_locality.chat_folder(session) or None
+    # The memory this chat's turns read (its place's source folder, ``place.of_session``), handed
+    # over with its record store: what a folder chat learns stays in its folder, kept before any
+    # embedding model is bound.
+    folder = place.of_session(session).source_folder or None
     memory = state.context_builder.get_memory_for(folder, writes=True)
     svc = service_for(memory)
     # Preference-facet capture is a cheap no-LLM heuristic and the passive-learning

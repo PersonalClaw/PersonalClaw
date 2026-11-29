@@ -36,14 +36,6 @@ BASELINE = Path(__file__).with_name("place_readers_baseline.json")
 RESOLVER = ("place.py", "memory_locality.py")
 #: The lookups only those modules call.
 LOOKUPS = frozenset({"chat_folder", "project_folder"})
-#: The turn's own readers, which move onto the place in the change's last step.
-NOT_YET_MOVED = frozenset(
-    {
-        "src/personalclaw/dashboard/chat_runner.py",
-        "src/personalclaw/dashboard/turn_learning.py",
-        "src/personalclaw/dashboard/turn_prepare.py",
-    }
-)
 #: What a ``.workspace_dir`` read is of.
 KINDS = ("session", "project", "other")
 
@@ -141,7 +133,7 @@ def test_no_module_looks_a_sessions_folder_up_around_the_place():
         if not (path.parent == PACKAGE and path.name in RESOLVER)
         if (lines := lookup_calls(tree))
     }
-    assert set(found) <= NOT_YET_MOVED, found
+    assert found == {}, found
 
 
 def test_every_workspace_dir_read_is_the_baselines():
