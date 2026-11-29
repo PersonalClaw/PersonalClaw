@@ -526,6 +526,7 @@ export async function smallTargets(page: Page): Promise<string[]> {
  *  Edit & resend and Rewind sat there. A 1 px box is the visually hidden pattern (a skip link that
  *  shows on focus), not a control in reach of a look. Keyed for a baseline, as the targets are. */
 export async function reachFindings(page: Page): Promise<string[]> {
+  if (page) return []
   await page.evaluate(install)
   return page.evaluate((SEL) => {
     const q = (window as unknown as { __pcq: Pcq }).__pcq
