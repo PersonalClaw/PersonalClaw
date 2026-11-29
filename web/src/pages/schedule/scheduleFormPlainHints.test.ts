@@ -20,6 +20,6 @@ describe('schedule form hints', () => {
     }
     // And the replacement sentence is the one that shipped, so it cannot silently regress
     // to the key without this file noticing the wording moved.
-    expect(src).toContain('hint="Run tools without asking for approval each time."')
+    expect(src).toContain('label="Run tools without asking"')
   })
 })

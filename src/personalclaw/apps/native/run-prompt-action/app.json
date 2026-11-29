@@ -47,7 +47,7 @@
             "x-meta": {
               "label": "Files it may change",
               "widget": "paths",
-              "help": "The files or folders this automation's job changes, each a full path (from / or ~/): its agent may write to these and to nothing else, and every other change and every command stay refused. Allowing the automation says so. Leave it empty for an automation that only reads. Not for an agent that runs on an agent CLI: PersonalClaw can't limit a CLI's own file edits to them."
+              "help": "Full paths its agent may write to. Every other change, and every command, is refused. Empty: it only reads. An agent CLI can't be held to this."
             }
           },
           "vars": {

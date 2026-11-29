@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { ScheduleForm, MISSED_RUN_CHOICES, draftToPayload, emptyDraft, toDraft, type ScheduleDraft } from './ScheduleForm'
+import { ScheduleForm, MISSED_RUN_CHOICES, MISSED_TIME, draftToPayload, emptyDraft, toDraft, type ScheduleDraft } from './ScheduleForm'
 import type { ScheduleJob } from '../../lib/api'
 
 // ── What a missed time does is a setting she can see and change ──────────────────────────────────
@@ -61,21 +61,21 @@ function mount(over: Partial<ScheduleDraft> = {}) {
   const onChange = vi.fn()
   const draft: ScheduleDraft = { ...emptyDraft(), ...over }
   const view = render(<ScheduleForm draft={draft} onChange={onChange} triggerOnly />)
-  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Delivery, time zone, skip dates and missed runs/ }))
   return { onChange, view, draft }
 }
 
-const select = () => screen.getByRole('combobox', { name: 'What a missed time does' }) as HTMLSelectElement
+const select = () => screen.getByRole('combobox', { name: 'If a time is missed' }) as HTMLSelectElement
 const described = (el: HTMLElement) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent
 
 describe('the "If a time is missed" control', () => {
-  it('opens on "wait for me to decide" and says what that does', () => {
+  it('opens on "wait for me" and says what that does', () => {
     mount()
     expect(select().value).toBe('review')
-    expect(screen.getByRole('option', { name: 'Wait for me to decide' })).toBeTruthy()
-    expect(screen.getByRole('option', { name: 'Run it once, late' })).toBeTruthy()
-    expect(described(select())).toBe(MISSED_RUN_CHOICES[0].hint)
-    expect(MISSED_RUN_CHOICES[0].hint).toContain('waits on the Triggers page for you to run it or dismiss it')
+    expect(screen.getByRole('option', { name: 'Wait for me' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Run once, late' })).toBeTruthy()
+    expect(described(select())).toBe(`${MISSED_TIME} ${MISSED_RUN_CHOICES[0].hint}`)
+    expect(MISSED_RUN_CHOICES[0].hint).toContain('waits on the Triggers page for you to run or dismiss')
   })
 
   it('choosing to run it late sets catch_up, and the hint then says what that does', () => {
@@ -85,9 +85,8 @@ describe('the "If a time is missed" control', () => {
     expect(next.catch_up).toBe(true)
     view.rerender(<ScheduleForm draft={{ ...draft, catch_up: true }} onChange={onChange} triggerOnly />)
     expect(select().value).toBe('catch_up')
-    expect(described(select())).toBe(MISSED_RUN_CHOICES[1].hint)
-    expect(MISSED_RUN_CHOICES[1].hint).toContain('runs once by itself')
-    expect(MISSED_RUN_CHOICES[1].hint).toContain('how late it ran')
+    expect(described(select())).toBe(`${MISSED_TIME} ${MISSED_RUN_CHOICES[1].hint}`)
+    expect(MISSED_RUN_CHOICES[1].hint).toContain('runs once soon after PersonalClaw is back')
   })
 
   it('a saved schedule that catches up opens on that choice, and switching back turns it off', () => {
@@ -97,9 +96,8 @@ describe('the "If a time is missed" control', () => {
     expect((onChange.mock.calls.at(-1)?.[0] as ScheduleDraft).catch_up).toBe(false)
   })
 
-  it('both hints name both ways a time is missed', () => {
-    for (const choice of MISSED_RUN_CHOICES) {
-      expect(choice.hint).toContain('PersonalClaw was stopped or the computer was asleep')
-    }
+  it('names both ways a time is missed once, above whichever choice is shown', () => {
+    expect(MISSED_TIME).toContain('PersonalClaw was stopped or the computer was asleep')
+    for (const choice of MISSED_RUN_CHOICES) expect(choice.hint).not.toContain('asleep')
   })
 })

@@ -279,7 +279,7 @@ export function TriggerCreatePage({ onBack, onCreated, query, setQuery }: {
               ))}
             </div>
           )}
-          <Field label="Name" hint="A short label for this trigger."><TextInput required value={name} onChange={setName} placeholder="Morning briefing" autoFocus /></Field>
+          <Field label="Name"><TextInput required value={name} onChange={setName} placeholder="Morning briefing" autoFocus /></Field>
 
           {/* ── SECTION 1 · TRIGGER ── */}
           <SectionHeader icon={Zap} title="Trigger" subtitle="When this fires" />
@@ -347,7 +347,7 @@ export function TriggerCreatePage({ onBack, onCreated, query, setQuery }: {
               {pm.matcher === 'event_glob' && appEvents.length > 0 ? (
                 /* The declared app events, from the live registry. A source whose app is disabled is
                    absent, so the list only ever offers events that can actually fire. */
-                <Field label={pm.matcherLabel} hint="Pick a declared app event. Leave empty to fire on every app event.">
+                <Field label={pm.matcherLabel} hint="Empty: every app event.">
                   <Combobox options={appEvents} value={eventMatcher} onChange={setEventMatcher} placeholder="Pick an app event…" emptyText="No app events" />
                 </Field>
               ) : pm.matcher === 'event_glob' ? (
@@ -362,7 +362,7 @@ export function TriggerCreatePage({ onBack, onCreated, query, setQuery }: {
                   <div role="note" className="flex items-start gap-2 rounded-lg px-3 py-2 text-[0.8125rem] -mt-2" style={{ background: 'color-mix(in srgb, var(--color-warn) 10%, transparent)', color: 'var(--color-warn)' }}>
                     <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                     <span className="min-w-0 flex-1">
-                      No installed app contributes a trigger source yet, so nothing fires app events. This trigger will save and stay idle until you install one.
+                      No installed app sends events yet. This trigger saves and waits until one does.
                     </span>
                   </div>
                 </>

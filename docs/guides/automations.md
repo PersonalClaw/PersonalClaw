@@ -291,16 +291,16 @@ gateway that was not running at all are treated alike. A run only a minute or tw
 missed: it runs as usual.
 
 What a missed time does is a setting on each scheduled automation, **If a time is missed**, under
-**Advanced** when you create or edit it on the Automations page:
+**Delivery, time zone, skip dates and missed runs** when you create or edit it on the Automations page:
 
-- **Wait for me to decide** (the default). It does not run late by itself. The Automations page shows
+- **Wait for me** (the default). It does not run late by itself. The Automations page shows
   it under **Waiting for your decision**, with **Run now** and **Dismiss**, and the bell has one
   "Missed scheduled runs" notice saying how many were missed and why. Once the automation has run
   on schedule since, and that run did its work, the card goes on its own: a Run now would only
   repeat that run. Its history says the missed times were let go, as a **Dismiss** does. A one-time
   automation whose time was missed is switched off with its time taken, so nothing runs it later
   unless you choose **Run now**.
-- **Run it once, late.** It runs once by itself within a few minutes of PersonalClaw being back,
+- **Run once, late.** It runs once by itself within a few minutes of PersonalClaw being back,
   however many of its times were missed, and gets no card. Its history row reads **ran late**, with
   how many minutes after the time it stood in for. The notice still counts it, and says it will
   fire once on its own.
@@ -335,8 +335,8 @@ else wrote are left as they were. A merge restore never needs this: what it brin
 switched off already. Chat channels do not come back connected either: a snapshot never carries a
 channel's token, so on a new machine each channel connects only once you enter its token there.
 
-The **Automations** page shows **Paused by the restore** above the list with **Resume all**, badges
-each paused row *paused by the restore*, and gives each one's panel its own **Resume**. Once
+The **Automations** page shows **Paused after a restore** above the list with **Resume all**, badges
+each paused row *paused after a restore*, and gives each one's panel its own **Resume**. Once
 resumed, an automation runs at its next scheduled time; the time it waited is never counted as a
 missed time.
 
