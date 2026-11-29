@@ -2369,8 +2369,6 @@ write safely.
 
 ### 7.1 What it is
 
-Status: planned
-
 One function answers "can this capability be used now, and if not, what does the owner do":
 `readiness.capability_readiness(subject) -> Readiness`. Every surface that says a capability is not
 ready (a Tools card, a Store card, a Settings provider card, the composer, a tool call's failure, the
