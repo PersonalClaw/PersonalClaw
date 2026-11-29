@@ -670,6 +670,27 @@ const INLINE_COMPONENTS: Record<string, React.ComponentType<any>> = {
   img({ alt }: any) { return typeof alt === 'string' && alt ? <span>{alt}</span> : null },
 }
 
+/** ── `still` mode: the block renderer drawn as a picture, for a body's face on a card ─────
+ *
+ *  A card is one click target (`TileButton`), so the body drawn on it can hold nothing to press,
+ *  open or fetch: a link inside a button is a control in a control. `still` keeps every block
+ *  (headings, lists, tables, quotes, fences) and takes the inline sinks' answers for the rest:
+ *  a link is its words, an image its alt text, a fence its plain code (no Copy, no diagram, no
+ *  highlighting to pay for), and a task's checkbox is left out. Same entry point, same pipeline,
+ *  same HTML and URL policy. */
+const STILL_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  ...COMPONENTS,
+  code({ className, children }: any) {
+    const { kind, str } = codeShape({ className, children, inPre: useContext(InPre) })
+    const InlineCode = INLINE_COMPONENTS.code
+    if (kind === 'inline') return <InlineCode>{children}</InlineCode>
+    return <pre data-type="body-s" className="my-m overflow-hidden whitespace-pre-wrap rounded-lg bg-surface-low px-m py-s font-mono leading-relaxed">{str}</pre>
+  },
+  a: INLINE_COMPONENTS.a,
+  img: INLINE_COMPONENTS.img,
+  input() { return null },
+}
+
 // Bare file paths inside prose (not just inline-code): /a/b.ext, ~/a/b.ext, ~/b.ext, or
 // workspace-relative a/b.ext with an extension. Conservative to avoid prose.
 const BARE_FILE_RE = /((?:~\/|\.{0,2}\/)?[\w.\-]+(?:\/[\w.\-]+)+\.\w{1,8}|~\/[\w.\-]+\.\w{1,8})/g
@@ -856,13 +877,13 @@ function stringifyChildren(v: unknown): string {
 }
 
 /** Plain markdown (no widget split) — the inner renderer. */
-function MarkdownText({ children, onFileClick, chatSessionKey, citations, beside = false, sourceOf, breaks = false }: {
+function MarkdownText({ children, onFileClick, chatSessionKey, citations, beside = false, sourceOf, breaks = false, still = false }: {
   children: string; onFileClick?: (path: string) => void; chatSessionKey?: string; citations?: MemoryCitation[]; beside?: boolean; sourceOf?: SourceOf
-  breaks?: boolean
+  breaks?: boolean; still?: boolean
 }) {
   // One set of components for as long as what they close over holds: a new set is a new type for
   // every block, which remounts it (losing the focus on its controls and highlighting it again).
-  const components = useMemo(() => componentsWith(onFileClick, chatSessionKey, citations, beside, sourceOf), [onFileClick, chatSessionKey, citations, beside, sourceOf])
+  const components = useMemo(() => (still ? STILL_COMPONENTS : componentsWith(onFileClick, chatSessionKey, citations, beside, sourceOf)), [still, onFileClick, chatSessionKey, citations, beside, sourceOf])
   return <ReactMarkdown remarkPlugins={breaks ? REMARK_BREAKS : REMARK} rehypePlugins={REHYPE} urlTransform={markdownUrl} components={components}>{children}</ReactMarkdown>
 }
 
@@ -893,7 +914,7 @@ export function parseInline(text: string, { line = false, hits = false }: { line
 /** The number of the source a link's address is, or undefined for a link that is no source. */
 export type SourceOf = (href: string) => number | undefined
 
-export const Markdown = memo(function Markdown({ children, className, inline, line, breaks, hits, widgets, onFileClick, chatSessionKey, messageTs, streaming, citations, beside, sourceOf }: {
+export const Markdown = memo(function Markdown({ children, className, inline, line, breaks, hits, still, widgets, onFileClick, chatSessionKey, messageTs, streaming, citations, beside, sourceOf }: {
   children: unknown; className?: string; onFileClick?: (path: string) => void
   /** Render into a `<span>` with block containers flattened, for a sink that cannot hold a
    *  block — a `line-clamp`-ed card description, a `<p>`-typed field hint, or prose inside a
@@ -909,6 +930,9 @@ export const Markdown = memo(function Markdown({ children, className, inline, li
   /** Inline and line modes: the search index's `<<…>>` marks become `<mark>`s, inside a code
    *  span or across a bold run too; an unpaired mark stays text. */
   hits?: boolean
+  /** Block mode drawn as a picture, for a body's face inside a click target (a library card):
+   *  every block kept, nothing to press, open or fetch (`STILL_COMPONENTS`). Runs no widget. */
+  still?: boolean
   /** Run `<widget>` blocks in their sandboxed frames. For the agent's own chat replies only —
    *  the dashboard chat is where the model is given the widget contract. Without it a widget
    *  tag is embedded HTML like any other, and is shown as text. */
@@ -943,11 +967,11 @@ export const Markdown = memo(function Markdown({ children, className, inline, li
   }
   // Split out `<widget>` blocks where the caller runs them; render each as a sandboxed
   // iframe, prose as MD.
-  const segments = widgets ? parseWidgetBlocks(text, streaming) : null
+  const segments = widgets && !still ? parseWidgetBlocks(text, streaming) : null
   const offerBeside = !!beside && !streaming
   if (!segments || (segments.length === 1 && segments[0].type === 'md')) {
     // A body clips what it draws to its own box (`.md-clip` in tokens.css), as a message's frame does.
-    return <div className={`md-clip text-on-surface ${className ?? ''}`}><MarkdownText onFileClick={onFileClick} chatSessionKey={chatSessionKey} citations={citations} beside={offerBeside} sourceOf={sourceOf} breaks={breaks}>{text}</MarkdownText></div>
+    return <div className={`md-clip text-on-surface ${className ?? ''}`}><MarkdownText onFileClick={onFileClick} chatSessionKey={chatSessionKey} citations={citations} beside={offerBeside} sourceOf={sourceOf} breaks={breaks} still={still}>{text}</MarkdownText></div>
   }
   let wi = 0
   return (

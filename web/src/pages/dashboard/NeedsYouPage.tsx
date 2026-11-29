@@ -20,7 +20,6 @@ import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDeta
 import { Group } from './Group'
 import { ENDED_ELSEWHERE, NeedCard, NeedTagRow, NeedsUnreadable, needHeading, needName, rowKey, type Outcome } from './NeedCards'
 import { NeedPanel, panelOwnsBody } from './needs/NeedPanel'
-import { LARGE_LIST } from './RunningLane'
 import { useNeedActions } from './useNeedActions'
 
 // ── Needs you: the one place to make the decisions waiting on you ─────────────────────────────────
@@ -56,9 +55,6 @@ export const GROUP_REFS: Record<'needs-you', string> = {
 /** The preset's own id, which `#/mission-control` opens: one string, one place. */
 export const MISSION_CONTROL_VIEW_ID = 'mission-control'
 
-/** How many proposals and notes To review shows while asks wait, before it fills its last row. */
-export const REVIEW_WHILE_ASKS = 3
-
 /** How long after your last press, key or scroll in the list it still holds still. */
 export const HOLD_MS = 2000
 
@@ -70,30 +66,6 @@ const FOLLOW_MS = 150
 const COLUMNS = 'grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))]'
 
 const GONE = ENDED_ELSEWHERE
-
-/** How many columns *grid* draws now, read off its computed tracks. */
-function columnsOf(grid: HTMLElement | null): number {
-  if (!grid) return 1
-  const tracks = getComputedStyle(grid).gridTemplateColumns
-  const n = tracks ? tracks.split(/\s+/).filter((t) => t && t !== 'none').length : 1
-  return Math.max(1, n)
-}
-
-/** The column count *grid* draws, read when it mounts (it is drawn only once the list has rows)
- *  and again whenever it resizes. */
-function useColumns(grid: HTMLElement | null, oneColumn: boolean): number {
-  const [n, setN] = useState(1)
-  useLayoutEffect(() => {
-    if (oneColumn) { setN(1); return }
-    const read = () => setN(columnsOf(grid))
-    read()
-    if (!grid || typeof ResizeObserver !== 'function') return
-    const seen = new ResizeObserver(read)
-    seen.observe(grid)
-    return () => seen.disconnect()
-  }, [grid, oneColumn])
-  return n
-}
 
 /** Whether the list holds still: the pointer over it, the focus in it, an answer on its way, or
  *  under `HOLD_MS` since a press, key or scroll in it. */
@@ -166,7 +138,6 @@ function useHeldRows(latest: NeedsYouRow[], holding: boolean, selected: string) 
 export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
   const needs = useNeedsYou()
   const listRef = useRef<HTMLElement>(null)
-  const [reviewGrid, setReviewGrid] = useState<HTMLUListElement | null>(null)
   const connection = useGatewayConnection()
   const offline = connection.state === 'disconnected'
   const { outcomes, actions } = useNeedActions(needs.refresh)
@@ -196,14 +167,7 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
     })
   }
   const panelOpen = open !== ''
-  const columns = useColumns(reviewGrid, panelOpen)
-  const [allAsks, setAllAsks] = useState(false)
-  const [allReview, setAllReview] = useState(false)
-  // An `?open=` past the fold unfolds its group.
-  const openIndex = (list: NeedsYouRow[]) => list.findIndex((r) => rowKey(r) === open)
-  const asksShown = allAsks || openIndex(asks) >= LARGE_LIST ? asks : asks.slice(0, LARGE_LIST)
-  const reviewCap = asks.length > 0 ? Math.ceil(REVIEW_WHILE_ASKS / columns) * columns : LARGE_LIST
-  const reviewShown = allReview || openIndex(review) >= reviewCap ? review : review.slice(0, reviewCap)
+  // Every card shows, in both groups: nothing waits behind a Show all (golani's Dec 5 walkthrough).
   const followTimer = useRef<number | undefined>(undefined)
   const [followed, setFollowed] = useState('')
   const select = useCallback((key: string) => { setFollowed(''); setQuery({ open: key }) }, [setQuery])
@@ -347,26 +311,12 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
             {asks.length > 0 || needs.unreadable.length > 0 ? (
               <Group id="needs-you-waiting" label="Waiting on your answer" count={needs.unreadable.length > 0 ? null : asks.length}>
                 <NeedsUnreadable unreadable={needs.unreadable} nothingElse={asks.length === 0} />
-                {asks.length > 0 ? <ul className={`grid gap-s ${grid}`} data-need-group="waiting">{asksShown.map(card)}</ul> : null}
-                {asks.length > asksShown.length || allAsks ? (
-                  <div>
-                    <Button size="xs" variant="ghost-accent" ariaExpanded={allAsks} className={TOUCH_TARGET} onClick={() => setAllAsks((was) => !was)}>
-                      {allAsks ? `Show the first ${LARGE_LIST}` : `Show all ${asks.length}`}
-                    </Button>
-                  </div>
-                ) : null}
+                {asks.length > 0 ? <ul className={`grid gap-s ${grid}`} data-need-group="waiting">{asks.map(card)}</ul> : null}
               </Group>
             ) : null}
             {review.length > 0 ? (
               <Group id="needs-you-review" label="To review" count={review.length}>
-                <ul ref={setReviewGrid} className={`grid gap-s ${grid}`} data-need-group="review">{reviewShown.map(card)}</ul>
-                {review.length > reviewShown.length || allReview ? (
-                  <div>
-                    <Button size="xs" variant="ghost-accent" ariaExpanded={allReview} className={TOUCH_TARGET} onClick={() => setAllReview((was) => !was)}>
-                      {allReview ? 'Show fewer to review' : `Show all ${review.length} to review`}
-                    </Button>
-                  </div>
-                ) : null}
+                <ul className={`grid gap-s ${grid}`} data-need-group="review">{review.map(card)}</ul>
               </Group>
             ) : null}
           </>
