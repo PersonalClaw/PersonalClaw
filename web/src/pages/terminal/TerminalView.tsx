@@ -246,7 +246,7 @@ export function TerminalView({ tab, onExited, onClose, onSession }: { tab: TermT
           `aria-describedby` so it is announced on arrival too. Never `aria-hidden` — an
           `aria-describedby` target must stay readable after it fades. */}
       <div id={hintId}
-        className={`pointer-events-none absolute right-2 top-1.5 rounded-pill bg-surface-high/90 px-2 py-0.5 text-on-surface-low text-[0.6875rem] transition-opacity ${hintRead ? 'opacity-0' : 'opacity-0 group-focus-within:opacity-100'}`}>
+        className={`pointer-events-none absolute right-2 top-1.5 rounded-pill bg-surface-high/90 px-2 py-0.5 text-on-surface-low text-[0.75rem] transition-opacity ${hintRead ? 'opacity-0' : 'opacity-0 group-focus-within:opacity-100'}`}>
         Enter to type here · Esc Esc to leave
       </div>
 

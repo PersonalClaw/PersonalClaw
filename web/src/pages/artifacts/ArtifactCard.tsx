@@ -107,7 +107,7 @@ function ExcerptPreview({ content }: { content: string }) {
 function Placeholder({ tone, label }: { tone: string; label: string }) {
   return (
     <div className="flex h-full w-full items-center justify-center">
-      <span className="rounded-pill px-2.5 py-1 text-[0.6875rem]" style={{ background: `color-mix(in srgb, ${tone} 14%, transparent)`, color: tone }}>{label}</span>
+      <span className="rounded-pill px-2.5 py-1 text-[0.75rem]" style={{ background: `color-mix(in srgb, ${tone} 14%, transparent)`, color: tone }}>{label}</span>
     </div>
   )
 }
@@ -283,7 +283,7 @@ export const ArtifactCard = memo(function ArtifactCard({ art, onOpen }: {
           <Icon size={13} style={{ color: km.tone }} className="shrink-0" />
           <span className="truncate text-on-surface text-[0.8125rem]" style={fvs(500)}>{art.name}</span>
         </div>
-        <div className="flex items-center gap-1.5 text-on-surface-low text-[0.6875rem]">
+        <div className="flex items-center gap-1.5 text-on-surface-low text-[0.75rem]">
           <span>{km.label}</span>
           <span>· v{art.version}</span>
           {art.collection && <span className="truncate rounded-pill bg-surface-high px-1.5">{art.collection}</span>}

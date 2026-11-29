@@ -281,7 +281,7 @@ function Group({ title, count, shown, lines, manage }: {
           </ul>
         )}
       {shown < count && (
-        <p className="text-on-surface-low text-[0.6875rem]">Showing {shown} of {count}.</p>
+        <p className="text-on-surface-low text-[0.75rem]">Showing {shown} of {count}.</p>
       )}
       {manage && <TextLink href={manage.href} size="xs">{manage.label}</TextLink>}
     </div>
