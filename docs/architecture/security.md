@@ -796,7 +796,10 @@ call's input names, a patch's changes included); a file-backed artifact, which n
 (`write_scope.problem`); and the agent's shell, whose screen refuses a command that names one and
 does more than read it, a `git config` that sets, unsets or edits a setting at any scope, and a
 `git remote` that adds, renames, removes or re-points a remote, which writes the repository's
-settings the same way (`command_effects` reads which settings it writes). Reading them is untouched, and so is running a
+settings the same way, as does making a repository with settings the command brings (`git init
+--template`, a clone's `-c`, `--config` or `--template`, a git setting on its command line, or one
+handed in by `GIT_TEMPLATE_DIR` or a `GIT_CONFIG*` variable in front of it or through `env`)
+(`command_effects` reads which settings it writes). Reading them is untouched, and so is running a
 startup file in the agent's own shell (`source ~/.zshrc`).
 
 The fence holds less of them. The macOS profile denies writes to the owner's own git settings and
