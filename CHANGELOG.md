@@ -24,6 +24,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **A workflow run or definition opens beside the Workflows list instead of leaving it. Each row is one line, and a run waiting on you shows its question. You can answer it or retry a failed run in the panel, just as on the run's page. A definition's panel leads with Run, Edit and Delete.**
 - **A dialog closes the way it opened: it sinks back to the size and place it rose from. This holds for every dialog and confirm, the screen-snip crop and the update sheet.**
 
+### Fixed
+
+- **With Reduce Transparency on (System Settings › Accessibility › Display), nothing frosts what is behind it. Dialog backdrops keep their dim without the blur, and glass menus and panels are solid.**
+
 ## [0.4.3] — 2026-11-29
 
 This release brings calendars to the agent, lets an answer take a reaction, and keeps what you queue. Apps can add calendars beside the ones you share and say whether you're on duty. A finished answer takes a 👍, 👎, ❤️, 🎉 or 🤔 that the agent reads. Messages queued behind a running turn survive a restart. A model whose vendor may train on what you send is labelled, never picked for you, and kept out of Incognito and Temporary chats. A run whose model fails is answered by the next model in its chain. `personalclaw run` reports one typed result and exits by how the turn ended. It also tightens how keys and passwords are masked, what a restore brings back, how links inside the home are read, how a gateway proves it is yours, and how a memory change you deny is kept out. Home, Projects, the Inbox, Automations and Tools read more simply, and a release can carry the companion's Android APK.
