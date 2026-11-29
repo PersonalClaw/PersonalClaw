@@ -1589,9 +1589,13 @@ async def send(turn: TurnRecord) -> None:
         )
     else:
         # This runner says which model answered (the live line and the reply's meta below),
-        # so the turn may fall back down its chain if its model fails before any output.
+        # so the turn may fall back down its chain if its model fails before any output: a
+        # turn someone attends, and a loop's, whose live line is its activity on the loop's page.
+        # Any other unattended turn keeps the failure until where its run is read says it.
         announce_failover = getattr(turn.client, "announce_failover", None)
-        if callable(announce_failover):
+        if callable(announce_failover) and _runner.says_its_substitute(
+            turn.session, unattended=turn._unattended_turn
+        ):
             announce_failover()
         # What fills this turn's message, by part, for a runtime that keeps the conversation
         # and measures it whole (`context_parts`); one that keeps its own ignores it.

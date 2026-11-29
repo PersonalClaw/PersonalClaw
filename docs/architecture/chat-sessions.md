@@ -875,7 +875,14 @@ permission request through the gates in `turn_permission`), `turn_settle`, `turn
    answers says so before its reply, as an `EVENT_MODEL_SUBSTITUTION` the chat
    runner turns into the same `model_substitution` line and reply meta ("Ran on
    Y instead of X: it failed before it replied (…).") and a room writes as a
-   note in the member's slot. The turn's terminal `EVENT_COMPLETE` names the
+   note in the member's slot. An unattended run falls back the same way, said
+   where that run is read: a workflow stage's helper on its step row
+   (`model_substituted`), an automation's agent first in its run's trace in the
+   automation's history (`SubagentInfo.model_substituted`, `triggers/settle.py`),
+   and a loop's worker on the loop's activity and its reply. No notification is
+   raised for it. A turn moves only when its caller says the substitute
+   (`announce_failover`); every other unattended caller (a scheduled turn, a
+   chat's helper) keeps the failure. The turn's terminal `EVENT_COMPLETE` names the
    model that answered (`served_model_ref`), and the chat records and prices the
    turn by that model's id: its `usage/turns.jsonl` row, its "Turn complete"
    line and `meta.turn_telemetry` (every ledger write does,

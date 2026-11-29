@@ -118,12 +118,17 @@ def _what_its_row_says(info: Any, status: str, error: str) -> str:
 def _what_its_trace_says(info: Any, status: str, said: str) -> str:
     """The trace of the row of the agent *info* describes: a failed one's line, then what it had
     written before it failed (`schedule_history.failure_trace`), where it was the line alone; ""
-    for any other, whose trace is its line."""
+    for any other, whose trace is its line. A run whose model failed before it replied and the
+    next model of its chain answered says so first (`SubagentInfo.model_substituted`), whatever
+    its ending: a substitute is never silent."""
     from personalclaw.schedule_history import failure_trace
 
-    if status != "failure":
-        return ""
-    return failure_trace(said, printed=str(getattr(info, "result", "") or ""))
+    substituted = " ".join(str(s) for s in getattr(info, "model_substituted", None) or () if s)
+    if status == "failure":
+        trace = failure_trace(said, printed=str(getattr(info, "result", "") or ""))
+    else:
+        trace = said if substituted else ""
+    return f"{substituted}\n\n{trace}".strip() if substituted else trace
 
 
 def settle_agent_run(

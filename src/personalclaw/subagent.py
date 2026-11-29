@@ -14,7 +14,7 @@ import logging
 import os
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Protocol, TypeGuard
@@ -43,6 +43,7 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 from personalclaw.llm.events import (
+    EVENT_MODEL_SUBSTITUTION,
     TOOL_META_APPROVAL_WAIVED,
     TOOL_META_AUTO_DENIED,
     refusal_audit,
@@ -347,6 +348,38 @@ class SubagentInfo:
     #: step it ran settles as the ceiling's stop (`workflows.stage_settlement`), never as a failure
     #: of the step. ``{}`` when no ceiling ended it. Last, as above.
     spend_cap: dict[str, str] = field(default_factory=dict)
+    #: "Ran on X instead of Y: why" for each turn its model failed before it replied and the next
+    #: model of its chain answered, in order (``llm.events.EVENT_MODEL_SUBSTITUTION``). Only a run
+    #: whose caller says it where the run is read falls back at all (:func:`says_its_substitute`):
+    #: a workflow step's row and an automation's run. ``[]`` when none did. Last, as above.
+    model_substituted: list[str] = field(default_factory=list)
+
+
+def says_its_substitute(info: SubagentInfo) -> bool:
+    """Whether the run *info* describes may fall back down its model chain when its model fails
+    before it replies (``NativeAgentRuntime.announce_failover``): a workflow stage's, whose step
+    row says it (``workflows.step_usage``), and an automation's, whose run says it
+    (``triggers.settle``). Any other keeps the failure: what reads it does not say a substitute."""
+    return bool(info.workflow_run or info.trigger_id)
+
+
+async def _said(
+    info: SubagentInfo, client: Any, events: AsyncIterator[LLMEvent]
+) -> AsyncIterator[LLMEvent]:
+    """The run's turn as *client* streams it (*events*), falling back down its model chain where
+    its caller says the substitute (:func:`says_its_substitute`), each substitute's sentence kept
+    on *info* (``SubagentInfo.model_substituted``) as it passes.
+
+    The fallback is asked for on the first event read, before the stream has started its turn
+    (``TurnFallback.begin`` takes what was asked as the turn starts)."""
+    from personalclaw.llm_helpers import let_fail_over
+
+    if says_its_substitute(info):
+        let_fail_over(client)
+    async for event in events:
+        if event.kind == EVENT_MODEL_SUBSTITUTION:
+            info.model_substituted.append(str(event.text or ""))
+        yield event
 
 
 # Delivery callback: a BATCH of completed subagents that all share one
@@ -1986,7 +2019,7 @@ class SubagentManager:
         # The turn's terminal event, which says how it stopped (`SubagentTier.settle`).
         ending: LLMEvent | None = None
         async with closing_stream(spent_rows(client.stream(full_message), spent)) as events:
-            async for event in events:
+            async for event in _said(info, client, events):
                 if event.kind == EVENT_TEXT_CHUNK:
                     result_text += event.text
                     write_result_chunk(info.id, event.text)

@@ -510,6 +510,15 @@ def refused_on_a_substitute(state: DashboardState, session: _ChatSession, client
     return True
 
 
+def says_its_substitute(session: object, *, unattended: bool) -> bool:
+    """Whether a turn of *session* says a model that answers in place of its own where its run is
+    read, so the turn may fall back down its chain (``NativeAgentRuntime.announce_failover``): a
+    turn someone attends (the live line and the reply), and a loop's worker or planner, whose live
+    line is the loop's activity on its page and whose reply keeps it. Any other unattended turn
+    keeps the failure: nothing that reads its run says the substitute yet."""
+    return not unattended or getattr(session, "_app", "") in LOOP_WORK_APPS
+
+
 def model_axis_for(session: object, *, folder: str | None = None) -> str:
     """The axis a chat turn's inner model resolves on, which is also the axis the spend guard
     meters it on: ``loops`` for a loop's worker and planner, else the person's own chat axis

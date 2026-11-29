@@ -3512,7 +3512,8 @@
     {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "stopped_by_you"},
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "ended_by"},
     {"annotation": "dict[str, str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "started_on"},
-    {"annotation": "dict[str, str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "spend_cap"}
+    {"annotation": "dict[str, str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "spend_cap"},
+    {"annotation": "list[str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "model_substituted"}
    ],
    "returns": "None"
   },

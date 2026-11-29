@@ -147,4 +147,7 @@ def subagent_usage(info: Any) -> StepUsage:
         + int(getattr(info, "output_tokens", 0) or 0),
         cost_usd=float(getattr(info, "cost_usd", 0.0) or 0.0) if priced else None,
         model=str(getattr(info, "model", "") or ""),
+        # Each turn its model failed before it replied and the next model of its chain answered,
+        # as the run said it (`SubagentInfo.model_substituted`).
+        substitutions=tuple(str(s) for s in getattr(info, "model_substituted", None) or () if s),
     )
