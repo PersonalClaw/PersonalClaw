@@ -397,7 +397,10 @@ verdict says all it must fix:
   it put there, at `main`'s caps, and the head's entries for every other test. A change that
   alters a contract row lands in two merges: the row first, passing
   `main`'s old row, then its use (the `docker` word: #5510, then #5507). Relaxing a row is
-  narrowing a check, and goes to core review.
+  narrowing a check, and goes to core review. A new `continue-on-error` or `|| true` site is
+  such a change, since its entry in `tests/ci_masking.py` is `main`'s: the entry lands first
+  marked `pending`, which may match nothing while its file is absent from the tree, then the
+  site, then a change that drops the mark.
 
   The `contract` job points the branch `contract-run/<head>` at `main`'s tip with the controller
   App's token and runs `main`'s `contract.yml` there with its own token (`actions: write`). The

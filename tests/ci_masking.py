@@ -71,6 +71,11 @@ class Tolerated:
     #: The form of its leg it is for, when the leg has two (random-order: its two orders written
     #: out, or its entry run through run-job): an entry for the other form is not looked for.
     form: str = ""
+    #: Waiting for its use: it may match nothing while its ``file`` is absent from the tree, and
+    #: once the file is there it must match like any other entry. A contract row lands before its
+    #: use (docs/maintainers/ci.md), and main's row is the one that judges the use, so a new site's
+    #: entry lands first, pending, then the site, then a change that drops the mark.
+    pending: bool = False
 
 
 _MERGE = ".github/workflows/merge.yml"
@@ -219,6 +224,16 @@ TOLERATED: tuple[Tolerated, ...] = (
         None,
         "Best effort by design: the website is a separate repository, and the release is done.",
     ),
+    Tolerated(
+        ".github/workflows/android-apk.yml",
+        ("build", "sign"),
+        None,
+        "On a release only (the key's expression is the v* tag test): a failed APK skips the APK, "
+        "never the release. Each job ends by saying so as an error, the manifest notes that the "
+        "release has no APK, and a rehearsal, on main, still fails loudly "
+        "(tests/rails/test_ci_contract.py, the Android signing row).",
+        pending=True,
+    ),
     *(
         Tolerated(
             rel,
@@ -333,9 +348,11 @@ def violations(root: Path) -> list[str]:
             if not sid or f"steps.{sid}.outcome" not in later:
                 bad.append(f"{where} is continue-on-error, and no later step reads its outcome")
     bad += _read_together(sites, named)
-    for key in named:
+    for key, entry in named.items():
         if key not in sites:
             rel, job_id, step = key
+            if entry.pending and not (root / rel).exists():
+                continue
             what = f"step {step!r}" if step else "the job"
             bad.append(f"{rel}:{job_id}: the entry for {what} matches nothing: delete it")
     return bad
