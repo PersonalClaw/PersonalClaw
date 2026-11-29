@@ -990,10 +990,19 @@ command it runs (`run_bounds`, `apps/launch_egress.py`):
   schedule, a subagent nobody watches) and asked about in an attended one, with the host on the
   card, whatever Trust, YOLO or a standing grant would have said, with one exception: with YOLO
   on, a chat of your own in the dashboard runs a network command that only downloads from a host
-  it names, such as an install or a clone, unless that host is on Denied hosts. A network command
-  that sends anything still asks, and so do a host the command doesn't name and a download link
-  carrying a key or token PersonalClaw recognises. In a run whose egress tier is not `all`, a
-  command that goes ahead still runs with no network at all, whatever it names (§18).
+  it names, such as an install or a clone, unless that host is on Denied hosts. The same chat also
+  runs a plain `git pull` or `git fetch` from the repository's own remote: PersonalClaw reads that
+  remote's address (`git remote get-url`, read-only), and it goes ahead when the address is https,
+  ssh or git and its host is not on Denied hosts, when PersonalClaw's own agent runs it, whose shell
+  starts every command in the chat's folder. An agent CLI's pull still asks: its shell keeps
+  whatever folder an earlier `cd` left it in, so the remote read might not be the one it reaches.
+  The agent cannot change that address: `git remote add`, `set-url`, `rename`, `remove`,
+  `set-branches` and `git config` write `.git/config`, which only you may change. A pull or fetch
+  with `-c`, `-C`, `--upload-pack`, `--all`, submodules, a remote helper (`ext::`), a `file://` or
+  path remote, or anything else beside it still asks. A network command that sends anything still
+  asks, and so do any other host the command doesn't name and a download link carrying a key or
+  token PersonalClaw recognises. In a run whose egress tier is not `all`, a command that goes ahead
+  still runs with no network at all, whatever it names (§18).
   A program an app's code starts may also reach a host its manifest declares for that program, which
   its install review names; every such launch leaves an egress row in the audit log, and one toward
   any other host is stopped before it starts.

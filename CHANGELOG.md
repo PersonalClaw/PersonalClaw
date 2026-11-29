@@ -12,11 +12,16 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 - **The chat box has two pickers, Agent and Model, and a gear at its right edge that holds the chat's mode and its Execution Boundary (permission, folder, memory), and opens Chat preferences. Whatever of these is not the default (Plan, YOLO, Incognito) is named beside the gear, and a project's start box has the same gear.**
 - **Bring in helpers, a switch in the chat's gear, is on unless you turn it off. Off, the chat's agent starts no helpers on its own, and neither does a helper it already started: their `subagent_run` is refused with `helpers_off` and told to do the work itself. A helper already running finishes its work, and one you start yourself still starts. Whatever is off is named beside the gear (No helpers). `PATCH /api/chat/sessions/{session}/helpers` sets it.**
+- **With YOLO on, `git pull` and `git fetch` from your repository's own remote run without asking, in your own chats with PersonalClaw's own agent: the address is the one you configured, read with `git remote get-url`, and it must be https, ssh or git with a host off Denied. Any other option of git's, another command beside it, a remote helper, a local path, an agent CLI's pull (its shell keeps the folder an earlier `cd` left it in) and every push still ask.**
 
 ### Changed
 
 - **The Nix flake installs 0.4.3.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
+
+### Security
+
+- **An agent can no longer point your repository's remotes elsewhere: `git remote add`, `set-url`, `rename`, `remove` and `set-branches` change your repository's git settings (`.git/config`), which only you change, as `git config` already did.**
 
 ## [0.4.3] — 2026-11-29
 

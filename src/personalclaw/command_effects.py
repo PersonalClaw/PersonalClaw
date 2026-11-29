@@ -1233,6 +1233,12 @@ def _ref_list_operands(parsed: _Parsed) -> CommandEffects:
 _GIT_REMOTE_WRITES = frozenset(
     {"add", "rename", "remove", "rm", "set-head", "set-branches", "set-url"}
 )
+#: The ``git remote`` forms that change the repository's settings: where a remote points, which
+#: remotes there are, and what each fetches. Each writes ``.git/config``, as ``git config`` does,
+#: so the owner-only rule holds it (``owner_only``: a repository's git settings are hers), and a
+#: pull or fetch from the repository's own remote reaches the address she configured
+#: (``configured_remote``, F1b). ``set-head`` writes only a ref.
+_GIT_REMOTE_SETTINGS = frozenset({"add", "rename", "remove", "rm", "set-branches", "set-url"})
 _GIT_REMOTE_NETWORK_WRITES = frozenset({"prune", "update"})
 
 
@@ -1252,6 +1258,8 @@ def _git_remote(args: list[Word]) -> CommandEffects:
         parsed = _parse(rest, _Options(flags="n"), NONE)
         # Without -n, `show` asks the remote itself, over the network.
         return parsed.effects | (_READ if "-n" in parsed.seen else _NETWORK)
+    if sub.text in _GIT_REMOTE_SETTINGS:
+        return _REPO_WRITES | _writes_to(_GIT_CONFIG_SCOPES["--local"])
     if sub.text in _GIT_REMOTE_WRITES:
         return _REPO_WRITES
     if sub.text in _GIT_REMOTE_NETWORK_WRITES:
@@ -1423,6 +1431,8 @@ _GIT_FETCH_OPTIONS = frozenset(
     "-q --quiet -v --verbose --progress --depth --branch -b --single-branch --no-tags --ff-only "
     "--rebase --no-rebase --filter".split()
 )
+#: The same, as ``configured_remote`` reads a pull or fetch from the repository's own remote.
+GIT_FETCH_OPTIONS = _GIT_FETCH_OPTIONS
 
 
 def _git_remote_op(sub: str) -> _Read:

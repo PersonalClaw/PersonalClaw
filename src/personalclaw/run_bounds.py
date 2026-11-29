@@ -1096,19 +1096,15 @@ def fetched_from(event: Any, *, session_key: str, cwd: str) -> tuple[str, ...]:
     query out (``security.scan_exfiltration_urls``), nor any key or token the credential screen
     knows anywhere in it (``security.redact_credentials``). ``()`` for every other call, and for a
     run whose egress tier reaches nothing. What YOLO may answer past the list
-    (``approval_grants.yolo_fetch_hosts``)."""
+    (``approval_grants.yolo_fetch_hosts``). A ``git pull`` or ``git fetch`` from the repository's
+    own configured remote names no host, and is answered with that remote's host
+    (:func:`_configured_remote`, F1b), under the same Denied, secret and long-query screens."""
     from personalclaw.net.guard import host_matches
     from personalclaw.secret_file_grants import asked_of
     from personalclaw.security import redact_credentials, scan_exfiltration_urls
     from personalclaw.task_modes import shell_call_command
 
     if asked_of(event):
-        return ()
-    reach = _event_reach(event, session_key, cwd)
-    if not reach.hosts or not reach.only_fetches or replace(reach, hosts=()).asks:
-        return ()
-    policy = shell_egress_policy(session_key)
-    if policy is None or any(host_matches(h, tuple(policy.deny_hosts)) for h in reach.hosts):
         return ()
     title = str(getattr(event, "title", "") or "")
     runs = shell_call_command(
@@ -1117,8 +1113,46 @@ def fetched_from(event: Any, *, session_key: str, cwd: str) -> tuple[str, ...]:
         getattr(event, "tool_input", ""),
         getattr(event, "risk_level", "") or "",
     )
+    hosts = _configured_remote(event, runs, cwd)
+    if hosts and replace(_event_reach(event, session_key, cwd), hosts=(), unnamed_host=False).asks:
+        hosts = ()  # the remote's host is all F1b answers: anything else that asks still does
+    hosts = hosts or _named_fetch(event, session_key, cwd)
+    if not hosts:
+        return ()
+    policy = shell_egress_policy(session_key)
+    if policy is None or any(host_matches(h, tuple(policy.deny_hosts)) for h in hosts):
+        return ()
     text = f"{title}\n{runs}"
-    return () if scan_exfiltration_urls(text) or redact_credentials(text)[1] else reach.hosts
+    return () if scan_exfiltration_urls(text) or redact_credentials(text)[1] else hosts
+
+
+def _named_fetch(event: Any, session_key: str, cwd: str) -> tuple[str, ...]:
+    """The hosts a call's reading says it only fetches from, each named, when that is all that
+    puts it to a person; ``()`` otherwise."""
+    reach = _event_reach(event, session_key, cwd)
+    if not reach.hosts or not reach.only_fetches or replace(reach, hosts=()).asks:
+        return ()
+    return reach.hosts
+
+
+def _configured_remote(event: Any, runs: str, cwd: str) -> tuple[str, ...]:
+    """The host of the repository's own configured remote, when *event* is the native runtime's
+    own shell call and *runs* is exactly a ``git pull`` or ``git fetch`` from it, run in *cwd*
+    (``configured_remote.fetch_host``, F1b): its reading names no host, and the remote is the
+    owner's, whose address the agent cannot change.
+
+    Only the native runtime's: its shell starts each command afresh in the chat's folder, the one
+    read here. An agent CLI's shell keeps whatever folder an earlier ``cd`` left it in, which its
+    call does not say, so the remote read here might not be the one its pull reaches; it asks."""
+    from personalclaw import configured_remote
+
+    native_shell = (
+        str(getattr(event, "title", "") or "") == "bash"
+        and not getattr(event, "tool_kind", "")
+        and isinstance(getattr(event, "tool_input", None), dict)
+    )
+    host = configured_remote.fetch_host(runs or "", cwd) if native_shell else None
+    return (host,) if host else ()
 
 
 def screen(hooks: Any, event: Any, session_key: str, cwd: str) -> tuple[Any, bool]:
