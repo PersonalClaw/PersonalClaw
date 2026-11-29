@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Layers, Loader2 } from 'lucide-react'
-import { Toggle } from '../../ui/Toggle'
+import { Toggle, TOUCH_TARGET } from '../../ui/Toggle'
+import { Button } from '../../ui/Button'
 import { api, type ToolGroupsData } from '../../lib/api'
 
 /** Tool groups — the Tools-page surface for the tool-surface
@@ -12,7 +13,11 @@ import { api, type ToolGroupsData } from '../../lib/api'
  *  durability the mechanism doesn't have. What IS configurable is the feature
  *  flag (one switch here) and the per-surface defaults (config), so those are what
  *  the tile exposes — alongside the read-only partition, which is derived from the
- *  registered providers, and a plain statement of what each surface starts with. */
+ *  registered providers, and a plain statement of what each surface starts with.
+ *
+ *  It sits above the Tools list, so at rest it is its heading row and one line, what the switch
+ *  does now; Details holds the rest (the groups, what each surface starts with, where to tune it). A
+ *  group this install cannot offer stays in view: it is the one thing here that is wrong. */
 
 const SURFACE_LABEL: Record<string, string> = {
   chat: 'Chat',
@@ -30,6 +35,7 @@ const SURFACE_HINT: Record<string, string> = {
 
 export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   const groups = data.groups
   const offerable = useMemo(() => groups.filter((g) => g.offerable), [groups])
   const hidden = useMemo(() => groups.filter((g) => !g.offerable), [groups])
@@ -64,7 +70,23 @@ export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onCh
         </div>
       </div>
 
-      <div className="rounded-lg bg-surface-container px-m py-m">
+      <div className="flex flex-wrap items-center gap-s">
+        <p data-type="body-s" className="min-w-0 flex-1 text-on-surface-low">
+          {data.enabled ? 'On: background, autonomous and helper runs start focused.' : 'Off: every session loads every tool.'}
+        </p>
+        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className={TOUCH_TARGET}>{open ? 'Hide details' : 'Details'}</Button>
+      </div>
+
+      {hidden.length > 0 && (
+        <p data-type="caption" className="mt-s text-on-surface-low leading-relaxed">
+          <span className="text-warn">Not available in this install:</span>{' '}
+          {hidden.map((g) => g.display).join(', ')} — the capability these tools need
+          isn’t configured, so they’re hidden rather than offered in a state where
+          they’d fail.
+        </p>
+      )}
+
+      {open && <div className="mt-s rounded-lg bg-surface-container px-m py-m">
         <p data-type="body-s" className="text-on-surface-low leading-relaxed">
           Every tool schema an agent carries costs context on every turn. Groups let a
           session load only the groups it needs and pick up the rest on demand — the
@@ -93,15 +115,6 @@ export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onCh
             </span>
           ))}
         </div>
-
-        {hidden.length > 0 && (
-          <p data-type="caption" className="mt-m text-on-surface-low leading-relaxed">
-            <span className="text-warn">Not available in this install:</span>{' '}
-            {hidden.map((g) => g.display).join(', ')} — the capability these tools need
-            isn’t configured, so they’re hidden rather than offered in a state where
-            they’d fail.
-          </p>
-        )}
 
         {/* Shown whether or not the feature is on (issue 573). Hiding it while disabled left
             the only place these defaults are visible unreachable until you flipped the flag —
@@ -153,7 +166,7 @@ export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onCh
               groups existed.
             </p>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { McpPoolTile } from './ToolsPage'
 import type { McpPoolStats } from '../../lib/api'
 
@@ -38,12 +38,20 @@ const base: McpPoolStats = {
   reused: 6,
 }
 
+/** The tile with its Details open, where it draws a button to open them: at rest it is one line. */
+function renderOpen(stats: McpPoolStats | null) {
+  const view = render(<McpPoolTile stats={stats} />)
+  const details = screen.queryByRole('button', { name: 'Details' })
+  if (details) fireEvent.click(details)
+  return view
+}
+
 const labels = (c: HTMLElement) =>
   [...c.querySelectorAll('.rounded-lg')].map((d) => d.textContent?.replace(/^\d+/, '').trim())
 
 describe('configured_servers is shown and gates the tile', () => {
   it('renders the configured count', () => {
-    const { container } = render(<McpPoolTile stats={base} />)
+    const { container } = renderOpen(base)
     expect(container.textContent).toContain('Configured')
     expect(labels(container)[0]).toBe('Configured')  // the denominator leads
   })
@@ -51,27 +59,25 @@ describe('configured_servers is shown and gates the tile', () => {
   it('renders for a pool with servers configured but nothing spawned yet', () => {
     // The old gate (`live_connections || spawns`) hid this entirely. "4 configured, 0 live" is a
     // real answer to "is my MCP set up?" — not an empty state.
-    const { container } = render(
-      <McpPoolTile stats={{ ...base, live_connections: 0, shared_conns: 0, session_conns: 0, spawns: 0, reaps: 0, served: 0, reused: 0 }} />)
+    const { container } = renderOpen({ ...base, live_connections: 0, shared_conns: 0, session_conns: 0, spawns: 0, reaps: 0, served: 0, reused: 0 })
     expect(container.textContent).toContain('MCP connection pool')
     expect(container.textContent).toContain('Configured')
   })
 
   it('still renders nothing for a genuinely empty pool', () => {
     // Nothing configured and nothing ever spawned — the one state worth hiding.
-    const { container } = render(
-      <McpPoolTile stats={{ ...base, live_connections: 0, shared_conns: 0, session_conns: 0, configured_servers: 0, spawns: 0, reaps: 0, served: 0, reused: 0 }} />)
+    const { container } = renderOpen({ ...base, live_connections: 0, shared_conns: 0, session_conns: 0, configured_servers: 0, spawns: 0, reaps: 0, served: 0, reused: 0 })
     expect(container.textContent).toBe('')
   })
 
   it('renders nothing when the pool could not be read', () => {
-    expect(render(<McpPoolTile stats={null} />).container.textContent).toBe('')
+    expect(renderOpen(null).container.textContent).toBe('')
   })
 })
 
 describe('evicted appears only when a session eviction has happened', () => {
   it('shows the count when non-zero', () => {
-    const { container } = render(<McpPoolTile stats={{ ...base, evicted: 3 }} />)
+    const { container } = renderOpen({ ...base, evicted: 3 })
     expect(container.textContent).toContain('Evicted')
     expect(labels(container)).toContain('Evicted')
   })
@@ -79,15 +85,26 @@ describe('evicted appears only when a session eviction has happened', () => {
   it('is absent at zero', () => {
     // On a single-session install this is permanently 0, and a zero cell beside six live ones
     // reads as a broken metric rather than one that has not happened yet.
-    expect(render(<McpPoolTile stats={base} />).container.textContent).not.toContain('Evicted')
+    expect(renderOpen(base).container.textContent).not.toContain('Evicted')
   })
 })
 
 describe('served stays unrendered — it is derivable, not dropped', () => {
   it('the tile shows Reused rather than the raw served total', () => {
     // reused = max(0, served - spawns). Showing both is a number without a fact.
-    const { container } = render(<McpPoolTile stats={base} />)
+    const { container } = renderOpen(base)
     expect(container.textContent).toContain('Reused')
     expect(labels(container)).not.toContain('Served')
+  })
+})
+
+describe('at rest it is one line', () => {
+  it('says how many servers the pool knows and how many are live, with its counters behind Details', () => {
+    const { container } = render(<McpPoolTile stats={base} />)
+    expect(container.textContent).toContain('4 configured, 2 live')
+    expect(labels(container)).toEqual([])
+    expect(screen.getByRole('button', { name: 'Details' }).className.split(/\s+/), 'a 44 px target below the large breakpoint').toEqual(expect.arrayContaining(['max-lg:min-h-11', 'max-lg:min-w-11']))
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    expect(labels(container)[0]).toBe('Configured')
   })
 })

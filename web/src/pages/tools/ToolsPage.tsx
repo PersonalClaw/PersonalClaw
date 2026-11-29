@@ -41,6 +41,7 @@ import { ToolInspector } from './ToolInspector'
 import { ToolGroupsTile } from './ToolGroupsTile'
 import { ReadOnlyTrustReview, trustChangeSentence, trustChanges, trustQuestion } from './ReadOnlyTrustReview'
 import { PageTitle } from '../../ui/PageTitle'
+import { TOUCH_TARGET } from '../../ui/Toggle'
 
 /** Tools = the capability catalog agents invoke. Grouped by provider — native
  *  built-in providers plus connected MCP servers (shown with health + inline
@@ -667,6 +668,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
  *  are only observable by rendering the tile against a stubbed stats object — jsdom reports every
  *  box as 0, so nothing about them is measurable from layout. */
 export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
+  const [open, setOpen] = useState(false)
   // `configured_servers` joins the gate: the old condition was `live_connections || spawns`, so a
   // pool with servers CONFIGURED but none spawned yet rendered nothing — exactly the state where
   // "the pool knows about N servers and has opened none" is the useful fact. A configured pool with
@@ -689,13 +691,17 @@ export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
     // beside six live ones reads as a metric that is broken rather than one that has not happened.
     ...(stats.evicted ? [{ label: 'Evicted', value: stats.evicted, hint: 'Per-session connections dropped when their session expired (shared connections are untouched)' }] : []),
   ]
+  // Above the Tools list, so at rest one line: how many servers the pool knows and how many are live.
+  // Details holds the rest of its counters.
   return (
     <div>
-      <div className="mb-s flex items-center gap-s">
+      <div className="flex flex-wrap items-center gap-s">
         <Server size={14} className="text-on-surface-low" />
         <span data-type="caption" className="text-on-surface-low uppercase tracking-wide">MCP connection pool</span>
+        <span data-type="caption" className="text-on-surface-low">· {stats.configured_servers ?? 0} configured, {stats.live_connections ?? 0} live</span>
+        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className={`ml-auto ${TOUCH_TARGET}`}>{open ? 'Hide details' : 'Details'}</Button>
       </div>
-      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+      {open && <div className="mt-s grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
         {cells.map((c) => (
           <div key={c.label} title={c.hint}
             className="rounded-lg border border-outline-variant/40 bg-surface-container/50 px-3 py-2">
@@ -703,7 +709,7 @@ export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
             <div data-type="caption" className="text-on-surface-low">{c.label}</div>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
