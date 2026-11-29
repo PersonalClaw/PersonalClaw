@@ -65,7 +65,8 @@ const read = (f: string) => readFileSync(join(COMPOSER, f), 'utf8')
 const codeOf = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
 describe('SlashMenu publishes the cursor its editor has to announce', () => {
-  const anchor = { current: document.createElement('div') } as React.RefObject<HTMLElement>
+  // In the page: the menu takes keys only from inside the composer it anchors to.
+  const anchor = { current: document.body.appendChild(document.createElement('div')) } as React.RefObject<HTMLElement>
   let SlashMenu: typeof import('./SlashMenu')['SlashMenu']
   beforeEach(async () => { ({ SlashMenu } = await import('./SlashMenu')) })
 
@@ -87,7 +88,7 @@ describe('SlashMenu publishes the cursor its editor has to announce', () => {
       onSelect={vi.fn()} onClose={vi.fn()} />)
     await screen.findByRole('listbox')
     expect(onActiveIndex).toHaveBeenCalledWith(0)
-    act(() => { fireEvent.keyDown(document, { key: 'ArrowDown' }) })
+    act(() => { fireEvent.keyDown(anchor.current!, { key: 'ArrowDown' }) })
     expect(onActiveIndex).toHaveBeenLastCalledWith(1)
     onActiveIndex.mockClear()
     rerender(<SlashMenu query="" anchorRef={anchor} open={false} idPrefix="p" onActiveIndex={onActiveIndex}
