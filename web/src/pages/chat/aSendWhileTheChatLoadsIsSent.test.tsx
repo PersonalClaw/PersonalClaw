@@ -6,10 +6,12 @@ import { runState } from '../../test/runState'
 
 // ── A Send pressed while a chat loads is sent ─────────────────────────────────────────────────
 //
-// An open chat shows its loading layout until its detail read lands: a skeleton, and a composer
-// of its own. Then the thread layout takes over and the composer is built again there, the typed
-// text carried across (`editorKeep`). Someone on a slow link types and presses Send on either side
-// of that swap, or right on it. Each way, the message goes once, and the composer lets it go.
+// An open chat shows a skeleton in its message area until its detail read lands, and then its
+// transcript. The composer under it is the same one all along: it used to be built again when the
+// transcript came, so a press that went down on the loading layout's Send and came up on the
+// thread's sent nothing (measured 3 of 3 in a browser). Someone on a slow link types and presses
+// Send on either side of that moment, or right on it. Each way, the message goes once, and the
+// composer lets it go.
 // The same holds before the chat's connection is open: a reloaded chat waits a moment for it
 // before it reads, and a Send pressed in that moment still goes, once.
 //
@@ -172,7 +174,7 @@ describe('a Send pressed while a chat loads', () => {
     await userEvent.setup().click(send())
     await act(async () => { answerDetail() })
     expect(loading()).toBe(false)
-    expect(editorEl(), 'the thread layout built its own composer').not.toBe(before)
+    expect(editorEl(), 'the thread layout kept the composer the chat loaded with').toBe(before)
     await sentOnce()
   })
 
@@ -180,7 +182,7 @@ describe('a Send pressed while a chat loads', () => {
     await openLoading()
     const before = await typeSecond()
     await act(async () => { answerDetail() })
-    expect(editorEl(), 'the thread layout built its own composer').not.toBe(before)
+    expect(editorEl(), 'the thread layout kept the composer the chat loaded with').toBe(before)
     expect(editorEl()?.textContent, 'the keys typed while it loaded came across').toContain(SECOND)
     await userEvent.setup().click(send())
     await sentOnce()
@@ -227,5 +229,29 @@ describe('a Send pressed while the chat\'s connection is not open yet', () => {
     await act(async () => { answerDetail() })
     await userEvent.setup().click(send())
     await sentOnce()
+  })
+})
+
+describe('the composer stays put while the chat loads', () => {
+  it('its Send button is the same element before and after the detail lands', async () => {
+    await openLoading()
+    await typeSecond()
+    const before = send()
+    await act(async () => { answerDetail() })
+    expect(loading()).toBe(false)
+    expect(send(), 'the thread layout built a second Send: a press across the swap is lost').toBe(before)
+  })
+
+  it('the editor keeps its focus, its caret and its own view across the swap', async () => {
+    await openLoading()
+    const el = await typeSecond()
+    const view = EditorView.findFromDOM(el)!
+    act(() => { view.focus(); view.dispatch({ selection: { anchor: 4 } }) })
+    expect(document.activeElement, 'precondition: typing in the loading composer').toBe(el)
+    await act(async () => { answerDetail() })
+    expect(editorEl(), 'the editor is the one typed in').toBe(el)
+    expect(EditorView.findFromDOM(editorEl()!), 'the same view, so a composition under way goes on').toBe(view)
+    expect(document.activeElement, 'focus stays in the editor').toBe(el)
+    expect(view.state.selection.main.head, 'the caret stays where it was').toBe(4)
   })
 })
