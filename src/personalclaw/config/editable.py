@@ -45,6 +45,8 @@ from personalclaw.config.loader import (
     MEMORY_VAULT_MODES,
     PUSH_BACKENDS,
     WORKFLOW_TIER_USE_CASES,
+    YOLO_ASK_WAIT_MINUTES_MAX,
+    YOLO_ASK_WAIT_MINUTES_MIN,
     _bot_name_disallowed,
 )
 
@@ -305,6 +307,13 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "type": "int",
         "min": APPROVAL_TIMEOUT_MINUTES_MIN,
         "max": APPROVAL_TIMEOUT_MINUTES_MAX,
+    },
+    # Not a SecurityControl either: while YOLO is on, an ask waits this long and is then declined
+    # (audited `expired`), never run. It is capped at the approval wait when it is read.
+    "agent.yolo_ask_wait_minutes": {
+        "type": "int",
+        "min": YOLO_ASK_WAIT_MINUTES_MIN,
+        "max": YOLO_ASK_WAIT_MINUTES_MAX,
     },
     # "Send approvals to". Not a SecurityControl: whichever channel asks, the call runs only on
     # the owner's explicit answer, and each channel refuses a press from anyone but its owner.

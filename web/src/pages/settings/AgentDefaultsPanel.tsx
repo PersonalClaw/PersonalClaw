@@ -150,6 +150,10 @@ export function AgentDefaultsPanel() {
               Still fails closed: past the wait the call is denied, and the Inbox says so. */}
           <NumberRow label="Approval wait" cfg={cfg} field="approval_timeout_minutes" patch={patch} min={1} max={10080} suffix="min"
             hint="How long a tool approval waits for your answer before it is denied — the Inbox then says what was denied. An approval a running subagent or workflow step asks for also ends with that work's own time limit; asking to start a subagent waits this long. A workflow's approval gates wait this long too, except in a run started unattended, where a gate gives up after 45 seconds and the run says so. An automation or a loop allowed to run on its own never waits: a call its grant does not cover is declined at once, since no one is there to ask." />
+          {/* What YOLO doesn't answer still asks, and each such ask held the night for the whole
+              approval wait. Capped at the approval wait when it is read; a lapse declines, never runs. */}
+          <NumberRow label="While YOLO is on, an ask waits" cfg={cfg} field="yolo_ask_wait_minutes" patch={patch} min={1} max={10080} suffix="min"
+            hint="With YOLO on in your own chats, anything YOLO doesn't answer still asks you. Each such ask waits this long, then is declined and the agent carries on without it. Never longer than the approval wait." />
         </RowGroup>
       </Section>
 

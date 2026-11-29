@@ -538,7 +538,14 @@ before the conversation was named shows the name, and its saves keep it.
 **How long it waits, and what a denial without an answer leaves.** Every approval that waits
 waits one window, the owner's `agent.approval_timeout_minutes` (Settings → Agent defaults →
 Approval wait; two hours by default, one minute to one week), read per approval by
-`approval_window_secs`. An MCP server's question is cut shorter by its own call ceiling, and an
+`approval_window_secs`. While YOLO is on, an ask in one of the owner's own dashboard chats waits
+`agent.yolo_ask_wait_minutes` instead (5 by default, never longer than the window), read at every
+poll of the wait by `approval_grants.yolo_ask_wait_secs` (`chat_runner._answer_within`), so a
+switch while it waits applies to the rest of it; a lapse there is the same decline, audited
+`expired`, and the agent is told so in fixed words (`turn_endings.yolo_lapse_words`). An agent
+CLI's turn deadline (`acp.transport.PROMPT_WORK_SECS`) counts its work only: the time its drain is
+suspended at its yield of one of its asks is given back (`acp.session.WorkClock`), up to one
+window in all. An MCP server's question is cut shorter by its own call ceiling, and an
 approval a RUNNING subagent or workflow step asks for also ends with that work's time limit, which
 counts from the start of its run: a subagent waiting for its owner to approve its start, or for a
 slot, is not running yet and waits the whole window. Past the window

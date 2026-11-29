@@ -156,6 +156,12 @@
     "type": "bool"
   },
   {
+    "default": 5,
+    "path": "agent.yolo_ask_wait_minutes",
+    "sensitive": false,
+    "type": "int"
+  },
+  {
     "default": {},
     "path": "agents",
     "sensitive": false,

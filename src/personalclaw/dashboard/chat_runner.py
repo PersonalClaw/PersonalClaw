@@ -4,6 +4,7 @@ import asyncio
 import functools
 import json
 import logging
+import time
 from collections.abc import (
     Awaitable,
     Callable,
@@ -1307,6 +1308,36 @@ def _apply_approval_floor(
             logger.warning("SEL audit failed for trust_reads floor seeding", exc_info=True)
 
 
+#: How often an ask's wait reads again whether YOLO is on (``approval_grants.yolo_ask_wait_secs``),
+#: so a switch while it waits applies to the rest of the wait.
+_ASK_WAIT_POLL_SECS = 2.0
+
+
+async def _answer_within(
+    fut: "asyncio.Future[str]", window: float, session_key: str
+) -> tuple[str | None, float]:
+    """Her answer to an ask (*fut*), and how long the ask was allowed to wait: ``(None, wait)``
+    when it lapsed. The wait is the approval *window*, or while YOLO is on in her own chat the
+    shorter YOLO wait, read again at every poll: turned off mid-wait, the rest of the window
+    applies; turned on, the YOLO wait does, from when the ask was asked. A lapse or a cancel of
+    this wait cancels *fut*, as ``asyncio.wait_for`` did, so a late answer finds nothing to
+    answer."""
+    asked = time.monotonic()
+    try:
+        while True:
+            short = approval_grants.yolo_ask_wait_secs(session_key)
+            wait = window if short is None else min(short, window)
+            left = wait - (time.monotonic() - asked)
+            if left <= 0:
+                return None, wait
+            done, _ = await asyncio.wait({fut}, timeout=min(left, _ASK_WAIT_POLL_SECS))
+            if fut in done:
+                return fut.result(), wait
+    finally:
+        if not fut.done():
+            fut.cancel()
+
+
 async def _await_her_answer(
     state: DashboardState,
     session: _ChatSession,
@@ -1322,10 +1353,12 @@ async def _await_her_answer(
     asked_for: str,
     confirms: Sequence[str] | None,
     asked_for_by: Mapping[str, str] | None,
-) -> tuple[str, bool]:
+) -> tuple[str, bool, float]:
     """Ask her about *event*'s call on every surface and wait for her answer: ``(outcome,
-    timed_out)``. A wait the gateway's stop ends keeps the turn for the next start to ask again
-    (``parked_chat_turns``), which the turn's ending reads (``was_kept``).
+    timed_out, yolo_wait)``, *yolo_wait* the seconds YOLO's shorter wait allowed when the ask
+    lapsed on it, else 0 (:func:`_answer_within`). A wait the gateway's stop ends keeps the turn
+    for the next start to ask again (``parked_chat_turns``), which the turn's ending reads
+    (``was_kept``).
 
     The future is parked BEFORE publishing: publication is what makes the call answerable from
     anywhere, and an answer that arrives the instant it is listed must find the future in place.
@@ -1337,7 +1370,7 @@ async def _await_her_answer(
     fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
     request_id = str(event.request_id)
     session._approval_futures[request_id] = fut
-    outcome, timed_out, answered = "rejected", False, False
+    outcome, timed_out, answered, yolo_wait = "rejected", False, False, 0.0
     keeping: asyncio.Future[bool] | None = None
     # The interactive window: an unattended turn failed fast before this, so a human is who this
     # waits for, as long as the owner's setting says. Read before the wait, for the `finally`.
@@ -1381,10 +1414,14 @@ async def _await_her_answer(
             asked_for_by=asked_for_by,
             window_secs=approval_window,
         )
-        outcome = await asyncio.wait_for(fut, timeout=approval_window)
-        answered = True
-    except asyncio.TimeoutError:
-        outcome, timed_out = "rejected", True
+        answer, waited = await _answer_within(fut, approval_window, session.key)
+        if answer is None:
+            outcome, timed_out = "rejected", True
+            if waited < approval_window:
+                yolo_wait = waited
+                approval_window = waited  # what the expired row says it waited
+        else:
+            outcome, answered = answer, True
     finally:
         session._approval_futures.pop(request_id, None)
         # Unanswered on the way out (expired, or its turn torn down), every surface still listing
@@ -1399,7 +1436,7 @@ async def _await_her_answer(
             timed_out=timed_out,
             window_secs=approval_window,
         )
-    return outcome, timed_out
+    return outcome, timed_out, yolo_wait
 
 
 async def _record_carried_on_answer(
