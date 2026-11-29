@@ -292,6 +292,39 @@ async def test_each_clip_file_goes_when_its_run_ends_and_a_retrys_copy_at_once(h
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("fails", ["_bound_model", "transcription_deadline", "_start_or_join"])
+async def test_a_clip_whose_run_never_starts_leaves_no_file(home, fails):
+    # The run owns the clip's file once it has started. Anything that fails before then (reading
+    # the bound model, the deadline, starting the run) still takes the file with it: a recording
+    # never stays in the spool because its run never began.
+    where = (
+        "personalclaw.transcribe" if fails == "transcription_deadline" else "personalclaw.stt.runs"
+    )
+    spool = home / "spool"
+    async with _served(home, _Remote()) as client:
+        with patch(f"{where}.{fails}", side_effect=RuntimeError("the run never starts")):
+            status, _ = await _post(client)
+    assert status >= 500, "a run that never started still answered as heard"
+    assert list(spool.iterdir()) == [], "the clip stayed in the spool"
+
+
+@pytest.mark.asyncio
+async def test_a_request_cancelled_before_its_run_starts_leaves_no_file(home):
+    # A cancel while the route still waits (the gateway stopping) comes as CancelledError, which
+    # the Lexicon read does not catch. The route reads the Lexicon's terms before it spools the
+    # clip, so nothing is awaited between the spool and the run taking the file.
+    async def cancelled():
+        raise asyncio.CancelledError
+
+    spool = home / "spool"
+    async with _served(home, _Remote()) as client:
+        with patch("personalclaw.dashboard.handlers.core._stt_bias_terms", side_effect=cancelled):
+            with contextlib.suppress(Exception):
+                await _post(client)
+    assert list(spool.iterdir()) == [], "the clip stayed in the spool"
+
+
+@pytest.mark.asyncio
 async def test_a_model_that_never_says_whether_it_is_ready_gets_a_sentence(home, monkeypatch):
     from personalclaw.dashboard.handlers import core
 

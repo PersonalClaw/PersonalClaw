@@ -176,14 +176,15 @@ async def transcribe_clip(
     global _last_timeout
     from personalclaw.transcribe import timeout_sentence, transcription_deadline
 
+    # Until a run owns the file, anything that fails takes the clip with it.
     try:
         digest = await asyncio.to_thread(_digest, path)
+        provider, model = _bound_model()
+        deadline = transcription_deadline(seconds, size)
+        run = _start_or_join(path, f"{model}|{digest}", model, deadline, bias_terms, provider)
     except BaseException:
         _remove(path)
         raise
-    provider, model = _bound_model()
-    deadline = transcription_deadline(seconds, size)
-    run = _start_or_join(path, f"{model}|{digest}", model, deadline, bias_terms, provider)
     if run.kept is not None:
         return run.kept
     task = run.task

@@ -466,12 +466,14 @@ async def api_stt_transcribe(request: web.Request) -> web.Response:
     if field is None or not hasattr(field, "name") or field.name != "audio":  # type: ignore[union-attr]  # noqa: E501
         return web.json_response({"error": "missing audio field"}, status=400)
 
+    # The Lexicon's terms are read before the clip is spooled: nothing is awaited between the spool
+    # and the run taking the file, so a cancel (the gateway stopping) never leaves a recording.
+    bias_terms = await _stt_bias_terms()
     clip = await _spool_clip(field)
     if isinstance(clip, web.Response):
         return clip
     tmp, size = clip
     try:
-        bias_terms = await _stt_bias_terms()
         # A transcript (empty when there was no speech), or SttError saying why there is none
         # — answered below as a 502 with that sentence, never as an empty recording. The run owns
         # the clip's file from here.
