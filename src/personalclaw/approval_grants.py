@@ -678,6 +678,29 @@ def approval_window_secs() -> float:
     return float(max(1, minutes) * 60)
 
 
+def yolo_ask_wait_secs(session_key: str) -> float | None:
+    """How long an ask *session_key*'s turn puts to its owner waits while YOLO is on, read now:
+    ``agent.yolo_ask_wait_minutes``, never longer than the approval window (applied here, as it is
+    read, so lowering the window later shortens it too). ``None`` while YOLO is off, and for any
+    chat that is not one of hers on the dashboard (:func:`_her_watched_chat`): those wait the
+    window. Read at every poll of the wait, so a switch mid-wait applies to the rest of it.
+
+    Not a security control: an ask that lapses is declined and audited ``expired``, and its call
+    never runs, whichever wait applied. Never raises; an unreadable setting is no YOLO wait."""
+    from personalclaw import trust_mode
+    from personalclaw.config.loader import YOLO_ASK_WAIT_MINUTES_DEFAULT, AppConfig
+
+    try:
+        if not trust_mode.is_yolo_active() or not _her_watched_chat(session_key):
+            return None
+        minutes = int(AppConfig.load().agent.yolo_ask_wait_minutes)
+    except Exception:  # noqa: BLE001 - see the docstring
+        logger.debug("could not read YOLO's ask wait; the window applies", exc_info=True)
+        return None
+    minutes = max(1, minutes or YOLO_ASK_WAIT_MINUTES_DEFAULT)
+    return min(float(minutes * 60), approval_window_secs())
+
+
 def hooks_now() -> "HooksConfig":
     """The hook settings (``config.hooks``) as they read now.
 

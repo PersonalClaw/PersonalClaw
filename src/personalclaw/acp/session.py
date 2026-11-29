@@ -30,6 +30,7 @@ from pathlib import Path
 
 from personalclaw.acp import translate
 from personalclaw.acp.translate import extract_text_chunk  # noqa: F401 — re-export
+from personalclaw.acp.transport import PROMPT_WORK_SECS
 from personalclaw.acp.turn_spend import SessionSpend
 from personalclaw.acp.types import (
     CAP_COMMANDS,
@@ -99,11 +100,52 @@ def classify_frame(msg: JsonRpcMessage, req_id: int) -> str:
 # cancel, or its own deadline — never on silence: a model may think for minutes after its last
 # step, and while the prompt is pending and the connection is alive the turn is not over.
 _QUEUE_POLL = 1.0  # how long to await the queue before re-checking liveness/deadline
-_DEFAULT_PROMPT_TIMEOUT = 7200.0  # 2 hours — allow very long tool execution (matches client)
 # How long a cancelled turn waits for the agent's answer to ``session/cancel`` (the prompt's
 # ``stopReason: cancelled``). A Stop escalates sooner, on its own budget
 # (``agent.soft_stop_budget_secs``); this bounds a cancel nobody escalates, such as an abort.
 _CANCEL_ACK_GRACE = 30.0
+
+#: The frames that put a question to the owner and wait on her answer: while the drain is
+#: suspended at its yield of one, the turn is waiting on her, not working (:class:`WorkClock`).
+_ASKS = frozenset({METHOD_REQUEST_PERMISSION, METHOD_ELICITATION_CREATE})
+
+
+class WorkClock:
+    """A turn's deadline, for the agent's own work.
+
+    It is *budget* seconds from the turn's start, plus the time the turn waited on its owner's
+    answer to one of its own asks: what the drain measures at its own yield of the ask
+    (:meth:`waited`), on the monotonic clock, never a shared "an ask is open" flag, so another
+    chat's or another turn's ask never moves it. What waiting adds is capped at *pause_cap* in all
+    (one owner window, read when the turn starts), so a turn whose asks keep lapsing still ends:
+    its wall clock is at most the work budget plus one window. A cancel's grace is never paused.
+    """
+
+    def __init__(self, budget: float, *, pause_cap: float = 0.0) -> None:
+        self._end = time.monotonic() + budget
+        self._cap = max(0.0, pause_cap)
+        self._waited = 0.0
+
+    @property
+    def deadline(self) -> float:
+        """The monotonic time the turn's work runs out."""
+        return self._end + min(self._waited, self._cap)
+
+    def remaining(self) -> float:
+        return max(self.deadline - time.monotonic(), 0.0)
+
+    def waited(self, secs: float) -> None:
+        """Count *secs* the turn spent waiting on its owner's answer."""
+        self._waited += max(0.0, secs)
+
+
+def _owner_window() -> float:
+    """One owner window (``approval_grants.approval_window_secs``): what a turn's asks may add to
+    its deadline in all. It never raises; an unreadable setting is the default window."""
+    from personalclaw.approval_grants import approval_window_secs
+
+    return approval_window_secs()
+
 
 # Why a turn's drain ended without the agent's answer to the prompt (`_drain_turn`).
 _ENDED_CLOSED = "closed"  # the connection closed under the turn
@@ -655,7 +697,10 @@ class AcpSession:
         )
 
     async def _drain_turn(
-        self, req_id: int, response_future: "asyncio.Future[JsonRpcMessage]", timeout: float
+        self,
+        req_id: int,
+        response_future: "asyncio.Future[JsonRpcMessage]",
+        timeout: "float | WorkClock",
     ) -> AsyncIterator[JsonRpcMessage]:
         """Yield this session's turn frames until the turn's terminal response lands, the
         connection closes, the process dies, or the turn's deadline passes.
@@ -676,8 +721,13 @@ class AcpSession:
         A drain that ends without the response sets :attr:`_drain_end` to why, which
         :meth:`_dispatch_frames` maps to the turn's ending. Either way the response future
         is read when it settles, so a connection closing under it later is never reported as
-        an exception nobody retrieved."""
-        deadline = time.monotonic() + timeout
+        an exception nobody retrieved.
+
+        *timeout* is the turn's :class:`WorkClock` (or seconds, for one that counts no wait). The
+        time the drain is suspended at its yield of one of :data:`_ASKS` is the turn waiting on
+        its owner, and is given back to the clock however that wait ends: an answer, a lapse, a
+        cancel, or whoever read it stopping."""
+        clock = timeout if isinstance(timeout, WorkClock) else WorkClock(timeout)
         cancel_deadline: float | None = None
         self._drain_end = ""
         get_task: "asyncio.Task[JsonRpcMessage] | None" = None
@@ -686,6 +736,7 @@ class AcpSession:
                 now = time.monotonic()
                 if self._cancelled and cancel_deadline is None:
                     cancel_deadline = now + _CANCEL_ACK_GRACE
+                deadline = clock.deadline
                 limit = deadline if cancel_deadline is None else min(deadline, cancel_deadline)
                 if now >= limit:
                     unacked = cancel_deadline is not None and now >= cancel_deadline
@@ -723,6 +774,13 @@ class AcpSession:
                                 "session %s: connection closed mid-turn", self.session_id
                             )
                         return
+                    if msg.method in _ASKS:
+                        asked = time.monotonic()
+                        try:
+                            yield msg
+                        finally:
+                            clock.waited(time.monotonic() - asked)
+                        continue
                     yield msg
                     continue
                 # 2. Terminal response landed (and no notification is ready): flush any
@@ -761,14 +819,14 @@ class AcpSession:
     # ── turn API (the surface acp_agent drives, mirrors AcpClient) ──────────────
 
     def stream_events(
-        self, message: str, timeout: float = _DEFAULT_PROMPT_TIMEOUT
+        self, message: str, timeout: float = PROMPT_WORK_SECS
     ) -> AsyncIterator[AcpEvent]:
         """Send a prompt on THIS session and yield AcpEvents: one turn (:meth:`_turn`)."""
         prompt = translate.encode_prompt_content(message)
         return self._turn(METHOD_PROMPT, {"sessionId": self.session_id, "prompt": prompt}, timeout)
 
     def stream_command(
-        self, command: str, timeout: float = _DEFAULT_PROMPT_TIMEOUT
+        self, command: str, timeout: float = PROMPT_WORK_SECS
     ) -> AsyncIterator[AcpEvent]:
         """Execute a slash command on THIS session and yield streaming AcpEvents
         (``commands/execute`` — output arrives in the terminal result, not chunks): one turn
@@ -879,13 +937,13 @@ class AcpSession:
         got_complete = False
         # The agent declared the turn over without answering its prompt (the interrupted marker).
         released = False
-        deadline = time.monotonic() + timeout
+        clock = WorkClock(timeout, pause_cap=_owner_window())
         while True:
             carry_on = False
             turn = self._turn_events(
                 req_id,
                 response_future,
-                max(deadline - time.monotonic(), 0.0),
+                clock,
                 extract_agent_from_result,
                 method,
             )
@@ -988,7 +1046,7 @@ class AcpSession:
         self,
         req_id: int,
         response_future: "asyncio.Future[JsonRpcMessage]",
-        timeout: float,
+        timeout: "float | WorkClock",
         extract_agent_from_result: bool,
         method: str,
     ) -> AsyncIterator[AcpEvent]:
