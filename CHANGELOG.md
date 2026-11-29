@@ -21,6 +21,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **Needs you shows every card it holds. Show all and Show fewer are gone.**
 - **Settings › Appearance shows a backdrop dial only when the chosen Background uses it: with no backdrop, the dot and glow dials are hidden.**
 - **The Tools page leads with its tools: Tool groups and the MCP connection pool are one line each above the list, with Details for the rest.**
 - **An agent's system prompt fills its panel before it scrolls, and a skill's accepted refinements scroll in their own box.**

@@ -115,32 +115,24 @@ describe('one page, one list', () => {
     expect(reviewText.indexOf('Skill: skill-p-old')).toBeLessThan(reviewText.indexOf('Note n-new'))
   })
 
-  it('To review shows three beside what waits, the rest one press away, and all of them alone', async () => {
+  it('🔴 To review shows every card beside what waits, with no Show all', async () => {
     skillProposals.mockResolvedValue({ proposals: [1, 2, 3, 4, 5].map((n) => proposal(`p${n}`, n)), lastReview: null })
     waiting.mockResolvedValue(waitingList([waitingItem()]))
-    const { unmount } = render(<NeedsYouHarness />)
-    await within(page()).findByRole('group', { name: /Permission needed to run/ })
-    expect(cards(review())).toHaveLength(3)
-    await userEvent.click(within(review()).getByRole('button', { name: 'Show all 5 to review' }))
-    expect(cards(review())).toHaveLength(5)
-    unmount()
-    resetDataStore()
-    waiting.mockResolvedValue(waitingList())
     render(<NeedsYouHarness />)
-    await waitFor(() => expect(cards(review())).toHaveLength(5))
-    expect(within(review()).queryByRole('button', { name: /^Show all/ })).toBeNull()
+    await within(page()).findByRole('group', { name: /Permission needed to run/ })
+    expect(cards(review())).toHaveLength(5)
+    expect(within(review()).queryByRole('button', { name: /^Show (all|fewer)/ })).toBeNull()
   })
 
-  it('past 25 waiting, the count is all of it, the first 25 show, and the rest are one press away', async () => {
+  it('🔴 past 25 waiting, the count is all of it and every one shows, with nothing one press away', async () => {
     waiting.mockResolvedValue(waitingList(Array.from({ length: 30 }, (_, i) => waitingItem({
       id: `question:q${i}`, kind: 'question', consequence: 'asks', brief: { questions: [{ question: `Question ${i}` }] },
     }))))
     render(<NeedsYouHarness />)
     await within(page()).findByText('Question 0')
     expect(within(asks()).getByText('30')).toHaveAttribute('data-group-count')
-    expect(within(asks()).queryByText('Question 29')).toBeNull()
-    await userEvent.click(within(asks()).getByRole('button', { name: 'Show all 30' }))
     expect(within(asks()).getByText('Question 29')).toBeInTheDocument()
+    expect(within(asks()).queryByRole('button', { name: /^Show (all|the first)/ })).toBeNull()
   })
 })
 
