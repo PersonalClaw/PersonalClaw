@@ -125,14 +125,18 @@ jobs:
           fi
           sha256sum "$out"
       - name: SBOM of the mobile workspace (SPDX)
-        # What the shell is built from on the npm side. The Android libraries Gradle resolves are
-        # not in it: docs/maintainers/mobile-release.md says so.
+        # What the shell is built from on the npm side, read from the lockfile the install used:
+        # the install is the mobile workspace's alone, so in node_modules npm counts the other
+        # workspaces missing. An SBOM names its root package by a version, which the repository's
+        # root has none of, so this runner's checkout gives it the release's. The Android libraries
+        # Gradle resolves are not in it: docs/maintainers/mobile-release.md says so.
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
           sbom="$GITHUB_WORKSPACE/apk/personalclaw-android-${VERSION:?}.spdx.json"
-          npm sbom --workspace mobile --omit dev --sbom-format spdx > "$sbom"
+          npm pkg set version="$VERSION"
+          npm sbom --workspace mobile --omit dev --sbom-format spdx --package-lock-only > "$sbom"
           python3 -I - "$sbom" <<'PY'
           import json, sys
           packages = json.load(open(sys.argv[1])).get("packages") or []
