@@ -2134,13 +2134,29 @@ def _spin(seconds: float) -> None:
 
 
 def _interpreter_held_for(seconds: float):
-    """A call that holds the interpreter's lock for about *seconds* of CPU: ``sum`` over a range
-    runs in C and lets no other thread in until it returns."""
-    n = 1_000_000
-    start = time.thread_time()
-    sum(range(n))
-    count = int(n * seconds / max(time.thread_time() - start, 1e-6))
-    return lambda: sum(range(count))
+    """A call that holds the interpreter's lock for *seconds* of its own thread's CPU, read on that
+    thread's clock as it goes, and returns what it held: that CPU, and the wall time it took.
+
+    ``sum`` over a range runs in C and lets no other thread in until it returns. Between one
+    ``sum`` and the next, a thread waiting for the lock is let in only once it has waited a switch
+    interval, so the caller sets one longer than the hold (:data:`_HELD_SWITCH`) before the thread
+    starts, and the hold is one stretch. It ends when its thread has used *seconds*, however fast
+    or slow the CPU it is given: a loaded runner stretches its wall time and never shortens it. A
+    count timed beforehand to take *seconds* fell short on a loaded Linux runner, holding 0.18 s of
+    0.25 s (run 46206048523), and the row read that as a stall that never happened."""
+
+    def hold() -> tuple[float, float]:
+        cpu, wall = time.thread_time(), time.monotonic()
+        while time.thread_time() - cpu < seconds:
+            sum(range(20_000))
+        return time.thread_time() - cpu, time.monotonic() - wall
+
+    return hold
+
+
+#: The switch interval while a thread beside holds the interpreter: longer than any hold, so the
+#: loop, waiting for the lock, never asks for it between one ``sum`` and the next.
+_HELD_SWITCH = 60.0
 
 
 @pytest.mark.asyncio
@@ -2155,7 +2171,7 @@ def _interpreter_held_for(seconds: float):
         "the answer waits for a worker thread",
     ],
 )
-async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path, monkeypatch):
+async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path):
     """🔴 Red before, for a stop (an answer was held for all its time outside its steps): a health
     check in flight while the loop waited in its selector, and the process stopped there for
     :data:`_STOPPED`, read that long with no step over a few milliseconds and no CPU, and failed
@@ -2166,16 +2182,33 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path, monkeypatch):
     step, in its selector's place, and a thread beside it holding the interpreter while the loop
     waits for it there, CPU only the process's count sees, each still fail it. So does an answer
     whose own thread work, its read of the home, waits behind a worker that sleeps: no CPU is used
-    while it waits, and the worker is what holds it."""
+    while it waits, and the worker is what holds it. The thread beside, crowded onto a CPU it
+    shares: :func:`test_an_answer_held_by_a_thread_beside_on_a_shared_cpu_is_held`."""
+    _held_as_it_ran(how, await _answer_held(how, tmp_path))
+
+
+async def _answer_held(how: str, tmp_path) -> dict:
+    """A row of :func:`test_an_answer_is_held_for_what_ran_in_it`: a health check in flight while
+    the loop is held as *how* says, and what the probe made of it. A child crowded onto a shared
+    CPU runs the thread beside too (:data:`_HELD_BESIDE_CHILD`)."""
     loop = asyncio.get_running_loop()
     selector = loop._selector  # type: ignore[attr-defined]
     # The warm-up's reading of the root stays fresh for the row, so no answer starts a fresh read
     # of its own however slow the runner (a read the answer started is its own thread work).
-    monkeypatch.setattr(handlers_system, "ROOT_TTL_S", 3600.0)
+    ttl, switch = handlers_system.ROOT_TTL_S, sys.getswitchinterval()
+    handlers_system.ROOT_TTL_S = 3600.0
+    try:
+        return await _answer_held_as(how, tmp_path, loop, selector, switch)
+    finally:
+        handlers_system.ROOT_TTL_S = ttl
+        sys.setswitchinterval(switch)
+
+
+async def _answer_held_as(how: str, tmp_path, loop, selector, switch: float) -> dict:
     async with TestClient(TestServer(_planted_app(_block_by_sleeping, tmp_path))) as client:
         probe = _Probe(client, asking=False)
         stop = _StoppedWhileIdle()
-        real, spun, beside = selector.select, [], []
+        real, spun, beside, held = selector.select, [], [], []
         hold = _interpreter_held_for(_STOPPED)
         # One worker, so the answer's read of its home waits behind the one that sleeps.
         one = ThreadPoolExecutor(1) if how == "the answer waits for a worker thread" else None
@@ -2192,8 +2225,12 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path, monkeypatch):
 
                 def run() -> None:
                     started.set()
-                    hold()
+                    try:
+                        held.append(hold())
+                    finally:
+                        sys.setswitchinterval(switch)
 
+                sys.setswitchinterval(_HELD_SWITCH)
                 beside.append(threading.Thread(target=run, daemon=True))
                 beside[0].start()
                 started.wait()
@@ -2237,19 +2274,34 @@ async def test_an_answer_is_held_for_what_ran_in_it(how, tmp_path, monkeypatch):
             if one is not None:
                 one.shutdown(wait=True)
 
-    # The stall is about _STOPPED; the interpreter held beside is calibrated to it, so it may fall
-    # a little short. Twice the bound is what makes a held answer fail.
-    assert (
-        probe.slowest_answer_wall >= 2 * _BOUND
-    ), f"premise: the answer took the stall; {probe.says()}"
+    return {
+        "stopped": stop.stopped,
+        "held": held[0] if held else None,
+        "slowest_answer_wall": probe.slowest_answer_wall,
+        "slowest_answer_held": probe.slowest_answer_held,
+        "gap_held_for_jobs": probe.gap_held_for_jobs,
+        "own_jobs_started": bool(probe.own_jobs_started),
+        "says": probe.says(),
+    }
+
+
+def _held_as_it_ran(how: str, seen: dict) -> None:
+    """What :func:`_answer_held` saw, for its row *how*: the stop alone passes the answer."""
+    says = seen["says"]
+    if how == "a thread beside holds the interpreter":
+        cpu = seen["held"][0] if seen["held"] else 0.0
+        assert cpu >= _STOPPED, f"premise: the thread beside held {cpu:.3f}s of CPU; {says}"
+    # Each row's stall is _STOPPED of wall time, or of CPU, which takes at least as long. Twice
+    # the bound is what makes a held answer fail.
+    assert seen["slowest_answer_wall"] >= 2 * _BOUND, f"premise: the answer took the stall; {says}"
     if how == "stopped":
-        assert stop.stopped, "premise: the process was stopped"
-        assert probe.gap_held_for_jobs == 0, f"premise: no thread work of its own; {probe.says()}"
-        assert probe.slowest_answer_held < _BOUND, f"the stop held the answer; {probe.says()}"
+        assert seen["stopped"], "premise: the process was stopped"
+        assert seen["gap_held_for_jobs"] == 0, f"premise: no thread work of its own; {says}"
+        assert seen["slowest_answer_held"] < _BOUND, f"the stop held the answer; {says}"
     else:
-        if one is not None:
-            assert probe.own_jobs_started, f"premise: the answer read its home; {probe.says()}"
-        assert probe.slowest_answer_held >= _BOUND, f"{how}: the answer passed; {probe.says()}"
+        if how == "the answer waits for a worker thread":
+            assert seen["own_jobs_started"], f"premise: the answer read its home; {says}"
+        assert seen["slowest_answer_held"] >= _BOUND, f"{how}: the answer passed; {says}"
 
 
 #: The step breadth's Linux runner counted short (run 40259756916): a 0.2 s wait to read, the
@@ -3093,6 +3145,42 @@ _READY = """
     sys.stdout.flush()
     assert sys.stdin.readline() == "go\\n"
 """
+
+
+#: The thread-beside row in a child pinned to the CPU one busy process holds (:data:`_PIN`,
+#: :func:`_crowded`'s ``shared``), every other CPU taken too, so the hold gets about half a CPU.
+_HELD_BESIDE_CHILD = (
+    textwrap.dedent("""
+    import asyncio, os
+    from pathlib import Path
+    """)
+    + textwrap.dedent(_READY)
+    + textwrap.dedent(_PIN)
+    + textwrap.dedent("""
+    sys.path.insert(0, sys.argv[1])
+    import test_a_large_upload_leaves_the_gateway_answering as upload
+    how = "a thread beside holds the interpreter"
+    print(json.dumps(asyncio.run(upload._answer_held(how, Path(sys.argv[2])))), flush=True)
+    """)
+)
+
+
+@pytest.mark.skipif(not hasattr(os, "sched_setaffinity"), reason="Linux alone pins a CPU")
+def test_an_answer_held_by_a_thread_beside_on_a_shared_cpu_is_held(tmp_path):
+    """The thread-beside row of :func:`test_an_answer_is_held_for_what_ran_in_it` on a loaded
+    runner, forced: in a child on the one CPU a busy process holds, with every other CPU taken, so
+    the hold gets about half a CPU and takes about twice its CPU in wall time. Its premise read
+    0.18 s of a 0.25 s hold on a loaded Linux runner while the hold was a count timed beforehand
+    (run 46206048523). Held for its own thread's CPU, the hold is all of it on a shared CPU too,
+    and the answer is held for it."""
+    work = tmp_path / "work"
+    work.mkdir()
+    seen = _crowded(_HELD_BESIDE_CHILD, tmp_path / "home", str(work), hold=_HOLD, shared=True)
+    cpu, wall = seen["held"] or (0.0, 0.0)
+    assert (
+        wall - cpu >= _BOUND
+    ), f"premise: the hold shared its CPU, {cpu:.3f}s of CPU in {wall:.3f}s; {seen['says']}"
+    _held_as_it_ran("a thread beside holds the interpreter", seen)
 
 
 @pytest.mark.parametrize(
