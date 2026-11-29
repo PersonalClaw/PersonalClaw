@@ -12,7 +12,7 @@ import { join } from 'node:path'
 //
 // Verified live (the chips live in a closed-by-default FilterMenu, so they are invisible to the
 // default snapshot — this is why the visual baseline did not need regenerating): opening "Filter &
-// sort" on `#/triggers` shows Schedules · Lifecycle events · Data events · Automations, no bare
+// sort" on `#/triggers` shows Schedules · Lifecycle events · Data events · App automations, no bare
 // "Lifecycle".
 
 const SRC = join(process.cwd(), 'src')
@@ -27,7 +27,7 @@ describe('the triggers filter labels are plural categories', () => {
     expect(labels, 'the FILTERS census must not go empty').toEqual(
       // "All triggers", not "All": the header filter's label is made of the chosen option, and
       // reads "Show: All triggers" at rest.
-      ['All triggers', 'Schedules', 'Lifecycle events', 'Data events', 'Automations', 'Callbacks'],
+      ['All triggers', 'Schedules', 'Lifecycle events', 'Data events', 'App automations', 'Callbacks'],
     )
     // The specific drift this closed: no chip may be the singular "Lifecycle".
     expect(labels, 'the lifecycle chip must be the plural category').not.toContain('Lifecycle')
