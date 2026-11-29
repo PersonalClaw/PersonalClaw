@@ -503,15 +503,7 @@ class _Reader:
                 shown=shown == len(variants) - 1,
                 settled_at=_instant(rows[-1].get("ts")),
                 outcome=outcome,
-                error=(
-                    turns.MessageError(
-                        code="turn_failed",
-                        message=str(failed_by.get("content") or ""),
-                        retryable=True,
-                    )
-                    if failed_by is not None
-                    else None
-                ),
+                error=_error_of(failed_by) if failed_by is not None else None,
                 facts=self._answer_facts(rows),
             )
         )
@@ -779,6 +771,20 @@ class _Reader:
                 dict(c) for c in _items(stamps, "file_changes") if isinstance(c, Mapping)
             ),
         )
+
+
+def _error_of(row: Mapping[str, Any]) -> turns.MessageError:
+    """The terminal error a turn's error *row* is: the code and Settings page it carries when it
+    was written with one (``meta.error``, a refusal that asks the owner to change something
+    before it can run, so not one to retry as it is), else ``turn_failed``, which may be."""
+    coded = _obj(_meta(row), "error") or {}
+    code = _str(coded, "code")
+    return turns.MessageError(
+        code=code or "turn_failed",
+        message=str(row.get("content") or ""),
+        retryable=not code,
+        settings=_str(coded, "settings"),
+    )
 
 
 def _is_stop_card(row: Mapping[str, Any]) -> bool:

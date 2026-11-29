@@ -75,6 +75,14 @@ class BrandedProviderSpec:
     # to set an API key and can never override a key the user chose. Empty (the norm) means
     # this app rides no subscription.
     credential_source: str = ""
+    # OPTIONAL: whether this app's vendor may train on the prompts and answers sent to a model,
+    # {model_pattern: bool}, keyed and matched as ``pricing`` is (a model id or a glob; the
+    # longest matching pattern wins). Read only by ``llm/model_facts.trains_on_inputs``, which
+    # labels such a model, keeps PersonalClaw from choosing it on its own and has a private chat
+    # refuse it. Empty means "this app does not say", which is never read as "does not train".
+    # An app that declares it lists the ``model-training-facts`` core feature. ``hash=False``
+    # for the same reason as ``pricing``.
+    trains_on_inputs: dict[str, bool] = field(default_factory=dict, hash=False)
 
     def to_dict(self) -> dict[str, Any]:
         """A JSON-round-trippable view of the spec (enums → their values, tuples → lists).
@@ -99,6 +107,9 @@ class BrandedProviderSpec:
                 for pattern, row in self.pricing.items()
             },
             "credential_source": self.credential_source,
+            "trains_on_inputs": {
+                str(pattern): bool(value) for pattern, value in self.trains_on_inputs.items()
+            },
         }
 
     @classmethod
@@ -122,6 +133,10 @@ class BrandedProviderSpec:
                 for pattern, row in (data.get("pricing", {}) or {}).items()
             },
             credential_source=str(data.get("credential_source", "") or ""),
+            trains_on_inputs={
+                str(pattern): bool(value)
+                for pattern, value in (data.get("trains_on_inputs", {}) or {}).items()
+            },
         )
 
 
@@ -318,6 +333,14 @@ def spec_pricing(provider_type: str) -> dict[str, dict[str, float]]:
     prices (never a fabricated rate)."""
     spec = registered_spec(provider_type)
     return dict(spec.pricing) if spec is not None and spec.pricing else {}
+
+
+def spec_trains_on_inputs(provider_type: str) -> dict[str, bool]:
+    """The app-declared ``{model_pattern: bool}`` map saying whether the vendor of the provider
+    TYPE ``provider_type`` may train on what is sent to a model, or an empty map when no app
+    registered that type or it says nothing. Read only by ``llm/model_facts.trains_on_inputs``."""
+    spec = registered_spec(provider_type)
+    return dict(spec.trains_on_inputs) if spec is not None and spec.trains_on_inputs else {}
 
 
 def spec_credential_source(provider_type: str) -> str:

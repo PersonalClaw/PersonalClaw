@@ -23,7 +23,7 @@ provider SDK (``anthropic``, ``openai``, ``httpx``); Property 11
 
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -231,6 +231,9 @@ class ProviderRegistry:
         # Per-type PASS-ON probes (see ``PassesOnProbe``). Optional: a type without one answers
         # every model it serves where its endpoint is.
         self._passes_on: dict[str, PassesOnProbe] = {}
+        # Per-type training declarations of a type registered without a branded spec, keyed by
+        # model pattern (``llm/model_facts``). Optional: a type without one says nothing.
+        self._training: dict[str, dict[str, bool]] = {}
 
     # ── Registration ──────────────────────────────────────────────────
 
@@ -241,13 +244,16 @@ class ProviderRegistry:
         *,
         readiness: ReadinessProbe | None = None,
         passes_on: PassesOnProbe | None = None,
+        trains_on_inputs: Mapping[str, bool] | None = None,
     ) -> None:
         """Register a provider type with its capability descriptor and factory.
 
         ``readiness`` is the type's optional answer to "can this entry serve right now?" — see
         :data:`ReadinessProbe` and :meth:`not_ready`. ``passes_on`` is its optional answer to
         "is this model answered on another machine?" — see :data:`PassesOnProbe` and
-        :meth:`passes_on`.
+        :meth:`passes_on`. ``trains_on_inputs`` is, for a type registered without a branded spec,
+        whether its vendor may train on what is sent to a model, ``{model_pattern: bool}`` as
+        ``BrandedProviderSpec.trains_on_inputs`` declares it (``llm/model_facts`` reads it).
 
         Raises :class:`ProviderResolutionError` if the type is already
         registered; silent overwrite would mask accidental double
@@ -264,6 +270,8 @@ class ProviderRegistry:
             self._readiness[type_] = readiness
         if passes_on is not None:
             self._passes_on[type_] = passes_on
+        if trains_on_inputs:
+            self._training[type_] = {str(k): bool(v) for k, v in trains_on_inputs.items()}
         app_code.keep(lambda: self._forget_type(type_, factory))
         logger.debug(
             "registered provider type %r with capabilities %s",
@@ -278,6 +286,12 @@ class ProviderRegistry:
             self._capabilities.pop(type_, None)
             self._readiness.pop(type_, None)
             self._passes_on.pop(type_, None)
+            self._training.pop(type_, None)
+
+    def declared_training(self, type_: str) -> dict[str, bool]:
+        """The training declaration *type_* was registered with (``register_type(...,
+        trains_on_inputs=)``), ``{}`` for none. Read only by ``llm/model_facts``."""
+        return dict(self._training.get(type_, {}))
 
     def register_catalog(self, type_: str, factory: "CatalogFactory") -> None:
         """Register a provider type's optional CATALOG factory (discovery/management).

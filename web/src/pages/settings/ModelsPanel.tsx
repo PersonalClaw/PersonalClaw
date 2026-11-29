@@ -41,6 +41,8 @@ import { BUSY_REASON } from '../../ui/unavailable'
 import { reportingWrite } from '../../app/reportingWrite'
 import { DownloadFailure, InlineModelDownload, isDownloadable, modelLabel, useRowDownload } from './InlineModelDownload'
 import { OffMachineChip } from './OffMachineChip'
+import { TrainingChip } from './TrainingChip'
+import { trainingSentence } from '../../lib/modelTraining'
 import { HELD_CHANGE_REASON } from '../../lib/staleWrite'
 
 /** The `/api/models/available` rows whose type is the use case they serve: one per image- or
@@ -245,14 +247,16 @@ export function chainEntryStatus(
  *   - `integrity: "truncated"` → a danger chip whose row offers Repair (re-download).
  *   - `runs_here: false` → a model a model server lists (an Ollama instance) that runs off this
  *     machine, one it answers from its cloud: its prompts leave this machine and it is not free.
+ *   - `trains_on_inputs: true` → a model whose vendor may train on what is sent to it.
  *  A hosted/remote model (no catalog fields) yields no chips. */
-export type ChipKind = 'status' | 'non-commercial' | 'truncated' | 'off-machine'
+export type ChipKind = 'status' | 'non-commercial' | 'truncated' | 'off-machine' | 'trains'
 export function modelChips(m: AvailableModel): ChipKind[] {
   const chips: ChipKind[] = []
   if (m.status === 'deprecated' || m.status === 'sunset') chips.push('status')
   if (m.non_commercial) chips.push('non-commercial')
   if (m.integrity === 'truncated') chips.push('truncated')
   if (m.runs_here === false) chips.push('off-machine')
+  if (m.trains_on_inputs === true) chips.push('trains')
   return chips
 }
 
@@ -296,6 +300,7 @@ function ModelChips({ model, onRepair, repairing }: {
         </>
       )}
       <OffMachineChip model={model} />
+      <TrainingChip model={model} app={model.provider} />
     </span>
   )
 }
@@ -994,8 +999,11 @@ function ModelRow({ useCase, model: m, on, saving, held, localProviders, listed,
             style={on ? { background: 'var(--color-primary)', borderColor: 'var(--color-primary)' } : { borderColor: 'var(--color-outline-variant)' }}>
             {on && <Check size={10} strokeWidth={3} className="text-on-primary" />}
           </span>
+          {/* Its title says what is known of whether its vendor may train on what is sent (the
+              chip beside it says so out loud for one that may), after its full id when the label
+              shortens it. */}
           <span data-type="body-s" className="min-w-0 flex-1 truncate text-on-surface font-mono"
-            title={modelLabel(m) !== m.name ? m.name : undefined}>{modelLabel(m)}</span>
+            title={[modelLabel(m) !== m.name ? m.name : '', trainingSentence(m, m.provider)].filter(Boolean).join(' — ')}>{modelLabel(m)}</span>
         </button>
         <ModelChips model={m} onRepair={() => { void repair.begin() }} repairing={repair.starting || repair.running !== null} />
         {needsToken && (

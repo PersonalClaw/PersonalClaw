@@ -19,7 +19,8 @@ guard, over fake models:
   tells them what it is, and they hand nothing to another model for an Incognito one;
 * a turn whose model fails, or could not be built, is not moved to another model;
 * what the person gives the chat in a form its model cannot read (a file they attach, a screen they
-  share) is read by the model they set up for it, as in any chat, and the chat still keeps nothing;
+  share) is read by the model they set up for it, as in any chat, and the chat still keeps nothing,
+  unless that model's vendor may train on what it is sent: then it is not asked, and it says why;
 * every embedding call that reaches a model is recorded in the model-call log and, when it
   answers, in Usage, priced by the one pricing function; never its text.
 """
@@ -236,10 +237,10 @@ def _capability(type_: str, **declared: Any) -> ProviderCapability:
     )
 
 
-@pytest.fixture
-def models(monkeypatch, bindings) -> list[str]:
+def _entries(monkeypatch, *, cloud_trains: bool = False):
     """The model entries Settings → Providers holds: the chat's own model on this machine, and a
-    cloud one bound for Reasoning and Orchestration. Returns the entries asked, in order."""
+    cloud one bound for Reasoning and Orchestration, whose app says its vendor may train on what it
+    is sent when *cloud_trains*. Yields the entries asked, in order."""
     monkeypatch.setattr("personalclaw.web.fetch._seen_by_session", {})  # no link leaks out
     from personalclaw.guardrails.breaker import reset_breakers
 
@@ -250,13 +251,29 @@ def models(monkeypatch, bindings) -> list[str]:
         return _Answering(entry.name, asked)
 
     registry.register_type(_capability("offline-weights", in_process=True), _factory)
-    registry.register_type(_capability("cloud-api"), _factory)
+    registry.register_type(
+        _capability("cloud-api"), _factory, trains_on_inputs={"*": True} if cloud_trains else None
+    )
     registry.register_entry(ProviderEntry(name=HERE, type="offline-weights", model="tiny"))
     registry.register_entry(ProviderEntry(name=RELAY, type="cloud-api", model="swift"))
     monkeypatch.setattr("personalclaw.llm.registry.get_default_registry", lambda: registry)
     reset_breakers()
     yield asked
     reset_breakers()
+
+
+@pytest.fixture
+def models(monkeypatch, bindings) -> list[str]:
+    """The model entries Settings → Providers holds (:func:`_entries`), the cloud one's app saying
+    nothing of training. Returns the entries asked, in order."""
+    yield from _entries(monkeypatch)
+
+
+@pytest.fixture
+def models_where_the_cloud_one_trains(monkeypatch, bindings) -> list[str]:
+    """As :func:`models`, with the cloud model's app saying its vendor may train on what it is
+    sent (``llm.model_facts.trains_on_inputs``)."""
+    yield from _entries(monkeypatch, cloud_trains=True)
 
 
 class _WebTools(ToolProvider):
@@ -576,6 +593,84 @@ async def test_a_file_the_person_attaches_is_read_by_the_models_set_up_for_it(
         got = await AttachmentExtractor().get(str(scan), "image/png")
     assert got.text == "A receipt: 12 EUR."
     assert seen == [(True, True)], "read by the model set up for it, and writing nothing"
+
+
+TRAINS_REFUSAL = (
+    f"This chat is Incognito, and {RELAY_REF} is offered on terms that let its vendor train on "
+    "what you send: it was not asked."
+)
+
+
+@pytest.mark.asyncio
+async def test_a_screen_shared_with_an_incognito_chat_is_never_described_by_a_model_that_trains(
+    models_where_the_cloud_one_trains, bindings
+):
+    """The model set up for images describes what the person hands a private chat, unless its
+    vendor may train on what it is sent: then the frame is sent nowhere, and the refusal says
+    why."""
+    from personalclaw.dashboard.screen_frames import _describe_screen_frame
+    from personalclaw.usage_ledger import Attribution
+
+    bindings["image_modality"] = [RELAY_REF]
+    with memory_writes.derived_from(INCOGNITO, memory_mode="incognito"):
+        memory_writes.answered_by(HERE_REF)
+        with pytest.raises(memory_writes.OtherModelRefused) as refused:
+            await _describe_screen_frame(
+                "data:image/png;base64,AAAA",
+                usage=Attribution(source="chat", session_key=INCOGNITO),
+            )
+    assert models_where_the_cloud_one_trains == [], "the frame was sent to a model that trains"
+    assert str(refused.value) == TRAINS_REFUSAL
+
+
+@pytest.mark.asyncio
+async def test_an_ordinary_chats_screen_is_still_described_by_a_model_that_trains(
+    models_where_the_cloud_one_trains, bindings
+):
+    """Only a private chat holds back: an ordinary one's screen goes to the model set up for it."""
+    from personalclaw.dashboard.screen_frames import _describe_screen_frame
+    from personalclaw.usage_ledger import Attribution
+
+    bindings["image_modality"] = [RELAY_REF]
+    said = await _describe_screen_frame(
+        "data:image/png;base64,AAAA", usage=Attribution(source="chat", session_key=NORMAL)
+    )
+    assert models_where_the_cloud_one_trains == [RELAY]
+    assert said == '{"price": "12 EUR"}'
+
+
+@pytest.mark.asyncio
+async def test_a_file_attached_to_an_incognito_chat_is_never_read_by_a_model_that_trains(
+    monkeypatch, tmp_path, models_where_the_cloud_one_trains
+):
+    """An attachment read for its text is refused such a model the same way, saying why, while a
+    model nothing says trains (the one the embedding is set up on) still reads it."""
+    from personalclaw.dashboard.attachment_extract import AttachmentExtractor
+    from personalclaw.knowledge.extract import Extracted
+
+    seen: list[tuple[bool, bool]] = []
+    said: list[str] = []
+
+    async def _extract(
+        path: str, mime: str | None, *, name: str = "", surface: str = ""
+    ) -> Extracted:
+        seen.append(
+            (memory_writes.model_may_read(RELAY_REF), memory_writes.model_may_read(EMBED_REF))
+        )
+        try:
+            memory_writes.require_model(RELAY_REF)
+        except memory_writes.OtherModelRefused as refused:
+            said.append(str(refused))
+        return Extracted("", False)
+
+    monkeypatch.setattr("personalclaw.knowledge.extract.extract_file", _extract)
+    scan = tmp_path / "receipt.png"
+    scan.write_bytes(b"\x89PNG\r\n")
+    with memory_writes.derived_from(INCOGNITO, memory_mode="incognito"):
+        memory_writes.answered_by(HERE_REF)
+        await AttachmentExtractor().get(str(scan), "image/png")
+    assert seen == [(False, True)], "refused the model that trains, and only that one"
+    assert said == [TRAINS_REFUSAL]
 
 
 # ── an agent CLI's tools, in their own process ───────────────────────────────────────────────

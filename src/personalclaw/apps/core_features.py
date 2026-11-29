@@ -236,6 +236,16 @@ PER_CALL_OUTPUT_CAP = "per-call-output-cap"
 #: rather than running it without its capabilities'.
 ACCOUNT_SETTINGS = "account-settings"
 
+#: A model app says whether its vendor may train on the prompts and answers sent to a model:
+#: ``BrandedProviderSpec(trains_on_inputs={model_pattern: bool})``, or ``register_type(...,
+#: trains_on_inputs=)`` for a type registered without a spec, keyed and matched as its prices are.
+#: PersonalClaw labels such a model "May train on what you send", never chooses it for the owner on
+#: its own (the router's own ordering, a use case bound to nothing) and has an Incognito or
+#: Temporary chat refuse it before anything is sent; a model on this machine reads as never trained
+#: on, and one its app says nothing of as not declared (``llm/model_facts``). A core without it has
+#: no such field, so an app that declares it does not load.
+MODEL_TRAINING_FACTS = "model-training-facts"
+
 #: Every feature this core offers. A name is added with its contract and never taken away.
 CORE_FEATURES: frozenset[str] = frozenset(
     {
@@ -253,6 +263,7 @@ CORE_FEATURES: frozenset[str] = frozenset(
         MESSAGE_INSTRUCTIONS,
         MESSAGES_RUN_ONCE,
         MODEL_EFFORTS,
+        MODEL_TRAINING_FACTS,
         PAIRED_OWNER,
         PER_CALL_OUTPUT_CAP,
         PRE_TOOL_HOOKS,

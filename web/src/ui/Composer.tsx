@@ -47,7 +47,7 @@ export function Composer({
   value, onChange, editorKeep, onSend, streaming, phase, act = null, ending = null, processing, onStop, placeholder = 'Ask anything',
   controls = DEFAULT_CONTROLS, data, selection, onSelect, onAttach, onOpenPrompts, plusMenuExtra, onFocusChange,
   mentionProject, onMentionFile, onMentionKnowledge, onLargePaste,
-  onOptimize, optimizing, history, onRecall, onTranscribe, onMicError, canQueue, canSteer, contextPct, contextWindow, sessionCost, contextPin, onCompact, contextParts, contextActions, servedModel, askBeforeModelSwitch, autoChain, minChars = 1,
+  onOptimize, optimizing, history, onRecall, onTranscribe, onMicError, canQueue, canSteer, contextPct, contextWindow, sessionCost, contextPin, onCompact, contextParts, contextActions, servedModel, askBeforeModelSwitch, privateMode, autoChain, minChars = 1,
   openModelSignal, openAgentSignal, openReasoningSignal, handsFree, onHandsFreeSubmit, screenShare,
   sendHeldReason, sendHeldEverywhere = false, onReplace, onHandsFreeStart, draftHoldsWidgetMessage, hostPills, settled = false,
 }: ComposerProps) {
@@ -230,7 +230,7 @@ export function Composer({
       {(controls.agent || controls.model) && (
         <AgentModelPill data={data} agent={sel?.agent ?? ''} model={sel?.model ?? ''} effort={sel?.reasoning ?? ''}
           parts={{ agent: !!controls.agent, model: !!controls.model, effort: !!controls.reasoning }}
-          served={servedModel} autoChain={autoChain} askBeforeSwitch={askBeforeModelSwitch}
+          served={servedModel} autoChain={autoChain} askBeforeSwitch={askBeforeModelSwitch} privateMode={privateMode}
           openSignal={(openAgentSignal ?? 0) + (openModelSignal ?? 0) + (openReasoningSignal ?? 0)} effortSignal={openReasoningSignal}
           onSelect={(p) => onSelect?.(p)} />
       )}

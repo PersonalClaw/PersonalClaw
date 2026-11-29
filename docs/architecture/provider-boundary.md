@@ -159,6 +159,23 @@ implements it. What matters here is where the boundary sits inside each family:
    answers from the host its server names for a model (`remote_host` in
    `/api/tags`, `/api/show` and each answer), and before the server has said
    anything, from the `cloud` tag Ollama gives its cloud models.
+   **Whether a model's vendor may train on what is sent to it** is one answer
+   too, `llm.model_facts.trains_on_inputs(ref)` (shared contracts §17.11), and
+   nothing else reads the declaration (`tests/rails/test_trains_on_inputs_has_one_reader_tree.py`).
+   A model that runs on this machine reads `false`, whatever its app says; else
+   the app that ships the entry's type says, on its spec
+   (`BrandedProviderSpec.trains_on_inputs: {model pattern: bool}`, matched as
+   its prices are) or, for a type with no spec, on `register_type(...,
+   trains_on_inputs=)`, under the named core feature `model-training-facts`;
+   else it is not declared (`null`), never read as `false`. The model reads
+   carry it, Settings › Models and the composer's picker label a `true` model
+   "May train on what you send", the router's own stages rank it last and the
+   walk for a use case bound to nothing passes over it
+   (`model_facts.may_choose_unbound`), and an Incognito or Temporary chat
+   refuses it before anything is sent: its turn (`private_chat_model_trains`),
+   and a file or screen the owner hands the chat, which the model set up for
+   that form reads otherwise (`memory_writes.model_may_read`). Anywhere else, a
+   model the owner bound or picked is their choice.
 5. **Subscription credentials** — a provider whose vendor bills by subscription
    has no API key to paste; it rides an agent CLI the user already signed in.
    `llm/subscription_credentials.py` knows how to read a *declared* credential

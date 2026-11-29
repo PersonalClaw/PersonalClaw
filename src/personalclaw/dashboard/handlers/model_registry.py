@@ -375,6 +375,27 @@ async def _listed(catalog: Any) -> list[Any]:
     return list(models)
 
 
+def _say_training(row: dict[str, Any], ref: str) -> None:
+    """Stamp a model *row* with whether its vendor may train on what is sent to the model *ref*
+    (``llm.model_facts``): ``trains_on_inputs`` is ``true``, ``false`` or ``null`` for not
+    declared, and ``trains_on_inputs_source`` who says so (``this_machine``, ``app`` or ``""``),
+    which the pages put in words."""
+    from personalclaw.llm.model_facts import trains_on_inputs
+
+    fact = trains_on_inputs(ref)
+    row["trains_on_inputs"] = fact.value
+    row["trains_on_inputs_source"] = fact.source
+
+
+def _with_training(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The chat model list's *rows*, each stamped with whether its vendor may train on what is
+    sent to it (:func:`_say_training`, for ``"<provider>:<model id>"``), which a private chat's
+    picker offers disabled."""
+    for row in rows:
+        _say_training(row, f"{row.get('provider', '')}:{row.get('model_id', '')}")
+    return rows
+
+
 async def api_models_available(request: web.Request) -> web.Response:
     """GET /api/models/available — discover models from all configured providers.
 
@@ -400,6 +421,8 @@ async def api_models_available(request: web.Request) -> web.Response:
 
     A model whose Test cannot work for one of its use cases carries ``untestable`` — ``{use
     case: the sentence saying why}`` — and every other row's Test is ``POST /api/models/test``.
+    Every configured and local model row says whether its vendor may train on what is sent to it
+    (``trains_on_inputs``, ``trains_on_inputs_source``: :func:`_say_training`).
     """
     from personalclaw.llm.registry import canonical_provider_type
     from personalclaw.providers.connection import (
@@ -486,6 +509,7 @@ async def api_models_available(request: web.Request) -> web.Response:
                     d = mi.to_dict()
                     d["provider"] = pname
                     d["provider_type"] = ptype
+                    _say_training(d, f"{pname}:{d.get('id', '')}")
                     models.append(d)
                 result.append(
                     {"name": pname, "type": ptype, "models": models, "connection": connection}
@@ -558,6 +582,7 @@ async def api_models_available(request: web.Request) -> web.Response:
         for d, ok in zip(rows, runs_here):
             d["provider"] = pkey
             d["provider_type"] = pkey
+            _say_training(d, f"{pkey}:{d.get('name', '')}")
             if not ok:
                 d["runs_here"] = False
             else:
@@ -636,16 +661,22 @@ async def api_models_active(request: web.Request) -> web.Response:
 
     Each use case's chain is ONE document — the PUT below replaces all of it — so each carries
     the revision that write must name (`personalclaw/stale_write.py`), keyed by use case and
-    taken from the very chain beside it.
+    taken from the very chain beside it. ``trains_on_inputs`` says, for each bound ref, whether
+    its vendor may train on what is sent to it: ``true``, ``false`` or ``null`` for not declared
+    (``llm.model_facts``).
     """
+    from personalclaw.llm.model_facts import trains_on_inputs
+
     active = load_active_models()
     normalized: dict[str, list[str]] = {}
     for uc in USE_CASES:
         normalized[uc] = active.get(uc, [])
+    bound = {ref for chain in normalized.values() for ref in chain}
     return web.json_response(
         {
             "use_cases": normalized,
             "revisions": {uc: revision_of(chain) for uc, chain in normalized.items()},
+            "trains_on_inputs": {ref: trains_on_inputs(ref).value for ref in sorted(bound)},
         }
     )
 
@@ -943,7 +974,7 @@ async def api_models_chat(request: web.Request) -> web.Response:
             if efforts:
                 row["efforts"] = list(efforts)
             result.append(row)
-        return web.json_response(result)
+        return web.json_response(_with_training(result))
 
     # Fallback: no active selection — discover chat-capable models from every
     # configured provider via its registered ModelCatalog (generic, no per-type
@@ -1057,7 +1088,7 @@ async def api_models_chat(request: web.Request) -> web.Response:
             continue
         _add_own(entry.name, entry.type, entry.own_model)
 
-    return web.json_response(all_models)
+    return web.json_response(_with_training(all_models))
 
 
 async def api_model_test(request: web.Request) -> web.Response:

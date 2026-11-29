@@ -1714,6 +1714,13 @@ HTTP_ERROR_CODES: dict[str, str] = {
     "turn_connection_lost": "The connection to the gateway closed before the turn finished.",
     "request_refused": "The gateway refused a request the run made before its turn.",
     "run_not_started": "The run's turn could not be started.",
+    # 409: an Incognito or Temporary chat's model set to one whose vendor may train on what is sent
+    # to it (`dashboard/chat_handlers.api_chat_session_model`, `llm/model_facts`); a turn of such a
+    # chat on one ends before sending with the same code, naming the chat's mode and the model.
+    "private_chat_model_trains": (
+        "This chat is private, and that model is offered on terms that let its vendor train on "
+        "what you send. Pick another model for this chat."
+    ),
 }
 
 

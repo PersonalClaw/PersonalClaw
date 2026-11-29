@@ -2427,8 +2427,21 @@ async def api_chat_session_acp_agent(request: web.Request) -> web.Response:
     )
 
 
+def _trains(model_name: str) -> bool:
+    """Whether the vendor of the model a chat picks may train on what is sent to it, read for the
+    ref the pick names: ``"<entry>:<model>"``, or the composer's ``"<entry>/<model>"``."""
+    from personalclaw.llm.model_facts import trains_on_inputs
+
+    ref = model_name if ":" in model_name else model_name.replace("/", ":", 1)
+    return trains_on_inputs(ref).value is True
+
+
 async def api_chat_session_model(request: web.Request) -> web.Response:
-    """POST /api/chat/sessions/{session}/model — set model for a chat session."""
+    """POST /api/chat/sessions/{session}/model — set model for a chat session.
+
+    An Incognito or Temporary chat refuses a model whose vendor may train on what is sent to it
+    (``llm.model_facts``): ``409 private_chat_model_trains``, and the chat's model is unchanged.
+    """
     state: DashboardState = request.app["state"]
     name = request.match_info["session"]
     session = state._sessions.get(name)
@@ -2441,6 +2454,8 @@ async def api_chat_session_model(request: web.Request) -> web.Response:
     if not isinstance(body, dict):
         return web.json_response({"error": "JSON body must be an object"}, status=400)
     model_name = _normalize_model(body.get("model", ""))
+    if session.is_restricted and _trains(model_name):
+        return json_error("private_chat_model_trains", status=409)
     if session.model == model_name:
         return web.json_response({"ok": True, "model": model_name})
     logger.info("Session %s model switched to %r", name, model_name or "auto")

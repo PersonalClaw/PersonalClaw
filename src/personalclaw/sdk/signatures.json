@@ -5315,7 +5315,7 @@
  "personalclaw.sdk.features.CAPABILITY_IDS": {"kind": "value", "type": "str", "value": "'capability-ids'"},
  "personalclaw.sdk.features.CHAT_TRUST": {"kind": "value", "type": "str", "value": "'chat-trust'"},
  "personalclaw.sdk.features.CLOSING_STREAMS": {"kind": "value", "type": "str", "value": "'closing-streams'"},
- "personalclaw.sdk.features.CORE_FEATURES": {"kind": "value", "type": "frozenset", "value": "frozenset({'account-settings', 'adaptive-thinking', 'approval-answers', 'capability-ids', 'chat-trust', 'closing-streams', 'cut-off-answers', 'digest-replies', 'guarded-clients', 'guarded-download', 'links-name-their-channel', 'message-instructions', 'messages-run-once', 'model-efforts', 'paired-owner', 'per-call-output-cap', 'pre-tool-hooks', 'running-list', 'settings-check', 'thinking-output-cap', 'tool-call-screen', 'turns-name-their-channel', 'turns-name-who-asked', 'ungated-calls', 'waiting-list'})"},
+ "personalclaw.sdk.features.CORE_FEATURES": {"kind": "value", "type": "frozenset", "value": "frozenset({'account-settings', 'adaptive-thinking', 'approval-answers', 'capability-ids', 'chat-trust', 'closing-streams', 'cut-off-answers', 'digest-replies', 'guarded-clients', 'guarded-download', 'links-name-their-channel', 'message-instructions', 'messages-run-once', 'model-efforts', 'model-training-facts', 'paired-owner', 'per-call-output-cap', 'pre-tool-hooks', 'running-list', 'settings-check', 'thinking-output-cap', 'tool-call-screen', 'turns-name-their-channel', 'turns-name-who-asked', 'ungated-calls', 'waiting-list'})"},
  "personalclaw.sdk.features.CUT_OFF_ANSWERS": {"kind": "value", "type": "str", "value": "'cut-off-answers'"},
  "personalclaw.sdk.features.DIGEST_REPLIES": {"kind": "value", "type": "str", "value": "'digest-replies'"},
  "personalclaw.sdk.features.GUARDED_CLIENTS": {"kind": "value", "type": "str", "value": "'guarded-clients'"},
@@ -5324,6 +5324,7 @@
  "personalclaw.sdk.features.MESSAGES_RUN_ONCE": {"kind": "value", "type": "str", "value": "'messages-run-once'"},
  "personalclaw.sdk.features.MESSAGE_INSTRUCTIONS": {"kind": "value", "type": "str", "value": "'message-instructions'"},
  "personalclaw.sdk.features.MODEL_EFFORTS": {"kind": "value", "type": "str", "value": "'model-efforts'"},
+ "personalclaw.sdk.features.MODEL_TRAINING_FACTS": {"kind": "value", "type": "str", "value": "'model-training-facts'"},
  "personalclaw.sdk.features.PAIRED_OWNER": {"kind": "value", "type": "str", "value": "'paired-owner'"},
  "personalclaw.sdk.features.PER_CALL_OUTPUT_CAP": {"kind": "value", "type": "str", "value": "'per-call-output-cap'"},
  "personalclaw.sdk.features.PRE_TOOL_HOOKS": {"kind": "value", "type": "str", "value": "'pre-tool-hooks'"},
@@ -7304,7 +7305,8 @@
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "notes"},
     {"annotation": "PromptCache", "default": "PromptCache.NONE", "kind": "positional_or_keyword", "name": "prompt_cache"},
     {"annotation": "dict[str, dict[str, float]]", "default": "<factory>", "kind": "positional_or_keyword", "name": "pricing"},
-    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "credential_source"}
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "credential_source"},
+    {"annotation": "dict[str, bool]", "default": "<factory>", "kind": "positional_or_keyword", "name": "trains_on_inputs"}
    ],
    "returns": "None"
   },
@@ -7804,6 +7806,13 @@
     ],
     "returns": "CatalogFactory | None"
    },
+   "declared_training": {
+    "kind": "method",
+    "params": [
+     {"annotation": "str", "kind": "positional_or_keyword", "name": "type_"}
+    ],
+    "returns": "dict[str, bool]"
+   },
    "get_entry": {
     "kind": "method",
     "params": [
@@ -7853,7 +7862,8 @@
      {"annotation": "ProviderCapability", "kind": "positional_or_keyword", "name": "cap"},
      {"annotation": "Callable[..., ModelProvider]", "kind": "positional_or_keyword", "name": "factory"},
      {"annotation": "Callable[..., tuple[str, str] | None] | None", "default": "None", "kind": "keyword_only", "name": "readiness"},
-     {"annotation": "Callable[[ProviderEntry, str], bool] | None", "default": "None", "kind": "keyword_only", "name": "passes_on"}
+     {"annotation": "Callable[[ProviderEntry, str], bool] | None", "default": "None", "kind": "keyword_only", "name": "passes_on"},
+     {"annotation": "Mapping[str, bool] | None", "default": "None", "kind": "keyword_only", "name": "trains_on_inputs"}
     ],
     "returns": "None"
    },

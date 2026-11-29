@@ -77,6 +77,12 @@ channel app that claims its messages declares it.
 nothing about declares what PersonalClaw's own wire sends it
 (``personalclaw.sdk.model.wire_efforts``). A model app that declares levels declares it.
 
+``MODEL_TRAINING_FACTS``: a model app says whether its vendor may train on the prompts and
+answers sent to a model (``BrandedProviderSpec(trains_on_inputs={model_pattern: bool})``, or
+``register_type(..., trains_on_inputs=)`` for a type with no spec), keyed and matched as its prices
+are. PersonalClaw labels such a model, never chooses it for the owner on its own, and has an
+Incognito or Temporary chat refuse it. A model app that declares it declares this.
+
 ``PAIRED_OWNER``: a channel keeps no owner but the one its owner pairing named
 (``personalclaw.sdk.channel.paired_owner``), has PersonalClaw forget any other owner it holds for
 the channel (``forget_owner``), and answers the code that paired its owner in PersonalClaw's words
@@ -149,6 +155,7 @@ from personalclaw.apps.core_features import (
     MESSAGE_INSTRUCTIONS,
     MESSAGES_RUN_ONCE,
     MODEL_EFFORTS,
+    MODEL_TRAINING_FACTS,
     PAIRED_OWNER,
     PER_CALL_OUTPUT_CAP,
     PRE_TOOL_HOOKS,
@@ -179,6 +186,7 @@ __all__ = [
     "MESSAGE_INSTRUCTIONS",
     "MESSAGES_RUN_ONCE",
     "MODEL_EFFORTS",
+    "MODEL_TRAINING_FACTS",
     "PAIRED_OWNER",
     "PER_CALL_OUTPUT_CAP",
     "PRE_TOOL_HOOKS",

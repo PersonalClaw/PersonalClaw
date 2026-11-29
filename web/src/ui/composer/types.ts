@@ -197,6 +197,10 @@ export interface ComposerProps {
   /** Asked before a switch to another of the open chat's models, so a switch that may cost more
    *  is asked about once (`dearerSwitch`). Absent: every switch goes straight through. */
   askBeforeModelSwitch?: AskBeforeSwitch
+  /** The bound chat's private mode ("Incognito", "Temporary"), absent for a chat that keeps its
+   *  words: the model pill then offers a model whose vendor may train on what is sent to it
+   *  disabled, with the reason, as the gateway refuses its turn. */
+  privateMode?: string
   /** The Settings → Models chain the bound chat's turns run on while the pill is on Auto ("Code &
    *  tools", "Chat"), which the Auto row names. `''`/absent when the host does not know it. */
   autoChain?: string
