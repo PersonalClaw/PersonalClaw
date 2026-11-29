@@ -1329,6 +1329,10 @@ async def _answer_within(
             wait = window if short is None else min(short, window)
             left = wait - (time.monotonic() - asked)
             if left <= 0:
+                # An answer that landed as the wait ran out is her answer, not a lapse: the card
+                # would otherwise show it approved while the call is declined.
+                if fut.done() and not fut.cancelled():
+                    return fut.result(), wait
                 return None, wait
             done, _ = await asyncio.wait({fut}, timeout=min(left, _ASK_WAIT_POLL_SECS))
             if fut in done:

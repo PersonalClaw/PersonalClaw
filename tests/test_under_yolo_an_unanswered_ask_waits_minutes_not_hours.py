@@ -131,6 +131,16 @@ async def test_an_answer_inside_the_wait_is_her_answer(yolo):
 
 
 @pytest.mark.asyncio
+async def test_an_answer_that_lands_as_the_wait_runs_out_is_her_answer(yolo):
+    """Not a lapse: the card shows what she answered, and the call is decided by it."""
+    yolo.append(0.0)
+    fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+    fut.set_result("approved")
+    answer, _wait = await chat_runner._answer_within(fut, 5.0, CHAT)
+    assert answer == "approved"
+
+
+@pytest.mark.asyncio
 async def test_yolo_turned_off_mid_wait_gives_back_the_rest_of_the_window(yolo):
     yolo.append(0.2)
     asyncio.get_running_loop().call_later(0.05, yolo.append, None)
