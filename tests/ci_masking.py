@@ -71,6 +71,11 @@ class Tolerated:
     #: The form of its leg it is for, when the leg has two (random-order: its two orders written
     #: out, or its entry run through run-job): an entry for the other form is not looked for.
     form: str = ""
+    #: Waiting for its use: it may match nothing while its ``file`` is absent from the tree, and
+    #: once the file is there it must match like any other entry. A contract row lands before its
+    #: use (docs/maintainers/ci.md), and main's row is the one that judges the use, so a new site's
+    #: entry lands first, pending, then the site, then a change that drops the mark.
+    pending: bool = False
 
 
 _MERGE = ".github/workflows/merge.yml"
@@ -219,6 +224,16 @@ TOLERATED: tuple[Tolerated, ...] = (
         None,
         "Best effort by design: the website is a separate repository, and the release is done.",
     ),
+    Tolerated(
+        ".github/workflows/android-apk.yml",
+        ("build", "sign"),
+        None,
+        "On a release only (the key's expression is the v* tag test): a failed APK skips the APK, "
+        "never the release. Each job ends by saying so as an error, the manifest notes that the "
+        "release has no APK, and a rehearsal, on main, still fails loudly "
+        "(tests/rails/test_ci_contract.py, the Android signing row).",
+        pending=True,
+    ),
     *(
         Tolerated(
             rel,
@@ -234,12 +249,21 @@ TOLERATED: tuple[Tolerated, ...] = (
 )
 
 
+#: The files the row reads, as globs from the root.
+_SCANNED = (".github/workflows/*.yml", "deploy/docker/Dockerfile*", "scripts/**/*.sh")
+
+
 def _paths(root: Path) -> list[Path]:
-    return [
-        *sorted(root.glob(".github/workflows/*.yml")),
-        *sorted(root.glob("deploy/docker/Dockerfile*")),
-        *sorted(root.glob("scripts/**/*.sh")),
-    ]
+    return [path for pattern in _SCANNED for path in sorted(root.glob(pattern))]
+
+
+def _scanned(file: str) -> bool:
+    """Whether *file*, a path from the root, is one the row reads (:data:`_SCANNED`)."""
+    for pattern in _SCANNED:
+        regex = re.escape(pattern).replace(r"\*\*/", "(?:[^/]+/)*").replace(r"\*", "[^/]*")
+        if re.fullmatch(regex, file):
+            return True
+    return False
 
 
 #: The catalogue, which a step that runs an entry through run-job is read by.
@@ -289,6 +313,22 @@ def _masked_lines(root: Path) -> list[tuple[str, str]]:
     return [(rel, line) for rel, line in found if _MASK.search(line)]
 
 
+#: What makes a path more than one file: a glob character.
+_GLOB = re.compile(r"[*?\[]")
+
+
+def pending_problems(entries: tuple[Tolerated, ...] = TOLERATED, root: Path = REPO) -> list[str]:
+    """A pending entry names one literal file the row reads: no glob character, and a path one of
+    :data:`_SCANNED` takes. One the row never reads would never exist to it, so its waiting would
+    never end, a dead entry the row is there to catch."""
+    return [
+        f"{e.file}: a pending entry names one literal file the row reads, not a glob or another"
+        " path"
+        for e in entries
+        if e.pending and (_GLOB.search(e.file) or not _scanned(e.file) or (root / e.file).is_dir())
+    ]
+
+
 def _on(value: object) -> bool:
     return value is not None and value is not False and str(value).strip().lower() != "false"
 
@@ -333,9 +373,12 @@ def violations(root: Path) -> list[str]:
             if not sid or f"steps.{sid}.outcome" not in later:
                 bad.append(f"{where} is continue-on-error, and no later step reads its outcome")
     bad += _read_together(sites, named)
-    for key in named:
+    bad += pending_problems(root=root)
+    for key, entry in named.items():
         if key not in sites:
             rel, job_id, step = key
+            if entry.pending and not (root / rel).exists():
+                continue
             what = f"step {step!r}" if step else "the job"
             bad.append(f"{rel}:{job_id}: the entry for {what} matches nothing: delete it")
     return bad

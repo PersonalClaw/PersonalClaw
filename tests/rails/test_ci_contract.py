@@ -7756,12 +7756,72 @@ def _a_masked_shard_list_through_run_job(root: Path) -> None:
     mask.plant(root)
 
 
+#: The file of the masking row's one pending entry (``ci_masking.Tolerated.pending``): absent
+#: until its use lands, so the entry matches nothing and passes.
+_PENDING_FILE = ".github/workflows/android-apk.yml"
+_ON_A_RELEASE = "${{ startsWith(github.ref, 'refs/tags/v') }}"
+
+
+def test_a_pending_masking_entry_names_one_literal_file_the_row_reads() -> None:
+    """A pending entry may match nothing only while its file is absent, so it names one file the
+    row reads: one naming a glob, or a path the row never reads (a typo, a ``.yaml``), would never
+    exist to it and would wait forever."""
+    assert ci_masking.pending_problems() == []
+    for file in (".github/workflows/*.yml", ".github/workflows/x[12].yml", ".github/workflow/x.yml",
+                 ".github/workflows/x.yaml", ".github/workflows", "scripts/ci/x.py"):  # fmt: skip
+        planted = ci_masking.Tolerated(file, ("build",), None, "planted", pending=True)
+        assert ci_masking.pending_problems((planted,)), f"a pending entry naming {file} passed"
+    for file in (".github/workflows/x.yml", "deploy/docker/Dockerfile.x", "scripts/ci/x.sh",
+                 "scripts/x.sh"):  # fmt: skip
+        planted = ci_masking.Tolerated(file, ("build",), None, "planted", pending=True)
+        assert not ci_masking.pending_problems((planted,)), f"{file} is one the row reads"
+
+
+def _the_pending_file(masked: tuple[str, ...]) -> Callable[[Path], None]:
+    """The pending entry's file laid out as its use would have it, its jobs ``build`` and ``sign``,
+    with ``continue-on-error`` on those *masked* names."""
+
+    def plant(root: Path) -> None:
+        jobs = "".join(
+            f"  {job}:\n    runs-on: ubuntu-24.04\n"
+            + (f"    continue-on-error: {_ON_A_RELEASE}\n" if job in masked else "")
+            + f"    steps:\n      - run: echo {job}\n"
+            for job in ("build", "sign")
+        )
+        _write(root, _PENDING_FILE, "name: Android APK\non:\n  workflow_call:\njobs:\n" + jobs)
+
+    return plant
+
+
 NOTHING_IS_MASKED_UNSEEN = Row(
     name="nothing-throws-an-exit-status-away-unseen",
     check=ci_masking.violations,
     scaffold=ci_masking.scaffold,
     controls=(
         *(_masking_plant(*plant) for plant in ci_masking.PLANTS),
+        # A pending entry waits for its file: once the file is there, it must match.
+        Control(
+            "a pending entry whose file is there and masks nothing",
+            _the_pending_file(()),
+            expect="android-apk.yml:build: the entry for the job matches nothing",
+        ),
+        Control(
+            "a pending entry naming a job its file, once there, does not mask",
+            _the_pending_file(("build",)),
+            expect="android-apk.yml:sign: the entry for the job matches nothing",
+        ),
+        Control(
+            "a pending entry's file, once there, masking what the entry names",
+            _the_pending_file(("build", "sign")),
+            fails=False,
+        ),
+        _plant(
+            "an entry for a job whose mask is gone",
+            ".github/workflows/release.yml",
+            "    continue-on-error: true\n",
+            "",
+            expect="release.yml:website-follow: the entry for the job matches nothing",
+        ),
         Control(
             "a leg's shard list, through run-job, that throws its exit status away",
             _a_masked_shard_list_through_run_job,
