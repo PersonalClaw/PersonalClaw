@@ -115,8 +115,7 @@ async def probe_speech_model(ctx: DoctorContext) -> ProbeResult:
         return _fail(
             f"{name} didn't say whether it can run within {said_span(ASK_WITHIN_S)}.",
             evidence,
-            f"No automatic fix — restart PersonalClaw (`personalclaw restart`), or "
-            f"{PICK_ANOTHER}.",
+            f"No automatic fix — restart PersonalClaw, or {PICK_ANOTHER}.",
         )
     if reason is not None:
         return _fail(
