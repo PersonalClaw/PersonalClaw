@@ -2,16 +2,28 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ],
       "390": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ],
       "412": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ],
       "768": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ]
     },
     "known": {
@@ -23,16 +35,28 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ],
       "390": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ],
       "412": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ],
       "768": [
-        "button \"Close\""
+        "button \"Close\"",
+        "button[role=radio] \"Active\"",
+        "button[role=radio] \"All\"",
+        "button[role=radio] \"Archived\""
       ]
     },
     "known": {
