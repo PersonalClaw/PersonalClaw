@@ -376,7 +376,7 @@ describe('where running work shows', () => {
     const onRetry = vi.fn()
     show(evening({ scheduled: [] }), { unread: ['the schedule'], onRetry })
 
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the schedule.")
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load all of your agents' day.")
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('listitem', { name: /^Researcher, working:/ })).toBeInTheDocument()
@@ -516,8 +516,15 @@ describe('the band', () => {
   it('says it could not read, never that nothing ran', () => {
     show(evening(), { failed: true })
 
-    expect(screen.getByText('Couldn’t read what your agents did, so this is unknown right now.')).toBeInTheDocument()
+    expect(screen.getByText('Couldn’t load your agents’ day.')).toBeInTheDocument()
     expect(screen.queryByText(/Nothing ran/)).toBeNull()
+  })
+
+  it('offers Retry where it could not read, as the other load errors do', async () => {
+    const onRetry = vi.fn()
+    show(evening(), { failed: true, onRetry })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
   it('holds its controls on its own heading: the filter and Manage agents', () => {
@@ -552,7 +559,7 @@ describe('the band', () => {
     show(evening())
 
     const row = screen.getByRole('listitem', { name: /^Scheduled, agent not named: / })
-    expect(within(row).getByText('Agent not named')).toBeInTheDocument()
+    expect(within(row).getByText('Unnamed agent')).toBeInTheDocument()
   })
 
   it('draws a scheduled run late in the window with its name before its mark, inside the track', () => {

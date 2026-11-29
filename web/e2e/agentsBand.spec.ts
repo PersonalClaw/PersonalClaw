@@ -40,7 +40,7 @@ test.describe('Your agents today', () => {
     await expect(band(page).getByRole('link', { name: '2 need you' })).toHaveAttribute('href', '#/mission-control')
     await expect(band(page).getByRole('button', { name: /^(approve|allow|deny)/i })).toHaveCount(0)
     await expect(band(page).getByText('Runs to cycle 8')).toBeVisible()
-    await expect(band(page).getByText(/On its own today: \$1\.79 of \$5/)).toBeVisible()
+    await expect(band(page).getByText(/Unattended today: \$1\.79 of \$5/)).toBeVisible()
 
     // It lands on Needs you with the ask's panel open.
     await answer.click()

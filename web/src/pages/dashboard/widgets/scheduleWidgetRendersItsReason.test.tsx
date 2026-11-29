@@ -4,7 +4,7 @@ import { ScheduleWidget } from './ScheduleWidget'
 import type { ScheduleRun } from '../../../lib/api'
 import { HOSTILE, MD_LINE, inert, plain, rendersLine } from '../../../test/markdownSinks'
 
-// ── Recent activity: a run's reason renders as the line it is ─────────────────────────────────────
+// ── Recent trigger runs: a run's reason renders as the line it is ─────────────────────────────────────
 //
 // 🔴 A run's reason is a hook's or an agent's words, and the row showed their backticks and asterisks.
 // Now the reason renders as a line beside our own outcome word, and the row's name reads it as plain

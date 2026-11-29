@@ -248,7 +248,7 @@ const EMPTY_STATE_CENSUS: {
     why: 'Not a zero-items state but a 404 on #/app/<name>: the app is not installed, and the fix IS the install flow — "Open the Store" deep-links to #/apps?view=store, the same flow the Apps entry above names. The transient-failure sibling renders LoadError, not this.' },
   { surface: 'Terminal', file: 'pages/terminal/TerminalPage.tsx', verdict: 'on-ramp', why: '"New session" — spawns a shell, the only way one exists.' },
   { surface: 'Knowledge › Graph', file: 'pages/knowledge/KnowledgeGraph.tsx', verdict: 'on-ramp', why: 'Extraction is a per-item action, and the empty state offers it.' },
-  { surface: 'Discover', file: 'pages/discover/DiscoverPage.tsx', verdict: 'on-ramp', why: 'Open Settings — the off case is a SETTING, and the action reaches it.' },
+  { surface: 'Discover', file: 'pages/discover/DiscoverPage.tsx', verdict: 'on-ramp', why: 'Turn on in Settings — the off case is a SETTING, and the action reaches it.' },
   { surface: 'Devices', file: 'pages/settings/DevicesPanel.tsx', verdict: 'on-ramp',
     why: '"Pair your first device" — the same startPairing() the section above calls, so there is one pairing flow with two entrances. The label deliberately differs from that section\'s "Pair a device" button: identical accessible names on one screen make the action ambiguous to name-based navigation. A paired device is user-created, so "produced" would be dishonest here.' },
   // ── nothing for the user to create ──

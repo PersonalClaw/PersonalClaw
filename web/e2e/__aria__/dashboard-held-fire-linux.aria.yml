@@ -31,15 +31,15 @@
   - link "Manage agents":
     - /url: "#/agents"
   - paragraph: Nothing ran today.
-  - heading "Your widgets" [level=#]
-  - paragraph: Nothing shown here yet. Choose Show on Home on a page in your library.
+  - heading "Pinned" [level=#]
+  - paragraph: Nothing here yet. Pin a library page with Show on Home.
   - heading "Discover" [level=#]
   - paragraph: Start a conversation
   - paragraph: Chat is the front door — ask a question, hand over a task, or think out loud, and PersonalClaw picks the tools and agents it needs on its own.
   - button "Dismiss — don't suggest this again"
   - button "Open Chat"
   - button "See all # in Discover"
-  - heading "Recent activity" [level=#]
+  - heading "Recent trigger runs" [level=#]
   - paragraph: Nothing ran recently.
 - contentinfo "Status":
   - button "<theme> status — Gateway connected"

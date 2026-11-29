@@ -77,7 +77,7 @@ export function PinnedArtifacts({ navigate }: RouteProps) {
   if (pinsErr) {
     return (
       <SlotEmptyState icon={Package}>
-        Couldn't load your pins. They're safe — this is a read error.
+        Couldn't load your pins. They're still saved.
       </SlotEmptyState>
     )
   }
@@ -88,7 +88,7 @@ export function PinnedArtifacts({ navigate }: RouteProps) {
   if (resolved.length === 0) {
     return (
       <SlotEmptyState icon={Package}>
-        Nothing shown here yet. Choose Show on Home on a page in your library.
+        Nothing here yet. Pin a library page with Show on Home.
       </SlotEmptyState>
     )
   }

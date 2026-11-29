@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Users } from 'lucide-react'
+import { RotateCw, Users } from 'lucide-react'
 import { api, type AgentDayRead, type Loop, type SpawnedAgent, type UsageBudget } from '../../../lib/api'
 import { useQuery } from '../../../lib/data/useQuery'
 import { useNeedsYou } from '../../../lib/useNeedsYou'
@@ -17,7 +17,7 @@ import { TOUCH_TARGET } from '../../../ui/Toggle'
 import { fvs } from '../../../design/fontWeight'
 import { previewLine } from '../../../lib/previewText'
 import type { PhaseFamily } from '../../../lib/workPhase'
-import { SlotEmptyState } from '../widgets/kit'
+import { SlotAction, SlotEmptyState } from '../widgets/kit'
 import { InlineLoadError } from '../../../ui/ListScaffold'
 import { Section } from '../Section'
 import { FOLD_MS, buildDay, clock, type DayRow, type DayView, type Mark, type Occurrence, type RowLine, type RowState } from './agentDayModel'
@@ -33,7 +33,7 @@ import { FOLD_MS, buildDay, clock, type DayRow, type DayView, type Mark, type Oc
 // It is where running work shows: every live row of the running list, each of an agent's runs with
 // its own Open, one held up "Blocked" with the gateway's reason, and what a gateway restart cut off
 // "Interrupted". It draws whenever the running list answered: each other read it makes settles on
-// its own, and one that fails is named in a line of its own with Retry.
+// its own, and any that fails is said in one line, with Retry.
 //
 // What you act on comes first: the rows that wait on you or have failed today sit on top,
 // under a count of them, each on a ground of its state's colour (a tone, never a stripe: web/DESIGN.md's
@@ -196,19 +196,14 @@ export function AgentDay() {
 
 const NO_READ = () => {}
 
-/** Words in a list: 'a', 'a and b', 'a, b and c'. */
-function joined(words: string[]): string {
-  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
-}
-
 /** What it has spent on its own today against the daily cap (the meter counts no chat turn). Nothing
  *  when nothing is spent: a zero is no news on a band whose job is to be calm. A meter that could
  *  not be read says so. */
 function spendLine(b: UsageBudget | 'unknown' | null): string {
-  if (b === 'unknown') return 'On its own today: spend unknown'
+  if (b === 'unknown') return 'Unattended spend today: unknown'
   if (!b || !(b.spent_dollars > 0)) return ''
   const spent = `$${b.spent_dollars.toFixed(2)}`
-  return b.max_dollars_per_day ? `On its own today: ${spent} of $${b.max_dollars_per_day}` : `On its own today: ${spent}`
+  return b.max_dollars_per_day ? `Unattended today: ${spent} of $${b.max_dollars_per_day}` : `Unattended today: ${spent}`
 }
 
 export function AgentDayView({ view, failed, settling, narrow, unread = [], onRetry, reconnecting = false, budget, filter, onFilter }: {
@@ -250,7 +245,7 @@ export function AgentDayView({ view, failed, settling, narrow, unread = [], onRe
 
   let body
   if (failed) {
-    body = <SlotEmptyState icon={Users}>Couldn&rsquo;t read what your agents did, so this is unknown right now.</SlotEmptyState>
+    body = <SlotEmptyState icon={Users} action={onRetry && <SlotAction icon={RotateCw} onClick={onRetry}>Retry</SlotAction>}>Couldn&rsquo;t load your agents&rsquo; day.</SlotEmptyState>
   } else if (settling) {
     body = null
   } else {
@@ -262,7 +257,7 @@ export function AgentDayView({ view, failed, settling, narrow, unread = [], onRe
       <div className="flex min-w-0 flex-col gap-s rounded-lg bg-surface-low px-m py-s">
         {head && <p data-type="label-m" className={`text-on-surface ${INSET}`} style={fvs(600)}>{head}</p>}
         {/* A read that failed leaves its part out, and says so in the shared one-line way. */}
-        {unread.length > 0 && <div className={INSET}><InlineLoadError what={joined(unread)} onRetry={onRetry} /></div>}
+        {unread.length > 0 && <div className={INSET}><InlineLoadError what="all of your agents' day" onRetry={onRetry} /></div>}
         {reconnecting && (
           <p role="status" data-type="body-s" className={`text-on-surface-low ${INSET}`}>
             Reconnecting… what shows here may be out of date.
@@ -426,7 +421,7 @@ function NameCell({ row, strong = false }: { row: DayRow; strong?: boolean }) {
     <div className="flex min-w-0 flex-col">
       <span data-type="body-m" className="truncate text-on-surface" style={fvs(500)}>{name}</span>
       {row.key === 'scheduled'
-        ? <span data-type="body-s" className="text-on-surface-var">Agent not named</span>
+        ? <span data-type="body-s" className="text-on-surface-var">Unnamed agent</span>
         : (
           <span className={strong ? 'text-on-surface' : 'text-on-surface-var'}>
             <OrbMark state={ORB_STATE_OF_AGENT_ROW[row.state].state} badge={ORB_STATE_OF_AGENT_ROW[row.state].badge} tone={`--color-state-${FAMILY[row.state]}`} family={FAMILY[row.state]}>

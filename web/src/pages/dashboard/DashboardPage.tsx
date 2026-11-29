@@ -44,10 +44,10 @@ export function HomeOverview(route: RouteProps) {
           <AgentDay />
         </EntranceRegion>
 
-        {/* Your widgets: the tiles and pins you keep on Home. A pin is a slug in a list that THIS
+        {/* Pinned: the tiles and pins you keep on Home. A pin is a slug in a list that THIS
             component renders. */}
         <EntranceRegion className="min-w-0">
-          <Section label="Your widgets" icon={Package}>
+          <Section label="Pinned" icon={Package}>
             {/* The tiles you keep on Home, above the pins: each renders nothing when it holds nothing. */}
             <WidgetBoundary what="your pinned tiles"><PinnedTiles /></WidgetBoundary>
             <PinnedArtifacts {...route} />
@@ -85,7 +85,7 @@ export function HomeOverview(route: RouteProps) {
         </EntranceRegion>
 
         <EntranceRegion className="min-w-0">
-          <Section label="Recent activity" icon={History}>
+          <Section label="Recent trigger runs" icon={History}>
             <ScheduleWidget {...route} />
           </Section>
         </EntranceRegion>

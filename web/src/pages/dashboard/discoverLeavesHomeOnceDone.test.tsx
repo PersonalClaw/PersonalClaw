@@ -72,7 +72,7 @@ describe("Discover's band on Home", () => {
   it('still says tips are off, and a failed read still says so', async () => {
     mockApi({ discover: () => Promise.resolve({ enabled: false, areas: [] }) })
     await mount()
-    await waitFor(() => expect(screen.getByText(/Discover tips are off/i)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/^Tips are off\.$/)).toBeInTheDocument())
     expect(band()).toBeInTheDocument()
     vi.resetModules()
     document.body.innerHTML = ''
