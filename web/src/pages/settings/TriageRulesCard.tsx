@@ -154,7 +154,7 @@ function VerdictBadge({ verdict }: { verdict: ApprovalRuleRow['verdict'] }) {
   const meta = verdict === 'deny'
     ? { label: 'never', cls: 'bg-danger/15 text-on-danger-tint' }
     : verdict === 'suppressed'
-      ? { label: 'cooling off', cls: 'bg-surface-highest text-on-surface-low' }
+      ? { label: 'cooling off', cls: 'bg-surface-highest text-on-surface-var' }
       : { label: 'always', cls: 'bg-primary/15 text-on-primary-tint' }
   return <span data-type="caption" className={`shrink-0 rounded-full px-2 py-0.5 ${meta.cls}`} style={fvs(500)}>{meta.label}</span>
 }

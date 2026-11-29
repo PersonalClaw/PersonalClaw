@@ -20,6 +20,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **In dark mode, the small grey chips (Apps' Default and First-party, the prompt palette's variables count, the triage digest's chip and a rule's "cooling off") read at AA contrast.**
 - **An off switch shows where its knob is, in both themes: the knob and a thin ring round the track are drawn in the muted text colour, where the knob used to vanish into the track.**
 
 ## [0.4.3] — 2026-11-29
