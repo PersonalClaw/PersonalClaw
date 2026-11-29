@@ -134,7 +134,7 @@ def test_the_saturday_game_comes_with_its_place(home):
     ), out
     assert out.splitlines()[1] == (
         "- Sat 3 Oct 2026, 09:00–10:00: Maya football · at Riverside Park, field 2 · "
-        "repeats weekly"
+        "repeats weekly · id football-20261003@example.org@20261003T130000Z"
     ), out
 
 
@@ -229,8 +229,9 @@ END:VEVENT
     out = _ask(home, start="2026-10-01", end="2026-10-31", query="football")
     assert out.splitlines()[1:] == [
         "- Sat 3 Oct 2026, 09:00–10:00: Maya football · at Riverside Park, field 2"
-        " · repeats weekly",
-        "- Sat 24 Oct 2026, 11:00–12:00: Maya football (final) · at Northside Arena",
+        " · repeats weekly · id football-20261003@example.org@20261003T130000Z",
+        "- Sat 24 Oct 2026, 11:00–12:00: Maya football (final) · at Northside Arena"
+        " · id football-20261003@example.org@20261024T150000Z",
     ], out
 
 
@@ -250,6 +251,7 @@ END:VEVENT
     assert out.splitlines()[1] == (
         "- Mon 5 Oct 2026, 08:00: Medicine · it repeats by a rule this reader does not expand "
         "(FREQ=HOURLY;INTERVAL=8), so only its first time is listed"
+        " · id meds@example.org@20261005T120000Z"
     ), out
 
 

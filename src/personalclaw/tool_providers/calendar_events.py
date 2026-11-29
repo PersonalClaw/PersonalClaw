@@ -10,15 +10,23 @@ events, in the user's time zone, so the model reads them rather than reconstruct
 It reaches what the file tools reach and nothing more: the calendars in the folders the turn's
 ``[file places]`` note lists, found again at each call, or one ``.ics`` file it names that
 ``FileScope.resolve`` admits. It only reads, so it asks nobody.
+
+It also reads the calendars apps supply (:mod:`personalclaw.calendar_providers`, #3860), each
+switched on by the owner first. The answer names where each one comes from and when it last
+synced, so a stale calendar is never read as current; one whose latest sync failed is named with
+that failure, and one that fails or does not answer in time is listed as not read while the rest
+are still read. Each event line ends with its occurrence's id (its uid and its start in UTC), so a
+follow-up can point at one occurrence.
 """
 
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Any
 
-from personalclaw import calendar_files
+from personalclaw import calendar_files, calendar_providers
 from personalclaw.file_scope import ALLOWED_SETTING
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
@@ -32,6 +40,8 @@ _MAX_LISTED = 100
 _DEFAULT_DAYS = 7
 #: How much of an event's notes a line carries.
 _NOTE_CHARS = 160
+#: How long the tool waits on one app's calendars before listing them as not read.
+_PROVIDER_TIMEOUT_SECS = 5.0
 
 _NONE_SHARED = (
     "No calendar (.ics) file is in the folders the user shares with PersonalClaw, so there is no "
@@ -60,7 +70,8 @@ class CalendarToolProvider(ToolProvider):
                 risk_level=RiskLevel.SAFE,
                 description=(
                     "Read the user's calendars: the calendar (.ics) files in the folders they "
-                    "share, which the turn's [file places] note names. Lists the events between "
+                    "share, which the turn's [file places] note names, and the calendars apps "
+                    "add that the user switched on. Lists the events between "
                     "two days, each with its day, its start and end in the user's time zone, its "
                     "title and its place, repeating events expanded and an all-day event shown "
                     "through its last day. Use it for any question about plans or the schedule: "
@@ -109,20 +120,22 @@ class CalendarToolProvider(ToolProvider):
         except ValueError as exc:
             return ToolResult(success=False, error=str(exc))
         query = str(arguments.get("query") or "").strip()
+        named = str(arguments.get("calendar") or "").strip()
+        apps = await _app_calendars(first, last, zone, named)
         # Where this turn's file tools reach, read now, in the call's own context.
         scope = FileScope(current_tool_roots())
         try:
-            refs = _calendars(scope, str(arguments.get("calendar") or "").strip())
+            refs = [] if apps.chosen else _calendars(scope, named, apps.names)
         except OutOfScope as exc:
             return ToolResult(
                 success=False, error=str(exc), recovery_hints=[exc.hint] if exc.hint else []
             )
         except ValueError as exc:
             return ToolResult(success=False, error=str(exc))
-        if not refs:
+        if not refs and not apps.read and not apps.unread:
             return ToolResult(success=True, output=_NONE_SHARED)
-        output = await asyncio.to_thread(_answer, refs, first, last, query, zone, zone_name)
-        return ToolResult(success=True, output=output)
+        files = await asyncio.to_thread(_file_entries, refs, first, last, zone)
+        return ToolResult(success=True, output=_answer(files, apps, first, last, query, zone_name))
 
 
 def create_calendar_tools_provider(config: dict[str, Any] | None = None) -> CalendarToolProvider:
@@ -153,7 +166,9 @@ def _days(arguments: dict[str, Any], today: date) -> tuple[date, date]:
     return first, last
 
 
-def _calendars(scope: Any, named: str) -> list[calendar_files.CalendarRef]:
+def _calendars(
+    scope: Any, named: str, app_names: tuple[str, ...] = ()
+) -> list[calendar_files.CalendarRef]:
     """The calendars a call reads: every one the user shares, the one it names, or an ``.ics``
     file at the path it names, admitted as a file tool would admit it."""
     from personalclaw.home_paths import from_home
@@ -170,45 +185,167 @@ def _calendars(scope: Any, named: str) -> list[calendar_files.CalendarRef]:
         return match
     name = calendar_files.calendar_name(real)
     if name is None:
-        listed = ", ".join(repr(ref.name) for ref in shared) or "none"
+        listed = ", ".join(repr(n) for n in (*(ref.name for ref in shared), *app_names)) or "none"
         raise ValueError(
-            f"{named!r} is neither a calendar the user shares (they are: {listed}) nor an "
-            "iCalendar file"
+            f"{named!r} is neither a calendar the user shares or an app adds (they are: "
+            f"{listed}) nor an iCalendar file"
         )
     return [calendar_files.CalendarRef(real, from_home(real), name)]
 
 
-def _answer(
-    refs: list[calendar_files.CalendarRef],
-    first: date,
-    last: date,
-    query: str,
-    zone: tzinfo,
-    zone_name: str,
-) -> str:
-    """The events on *refs* from *first* to *last*, as the lines the model reads."""
-    words = query.casefold().split()
-    events: list[calendar_files.Occurrence] = []
-    read: list[calendar_files.CalendarRef] = []
-    unread: list[str] = []
+# ── what a call reads, from files and from apps ──────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class _Entry:
+    """One occurrence the answer lists, from a calendar file or an app's calendar."""
+
+    start: calendar_files.Moment
+    end: calendar_files.Moment
+    title: str
+    calendar: str
+    occurrence: str
+    location: str = ""
+    notes: str = ""
+    recurrence: str = ""
+    caveats: tuple[str, ...] = ()
+
+
+@dataclass
+class _Read:
+    """What one source of calendars gave a call: its entries, the calendars it read (as the
+    answer names them) and the ones it could not, each with why."""
+
+    entries: list[_Entry]
+    read: list[str]
+    unread: list[str]
+    #: The app calendars' names, for a call that names one that is not there.
+    names: tuple[str, ...] = ()
+    #: Whether the calendar the call names is an app's, so no file is read.
+    chosen: bool = False
+
+
+def _file_entries(
+    refs: list[calendar_files.CalendarRef], first: date, last: date, zone: tzinfo
+) -> _Read:
+    out = _Read([], [], [])
     for ref in refs:
         calendar = calendar_files.load(ref, zone)
         if calendar.problem:
-            unread.append(f"{ref.shown} ({calendar.problem})")
+            out.unread.append(f"{ref.shown} ({calendar.problem})")
             continue
         try:
             found = calendar_files.occurrences(calendar, first, last, zone)
         except (ValueError, OverflowError) as exc:
-            unread.append(f"{ref.shown} (its events could not be listed: {exc})")
+            out.unread.append(f"{ref.shown} (its events could not be listed: {exc})")
             continue
-        read.append(ref)
-        for occurrence in found:
-            event = occurrence.event
-            text = f"{event.summary} {event.location} {event.description}".casefold()
-            if all(word in text for word in words):
-                events.append(occurrence)
-    events.sort(key=lambda o: (calendar_files.sort_key(o.start, zone), o.event.summary))
-    names = ", ".join(f"{ref.name} ({ref.shown})" for ref in read) or "no calendar"
+        out.read.append(f"{ref.name} ({ref.shown})")
+        for o in found:
+            event = o.event
+            caveats = []
+            if event.unexpanded:
+                caveats.append(f"{event.unexpanded}, so only its first time is listed")
+            if event.zone_note:
+                caveats.append(event.zone_note)
+            out.entries.append(
+                _Entry(
+                    start=o.start,
+                    end=o.end,
+                    title=event.summary,
+                    calendar=o.calendar,
+                    occurrence=calendar_providers.occurrence_id(event.uid, o.start),
+                    location=event.location,
+                    notes=event.description,
+                    recurrence=event.rule.describe() if event.rule is not None else "",
+                    caveats=tuple(caveats),
+                )
+            )
+    return out
+
+
+async def _app_calendars(first: date, last: date, zone: tzinfo, named: str) -> _Read:
+    """The events on the calendars apps supply, each provider waited on for at most
+    :data:`_PROVIDER_TIMEOUT_SECS`; one that fails is listed as not read, never hiding the rest."""
+    start = datetime(first.year, first.month, first.day, tzinfo=zone)
+    after = last + timedelta(days=1)
+    end = datetime(after.year, after.month, after.day, tzinfo=zone)
+    out = _Read([], [], [])
+    names: list[str] = []
+    for provider in calendar_providers.calendar_providers():
+        try:
+            listed = await asyncio.wait_for(provider.list_calendars(), _PROVIDER_TIMEOUT_SECS)
+            infos = {info.id: info for info in listed}
+            names.extend(info.name for info in infos.values())
+            wanted = [i for i, info in infos.items() if info.name.casefold() == named.casefold()]
+            if named and not wanted:
+                continue
+            out.chosen = out.chosen or bool(wanted)
+            events = await asyncio.wait_for(
+                provider.events(start, end, wanted or None), _PROVIDER_TIMEOUT_SECS
+            )
+        except asyncio.TimeoutError:
+            out.unread.append(
+                f"the calendars of {provider.name} (no answer within {_PROVIDER_TIMEOUT_SECS:g}s)"
+            )
+            continue
+        except Exception as exc:  # noqa: BLE001 - one app's calendar must not hide the others
+            out.unread.append(f"the calendars of {provider.name} (it failed: {type(exc).__name__})")
+            continue
+        out.read.extend(_named(i, zone) for i in infos.values() if not wanted or i.id in wanted)
+        for event in events:
+            owner = infos.get(event.calendar)
+            if owner is None or (wanted and event.calendar not in wanted):
+                continue
+            out.entries.append(_app_entry(event, owner, zone))
+    out.names = tuple(names)
+    return out
+
+
+def _named(info: calendar_providers.CalendarInfo, zone: tzinfo) -> str:
+    """An app calendar as the answer names it: its source and its last good sync, or its sync's
+    failure."""
+    synced = (
+        f"last synced {_moment(info.last_synced.astimezone(zone))}"
+        if info.last_synced is not None
+        else "never synced"
+    )
+    if info.last_error:
+        return f"{info.name} ({info.source}; its latest sync failed: {info.last_error}; {synced})"
+    return f"{info.name} ({info.source}, {synced})"
+
+
+def _app_entry(
+    event: calendar_providers.CalendarEvent, info: calendar_providers.CalendarInfo, zone: tzinfo
+) -> _Entry:
+    start, end = event.start, event.end
+    if isinstance(start, datetime) and isinstance(end, datetime):
+        start, end = start.astimezone(zone), end.astimezone(zone)
+    return _Entry(
+        start=start,
+        end=end,
+        title=event.title,
+        calendar=info.name,
+        occurrence=event.occurrence_id,
+        location=event.location,
+        notes=event.notes,
+        recurrence=event.recurrence,
+    )
+
+
+def _answer(files: _Read, apps: _Read, first: date, last: date, query: str, zone_name: str) -> str:
+    """The events read from files and apps, *first* to *last*, as the lines the model reads."""
+    from personalclaw.schedule import get_local_tz
+
+    _, zone = get_local_tz()
+    words = query.casefold().split()
+    events = [
+        e
+        for e in (*files.entries, *apps.entries)
+        if all(w in f"{e.title} {e.location} {e.notes}".casefold() for w in words)
+    ]
+    events.sort(key=lambda e: (calendar_files.sort_key(e.start, zone), e.title))
+    read = [*files.read, *apps.read]
+    names = ", ".join(read) or "no calendar"
     when = _stretch(first, last)
     matching = f" matching {query!r}" if query else ""
     lines: list[str] = []
@@ -216,39 +353,41 @@ def _answer(
         count = f"{len(events)} event{'s' if len(events) != 1 else ''}{matching}"
         lines.append(f"{names}, {when}, times in {zone_name}: {count}.")
         several = len(read) > 1
-        for occurrence in events[:_MAX_LISTED]:
-            lines.append(_line(occurrence, several))
+        for entry in events[:_MAX_LISTED]:
+            lines.append(_line(entry, several))
         if len(events) > _MAX_LISTED:
             lines.append(
                 f"… and {len(events) - _MAX_LISTED} more. Ask for fewer days, or add a query."
             )
     else:
         lines.append(f"No events{matching} {_on(first, last)} in {names}.")
+    unread = [*files.unread, *apps.unread]
     if unread:
         lines.append("Not read: " + "; ".join(unread) + ".")
     return "\n".join(lines)
 
 
-def _line(occurrence: calendar_files.Occurrence, several: bool) -> str:
-    event = occurrence.event
-    parts = [f"- {_when(occurrence)}: {_one_line(event.summary)}"]
-    if event.location:
-        parts.append(f"at {_one_line(event.location)}")
-    if event.rule is not None:
-        parts.append(event.rule.describe())
+def _line(entry: _Entry, several: bool) -> str:
+    parts = [f"- {_when(entry)}: {_one_line(entry.title)}"]
+    if entry.location:
+        parts.append(f"at {_one_line(entry.location)}")
+    if entry.recurrence:
+        parts.append(entry.recurrence)
     if several:
-        parts.append(occurrence.calendar)
-    if event.description:
-        note = _one_line(event.description)
+        parts.append(entry.calendar)
+    if entry.notes:
+        note = _one_line(entry.notes)
         parts.append("notes: " + (note[:_NOTE_CHARS] + "…" if len(note) > _NOTE_CHARS else note))
-    if event.unexpanded:
-        parts.append(f"{event.unexpanded}, so only its first time is listed")
-    if event.zone_note:
-        parts.append(event.zone_note)
+    parts.extend(entry.caveats)
+    parts.append(f"id {entry.occurrence}")
     return " · ".join(parts)
 
 
-def _when(occurrence: calendar_files.Occurrence) -> str:
+def _moment(moment: datetime) -> str:
+    return f"{_day(moment.date())}, {moment:%H:%M}"
+
+
+def _when(occurrence: _Entry) -> str:
     start, end = occurrence.start, occurrence.end
     if not isinstance(start, datetime) or not isinstance(end, datetime):
         through = end - timedelta(days=1) if end > start else start

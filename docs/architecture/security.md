@@ -881,8 +881,12 @@ allowed working directories and the knowledge sources, by its name (`X-WR-CALNAM
 name), its kind and its `~` path, and sends a question about plans to that tool
 (`calendar_files.find`: a few folders deep, a bounded number of entries per folder, hidden and
 dependency folders left out, and only a file a read there may open, `FileScope.admits`). The tool
-reads those files, or one `.ics` file it names that `FileScope.resolve` admits, and nothing else;
-it only reads, so it asks nobody. It answers with the events between two days in the user's time
+reads those files, or one `.ics` file it names that `FileScope.resolve` admits, and the calendars
+apps add whose capability the owner switched on (a `calendar` capability starts off, so switching
+it on is the owner's yes to the agent reading it), and nothing else; it only reads, so it asks
+nobody. An app's calendar is named with its source and its last good sync, and with its latest
+sync's failure when it had one, and an app that fails or takes over five seconds is listed as not
+read while the files are still read (#3860). It answers with the events between two days in the user's time
 zone (the zone the request's date line is written in): a repeating event expanded at its own
 wall-clock time across a clock change, its exceptions and moved repeats applied, and an all-day
 event shown through its last day, never the exclusive end the file stores. A repeat rule it does
