@@ -5,7 +5,8 @@
  *  out) of the grid's last row by about 4 px (#6542's attempt 1: artifact_list and artifact_save,
  *  e2e/surfaceChecks.ts's CLIPPED_RING). Between a tool's button and the page, nothing may clip on
  *  the vertical axis: the row clips sideways only, and the list scrolls, which keeps a ring
- *  reachable. jsdom lays nothing out, so this reads the classes the browser check measures by. */
+ *  reachable. jsdom lays nothing out, so this reads the classes and inline styles the browser
+ *  check measures by. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
@@ -31,8 +32,17 @@ const { ToolsPage } = await import('./ToolsPage')
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
-/** The classes that clip vertically: overflow hidden or clip on both axes, or on the vertical one. */
-const CLIPS_DOWN = /^overflow-(hidden|clip|y-hidden|y-clip)$/
+/** The classes that clip vertically: overflow hidden or clip on both axes, or on the vertical one,
+ *  plain or behind a variant (`md:`, `@xl:`, `hover:`), which clips at that width or state. */
+const CLIPS_DOWN = /(^|:)overflow-(hidden|clip|y-hidden|y-clip)$/
+
+/** An inline style that clips vertically: `overflow-y`, or the vertical half of `overflow` (its one
+ *  value, or the second of two), hidden or clip. jsdom keeps inline styles as written. */
+function inlineClipsDown(el: HTMLElement): string | null {
+  const [x = '', y = x] = el.style.overflow.split(/\s+/).filter(Boolean)
+  for (const v of [el.style.overflowY, y]) if (v === 'hidden' || v === 'clip') return `style overflow ${el.style.overflow || `-y ${el.style.overflowY}`}`
+  return null
+}
 
 describe('#/tools keeps the last row\'s focus ring whole', () => {
   it('🔴 nothing between a tool\'s button and the page clips it vertically', async () => {
@@ -46,6 +56,8 @@ describe('#/tools keeps the last row\'s focus ring whole', () => {
     const cutters: string[] = []
     for (let el: HTMLElement | null = button.parentElement; el; el = el.parentElement) {
       const hits = (el.getAttribute('class') ?? '').split(/\s+/).filter((c) => CLIPS_DOWN.test(c))
+      const inline = inlineClipsDown(el)
+      if (inline) hits.push(inline)
       if (hits.length) cutters.push(`<${el.tagName.toLowerCase()}> ${hits.join(' ')}`)
     }
     expect(cutters, 'a vertical clip between the button and the page').toEqual([])
