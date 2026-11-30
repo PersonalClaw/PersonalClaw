@@ -197,12 +197,13 @@ def _note_lasting_yolo_once(state: DashboardState) -> None:
     """The first start that turns YOLO on from the config leaves one Inbox note saying it lasts
     until the owner turns it off, and where (`yolo_switch`). It turns nothing on or off, and a
     note that cannot be written never stops the start."""
+    from personalclaw import notification_kinds
     from personalclaw.onboarding import load_onboarding_state, merge_onboarding_state
 
     try:
         if load_onboarding_state().get("yolo_lasting_noted"):
             return
-        state.notify("info", *LASTING_YOLO_NOTE)
+        state.notify(notification_kinds.INFO, *LASTING_YOLO_NOTE)
         merge_onboarding_state({"yolo_lasting_noted": True})
     except Exception:  # noqa: BLE001 - see the docstring
         logger.warning("could not leave the lasting-YOLO note", exc_info=True)
