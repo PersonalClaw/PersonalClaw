@@ -136,7 +136,15 @@ def record_path(
     half that still holds once ``root`` itself contains a symlink.
     """
     safe = require_safe_record_id(record_id, kind=kind)
-    candidate = root / f"{prefix}{safe}{suffix}"
+    # Lexically first: the joined path, normalized as a string, must still begin with its
+    # store's folder before anything touches the disk. With a one-segment id it always does;
+    # it is the form a path checker reads as containment, so every path built here is seen
+    # as contained.
+    base = os.path.normpath(os.fspath(root))
+    joined = os.path.normpath(os.path.join(base, f"{prefix}{safe}{suffix}"))
+    if not joined.startswith("" if base == os.curdir else base.rstrip(os.sep) + os.sep):
+        raise UnsafeRecordId(f"{kind} {safe!r} lies outside its store")
+    candidate = Path(joined)
     # `strict=False`: the record legitimately may not exist yet (every create path
     # resolves its destination before writing it).
     resolved = candidate.resolve(strict=False)

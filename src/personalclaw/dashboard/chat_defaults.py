@@ -40,18 +40,45 @@ def extra_folder(folder: str) -> tuple[str, str]:
         return resolved, "it is not a folder on this computer"
     if is_sensitive_path(resolved) or is_system_path(resolved):
         return resolved, "it is a system or sensitive location"
-    for problem in workspace_write_target_errors(resolved, refuse_holders=True):
+    for problem in workspace_write_target_errors(resolved):
         return resolved, _WHY.get(problem, "it is a system or credential location")
-    return resolved, ""
+    return resolved, _holds_the_home(resolved)
 
 
 #: Why a folder the workspace rule refuses cannot be an extra folder, by the rule's own sentence.
-_WHY = {
-    "Workspace directory cannot be your home directory itself.": "it is your home folder",
-    "A folder that holds your home directory cannot be one.": (
-        "it holds your home folder, so it would reach all of it"
-    ),
-}
+_WHY = {"Workspace directory cannot be your home directory itself.": "it is your home folder"}
+
+
+def _holds_the_home(resolved: str) -> str:
+    """Why the folder at *resolved* cannot be an extra folder because the home lies inside it, or
+    ``""``: the home itself, or a folder above it (``/Users``, ``~/..``), whose reach is a reach
+    over the whole home. By the folder's identity, not its spelling: the home and each folder
+    above it to the root, so a spelling the disk reads as the same folder is the same folder.
+    Only an extra folder asks this; a project's bound folder keeps the workspace rule alone."""
+    try:
+        target = os.stat(resolved)
+    except OSError:
+        return ""
+    try:
+        place = os.path.realpath(os.path.expanduser("~"))
+    except (OSError, ValueError):
+        place = os.path.expanduser("~")
+    above = False
+    while True:
+        try:
+            seen = os.stat(place)
+        except OSError:
+            seen = None
+        if seen is not None and (seen.st_dev, seen.st_ino) == (target.st_dev, target.st_ino):
+            return (
+                "it holds your home folder, so it would reach all of it"
+                if above
+                else "it is your home folder"
+            )
+        parent = os.path.dirname(place)
+        if parent == place:
+            return ""
+        place, above = parent, True
 
 
 def checks(cfg: Any) -> project_defaults.Checks:

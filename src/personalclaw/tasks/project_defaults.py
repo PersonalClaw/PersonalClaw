@@ -309,11 +309,6 @@ def _words(origin: str, sources: Sources) -> str:
     return origin_words(origin, project_name=sources.project_name, agent_name=sources.agent_name)
 
 
-def keys_of(defaults: Mapping[str, Any]) -> list[str]:
-    """The keys *defaults* sets, in :data:`KEYS` order."""
-    return [k for k in KEYS if k in defaults]
-
-
 def changed_keys(before: Mapping[str, Any], after: Mapping[str, Any]) -> list[str]:
     """The keys whose value a save of *after* over *before* changes, in :data:`KEYS` order."""
     return [k for k in KEYS if before.get(k) != after.get(k)]

@@ -109,7 +109,7 @@ def workspace_dir_errors(workspace_dir: str, *, require_exists: bool = True) -> 
     return []
 
 
-def workspace_write_target_errors(workspace_dir: str, *, refuse_holders: bool = False) -> list[str]:
+def workspace_write_target_errors(workspace_dir: str) -> list[str]:
     """Path-safety for a bound workspace PClaw will WRITE generated files into.
 
     One case stricter than :func:`workspace_dir_errors`: it also refuses the user's HOME
@@ -122,10 +122,6 @@ def workspace_write_target_errors(workspace_dir: str, *, refuse_holders: bool = 
     slip past. Returns ``[]`` for an empty binding — clearing a workspace is legal. Shared by
     the bind-time guard (``HierarchyStore``) and the regenerate-time guard so the two surfaces
     can never drift on what counts as an unsafe write root.
-
-    *refuse_holders* also refuses a folder the home lies inside (``/Users``, ``~/..``): a reach
-    over it is a reach over the whole home. A project's extra folders ask it
-    (``dashboard.chat_defaults.extra_folder``).
     """
     workspace_dir = (workspace_dir or "").strip()
     if not workspace_dir:
@@ -141,30 +137,6 @@ def workspace_write_target_errors(workspace_dir: str, *, refuse_holders: bool = 
         msg = "Workspace directory cannot be your home directory itself."
         if msg not in errors:
             errors.append(msg)
-    elif refuse_holders:
-        # By the folder's identity, not its spelling: the home and each folder above it to the
-        # root, so a spelling the disk reads as the same folder is the same folder.
-        try:
-            target = os.stat(resolved)
-        except OSError:
-            return errors
-        place, above = home, False
-        while True:
-            try:
-                seen = os.stat(place)
-            except OSError:
-                seen = None
-            if seen is not None and (seen.st_dev, seen.st_ino) == (target.st_dev, target.st_ino):
-                errors.append(
-                    "A folder that holds your home directory cannot be one."
-                    if above
-                    else "Workspace directory cannot be your home directory itself."
-                )
-                break
-            parent = os.path.dirname(place)
-            if parent == place:
-                break
-            place, above = parent, True
     return errors
 
 

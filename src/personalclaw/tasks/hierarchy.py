@@ -485,12 +485,6 @@ class HierarchyStore:
         project.defaults = shaped
         project.updated_at = _now_iso()
         self._write_project(project)
-        logger.info(
-            "project %s: defaults set by %s (%s)",
-            project_id,
-            by,
-            ", ".join(project_defaults.keys_of(shaped)) or "none",
-        )
         return project
 
     def delete_project(self, project_id: str) -> bool:
