@@ -77,7 +77,7 @@ def test_messages_read_every_role(log: ConversationLog, name: str) -> None:
     chat = _keep(log, name)
     # The rows as every reader read them through the log: each stamp read as the instant it was.
     messages = chat.messages(KEY)
-    assert messages == turn_rows.from_rows(log.read_messages(KEY), session_key=KEY)
+    assert messages == turn_rows.from_rows(log.read_messages(KEY), session_key=KEY, home=None)
     assert {m.role for m in messages} <= {"user", "assistant"} and messages
 
 

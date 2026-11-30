@@ -187,7 +187,7 @@ def from_rows(
     *,
     session_key: str,
     declared: Declared | None = None,
-    home: Path | None = None,
+    home: Path | None,
 ) -> list[turns.Message]:
     """*rows*, a chat's rows in order, as its typed messages (see the module docstring).
 
@@ -195,12 +195,13 @@ def from_rows(
     nor its risk: the run-again question passes the chat's live declarations. Without it, such a
     call is ``unchecked`` and a write. *home* is the home whose attachment folders a file the user
     attached is saved in (``turn_row_words.ATTACHMENT_FOLDERS``): a file anywhere else is a
-    mention, and with no home every file is one. Handed in, so this reads no settings."""
+    mention, and with no home (``None``, said on purpose) every file is one. Handed in, so this
+    reads no settings."""
     return _Reader(session_key, session_key, declared, home).read(rows)
 
 
 def rewinds(
-    rows: Iterable[Mapping[str, Any]], *, session_key: str, home: Path | None = None
+    rows: Iterable[Mapping[str, Any]], *, session_key: str, home: Path | None
 ) -> list[Rewind]:
     """The tails an edit and replay kept on *rows* (``rewound``), each read as messages of its
     own, with ids of its own, on the message whose row keeps it. *home* as in :func:`from_rows`."""

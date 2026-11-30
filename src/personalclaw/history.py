@@ -136,6 +136,11 @@ def _sessions_dir() -> Path:
     return config_dir() / SESSIONS_DIR_NAME
 
 
+def log_home(log: "ConversationLog") -> Path:
+    """The home *log*'s chats are kept in: the folder its sessions folder lies in."""
+    return log._dir.parent
+
+
 def _archive_dir(base: Path | None = None) -> Path:
     return (base or _sessions_dir()) / ARCHIVE_DIR_NAME
 

@@ -501,7 +501,7 @@ async def test_the_turn_model_reads_each_receipt_and_each_merged_message(tmp_pat
         world.model.go_on.set()
         session = await world.settled(key)
 
-    messages = turn_rows.from_rows(session.messages, session_key=key)
+    messages = turn_rows.from_rows(session.messages, session_key=key, home=None)
     first = next(m for m in messages if m.id == asked["message_id"])
     assert first.facts.receipt is not None
     assert first.facts.receipt["accepted_at"] == asked["accepted_at"]

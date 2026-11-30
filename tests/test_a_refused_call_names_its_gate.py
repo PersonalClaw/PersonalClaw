@@ -49,7 +49,7 @@ def _rows(*tool_rows: dict[str, Any]) -> list[dict[str, Any]]:
 def _part(rows: list[dict[str, Any]], call_id: str = "c1") -> turns.ToolPart:
     (part,) = [
         p
-        for m in turn_rows.from_rows(rows, session_key=SESSION)
+        for m in turn_rows.from_rows(rows, session_key=SESSION, home=None)
         for p in m.parts
         if isinstance(p, turns.ToolPart) and p.tool_call_id == call_id
     ]

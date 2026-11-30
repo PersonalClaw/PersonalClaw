@@ -441,7 +441,9 @@ def test_regenerated_answers_are_attempts_of_one_parent() -> None:
 @pytest.mark.parametrize("name", [n for n in FIXTURES if n != DIFFERS])
 def test_dialogue_equals_todays_turns(name: str) -> None:
     rows = _load(name)
-    assert turns.dialogue(turn_rows.from_rows(rows, session_key=SESSION)) == model_view(rows, None)
+    assert turns.dialogue(turn_rows.from_rows(rows, session_key=SESSION, home=None)) == model_view(
+        rows, None
+    )
 
 
 def test_a_switched_variant_of_a_multi_segment_answer_reads_as_its_own_attempt() -> None:
@@ -450,7 +452,7 @@ def test_a_switched_variant_of_a_multi_segment_answer_reads_as_its_own_attempt()
     model view reads the row's new text with the newest attempt's other rows; the typed turn reads
     the earlier attempt, which is the one shown, and dialogue gives its words alone."""
     rows = _load(DIFFERS)
-    messages = turn_rows.from_rows(rows, session_key=SESSION)
+    messages = turn_rows.from_rows(rows, session_key=SESSION, home=None)
     shown, newest = messages[1], messages[2]
     assert (shown.shown, _texts(shown)) == (True, ["It is the off-by-one in the loop."])
     assert (newest.shown, _texts(newest)) == (
@@ -467,8 +469,8 @@ def test_a_switched_variant_of_a_multi_segment_answer_reads_as_its_own_attempt()
 
 def test_a_rewound_tail_is_kept_beside_the_message_it_was_cut_at() -> None:
     rows = _load("files.jsonl")
-    messages = turn_rows.from_rows(rows, session_key=SESSION)
-    (rewind,) = turn_rows.rewinds(rows, session_key=SESSION)
+    messages = turn_rows.from_rows(rows, session_key=SESSION, home=None)
+    (rewind,) = turn_rows.rewinds(rows, session_key=SESSION, home=None)
     assert rewind.message_id == messages[2].id and rewind.ts == "2026-10-05T14:04:59+00:00"
     assert [(_shape(m)[:2], _texts(m)) for m in rewind.messages] == [
         (("user", "message"), ["Now the code"]),

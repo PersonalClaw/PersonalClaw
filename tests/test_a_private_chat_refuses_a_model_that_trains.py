@@ -145,7 +145,9 @@ async def test_the_refused_turn_reads_back_with_its_code(tmp_path, refs):
     session = await _send(state, "chat-5-1700000000", "incognito", "Plan my week.")
 
     answers = [
-        m for m in from_rows(session.messages, session_key=session.key) if m.role == "assistant"
+        m
+        for m in from_rows(session.messages, session_key=session.key, home=None)
+        if m.role == "assistant"
     ]
     assert answers and answers[-1].error is not None
     error = answers[-1].error

@@ -20,7 +20,13 @@ from typing import Any
 
 from personalclaw import chat_record, turn_rows, turns
 from personalclaw.chat_text import SEARCH_CHARS, text_of
-from personalclaw.history import ConversationLog, model_view, model_window, read_memory_mode
+from personalclaw.history import (
+    ConversationLog,
+    log_home,
+    model_view,
+    model_window,
+    read_memory_mode,
+)
 
 #: How much of a chat's text the search index keeps (``session_search``).
 _EMPTY: Mapping[str, Any] = MappingProxyType({})
@@ -84,7 +90,7 @@ class ChatLog:
     def messages(self, key: str) -> list[turns.Message]:
         """*key*'s messages, in order, as the typed turn: each user message, and each answer as
         attempts of typed parts. ``[]`` for a chat with none, or none kept."""
-        return turn_rows.from_rows(self._rows(key), session_key=key, home=self._log._dir.parent)
+        return turn_rows.from_rows(self._rows(key), session_key=key, home=log_home(self._log))
 
     def dialogue(self, key: str, *, max_messages: int) -> list[dict]:
         """What a model reads of *key*: ``{role, content}`` with where each came from, the last
