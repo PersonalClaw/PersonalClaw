@@ -312,6 +312,21 @@ class Writes:
 
 # ── the fenced registries ──────────────────────────────────────────────────────────────────
 
+#: Each module-level list of change listeners in ``src`` that a ``subscribe`` adds to, as
+#: ``(module, attribute)``: what the conftest's ``_restore_change_listeners`` puts back and
+#: :func:`fenced_state` reads. No module subscribes as it is imported, so a list whose module a
+#: test imported first starts empty. ``test_a_gateway_a_test_started_leaves_no_listener_behind.py``
+#: holds that it names each one ``src`` has.
+CHANGE_LISTENERS: tuple[tuple[str, str], ...] = (
+    ("personalclaw.artifacts.changes", "_listeners"),
+    ("personalclaw.mcp_status", "_listeners"),
+    ("personalclaw.mcp_read_only_trust", "_listeners"),
+    ("personalclaw.providers.model_changes", "_listeners"),
+    ("personalclaw.providers.use_cases", "_settings_listeners"),
+    ("personalclaw.guardrails.local_queue", "_LISTENERS"),
+    ("personalclaw.atomic_write", "_post_write_hooks"),
+)
+
 
 def _keys(mapping: object) -> frozenset[str]:
     return frozenset(repr(k) for k in mapping) if isinstance(mapping, Mapping) else frozenset()
@@ -385,6 +400,15 @@ def fenced_state() -> dict[str, frozenset[str]]:
         running = bounds is not None and bounds._SWEEP.running()
         return frozenset({"<running>"}) if running else frozenset()
 
+    def change_listeners() -> frozenset[str]:
+        out: set[str] = set()
+        for module, name in CHANGE_LISTENERS:
+            loaded = sys.modules.get(module)
+            for listener in getattr(loaded, name, ()) if loaded is not None else ():
+                label = getattr(listener, "__qualname__", type(listener).__name__)
+                out.add(f"{module}.{name}: {label} <{id(listener)}>")
+        return frozenset(out)
+
     readers = {
         "notification_kinds": notification_kinds,
         "provider_registry": provider_registry,
@@ -396,6 +420,7 @@ def fenced_state() -> dict[str, frozenset[str]]:
         "personalclaw_logging": logging_sinks,
         "event_router": event_router,
         "scratch_sweep": scratch_sweep,
+        "change_listeners": change_listeners,
     }
     out: dict[str, frozenset[str]] = {}
     for name, read in readers.items():
