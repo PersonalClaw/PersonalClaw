@@ -169,7 +169,7 @@ describe('the permission mode, as the gateway has it', () => {
       'Normal — a tool that only reads runs; the rest ask when they need approval',
       'Trust reads — read-only shell commands run without asking too',
       'Trust — auto-approve every tool in this chat',
-      'YOLO — auto-approve everywhere; auto-expires, re-enable to extend',
+      'YOLO — auto-approve everywhere for a day; pick it again to extend',
     ])
   })
 })

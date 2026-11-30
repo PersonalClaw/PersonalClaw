@@ -59,6 +59,7 @@ def test_fresh_home_starts_at_the_first_step(_isolate_home):
         "first_success": {"knowledge": False, "trigger": False, "loop": False},
         "name_draft": None,
         "explain_asked": False,
+        "yolo_lasting_noted": False,
     }
 
 
