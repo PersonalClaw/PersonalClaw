@@ -25,7 +25,13 @@ is what the running list shows while it runs (`running_now`).
 Measured as the gateway feels it: an event loop's 1 ms sleeps, each wake taking the interpreter
 back, timed while the action plans. On a scratch home of 100 items of 1 MB, `/api/healthz`
 answered in 7.9 s at worst while maintenance ran before, and in 0.087 s after (the row's note):
-that measurement takes minutes, so the suite pins what made it, in seconds.
+that measurement takes minutes, so the suite pins what made it, in seconds. Each wake is judged as
+``tests/loop_held.py`` judges a step of the loop (#5809): held for the CPU the loop thread and the
+rest of the process used while it waited, never more than its wall time, and all of it when the
+loop made a blocking call. A planner that holds the interpreter uses CPU while it does; a runner
+that stops the process uses none. On a macOS queue shard a wake read 555 ms in wall time against
+the 100 ms bound, in a run the change never touched, and the row passed alone in 5 s (run
+46466537703).
 """
 
 from __future__ import annotations
@@ -33,9 +39,12 @@ from __future__ import annotations
 import asyncio
 import random
 import re
+import sys
+import threading
 import time
 
 import pytest
+from loop_held import held, watch
 
 from personalclaw.action_providers import knowledge_maintain_provider as kmp
 from personalclaw.action_providers.base import ActionContext
@@ -134,12 +143,24 @@ def _many(count: int = 500) -> list[Item]:
     ]
 
 
-def test_the_consolidate_action_leaves_the_loop_that_awaits_it_free(tmp_path, monkeypatch):
-    """🔴 Before: a workflow or the Knowledge panel awaits the action on the gateway's own loop,
-    and it planned right there, so the loop answered nothing until the plan was made (seconds
-    here, minutes on a real library). And a planner in a worker thread that never rested held
-    each of the loop's wakes for 140 to 200 ms here, and up to a second on 800 items. Now it plans
-    in a worker thread and rests, and a wake waits about 12 ms."""
+#: The longest a wake of the loop may be held while the action plans.
+_BOUND = 0.1
+#: How long the planted planner holds the interpreter, and how much of it a wake must be held for
+#: to count as catching it: the CPU clock of a busy runner reads a spin short.
+_PLANTED = 0.3
+_CAUGHT = 0.75 * _PLANTED
+#: The switch interval while the planted planner holds the interpreter: longer than its hold, so
+#: the loop, waiting for the lock, is not let in between one ``sum`` and the next.
+_HELD_SWITCH = 60.0
+
+
+def _wakes_while_it_plans(
+    tmp_path, monkeypatch, *, then=lambda: None
+) -> tuple[object, list[tuple[float, float, str]]]:
+    """The consolidate action awaited on this thread's loop, and each of the loop's 1 ms sleeps
+    while it plans: how long the wake held the loop past its sleep (:func:`loop_held.held`), its
+    wall time past the sleep, and what it held for. *then* runs after the untimed first run and
+    before the timed one (a plant)."""
     monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path))
     items = _many()
     monkeypatch.setattr(kmp, "_open_store", lambda: object())
@@ -147,22 +168,93 @@ def test_the_consolidate_action_leaves_the_loop_that_awaits_it_free(tmp_path, mo
     monkeypatch.setattr(kmp, "_vector_lookup", lambda store: None)
     monkeypatch.setattr(kmp, "_hours_since_last_pass", lambda store: 10_000.0)
 
-    async def awaited_on_this_loop():
-        run = asyncio.ensure_future(
-            kmp.KnowledgeConsolidateActionProvider().execute(
-                {}, ActionContext(event="", context="", payload={})
-            )
+    def action():
+        return kmp.KnowledgeConsolidateActionProvider().execute(
+            {}, ActionContext(event="", context="", payload={})
         )
-        worst, wakes = 0.0, 0
-        while not run.done():
-            woke = time.monotonic()
-            await asyncio.sleep(0.001)
-            worst, wakes = max(worst, time.monotonic() - woke - 0.001), wakes + 1
-        return await run, worst, wakes
 
-    result, worst, wakes = asyncio.run(awaited_on_this_loop())
+    async def awaited_on_this_loop():
+        # Once on a few items first, untimed: the action's first run in a process loads its
+        # modules and its config from disk on the loop, about 70 ms on a Mac, a cost of the first
+        # call that a worker which ran another test first has already paid, and no planner moves.
+        monkeypatch.setattr(kmp, "_load_items", lambda store: items[:20])
+        await action()
+        monkeypatch.setattr(kmp, "_load_items", lambda store: items)
+        then()
+        run = asyncio.ensure_future(action())
+        wakes: list[tuple[float, float, str]] = []
+        with watch(threading.get_ident()) as calls:
+            while not run.done():
+                mark = calls.mark()
+                woke, cpu, process = time.monotonic(), time.thread_time(), time.process_time()
+                await asyncio.sleep(0.001)
+                wall = time.monotonic() - woke - 0.001
+                cpu = time.thread_time() - cpu
+                beside = max(0.0, time.process_time() - process - cpu)
+                made = calls.since(mark)
+                said = f"{wall:.3f}s wall, {cpu:.3f}s CPU, {beside:.3f}s beside, calls {made}"
+                wakes.append((held(wall, cpu, beside, made), wall, said))
+        return await run, wakes
+
+    return asyncio.run(awaited_on_this_loop())
+
+
+def _said(wakes: list[tuple[float, float, str]]) -> str:
+    worst, longest = max(wakes), max(wakes, key=lambda w: w[1])
+    return (
+        f"the wake held longest: {worst[0] * 1000:.0f} ms ({worst[2]}); the longest in wall"
+        f" time: {longest[1] * 1000:.0f} ms ({longest[2]}); {len(wakes)} wakes"
+    )
+
+
+def test_the_consolidate_action_leaves_the_loop_that_awaits_it_free(tmp_path, monkeypatch):
+    """🔴 Before: a workflow or the Knowledge panel awaits the action on the gateway's own loop,
+    and it planned right there, so the loop answered nothing until the plan was made (seconds
+    here, minutes on a real library). And a planner in a worker thread that never rested held
+    each of the loop's wakes for 140 to 200 ms here, and up to a second on 800 items. Now it plans
+    in a worker thread and rests, and a wake waits about 12 ms."""
+    result, wakes = _wakes_while_it_plans(tmp_path, monkeypatch)
     assert result.success, result.error
-    assert worst < 0.1, f"the loop waited {worst * 1000:.0f} ms at worst, in {wakes} wakes"
+    assert max(wakes)[0] < _BOUND, _said(wakes)
+
+
+def _hold_the_interpreter(seconds: float) -> None:
+    """Hold the interpreter's lock for *seconds* of this thread's CPU: ``sum`` over a range runs
+    in C and lets no other thread in until it returns, and the caller's switch interval
+    (:data:`_HELD_SWITCH`) keeps the loop out between one ``sum`` and the next. It ends when the
+    thread has used *seconds*, however slowly a loaded runner gives them."""
+    cpu = time.thread_time()
+    while time.thread_time() - cpu < seconds:
+        sum(range(20_000))
+
+
+def test_a_planner_that_holds_the_interpreter_holds_the_wake_it_blocks(tmp_path, monkeypatch):
+    """🔴 The plant: the planner, in its worker thread, holds the interpreter for
+    :data:`_PLANTED` once, as a planner that never rests or a long C call does. The wake it blocks
+    is held for about that long, so the bound above still fails on it."""
+    real, switch, planted = consolidation.Pace.__call__, sys.getswitchinterval(), []
+
+    def plant_once(pace) -> None:
+        if not planted and not consolidation._runs_a_loop():
+            planted.append(True)
+            sys.setswitchinterval(_HELD_SWITCH)
+            try:
+                _hold_the_interpreter(_PLANTED)
+            finally:
+                sys.setswitchinterval(switch)
+        real(pace)
+
+    try:
+        result, wakes = _wakes_while_it_plans(
+            tmp_path,
+            monkeypatch,
+            then=lambda: monkeypatch.setattr(consolidation.Pace, "__call__", plant_once),
+        )
+    finally:
+        sys.setswitchinterval(switch)
+    assert result.success, result.error
+    assert planted, "the planner never called its pace"
+    assert max(wakes)[0] >= max(_CAUGHT, _BOUND), _said(wakes)
 
 
 def test_a_pace_rests_once_a_slice_is_worked_and_never_on_a_loop():
