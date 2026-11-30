@@ -483,6 +483,8 @@ def _simple_effects(one: Simple, depth: int = 0, *, relayed: bool = False) -> Co
             effects = effects | _new_repository_settings()
     if words[k].text in ident.SETS_VARIABLES:
         effects = effects | _who(ident.gives_identity(words[k + 1 :]))
+        if _exports_git_settings(words[k], words[k + 1 :]):
+            effects = effects | _new_repository_settings()
     program = _program_effects(words[k:], depth)
     effects = effects | (_relayed(program) if relayed or relays else program)
     if ident.is_git(words[k]):
@@ -1594,6 +1596,19 @@ def _names_a_template_before(options: list[Word]) -> bool:
         if n + 1 < len(options) and _names_a_template(word.text, options[n + 1].text):
             return True
     return False
+
+
+def _exports_git_settings(builtin: Word, args: list[Word]) -> bool:
+    """Whether ``export`` (or ``declare -x`` / ``typeset -x``) *args* hands git's settings to every
+    git after it in the command (:data:`_GIT_CREATE_SETTINGS_ENV`), a repository made with them
+    included: read as a write of a repository's settings in itself, as an exported commit identity
+    is read as giving one."""
+    exported = builtin.text == "export" or (
+        builtin.text in ("declare", "typeset")
+        and any(w.text.startswith("-") and "x" in w.text for w in args)
+    )
+    names = [w.text.partition("=")[0] for w in args if not w.text.startswith("-")]
+    return exported and any(n.startswith(_GIT_CREATE_SETTINGS_ENV) for n in names)
 
 
 def _creates_a_repository(args: list[Word]) -> bool:
