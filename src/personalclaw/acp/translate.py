@@ -130,6 +130,31 @@ class SeenToolCall:
     title: str = ""
     #: The files the call names, on the opening frame or on an update since (:func:`named_files`).
     files: tuple[str, ...] = ()
+    #: The edit it declared last (a ``diff`` block, :func:`_declared_file_change`), for the
+    #: approval that follows to show; ``None`` when it declared none.
+    change: dict[str, str] | None = None
+
+
+def _refined(
+    seen: SeenToolCall,
+    *,
+    kind: str,
+    title: str,
+    files: tuple[str, ...],
+    change: dict[str, str] | None,
+) -> SeenToolCall:
+    """*seen* with what an update frame declared: each field only when the update declares it,
+    so an update naming the tool keeps the kind the opening frame declared, and vice versa. Its
+    files are added to those named before, never replace them, and its edit is the latest."""
+    if change:
+        seen = replace(seen, change=change)
+    if kind:
+        seen = replace(seen, kind=kind)
+    if title:
+        seen = replace(seen, title=title)
+    if files:
+        seen = replace(seen, files=tuple(dict.fromkeys((*seen.files, *files))))
+    return seen
 
 
 def named_files(update: dict) -> tuple[str, ...]:
@@ -249,7 +274,7 @@ def extract_tool_event(
         # say WHAT it is gating usually cannot say WHICH tool either.
         if tool_call_id:
             tool_call_seen[tool_call_id] = SeenToolCall(
-                kind=kind, title=title, files=named_files(update)
+                kind=kind, title=title, files=named_files(update), change=file_change
             )
         tool_calls_sink.append((kind, title))
         return AcpEvent(
@@ -424,15 +449,14 @@ def extract_tool_update_events(
     # The files too: an adapter that opens a call with no input names its files on an update
     # (claude-code's does), and they are added to what the call named before, never replace it.
     _upd_files = named_files(update)
-    if tool_call_id and (_upd_kind or title or _upd_files):
-        _seen = tool_call_seen.get(tool_call_id, SeenToolCall())
-        if _upd_kind:
-            _seen = replace(_seen, kind=_upd_kind)
-        if title:
-            _seen = replace(_seen, title=title)
-        if _upd_files:
-            _seen = replace(_seen, files=tuple(dict.fromkeys((*_seen.files, *_upd_files))))
-        tool_call_seen[tool_call_id] = _seen
+    if tool_call_id and (_upd_kind or title or _upd_files or upd_file_change):
+        tool_call_seen[tool_call_id] = _refined(
+            tool_call_seen.get(tool_call_id, SeenToolCall()),
+            kind=_upd_kind,
+            title=title,
+            files=_upd_files,
+            change=upd_file_change,
+        )
     # A frame that declares ONLY a diff (no resolved rawInput, no refined title) still
     # has to produce an event, or the chip it declared is dropped on the floor.
     if input_str or title or upd_file_change:
@@ -592,6 +616,18 @@ def build_permission_event(
     # The files the call names: the frame's own and those the call's earlier frames named (the
     # same correlation). What the host backs up before it lets a file change through.
     files = tuple(dict.fromkeys((*named_files(tool_call), *(seen.files if seen else ()))))
+    # The edit the call declared, for its approval to show: the frame's own diff block, else the
+    # one its earlier frames declared. Words for the card only; nothing decides by it.
+    change = next(
+        (
+            _declared_file_change(
+                cb.get("path", ""), cb.get("oldText") or "", cb.get("newText") or ""
+            )
+            for cb in (tool_call.get("content") or [])
+            if isinstance(cb, dict) and cb.get("type") == "diff"
+        ),
+        seen.change if seen else None,
+    )
 
     logger.info("Permission requested for tool: %s (req=%s)", log_title(title), request_id)
     logger.debug("Permission toolCall payload: %s", audit_text(tool_call))
@@ -604,6 +640,7 @@ def build_permission_event(
         tool_input=tool_input,
         tool_call_id=tool_call_id,
         named_files=files,
+        file_change=change,
     )
 
 

@@ -191,12 +191,14 @@ class AcpEvent:
     tool_input_obj: dict[str, Any] | None = None
     #: A file edit the frame DECLARED, as ``{"path", "before", "after"}``.
     #: The native file-change chip is driven off a name
-    #: set (``_WRITE_FILE_TOOLS``) plus a disk read plus arg-shape knowledge, none of
-    #: which transfers to a CLI whose edit tool is named and shaped however it likes.
+    #: set (``file_change_preview.WRITE_FILE_TOOLS``) plus a disk read plus arg-shape
+    #: knowledge, none of which transfers to a CLI whose edit tool is named and shaped
+    #: however it likes.
     #: An ACP ``diff`` content block (or a ``strReplace``-style ``rawInput``) already
     #: states old text, new text and path outright, so the chip needs no inference and
     #: no filesystem access. ``None`` when the frame declared no edit — an absent chip
-    #: must never be manufactured from a tool NAME that merely sounds like a write.
+    #: must never be manufactured from a tool NAME that merely sounds like a write. On a
+    #: permission request, the edit the call declared, which its approval shows; no chip.
     file_change: dict[str, str] | None = None
     tool_output: str = ""
     input_tokens: int = 0

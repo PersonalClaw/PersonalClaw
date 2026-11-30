@@ -17,13 +17,19 @@ import functools
 import json
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Callable
 
 from personalclaw import approval_answer, session_keys, work_phases
 from personalclaw.approval_answer import AnswerRefused, Principal
-from personalclaw.approval_brief import RISK_LABELS, derive_blast_radius
+from personalclaw.approval_brief import (
+    RISK_LABELS,
+    compose_action,
+    compose_why_asked,
+    derive_blast_radius,
+)
 from personalclaw.approval_confirms import UNDECLARED, call_confirms
+from personalclaw.approval_grants import ASKS_NO_GRANT, ASKS_SOMEONE_ELSE
 from personalclaw.channel_delivery import APPROVAL_ENDINGS
 from personalclaw.config import loader as config_loader
 from personalclaw.constants import DASHBOARD_SESSION_PREFIX, dashboard_history_key
@@ -467,6 +473,12 @@ class DashboardApprovalState:
                 )
             ),
             cwd=folder,
+            # The call in words, from the raw call, and why it is asked: no grant of the chat's
+            # answers a call raised outside one, unless someone else asked for the work.
+            action=compose_action(tool, tool_kind, tool_input, declared=risk_level, cwd=folder),
+            why_asked=compose_why_asked(
+                ASKS_SOMEONE_ELSE if asked_for else ASKS_NO_GRANT, asked_for=asked_for
+            ),
         )
         if yours_alone and not session:
             entry["yours_alone"] = True
@@ -549,6 +561,8 @@ class DashboardApprovalState:
         asked_for: str = "",
         confirms: Sequence[str] | None = None,
         secret_file: str = "",
+        action: Mapping[str, Any] | None = None,
+        why_asked: Mapping[str, str] | None = None,
     ) -> None:
         """Publish the approval a chat's runner is about to wait on, under
         :func:`chat_approval_id`.
@@ -568,6 +582,8 @@ class DashboardApprovalState:
         that names none gets the one that fails closed, ``undeclared``. ``secret_file`` is what an
         ask for a project secret file asks to do with it (``secret_file_grants``), ``""`` for any
         other call: only Allow for this session or Deny answers it, and only in PersonalClaw.
+        ``action`` and ``why_asked`` are the call in words and why it is asked, composed by the
+        runner from the raw call (``approval_brief.compose_action``, ``compose_why_asked``).
         """
         entry = self._approval_entry(
             chat_approval_id(session.key, request_id),
@@ -589,6 +605,8 @@ class DashboardApprovalState:
             asked_for=asked_for,
             confirms=confirms,
             secret_file=secret_file,
+            action=action,
+            why_asked=why_asked,
             asked_by=approval_answer.asker_of_chat(
                 f"{DASHBOARD_SESSION_PREFIX}{session.key}", created_by_app=session.created_by_app
             ).label,
@@ -618,6 +636,8 @@ class DashboardApprovalState:
         confirms: Sequence[str] | None = None,
         secret_file: str = "",
         cwd: str = "",
+        action: Mapping[str, Any] | None = None,
+        why_asked: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         """The ONE shape a pending approval has, whatever raised it.
 
@@ -649,7 +669,10 @@ class DashboardApprovalState:
         ``""`` for any other call: its card offers Allow for this session and Deny, and nothing
         else answers it. ``cwd`` is the folder the call runs in, the one its ``reach`` and
         ``confirms`` were read against, kept so a panel can say where it acts ("Deletes files in
-        ~/code/site"); ``""`` when nobody said.
+        ~/code/site"); ``""`` when nobody said. ``action`` is the call in words, with its facts and
+        for an edit the change it makes, and ``why_asked`` why it is asked
+        (``approval_brief.compose_action``, ``compose_why_asked``): composed from the raw call and
+        masked there, so every surface prints one object.
         """
         from personalclaw.approval_place import place_of
         from personalclaw.approval_source import approval_source_label, live_chat_name, whose_work
@@ -686,6 +709,8 @@ class DashboardApprovalState:
             "confirms": [UNDECLARED] if confirms is None else list(confirms),
             "secret_file": secret_file,
             "cwd": redact_field(cwd),
+            "action": dict(action) if action else None,
+            "why_asked": dict(why_asked) if why_asked else None,
             "trigger": trigger,
             "trigger_name": named,
             "whose_work": whose,

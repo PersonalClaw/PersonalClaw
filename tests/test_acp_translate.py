@@ -155,6 +155,67 @@ class TestBuildPermissionEvent:
         )
         return translate.build_permission_event(msg, DefaultDialect(), inputs, seen, {})
 
+    def test_the_edit_a_call_declared_reaches_its_permission_request(self):
+        """For its approval to show the change: the diff an update frame declared, the frame's
+        own when it carries one, and none when nothing declared one."""
+        diff = {"type": "diff", "path": "/w/a.py", "oldText": "a\n", "newText": "b\n"}
+        inputs, seen = self._seen_from_tool_call(title="Edit a.py", kind="edit")
+        assert self._permission({"toolCallId": "c1"}, inputs, seen).file_change is None
+        translate.extract_tool_update_events(
+            _update({"sessionUpdate": "tool_call_update", "toolCallId": "c1", "content": [diff]}),
+            inputs,
+            seen,
+        )
+        ev = self._permission({"toolCallId": "c1"}, inputs, seen)
+        assert ev.file_change == {"path": "/w/a.py", "before": "a\n", "after": "b\n"}
+        own = {**diff, "newText": "c\n"}
+        ev = self._permission({"toolCallId": "c1", "content": [own]}, inputs, seen, req="r2")
+        assert ev.file_change == {"path": "/w/a.py", "before": "a\n", "after": "c\n"}
+
+    def test_an_updates_files_are_added_to_those_named_before(self):
+        """An update frame naming more files adds them; the files named before stay."""
+        inputs, seen = self._seen_from_tool_call(title="Edit", kind="edit")
+        for path in ("/w/a.py", "/w/b.py"):
+            translate.extract_tool_update_events(
+                _update(
+                    {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "c1",
+                        "locations": [{"path": path}],
+                    }
+                ),
+                inputs,
+                seen,
+            )
+        assert seen["c1"].files == ("/w/a.py", "/w/b.py")
+        ev = self._permission(
+            {"toolCallId": "c1", "locations": [{"path": "/w/c.py"}]}, inputs, seen
+        )
+        assert ev.named_files == ("/w/c.py", "/w/a.py", "/w/b.py")
+
+    def test_a_two_file_edit_asks_about_both_files(self):
+        """An agent CLI's edit with two diff blocks: its approval names both, and shows the diff
+        it declared for the first."""
+        from personalclaw.approval_brief import compose_action
+
+        inputs, seen = self._seen_from_tool_call(title="Edit", kind="edit")
+        blocks = [
+            {"type": "diff", "path": "/w/README.md", "oldText": "a\n", "newText": "b\n"},
+            {"type": "diff", "path": "/w/b.md", "oldText": "c\n", "newText": "d\n"},
+        ]
+        ev = self._permission({"toolCallId": "c1", "content": blocks}, inputs, seen)
+        action = compose_action(
+            ev.title,
+            ev.tool_kind,
+            ev.tool_input,
+            cwd="/w",
+            named_files=ev.named_files,
+            declared_change=ev.file_change,
+        )
+        assert action["sentence"] == "Change 2 files?"
+        assert [f["path"] for f in action["change"]["files"]] == ["README.md", "b.md"]
+        assert "+b" in action["change"]["diff"] and "+d" not in action["change"]["diff"]
+
     def test_titleless_permission_frame_is_named_from_the_preceding_tool_call(self):
         """The defect: a codex-shaped payload rendered `tool: "unknown"`."""
         inputs, seen = self._seen_from_tool_call()

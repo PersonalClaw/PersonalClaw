@@ -246,6 +246,7 @@
       "env",
       "errors",
       "ffmpeg_binary",
+      "file_change_preview",
       "gateway",
       "gateway_autonudge",
       "genui",

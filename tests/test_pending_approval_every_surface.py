@@ -158,6 +158,115 @@ async def test_a_pending_chat_approval_is_listed_with_enough_context_to_act(worl
 
 
 @pytest.mark.asyncio
+async def test_every_approval_says_its_action_and_why_it_asks(world):
+    """A chat's approval and a background one's carry the call in words and why it is asked, on
+    the listed row and the live frame alike: one composed object (``approval_brief``)."""
+    task = await _start(world, _turn(_bash_request()))
+    try:
+        [row] = list(world.state._pending_approvals.values())
+        assert row["action"]["sentence"].startswith("Run a command in ")
+        assert {"label": "Command", "value": "rm -rf /tmp/scratch"} in row["action"]["rows"]
+        assert row["why_asked"] == {
+            "sentence": "Nothing set for this chat answers this call.",
+            "where": "",
+        }
+        [frame] = [data for kind, data in world.frames if kind == "approval"]
+        assert (frame["action"], frame["why_asked"]) == (row["action"], row["why_asked"])
+    finally:
+        await _finish(task)
+    background = asyncio.create_task(
+        world.state.request_approval(
+            "sub-2",
+            "subagent",
+            "bash",
+            tool_input={"command": "curl https://example.org"},
+            session=CHAT,
+            cwd="/srv/app",
+        )
+    )
+    try:
+        await _until(lambda: "sub-2" in world.state._pending_approvals, "registered")
+        entry = world.state._pending_approvals["sub-2"]
+        assert entry["action"]["sentence"] == "Run a command in /srv/app?"
+        assert {"label": "Reaches", "value": "example.org"} in entry["action"]["rows"]
+        assert entry["why_asked"]["sentence"] == "Nothing set for this chat answers this call."
+        assert world.state.resolve_approval("sub-2", False, by=YOU) is True
+        assert await asyncio.wait_for(background, timeout=5) is False
+    finally:
+        await _finish(background)
+
+
+@pytest.mark.asyncio
+async def test_a_grant_the_ceiling_refused_is_why_the_gate_asks(world, monkeypatch):
+    """The chat's Trust, tried at the gate and refused by the operator ceiling: the card says the
+    ceiling is why it asks, and links to where it is set."""
+    from personalclaw import approval_grants
+    from personalclaw.guardrails import policy
+
+    world.session._trust = True
+    monkeypatch.setattr(policy, "ceiling_permits_approval", lambda level: False)
+    task = await _start(world, _turn(_bash_request()))
+    try:
+        [row] = list(world.state._pending_approvals.values())
+        assert row["why_asked"] == {
+            "sentence": approval_grants.refusal_sentence(),
+            "where": "#/settings/security#operator-ceiling",
+        }
+    finally:
+        await _finish(task)
+
+
+@pytest.mark.asyncio
+async def test_an_agent_cli_edit_shows_its_files_and_diff_at_the_gate(world):
+    """An agent CLI's edit: the files it names and the diff it declared reach the card's action."""
+    edit = LLMEvent(
+        kind=EVENT_PERMISSION_REQUEST,
+        title="Edit",
+        tool_kind="edit",
+        request_id="req-1",
+        tool_call_id="tc-req-1",
+        tool_input="--- /w/README.md\n+++ /w/README.md\n-a\n+b",
+        named_files=("/w/README.md", "/w/b.md"),
+        file_change={"path": "/w/README.md", "before": "a\n", "after": "b\n"},
+    )
+    task = await _start(world, _turn(edit))
+    try:
+        [row] = list(world.state._pending_approvals.values())
+        action = row["action"]
+        assert action["sentence"] == "Change 2 files?"
+        assert [f["path"] for f in action["change"]["files"]] == ["/w/README.md", "/w/b.md"]
+        assert "-a" in action["change"]["diff"] and "+b" in action["change"]["diff"]
+    finally:
+        await _finish(task)
+
+
+@pytest.mark.asyncio
+async def test_a_background_approval_says_who_asked_for_its_work(world):
+    line = "Sam asked for this work, so your standing grants don't answer its calls."
+    background = asyncio.create_task(
+        world.state.request_approval(
+            "sub-3",
+            "subagent",
+            "bash",
+            tool_input={"command": "ls"},
+            session=CHAT,
+            cwd="/srv/app",
+            asked_for=line,
+        )
+    )
+    try:
+        await _until(lambda: "sub-3" in world.state._pending_approvals, "registered")
+        assert world.state._pending_approvals["sub-3"]["why_asked"] == {
+            "sentence": line,
+            "where": "",
+        }
+        assert world.state.resolve_approval("sub-3", False, by=YOU) is True
+        assert await asyncio.wait_for(background, timeout=5) is False
+    finally:
+        await _finish(background)
+
+
+@pytest.mark.asyncio
 async def test_the_registry_id_is_unique_across_chats_that_reuse_a_request_id(world, tmp_path):
     """ACP request ids are per-connection JSON-RPC ids, so two chats can both be waiting on "1".
 

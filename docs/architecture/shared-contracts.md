@@ -3501,6 +3501,13 @@ decision (§8.3):
   derivation is what `approval_brief` already promises for the blast radius, `:31-40`). It rides the
   approval entry, the `approval` frame and the approval part, so a reload, the queue, the phone and every
   channel read one object.
+- `action` and `why_asked` are composed now (`approval_brief.compose_action`, `compose_why_asked`),
+  on the approval entry, the `approval` frame, the chat's permission row and every channel's brief. A
+  native edit's before and after are `file_change_preview.preview`'s, the one reconstruction the
+  file-change chip reads too. Each action is described from the same masked input the card shows.
+  The gate says why it asks from the grants it tried
+  (`approval_grants.asks_because_of`), in `decide`'s words. The workbook's cells, `chat_pattern`,
+  `chat_hold` and `hosts` are not built yet.
 - An agent CLI's edit that sends no diff shows the file list with `diff: ""`; a path
   `security.is_sensitive_path` names gets no diff and a row saying its contents are not shown.
 - A workbook's cells come from `documents/sheet_edits`: `describe` for `sheet_update`,

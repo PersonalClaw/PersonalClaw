@@ -9,20 +9,18 @@ of ``chat_runner`` whole (#3905).
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 
-from personalclaw.dashboard.state import _ChatSession, tool_input_to_str
+from personalclaw.dashboard.state import _ChatSession
+from personalclaw.file_change_preview import MAX_SNAPSHOT, preview
 from personalclaw.security import is_sensitive_path, redact_credentials, redact_exfiltration_urls
 
 logger = logging.getLogger(__name__)
 
-# File-change chips: the native default agent's write tools.
-_WRITE_FILE_TOOLS = {"write_file", "edit_file"}
-# Per-file snapshot cap (chars). Diffs of huge files are not useful inline and
+# Per-file snapshot cap (chars), the preview's: diffs of huge files are not useful inline and
 # would bloat persisted meta; truncate with a marker.
-_MAX_FILE_SNAPSHOT = 200_000
+_MAX_FILE_SNAPSHOT = MAX_SNAPSHOT
 
 
 def _file_change_base(session: _ChatSession) -> Path:
@@ -91,53 +89,23 @@ def _capture_declared_file_change(session: _ChatSession, change: dict[str, str] 
 def _capture_file_change(session: _ChatSession, tool_name: str, tool_input: object) -> None:
     """On a native write_file/edit_file CALL, snapshot before+after for the chip.
 
-    Robust by construction: ``before`` is read off disk (empty for a new file);
-    ``after`` is computed in-memory from the call args (write_file → ``content``;
-    edit_file → before with the first ``old_str`` replaced), so no racy turn-end
-    re-read is needed. Never raises — a snapshot failure must not break the turn.
-    Sensitive paths are skipped (don't surface secrets in a diff chip).
+    The before and after are :func:`personalclaw.file_change_preview.preview`'s, the one
+    reconstruction the call's approval shows too: ``before`` off disk, ``after`` from the call's
+    arguments, so no racy turn-end re-read is needed. A file whose contents it does not read (a
+    sensitive one, one outside the workspace, one that is not text) and a no-op write get no
+    chip. Never raises: a snapshot failure must not break the turn.
     """
-    if tool_name not in _WRITE_FILE_TOOLS:
-        return
     try:
-        args = (
-            tool_input
-            if isinstance(tool_input, dict)
-            else json.loads(tool_input_to_str(tool_input))
+        shown = preview(
+            tool_name, tool_input, base=_file_change_base(session), sensitive=is_sensitive_path
         )
-        if not isinstance(args, dict):
+        if shown is None or not shown.shown or shown.before == shown.after:
             return
-        rel = str(args.get("path") or "")
-        if not rel:
-            return
-        base = _file_change_base(session)
-        target = (base / rel).resolve() if not Path(rel).is_absolute() else Path(rel).resolve()
-        # Confinement: only snapshot inside the workspace (matches the tool's gate).
-        if base != target and base not in target.parents:
-            return
-        if is_sensitive_path(str(target)):
-            return
-        before = ""
-        if target.is_file():
-            try:
-                before = target.read_text(encoding="utf-8", errors="replace")
-            except Exception:
-                return  # binary/unreadable → skip silently
-        if tool_name == "write_file":
-            if args.get("content") is None:
-                return  # a call with no text writes nothing (`_t_write_file` refuses it)
-            after = str(args["content"])
-        else:  # edit_file: mirror the tool impl (1 replacement, or all when replace_all)
-            old, new = str(args.get("old_str", "")), str(args.get("new_str", ""))
-            n = -1 if args.get("replace_all") else 1
-            after = before.replace(old, new, n) if old and old in before else before
-        if before == after:
-            return  # no-op write → no chip
         session._file_changes.append(
             {
-                "path": rel,
-                "before": _truncate_snapshot(before),
-                "after": _truncate_snapshot(after),
+                "path": shown.path,
+                "before": _truncate_snapshot(shown.before),
+                "after": _truncate_snapshot(shown.after),
             }
         )
     except Exception:

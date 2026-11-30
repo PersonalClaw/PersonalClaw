@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -580,6 +580,82 @@ def refusal_sentence() -> str:
         "this can't approve them on its own. Answer each call as it asks, or change that file "
         "and restart PersonalClaw."
     )
+
+
+#: Why a call is asked: the closed vocabulary (``approval_decision.decide``'s ``asks_because``,
+#: and the gate's, :func:`asks_because_of`), each with its sentence (:func:`ask_sentence`).
+ASKS_NO_GRANT = "no_grant"
+ASKS_PROTECTED = "put_to_a_person"
+ASKS_CEILING = "ceiling"
+ASKS_SOMEONE_ELSE = "someone_else"
+ASKS_APP_CONVERSATION = "app_conversation"
+ASKS_BECAUSE = frozenset(
+    {ASKS_NO_GRANT, ASKS_PROTECTED, ASKS_CEILING, ASKS_SOMEONE_ELSE, ASKS_APP_CONVERSATION}
+)
+
+
+def asks_because(
+    to_a_person: bool, held: list[str], refused: list[str], app_conversation: str
+) -> str:
+    """Why a call that nothing answered is asked (:data:`ASKS_BECAUSE`): it is put to a person,
+    one of the owner's grants was *held* for her in work someone else asked for, the operator
+    ceiling *refused* a grant, or the conversation is an app's."""
+    if to_a_person:
+        return ASKS_PROTECTED
+    if held:
+        return ASKS_SOMEONE_ELSE
+    if refused:
+        return ASKS_CEILING
+    if app_conversation:
+        return ASKS_APP_CONVERSATION
+    return ASKS_NO_GRANT
+
+
+def asks_because_of(
+    event: object,
+    *,
+    session_key: str,
+    cwd: str,
+    tried: Sequence[tuple[str, str]],
+    asked_by: Mapping[str, str] | None = None,
+    app_conversation: str = "",
+) -> str:
+    """Why a gate that asks *event* asks it, in ``approval_decision.decide``'s words.
+
+    *tried* is each grant the gate tried on its way to the ask, with its level: an operator's
+    pattern, Trust reads, the chat's standing grant. Each is read as ``decide`` reads it: no grant
+    answers a call put to a person, one of the owner's grants answers nothing in work someone else
+    asked for (*asked_by*), and the operator ceiling may refuse it. Pure: it audits nothing."""
+    from personalclaw.run_bounds import put_to_a_person
+
+    if put_to_a_person(event, session_key=session_key, cwd=cwd):
+        return ASKS_PROTECTED
+    held = [grant for grant, _ in tried if someone_else(grant, asked_by)]
+    refused = [
+        grant
+        for grant, level in tried
+        if grant not in held and not stands(grant, caller=session_key, level=level, audit=False)
+    ]
+    return asks_because(False, held, refused, app_conversation)
+
+
+def ask_sentence(word: str, *, app: str = "", asked_by: Mapping[str, str] | None = None) -> str:
+    """Why a call is asked, as the card says it: *word* is one of :data:`ASKS_BECAUSE`, and any
+    other says nothing (``""``)."""
+    if word == ASKS_SOMEONE_ELSE:
+        return asked_for_line(asked_by or {})
+    if word == ASKS_CEILING:
+        return refusal_sentence()
+    if word == ASKS_APP_CONVERSATION:
+        return (
+            f"This conversation belongs to {app or 'an app'}, so your switches do not approve "
+            "its calls."
+        )
+    if word == ASKS_PROTECTED:
+        return "No setting answers this call: it reaches past what any grant may approve."
+    if word == ASKS_NO_GRANT:
+        return "Nothing set for this chat answers this call."
+    return ""  # a word outside the vocabulary says nothing; its caller reads it as no_grant
 
 
 def refused(grant: str, *, caller: str, subject: str = "") -> None:
