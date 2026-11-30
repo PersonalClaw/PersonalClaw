@@ -17,6 +17,7 @@ import personalclaw
 from personalclaw import explanations as _explanations
 from personalclaw import home_gateway, record_files
 from personalclaw.config import loader as config_loader
+from personalclaw.dashboard import yolo_switch
 from personalclaw.dashboard.sign_in_pair import WINDOW_DOOR
 from personalclaw.dashboard.state import DashboardState
 from personalclaw.stats import Stats
@@ -362,6 +363,9 @@ async def api_status(request: web.Request) -> web.Response:
             "safe_surfaces": _safe_surfaces_flag(),
             "yolo": state.is_yolo_active(),
             "yolo_expires_in": state.yolo_remaining_secs(),
+            # On until the owner turns it off: `agent.yolo` set, read back from the config
+            # (`yolo_switch.lasting`). False for a timed YOLO and for none.
+            "yolo_lasting": yolo_switch.lasting(),
             "owner_id_hash": owner_hash,
             "os_type": static_info.get("os", ""),
             "arch": static_info.get("arch", ""),
