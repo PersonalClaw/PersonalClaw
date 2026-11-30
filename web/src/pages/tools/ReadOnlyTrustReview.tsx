@@ -68,13 +68,12 @@ export function labelledReadOnly(server: McpServer): string[] {
 export function trustQuestion(server: McpServer): { title: string; body: string } {
   const reads = labelledReadOnly(server)
   const runs = reads.length
-    ? `Tools this MCP server labels read-only will run without asking you, and in Ask and Plan mode: ${joinWords(reads)}.`
-    : 'This MCP server labels none of its tools read-only right now, so trusting its labels lets nothing run without asking yet.'
+    ? `These will run without asking, in Ask and Plan mode too: ${joinWords(reads)}.`
+    : 'It labels none of its tools read-only right now, so nothing runs without asking yet.'
   return {
     title: `Trust "${server.name}" to say which tools only read?`,
-    body: `${runs} If it labels a tool that changes something as read-only, that change happens without anyone being asked. `
-      + 'A tool it adds or changes later asks you until you review it here. '
-      + 'Every other tool of this server still asks. No other server is affected, and open chats take this from their next message.',
+    body: `${runs} If the server mislabels a tool that changes something, that change runs unasked. `
+      + 'A new or changed tool asks until you review it.',
   }
 }
 
@@ -109,7 +108,7 @@ export function ReadOnlyTrustReview({ server, changes }: { server: McpServer; ch
           </li>
         ))}
       </ul>
-      <p>Trusting them as they are now lets the ones labelled read-only run without asking you, and in Ask and Plan mode. If one that changes something is labelled read-only, that change happens without anyone being asked.</p>
+      <p>The ones labelled read-only will run without asking, in Ask and Plan mode too. A mislabelled one runs unasked.</p>
     </div>
   )
 }

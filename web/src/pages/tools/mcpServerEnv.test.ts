@@ -39,7 +39,7 @@ describe('the Add form sends both fields', () => {
   })
 
   it('says where each field goes', () => {
-    expect(src).toContain('Each value is kept in your credential store, never in mcp.json or an export.')
-    expect(src).toContain('<Field label="Plain values"')
+    expect(src).toContain('Saved as secrets, never in mcp.json or an export.')
+    expect(src).toContain('<Field label="Other variables"')
   })
 })
