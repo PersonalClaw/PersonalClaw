@@ -73,7 +73,7 @@ describe('answering a trigger that stopped for you', () => {
     fireEvent.click(screen.getByText('Deny').closest('button')!)
 
     await waitFor(() => expect(answerTriggerPark).toHaveBeenCalledWith('balance', { resume_token: 'tok-t', answer: false }))
-    expect(await screen.findByText('Declined. It asks again the next time it stops.')).toBeInTheDocument()
+    expect(await screen.findByText('Denied. It asks again next time it stops.')).toBeInTheDocument()
   })
 
   it('a refused Approve says why and leaves the question to answer', async () => {
@@ -114,6 +114,6 @@ describe('answering a fire held because its action asks first', () => {
     answerTriggerPark.mockResolvedValueOnce({ ok: true, approved: false, result: 'declined' })
     render(<TriggerParkActions item={heldRow()} onChanged={vi.fn()} />)
     fireEvent.click(screen.getByText('Deny').closest('button')!)
-    expect(await screen.findByText('Declined. That fire did not run.')).toBeInTheDocument()
+    expect(await screen.findByText('Denied. That fire did not run.')).toBeInTheDocument()
   })
 })

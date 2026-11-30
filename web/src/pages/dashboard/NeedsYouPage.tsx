@@ -199,8 +199,8 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
     body: <NeedPanel row={selectedRow} outcome={outcomeOf(selectedRow)} actions={actions} now={now}
       onNext={nextAfter(selectedRow) ? () => select(rowKey(nextAfter(selectedRow)!)) : undefined} />,
   } : needs.data ? {
-    id: open, title: 'This is no longer waiting on you', onClose: close,
-    body: <p data-type="body-m" className="text-on-surface">This is no longer waiting on you. It was decided or ended somewhere else.</p>,
+    id: open, title: 'No longer waiting', onClose: close,
+    body: <p data-type="body-m" className="text-on-surface">{ENDED_ELSEWHERE}</p>,
   } : null
 
   // ── The list's own keys: a column of cards' open targets, never taken from a field ──
@@ -271,8 +271,8 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
       )}
       right={(
         <HeaderActions overflowClassName={TOUCH_TARGET}>
-          <HeaderControl icon={ShieldCheck} label="Change what needs your OK" inOverflow onClick={() => navigate('settings/agent')} />
-          <HeaderControl icon={BellRing} label="Change when asks interrupt you" inOverflow onClick={() => navigate('settings/notifications')} />
+          <HeaderControl icon={ShieldCheck} label="What needs your OK" inOverflow onClick={() => navigate('settings/agent')} />
+          <HeaderControl icon={BellRing} label="When you're interrupted" inOverflow onClick={() => navigate('settings/notifications')} />
         </HeaderActions>
       )}
     />
@@ -296,8 +296,8 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
           <Centred><LoadError what="waiting list" error={needs.error} onRetry={needs.refresh} /></Centred>
         ) : allClear ? (
           <Centred>
-            <EmptyState icon={Hand} title="Nothing is waiting on you."
-              hint="When an agent asks for your OK or an answer, it shows up here, and the badge at the top counts it."
+            <EmptyState icon={Hand} title="Nothing needs you"
+              hint="Approvals and questions from your agents show up here."
               footer={<TextLink href="#/dashboard" ink="emphasis">See what your agents are doing on Home</TextLink>} />
           </Centred>
         ) : (

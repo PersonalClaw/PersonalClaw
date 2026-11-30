@@ -128,7 +128,7 @@ test.describe('Needs you', () => {
     waiting.current = { ...FIXED_WAITING, waiting: [fresh, ...FIXED_WAITING.waiting.filter((w) => !w.id.startsWith('gate:'))] }
     const gate = list(page).locator('[data-need-key="waiting:gate:r-e2e:conf-1:0"]')
     const box = await gate.boundingBox()
-    await gate.getByRole('button', { name: /^Approve/ }).click()
+    await gate.getByRole('button', { name: /^Allow/ }).click()
     await expect(page.getByText('1 new ask')).toBeVisible()
     expect(await cards(page).evaluateAll((cs) => cs.map((c) => c.getAttribute('data-need-key')))).toEqual(before)
     expect((await gate.boundingBox())?.y).toBe(box?.y)

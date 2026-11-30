@@ -44,7 +44,7 @@ export function useNeedActions(refreshNeeds: () => void): {
   }, [mark, refreshNeeds])
 
   const actions: CardActions = useMemo(() => ({
-    approval: (key, id, action) => send(key, api.resolveApproval(id, action), action === 'approve' ? 'Approved.' : 'Denied.', `${action} this`),
+    approval: (key, id, action) => send(key, api.resolveApproval(id, action), action === 'approve' ? 'Allowed.' : 'Denied.', action === 'approve' ? 'allow this' : 'deny this'),
     question: (key, q, value) => {
       const sent = q.triggerId
         ? api.answerTriggerPark(q.triggerId, { resume_token: q.resumeToken, answer: value === true })
@@ -54,7 +54,7 @@ export function useNeedActions(refreshNeeds: () => void): {
       void send(key, sent, answeredText(q, value), 'send that answer')
     },
     grant: (key, id, action) => {
-      void send(key, api.browseGrantResolve(id, action), action === 'approve' ? 'Allowed. The browser task goes on.' : 'Refused. The browser task stops here.', `${action} this`)
+      void send(key, api.browseGrantResolve(id, action), action === 'approve' ? 'Allowed. The browser task goes on.' : 'Denied. The browser task stops here.', action === 'approve' ? 'allow this' : 'deny this')
     },
     bridge: (key, token, run) => {
       void send(key, api.answerBridgeConfirmation(token, run), run ? 'Confirmed. It ran once.' : 'Dropped. Nothing ran.', 'send that answer')
@@ -79,7 +79,7 @@ export function useNeedActions(refreshNeeds: () => void): {
           return r
         })
         : api.updateInboxItem(itemId, { status: 'dismissed' })
-      void send(key, sent, action === 'approve' ? 'Approved. It was applied.' : 'Rejected.', `${action} this`,
+      void send(key, sent, action === 'approve' ? 'Accepted. It was applied.' : 'Declined.', action === 'approve' ? 'accept this' : 'decline this',
         () => invalidateKeys('inbox', true))
     },
     organize: (key, session, proposal, action) => {
@@ -132,7 +132,7 @@ export function useNeedActions(refreshNeeds: () => void): {
       send(key, api.uLoopAction(loopId, 'resume'), 'Resumed. The loop merges it, or asks again if it still conflicts.', 'resume the loop'),
     run: (key, runId, action) => {
       const sent = action === 'resume' ? api.resumeWorkflowRun(runId, {}) : api.cancelWorkflowRun(runId)
-      void send(key, sent, action === 'resume' ? 'Resumed. The run is moving again.' : 'Cancelled. Completed work is kept.',
+      void send(key, sent, action === 'resume' ? 'Resumed. The run is moving again.' : 'Cancelled. Finished work is kept.',
         action === 'resume' ? 'resume it' : 'cancel it', () => invalidateKeys('inbox', true))
     },
     retry: (key, runId) => {
