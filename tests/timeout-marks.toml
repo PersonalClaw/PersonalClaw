@@ -455,6 +455,11 @@ cap = 40
 reason = "a long generated history scanned and imported for real; 18 s on CI at worst (breadth's coverage leg, 2026-10-24)"
 
 [[mark]]
+site = "tests/test_import_scan_answers_before_reading_a_long_history.py::test_the_first_answer_does_not_grow_with_how_much_history_there_is"
+cap = 60
+reason = "a hang guard sized to the row's work: six first answers over two 1,500-file histories; its time rail is the in-run ratio, and its line count is asserted; 10.2 s on CI at worst over today's macOS shards, and past 30 s on one loaded shard (2026-11-30)"
+
+[[mark]]
 site = "tests/test_importing_personalclaw_touches_no_home.py::test_the_offline_reference_renders_without_touching_a_home"
 cap = 40
 reason = "renders the offline reference in a child process, parsed once since #5359 (7.8 s to 3.0 s locally); 32 s on CI before it (breadth's coverage leg, 2026-10-24)"

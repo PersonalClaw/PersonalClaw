@@ -177,6 +177,7 @@ async def _stop_reading(client: TestClient) -> None:
 # ── the first answer ──────────────────────────────────────────────────────────
 
 
+@pytest.mark.timeout(60)
 @pytest.mark.asyncio
 async def test_the_first_answer_does_not_grow_with_how_much_history_there_is(machine, monkeypatch):
     """The same 1,500 transcripts, then the same 1,500 with ten times the tool output in each:
