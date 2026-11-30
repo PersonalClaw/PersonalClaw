@@ -89,7 +89,7 @@
 {"site": "src/personalclaw/memory_locality.py::_a_homes_workspace", "reason": "knows a home's own workspace by its `sessions` folder (`SESSIONS_DIR_NAME`) beside its memory: moves to the chat log's folder name (#4014)", "added": "2026-11-25"}
 {"site": "src/personalclaw/memory_locality.py::_chat_folders", "reason": "builds or takes a `ConversationLog` to read chats: moves to `ChatLog` (#4014)", "added": "2026-11-25"}
 {"site": "src/personalclaw/memory_locality.py::_folder_chats_in", "reason": "builds or takes a `ConversationLog` to read chats: moves to `ChatLog` (#4014)", "added": "2026-11-25"}
-{"site": "src/personalclaw/memory_locality.py::_folder_of", "reason": "reads a chat through the dashboard's or the context builder's `conversation_log` (`ConversationLog`'s row methods): moves to `ChatLog` (#4014)", "added": "2026-11-25"}
+{"site": "src/personalclaw/memory_locality.py::_place_held", "reason": "reads a chat through the dashboard's or the context builder's `conversation_log` (`ConversationLog`'s row methods): moves to `ChatLog` (#4014)", "added": "2026-11-25"}
 {"site": "src/personalclaw/memory_locality.py::move_what_context_folders_kept", "reason": "builds or takes a `ConversationLog` to read chats: moves to `ChatLog` (#4014)", "added": "2026-11-25"}
 {"site": "src/personalclaw/memory_locality.py::move_what_folder_chats_left", "reason": "builds or takes a `ConversationLog` to read chats: moves to `ChatLog` (#4014)", "added": "2026-11-25"}
 {"site": "src/personalclaw/memory_locality.py::name_partitions", "reason": "builds or takes a `ConversationLog` to read chats: moves to `ChatLog` (#4014)", "added": "2026-11-25"}
