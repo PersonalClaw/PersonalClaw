@@ -547,10 +547,25 @@ class TestParsing:
 # Property-based tests (hypothesis)
 # ---------------------------------------------------------------------------
 
+_LOWER = "abcdefghijklmnopqrstuvwxyz"
+_ALNUM = _LOWER + "0123456789"
+
+
+@st.composite
+def _kebab_names(draw: st.DrawFn) -> str:
+    """A valid kebab-case name of 1 to 60 characters: what ``[a-z][a-z0-9]*(-[a-z0-9]+)*`` matches
+    at that length, drawn a character at a time, with a hyphen never doubled and never last. The
+    regex strategy, filtered to the length, took past the 30 s timeout on a loaded runner."""
+    length = draw(st.integers(1, 60))
+    name = [draw(st.sampled_from(_LOWER))]
+    while len(name) < length:
+        hyphen = name[-1] != "-" and len(name) < length - 1
+        name.append(draw(st.sampled_from(_ALNUM + "-" if hyphen else _ALNUM)))
+    return "".join(name)
+
+
 # Strategy for valid kebab-case names
-_kebab_name = st.from_regex(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", fullmatch=True).filter(
-    lambda s: 1 <= len(s) <= 60
-)
+_kebab_name = _kebab_names()
 
 # Strategy for semver strings
 _semver = st.tuples(st.integers(0, 99), st.integers(0, 99), st.integers(0, 99)).map(
