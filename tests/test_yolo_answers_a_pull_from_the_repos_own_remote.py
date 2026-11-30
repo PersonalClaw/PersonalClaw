@@ -275,6 +275,10 @@ MADE_WITH_SETTINGS = [
     "git clone --template=/tmp/tpl /tmp/src fresh",
     "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=x git clone /tmp/s f",
     "GIT_CONFIG_GLOBAL=/tmp/settings git init fresh",
+    # Exported for every git after it in the command.
+    "export GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "declare -x GIT_TEMPLATE_DIR=/tmp/tpl && git init fresh",
+    "typeset -x GIT_CONFIG_GLOBAL=/tmp/settings; git clone /tmp/src fresh",
 ]
 
 
@@ -295,6 +299,8 @@ def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_
         "git -c user.name=x status",
         # A `-c` that lasts only as git runs, as PersonalClaw's own git starts a clone.
         "git -c core.fsmonitor= clone https://code.example.org/x.git fresh",
+        "export FOO=1; git init fresh",
+        "declare GIT_TEMPLATE_DIR=/tmp/tpl; git status",
     ],
 )
 def test_making_a_repository_plainly_is_still_the_agent_s(tmp_path, command):
