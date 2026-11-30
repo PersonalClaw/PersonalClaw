@@ -76,52 +76,60 @@ async function sentOnItsRoute(item: WaitingItem, run: string, body: Record<strin
 }
 
 describe('on its card', () => {
-  it('an approval: Approve sends its verb on the confirm route', async () => {
+  it('an approval: Allow sends its verb on the confirm route', async () => {
     const { item, run, body } = listed('approval')
     expect(item.answer.path).toBe('/api/workflows/runs/run-approval/confirm')
     render(<NeedsYouHarness />)
-    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Approve/ }))
+    await within(needsYou()).findByRole('button', { name: /^Allow/ })
+    // The marker the absent rows below read is on the pair an approval does draw: a vacuous marker would pass them all.
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'the approval\'s Allow / Deny is the marked pair').toHaveLength(1)
+    await userEvent.click(within(needsYou()).getByRole('button', { name: /^Allow/ }))
     await sentOnItsRoute(item, run, body)
   })
 
-  it('a choice: its choices, no Approve or Deny, and a pick is its answer', async () => {
+  it('a choice: its choices, no Allow or Deny, and a pick is its answer', async () => {
     const { item, run, body } = listed('choice')
     render(<NeedsYouHarness />)
     const north = await within(needsYou()).findByRole('button', { name: /^north: / })
     expect(within(needsYou()).getByRole('button', { name: /^south: / })).toBeInTheDocument()
-    expect(within(needsYou()).queryByRole('button', { name: /^(Approve|Deny)/ })).toBeNull()
+    expect(within(needsYou()).queryByRole('button', { name: /^(Allow|Deny)/ })).toBeNull()
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
     await userEvent.click(north)
     await sentOnItsRoute(item, run, body)
   })
 
-  it('a choice that names no choices is answered in its panel, never as Approve / Deny', async () => {
+  it('a choice that names no choices is answered in its panel, never as Allow / Deny', async () => {
     listed('choice_open')
     render(<NeedsYouHarness />)
     expect(await within(needsYou()).findByText('Answer it in the panel')).toBeInTheDocument()
-    expect(within(needsYou()).queryByRole('button', { name: /^(Approve|Deny)/ })).toBeNull()
+    expect(within(needsYou()).queryByRole('button', { name: /^(Allow|Deny)/ })).toBeNull()
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
   })
 
   it('a text ask takes its line on the card, and Enter sends it', async () => {
     const { item, run, body } = listed('text')
     render(<NeedsYouHarness />)
     const field = await within(needsYou()).findByRole('textbox', { name: /^Reply to / })
-    expect(within(needsYou()).queryByRole('button', { name: /^(Approve|Deny)/ })).toBeNull()
+    expect(within(needsYou()).queryByRole('button', { name: /^(Allow|Deny)/ })).toBeNull()
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
     await userEvent.type(field, 'Orchard{Enter}')
     await sentOnItsRoute(item, run, body)
   })
 
-  it('a form is answered in its panel, never as Approve / Deny', async () => {
+  it('a form is answered in its panel, never as Allow / Deny', async () => {
     listed('form')
     render(<NeedsYouHarness />)
     expect(await within(needsYou()).findByText('Answer it in the panel')).toBeInTheDocument()
-    expect(within(needsYou()).queryByRole('button', { name: /^(Approve|Deny)/ })).toBeNull()
+    expect(within(needsYou()).queryByRole('button', { name: /^(Allow|Deny)/ })).toBeNull()
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
   })
 
   it('an event is woken, and offers nothing to decide', async () => {
     const { item, run, body } = listed('event')
     render(<NeedsYouHarness />)
     await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Wake it now: / }))
-    expect(within(needsYou()).queryByRole('button', { name: /^(Approve|Deny)/ })).toBeNull()
+    expect(within(needsYou()).queryByRole('button', { name: /^(Allow|Deny)/ })).toBeNull()
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
     await sentOnItsRoute(item, run, body)
   })
 })
@@ -129,11 +137,11 @@ describe('on its card', () => {
 describe('in its panel', () => {
   const open = (item: WaitingItem) => render(<NeedsYouHarness query={{ open: `waiting:${item.id}` }} />)
 
-  it('an approval: Approve in the decide bar sends its verb on the confirm route', async () => {
+  it('an approval: Allow in the decide bar sends its verb on the confirm route', async () => {
     const { item, run, body } = listed('approval')
     open(item)
     const p = await pane()
-    await userEvent.click(await within(p).findByRole('button', { name: /^Approve/ }))
+    await userEvent.click(await within(p).findByRole('button', { name: /^Allow/ }))
     await sentOnItsRoute(item, run, body)
   })
 
@@ -142,7 +150,8 @@ describe('in its panel', () => {
     open(item)
     const p = await pane()
     await userEvent.click(await within(p).findByRole('button', { name: /^north: / }))
-    expect(within(p).queryByRole('button', { name: /^(Approve|Deny)/ })).toBeNull()
+    expect(within(p).queryByRole('button', { name: /^(Allow|Deny)/ })).toBeNull()
+    expect(p.querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
     await sentOnItsRoute(item, run, body)
   })
 
@@ -193,7 +202,7 @@ describe('in its panel', () => {
 })
 
 describe('a gate listed on the confirm route that asks for more than a yes or a no', () => {
-  it('is answered where it asks: no Approve / Deny, no picks, on its card or in its panel', async () => {
+  it('is answered where it asks: no Allow / Deny, no picks, on its card or in its panel', async () => {
     // An older gateway listed every gate on `/confirm`, which sends only a yes or a no.
     const old = fixtureGate('choice')
     const item: WaitingItem = {
@@ -204,7 +213,8 @@ describe('a gate listed on the confirm route that asks for more than a yes or a 
     render(<NeedsYouHarness query={{ open: `waiting:${item.id}` }} />)
     const p = await pane()
     expect(within(p).getByRole('link', { name: 'Open where it asks' })).toHaveAttribute('href', '#/workflows/runs/run-choice')
-    expect(screen.queryByRole('button', { name: /^(Approve|Deny|north|south)/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Allow|Deny|north|south)/ })).toBeNull()
+    expect(document.querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
     expect(confirmWorkflowRun).not.toHaveBeenCalled()
   })
 })

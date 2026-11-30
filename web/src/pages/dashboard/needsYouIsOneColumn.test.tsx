@@ -108,7 +108,7 @@ describe('a card', () => {
     waiting.mockResolvedValue(waitingList())
     skillProposals.mockResolvedValue({ proposals: [], lastReview: null })
     render(<NeedsYouHarness />)
-    const said = await screen.findByText('Nothing is waiting on you.')
+    const said = await screen.findByText('Nothing needs you')
     const centred = said.closest('.place-items-center')
     expect(centred, 'the all-clear is in its centred area').not.toBeNull()
     expect(classes(centred!)).toEqual(expect.arrayContaining(['grid', 'flex-1']))

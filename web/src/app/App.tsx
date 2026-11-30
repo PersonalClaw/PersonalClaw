@@ -617,7 +617,7 @@ function AppInner() {
       .then((read) => {
         const to = nextNeedsYouRoute(read)
         if (to) navigate(to)
-        else notify(unreadNeedsYou(read) || 'Nothing is waiting on you.', 'info')
+        else notify(unreadNeedsYou(read) || 'Nothing needs you.', 'info')
       })
       .catch(() => notify("Couldn't read what is waiting on you.", 'error'))
   }

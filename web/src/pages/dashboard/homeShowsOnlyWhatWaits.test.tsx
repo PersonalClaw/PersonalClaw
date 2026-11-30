@@ -80,7 +80,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 /** Needs you, mounted and settled: its list read and drawn (the all-clear, on the baseline). */
-async function mountNeedsYou(settled: () => Promise<unknown> = () => screen.findByText('Nothing is waiting on you.')) {
+async function mountNeedsYou(settled: () => Promise<unknown> = () => screen.findByText('Nothing needs you')) {
   const { NeedsYouHarness } = await import('../../test/needsYouHarness')
   const { AppearanceProvider } = await import('../../app/appearance')
   render(<AppearanceProvider><NeedsYouHarness /></AppearanceProvider>)

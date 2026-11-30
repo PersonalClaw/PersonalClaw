@@ -200,7 +200,7 @@ describe('the panel’s states, in words', () => {
     learningProposalReview.mockRejectedValue(new ApiError('Gone.', 404, 'learning_proposal_gone'))
     render(<NeedsYouHarness query={{ open: 'note:row-lp-template.named' }} />)
     const pane = await screen.findByRole('region', { name: /^Draft the Friday/ })
-    expect(await within(pane).findByText('It is no longer waiting: it was decided or ended somewhere else.')).toBeInTheDocument()
+    expect(await within(pane).findByText('It was decided or ended somewhere else.')).toBeInTheDocument()
   })
 
   it('a failed read says so with Try again, and the bar still answers', async () => {
