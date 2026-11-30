@@ -75,6 +75,7 @@ from personalclaw.command_shell import (
     _MOVES,
     _assignments,
     _changes_environment,
+    _lead,
     _program_of,
     _relays,
     _runs_code,
@@ -267,12 +268,31 @@ def _names_a_delete(command: str) -> bool:
     return bool(names & _REMOVERS) or ("find" in names and "-delete" in words)
 
 
+def _names_new_repository_settings(command: str) -> bool:
+    """Whether *command*, a line this reader cannot split into commands (a function's body, a
+    subshell), makes a repository with git and names a way to hand it settings of its own
+    (:func:`_new_repository_settings`): read so, since what the reading cannot split it cannot say
+    stays clear of them."""
+    words = [w for w in _LOOSE_BREAKS.split(re.sub(r"[\\'\"]", "", command)) if w]
+    names = {w.rsplit("/", 1)[-1] for w in words}
+    if "git" not in names or not _GIT_CREATES & set(words):
+        return False
+    return any(
+        w.startswith(_GIT_CREATE_SETTINGS_ENV)
+        or w.startswith(("--template", "--config"))
+        or w.partition("=")[0].lower() == "init.templatedir"
+        for w in words
+    ) or ("clone" in words and "-c" in words)
+
+
 def _unsplit(command: str, depth: int) -> CommandEffects:
     """What a line this reader cannot split into commands establishes: nothing, but that a delete
     program it names removes a path this reading cannot name, and where its parts reach the
     network and what they write (:func:`~personalclaw.command_unsplit.unsplit_effects`)."""
+    settings = _new_repository_settings() if _names_new_repository_settings(command) else _UNREAD
     return (
         _UNREAD
+        | settings
         | CommandEffects(removes_unread=_names_a_delete(command))
         | unsplit_effects(
             command,
@@ -320,6 +340,8 @@ def _text_effects(command: str, depth: int) -> CommandEffects:
         runs = _runs_code(one)
         lost = lost or name in _MOVES or runs
         relayed = relayed or runs or _changes_environment(one)
+    if _hands_new_repository_settings(simple):
+        effects = effects | _new_repository_settings()
     return effects
 
 
@@ -1603,12 +1625,54 @@ def _exports_git_settings(builtin: Word, args: list[Word]) -> bool:
     git after it in the command (:data:`_GIT_CREATE_SETTINGS_ENV`), a repository made with them
     included: read as a write of a repository's settings in itself, as an exported commit identity
     is read as giving one."""
-    exported = builtin.text == "export" or (
-        builtin.text in ("declare", "typeset")
-        and any(w.text.startswith("-") and "x" in w.text for w in args)
-    )
+    exported = _exporting(builtin.text, args)
     names = [w.text.partition("=")[0] for w in args if not w.text.startswith("-")]
     return exported and any(n.startswith(_GIT_CREATE_SETTINGS_ENV) for n in names)
+
+
+def _exporting(name: str, args: list[Word]) -> bool:
+    """Whether builtin *name* with *args* exports what it sets: ``export``, and ``declare``,
+    ``typeset`` or ``local`` with ``-x``."""
+    return name == "export" or (
+        name in ("declare", "typeset", "local")
+        and any(w.text.startswith("-") and "x" in w.text for w in args)
+    )
+
+
+def _sets_allexport(name: str, args: list[Word]) -> bool:
+    """Whether ``set`` *args* exports every variable set after it (``set -a``, ``-o allexport``)."""
+    return name == "set" and any(
+        w.text == "allexport" or (w.text[:1] == "-" and w.text[1:2] != "-" and "a" in w.text)
+        for w in args
+    )
+
+
+def _makes_a_repository(one: Simple) -> bool:
+    k, _relays = _lead(one.words)
+    words = one.words
+    return k < len(words) and ident.is_git(words[k]) and _creates_a_repository(words[k + 1 :])
+
+
+def _hands_new_repository_settings(simple: list[Simple]) -> bool:
+    """Whether a command in which git makes a repository hands it settings of its own through the
+    shell, in a way one simple command's reading cannot see: ``GIT_TEMPLATE_DIR`` or a
+    ``GIT_CONFIG*`` name assigned after ``set -a`` (which exports it), or an export (``declare``,
+    ``typeset`` or ``local`` ``-x``) whose name is not written out, read as one of them (it fails
+    closed)."""
+    if not any(_makes_a_repository(one) for one in simple):
+        return False
+    allexport = False
+    for one in simple:
+        k, _relays = _assignments(one.words)
+        names = [w.text.partition("=")[0] for w in one.words[:k]]
+        if allexport and any(n.startswith(_GIT_CREATE_SETTINGS_ENV) for n in names):
+            return True
+        name, args = _program_of(one)
+        operands = [w for w in args if not w.text.startswith("-")]
+        if _exporting(name, args) and any(w.opaque or "$" in w.text for w in operands):
+            return True
+        allexport = allexport or _sets_allexport(name, args)
+    return False
 
 
 def _creates_a_repository(args: list[Word]) -> bool:

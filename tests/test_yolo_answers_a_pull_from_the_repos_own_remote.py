@@ -279,6 +279,14 @@ MADE_WITH_SETTINGS = [
     "export GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
     "declare -x GIT_TEMPLATE_DIR=/tmp/tpl && git init fresh",
     "typeset -x GIT_CONFIG_GLOBAL=/tmp/settings; git clone /tmp/src fresh",
+    # Exported by the shell itself after `set -a`, or by `local -x` in a function or a group.
+    "set -a; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "set -o allexport; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "{ local -x GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh; }",
+    "f(){ local -x GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh; }; f",
+    # A line the reading cannot split (a subshell), and an exported name it cannot read: closed.
+    "(git clone -c remote.origin.url=https://code.example.org/x.git /tmp/src fresh)",
+    'N=GIT_TEMPLATE_DIR; export "$N=/tmp/tpl"; git init fresh',
 ]
 
 
@@ -301,6 +309,11 @@ def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_
         "git -c core.fsmonitor= clone https://code.example.org/x.git fresh",
         "export FOO=1; git init fresh",
         "declare GIT_TEMPLATE_DIR=/tmp/tpl; git status",
+        "set -a; FOO=1; git init fresh",
+        "set -a; GIT_TEMPLATE_DIR=/tmp/tpl; git status",
+        'N=X; export "$N=1"; git status',
+        "f(){ local -x FOO=1; git init fresh; }; f",
+        "(git clone /tmp/src fresh)",
     ],
 )
 def test_making_a_repository_plainly_is_still_the_agent_s(tmp_path, command):
