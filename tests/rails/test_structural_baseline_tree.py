@@ -29,14 +29,6 @@ def _committed() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-#: The tree's structural scan is made once per process and shared (`_SCAN_CACHE` in
-#: scripts/generate_structural_baseline.py), so whichever of these two rows runs first pays for it:
-#: about 20 s alone here, past the default cap on a loaded whole-tier CI runner. The Backlog row
-#: that makes the scan cheaper (0.4.4) removes this allowance: revert to the default cap when it
-#: lands.
-_FIRST_READER = pytest.mark.timeout(90)
-
-
 @pytest.mark.timeout(70)
 @pytest.mark.parametrize("ratchet", gen.RATCHETS)
 def test_committed_baseline_is_not_stale_on_the_shrink_side(ratchet):
@@ -52,7 +44,6 @@ def test_committed_baseline_is_not_stale_on_the_shrink_side(ratchet):
     )
 
 
-@_FIRST_READER
 def test_committed_baseline_byte_matches_a_fresh_render():
     """Belt-and-suspenders on both directions at once: while the tree is unchanged the
     committed file is byte-identical to a fresh render. This is what makes a legitimate shrink
@@ -64,7 +55,6 @@ def test_committed_baseline_byte_matches_a_fresh_render():
     )
 
 
-@_FIRST_READER
 def test_every_ratchet_has_a_vacuity_assertion_and_it_holds_on_the_real_tree():
     """The three vacuity checks pass on the real tree, and the census is the real population —
     not a handful of files a broken walk happened to find."""

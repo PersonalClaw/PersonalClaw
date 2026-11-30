@@ -120,6 +120,7 @@ import sys
 import tomllib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -766,13 +767,13 @@ def scan_upward_edges() -> Scan:
     inspected: set[str] = set()
     units = census_units()
     for path in _src_py_files():
-        tree = _parse(path)
-        if tree is None:
+        facts = _facts(path)
+        if facts is None:
             continue
         inspected.add(_rel(path))
         in_src = _in_src(path)
         found: list[str] = []
-        modules = _imported_personalclaw_modules(path, tree)
+        modules = facts.imports()
         for rule in DIRECTION_RULES:
             if not rule.applies_to(in_src):
                 continue
@@ -869,11 +870,11 @@ def unit_imports() -> dict[str, set[str]]:
         in_src = _in_src(path)
         if _is_bundled_app_module(in_src):
             continue
-        tree = _parse(path)
-        if tree is None:
+        facts = _facts(path)
+        if facts is None:
             continue
         own = _unit_of(in_src)
-        for mod in _imported_personalclaw_modules(path, tree):
+        for mod in facts.imports():
             unit = mod.split(".")[1] if mod.count(".") else ""
             if unit in units and unit != own:
                 graph.setdefault(own, set()).add(unit)
@@ -966,6 +967,89 @@ DUPLICATE_FAMILIES: tuple[DuplicateFamily, ...] = (
 _ENUM_BASES = frozenset({"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag"})
 _TEMPFILE_FACTORIES = frozenset({"mkstemp", "NamedTemporaryFile", "mkdtemp"})
 _RENAME_CALLS = frozenset({"replace", "rename"})
+_CONTENT_DISPOSITION = "Content-Disposition"
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _is_inline_value(value: ast.AST | None) -> bool:
+    """A header value written in place: a string literal or an f-string."""
+    return isinstance(value, ast.JoinedStr) or (
+        isinstance(value, ast.Constant) and isinstance(value.value, str)
+    )
+
+
+def _marks_of(node: ast.AST) -> frozenset[str]:
+    """What *node* itself is, of what the function-level families look for: ``"inline"``, a
+    ``Content-Disposition`` value composed in place (``{"Content-Disposition": f"..."}`` or
+    ``headers["Content-Disposition"] = "..."``); ``"temp"``, a temp-file factory called
+    (``tempfile.mkstemp(...)``); ``"rename"``, ``os.replace`` or ``os.rename`` called."""
+    if isinstance(node, ast.Dict):
+        for key, value in zip(node.keys, node.values):
+            if (
+                isinstance(key, ast.Constant)
+                and key.value == _CONTENT_DISPOSITION
+                and _is_inline_value(value)
+            ):
+                return frozenset({"inline"})
+        return frozenset()
+    if isinstance(node, ast.Assign):
+        if _is_inline_value(node.value) and any(
+            isinstance(target, ast.Subscript)
+            and isinstance(target.slice, ast.Constant)
+            and target.slice.value == _CONTENT_DISPOSITION
+            for target in node.targets
+        ):
+            return frozenset({"inline"})
+        return frozenset()
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        found = set()
+        if node.func.attr in _TEMPFILE_FACTORIES:
+            found.add("temp")
+        if (
+            node.func.attr in _RENAME_CALLS
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "os"
+        ):
+            found.add("rename")
+        return frozenset(found)
+    return frozenset()
+
+
+class _TreeIndex:
+    """One file's tree, walked once for every reader of it.
+
+    Each family's finder used to walk the whole tree, and the two function-level ones walked
+    each function's subtree again, which was most of a render's time. ``nodes`` is the tree in
+    ``ast.walk`` order, so a finder reading it reports in the order its own walk did.
+    ``function_marks`` is each function, in that order, with the marks (``_marks_of``) found
+    anywhere in its subtree, its nested functions' included, as ``ast.walk(function)`` reads it."""
+
+    def __init__(self, tree: ast.Module) -> None:
+        self.tree = tree
+
+    @cached_property
+    def nodes(self) -> list[ast.AST]:
+        return list(ast.walk(self.tree))
+
+    @cached_property
+    def function_marks(self) -> list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, frozenset[str]]]:
+        marks: dict[int, set[str]] = {}
+        pending: list[tuple[ast.AST, tuple[ast.AST, ...]]] = [(self.tree, ())]
+        while pending:
+            node, enclosing = pending.pop()
+            found = _marks_of(node)
+            if found:
+                for function in enclosing:
+                    marks[id(function)] |= found
+            if isinstance(node, _FUNCTIONS):
+                marks.setdefault(id(node), set())
+                enclosing = (*enclosing, node)
+            pending.extend((child, enclosing) for child in ast.iter_child_nodes(node))
+        return [
+            (node, frozenset(marks[id(node)]))
+            for node in self.nodes
+            if isinstance(node, _FUNCTIONS)
+        ]
 
 
 def _returns_error_envelope(node: ast.AST) -> bool:
@@ -988,7 +1072,7 @@ def _returns_error_envelope(node: ast.AST) -> bool:
     return False
 
 
-def _envelope_helper_sites(tree: ast.Module) -> list[str]:
+def _envelope_helper_sites(tree: ast.Module, index: _TreeIndex | None = None) -> list[str]:
     """Module-level functions whose whole body is an error-envelope construction.
 
     Bounded to <= 3 statements on purpose: the family is "a tiny helper that re-derives the
@@ -1016,17 +1100,17 @@ def _envelope_helper_sites(tree: ast.Module) -> list[str]:
     return sites
 
 
-def _verdict_type_sites(tree: ast.Module) -> list[str]:
+def _verdict_type_sites(tree: ast.Module, index: _TreeIndex | None = None) -> list[str]:
     """Classes named ``Verdict`` or ``*Verdict`` — the verdict-shaped type population."""
     return [
         node.name
-        for node in ast.walk(tree)
+        for node in (index or _TreeIndex(tree)).nodes
         if isinstance(node, ast.ClassDef)
         and (node.name == "Verdict" or node.name.endswith("Verdict"))
     ]
 
 
-def _content_disposition_sites(tree: ast.Module) -> list[str]:
+def _content_disposition_sites(tree: ast.Module, index: _TreeIndex | None = None) -> list[str]:
     """Functions that compose a ``Content-Disposition`` header VALUE inline.
 
     Keyed on the value POSITION, not on the text ``filename=`` appearing somewhere in the file.
@@ -1042,65 +1126,24 @@ def _content_disposition_sites(tree: ast.Module) -> list[str]:
     (``{"Content-Disposition": attachment_disposition(name)}``) is the shape we want, so a
     ``Call`` value does not match. That is the whole discrimination this counter makes.
     """
-    header = "Content-Disposition"
-
-    def _is_inline_value(value: ast.AST) -> bool:
-        return isinstance(value, ast.JoinedStr) or (
-            isinstance(value, ast.Constant) and isinstance(value.value, str)
-        )
-
-    def _composes_inline(node: ast.AST) -> bool:
-        for sub in ast.walk(node):
-            if isinstance(sub, ast.Dict):
-                for key, value in zip(sub.keys, sub.values):
-                    if (
-                        isinstance(key, ast.Constant)
-                        and key.value == header
-                        and _is_inline_value(value)
-                    ):
-                        return True
-            if isinstance(sub, ast.Assign) and _is_inline_value(sub.value):
-                for target in sub.targets:
-                    if (
-                        isinstance(target, ast.Subscript)
-                        and isinstance(target.slice, ast.Constant)
-                        and target.slice.value == header
-                    ):
-                        return True
-        return False
-
-    sites: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _composes_inline(node):
-            sites.append(node.name)
-    return sites
+    return [
+        function.name
+        for function, marks in (index or _TreeIndex(tree)).function_marks
+        if "inline" in marks
+    ]
 
 
-def _durable_write_sites(tree: ast.Module) -> list[str]:
+def _durable_write_sites(tree: ast.Module, index: _TreeIndex | None = None) -> list[str]:
     """Functions that BOTH create a temp file and commit it with ``os.replace``/``os.rename``.
 
     That pair IS the re-derivation. A function that calls ``atomic_write(...)`` — even one
     named ``_atomic_write`` — does not match, because delegating is the shape we want.
     """
-    sites: list[str] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        made_temp = renamed = False
-        for sub in ast.walk(node):
-            if not (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute)):
-                continue
-            if sub.func.attr in _TEMPFILE_FACTORIES:
-                made_temp = True
-            if (
-                sub.func.attr in _RENAME_CALLS
-                and isinstance(sub.func.value, ast.Name)
-                and sub.func.value.id == "os"
-            ):
-                renamed = True
-        if made_temp and renamed:
-            sites.append(node.name)
-    return sites
+    return [
+        function.name
+        for function, marks in (index or _TreeIndex(tree)).function_marks
+        if {"temp", "rename"} <= marks
+    ]
 
 
 def scan_duplicates() -> Scan:
@@ -1109,21 +1152,16 @@ def scan_duplicates() -> Scan:
     inspected: set[str] = set()
     canonical = {f.name: f.canonical for f in DUPLICATE_FAMILIES}
     for path in _src_py_files():
-        tree = _parse(path)
-        if tree is None:
+        facts = _facts(path)
+        if facts is None:
             continue
         rel = _rel(path)
         inspected.add(rel)
         sites: list[str] = []
-        for family, finder in (
-            ("http-error-envelope-helper", _envelope_helper_sites),
-            ("verdict-type", _verdict_type_sites),
-            ("durable-write", _durable_write_sites),
-            ("content-disposition-header", _content_disposition_sites),
-        ):
+        for family, symbol in facts.sites:
             if canonical.get(family) == rel:
                 continue  # the canonical implementation is not a duplicate of itself
-            sites.extend(f"{family}:{symbol}" for symbol in finder(tree))
+            sites.append(f"{family}:{symbol}")
         if sites:
             per_file[rel] = {"count": len(sites), "sites": sorted(sites)}
     return Scan(frozenset(inspected), dict(sorted(per_file.items())))
@@ -1249,18 +1287,15 @@ def _unit_graph() -> tuple[frozenset[str], UnitGraph]:
     sites: dict[tuple[str, str], str] = {}
     inspected: set[str] = set()
     for path in _src_py_files():
-        tree = _parse(path)
-        if tree is None:
+        facts = _facts(path)
+        if facts is None:
             continue
         inspected.add(_rel(path))
         in_src = _in_src(path)
         own = _unit_of(in_src)
         if own not in units or _is_bundled_app_module(in_src):
             continue
-        for graph, modules in (
-            (every, _imported_personalclaw_modules(path, tree)),
-            (startup, _resolved(path, _startup_nodes(tree))),
-        ):
+        for graph, modules in ((every, facts.imports()), (startup, facts.imports(startup=True))):
             for mod in modules:
                 unit = mod.split(".")[1] if mod.count(".") else ""
                 if unit in units and unit != own:
@@ -1484,6 +1519,93 @@ def regressions_release(records: list[dict[str, Any]]) -> list[str]:
         f"than {before['units']} at release {before['release']} — cut its edges before the "
         "release, do not regenerate to bless it"
     ]
+
+
+# ── One parse a file ─────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class _FileFacts:
+    """What the import-direction, duplication and import-cycle scans read of one file: the
+    ``personalclaw`` modules it imports (all of them, and those that run at startup), and every
+    duplicate family's sites in it, the canonical file's own included (the scan leaves those
+    out)."""
+
+    modules: tuple[str, ...] | None
+    startup: tuple[str, ...] | None
+    sites: tuple[tuple[str, str], ...]
+
+    def imports(self, *, startup: bool = False) -> tuple[str, ...]:
+        """The modules it imports, or those that run at startup with *startup*. A file outside
+        src/personalclaw has none to read: the import scans refuse it (``_in_src``) first."""
+        found = self.startup if startup else self.modules
+        if found is None:
+            raise ValueError("a file outside src/personalclaw has no package to resolve against")
+        return found
+
+
+def _duplicate_finders() -> tuple[tuple[str, Any], ...]:
+    """Each duplicate family and its finder, ``finder(tree, index=...)``, read at call time so a
+    finder a test patches is the one that runs."""
+    return (
+        ("http-error-envelope-helper", _envelope_helper_sites),
+        ("verdict-type", _verdict_type_sites),
+        ("durable-write", _durable_write_sites),
+        ("content-disposition-header", _content_disposition_sites),
+    )
+
+
+_FACTS_CACHE: dict[tuple[object, ...], _FileFacts | None] = {}
+
+
+def _facts(path: Path) -> _FileFacts | None:
+    """*path*'s facts, from one parse of it, or ``None`` when it does not parse (``_parse``).
+
+    Three scans read every file, and each used to parse it again, and every family's finder
+    walked it again (``_TreeIndex``). Only the facts are kept, not the trees, which would hold
+    close to a gigabyte. The key carries ``_parse``, ``_resolved`` and each finder, which a
+    falsification test may monkeypatch, so a patched reader never serves a cached fact; and the
+    file's size and modification time, so a fixture file rewritten between two renders is read
+    again."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    finders = _duplicate_finders()
+    key = (
+        _parse,
+        _resolved,
+        *(finder for _, finder in finders),
+        path,
+        stat.st_mtime_ns,
+        stat.st_size,
+    )
+    if key in _FACTS_CACHE:
+        return _FACTS_CACHE[key]
+    tree = _parse(path)
+    facts = None
+    if tree is not None:
+        index = _TreeIndex(tree)
+        try:
+            # ``_imported_personalclaw_modules``' answer, from the walk every reader shares.
+            modules: tuple[str, ...] | None = tuple(_resolved(path, index.nodes))
+            startup: tuple[str, ...] | None = tuple(_resolved(path, _startup_nodes(tree)))
+        except ValueError:
+            # A file outside src/personalclaw, as a test plants one for the duplication scan:
+            # its imports resolve against no package. The import scans refuse it first
+            # (``_in_src``), so neither is ever read as no imports.
+            modules = startup = None
+        facts = _FileFacts(
+            modules=modules,
+            startup=startup,
+            sites=tuple(
+                (family, symbol)
+                for family, finder in finders
+                for symbol in finder(tree, index=index)
+            ),
+        )
+    _FACTS_CACHE[key] = facts
+    return facts
 
 
 # ── Inventory, vacuity, ratchet dispatch ─────────────────────────────────────

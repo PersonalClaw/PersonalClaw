@@ -12,7 +12,7 @@ synthetic trees (``gen._durable_write_sites(tree) == [...]``) — one level too 
 detector can be perfect while the gate reds on nothing.
 
 MEASURED, not argued. Replacing the ``("durable-write", _durable_write_sites)`` tuple in
-``scan_duplicates``'s dispatch with ``lambda tree: []`` and then regenerating
+``_duplicate_finders``' dispatch with ``lambda tree, index=None: []`` and then regenerating
 ``structural-baseline.json`` — which that file's own instructions invite whenever a counter
 "legitimately shrank" — leaves the whole 31-test structural suite **GREEN** while the durable-write
 tally sits at 0 and any raw write sails through. The same tree reds 2 of the 5 legs here, by name.
