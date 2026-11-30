@@ -2160,6 +2160,39 @@ def _restore_notification_kinds() -> object:
     notification_kinds._REGISTRY.update(before)
 
 
+@pytest.fixture(autouse=True)
+def _restore_change_listeners() -> object:
+    """Snapshot + restore each module-level list of change listeners around every test
+    (``state_leak_guard.CHANGE_LISTENERS``).
+
+    A gateway's start wires the artifact knowledge mirror (``dashboard.server`` →
+    ``knowledge.artifact_ingest.start``), which subscribes its indexer's listener to
+    ``artifacts.changes`` and never unsubscribes it, so every test that started a gateway left
+    one behind for the rest of its worker's life, each still indexing into that test's removed
+    home, and every later artifact save called each one. Measured, one process, ``CI=true``:
+    ``test_artifacts_entity.py::TestNativeProvider::test_version_prune_at_cap`` took 0.91 s with
+    none and 1.75 s after the 25 gateway tests of
+    ``test_a_linked_chat_tells_its_thread_only_what_it_may.py`` had left 25; thousands of tests
+    into a loaded macOS worker it passed pytest-timeout's 30 s.
+
+    The other lists are put back the same way: the gateway pairs each of their subscriptions
+    with an unsubscribe on stop, but a test that subscribes on its own, or whose gateway never
+    reaches its stop, leaves its listener there too. Restored in place, since each module's
+    readers hold the module's own list. A module no test has imported yet is not imported here
+    (a test may hold what an import pulls in); one the test imports is put back to the empty list
+    its import made.
+    """
+    before = {}
+    for module, name in state_leak_guard.CHANGE_LISTENERS:
+        loaded = sys.modules.get(module)
+        before[module, name] = list(getattr(loaded, name)) if loaded is not None else []
+    yield
+    for (module, name), was in before.items():
+        loaded = sys.modules.get(module)
+        if loaded is not None:
+            getattr(loaded, name)[:] = was
+
+
 #: The name ``state_leak_guard.Plugin`` is registered under, in ``pytest_configure``.
 _STATE_LEAK_PLUGIN = "state-leak-guard"
 
@@ -2186,6 +2219,7 @@ def _a_test_leaves_process_state_as_it_found_it(
     _restore_pipeline_node_registry,
     _restore_local_model_registry,
     _restore_notification_kinds,
+    _restore_change_listeners,
     _restore_event_router,
     _stop_a_scratch_sweep_a_test_left,
 ):
