@@ -14,6 +14,8 @@ import { FormSkeleton, LoadError } from '../../ui/ListScaffold'
 import { InlineError } from '../../ui/InlineError'
 import { accentChip } from '../../design/accent'
 import { setAgentYolo } from './agentYolo'
+import { yoloLasts } from '../../ui/YoloChip'
+import { onYoloChanged } from '../../lib/yoloSignal'
 import { APPROVAL_MODE_HINT, APPROVAL_MODES, approvalModeMeans } from './approvalModes'
 import { replyStyleName } from '../../ui/composer/ReplyStyleChoices'
 import { OwnReplyStyles } from './OwnReplyStyles'
@@ -36,6 +38,7 @@ export function AgentDefaultsPanel() {
   // below. Called up here, above the early returns — a hook after a conditional `return` is a
   // different hook order on the loading pass.
   const persistAvailable = usePersistAvailable()
+  const yoloDay = useYoloDay()
 
   // Stale-while-revalidate + persist: paint instantly on revisit/reload from one
   // cached snapshot. The editable form state (cfg/defaultAgent) is seeded and
@@ -144,8 +147,10 @@ export function AgentDefaultsPanel() {
           <ApprovalModeRow cfg={cfg} patch={patch} />
           <ReplyStyleRow cfg={cfg} patch={patch} />
           <ExplanationsRow cfg={cfg} patch={patch} />
+          {/* One YOLO: this switch is its lasting state; a chat's turns it on for a day, which the
+              hint says while it runs (`yolo_switch`). Turning this off ends either. */}
           <ToggleRow label="YOLO mode" cfg={cfg} field="yolo" patch={patchYolo}
-            hint="Skip every tool-approval confirmation — overrides approval mode, applies immediately, and stays on until turned off (no expiry, unlike the chat YOLO pill). Only inside a sandbox or for trusted automation." danger />
+            hint={`Runs every tool without asking, over Tool approvals, until you turn it off. Use it only in a sandbox.${yoloDay ? ` ${yoloDay.replace(/^On/, 'Now on for a day from a chat,')}` : ''}`} danger />
           {/* Was a fixed two hours, so an approval asked at night was denied before anyone woke.
               Still fails closed: past the wait the call is denied, and the Inbox says so. */}
           <NumberRow label="Approval wait" cfg={cfg} field="approval_timeout_minutes" patch={patch} min={1} max={10080} suffix="min"
@@ -618,3 +623,21 @@ function NumberRow({ label, hint, cfg, field, patch, min, max, step, suffix, tou
   )
 }
 
+
+/** "On until 3:40 PM." while YOLO is on for a day from a chat, and `''` otherwise (off, or on until
+ *  you turn it off, which the switch itself shows): read from `GET /api/status` on mount and each
+ *  time YOLO is switched here. */
+function useYoloDay(): string {
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    const load = () => {
+      Promise.resolve().then(() => api.status()).then((s) => {
+        const timed = s?.yolo && !s.yolo_lasting && typeof s.yolo_expires_in === 'number' && s.yolo_expires_in > 0
+        setSaid(timed ? yoloLasts(false, s.yolo_expires_in as number) : '')
+      }).catch(() => setSaid(''))
+    }
+    load()
+    return onYoloChanged(load)
+  }, [])
+  return said
+}

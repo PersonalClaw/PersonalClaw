@@ -104,6 +104,8 @@ def default_state() -> dict[str, Any]:
         # just before its window opens (``POST /api/onboarding/explain``), or answered by the
         # owner's ``agent.explain`` set through the config PATCH, so it is asked once.
         "explain_asked": False,
+        # The one Inbox note a start leaves when YOLO is on until you turn it off (`yolo_switch`).
+        "yolo_lasting_noted": False,
     }
 
 
@@ -156,6 +158,8 @@ def _sanitize(raw: Any) -> dict[str, Any]:
 
     if isinstance(raw.get("explain_asked"), bool):
         state["explain_asked"] = raw["explain_asked"]
+    if isinstance(raw.get("yolo_lasting_noted"), bool):
+        state["yolo_lasting_noted"] = raw["yolo_lasting_noted"]
 
     # A finished run holds no draft whatever the file says (see `merge_onboarding_state`).
     if state["step"] != "done":
@@ -213,7 +217,14 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
     if not isinstance(patch, dict):
         raise ValueError("Body must be a JSON object")
 
-    known = {"step", "essentials", "first_success", "name_draft", "explain_asked"}
+    known = {
+        "step",
+        "essentials",
+        "first_success",
+        "name_draft",
+        "explain_asked",
+        "yolo_lasting_noted",
+    }
     unknown = sorted(set(patch) - known)
     if unknown:
         raise ValueError(f"Unknown field(s): {', '.join(repr(k) for k in unknown)}")
@@ -236,11 +247,15 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
 
     if "explain_asked" in patch and not isinstance(patch["explain_asked"], bool):
         raise ValueError("'explain_asked' must be a boolean")
+    if "yolo_lasting_noted" in patch and not isinstance(patch["yolo_lasting_noted"], bool):
+        raise ValueError("'yolo_lasting_noted' must be a boolean")
 
     state = load_onboarding_state()
 
     if "explain_asked" in patch:
         state["explain_asked"] = patch["explain_asked"]
+    if "yolo_lasting_noted" in patch:
+        state["yolo_lasting_noted"] = patch["yolo_lasting_noted"]
 
     if "step" in patch:
         step = patch["step"]

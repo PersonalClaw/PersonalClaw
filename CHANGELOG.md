@@ -18,6 +18,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 - **The Nix flake installs 0.4.3.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
+- **YOLO says how long it lasts. The corner's chip says "On until you turn it off" when it's on from Settings, or the time a chat's day ends; Settings' YOLO mode says when a chat has it on for a day; a chat's YOLO says it lasts a day. The first start with YOLO on from Settings leaves one Inbox note saying where to turn it off.**
 
 ### Fixed
 

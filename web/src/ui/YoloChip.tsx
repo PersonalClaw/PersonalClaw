@@ -10,6 +10,17 @@ import { TextLink } from './TextLink'
 /** What YOLO means, said wherever it is on. */
 export const YOLO_SENTENCE = 'Your chats run tool calls without asking.'
 
+/** How long YOLO lasts, as the chip's popover says it: until the owner turns it off (Settings'
+ *  YOLO mode), until a time (a chat's day), or nothing when the gateway did not say. */
+export function yoloLasts(lasting: boolean, expiresIn: number | null, now = Date.now()): string {
+  if (lasting) return 'On until you turn it off.'
+  if (expiresIn === null) return ''
+  const until = new Date(now + expiresIn * 1000)
+  const sameDay = new Date(now).toDateString() === until.toDateString()
+  const time = until.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return sameDay ? `On until ${time}.` : `On until ${until.toLocaleDateString([], { weekday: 'short' })} ${time}.`
+}
+
 /** The chip's name at every width: the visible words first, then what they mean. */
 export const YOLO_NAME = 'YOLO active: your chats run tool calls without asking'
 
@@ -25,11 +36,13 @@ export const YOLO_NAME = 'YOLO active: your chats run tool calls without asking'
 export function YoloChip({ folded = false, className }: { folded?: boolean; className?: string }) {
   const [on, setOn] = useState(false)
   const [expiresIn, setExpiresIn] = useState<number | null>(null)
+  const [lasting, setLasting] = useState(false)
 
   const load = useCallback(() => {
     api.status().then((s) => {
       setOn(Boolean(s?.yolo))
       setExpiresIn(s?.yolo && typeof s.yolo_expires_in === 'number' && s.yolo_expires_in > 0 ? s.yolo_expires_in : null)
+      setLasting(Boolean(s?.yolo && s.yolo_lasting))
     }).catch(() => {})
   }, [])
   useEffect(load, [load])
@@ -59,6 +72,7 @@ export function YoloChip({ folded = false, className }: { folded?: boolean; clas
       {() => (
         <div className="flex flex-col gap-s p-xs">
           <p data-type="body-s" className="text-on-surface">{YOLO_SENTENCE}</p>
+          {yoloLasts(lasting, expiresIn) && <p data-type="body-s" className="text-on-surface-var">{yoloLasts(lasting, expiresIn)}</p>}
           <TextLink href="#/settings/agent" ink="emphasis" size="sm">Change it in Agent defaults</TextLink>
         </div>
       )}

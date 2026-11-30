@@ -16,7 +16,7 @@ const APPROVAL: { id: ApprovalMode; label: string; hint: string }[] = [
   { id: 'normal', label: 'Normal', hint: 'Reads run; the rest ask when they need approval' },
   { id: 'trust_reads', label: 'Trust reads', hint: 'Read-only shell commands run too' },
   { id: 'trust', label: 'Trust', hint: 'Auto-approve in this chat' },
-  { id: 'yolo', label: 'YOLO', hint: 'Auto-approve everywhere — auto-expires, re-enable to extend' },
+  { id: 'yolo', label: 'YOLO', hint: 'Auto-approve everywhere for a day — pick it again to extend' },
 ]
 // Shared trigger for every composer pill (agent-and-model, approval, a host's task mode).
 // An active tint while its popover is open and a spring chevron flip; a press shows by
