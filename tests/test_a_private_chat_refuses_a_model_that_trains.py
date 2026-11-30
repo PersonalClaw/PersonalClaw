@@ -139,7 +139,7 @@ async def test_a_private_turn_on_a_model_that_trains_ends_before_anything_is_sen
 
 @pytest.mark.asyncio
 async def test_the_refused_turn_reads_back_with_its_code(tmp_path, refs):
-    from personalclaw.dashboard.turn_rows import from_rows
+    from personalclaw.turn_rows import from_rows
 
     state, _model = await _state(tmp_path, refs.trains)
     session = await _send(state, "chat-5-1700000000", "incognito", "Plan my week.")
