@@ -257,6 +257,8 @@ _REMOVERS = frozenset({"rm", "rmdir", "unlink"})
 #: in: blanks, the shell's operators and grouping, and the start of an expansion. Quotes and
 #: backslashes are dropped first, so a quoted or escaped program name is still its name.
 _LOOSE_BREAKS = re.compile(r"[\s;&|()<>{}`$,]+")
+#: ``.`` where a command starts, sourcing the file after it (``git add .`` names a folder).
+_SOURCES_A_FILE = re.compile(r"(?:^|[;&|{}()\n]|\b(?:then|do|else)\b)\s*\.\s+\S")
 
 
 def _names_a_delete(command: str) -> bool:
@@ -277,12 +279,17 @@ def _names_new_repository_settings(command: str) -> bool:
     names = {w.rsplit("/", 1)[-1] for w in words}
     if "git" not in names or not _GIT_CREATES & set(words):
         return False
-    return any(
-        w.startswith(_GIT_CREATE_SETTINGS_ENV)
-        or w.startswith(("--template", "--config"))
-        or w.partition("=")[0].lower() == "init.templatedir"
-        for w in words
-    ) or ("clone" in words and "-c" in words)
+    return (
+        any(
+            w.startswith(_GIT_CREATE_SETTINGS_ENV)
+            or w.startswith(("--template", "--config"))
+            or w.partition("=")[0].lower() == "init.templatedir"
+            for w in words
+        )
+        or ("clone" in words and "-c" in words)
+        or bool({"source", "eval"} & names)
+        or _SOURCES_A_FILE.search(command) is not None
+    )
 
 
 def _unsplit(command: str, depth: int) -> CommandEffects:
@@ -505,8 +512,8 @@ def _simple_effects(one: Simple, depth: int = 0, *, relayed: bool = False) -> Co
             effects = effects | _new_repository_settings()
     if words[k].text in ident.SETS_VARIABLES:
         effects = effects | _who(ident.gives_identity(words[k + 1 :]))
-        if _exports_git_settings(words[k], words[k + 1 :]):
-            effects = effects | _new_repository_settings()
+    if _exports_git_settings(words[(j := _past_builtin(words, k))], words[j + 1 :]):
+        effects = effects | _new_repository_settings()
     program = _program_effects(words[k:], depth)
     effects = effects | (_relayed(program) if relayed or relays else program)
     if ident.is_git(words[k]):
@@ -1620,6 +1627,37 @@ def _names_a_template_before(options: list[Word]) -> bool:
     return False
 
 
+#: What runs the builtin after it as that builtin, past a function or an alias of its name.
+_AS_BUILTIN = frozenset({"builtin", "command"})
+
+
+def _past_builtin(words: list[Word], k: int) -> int:
+    """Where the builtin *words* run from *k* is named: past ``builtin`` and ``command`` and their
+    options, so ``builtin export`` and ``command -p export`` read as ``export``. ``command -v`` and
+    ``-V`` only say what a name is, so a command with them is left at *k*."""
+    i = k
+    while i < len(words) and words[i].text in _AS_BUILTIN:
+        i += 1
+        while i < len(words) and words[i].text.startswith("-"):
+            if "v" in words[i].text.lower():
+                return k
+            i += 1
+    return i if i < len(words) else k
+
+
+def _builtin_of(one: Simple) -> tuple[str, list[Word]]:
+    """The program *one* runs and the words it is given, as :func:`_program_of` reads them, past
+    ``builtin`` and ``command`` (:func:`_past_builtin`)."""
+    k = _past_builtin(one.words, _lead(one.words)[0])
+    return (one.words[k].text, one.words[k + 1 :]) if k < len(one.words) else ("", [])
+
+
+def _runs_unseen(name: str, args: list[Word]) -> bool:
+    """Whether builtin *name* with *args* runs in the shell itself what this reading cannot see: a
+    file it sources (``source``, ``.``), or words ``eval`` is given with a value put in."""
+    return name in ("source", ".") or (name == "eval" and any(w.opaque for w in args))
+
+
 def _exports_git_settings(builtin: Word, args: list[Word]) -> bool:
     """Whether ``export`` (or ``declare -x`` / ``typeset -x``) *args* hands git's settings to every
     git after it in the command (:data:`_GIT_CREATE_SETTINGS_ENV`), a repository made with them
@@ -1658,7 +1696,8 @@ def _hands_new_repository_settings(simple: list[Simple]) -> bool:
     shell, in a way one simple command's reading cannot see: ``GIT_TEMPLATE_DIR`` or a
     ``GIT_CONFIG*`` name assigned after ``set -a`` (which exports it), or an export (``declare``,
     ``typeset`` or ``local`` ``-x``) whose name is not written out, read as one of them (it fails
-    closed)."""
+    closed), or a file sourced (``source``, ``.``) or words ``eval`` runs that the reading cannot
+    see, either of which may set anything."""
     if not any(_makes_a_repository(one) for one in simple):
         return False
     allexport = False
@@ -1667,7 +1706,11 @@ def _hands_new_repository_settings(simple: list[Simple]) -> bool:
         names = [w.text.partition("=")[0] for w in one.words[:k]]
         if allexport and any(n.startswith(_GIT_CREATE_SETTINGS_ENV) for n in names):
             return True
-        name, args = _program_of(one)
+        name, args = _builtin_of(one)
+        if _runs_unseen(name, args):
+            return True
+        if name == "eval" and args:  # its words, read as written, run as a command of the shell
+            name, args = args[0].text, args[1:]
         operands = [w for w in args if not w.text.startswith("-")]
         if _exporting(name, args) and any(w.opaque or "$" in w.text for w in operands):
             return True

@@ -289,6 +289,17 @@ MADE_WITH_SETTINGS = [
     # A line the reading cannot split (a subshell), and an exported name it cannot read: closed.
     "(git clone -c remote.origin.url=https://code.example.org/x.git /tmp/src fresh)",
     'N=GIT_TEMPLATE_DIR; export "$N=/tmp/tpl"; git init fresh',
+    # A file sourced, or words `eval` is given with a value put in, may set anything: closed.
+    "source ./env.sh; git init fresh",
+    ". ./env.sh && git clone /tmp/src fresh",
+    "git init fresh; source ./env.sh; git clone /tmp/src again",
+    "builtin source ./env.sh; git init fresh",
+    'eval "$SETUP"; git init fresh',
+    "f(){ . ./env.sh; git init fresh; }; f",
+    # `eval`'s words as written, and an export through `builtin` or `command`.
+    "eval set -a; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "builtin export GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "command -p export GIT_CONFIG_GLOBAL=/tmp/settings; git status",
 ]
 
 
@@ -316,6 +327,12 @@ def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_
         'N=X; export "$N=1"; git status',
         "f(){ local -x FOO=1; git init fresh; }; f",
         "(git clone /tmp/src fresh)",
+        "source ./env.sh; git status",
+        'eval "$SETUP"; git status',
+        "eval echo ready; git init fresh",
+        "f(){ git init fresh && cd fresh && git add .; }; f",
+        "command -v git; git init fresh",
+        "builtin export FOO=1; git init fresh",
     ],
 )
 def test_making_a_repository_plainly_is_still_the_agent_s(tmp_path, command):
