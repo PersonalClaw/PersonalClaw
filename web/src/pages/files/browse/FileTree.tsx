@@ -263,7 +263,9 @@ function TreeNode({ entry, depth, dirs, activePath, gitStatuses, onOpenFile, art
             // `aria-current` is the marker `ui/NavRail` uses for "the thing you are on", and this mirrors
             // the tint exactly: whatever the colour claims is current, this says.
             aria-current={isActive ? 'page' : undefined}
-            className="group flex w-full items-center gap-1.5 rounded-md py-1.5 pr-2 text-left transition-colors hover:bg-surface-high"
+            // Under 1024 px its Actions shows at the right (below), so the row keeps 44 px clear of it: the
+            // name truncates and the git badge sits beside it rather than under it.
+            className={`group flex w-full items-center gap-1.5 rounded-md py-1.5 pr-2 text-left transition-colors hover:bg-surface-high max-lg:min-h-11 ${actions.length > 0 ? 'max-lg:pr-12' : ''}`}
             style={{
               paddingLeft: 10 + depth * 16,
               background: dropActive ? 'color-mix(in srgb, var(--color-primary) 18%, transparent)'
@@ -294,9 +296,10 @@ function TreeNode({ entry, depth, dirs, activePath, gitStatuses, onOpenFile, art
               </span>
             )}
             {badge && (
-              // On row hover/focus the "⋯" actions button overlays the right edge —
-              // shift the git badge left so it stays visible instead of being covered.
-              <span className="ml-auto shrink-0 rounded px-1 text-[0.75rem] font-semibold leading-tight transition-[margin] group-hover/row:mr-5 group-focus-within/row:mr-5"
+              // On row hover/focus at 1024 px and up the "⋯" actions button overlays the right edge —
+              // shift the git badge left so it stays visible instead of being covered. Below that the
+              // row's own right padding keeps it clear.
+              <span className="ml-auto shrink-0 rounded px-1 text-[0.75rem] font-semibold leading-tight transition-[margin] lg:group-hover/row:mr-5 lg:group-focus-within/row:mr-5"
                 style={{ color: badge.tone, border: `1px solid color-mix(in srgb, ${badge.tone} 40%, transparent)` }} title={gitStatusTitle(gitStatuses[entry.path])}>
                 {badge.label}
               </span>
@@ -314,7 +317,10 @@ function TreeNode({ entry, depth, dirs, activePath, gitStatuses, onOpenFile, art
             // exactly where it was: growing an ABSOLUTELY POSITIONED control moves its content unless
             // the offset absorbs the extra width, which is the wrinkle the row-action fixes elsewhere
             // (`-m-0.5` on a flow-positioned button) do not have.
-            className="absolute right-0.5 top-1/2 -translate-y-1/2 grid size-6 place-items-center rounded text-on-surface-low opacity-0 transition-opacity hover:bg-surface-highest hover:text-on-surface focus-visible:opacity-100 group-hover/row:opacity-100">
+            // Under 1024 px, where Files is the page on a tablet or a phone, it is 44 px, as its row is, and
+            // always shown: a finger has no hover and a tap gives no focus-visible, and iOS fires no
+            // contextmenu on a long press, so this is the only touch path to the row's menu.
+            className="absolute right-0.5 top-1/2 -translate-y-1/2 grid size-6 max-lg:size-11 place-items-center rounded text-on-surface-low opacity-0 max-lg:opacity-100 transition-opacity hover:bg-surface-highest hover:text-on-surface focus-visible:opacity-100 group-hover/row:opacity-100">
             <MoreHorizontal size={13} />
           </button>
         )}
