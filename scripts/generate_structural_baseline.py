@@ -597,8 +597,11 @@ FOUNDATION_UNITS: dict[str, str] = {
     "filled_secrets": "measured: what a filled secret keeps, masked; imported by 5, imports 1",
     "address_logins": "measured: the login an address carries, found; imported by 5, imports none",
     "known_value_forms": "role: the forms security's mask by value matches; imports none",
+    "password_values": "role: the password value security's mask takes by its name; imports none",
     "private_key_blocks": "role: the whole private key block security's mask takes; imports none",
-    "quoted_credentials": "role: the quoted value security's mask takes by its name; imports none",
+    "quoted_credentials": (
+        "role: the quoted value security's mask takes by its name; imports password_values"
+    ),
 }
 
 

@@ -45,6 +45,7 @@ import logging
 import os
 import shutil
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -194,6 +195,21 @@ def _beside(target: Path) -> list[Path]:
     beside a database (``atomic_write.SQLITE_SIDECARS``), and the lock a store of records takes
     beside its file (``record_files.lock_path``)."""
     return [*(Path(f"{target}{suffix}") for suffix in SQLITE_SIDECARS), lock_path(target)]
+
+
+def read_at(
+    pc: Path, rel: str, left: list[str], is_a: Callable[[Path], bool] = lambda _p: True
+) -> Path | None:
+    """The path a snapshot reads *rel* of the home at, or ``None`` when it is not what *is_a* asks
+    or a link is in the way (``export_path``: a symbolic link on the way or at it, a
+    hard-linked file, or one of its sidecars): then nothing of it is read or checkpointed, and it
+    is named on *left* (``snapshot._say_left_out``)."""
+    try:
+        at = export_path(pc, rel)
+    except LinkInTheWay as link:
+        link.put_on(left)
+        return None
+    return at if is_a(at) else None
 
 
 def landing(home: Path, rel: str, left: list[str]) -> Path | None:

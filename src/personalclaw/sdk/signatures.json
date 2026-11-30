@@ -546,6 +546,28 @@
    }
   }
  },
+ "personalclaw.sdk.channel.ApprovalAnswered": {
+  "bases": ["object"],
+  "init": {
+   "params": [
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "title"},
+    {"annotation": "str", "kind": "positional_or_keyword", "name": "ended"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "request_id"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "tool_call_id"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "tool_input"},
+    {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "read_only"}
+   ],
+   "returns": "None"
+  },
+  "kind": "dataclass",
+  "members": {
+   "record": {
+    "kind": "method",
+    "params": [],
+    "returns": "str"
+   }
+  }
+ },
  "personalclaw.sdk.channel.Attachment": {
   "bases": ["object"],
   "init": {
@@ -1154,7 +1176,8 @@
      {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "agent"},
      {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "tab_id"},
      {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "speaker"},
-     {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "source_channel"}
+     {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "source_channel"},
+     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "cls"}
     ],
     "returns": "None"
    },
@@ -4023,6 +4046,14 @@
   ],
   "returns": "bool"
  },
+ "personalclaw.sdk.channel.approval_answered": {
+  "kind": "function",
+  "params": [
+   {"annotation": "Any", "kind": "positional_or_keyword", "name": "event"},
+   {"annotation": "str", "kind": "positional_or_keyword", "name": "ended"}
+  ],
+  "returns": "ApprovalAnswered"
+ },
  "personalclaw.sdk.channel.approval_brief_for": {
   "kind": "function",
   "params": [
@@ -4484,7 +4515,8 @@
    {"annotation": "str", "kind": "positional_or_keyword", "name": "assistant_text"},
    {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "source_thread"},
    {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "source_user"},
-   {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "source_channel"}
+   {"annotation": "str | None", "default": "None", "kind": "positional_or_keyword", "name": "source_channel"},
+   {"annotation": "Sequence[ApprovalAnswered]", "default": "()", "kind": "keyword_only", "name": "approvals"}
   ],
   "returns": "None"
  },
@@ -5311,11 +5343,12 @@
  },
  "personalclaw.sdk.features.ACCOUNT_SETTINGS": {"kind": "value", "type": "str", "value": "'account-settings'"},
  "personalclaw.sdk.features.ADAPTIVE_THINKING": {"kind": "value", "type": "str", "value": "'adaptive-thinking'"},
+ "personalclaw.sdk.features.APPROVALS_IN_TURNS": {"kind": "value", "type": "str", "value": "'approvals-in-turns'"},
  "personalclaw.sdk.features.APPROVAL_ANSWERS": {"kind": "value", "type": "str", "value": "'approval-answers'"},
  "personalclaw.sdk.features.CAPABILITY_IDS": {"kind": "value", "type": "str", "value": "'capability-ids'"},
  "personalclaw.sdk.features.CHAT_TRUST": {"kind": "value", "type": "str", "value": "'chat-trust'"},
  "personalclaw.sdk.features.CLOSING_STREAMS": {"kind": "value", "type": "str", "value": "'closing-streams'"},
- "personalclaw.sdk.features.CORE_FEATURES": {"kind": "value", "type": "frozenset", "value": "frozenset({'account-settings', 'adaptive-thinking', 'approval-answers', 'capability-ids', 'chat-trust', 'closing-streams', 'cut-off-answers', 'digest-replies', 'guarded-clients', 'guarded-download', 'links-name-their-channel', 'message-instructions', 'messages-run-once', 'model-efforts', 'model-training-facts', 'paired-owner', 'per-call-output-cap', 'pre-tool-hooks', 'running-list', 'settings-check', 'thinking-output-cap', 'tool-call-screen', 'turns-name-their-channel', 'turns-name-who-asked', 'ungated-calls', 'waiting-list'})"},
+ "personalclaw.sdk.features.CORE_FEATURES": {"kind": "value", "type": "frozenset", "value": "frozenset({'account-settings', 'adaptive-thinking', 'approval-answers', 'approvals-in-turns', 'capability-ids', 'chat-trust', 'closing-streams', 'cut-off-answers', 'digest-replies', 'guarded-clients', 'guarded-download', 'links-name-their-channel', 'message-instructions', 'messages-run-once', 'model-efforts', 'model-training-facts', 'paired-owner', 'per-call-output-cap', 'pre-tool-hooks', 'running-list', 'settings-check', 'thinking-output-cap', 'tool-call-screen', 'turns-name-their-channel', 'turns-name-who-asked', 'ungated-calls', 'waiting-list'})"},
  "personalclaw.sdk.features.CUT_OFF_ANSWERS": {"kind": "value", "type": "str", "value": "'cut-off-answers'"},
  "personalclaw.sdk.features.DIGEST_REPLIES": {"kind": "value", "type": "str", "value": "'digest-replies'"},
  "personalclaw.sdk.features.GUARDED_CLIENTS": {"kind": "value", "type": "str", "value": "'guarded-clients'"},

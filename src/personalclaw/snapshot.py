@@ -326,6 +326,15 @@ def _store_selected(components: list[str] | None, rel: str) -> bool:
     return top in VALID_COMPONENTS and _want(components, top)
 
 
+def _restore_writes(components: list[str] | None, rel: str) -> bool:
+    """Whether a restore with this component selection writes `rel`: a file of a named component
+    (:data:`CORE_FILES`) by that component, any other store as :func:`_store_selected` says."""
+    for component, files in CORE_FILES.items():
+        if rel in files:
+            return _want(components, component)
+    return _store_selected(components, rel)
+
+
 def _extra_restore_paths_for_test_paths() -> list[str]:
     """Every inventory path the generic restore pass WOULD reach, independent of what exists on
     disk.
@@ -467,13 +476,64 @@ def _list_components(stream: TextIO | None = None) -> None:
     print("\nCombine with commas: --components memory,crons,skills", file=stream)
 
 
-def _copytree_safe(src: Path, dst: Path, **kwargs) -> None:
-    """copytree that skips symlinks to prevent sensitive file leakage."""
+def _left_out(left: list[str]) -> dict[str, list[str]]:
+    """A manifest's ``left_out``, each path a link in the home kept out and why, when any was."""
+    return {"left_out": left} if left else {}
+
+
+#: How many of what a snapshot left out it names on stderr; the manifest names every one.
+_LEFT_OUT_SHOWN = 5
+
+
+def _say_left_out(left: list[str]) -> None:
+    """Name on stderr what a link kept out of a snapshot (*left*): the first few, and how many
+    more the manifest names (a cloned repository's objects, say, are hard links, one each)."""
+    for item in left[:_LEFT_OUT_SHOWN]:
+        print(f"⚠️  Left out of the snapshot: {_shown(item)}", file=sys.stderr)
+    if len(left) > _LEFT_OUT_SHOWN:
+        more = len(left) - _LEFT_OUT_SHOWN
+        print(
+            f"⚠️  …and {more} more left out, each named in the snapshot's manifest (left_out).",
+            file=sys.stderr,
+        )
+
+
+def _copytree_out(src: Path, dst: Path, rel: str, left: list[str], **kwargs) -> None:
+    """:func:`_copytree_safe` for what a snapshot takes out of the home (*src*, the home's *rel*):
+    a symbolic link or a hard-linked file inside it is left out, named on *left*
+    (``home_paths.not_read``)."""
+    outer_ignore = kwargs.pop("ignore", None)
+
+    def _ignore(directory: str, contents: list[str]) -> set[str]:
+        skipped = set(outer_ignore(directory, contents)) if outer_ignore else set()
+        for name in contents:
+            path = Path(directory) / name
+            why = home_paths.not_read(path)
+            if why and name not in skipped:
+                inner = path.relative_to(src).as_posix()
+                home_paths.LinkInTheWay(f"{rel}/{inner}", why).put_on(left)
+                skipped.add(name)
+        return skipped
+
+    _copytree_safe(src, dst, ignore=_ignore, say_links=False, **kwargs)
+
+
+def _copy_folder_out(pc: Path, rel: str, stage: Path, left: list[str], **kwargs) -> None:
+    """Copy the home's folder *rel* into *stage* (:func:`_copytree_out`), when it is a folder and
+    no link is in the way (:func:`home_paths.read_at`)."""
+    at = home_paths.read_at(pc, rel, left, is_a=Path.is_dir)
+    if at is not None:
+        _copytree_out(at, stage / rel, rel, left, dirs_exist_ok=True, **kwargs)
+
+
+def _copytree_safe(src: Path, dst: Path, *, say_links: bool = True, **kwargs) -> None:
+    """copytree that skips symlinks to prevent sensitive file leakage, each said on stderr unless
+    the caller names them itself (*say_links* false: :func:`_copytree_out`)."""
     outer_ignore = kwargs.pop("ignore", None)
 
     def _ignore_symlinks(directory, contents):
         skipped = {name for name in contents if os.path.islink(os.path.join(directory, name))}
-        for name in skipped:
+        for name in skipped if say_links else ():
             print(
                 f"⚠️  Skipping symlink in source tree: {_shown(os.path.join(directory, name))}",
                 file=sys.stderr,
@@ -583,13 +643,15 @@ def snapshot_main(
 
     # WAL checkpoint every DECLARED database, not just memory.db. The inventory is
     # the source of truth for which files are databases, so a store added later is
-    # checkpointed automatically instead of being missed.
+    # checkpointed automatically instead of being missed. Each through the home's link check
+    # (`home_paths.read_at`): a checkpoint writes, and a link would take the write out of the home.
+    left: list[str] = []
     for _db in _declared_db_paths():
-        if (pc / _db).is_file():
+        if (_at := home_paths.read_at(pc, _db, left, is_a=Path.is_file)) is not None:
             try:
                 from contextlib import closing
 
-                with closing(sqlite3.connect(str(pc / _db))) as c:
+                with closing(sqlite3.connect(str(_at))) as c:
                     c.execute("PRAGMA wal_checkpoint(TRUNCATE);")
             except Exception:
                 print(
@@ -615,43 +677,29 @@ def snapshot_main(
         captured: set[str] = set()
         for files in CORE_FILES.values():
             for f in files:
-                if (pc / f).is_file() and os.path.islink(pc / f):
-                    print(f"⚠️  Skipping symlinked core file: {pc / f}", file=sys.stderr)
-                elif (pc / f).is_file():
-                    sqlite_files.copy_file(pc / f, stage / f)
+                if (_at := home_paths.read_at(pc, f, left, is_a=Path.is_file)) is not None:
+                    sqlite_files.copy_file(_at, stage / f)
                     captured.add(f)
         for _db in [*_declared_db_paths(), *_partition_paths(pc)]:
-            _src_db = pc / _db
-            if _db not in captured and _src_db.is_file() and not os.path.islink(_src_db):
+            if _db in captured:
+                continue
+            if (_src_db := home_paths.read_at(pc, _db, left, is_a=Path.is_file)) is not None:
                 sqlite_files.copy_file(_src_db, stage / _db)
                 captured.add(_db)
         _db_ignore = sqlite_files.tree_ignore(pc, captured)
         _copy = sqlite_files.copy_file
 
-        # Workspace, without hygiene_data and insert_facts*.py.
-        if (pc / "workspace").is_dir():
-            _pattern_ignore = shutil.ignore_patterns("hygiene_data", "insert_facts*.py")
+        # Workspace, without hygiene_data and insert_facts*.py. A linked workspace or skills folder
+        # is not followed out of the home (`_copy_folder_out`).
+        _pattern_ignore = shutil.ignore_patterns("hygiene_data", "insert_facts*.py")
 
-            def _ws_ignore(directory: str, contents: list[str]) -> set[str]:
-                return set(_pattern_ignore(directory, contents)) | _db_ignore(directory, contents)
+        def _ws_ignore(directory: str, contents: list[str]) -> set[str]:
+            return set(_pattern_ignore(directory, contents)) | _db_ignore(directory, contents)
 
-            _copytree_safe(
-                pc / "workspace",
-                stage / "workspace",
-                dirs_exist_ok=True,
-                ignore=_ws_ignore,
-                copy_function=_copy,
-            )
+        _copy_folder_out(pc, "workspace", stage, left, ignore=_ws_ignore, copy_function=_copy)
 
         # Skills
-        if (pc / "skills").is_dir():
-            _copytree_safe(
-                pc / "skills",
-                stage / "skills",
-                dirs_exist_ok=True,
-                ignore=_db_ignore,
-                copy_function=_copy,
-            )
+        _copy_folder_out(pc, "skills", stage, left, ignore=_db_ignore, copy_function=_copy)
 
         # THE GAP CLOSURE: every remaining inventory entry. Before
         # this, tasks/, projects/, loop/, artifacts/, prompts/, workflows/,
@@ -663,12 +711,12 @@ def snapshot_main(
         # outlive it (`_kept_out`).
         _temporary = _kept_out(pc, stage)
         for rel in _everything_paths(pc):
-            src = pc / rel
             if rel in captured:
                 continue
-            if os.path.islink(src):
-                print(f"⚠️  Skipping symlinked state path: {rel}", file=sys.stderr)
+            _at = home_paths.read_at(pc, rel, left)
+            if _at is None:
                 continue
+            src = _at
             if src.is_dir():
                 # 🔴 `derived_within` is honored HERE, where the tree is actually copied. `projects`
                 # declares `*/worktrees` derived; without this the copy carried every git worktree a
@@ -684,8 +732,14 @@ def snapshot_main(
                     )
                     return _db_ignore(directory, contents) | _d(directory, contents) | held
 
-                _copytree_safe(
-                    src, stage / rel, dirs_exist_ok=True, ignore=_ignore, copy_function=_copy
+                _copytree_out(
+                    src,
+                    stage / rel,
+                    rel,
+                    left,
+                    dirs_exist_ok=True,
+                    ignore=_ignore,
+                    copy_function=_copy,
                 )
             elif src.is_file():
                 (stage / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -730,6 +784,10 @@ def snapshot_main(
                 "skill_count": sk_count,
             },
         }
+        # What a link in the home kept out, each by its path in the home and why
+        # (`home_paths.read_at`).
+        manifest.update(_left_out(left))
+        _say_left_out(left)
         atomic_write(stage / "MANIFEST.json", json.dumps(manifest, indent=2))
 
         outfile = _write_archive(stage, out / f"{name}.tar.gz")
@@ -745,7 +803,7 @@ def snapshot_main(
     sz = outfile.stat().st_size
     human = f"{sz // 1024}K" if sz < 1024 * 1024 else f"{sz / 1024 / 1024:.1f}M"
     if as_json:
-        print_json({"path": str(outfile), "bytes": sz})
+        print_json({"path": str(outfile), "bytes": sz, **_left_out(left)})
     print(f"✅ Snapshot created: {outfile} ({human})", file=said)
     if has_hmac_key:
         print(
@@ -1668,12 +1726,23 @@ def _do_replace(snap: Path, pc: Path, components: list[str] | None) -> dict:
     (``{app, bytes}`` of each left in the backup with its app); what it held
     that the snapshot had working (:func:`_hold_what_was_in_flight`); the automations it held
     that the snapshot ran on their own, ``automations_held``, with ``held_from``, where the
-    snapshot came from (`triggers.restore_hold`); and ``left_unchanged``, each part it left as
-    it is, neither moved aside nor replaced, because a link is in the way (``home_paths``)."""
+    snapshot came from (`triggers.restore_hold`); ``trust_given_back`` and ``trust_left_out``,
+    the owner's trust it gave back, or left out of another home's snapshot
+    (``durability.restore_trust``); and ``left_unchanged``, each part it left as it is, neither
+    moved aside nor replaced, because a link is in the way (``home_paths``)."""
+    from personalclaw.durability import restore_trust
     from personalclaw.triggers import restore_hold
 
     # Asked before anything is written: whose snapshot this is, by the home it names.
     held_from = restore_hold.origin(_snapshot_home(snap), pc)
+    # The owner's trust the snapshot holds (project Trust, channel sender trust, autonomy rungs):
+    # this home's own is given back and named; another home's is narrowed, in the staging folder,
+    # to what this home already grants, and what it left out is named, with what it brings back
+    # as that home had it (`durability.restore_trust`).
+    selected = functools.partial(_restore_writes, components)
+    trust_given_back, trust_left_out, as_it_was = restore_trust.on_replace(
+        snap, pc, selected, held_from, restore_trust.keep_to_this_homes
+    )
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     backup = home_paths.home_path(pc, f"pre-restore-{ts}")
     backup.mkdir(exist_ok=True)
@@ -1775,6 +1844,7 @@ def _do_replace(snap: Path, pc: Path, components: list[str] | None) -> dict:
             automations_held = restore_hold.hold(pc, held_from)
     if automations_held:
         print(f"  ⏸  {_shown(restore_hold.paused_line(len(automations_held), held_from))}")
+    restore_trust.say(trust_given_back, trust_left_out, as_it_was)
     try:
         backup.rmdir()
     except OSError:
@@ -1795,6 +1865,9 @@ def _do_replace(snap: Path, pc: Path, components: list[str] | None) -> dict:
         **held,
         "automations_held": automations_held,
         "held_from": held_from if automations_held else "",
+        "trust_given_back": trust_given_back,
+        "trust_left_out": trust_left_out,
+        "back_as_it_was": as_it_was,
         "left_unchanged": left,
     }
 
@@ -1810,6 +1883,14 @@ def _say_what_would_pause(snap: Path, pc: Path, components: list[str] | None) ->
     if count:
         held_from = restore_hold.origin(_snapshot_home(snap), pc)
         print(f"  {_shown(restore_hold.paused_line(count, held_from, would=True))}")
+
+
+def _say_what_trust_comes_back(snap: Path, pc: Path, components: list[str] | None) -> None:
+    """A replace's dry run of the owner's trust (``restore_trust.say_what_comes_back``)."""
+    from personalclaw.durability import restore_trust
+
+    selected = functools.partial(_restore_writes, components)
+    restore_trust.say_what_comes_back(snap, pc, selected, _snapshot_home(snap))
 
 
 def _offer_to_resume(pc: Path, done: dict) -> None:
@@ -2656,6 +2737,7 @@ def restore_main(argv: list[str] | None = None, *, parsed: argparse.Namespace | 
                 print(f"  Current state would be moved to {pc}/pre-restore-<timestamp>/")
                 print("  An app the snapshot brings back keeps the engine it has here.")
                 _say_what_would_pause(snap, pc, components)
+                _say_what_trust_comes_back(snap, pc, components)
             return 0
 
         pc.mkdir(parents=True, exist_ok=True)

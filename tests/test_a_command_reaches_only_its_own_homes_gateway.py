@@ -829,7 +829,9 @@ def test_a_busy_gateway_that_answers_a_later_read_is_reached(home, monkeypatch):
         """This home's gateway's answer, with the proof the read's nonce asks for."""
         nonce = request.split(b" ", 2)[1].decode().partition("nonce=")[2]
         said = {"status": "ok", "pid": os.getpid(), "home_id": home_fingerprint(home)}
-        said["proof"] = home_gateway.gateway_proof(THIS_HOMES_SECRET, nonce, port)
+        said["proof"] = home_gateway.gateway_proof(
+            THIS_HOMES_SECRET, nonce, port, address="127.0.0.1"
+        )
         body = json.dumps(said)
         return (
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"

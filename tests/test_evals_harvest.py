@@ -259,14 +259,15 @@ def test_a_non_terminal_run_is_skipped(home):
 def test_the_planted_credential_is_one_redaction_recognizes():
     """The vacuity floor UNDER the redaction test.
 
-    If `SECRET` were a shape `redact_credentials` ignores (`password=hunter2` is one — it passes
-    through untouched), the absence assertions below would pass without redaction ever running.
+    If `SECRET` were a shape `redact_credentials` ignores (`api_key=hunter2` is one — a value under
+    the eight characters an api_key's floor asks for passes through untouched), the absence
+    assertions below would pass without redaction ever running.
     """
     from personalclaw.ledger import redact
 
     assert redact(SECRET) != SECRET
     assert SECRET not in redact(SECRET)
-    assert redact("password=hunter2") == "password=hunter2", (
+    assert redact("api_key=hunter2") == "api_key=hunter2", (
         "a shape redaction does NOT catch — proof this test measures the pattern set, "
         "not merely that redact() returns a string"
     )

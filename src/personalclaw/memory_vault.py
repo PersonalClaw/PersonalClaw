@@ -57,12 +57,14 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from personalclaw.atomic_write import atomic_write, make_private_dirs
 from personalclaw.config.loader import MEMORY_VAULT_MODES
+from personalclaw.durability import home_paths
 
 if TYPE_CHECKING:
     from personalclaw.memory_graph import Entity
@@ -182,6 +184,71 @@ _MAX_BODY = 20_000  # cap a single note body so a runaway record can't bloat the
 #: gap that only the page limit created.
 _MAX_BACKLINKS = 1_000
 WIKILINK_RE = re.compile(r"\[\[([^\[\]|#]+)")
+
+
+class LinkedPage(OSError):
+    """A vault page that is a link (:func:`page_link`): nothing is read through it, nor written
+    over it. ``str()`` says which link, and why."""
+
+
+def page_link(vault_dir: Path, relpath: str) -> str:
+    """Why the page *relpath* of the vault folder *vault_dir* is one the vault reads nothing
+    through and writes nothing over, or ``""`` when it is the vault's own file or not there yet: a
+    symbolic link at it, or on the way to it inside the vault, or a file with a second name (the
+    home's link check, ``durability.home_paths.export_path``). The vault folder travels wherever
+    it is synced or backed up, so a linked page's target must not be copied into it."""
+    try:
+        home_paths.export_path(vault_dir, relpath)
+    except home_paths.LinkInTheWay as link:
+        return str(link)
+    except ValueError:
+        return f"{relpath} is no page inside the vault"
+    return ""
+
+
+def read_page(vault_dir: Path, relpath: str) -> str:
+    """The text of the vault page *relpath*, read without following a link: raises
+    :class:`LinkedPage` for one that is a link (:func:`page_link`), and ``OSError`` for one that
+    cannot be read."""
+    why = page_link(vault_dir, relpath)
+    if why:
+        raise LinkedPage(why)
+    fd = os.open(vault_dir / relpath, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def write_page(vault_dir: Path, relpath: str, content: str) -> None:
+    """Write the vault page *relpath*, never over a link: raises :class:`LinkedPage` for one that
+    is a link (:func:`page_link`), which is left as it is."""
+    why = page_link(vault_dir, relpath)
+    if why:
+        raise LinkedPage(why)
+    atomic_write(vault_dir / relpath, content, fsync=False)
+
+
+def remove_page(vault_dir: Path, relpath: str) -> bool:
+    """Remove the vault page *relpath*, never through a link: raises :class:`LinkedPage` for one
+    that is a link or lies behind one (:func:`page_link`), which is left as it is. ``False`` when
+    the page is not there."""
+    why = page_link(vault_dir, relpath)
+    if why:
+        raise LinkedPage(why)
+    try:
+        (vault_dir / relpath).unlink()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _kept_as_it_was(old: dict[str, str], new: dict[str, str], relpath: str) -> None:
+    """A page a sync leaves as it is (a human's, or a link) keeps in *new* exactly the manifest
+    entry *old* gave it, or none: the prune pass deletes it only if it was ours, and never
+    through a link (:func:`remove_page`)."""
+    if relpath in old:
+        new[relpath] = old[relpath]
+    else:
+        new.pop(relpath, None)
 
 
 def slug(raw: str, *, fallback: str = "record") -> str:
@@ -777,7 +844,7 @@ class MemoryVault:
 
     def _load_manifest(self) -> dict[str, str]:
         try:
-            return json.loads(self._manifest_path().read_text(encoding="utf-8"))
+            return json.loads(read_page(self._dir, _MANIFEST_NAME))
         except (OSError, ValueError):
             return {}
 
@@ -963,8 +1030,7 @@ class MemoryVault:
             if relpath in conflicts:
                 # The human's page stands. Keep its manifest entry so the prune pass
                 # below does not delete the very file we refused to overwrite.
-                if relpath in old_manifest:
-                    new_manifest[relpath] = old_manifest[relpath]
+                _kept_as_it_was(old_manifest, new_manifest, relpath)
                 continue
             new_manifest[relpath] = hashlib.sha256(note.content.encode("utf-8")).hexdigest()
             # 🔴 Compare against the BYTES ON DISK, not against the manifest digest.
@@ -975,12 +1041,17 @@ class MemoryVault:
             # A read costs less than the write it avoids, and the manifest keeps its real
             # job: knowing which files are ours to prune.
             try:
-                if (self._dir / relpath).read_text(encoding="utf-8") == note.content:
+                if read_page(self._dir, relpath) == note.content:
                     continue  # byte-identical on disk — nothing to do
+            except LinkedPage as linked:
+                # A page swapped for a link is left as it is: nothing is written over it.
+                logger.warning("vault: %s is a link and is left as it is: %s", relpath, linked)
+                _kept_as_it_was(old_manifest, new_manifest, relpath)
+                continue
             except OSError:
                 pass
             try:
-                atomic_write(self._dir / relpath, note.content, fsync=False)
+                write_page(self._dir, relpath, note.content)
                 written += 1
             except OSError:
                 logger.debug("vault: write failed for %s", relpath, exc_info=True)
@@ -993,16 +1064,14 @@ class MemoryVault:
             if relpath in new_manifest:
                 continue
             try:
-                (self._dir / relpath).unlink()
-                pruned += 1
+                if remove_page(self._dir, relpath):
+                    pruned += 1
             except OSError:
-                pass
+                pass  # a linked page, or one behind a linked folder, is left as it is
 
         try:
-            atomic_write(
-                self._manifest_path(),
-                json.dumps(new_manifest, indent=0, sort_keys=True),
-                fsync=False,
+            write_page(
+                self._dir, _MANIFEST_NAME, json.dumps(new_manifest, indent=0, sort_keys=True)
             )
         except OSError:
             logger.debug("vault: manifest write failed", exc_info=True)
@@ -1100,10 +1169,11 @@ class MemoryVault:
             line = f"- {stamp} — `{ref[1]}`" + (f" — {context}" if context else "")
             evidence.append(line)
         existing_body = ""
-        target = self._dir / f"{_ENTITIES_DIR}/{_entity_basename(entity)}.md"
         try:
-            existing_body = split_page(target.read_text(encoding="utf-8"))[1]
-        except OSError:
+            existing_body = split_page(
+                read_page(self._dir, f"{_ENTITIES_DIR}/{_entity_basename(entity)}.md")
+            )[1]
+        except OSError:  # a linked page included: nothing is read through it
             pass
         return render_entity_page(
             entity,
@@ -1141,7 +1211,12 @@ class MemoryVault:
         for relpath in sorted(self._load_manifest()):
             page = self._dir / relpath
             try:
-                text = page.read_text(encoding="utf-8")
+                text = read_page(self._dir, relpath)
+            except LinkedPage as linked:
+                # Swapped for a link: nothing is read through it, and it is left as it is.
+                out["rejected"] += 1
+                out["conflicts"][relpath] = f"the page is a link and was not read: {linked}"
+                continue
             except OSError:
                 continue  # the projection below will re-create it
             block, body = split_page(text)
@@ -1219,7 +1294,11 @@ class MemoryVault:
         fields.append((CONFLICT_KEY, reason))
         fields.append((HASH_KEY, str(fm.get(HASH_KEY) or "")))
         try:
-            atomic_write(page, frontmatter(fields) + "\n\n" + body.rstrip() + "\n", fsync=False)
+            write_page(
+                self._dir,
+                page.relative_to(self._dir).as_posix(),
+                frontmatter(fields) + "\n\n" + body.rstrip() + "\n",
+            )
         except OSError:
             logger.debug("vault: could not flag conflict on %s", page, exc_info=True)
 
@@ -1338,9 +1417,11 @@ class MemoryVault:
         """
         out = {"written": 0, "kept": 0}
         for relpath, content in sorted(seeds.items()):
-            target = self._dir / relpath
             try:
-                existing = target.read_text(encoding="utf-8")
+                existing = read_page(self._dir, relpath)
+            except LinkedPage:
+                out["kept"] += 1  # a link stands as it is: nothing is written over it
+                continue
             except OSError:
                 existing = ""
             if existing:
@@ -1353,7 +1434,7 @@ class MemoryVault:
                     out["kept"] += 1  # already current
                     continue
             try:
-                atomic_write(target, content, fsync=False)
+                write_page(self._dir, relpath, content)
                 out["written"] += 1
             except OSError:
                 logger.debug("vault: seed write failed for %s", relpath, exc_info=True)
@@ -1384,8 +1465,8 @@ class MemoryVault:
             if rel.startswith(own):
                 continue
             try:
-                block, body = split_page(path.read_text(encoding="utf-8"))
-            except OSError:
+                block, body = split_page(read_page(self._dir, rel))
+            except OSError:  # a linked page included: nothing is read through it
                 continue
             pages[rel] = (parse_frontmatter(block), body)
 
@@ -1610,7 +1691,7 @@ def _folder_partitions() -> list["Partition"]:
 def _manifest_at(vault_dir: Path) -> dict[str, str]:
     """The manifest of the vault at *vault_dir*: the files its sync wrote."""
     try:
-        data = json.loads((vault_dir / _MANIFEST_NAME).read_text(encoding="utf-8"))
+        data = json.loads(read_page(vault_dir, _MANIFEST_NAME))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}

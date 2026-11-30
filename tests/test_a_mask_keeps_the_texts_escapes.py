@@ -115,12 +115,13 @@ def test_an_escaped_backslash_before_a_closing_quote_is_part_of_the_value() -> N
 
 def test_an_escape_moves_only_where_a_mask_ends_never_whether_one_is_made() -> None:
     # Seven characters before an escaped quote: masked before (the backslash made up the eight
-    # the length test asks for) and still masked, now without the backslash.
-    assert redact_credentials(_doc('echo "password=abcdefg" now'))[0] == _doc(
+    # the length test asks for) and still masked, now without the backslash. On a name with that
+    # floor: a password is masked at any length.
+    assert redact_credentials(_doc('echo "api_key=abcdefg" now'))[0] == _doc(
         'echo "[REDACTED: credential]" now'
     )
     # The same seven characters before a plain quote were never long enough, and still are not.
-    assert redact_credentials('password=abcdefg" now')[0] == 'password=abcdefg" now'
+    assert redact_credentials('api_key=abcdefg" now')[0] == 'api_key=abcdefg" now'
     # An escape inside a value is part of it.
     assert redact_credentials("password=abc\\def1234 next")[0] == "[REDACTED: credential] next"
     # Text with no backslash masks exactly as it always did.

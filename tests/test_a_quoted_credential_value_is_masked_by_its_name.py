@@ -153,7 +153,7 @@ def test_a_value_with_an_escape_in_it_is_masked_whole() -> None:
         'ACTION_SET_PASSWORD = "Setting a sign-in password"',
         "label={configured ? 'Change the username or password' : 'Set a username and password'}",
         '"forgot_password": "Forgot your password?"',
-        '{"password": "short"}',
+        '{"api_key": "short"}',
         '{"password": ""}',
         '{"password": null}',
         '"password_hint": "hunter2hunter"',
@@ -165,7 +165,7 @@ def test_a_value_with_an_escape_in_it_is_masked_whole() -> None:
         "a sentence",
         "a sentence in a ternary",
         "a question",
-        "short",
+        "short, under a key's name",
         "empty",
         "null",
         "another name",
@@ -180,8 +180,10 @@ def test_text_that_holds_no_quoted_value_stays(text: str) -> None:
 
 
 def test_a_value_of_eight_characters_is_masked_and_one_of_seven_stays() -> None:
-    assert redact_credentials('{"password": "abcdefgh"}')[0] == f'{{"password": "{MASK}"}}'
-    assert redact_credentials('{"password": "abcdefg"}') == ('{"password": "abcdefg"}', [])
+    """Under a key's name. A password's shorter value is masked too
+    (``test_a_short_password_or_one_set_by_a_space_is_masked``)."""
+    assert redact_credentials('{"api_key": "abcdefgh"}')[0] == f'{{"api_key": "{MASK}"}}'
+    assert redact_credentials('{"api_key": "abcdefg"}') == ('{"api_key": "abcdefg"}', [])
 
 
 def test_each_quoted_value_masked_gives_one_warning_of_its_kind() -> None:
@@ -219,7 +221,7 @@ def test_a_tool_calls_input_object_masks_a_value_by_its_key() -> None:
         "note": "rotated",
     }
     assert _redact_tool_input_obj({"password": "short", "password_hint": VALUE}) == {
-        "password": "short",
+        "password": MASK,
         "password_hint": VALUE,
     }
 

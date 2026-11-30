@@ -484,6 +484,61 @@ async def _first_prompt(gw: SimpleNamespace, parent: str, task: str) -> str:
         )
 
 
+@pytest.mark.asyncio
+async def test_a_folder_chat_is_kept_in_its_folder_whatever_chat_another_state_holds_open(
+    gw, tmp_path, monkeypatch
+) -> None:
+    """🔴 Red before: consolidation read where a chat works from the process's gateway state first,
+    whatever log it keeps, so an open chat there of the same name (another home's: chats are named
+    by the next number and this second) put the folder chat's memories in the global memory, and
+    a subagent of it read them as from outside its folder. The log a pass keeps is the only record
+    of where its chat works, unless that log is the gateway's own."""
+    from personalclaw.inbox_providers import native_source
+
+    garden, session = _chat(gw, gw.garden, GARDEN)
+    name = next(n for n, s in gw.state._sessions.items() if s is session)
+    other_sessions = tmp_path / "another-home" / "sessions"
+    other_sessions.mkdir(parents=True)
+    other = DashboardState(
+        sessions=MagicMock(count=0),
+        start_time=0.0,
+        conversation_log=ConversationLog(other_sessions),
+    )
+    other.get_or_create_session(name=name)
+    assert name in other._sessions, "the other state holds a chat of the same name, in no folder"
+    monkeypatch.setattr(native_source, "_dashboard_state", other)
+
+    assert await gw.consolidator.consolidate_session(garden)
+
+    folder = ContextBuilder.get_memory_for(gw.garden, writes=True).vector_store
+    assert folder is not None
+    assert GARDEN_EPISODE in _episodes(folder)
+    assert GARDEN_EPISODE not in _episodes(gw.store)
+
+
+@pytest.mark.asyncio
+async def test_in_the_gateway_a_folder_chat_is_kept_where_its_open_chat_works(
+    gw, monkeypatch
+) -> None:
+    """The log a gateway's pass keeps is its state's own, so the open chat says where it works,
+    ahead of a saved record that names no folder yet: the chat began in none and was moved into
+    the garden notes after it was last saved."""
+    from personalclaw.inbox_providers import native_source
+
+    monkeypatch.setattr(native_source, "_dashboard_state", gw.state)
+    assert gw.consolidator._log is gw.state.conversation_log, "the pass keeps the gateway's log"
+    garden, session = _chat(gw, "", GARDEN)
+    assert not memory_locality.chat_folder(gw.log.get_metadata(garden)), "its record names none"
+    session.workspace_dir = gw.garden
+
+    assert await gw.consolidator.consolidate_session(garden)
+
+    folder = ContextBuilder.get_memory_for(gw.garden, writes=True).vector_store
+    assert folder is not None
+    assert GARDEN_EPISODE in _episodes(folder)
+    assert GARDEN_EPISODE not in _episodes(gw.store)
+
+
 #: A subagent's task. Its memory is searched by the task, not by the instructions it is put under.
 ASKED = (
     "Seed order and dinner plans: when does the seed order for the raised beds go out, "

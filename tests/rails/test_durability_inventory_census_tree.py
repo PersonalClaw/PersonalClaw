@@ -90,10 +90,6 @@ _BLIND_BY_DESIGN: dict[str, tuple[frozenset[str], str]] = {
         "the memory vault's CONFIGURED path (its default is declared), and the snapshot's sweep "
         "over `_everything_paths`, which are inventory entries",
     ),
-    "/entry": (
-        frozenset({"personalclaw/portability.py"}),
-        "the export's sweep over `_remaining_export_paths`, derived from the inventory",
-    ),
     "/entry.path": (
         frozenset(
             {
@@ -112,15 +108,6 @@ _BLIND_BY_DESIGN: dict[str, tuple[frozenset[str], str]] = {
         frozenset({"personalclaw/durability/footprint.py"}),
         "a declared entry's nested entry (`inventory.nested_entries`)",
     ),
-    "/_db": (
-        frozenset({"personalclaw/snapshot.py"}),
-        "a database from `_declared_db_paths`, the inventory's own database entries",
-    ),
-    "/db_name": (
-        frozenset({"personalclaw/portability.py"}),
-        "a database the export projects, from the same declared set",
-    ),
-    "/f": (frozenset({"personalclaw/snapshot.py"}), "a name from `CORE_FILES`, a fixed list"),
     **dict.fromkeys(
         ("/part", "/*parts", "/parts[-1]"),
         (

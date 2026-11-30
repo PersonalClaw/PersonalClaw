@@ -275,6 +275,7 @@
       "notification_kinds",
       "notification_providers",
       "ocr",
+      "password_values",
       "path_form",
       "periodic_sweep",
       "persistence_paths",
@@ -346,6 +347,11 @@
         "release": "0.4.2",
         "startup_units": 73,
         "units": 276
+      },
+      {
+        "release": "0.4.3",
+        "startup_units": 73,
+        "units": 275
       }
     ],
     "releases_rationale": "The biggest import cycle may only shrink, release by release (v0.4.0 B2, #5813). Its size can't be held per pull request (see the rationale above), so each release's size is recorded once, by the bump that sets the release's version: a render of a tree whose version has no record adds one, with the size the tree has, and every record already here is carried as it is. A release whose cycle holds more units than the release before is the red: cut its edges before the release, never regenerate to bless it. A record, once on main, is never changed (the rail compares them with the base's)."
@@ -383,8 +389,9 @@
       "known_value_forms": "role: the forms security's mask by value matches; imports none",
       "net": "role: the one outbound network chokepoint (imported by 39; 5 upward imports are debt)",
       "notification_kinds": "measured: the notification kind registry; imported by 25, imports none",
+      "password_values": "role: the password value security's mask takes by its name; imports none",
       "private_key_blocks": "role: the whole private key block security's mask takes; imports none",
-      "quoted_credentials": "role: the quoted value security's mask takes by its name; imports none",
+      "quoted_credentials": "role: the quoted value security's mask takes by its name; imports password_values",
       "record_files": "measured: a JSON record file with one lock; imported by 28 units, imports 3",
       "record_ids": "measured: an untrusted record id to a path in its store; imported by 15, none",
       "safety_flags": "measured: strict booleans for safety controls; imported by 28, imports none",
@@ -809,6 +816,7 @@
           "filled_secrets",
           "address_logins",
           "known_value_forms",
+          "password_values",
           "private_key_blocks",
           "quoted_credentials"
         ],

@@ -82,13 +82,17 @@ def loopback(monkeypatch) -> dict[str, Any]:
         if answers == ANOTHER_HOME:
             said["home_id"] = "0123456789abcdef"
         if answers in (THIS_HOME, ANOTHER_HOME):
-            said["proof"] = home_gateway.gateway_proof(SECRET, nonce, port)
+            said["proof"] = home_gateway.gateway_proof(SECRET, nonce, port, address="127.0.0.1")
         elif answers == WRONG_PROOF:
-            said["proof"] = home_gateway.gateway_proof("not this home's secret", nonce, port)
+            said["proof"] = home_gateway.gateway_proof(
+                "not this home's secret", nonce, port, address="127.0.0.1"
+            )
         elif answers == REPLAYED:  # the proof the first read was answered with, kept
-            said["proof"] = home_gateway.gateway_proof(SECRET, seen["nonces"][0], port)
+            said["proof"] = home_gateway.gateway_proof(
+                SECRET, seen["nonces"][0], port, address="127.0.0.1"
+            )
         elif answers == RELAYED:  # a proof fetched from this home's gateway on its own port
-            said["proof"] = home_gateway.gateway_proof(SECRET, nonce, port + 1)
+            said["proof"] = home_gateway.gateway_proof(SECRET, nonce, port + 1, address="127.0.0.1")
         return said
 
     def open_loopback(request: Any, *, timeout: float) -> Any:
@@ -235,7 +239,7 @@ async def test_the_gateway_answers_a_nonce_with_its_proof_over_the_port_it_was_a
         malformed = await (await client.get("/api/healthz?nonce=not-a-nonce")).json()
         port = client.port
 
-    assert proved["proof"] == home_gateway.gateway_proof(SECRET, nonce, port)
+    assert proved["proof"] == home_gateway.gateway_proof(SECRET, nonce, port, address="127.0.0.1")
     assert "proof" not in plain and "proof" not in malformed
     assert SECRET not in json.dumps(proved), "the secret itself never leaves"
 
@@ -291,9 +295,11 @@ class _Opener:
             if self.answers == ANOTHER_HOME:
                 said["home_id"] = "0123456789abcdef"
             if self.answers in (THIS_HOME, ANOTHER_HOME):
-                said["proof"] = home_gateway.gateway_proof(SECRET, nonce, PORT)
+                said["proof"] = home_gateway.gateway_proof(SECRET, nonce, PORT, address="127.0.0.1")
             elif self.answers == WRONG_PROOF:
-                said["proof"] = home_gateway.gateway_proof("not this home's secret", nonce, PORT)
+                said["proof"] = home_gateway.gateway_proof(
+                    "not this home's secret", nonce, PORT, address="127.0.0.1"
+                )
             return _Answer(json.dumps(said).encode())
         self.sent.append((url, dict(request.header_items())))
         return _Answer(b'{"ok": true}')

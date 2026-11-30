@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import parse_qs
 
-from personalclaw import address_logins, private_key_blocks, quoted_credentials
+from personalclaw import address_logins, password_values, private_key_blocks, quoted_credentials
 from personalclaw.command_paths import (
     HOME_PATTERNS,
     folded,
@@ -1242,13 +1242,17 @@ _CREDENTIAL_PATTERNS = re.compile(
     # mask can follow carries it (`pwd=`, the AWS names), so a second pass of `redact_credentials`,
     # or of `redact_for_display` and `redact_field` built on it, changes nothing.
     rf"|(?i:{quoted_credentials.NAMES})\s*+{_ASSIGN}\s*+(?!\[REDACTED:){_ASSIGNED_VALUE}"
-    rf"|(?:[Pp]wd=(?![/~])|PWD=(?![/~$]))(?!\[REDACTED:){_ASSIGNED_VALUE}"  # never a folder
+    # A password's shorter value, unless it is a type, a null or a placeholder (`password_values`).
+    rf"|(?i:{password_values.NAMES})\s*+{_ASSIGN}\s*+(?!\[REDACTED:){password_values.SHORT_VALUE}"
+    rf"|(?:[Pp]wd=(?![/~])|PWD=(?![/~$]))(?!\[REDACTED:)"  # never a folder
+    rf"(?:{_ASSIGNED_VALUE}|{password_values.SHORT_VALUE})"
     # `Authorization: Bearer <token>` / a bare bearer token.
     r"|(?i:bearer)\s+[A-Za-z0-9._~+/-]{16,}=*"
     r")",
 )
 
 # Base64 alphabet: at least 40 chars of [A-Za-z0-9+/] ending with optional =
+_KEY_HEADER_RE = re.compile(private_key_blocks.HEADER_WORDS)
 _B64_CHUNK_RE = re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
 
 
@@ -1393,6 +1397,8 @@ def redact_credentials(text: str) -> tuple[str, list[str]]:
     result = _CREDENTIAL_PATTERNS.sub(_tag_credential, result)
     result, quoted_warnings = quoted_credentials.redact(result)
     warnings.extend(quoted_warnings)
+    result, password_warnings = password_values.redact(result)
+    warnings.extend(password_warnings)
 
     # 2. Detect and redact base64-encoded credentials.
     #
@@ -1405,9 +1411,15 @@ def redact_credentials(text: str) -> tuple[str, list[str]]:
     # is already a whole match.
     for m in _B64_CHUNK_RE.finditer(text):
         chunk = m.group()
-        if _b64_credential(chunk):
+        decoded = _b64_credential(chunk)
+        if decoded:
             result = result.replace(chunk, "[REDACTED: encoded credential]", 1)
             warnings.append(f"Redacted base64-encoded credential ({len(chunk)} chars)")
+            # A key kept as base64 and wrapped onto lines: the first line shows its header, and the
+            # lines after it are the rest of the key.
+            if _KEY_HEADER_RE.search(decoded) and "END " not in decoded:
+                for line in private_key_blocks.following_lines(text, m.end()):
+                    result = result.replace(line, "[REDACTED: encoded credential]", 1)
 
     return result, warnings
 

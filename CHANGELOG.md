@@ -8,6 +8,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
+## [0.4.3] — 2026-11-29
+
+This release brings calendars to the agent, lets an answer take a reaction, and keeps what you queue. Apps can add calendars beside the ones you share and say whether you're on duty. A finished answer takes a 👍, 👎, ❤️, 🎉 or 🤔 that the agent reads. Messages queued behind a running turn survive a restart. A model whose vendor may train on what you send is labelled, never picked for you, and kept out of Incognito and Temporary chats. A run whose model fails is answered by the next model in its chain. `personalclaw run` reports one typed result and exits by how the turn ended. It also tightens how keys and passwords are masked, what a restore brings back, how links inside the home are read, how a gateway proves it is yours, and how a memory change you deny is kept out. Home, Projects, the Inbox, Automations and Tools read more simply, and a release can carry the companion's Android APK.
+
 ### Added
 
 - **Apps can supply calendars the agent reads and say whether you are on duty, through published SDK contracts. For apps, `personalclaw.sdk.calendar` (`CalendarProvider`) adds calendars beside the calendar files you share, and a calendar capability starts off until you switch it on; `personalclaw.sdk.duty_gate` (`DutyGateProvider`, whose `DutyVerdict` gains `state` and `hours`) answers an automation's duty gate, and a gate must now subclass it. An app's calendar and gate are named by the app (`<app-id>/<name>`), so neither takes another app's name or core's own `manual` gate. An answer in an off-duty state holds the fire, whatever its `on_duty` says. Each ships a conformance kit, which `personalclaw app new --type calendar` and `--type duty_gate` call. No shipped app needs a change.**
@@ -21,6 +25,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **The task modes' words are snippets you can read and change in the Prompts library; what each mode allows is unchanged. A snippet PersonalClaw ships that you edited shows Edited, with a Reset that puts the shipped words back.**
 - **A workflow step, an automation's run or a loop's cycle whose model fails before it replies is answered by the next model of its chain in Settings › Models, as a chat turn is, and the switch is said where that run is read: on the step's row, in the automation's run and in the loop's activity. For apps, `personalclaw.sdk.channel.SubagentInfo` has `model_substituted`, each "Ran on Y instead of X" its run said; core sets it, and no shipped app needs a change.**
 - **A model whose vendor may train on what you send is labelled "May train on what you send" in Settings › Models and the composer's model picker, PersonalClaw never picks one for you on its own, and an Incognito or Temporary chat sends nothing to one: not its turn, and not a file or screen you hand it to read. For apps, a model app declares it with `BrandedProviderSpec(trains_on_inputs={model_pattern: bool})` (or `register_type(..., trains_on_inputs=)`) and lists the `model-training-facts` core feature; a model on this computer always reads as not trained on.**
+- **For apps, `personalclaw.sdk.channel.save_conversation_turn` takes `approvals`: each approval a channel's own turn asked, made by `approval_answered(event, ended)`, kept inside the turn in the conversation's log as the dashboard's chats keep theirs, where memory reads the owner's Deny of a change to memory. A channel that hands them declares the core feature `approvals-in-turns`. `slack-channel` hands its turns' approvals from its next release.**
 
 ### Changed
 
@@ -63,10 +68,17 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **For apps, `personalclaw.sdk.channel.SubagentInfo` has `spend_cap`: the spend ceiling's own words when one refused a call the helper made (`headline`, `fix`, `scope`), `{}` otherwise. Core sets it; a channel app that builds a `SubagentInfo` needs no change.**
 - **A write to your editor's project settings (`.vscode/settings.json`, a `.code-workspace` file, `.zed/settings.json`), which name the interpreter, formatter or terminal your editor starts when you open the folder, asks you every time, whatever Trust, YOLO or a standing grant would answer. The card names the file and what runs it, and unattended work is refused it.**
 - **A call refused before it ran is read as refused, never as a failed step: Retry does not ask about it, and a turn read by its message id names the gate that refused it.**
+- **A schedule's next runs that come back unreadable say they couldn't be worked out, with Retry, instead of taking the form down.**
 
 ### Security
 
 - **Calendar entries, from apps or shared .ics files, now reach the model screened and fenced as outside text.**
+- **The credential mask covers more of the forms a printed private key or a password takes.**
+- **A replace restore names the trust it gives back: each project folder's Trust, each chat channel's allowed senders, groups, paired owner and policies, and each autonomy rung granted by hand. A snapshot counts as this home's own only when it names this home and carries this home's audit key. From any other, that trust is kept to what this home already grants, and each grant left out is named with where to give it again. The lifecycle hooks and settings it brings back as that home had them are named too. A dry run says the same and changes nothing.**
+- **The memory and knowledge vaults read, write and remove nothing through a link. A page that is a link, or lies behind a linked folder, is skipped with the reason recorded, never written over and never removed, and a linked tags folder's files are left as they are.**
+- **A snapshot and a Settings export read nothing through a link. A database, file or folder reached through a symbolic link is neither checkpointed nor copied, and a symbolic link or a hard-linked file inside a folder is left out. Each one left out is named in the archive's manifest, and the snapshot names the first few on screen with a count of the rest.**
+- **A pass that keeps what a chat said waits while a change to your memory there awaits your answer, and reads the conversation once you have answered: a change you deny is not kept, and the rest of the chat is. An ask that changes no memory holds no pass, and one that ends unanswered, as when you press Stop, lets the next pass run.**
+- **The proof a gateway gives that it is this home's own covers the address it was asked at as well as its port, for the desktop app and for the commands and programs that use it.**
 
 ## [0.4.2] — 2026-11-27
 

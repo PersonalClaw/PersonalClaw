@@ -24,6 +24,12 @@ wire asks a model by. A model app that imports it declares it.
 approval brief (``personalclaw.sdk.channel.approval_brief_for(event)["answers"]``). A channel app
 whose prompt offers them declares it.
 
+``APPROVALS_IN_TURNS``: a channel that runs a conversation itself hands each approval its turn asked
+on its own prompt, as it ended, with the turn (``personalclaw.sdk.channel.save_conversation_turn(…,
+approvals=[approval_answered(event, ended), …])``), and the conversation's log keeps them as
+PersonalClaw's own chat keeps its own, for the memory passes to read. A channel app that asks
+approvals itself declares it.
+
 ``CAPABILITY_IDS``: each provider in an app's manifest may carry an ``id`` and a ``label``, and
 PersonalClaw keeps it as its own capability, ``<app>/<id>``, so an app may declare one type of
 provider more than once. An app that declares two providers of one type declares it.
@@ -143,6 +149,7 @@ from personalclaw.apps.core_features import (
     ACCOUNT_SETTINGS,
     ADAPTIVE_THINKING,
     APPROVAL_ANSWERS,
+    APPROVALS_IN_TURNS,
     CAPABILITY_IDS,
     CHAT_TRUST,
     CLOSING_STREAMS,
@@ -174,6 +181,7 @@ __all__ = [
     "ACCOUNT_SETTINGS",
     "ADAPTIVE_THINKING",
     "APPROVAL_ANSWERS",
+    "APPROVALS_IN_TURNS",
     "CAPABILITY_IDS",
     "CHAT_TRUST",
     "CLOSING_STREAMS",

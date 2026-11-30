@@ -13,7 +13,8 @@
  * - **Whose.** Before anything that carries a credential is sent, the gateway at that port is asked
  *   which home it serves: `GET /api/healthz`, which answers without a sign-in, with a fresh nonce.
  *   Its `home_id` must be this home's, and its `proof` must be the one only a gateway holding this
- *   home's local secret can make over that nonce and that port. Anything else (another home's
+ *   home's local secret can make over that nonce, asked at `127.0.0.1` and that port: a gateway
+ *   asked at any other address makes another, which proves nothing here. Anything else (another home's
  *   gateway, a program that is not one, an older gateway that proves nothing, a port that does not
  *   answer) is told apart in a sentence, and nothing more is sent to it.
  * - **How.** Every request goes to `127.0.0.1`, the address the identity was read at, never to a
@@ -54,7 +55,7 @@ const VERSION_FILE = "gateway.version.json";
  *  no version to put in a sentence. */
 const VERSION_SHAPE = /^[vV]?[0-9][0-9A-Za-z.+!-]{0,63}$/;
 
-/** What a gateway's proof is made over, besides the nonce and the port (`home_gateway.PROOF_CONTEXT`). */
+/** What a gateway's proof is made over, besides the nonce, the address and the port (`home_gateway.PROOF_CONTEXT`). */
 const PROOF_CONTEXT = "personalclaw-gateway-proof";
 
 /** How long one identity read waits, and how many are made: `home_gateway`'s measured numbers. A
@@ -115,9 +116,10 @@ function isNonce(value) {
   return typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
 }
 
-/** What a gateway holding *secret* answers a read carrying *nonce* on *port* with (`home_gateway.gateway_proof`). */
-function gatewayProof(secret, nonce, port) {
-  return crypto.createHmac("sha256", String(secret)).update(`${PROOF_CONTEXT}\n${nonce}\n${port}`).digest("hex");
+/** What a gateway holding *secret* answers a read carrying *nonce* at *address*:*port* with
+ *  (`home_gateway.gateway_proof`; *address* as `home_gateway.proof_address` names it). */
+function gatewayProof(secret, nonce, port, address) {
+  return crypto.createHmac("sha256", String(secret)).update(`${PROOF_CONTEXT}\n${nonce}\n${address}\n${port}`).digest("hex");
 }
 
 function sameProof(said, expected) {
@@ -287,10 +289,10 @@ async function reach(home, { timeoutMs = ANSWER_TIMEOUT_MS, attempts = ANSWER_AT
       `${where} is answered by a gateway that says it serves this home (${home}) but did not prove it holds this home's local secret, so the secret was not sent to it. If it is this home's gateway from an older PersonalClaw, restart it.`
     );
   }
-  if (!sameProof(said.proof, gatewayProof(secret, nonce, port))) {
+  if (!sameProof(said.proof, gatewayProof(secret, nonce, port, LOOPBACK_HOST))) {
     return refused(
       "wrong_proof",
-      `${where} is answered by a program that says it serves this home (${home}) with a proof this home's local secret did not make, so the secret was not sent to it. If it is this home's gateway and the home's secret was replaced since it started, restart it.`
+      `${where} is answered by a program that says it serves this home (${home}) with a proof this home's local secret did not make at ${LOOPBACK_HOST}, so the secret was not sent to it. If it is this home's gateway from an older PersonalClaw, or the home's secret was replaced since it started, restart it.`
     );
   }
   // Read only now, beside a proof this home's secret made: the flag rides on nothing less.

@@ -139,6 +139,46 @@ def changes_memory(title: str, tool_input: object = None) -> bool:
     return not reads and any(in_memory_folders(path) for _word, path in named)
 
 
+def _unanswered_memory_ask(row: Mapping[str, Any]) -> bool:
+    """Whether *row* is an approval row nobody has answered yet, for a call that would change her
+    memory (:func:`changes_memory`); a call the card held to be a read changes nothing."""
+    if row.get("role") != "permission":
+        return False
+    try:
+        card = json.loads(str(row.get("cls") or ""))
+    except ValueError:
+        return False
+    if not isinstance(card, dict) or card.get("resolved"):
+        return False
+    return card.get("is_read_only") != "1" and changes_memory(
+        str(row.get("content") or ""), card.get("tool_input")
+    )
+
+
+def waits_on_her_memory_answer(key: str) -> bool:
+    """Whether the open conversation recorded under *key* holds an ask to change her memory that
+    she has not answered yet. A pass over the conversation waits while it does
+    (``history.HistoryConsolidator``): what that turn would keep is what she may still refuse, and
+    an ask that is waiting is not in the conversation's record yet, so the record alone cannot
+    say so. ``False`` outside the gateway, where no conversation is open."""
+    from personalclaw.constants import dashboard_history_key
+    from personalclaw.inbox_providers.native_source import get_dashboard_state
+
+    # The chats the gateway holds open, with their rows: DashboardState has no public reader that
+    # lists them (`get_session` asks by one name, `chat_session_keys` gives keys alone), so this
+    # reads its table, and reads nothing when it is not one.
+    sessions = getattr(get_dashboard_state(), "_sessions", None)
+    if not isinstance(sessions, dict):
+        return False
+    for name, session in list(sessions.items()):
+        if key not in (name, dashboard_history_key(name)):
+            continue
+        rows = list(getattr(session, "messages", ()) or ())
+        if any(_unanswered_memory_ask(row) for row in rows):
+            return True
+    return False
+
+
 def declined_a_memory_change(rows: Iterable[Mapping[str, Any]]) -> bool:
     """Whether her Deny answered, among *rows* (one turn's), a call that would have changed her
     memory (:func:`changes_memory`), read from the approval row the call wrote, which records her

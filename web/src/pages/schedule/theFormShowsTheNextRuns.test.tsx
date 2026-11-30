@@ -134,6 +134,23 @@ describe('the next runs under the When controls', () => {
     expect(h.asked).toHaveLength(2)
   })
 
+  // A reply that is not a preview at all (a test's catch-all mock answered `[]`; a proxy's page could
+  // too): it was drawn, and its list of runs threw, after the form had rendered.
+  it('says it could not work them out when the reply has no list of runs, and the form stays up', async () => {
+    h.answer = () => Promise.resolve([] as unknown as SchedulePreview)
+    render(<ScheduleForm draft={weekday()} onChange={() => {}} />)
+    await settle()
+    expect(screen.getByRole('alert').textContent).toBe('Couldn’t work out the next runs.Retry')
+    expect(screen.queryByRole('list', { name: 'Next runs' })).toBeNull()
+    // And it is never kept as the runs shown: Retry, still asking, draws what it shows meanwhile, and
+    // a kept reply with no list threw there.
+    h.answer = () => new Promise(() => {})
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })) })
+    await settle()
+    expect(screen.getByRole('status').textContent).toBe('Working out the next runs…')
+    expect(screen.queryByRole('list', { name: 'Next runs' })).toBeNull()
+  })
+
   it('🔴 asks once per pause in typing, and never draws an older answer over a newer one', async () => {
     let release: (p: SchedulePreview) => void = () => {}
     h.answer = (body) => body.cron === '0 9 * * 1-5'

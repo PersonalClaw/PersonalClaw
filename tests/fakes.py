@@ -431,7 +431,7 @@ def answers_as_this_home(secret: str) -> Callable[..., dict[str, Any]]:
             "home_id": home_gateway.home_id(),
         }
         if nonce and secret:
-            said["proof"] = home_gateway.gateway_proof(secret, nonce, port)
+            said["proof"] = home_gateway.gateway_proof(secret, nonce, port, address="127.0.0.1")
         return said
 
     return _healthz
@@ -526,7 +526,7 @@ def gateway_stand_in(
         held = local_secret or _home_secret(home)
         if held and home_gateway.is_nonce(nonce):
             port = request.transport.get_extra_info("sockname")[1]
-            said["proof"] = home_gateway.gateway_proof(held, nonce, port)
+            said["proof"] = home_gateway.gateway_proof(held, nonce, port, address="127.0.0.1")
         return web.json_response(said)
 
     table: dict[tuple[str, str], Route] = {("GET", "/api/healthz"): healthz, **(routes or {})}

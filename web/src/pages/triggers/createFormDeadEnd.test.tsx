@@ -45,6 +45,9 @@ function mockApi(over: Record<string, unknown>) {
     triggerVariables: () => Promise.resolve({ lifecycle: [], schedule: [], event: [] }),
     appEvents: () => Promise.resolve([]),
     prompts: () => Promise.resolve([]),
+    // The schedule form's next runs (`NextRuns`): left pending. Through the proxy below it read `[]`,
+    // a preview with no list of runs, and drawing it 300 ms after an edit threw once the rows had passed.
+    previewSchedule: () => new Promise(() => {}),
     ...over,
   }
   const api = new Proxy(named, {
