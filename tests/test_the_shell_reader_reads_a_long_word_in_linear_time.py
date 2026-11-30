@@ -6,10 +6,13 @@ before it runs (``security._may_push``, the deny list, a command's effects), so 
 held the gateway's thread for that long.
 
 Each row holds one shape to linear time by its scaling: the CPU time (``tests/cpu_budget.py``) of
-reading it at 512 KB, over the time of reading it at 256 KB, in the same process a moment apart, is
-about 2 for a linear reading and about 4 for the quadratic one. A load that slows the machine slows
+reading it at 512 KB, over the time of reading it at 128 KB, in the same process a moment apart, is
+about 4 for a linear reading and about 16 for the quadratic one. A load that slows the machine slows
 both, so the ratio stands where an absolute budget did not: a 1 MB read that takes 0.3 to 0.6 s on
 a laptop took 2.05 s of thread CPU beside a parallel suite, past the 2 s budget it was held to.
+Read at half and whole (2 against 4), a load's noise put linear shapes at 3.04 and 3.10 and the
+quadratic control at 2.51, all on the wrong side of a bound of 3, in CI on 2026-11-30; a quarter
+and the whole put the bound of 8 about twice from either side.
 A ceiling on the long read alone stays, far above any load, so the quadratic reading (minutes at
 1 MB, tens of seconds at 512 KB) still fails at once rather than at the timeout.
 """
@@ -23,17 +26,18 @@ import pytest
 
 from personalclaw.shell_syntax import lex
 
-#: The long word's length, and the short one's is half of it.
+#: The long word's length, and the short one's is a quarter of it.
 LONG = 512 * 1024
-#: The most the long read may take over the short one: 2 for a linear reading, 4 for a quadratic
-#: one; each shape read 1.8 to 2.3 at a time and 1.9 to 2.25 at best on a laptop (2026-11-28).
-SCALING = 3.0
+SHORT = LONG // 4
+#: The most the long read may take over the short one: 4 for a linear reading, 16 for a quadratic
+#: one, so a load's noise has about twice the room on either side before the bound.
+SCALING = 8.0
 #: Seconds of CPU the long read may take, through :func:`cpu_budget.limit`: four times a linear
 #: reading under the load that broke the old budget (2.05 s at 1 MB, about 1 s at this length;
 #: 0.1 to 0.25 s alone), far below the quadratic reading's tens of seconds.
 CEILING = 4.0
 #: How many times each size is read; the least of each is the reading (a load only adds time).
-READS = 3
+READS = 5
 
 SHAPES: dict[str, Callable[[int], str]] = {
     "one long word": lambda n: "a" * n,
@@ -46,17 +50,17 @@ SHAPES: dict[str, Callable[[int], str]] = {
 
 
 def _scaling(read: Callable[[str], object], shape: Callable[[int], str]) -> tuple[float, float]:
-    """*read*'s CPU time for *shape* at :data:`LONG`, and that over its time at half of it: each
-    size read :data:`READS` times in turn, the least of each kept. The ceiling is asked after each
-    long read, so a reading that is far too slow fails before it is read again."""
-    half, whole = shape(LONG // 2), shape(LONG)
-    halves: list[float] = []
+    """*read*'s CPU time for *shape* at :data:`LONG`, and that over its time at :data:`SHORT`:
+    each size read :data:`READS` times in turn, the least of each kept. The ceiling is asked after
+    each long read, so a reading that is far too slow fails before it is read again."""
+    short, whole = shape(SHORT), shape(LONG)
+    shorts: list[float] = []
     wholes: list[float] = []
     for _ in range(READS):
-        halves.append(cpu_budget.seconds(lambda: read(half)))
+        shorts.append(cpu_budget.seconds(lambda: read(short)))
         wholes.append(cpu_budget.seconds(lambda: read(whole)))
         assert wholes[-1] < cpu_budget.limit(CEILING), f"the long read took {wholes[-1]:.2f} s"
-    return min(wholes), min(wholes) / max(min(halves), 1e-6)
+    return min(wholes), min(wholes) / max(min(shorts), 1e-6)
 
 
 @pytest.mark.parametrize("shape", list(SHAPES.values()), ids=list(SHAPES))
@@ -68,7 +72,7 @@ def test_a_long_word_is_read_in_linear_time(shape) -> None:
 
 def test_a_quadratic_reading_fails_the_scaling() -> None:
     """The check fails what it exists for: a reading that does a quadratic part of work (one pass
-    over the word so far every 1 KB, so it stays quick) reads the long word in about 4 times the
+    over the word so far every 1 KB, so it stays quick) reads the long word in about 16 times the
     short one."""
 
     def quadratic(line: str) -> int:
