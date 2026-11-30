@@ -283,6 +283,8 @@ MADE_WITH_SETTINGS = [
     "set -a; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
     "set -o allexport; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
     "{ local -x GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh; }",
+    # A function's body as it reads once split, apart from the line that holds it.
+    "local -x GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
     "f(){ local -x GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh; }; f",
     # A line the reading cannot split (a subshell), and an exported name it cannot read: closed.
     "(git clone -c remote.origin.url=https://code.example.org/x.git /tmp/src fresh)",
