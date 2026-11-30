@@ -4,6 +4,9 @@ Covers serialization round-trip of every CronEntry field (including the
 extended scheduling fields: agent_sequence, env, persistent_session, silent).
 """
 
+import re
+
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -14,9 +17,36 @@ from personalclaw.apps.manifest import AppManifest, CronEntry
 # ---------------------------------------------------------------------------
 
 
+_LOWER = "abcdefghijklmnopqrstuvwxyz"
+_UPPER = _LOWER.upper()
+_DIGITS = "0123456789"
+
+
+def _word(first: str, rest: str, most: int) -> st.SearchStrategy[str]:
+    """One character of *first*, then up to *most* of *rest*: what ``[first][rest]{0,most}``
+    matches, drawn directly. The regex strategy drew the same words at several times the cost,
+    and a loaded runner's property rows ran close to their timeout."""
+    return st.builds(
+        lambda head, tail: head + tail,
+        st.sampled_from(first),
+        st.text(alphabet=rest, max_size=most),
+    )
+
+
+#: Each word the rows draw, beside the regex they drew it from before.
+_ENV_KEY = _word(_UPPER, _UPPER + _DIGITS + "_", 10)
+_CRON_NAME = _word(_LOWER, _LOWER + _DIGITS + "-", 15)
+_AGENT = _word(_LOWER, _LOWER + _DIGITS + "-", 10)
+_WORDS = {
+    "env-key": (_ENV_KEY, r"[A-Z][A-Z0-9_]{0,10}"),
+    "cron-name": (_CRON_NAME, r"[a-z][a-z0-9-]{0,15}"),
+    "agent": (_AGENT, r"[a-z][a-z0-9-]{0,10}"),
+}
+
+
 def _env_dict() -> st.SearchStrategy[dict[str, str]]:
     """Generate environment variable dicts."""
-    key = st.from_regex(r"[A-Z][A-Z0-9_]{0,10}", fullmatch=True)
+    key = _ENV_KEY
     val = st.text(
         min_size=0,
         max_size=20,
@@ -29,7 +59,7 @@ def _cron_entry() -> st.SearchStrategy[CronEntry]:
     """Generate CronEntry with extended fields."""
     return st.builds(
         CronEntry,
-        name=st.from_regex(r"[a-z][a-z0-9-]{0,15}", fullmatch=True),
+        name=_CRON_NAME,
         every=st.integers(min_value=0, max_value=86400),
         cron_expr=st.one_of(
             st.just(""),
@@ -38,7 +68,7 @@ def _cron_entry() -> st.SearchStrategy[CronEntry]:
         ),
         agent=st.one_of(
             st.just(""),
-            st.from_regex(r"[a-z][a-z0-9-]{0,10}", fullmatch=True),
+            _AGENT,
         ),
         message=st.text(
             min_size=0,
@@ -46,7 +76,7 @@ def _cron_entry() -> st.SearchStrategy[CronEntry]:
             alphabet=st.characters(categories=("L", "N", "P", "Z")),
         ),
         agent_sequence=st.lists(
-            st.from_regex(r"[a-z][a-z0-9-]{0,10}", fullmatch=True),
+            _AGENT,
             max_size=3,
         ),
         env=_env_dict(),
@@ -105,3 +135,14 @@ class TestCronRoundTrip:
         assert restored.env == cron.env
         assert restored.persistent_session == cron.persistent_session
         assert restored.silent == cron.silent
+
+
+class TestWordStrategies:
+    """Each word strategy draws only words its old regex matched."""
+
+    @pytest.mark.parametrize("which", sorted(_WORDS))
+    @given(data=st.data())
+    def test_a_drawn_word_is_one_its_regex_matched(self, which: str, data: st.DataObject) -> None:
+        words, pattern = _WORDS[which]
+        word = data.draw(words)
+        assert re.fullmatch(pattern, word), (which, word)
