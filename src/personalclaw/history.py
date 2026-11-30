@@ -621,9 +621,14 @@ class ConversationLog:
         tab_id: str | None = None,
         speaker: str = "",
         source_channel: str | None = None,
+        cls: str = "",
     ) -> None:
         """Append a message with optional provenance to the session log: the thread it came on,
         its sender and the chat channel that took it in (``turn_source.arrived_on``).
+
+        *cls* is the row's record, as the dashboard's chat saves one: an approval row's is its card
+        (the call, and how it ended, ``resolved``), which the memory passes read. Written only when
+        non-empty.
 
         If the session file does not yet exist, it will be created with an
         initial metadata line.  When *agent* is supplied, the agent name is
@@ -676,6 +681,8 @@ class ConversationLog:
         }
         if tools:
             msg["tools"] = tools
+        if cls:
+            msg["cls"] = cls
         msg.update(arrived_on(source_thread, source_user, source_channel))
         if speaker:
             msg["speaker"] = speaker
@@ -1387,6 +1394,21 @@ class _KeptMemory(NamedTuple):
     records: "VectorMemoryStore | None"
 
 
+def _nothing_to_take_in(key: str, unconsolidated: list) -> bool:
+    """Whether a pass over the conversation *key* takes in nothing now: it has no new rows, or a
+    turn asks to change her memory and she has not answered (``declined_calls``
+    ``.waits_on_her_memory_answer``), so what it would keep is what she may still refuse. Nothing
+    is read or marked; the pass after her answer reads it as her answer says."""
+    from personalclaw.declined_calls import waits_on_her_memory_answer
+
+    if not unconsolidated:
+        return True
+    if not waits_on_her_memory_answer(key):
+        return False
+    logger.info("Consolidation of %s waits: a memory change awaits her answer", key)
+    return True
+
+
 class HistoryConsolidator:
     """Summarize old messages into structured memory via LLM.
 
@@ -1785,7 +1807,7 @@ class HistoryConsolidator:
 
         try:
             unconsolidated, total = self._log.get_unconsolidated(key)
-            if not unconsolidated:
+            if _nothing_to_take_in(key, unconsolidated):
                 return
             # What the model is shown is all it can keep: the turns she asked for, none she refused
             # to have kept, and nobody else's words, whatever a label would say (`her_turns`). The

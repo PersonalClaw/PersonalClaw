@@ -181,8 +181,9 @@ def _proved():
     # A script can outlive the gateway that started it (a restart while it runs), and the port may
     # then be another home's gateway or a program that is not one. So before each call back the
     # port is asked whose it is, with a read that carries a fresh nonce and no credential, and the
-    # gateway proves it holds this home's secret: HMAC-SHA256 under it, over the context, the nonce
-    # and the port (``home_gateway.gateway_proof``, which this cannot import).
+    # gateway proves it holds this home's secret: HMAC-SHA256 under it, over the context, the nonce,
+    # and the address and port it was asked at (``home_gateway.gateway_proof``, which this cannot
+    # import). It was asked at 127.0.0.1: a proof made anywhere else is not this one.
     nonce = secrets.token_hex(16)
     req = urllib.request.Request("http://127.0.0.1:%d/api/healthz?nonce=%s" % (_PORT, nonce))
     try:
@@ -192,7 +193,7 @@ def _proved():
         return False
     if not (_HOME_ID and _SECRET and isinstance(said, dict) and said.get("home_id") == _HOME_ID):
         return False
-    message = ("personalclaw-gateway-proof\n%s\n%d" % (nonce, _PORT)).encode("utf-8")
+    message = ("personalclaw-gateway-proof\n%s\n127.0.0.1\n%d" % (nonce, _PORT)).encode("utf-8")
     expected = hmac.new(_SECRET.encode("utf-8"), message, hashlib.sha256).hexdigest()
     proof = said.get("proof")
     return isinstance(proof, str) and hmac.compare_digest(proof.encode(), expected.encode())

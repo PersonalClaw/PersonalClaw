@@ -246,7 +246,7 @@ def _answer_as_this_homes_gateway(handler) -> None:
     nonce = query.removeprefix("nonce=")
     port = handler.server.server_address[1]
     said = {"status": "ok", "home_id": home_gateway.home_id()}
-    said["proof"] = home_gateway.gateway_proof(_CREDENTIAL, nonce, port)
+    said["proof"] = home_gateway.gateway_proof(_CREDENTIAL, nonce, port, address="127.0.0.1")
     raw = _json.dumps(said).encode()
     handler.send_response(200 if path == "/api/healthz" else 404)
     handler.send_header("Content-Type", "application/json")

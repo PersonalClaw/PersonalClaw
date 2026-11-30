@@ -8,12 +8,14 @@ the quotes, so a JSON document still parses and the reader still sees which fiel
 
 import re
 
+from personalclaw import password_values
+
 #: The generic names a credential's value is masked by, whatever its shape, so the value's format
 #: does not have to be known: an unknown provider's key is what a pattern for a shape misses.
 #: ``security`` reads a value written without quotes after the same names.
 NAMES = (
     r"api[_-]?key|secret[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret"
-    r"|password|passwd|private[_-]?key"
+    r"|password|passwd|passphrase|private[_-]?key"
 )
 
 #: AWS's names for a secret key and a session token, read in any case, here and by ``security``:
@@ -91,14 +93,18 @@ _CHAR = r"(?:[^\s\\\"']|\\++[^\s\\\"'])"
 #: A name, the quote that closes it in JSON, :data:`QUOTED_ASSIGN` with any whitespace around it (a
 #: line break included), and a value of eight or more characters that the same quote opens and
 #: closes, at any depth of escaping (``"``, ``\"``, ``\\\"``), and after an AWS name not a
-#: reference. A value on a line of its own is read only when what follows its closing quote is not
-#: ``:`` or ``=>``: that is a key of its own, after a name whose value is empty. A mask holds a
-#: space, so a masked value is never read as one again. The value can never hold a quote, so it ends
-#: at the first one after its own, and the scan stays linear in the length of the text.
+#: reference. After a password's name (``pw``) a shorter value counts too, unless it is a type, a
+#: null or a placeholder (``password_values.GUARD``). A value on a line of its own is read only
+#: when what follows its closing quote is not ``:`` or ``=>``: that is a key of its own, after a
+#: name whose value is empty. A mask holds a space, so a masked value is never read as one again.
+#: The value can never hold a quote, so it ends at the first one after its own, and the scan stays
+#: linear in the length of the text.
 QUOTED_RE = re.compile(
-    rf"(?=(?i:[{_FIRSTS}]))(?i:(?P<aws>{AWS_NAMES})|{NAMES})(?:\\*+[\"'])?+\s*+{QUOTED_ASSIGN}"
-    rf"[^\S\r\n]*+(?P<nl>[\r\n]\s*+)?+(?P<quote>\\*+[\"'])"
-    rf"(?(aws){NOT_A_REFERENCE})(?P<value>{_CHAR}{{8,}}+)(?P=quote)"
+    rf"(?=(?i:[{_FIRSTS}]))(?i:(?P<aws>{AWS_NAMES})|(?P<pw>{password_values.NAMES})|{NAMES})"
+    rf"(?:\\*+[\"'])?+\s*+{QUOTED_ASSIGN}[^\S\r\n]*+(?P<nl>[\r\n]\s*+)?+(?P<quote>\\*+[\"'])"
+    rf"(?(aws){NOT_A_REFERENCE})"
+    rf"(?P<value>(?(pw)(?:(?={_CHAR}{{8}})|{password_values.GUARD}){_CHAR}++|{_CHAR}{{8,}}+))"
+    rf"(?P=quote)"
     rf"(?(nl)(?![^\S\r\n]*+(?::(?!:)|=>)))"
 )
 

@@ -135,6 +135,14 @@ CLOSING_STREAMS = "closing-streams"
 #: imports it does not load.
 CUT_OFF_ANSWERS = "cut-off-answers"
 
+#: A turn a channel runs itself keeps each approval it asked on its own prompt, as it ended, in the
+#: conversation's log: ``save_conversation_turn(…, approvals=[approval_answered(event, ended), …])``
+#: writes them inside the turn, as PersonalClaw's own chat writes its own, and the chat the
+#: dashboard has open for the conversation gets them too. The memory passes read them, so nothing of
+#: a turn in which the owner refused a change to her memory is kept another way. A core without it
+#: has no ``approval_answered``, so an app that imports it does not load.
+APPROVALS_IN_TURNS = "approvals-in-turns"
+
 #: A turn a channel runs itself names who asked for it: ``with turn_asked_by(session_key,
 #: arrived_on(thread, sender, channel)):`` around the turn says whose message it answers, and while
 #: it runs what its tools would change of the owner's memory waits for her own word unless that
@@ -252,6 +260,7 @@ CORE_FEATURES: frozenset[str] = frozenset(
         ACCOUNT_SETTINGS,
         ADAPTIVE_THINKING,
         APPROVAL_ANSWERS,
+        APPROVALS_IN_TURNS,
         CAPABILITY_IDS,
         CHAT_TRUST,
         CLOSING_STREAMS,

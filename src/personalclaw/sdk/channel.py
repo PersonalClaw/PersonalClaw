@@ -231,7 +231,12 @@ from personalclaw.llm.base import (
 # The status of a compaction the agent did on its own, between two steps of a turn: a channel that
 # streams the turn itself says so, in the words it gives a `/compact` that did the same.
 from personalclaw.llm.events import COMPACTION_AUTOMATIC
-from personalclaw.llm_helpers import save_conversation_turn
+
+# A channel that runs a conversation itself hands each approval its turn asked, as it ended, with
+# the turn (`save_conversation_turn(…, approvals=[approval_answered(event, ended), …])`): the log
+# keeps them inside the turn as PersonalClaw's own chat keeps its own, and the memory passes read
+# them, so nothing of a turn in which the owner refused a change to her memory is kept.
+from personalclaw.llm_helpers import ApprovalAnswered, approval_answered, save_conversation_turn
 from personalclaw.mcp_discovery import McpServerInfo, list_servers
 from personalclaw.memory_service import MemoryService, QueryVector
 
@@ -353,6 +358,7 @@ __all__ = [
     "Attribution",
     "AuthConfig",
     "AuthMode",
+    "ApprovalAnswered",
     "AutoSkillProvenance",
     "AutomationToolResult",
     "CANNED_OWNER_PAIRED_REPLY",
@@ -421,6 +427,7 @@ __all__ = [
     "allow_sender",
     "answer_in_chat",
     "apply_trust_action",
+    "approval_answered",
     "approval_brief_for",
     "approval_window_secs",
     "arrived_on",

@@ -209,9 +209,9 @@ def place_of(
 
     *state* is the gateway's dashboard state, for its open chats (the gateway's own when not
     given); *log* the conversation log a chat that is not open is read from (*state*'s when not
-    given); *asked_by* who asked for the turn this is read for (``memory_writes.asker``: ``{}`` for
-    the owner), which decides whether the chat's access folders are in it. An empty or unknown key
-    answers :data:`EMPTY`."""
+    given; one that is not *state*'s own is the chat's only record); *asked_by* who asked for the
+    turn this is read for (``memory_writes.asker``: ``{}`` for the owner), which decides whether
+    the chat's access folders are in it. An empty or unknown key answers :data:`EMPTY`."""
     lookups = _wired()
     key = (session_key or "").strip()
     if not key:

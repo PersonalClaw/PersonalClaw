@@ -10,7 +10,8 @@ import contextvars
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -607,6 +608,69 @@ def parse_llm_json_value(text: object) -> Any:
 # ── Conversation History Helpers ──
 
 
+@dataclass(frozen=True)
+class ApprovalAnswered:
+    """One approval a channel asked in a conversation it runs itself, and how it ended, as its
+    turn keeps it (:func:`approval_answered`, ``save_conversation_turn(…, approvals=…)``)."""
+
+    #: The call, as its approval prompt named it, masked.
+    title: str
+    #: How it ended: one of ``channel_delivery.APPROVAL_ENDINGS``.
+    ended: str
+    request_id: str = ""
+    tool_call_id: str = ""
+    #: What the call carried, as text, masked.
+    tool_input: str = ""
+    #: Whether the call only reads (``task_modes.reads_only``).
+    read_only: bool = False
+
+    def record(self) -> str:
+        """The approval row's record, as PersonalClaw's own chat keeps it (``chat_persistence``):
+        the call, its input, whether it only reads, and how it ended (``resolved``)."""
+        return json.dumps(
+            {
+                "request_id": self.request_id,
+                "tool_call_id": self.tool_call_id,
+                "tool_input": self.tool_input,
+                "is_read_only": "1" if self.read_only else "",
+                "resolved": self.ended,
+            }
+        )
+
+
+def approval_answered(event: Any, ended: str) -> ApprovalAnswered:
+    """An approval a channel asked about *event* (its turn's permission request), ended *ended*:
+    ``approved``, ``rejected`` (the owner's Deny), ``expired`` or ``cancelled``
+    (``channel_delivery.APPROVAL_ENDINGS``). The call is masked as the dashboard's card masks it.
+    Raises ``ValueError`` for any other word: an ending this cannot place is never recorded as
+    one it is not."""
+    from personalclaw.channel_delivery import APPROVAL_ENDINGS
+    from personalclaw.security import redact_credentials, redact_exfiltration_urls
+    from personalclaw.task_modes import reads_only, tool_input_to_str
+
+    if ended not in APPROVAL_ENDINGS:
+        raise ValueError(f"{ended!r} is not how an approval ends: {', '.join(APPROVAL_ENDINGS)}")
+
+    def masked(text: str) -> str:
+        return redact_credentials(redact_exfiltration_urls(text)[0])[0]
+
+    raw = getattr(event, "tool_input", None)
+    title = str(getattr(event, "title", "") or "")
+    return ApprovalAnswered(
+        title=masked(title),
+        ended=ended,
+        request_id=str(getattr(event, "request_id", "") or ""),
+        tool_call_id=str(getattr(event, "tool_call_id", "") or ""),
+        tool_input=masked(tool_input_to_str(raw)) if raw else "",
+        read_only=reads_only(
+            title,
+            str(getattr(event, "tool_kind", "") or ""),
+            raw,
+            getattr(event, "risk_level", "") or "",
+        ),
+    )
+
+
 def save_conversation_turn(
     log: "ConversationLog",
     key: str,
@@ -615,6 +679,8 @@ def save_conversation_turn(
     source_thread: str | None = None,
     source_user: str | None = None,
     source_channel: str | None = None,
+    *,
+    approvals: Sequence[ApprovalAnswered] = (),
 ) -> None:
     """Save a user+assistant conversation turn to the history log, with its provenance, and to
     the chat the dashboard has open for the conversation, if it has one.
@@ -627,6 +693,11 @@ def save_conversation_turn(
     given the turn too (``DashboardState.take_channel_turn``), with the same provenance: left out,
     the chat showed the conversation as it was when it was opened, and its next save wrote that
     over every turn since.
+
+    *approvals* are the approvals the turn asked on the channel's own prompt, each as it ended
+    (:func:`approval_answered`), kept inside the turn as PersonalClaw's own chat keeps its own:
+    the memory passes read them, so nothing of a turn in which the owner refused a change to her
+    memory is kept another way (``declined_calls.declined_a_memory_change``).
     """
     log.append(
         key,
@@ -636,6 +707,16 @@ def save_conversation_turn(
         source_user=source_user,
         source_channel=source_channel,
     )
+    for answered in approvals:
+        log.append(
+            key,
+            "permission",
+            answered.title,
+            source_thread=source_thread,
+            source_user=source_user,
+            source_channel=source_channel,
+            cls=answered.record(),
+        )
     if assistant_text:
         log.append(
             key,
@@ -658,6 +739,7 @@ def save_conversation_turn(
             user_text,
             assistant_text,
             arrived_on(source_thread, source_user, source_channel),
+            approvals=approvals,
         )
     except Exception:  # noqa: BLE001 - the turn is written; the channel's reply must not fail
         logger.warning("could not give the open chat for %s its turn", key, exc_info=True)

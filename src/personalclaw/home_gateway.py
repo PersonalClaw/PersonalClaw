@@ -21,10 +21,11 @@ So a command asks here, once, and gets a :class:`HomeGateway` or a sentence that
   a fingerprint of the gateway's resolved home (:func:`home_id`); this side computes the same
   for its own home and compares. A fingerprint of a path can be guessed, so the read also
   carries a fresh nonce, and a gateway proves it holds this home's local secret by answering
-  with :func:`gateway_proof` of it, the nonce and the port it was asked on; this side checks
-  it before the secret goes anywhere. Another home's gateway, a program that is not a gateway,
-  one that cannot prove it holds the secret, or a port that does not answer is
-  :class:`NotThisHomesGateway`, and nothing more is sent to it.
+  with :func:`gateway_proof` of it, the nonce, and the address and port it was asked at; this
+  side checks it, at ``127.0.0.1`` and the port it asked, before the secret goes anywhere.
+  Another home's gateway, a program that is not a gateway, one that cannot prove it holds the
+  secret, or a port that does not answer is :class:`NotThisHomesGateway`, and nothing more is
+  sent to it.
 * **How.** Every request goes to ``127.0.0.1``, the address the identity was read at, never to a
   name that may resolve to another socket. None goes through a proxy from the environment: urllib
   hands even a loopback request to ``HTTP_PROXY``, its headers included. And none follows a
@@ -46,6 +47,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import http.client
+import ipaddress
 import json
 import os
 import secrets
@@ -169,7 +171,7 @@ def _decoded(raw: bytes) -> dict[str, Any]:
 
 
 #: What a gateway's proof that it holds its home's local secret is made over, besides the nonce the
-#: caller sent and the port it was asked on (:func:`gateway_proof`).
+#: caller sent and the address and port it was asked at (:func:`gateway_proof`).
 PROOF_CONTEXT = "personalclaw-gateway-proof"
 
 
@@ -183,23 +185,36 @@ def is_nonce(value: str) -> bool:
     return len(value) == 32 and all(c in "0123456789abcdef" for c in value)
 
 
-def gateway_proof(secret: str, nonce: str, port: int) -> str:
+def proof_address(address: str) -> str:
+    """*address*, as a socket reports it, the way a proof names it: an IPv4 address mapped into
+    IPv6 as itself, an IPv6 address without its zone and compressed. Anything else as it came."""
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return str(ip.ipv4_mapped)
+    return str(ip)
+
+
+def gateway_proof(secret: str, nonce: str, port: int, *, address: str) -> str:
     """What a gateway holding the local secret *secret* answers an identity read carrying *nonce*
-    with, asked on *port*: HMAC-SHA256 under the secret, over :data:`PROOF_CONTEXT`, the nonce and
-    the port. The nonce makes each proof good for one read only, and the port binds it to the
-    socket the caller reached, so a program on one port cannot ask the real gateway on another
-    for a proof and pass it on."""
-    message = f"{PROOF_CONTEXT}\n{nonce}\n{port}".encode()
+    with, asked at *address* and *port*: HMAC-SHA256 under the secret, over :data:`PROOF_CONTEXT`,
+    the nonce, the address (:func:`proof_address`) and the port. The nonce makes each proof good
+    for one read only, and the address and port bind it to the socket the caller reached: a program
+    at one address or port cannot ask the real gateway at another for a proof and pass it on."""
+    message = f"{PROOF_CONTEXT}\n{nonce}\n{proof_address(address)}\n{port}".encode()
     return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
 def _proved(said: dict[str, Any], secret: str, nonce: str, port: int) -> bool:
-    """Whether *said*, the answer to an identity read carrying *nonce* on *port*, proves its
-    gateway holds *secret*."""
+    """Whether *said*, the answer to an identity read carrying *nonce* at ``127.0.0.1``:*port*,
+    proves its gateway holds *secret*, and was asked there."""
     proof = said.get("proof")
     if not isinstance(proof, str):
         return False
-    return hmac.compare_digest(proof.encode(), gateway_proof(secret, nonce, port).encode())
+    expected = gateway_proof(secret, nonce, port, address=LOOPBACK_HOST)
+    return hmac.compare_digest(proof.encode(), expected.encode())
 
 
 def _home_secret(home: Path) -> str:
@@ -485,9 +500,10 @@ def _unproved(target: int, words: str, home: Path, said: dict[str, Any]) -> str:
         )
     return (
         f"Port {target}, {words}, is answered by a program that says it serves this home ({home}) "
-        "with a proof this home's local secret did not make, so the secret was not sent to it. If "
-        "it is this home's gateway and the home's secret was replaced since it started (another "
-        f"gateway was started on this home), restart it: {_start_command()}"
+        f"with a proof this home's local secret did not make at {LOOPBACK_HOST}, so the secret was "
+        "not sent to it. If it is this home's gateway from an older PersonalClaw, or "
+        "the home's secret was replaced since it started (another gateway was started on this "
+        f"home), restart it: {_start_command()}"
     )
 
 

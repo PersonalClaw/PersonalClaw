@@ -66,7 +66,9 @@ _STARTER = textwrap.dedent("""
                 secret = (config_dir() / ".local_secret").read_text(encoding="utf-8").strip()
                 if home_gateway.is_nonce(nonce) and secret:
                     port = self.server.server_address[1]
-                    said["proof"] = home_gateway.gateway_proof(secret, nonce, port)
+                    said["proof"] = home_gateway.gateway_proof(
+                        secret, nonce, port, address="127.0.0.1"
+                    )
                 body = json.dumps(said).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

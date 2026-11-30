@@ -79,20 +79,24 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from personalclaw.atomic_write import atomic_write
 from personalclaw.config.loader import MEMORY_VAULT_MODES
 from personalclaw.memory_vault import (
     CONFLICT_KEY,
     GENERATED_MARKER,
     HASH_KEY,
     WIKILINK_RE,
+    LinkedPage,
     body_hash,
     compose_page,
     extract_edited_value,
     frontmatter,
+    page_link,
     parse_frontmatter,
+    read_page,
+    remove_page,
     slug,
     split_page,
+    write_page,
 )
 
 logger = logging.getLogger(__name__)
@@ -472,7 +476,17 @@ class KnowledgeVault:
             page = self._dir / relpath
             mtime = float(row["mtime"])
             try:
-                text = page.read_text(encoding="utf-8")
+                text = read_page(self._dir, relpath)
+            except LinkedPage as linked:
+                # Swapped for a link: nothing is read through it, and it is left as it is. The
+                # reason is recorded, so it leaves the candidates and shows among the flags.
+                out["conflicts"] += 1
+                self._store.record_vault_examination(
+                    item_id,
+                    seen_mtime=mtime,
+                    conflict=f"the page is a link and was not read: {linked}",
+                )
+                continue
             except OSError:
                 logger.debug("knowledge vault: unreadable page %s", relpath, exc_info=True)
                 continue
@@ -606,7 +620,11 @@ class KnowledgeVault:
             # `frontmatter`, NOT `compose_page`: composing would recompute `source_hash` over
             # the owner's body and the page would read as clean on the next pass — the flag
             # would erase the very disagreement it exists to record.
-            atomic_write(page, frontmatter(fields) + "\n\n" + body.rstrip() + "\n", fsync=False)
+            write_page(
+                self._dir,
+                page.relative_to(self._dir).as_posix(),
+                frontmatter(fields) + "\n\n" + body.rstrip() + "\n",
+            )
         except OSError:
             logger.debug("knowledge vault: could not flag %s", page, exc_info=True)
 
@@ -662,7 +680,15 @@ class KnowledgeVault:
             self._record(item_id, relpath, item, content_bytes, target)
             return False
         try:
-            atomic_write(target, content_bytes, fsync=False)
+            write_page(self._dir, relpath, content_bytes)
+        except LinkedPage as linked:
+            # A page swapped for a link is left as it is: nothing is written over it.
+            self._store.record_vault_examination(
+                item_id,
+                seen_mtime=0.0,
+                conflict=f"the page is a link and was not written: {linked}",
+            )
+            return False
         except OSError:
             logger.debug("knowledge vault: write failed for %s", relpath, exc_info=True)
             return False
@@ -673,9 +699,9 @@ class KnowledgeVault:
         old_rel = str((old or {}).get("relpath") or "")
         if old_rel and old_rel != relpath:
             try:
-                (self._dir / old_rel).unlink()
+                remove_page(self._dir, old_rel)
             except OSError:
-                pass
+                pass  # a linked page, or one behind a linked folder, is left as it is
         self._record(item_id, relpath, item, content_bytes, target)
         return True
 
@@ -744,9 +770,9 @@ class KnowledgeVault:
             logger.debug("knowledge vault: cannot create %s", self._dir, exc_info=True)
             return
         target = self._dir / _README
-        if not target.exists():
+        if not target.exists() and not target.is_symlink():
             try:
-                atomic_write(target, readme(self._mode), fsync=False)
+                write_page(self._dir, _README, readme(self._mode))
             except OSError:
                 logger.debug("knowledge vault: README not written", exc_info=True)
         members: dict[str, set[str]] = {}
@@ -761,7 +787,7 @@ class KnowledgeVault:
             hub = self._dir / relpath
             if self._read(hub) != page:
                 try:
-                    atomic_write(hub, page, fsync=False)
+                    write_page(self._dir, relpath, page)
                 except OSError:
                     logger.debug("knowledge vault: tag hub %s not written", relpath, exc_info=True)
         # Prune hubs whose membership went to ZERO. Writing the ones that have members and
@@ -770,12 +796,14 @@ class KnowledgeVault:
         # that is gone, and the broken-link check then fires on a page the projection owns.
         # Found exactly that way, driving the real host.
         hubs = self._dir / _TAGS_DIR
-        if hubs.is_dir():
+        # A linked tags folder is not the vault's to list: its files are someone else's.
+        if hubs.is_dir() and not page_link(self._dir, _TAGS_DIR):
             for path in hubs.glob("*.md"):
-                if path.relative_to(self._dir).as_posix() in expected:
+                rel = path.relative_to(self._dir).as_posix()
+                if rel in expected:
                     continue
                 try:
-                    path.unlink()
+                    remove_page(self._dir, rel)
                 except OSError:
                     logger.debug("knowledge vault: stale hub %s not removed", path, exc_info=True)
 
@@ -792,9 +820,9 @@ class KnowledgeVault:
             relpath = str(row.get("relpath") or "")
             if relpath:
                 try:
-                    (self._dir / relpath).unlink()
+                    remove_page(self._dir, relpath)
                 except OSError:
-                    pass  # already gone — the row still has to go
+                    pass  # a linked page is left as it is; the row still has to go
             self._store.forget_vault_projection(str(row.get("item_id") or ""))
             collected += 1
         if collected:
@@ -841,8 +869,8 @@ class KnowledgeVault:
             # page) while still being excluded from the orphan check for the obvious reason.
             if rel in projected or rel.startswith(f"{_TAGS_DIR}/"):
                 try:
-                    linked.append((rel, path.read_text(encoding="utf-8")))
-                except OSError:
+                    linked.append((rel, read_page(self._dir, rel)))
+                except OSError:  # a linked page included: nothing is read through it
                     continue
                 continue
             if rel == _README:
@@ -873,11 +901,12 @@ class KnowledgeVault:
             "owner_deleted": sum(1 for r in flags if int(r.get("owner_deleted") or 0)),
         }
 
-    @staticmethod
-    def _read(path: Path) -> str:
+    def _read(self, path: Path) -> str:
+        """A page's text, read without following a link (``memory_vault.read_page``); ``""`` for
+        one that is not there, cannot be read, or is a link."""
         try:
-            return path.read_text(encoding="utf-8")
-        except OSError:
+            return read_page(self._dir, path.relative_to(self._dir).as_posix())
+        except (OSError, ValueError):
             return ""
 
 

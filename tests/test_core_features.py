@@ -20,6 +20,7 @@ from personalclaw.sdk.features import (
     ACCOUNT_SETTINGS,
     ADAPTIVE_THINKING,
     APPROVAL_ANSWERS,
+    APPROVALS_IN_TURNS,
     CAPABILITY_IDS,
     CHAT_TRUST,
     CLOSING_STREAMS,
@@ -55,6 +56,7 @@ pytestmark = pytest.mark.security
 OFFERED_ONCE = {
     "adaptive-thinking",
     "approval-answers",
+    "approvals-in-turns",
     "capability-ids",
     "chat-trust",
     "closing-streams",
@@ -85,6 +87,7 @@ def test_the_sdk_publishes_the_names_and_the_question():
         "ACCOUNT_SETTINGS",
         "ADAPTIVE_THINKING",
         "APPROVAL_ANSWERS",
+        "APPROVALS_IN_TURNS",
         "CAPABILITY_IDS",
         "CHAT_TRUST",
         "CLOSING_STREAMS",
@@ -114,6 +117,7 @@ def test_the_sdk_publishes_the_names_and_the_question():
     assert ACCOUNT_SETTINGS == "account-settings"
     assert ADAPTIVE_THINKING == "adaptive-thinking"
     assert APPROVAL_ANSWERS == "approval-answers"
+    assert APPROVALS_IN_TURNS == "approvals-in-turns"
     assert CAPABILITY_IDS == "capability-ids"
     assert CHAT_TRUST == "chat-trust"
     assert CLOSING_STREAMS == "closing-streams"
@@ -140,6 +144,7 @@ def test_the_sdk_publishes_the_names_and_the_question():
     for name in (
         ADAPTIVE_THINKING,
         APPROVAL_ANSWERS,
+        APPROVALS_IN_TURNS,
         CHAT_TRUST,
         CLOSING_STREAMS,
         CUT_OFF_ANSWERS,
@@ -184,6 +189,41 @@ def test_every_name_is_a_name(name):
 
 
 # ── each name is held to its contract ─────────────────────────────────────────────────────────
+
+
+def _approvals_in_turns_hold() -> None:
+    """A turn a channel runs itself keeps each approval it asked, as it ended, inside the turn in
+    the conversation's log, where the memory passes read the owner's Deny of a change to her
+    memory (``tests/test_a_turn_a_channel_runs_keeps_each_approval_it_asked.py`` drives it)."""
+    import json
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from personalclaw.declined_calls import declined_a_memory_change
+    from personalclaw.sdk.channel import (
+        ConversationLog,
+        approval_answered,
+        save_conversation_turn,
+    )
+
+    event = SimpleNamespace(
+        title="memory_remember",
+        tool_input={"content": "x"},
+        tool_kind="edit",
+        request_id="r",
+        tool_call_id="c",
+        risk_level="",
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        log = ConversationLog(Path(tmp))
+        log.init()
+        denied = approval_answered(event, "rejected")
+        save_conversation_turn(log, "t", "hi", "ok", approvals=[denied])
+        rows = log.read_messages("t")
+    assert [r["role"] for r in rows] == ["user", "permission", "assistant"]
+    assert json.loads(rows[1]["cls"])["resolved"] == "rejected"
+    assert declined_a_memory_change(rows)
 
 
 def _approval_answers_hold() -> None:
@@ -1388,6 +1428,7 @@ WITNESSES = {
     ACCOUNT_SETTINGS: _account_settings_hold,
     ADAPTIVE_THINKING: _adaptive_thinking_holds,
     APPROVAL_ANSWERS: _approval_answers_hold,
+    APPROVALS_IN_TURNS: _approvals_in_turns_hold,
     CAPABILITY_IDS: _capability_ids_hold,
     CHAT_TRUST: _chat_trust_holds,
     CLOSING_STREAMS: _closing_streams_hold,

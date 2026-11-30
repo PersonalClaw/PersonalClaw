@@ -35,7 +35,7 @@ import shutil
 import socket
 import tempfile
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -517,6 +517,36 @@ def _home_folders(pc: Path) -> dict[str, object]:
     return {"workspaces": list(this_homes_workspaces()), "personalclaw_dir": str(pc)}
 
 
+def _export_at(
+    pc: Path, rel: str, left: list[str], is_a: Callable[[Path], bool] = lambda _p: True
+) -> Path | None:
+    """Where an export reads the home's *rel*, or ``None`` when it is not what *is_a* asks or a
+    link is in the way (``home_paths.export_path``), which is then named on *left*, for the
+    manifest's ``left_out`` (:func:`_left_out`). Nothing is read, nor checkpointed, through a
+    link."""
+    try:
+        at = home_paths.export_path(pc, rel)
+    except home_paths.LinkInTheWay as link:
+        logger.warning("export: %s is not read: %s", rel, link)
+        link.put_on(left)
+        return None
+    return at if is_a(at) else None
+
+
+def _export_not_read(pc: Path, fpath: Path, left: list[str]) -> bool:
+    """Whether a file met inside a folder an export walks is a link it leaves out: a symbolic link,
+    or a hard-linked file, each named on *left* (``home_paths.not_read``)."""
+    why = home_paths.not_read(fpath)
+    if why:
+        home_paths.LinkInTheWay(fpath.relative_to(pc).as_posix(), why).put_on(left)
+    return bool(why)
+
+
+def _left_out(left: list[str]) -> dict[str, list[str]]:
+    """The manifest's ``left_out``, each path a link in the home kept out and why, when any was."""
+    return {"left_out": left} if left else {}
+
+
 def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict]:
     """Create a zip archive of PersonalClaw state. Returns (zip_bytes, manifest_dict).
 
@@ -558,11 +588,13 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
     suffix = "" if want is None else "-" + "-".join(sorted(want))
     prefix = f"personalclaw-export{suffix}-{ts}"
 
+    #: What a link in the home kept out of this export (`_export_at`, `_export_not_read`).
+    left: list[str] = []
     # Only checkpoint databases this export will actually read. `memory_index.db` is
     # deliberately absent: it is `derived=True` and no longer travels at all.
     for db_rel in ("memory.db", "learning.db"):
-        if _wanted(db_rel):
-            _wal_checkpoint(pc / db_rel)
+        if _wanted(db_rel) and (at := _export_at(pc, db_rel, left)) is not None:
+            _wal_checkpoint(at)
 
     buf = io.BytesIO()
     contents_summary: dict = {}
@@ -592,8 +624,8 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
             if not _wanted(fname):
                 continue
             covered.add(fname)
-            src = pc / fname
-            if src.is_file() and not src.is_symlink():
+            src = _export_at(pc, fname, left, is_a=Path.is_file)
+            if src is not None:
                 zf.write(str(src), f"{prefix}/{fname}")
                 contents_summary[fname] = src.stat().st_size
 
@@ -662,8 +694,8 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
             if not _wanted(db_name):
                 continue
             covered.add(db_name)
-            src = pc / db_name
-            if src.is_file() and not src.is_symlink():
+            src = _export_at(pc, db_name, left, is_a=Path.is_file)
+            if src is not None:
                 if is_sensitive_path(str(src)):
                     continue
                 db_buf = io.BytesIO()
@@ -703,11 +735,11 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
             if not _wanted(dirname):
                 continue
             covered.add(dirname)
-            src_dir = pc / dirname
+            src_dir = _export_at(pc, dirname, left, is_a=Path.is_dir)
             count = 0
-            if src_dir.is_dir():
+            if src_dir is not None:
                 for fpath in src_dir.rglob("*"):
-                    if fpath.is_symlink():
+                    if _export_not_read(pc, fpath, left):
                         continue
                     rel = fpath.relative_to(pc)
                     if not _wanted(str(rel)):
@@ -739,8 +771,8 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
         for entry in _remaining_export_paths(pc, covered=frozenset(covered)):
             if not _wanted(entry):
                 continue
-            src = pc / entry
-            if src.is_symlink() or is_sensitive_path(str(src)):
+            src = _export_at(pc, entry, left)
+            if src is None or is_sensitive_path(str(src)):
                 continue
             if src.is_file():
                 zf.write(str(src), f"{prefix}/{entry}")
@@ -748,7 +780,7 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
             elif src.is_dir():
                 count = 0
                 for fpath in src.rglob("*"):
-                    if fpath.is_symlink() or not fpath.is_file():
+                    if _export_not_read(pc, fpath, left) or not fpath.is_file():
                         continue
                     rel = fpath.relative_to(pc)
                     if not _wanted(str(rel)) or is_sensitive_path(str(fpath)):
@@ -810,6 +842,7 @@ def create_export_zip(domains: Sequence[str] | None = None) -> tuple[bytes, dict
             "excluded": sorted(excluded),
             "members": members,
             "contents": contents_summary,
+            **_left_out(left),
         }
         zf.writestr(f"{prefix}/MANIFEST.json", json.dumps(manifest, indent=2, sort_keys=True))
 

@@ -228,6 +228,16 @@ owner can neither see nor revoke.
   `"requiresCoreFeatures": ["turns-name-their-channel"]`
   (`personalclaw.sdk.features.TURNS_NAME_THEIR_CHANNEL`): a PersonalClaw without it takes no
   `source_channel`, and refuses to install or update the app.
+- **Hand each approval your turn asked to its save, as it ended.** A conversation your channel
+  runs itself asks the owner about its calls on your own prompt, so PersonalClaw's chat never
+  writes those approvals. Make one per approval with
+  `approval_answered(event, ended)` (`ended` is how it ended: `approved`, `rejected`, `expired` or
+  `cancelled`; one the turn stopped before asking is `cancelled`) and pass them all:
+  `save_conversation_turn(…, approvals=answered)`. The log keeps them inside the turn, as the
+  dashboard's own chats keep theirs, and memory reads them there: a turn in which the owner
+  denied a change to memory is never learned from. A channel that hands them declares
+  `"requiresCoreFeatures": ["approvals-in-turns"]`
+  (`personalclaw.sdk.features.APPROVALS_IN_TURNS`).
 - **Say whose message each turn answers, for as long as it runs.** Wrap the turn, from before you
   stream it to after its tools are done, in
   `with turn_asked_by(session_key, arrived_on(thread, sender, PROVIDER)):`, with the source you save

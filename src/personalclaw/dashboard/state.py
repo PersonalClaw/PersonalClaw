@@ -10,7 +10,7 @@ import re
 import time
 import traceback
 import uuid
-from collections.abc import Coroutine, Iterable, Mapping
+from collections.abc import Coroutine, Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
@@ -2230,7 +2230,14 @@ class DashboardState(DashboardWebSocketState, DashboardApprovalState):
         self.push_session_title(session.key, shown)
 
     def take_channel_turn(
-        self, log: Any, session_key: str, user_text: str, reply: str, source: Mapping[str, str]
+        self,
+        log: Any,
+        session_key: str,
+        user_text: str,
+        reply: str,
+        source: Mapping[str, str],
+        *,
+        approvals: Sequence[Any] = (),
     ) -> None:
         """A turn a channel wrote to *log* for a conversation it runs itself, also into the chat
         open here for that conversation, when one is (``llm_helpers.save_conversation_turn``).
@@ -2240,11 +2247,14 @@ class DashboardState(DashboardWebSocketState, DashboardApprovalState):
         alone was missing from it: the dashboard went on showing the conversation as it was when
         the chat was opened (or trusted, ``chat_trust``), and the save every gateway stop makes
         wrote that over the turns since. Only for the log this dashboard reads its chats from.
-        Each line records the *source* the channel wrote it with."""
+        Each line records the *source* the channel wrote it with, and the approvals the turn
+        asked (*approvals*, ``llm_helpers.ApprovalAnswered``) go in as its approval rows, as they
+        ended."""
         session = self._sessions.get(session_key.removeprefix(DASHBOARD_SESSION_PREFIX))
         if session is None or log is not self.conversation_log:
             return
         lines = [("user", user_text, "msg msg-u")]
+        lines += [("permission", answered.title, answered.record()) for answered in approvals]
         if reply:
             lines.append(("assistant", reply, "msg msg-a"))
         for role, content, cls in lines:

@@ -62,12 +62,15 @@ def test_the_app_signs_in_for_the_ready_lines_own_lifetime() -> None:
 def test_the_vectors_the_js_is_held_to_are_this_sides_answers() -> None:
     tests = _source("test/homeGateway.test.js")
     proofs = re.findall(
-        r'\{ secret: "([^"]*)", nonce: "([0-9a-f]{32})", port: (\d+), proof: "([0-9a-f]{64})" \}',
+        r'\{ secret: "([^"]*)", nonce: "([0-9a-f]{32})", port: (\d+), address: "([^"]+)", '
+        r'proof: "([0-9a-f]{64})" \}',
         tests,
     )
     assert len(proofs) >= 2, "the JS test carries no proof vectors — this rail is now blind"
-    for secret, nonce, port, proof in proofs:
-        assert home_gateway.gateway_proof(secret, nonce, int(port)) == proof, (secret, nonce, port)
+    for secret, nonce, port, address, proof in proofs:
+        made = home_gateway.gateway_proof(secret, nonce, int(port), address=address)
+        assert made == proof, (secret, nonce, port, address)
+    assert {"127.0.0.1", "::1"} <= {row[3] for row in proofs}, "the vectors name one address only"
     ids = re.findall(r'\{ resolved: "([^"]+)", id: "([0-9a-f]{16})" \}', tests)
     assert ids, "the JS test carries no home id vectors — this rail is now blind"
     for resolved, id_ in ids:

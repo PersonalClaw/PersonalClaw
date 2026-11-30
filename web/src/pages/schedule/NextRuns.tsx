@@ -68,6 +68,9 @@ export function NextRuns({ body, cron, readOnly = false, onCadence }: {
         .then(() => api.previewSchedule(JSON.parse(key) as SchedulePreviewBody, { signal: controller.signal }))
         .then((preview) => {
           if (ask !== latest.current) return
+          // A reply with no list of runs (a gateway older or newer than this page, a proxy's error page)
+          // is a failed ask, said with Retry: drawn, it threw on the list and took the form down with it.
+          if (!Array.isArray((preview as Partial<SchedulePreview> | null)?.items)) throw new Error('The next runs came back without a list of runs.')
           setShown({ preview, body: key }); setError(null); setAsking(false)
           onCadence?.(preview.cadence)
           const first = preview.outcome === 'ok' ? preview.items.find((i) => i.runs) : undefined

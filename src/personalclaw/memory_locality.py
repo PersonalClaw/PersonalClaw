@@ -1129,7 +1129,8 @@ def _place_held(state: Any, log: Any, key: str) -> place.Held:
     A subagent is read further up its chain, an app's own work has no place, and a workflow step
     has its run's project, or is read further up when no project holds the run. A chat is read
     from its open session, else its saved record (*log*, the gateway's when not given), which a
-    restore would open in the folder it records or the workspace (:func:`restored_folder`).
+    restore would open in the folder it records or the workspace (:func:`restored_folder`). A
+    *log* that is not the gateway's own is read alone: the gateway's open chats are not its.
     Raises ``place.PlaceUnreadable`` for a chat when there is neither a gateway state nor a log
     to read it from."""
     if key.startswith("subagent:"):
@@ -1145,6 +1146,15 @@ def _place_held(state: Any, log: Any, key: str) -> place.Held:
         project = _text(getattr(run, "project_id", ""))
         return place.Held("step", project_id=project) if project else place.Held("up")
     state = _gateway_state(state)
+    if (
+        log is not None
+        and state is not None
+        and getattr(state, "conversation_log", None) is not log
+    ):
+        # A log handed in that is not the gateway's own is the chat's only record: an open chat
+        # of the gateway's with the same name (chats are named by a number and the second) is
+        # another chat, so its folder is not this one's.
+        state = None
     name = _chat_name(key)
     sessions = getattr(state, "_sessions", None)
     live = sessions.get(name) if name is not None and isinstance(sessions, dict) else None

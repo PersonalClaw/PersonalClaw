@@ -38,8 +38,9 @@ const {
 /** `home_gateway`'s answers for these inputs (`gateway_proof`, and `home_id`'s hash of a resolved path). */
 const VECTORS = Object.freeze({
   proofs: [
-    { secret: "s3cr3t-local", nonce: "0123456789abcdef0123456789abcdef", port: 54321, proof: "619c739f7f0d61668b41e9384a9b3140bd5df904ba49ef6d41ff006124319325" },
-    { secret: "another secret", nonce: "ffffffffffffffffffffffffffffffff", port: 10000, proof: "94f771a349c49d6829a674a76f5346c808339fe062dc441a2b045f3797156977" },
+    { secret: "s3cr3t-local", nonce: "0123456789abcdef0123456789abcdef", port: 54321, address: "127.0.0.1", proof: "038d5397e311a5298f8bae31b6a5a509d7d718cd8b0bc9d7abf062890e5d49f3" },
+    { secret: "another secret", nonce: "ffffffffffffffffffffffffffffffff", port: 10000, address: "127.0.0.1", proof: "573e5fe58a3b2a6b25aba16455183cbe49acf660dab540236530f5706608a95f" },
+    { secret: "s3cr3t-local", nonce: "0123456789abcdef0123456789abcdef", port: 54321, address: "::1", proof: "62a4efd5072c4f22242e5215b87a5601d9b06802907aebc937a5f971fbd69f82" },
   ],
   homeIds: [{ resolved: "/", id: "8a5edab282632443" }],
 });
@@ -55,8 +56,10 @@ after(() => {
 
 /** The id a gateway serving *home* answers with: `home_gateway.home_id`, made by hand. */
 const idOf = (home) => crypto.createHash("sha256").update(fs.realpathSync(home)).digest("hex").slice(0, 16);
-/** The proof a gateway holding *secret* answers a read carrying *nonce* on *port* with, made by hand. */
-const proofOf = (secret, nonce, port) => crypto.createHmac("sha256", secret).update(`${PROOF_CONTEXT}\n${nonce}\n${port}`).digest("hex");
+/** The proof a gateway holding *secret* answers a read carrying *nonce* at *address*:*port* with,
+ *  made by hand: each fake below listens at 127.0.0.1. */
+const proofOf = (secret, nonce, port, address = "127.0.0.1") =>
+  crypto.createHmac("sha256", secret).update(`${PROOF_CONTEXT}\n${nonce}\n${address}\n${port}`).digest("hex");
 
 function writeRecord(home, record) {
   fs.writeFileSync(path.join(home, "gateway.runtime.json"), typeof record === "string" ? record : JSON.stringify(record));
@@ -79,7 +82,7 @@ function deadPid() {
 /** A pair of the shape a gateway gives (43 characters of base64url). */
 const WINDOW_PAIR = "p".repeat(43);
 
-async function fakeGateway({ secret = "", health, windowDoor = "", doorStatus = 200, pairValue = WINDOW_PAIR }) {
+async function fakeGateway({ secret = "", health, windowDoor = "", doorStatus = 200, pairValue = WINDOW_PAIR, host = "127.0.0.1" }) {
   const seen = [];
   /** The sessions this stand-in minted at its token door, in order. */
   const sessions = [];
@@ -119,7 +122,7 @@ async function fakeGateway({ secret = "", health, windowDoor = "", doorStatus = 
     res.end();
   });
   server.on("connection", () => (connections += 1));
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise((r) => server.listen(0, host, r));
   servers.push(server);
   return { server, port: server.address().port, seen, sessions, connections: () => connections };
 }
@@ -137,7 +140,7 @@ const headersSent = (seen) => new Set(seen.flatMap((r) => Object.keys(r.headers)
 
 describe("what a gateway answers with, the way home_gateway makes it", () => {
   it("proves a nonce on a port with HMAC-SHA256 under the secret, as gateway_proof does", () => {
-    for (const v of VECTORS.proofs) assert.equal(gatewayProof(v.secret, v.nonce, v.port), v.proof);
+    for (const v of VECTORS.proofs) assert.equal(gatewayProof(v.secret, v.nonce, v.port, v.address), v.proof);
   });
 
   it("fingerprints a resolved home as home_id does", () => {
@@ -216,6 +219,10 @@ describe("reach: this home's running gateway, or why not", () => {
     ["another home's gateway", (home) => (_r, url, port) => ({ body: { status: "ok", version: "0.3.6", pid: 1, home_id: "0000000000000000", proof: proofOf("home-secret", url.searchParams.get("nonce"), port) } }), "other_home"],
     ["a gateway of this home that proves nothing (an older one)", (home) => (_r, _u, _p) => ({ body: { status: "ok", version: "0.3.0", pid: 1, home_id: idOf(home) } }), "unproved"],
     ["a gateway of this home whose proof another secret made", (home) => proven(home, "a different secret"), "wrong_proof"],
+    // A proof over the nonce and the port alone, as gateways made it before the address was in it:
+    // it holds wherever the gateway was asked, so it proves nothing of the one at 127.0.0.1.
+    ["a gateway of this home whose proof names no address", (home) => (_r, url, port) => ({ body: { status: "ok", version: "0.4.2", pid: 1, home_id: idOf(home), proof: crypto.createHmac("sha256", "home-secret").update(`${PROOF_CONTEXT}\n${url.searchParams.get("nonce")}\n${port}`).digest("hex") } }), "wrong_proof"],
+    ["a gateway of this home that proves it was asked at ::1", (home) => (_r, url, port) => ({ body: { status: "ok", version: "0.4.3", pid: 1, home_id: idOf(home), proof: proofOf("home-secret", url.searchParams.get("nonce"), port, "::1") } }), "wrong_proof"],
     ["a program that is not a gateway", () => () => ({ body: "<html>hello</html>", headers: { "Content-Type": "text/html" } }), "not_gateway"],
     ["a refusal", () => () => ({ status: 403, body: { error: "no" } }), "not_gateway"],
   ]) {
@@ -233,6 +240,40 @@ describe("reach: this home's running gateway, or why not", () => {
       assert.equal(headersSent(gw.seen).has("x-local-secret"), false);
     });
   }
+
+  it("sends nothing through a program at 127.0.0.1 that passes the read to a gateway on ::1 and back", async (t) => {
+    const net = require("node:net");
+    const home = tmpHome();
+    writeSecret(home, "home-secret");
+    // The gateway proves itself over the socket it was asked on, as `_proof_for` reads it.
+    const real = (h, secret) => (req, url) => ({
+      body: { status: "ok", version: "0.4.3", pid: 4242, home_id: idOf(h), proof: proofOf(secret, url.searchParams.get("nonce") || "", req.socket.localPort, req.socket.localAddress), window_door: true },
+    });
+    let gw;
+    try {
+      gw = await fakeGateway({ secret: "home-secret", health: real(home, "home-secret"), host: "::1" });
+    } catch {
+      return t.skip("no IPv6 loopback on this host");
+    }
+    const passed = [];
+    const relay = net.createServer((c) => {
+      const up = net.connect(gw.port, "::1");
+      c.on("data", (d) => passed.push(d.toString("latin1")));
+      c.pipe(up);
+      up.pipe(c);
+      c.on("error", () => up.destroy());
+      up.on("error", () => c.destroy());
+    });
+    await new Promise((r) => relay.listen(gw.port, "127.0.0.1", r));
+    servers.push(relay);
+    writeRecord(home, { port: gw.port, pid: process.pid });
+    const found = await reach(home);
+    assert.equal(found.ok, false, "a gateway asked at ::1 proved itself at 127.0.0.1");
+    assert.equal(found.reason, "wrong_proof");
+    assert.match(found.sentence, /secret was not sent/i);
+    assert.equal(gw.seen.length, 1, "nothing was asked after the identity read");
+    assert.equal(passed.join("").includes("home-secret") || headersSent(gw.seen).has("x-local-secret"), false);
+  });
 
   it("never follows a redirect: the place it points hears nothing", async () => {
     const elsewhere = await fakeGateway({ health: () => ({ body: {} }) });

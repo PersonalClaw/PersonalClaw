@@ -158,6 +158,12 @@ ELSEWHERE: dict[tuple[str, str], str] = {
     ("snapshot.py", "restore_merge"): "the snapshot, unpacked; the home is _do_merge's",
     ("snapshot.py", "_restore_export_archive"): "the home made; what comes in is the import's",
     ("snapshot.py", "restore_main"): "the snapshot unpacked, and the home made",
+    ("durability/restore_trust.py", "say_what_comes_back.on_a_copy"): (
+        "a scratch copy of the staged trust stores, for a dry run"
+    ),
+    ("durability/restore_trust.py", "_rewrite"): (
+        "a trust store's copy in the restore's staging folder, narrowed before it is restored"
+    ),
     ("portability.py", "_wal_checkpoint"): "a database of the home an export reads",
     ("portability.py", "_backup_sqlite"): "a database copied into an export, through scratch",
     ("portability.py", "_strip_excluded_from_staged"): "the archive's staged copy",
@@ -187,6 +193,7 @@ MODULES = (
     "portability.py",
     "durability/sqlite_files.py",
     "durability/restore_items.py",
+    "durability/restore_trust.py",
     "durability/reconcile.py",
     "durability/writeback.py",
     "durability/db_merge.py",

@@ -553,8 +553,13 @@ def test_snapshot_json_names_the_snapshot_it_made_and_warns_on_stderr(tmp_path, 
     code, out, err = _snapshot(capsys, str(folder), "--json")
     assert code == 0
     (made,) = folder.glob("personalclaw-snapshot-*.tar.gz")
-    assert json.loads(out) == {"path": str(made), "bytes": made.stat().st_size}
-    assert "Skipping symlinked core file" in err and "Snapshot created" in err
+    said = json.loads(out)
+    assert {k: said[k] for k in ("path", "bytes")} == {
+        "path": str(made),
+        "bytes": made.stat().st_size,
+    }
+    assert [item.split(" ", 1)[0] for item in said["left_out"]] == ["crons.json"]
+    assert "Left out of the snapshot: crons.json" in err and "Snapshot created" in err
 
 
 def test_snapshot_list_and_json_at_once_is_a_usage_error(tmp_path, capsys):

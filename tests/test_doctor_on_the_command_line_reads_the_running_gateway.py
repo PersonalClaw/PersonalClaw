@@ -103,7 +103,9 @@ class _Gateway(BaseHTTPRequestHandler):
             said = {"status": "ok", "pid": os.getpid(), "home_id": self.home_id}
             nonce = parse_qs(url.query).get("nonce", [""])[0]
             if home_gateway.is_nonce(nonce):  # the proof it holds the secret its home holds
-                said["proof"] = home_gateway.gateway_proof(SECRET, nonce, self.server.server_port)
+                said["proof"] = home_gateway.gateway_proof(
+                    SECRET, nonce, self.server.server_port, address="127.0.0.1"
+                )
             return self._send(200, said)
         if url.path == "/api/token/local":
             if self.headers.get("X-Local-Secret") != SECRET:

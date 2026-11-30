@@ -225,7 +225,9 @@ class _FakeGateway(http.server.BaseHTTPRequestHandler):
             nonce = query.removeprefix("nonce=")
             if self.secret and home_gateway.is_nonce(nonce):
                 port = self.server.server_address[1]
-                said["proof"] = home_gateway.gateway_proof(self.secret, nonce, port)
+                said["proof"] = home_gateway.gateway_proof(
+                    self.secret, nonce, port, address="127.0.0.1"
+                )
             self._answer(200, said)
         elif self.path.startswith("/api/token/local"):
             ok = self.headers.get("X-Local-Secret") == self.secret

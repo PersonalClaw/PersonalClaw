@@ -99,7 +99,7 @@ def test_a_value_set_with_colon_equals_or_an_arrow_is_masked(surface, text: str,
         "AWS_SECRET_ACCESS_KEY := $(aws configure get aws_secret_access_key)",
         "AWS_SECRET_ACCESS_KEY:=$(aws configure get aws_secret_access_key)",
         "aws_session_token := ${AWS_SESSION_TOKEN}",
-        "password:=1234567",
+        "api_key:=1234567",
     ],
     ids=[
         "an arrow function",
@@ -114,5 +114,6 @@ def test_a_value_set_with_colon_equals_or_an_arrow_is_masked(surface, text: str,
 def test_an_arrow_function_or_a_reference_stays_as_written(text: str):
     """A bare ``=>`` is an arrow function as often as a map, so only a quoted value after it is
     read. After an AWS name, a ``$`` reference stays whatever operator sets it. And ``:=`` keeps
-    ``=``'s floor of eight characters."""
+    ``=``'s floor of eight characters, on a name that has one (a password is masked at any
+    length)."""
     assert redact_credentials(text)[0] == text
