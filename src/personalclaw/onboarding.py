@@ -223,7 +223,6 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
         "first_success",
         "name_draft",
         "explain_asked",
-        "yolo_lasting_noted",
     }
     unknown = sorted(set(patch) - known)
     if unknown:
@@ -247,15 +246,11 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
 
     if "explain_asked" in patch and not isinstance(patch["explain_asked"], bool):
         raise ValueError("'explain_asked' must be a boolean")
-    if "yolo_lasting_noted" in patch and not isinstance(patch["yolo_lasting_noted"], bool):
-        raise ValueError("'yolo_lasting_noted' must be a boolean")
 
     state = load_onboarding_state()
 
     if "explain_asked" in patch:
         state["explain_asked"] = patch["explain_asked"]
-    if "yolo_lasting_noted" in patch:
-        state["yolo_lasting_noted"] = patch["yolo_lasting_noted"]
 
     if "step" in patch:
         step = patch["step"]
@@ -285,3 +280,14 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
 
     _save_entity_settings(_ENTITY, state)
     return state
+
+
+def mark_yolo_lasting_noted() -> None:
+    """Record that a start has left the note saying YOLO is on until the owner turns it off
+    (``dashboard.server``). Server-only: no request writes it, so no client can turn the note off,
+    and :func:`merge_onboarding_state` refuses it as an unknown field."""
+    from personalclaw.providers.entity_routes import _save_entity_settings
+
+    state = load_onboarding_state()
+    state["yolo_lasting_noted"] = True
+    _save_entity_settings(_ENTITY, state)

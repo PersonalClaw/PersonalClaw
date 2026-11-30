@@ -284,3 +284,12 @@ async def test_the_status_says_whether_yolo_lasts_until_she_turns_it_off(home, t
         status = await (await client.get("/api/status")).json()
     assert status["yolo"] is True and status["yolo_lasting"] is lasting
     assert (status["yolo_expires_in"] is None) is lasting
+
+
+def test_no_request_can_turn_the_note_off(home):
+    """The marker is the gateway's alone: the onboarding PATCH refuses it as an unknown field."""
+    from personalclaw import onboarding
+
+    with pytest.raises(ValueError, match="Unknown field"):
+        onboarding.merge_onboarding_state({"yolo_lasting_noted": True})
+    assert onboarding.load_onboarding_state()["yolo_lasting_noted"] is False
