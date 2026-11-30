@@ -964,7 +964,9 @@ const SWALLOW_BUDGET: Record<string, number> = {
   // 4 → 3: the read of whose read-only labels the owner trusts left. The trust is sealed to each tool
   // she saw, and each server's row carries it (`readOnlyTrust`), so there is no second read to stand
   // in for when it fails.
-  'pages/tools/ToolsPage.tsx': 3,
+  // 3 → 2: the connection pool's read left with its tile. Settings › Diagnostics reads it now, and says
+  // when it can't (`pages/settings/ToolServerConnections.tsx`).
+  'pages/tools/ToolsPage.tsx': 2,
   'pages/triggers/TriggersListPage.tsx': 1,
   // TWO swallows fixed here, and the second is the reason a line citation is a poor spec: the ledger
   // read (`:150`, the line #532 and #2940 both name) said "No runs recorded yet", and the VERSION read
@@ -1791,8 +1793,7 @@ const SAYS_IT_ANOTHER_WAY: Record<string, string> = {
   // The machine's strip, shared with the dashboard, says each failed read with `InlineError` and
   // a retry ("Couldn't read the gateway's status.").
   'settings/system': "the strip it shares with the dashboard says each failed read with InlineError",
-  // An unread log level selects no level; the live tail says when its stream is disconnected.
-  'settings/diagnostics': 'an unread log level selects none, and the tail says when it is disconnected',
+  // (settings/diagnostics left this list: its tool server connections say a failed read with LoadError.)
   // It writes LoadError's headline itself, inside an `InlineError` with a Retry.
   'settings/tool-output': "it writes LoadError's headline itself, in an InlineError with a Retry",
 }
