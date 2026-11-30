@@ -1099,12 +1099,47 @@ _ALLOCATES = (
     "subprocess.run([sys.executable, '-c', \"x = b'x' * (200 * 1024 * 1024)\"], check=True)"
 )
 
+#: The runner in a fresh, small interpreter of its own, as CI starts it (``python -I
+#: tools/ci/run.py``). A job's peak is ``wait4``'s ``ru_maxrss``, and on Linux a child's starts at
+#: the high-water mark of the process that started it (``exec`` keeps the old address space's
+#: peak), so a job run from inside a pytest worker that had grown past 2 GB read the worker's size,
+#: not its own. Its arguments: the repository, the run's folder and the job's argv as JSON. It
+#: prints the result's code, peak and violations as JSON. Its user database names
+#: ``the-real-home`` under the run's folder (:data:`_PLANTED_REAL_HOME`).
+PEAK_RUNNER = """\
+import json, os, pwd, sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from tools.ci import run
+
+base, argv = Path(sys.argv[2]), json.loads(sys.argv[3])
+_entry = pwd.getpwuid
+pwd.getpwuid = lambda uid: pwd.struct_passwd(
+    [*_entry(uid)[:5], str(base / "the-real-home"), *_entry(uid)[6:]]
+)
+r = run.run_job(argv, cwd=base, scratch=run.Scratch.create(base / "scratch"),
+                path=os.environ["PATH"], timeout=60.0)
+print(json.dumps({"code": r.code, "peak_mb": r.peak_mb, "violations": list(r.violations)}))
+"""
+
 
 def test_a_job_reports_the_peak_memory_of_the_largest_process_under_it(tmp_path):
-    """The job's own process is small; the process it starts holds 200 MB."""
-    result = _run(tmp_path, [sys.executable, "-c", _ALLOCATES])
-    assert result.code == run.OK, result.violations
-    assert result.peak_mb is not None and 200 <= result.peak_mb < 2048, result.peak_mb
+    """The job's own process is small; the process it starts holds 200 MB. The runner is a fresh
+    interpreter, as CI's is, so the peak read is the job's and never the test worker's."""
+    job = json.dumps([sys.executable, "-c", _ALLOCATES])
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", PEAK_RUNNER, str(REPO), str(tmp_path), job],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    assert result["code"] == run.OK, result["violations"]
+    peak = result["peak_mb"]
+    assert peak is not None and 200 <= peak < 2048, peak
 
 
 def test_a_job_stopped_past_its_time_reports_no_peak(tmp_path):
