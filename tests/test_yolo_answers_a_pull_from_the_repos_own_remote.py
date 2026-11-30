@@ -267,6 +267,7 @@ MADE_WITH_SETTINGS = [
     "git init --template=/tmp/tpl",
     "git init --template /tmp/tpl fresh",
     "git -c init.templateDir=/tmp/tpl init fresh",
+    "git --config-env=init.templateDir=TPL init fresh",
     "GIT_TEMPLATE_DIR=/tmp/tpl git init fresh",
     "env GIT_TEMPLATE_DIR=/tmp/tpl git init fresh",
     "git clone -c remote.origin.url=https://code.example.org/x.git /tmp/src fresh",
@@ -287,7 +288,14 @@ def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_
 
 @pytest.mark.parametrize(
     "command",
-    ["git init", "git init fresh", "git clone /tmp/src fresh", "git -c user.name=x status"],
+    [
+        "git init",
+        "git init fresh",
+        "git clone /tmp/src fresh",
+        "git -c user.name=x status",
+        # A `-c` that lasts only as git runs, as PersonalClaw's own git starts a clone.
+        "git -c core.fsmonitor= clone https://code.example.org/x.git fresh",
+    ],
 )
 def test_making_a_repository_plainly_is_still_the_agent_s(tmp_path, command):
     assert owner_only.named_in(command, cwd=tmp_path) is None, command
