@@ -500,7 +500,9 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
                 ))}
               </div>
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto py-1"
+            {/* The tree's rows run the list's width, and the list's row clips sideways for the panel's slide
+                (`ui/ListBesideDetail`): `px-1` keeps each row's 2 px ring and its 2 px offset inside it. */}
+            <div data-files-scroller="" className="min-h-0 flex-1 overflow-y-auto px-1 py-1"
               onDragOver={!showResults && activeRoot ? (e) => { e.preventDefault(); setRootDrop(true) } : undefined}
               onDragLeave={() => setRootDrop(false)}
               onDrop={!showResults && activeRoot ? (e) => {
