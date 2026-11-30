@@ -999,7 +999,8 @@ command it runs (`run_bounds`, `apps/launch_egress.py`):
   The agent cannot change that address: `git remote add`, `set-url`, `rename`, `remove`,
   `set-branches` and `git config` write `.git/config`, which only you may change, and so does making
   a repository with settings of its own (`git init --template`, `git clone -c`, `--config` or
-  `--template`, or git settings handed in by a variable in front of git or through `env`). A pull or
+  `--template`, or git settings handed in by a variable in front of git, through `env`, an export
+  or a file the command sources). A pull or
   fetch with `-c`, `-C`, `--upload-pack`, `--all`, submodules, a remote helper (`ext::`), a
   `file://` or path remote, or anything else beside it still asks. A network command that sends
   anything still asks, and so do any other host the command doesn't name and a download link
