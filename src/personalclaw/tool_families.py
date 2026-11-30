@@ -6,7 +6,7 @@ reads only the call's tool, its kind and its declaration, never a guess that wid
 
 * PersonalClaw's own tools, by :data:`CORE_FAMILIES`, an exact lookup by name: the native
   built-ins, the tools of the apps it ships, and the tool server an agent CLI is handed. A call an
-  agent CLI makes to one through that server is that tool's (``acp.mcp_servers.core_tool_titled``).
+  agent CLI makes to one through that server is that tool's (``core_tool_names.core_tool_titled``).
   Each of these tools has a row, and each row names one of them, so a tool added without a row,
   or a row left behind by a renamed tool, fails ``tests/test_tool_families.py``.
 * A shell call (``task_modes.is_shell_invocation``) is a command.
@@ -23,28 +23,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Mapping
 
+from personalclaw.core_tool_names import core_tool_titled
 from personalclaw.turns import Family
-
-#: The name PersonalClaw's own tool server goes by in every agent CLI's configuration, and so in
-#: the titles each CLI gives a call to it (:func:`core_tool_titled`).
-CORE_SERVER_NAME = "personalclaw-core"
-
-
-def core_tool_titled(title: str) -> str:
-    """The ``personalclaw-core`` tool a call's title names as claude-code, codex or kiro-cli titles
-    a call to it (``acp.mcp_servers._core_call``), read from the title alone; ``""`` for any other
-    title. For a record that keeps a call's title and nothing that could check it further (a
-    declined call's)."""
-    title = title or ""
-    for prefix in (
-        f"mcp__{CORE_SERVER_NAME}__",
-        f"mcp.{CORE_SERVER_NAME}.",
-        f"Running: @{CORE_SERVER_NAME}/",
-    ):
-        if title.startswith(prefix):
-            return title[len(prefix) :]
-    return ""
-
 
 _READ = (
     "read_file",

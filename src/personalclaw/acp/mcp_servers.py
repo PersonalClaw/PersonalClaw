@@ -48,7 +48,7 @@ from typing import Any, NamedTuple
 
 # The core tool server's name and the tool a call's title names, which the families of tools are
 # read by too, so they are defined there.
-from personalclaw.tool_families import CORE_SERVER_NAME, core_tool_titled  # noqa: F401
+from personalclaw.core_tool_names import CORE_SERVER_NAME, core_tool_titled  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

@@ -27,10 +27,6 @@ MODULE = "personalclaw.tool_families"
 
 #: The modules that import ``tool_families``, each a surface that says a call in words.
 WORDS: dict[str, str] = {
-    "src/personalclaw/acp/mcp_servers.py": (
-        "the core tool server's name and the tool a call's title names, defined beside the "
-        "families that are read by them"
-    ),
     "src/personalclaw/turn_rows.py": "each tool part of a typed turn carries its family",
 }
 

@@ -26,6 +26,7 @@ from scripts import generate_structural_baseline as gen
 #: The units of the typed turn, each outside the cycle.
 KEPT_OUT = (
     "chat_text",
+    "core_tool_names",
     "run_result",
     "tool_families",
     "turn_origin",

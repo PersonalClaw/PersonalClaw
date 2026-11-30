@@ -238,6 +238,7 @@
       "command_unsplit",
       "context_gauge",
       "context_segmentation",
+      "core_tool_names",
       "credential_locations",
       "cron_clock",
       "documents",
