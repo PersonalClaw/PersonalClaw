@@ -7123,7 +7123,8 @@ export interface OnboardingState {
   /** Whether "How should I explain things?" was asked (claimed just before its window opened, or
    *  answered), so it is asked once. */
   explain_asked?: boolean
-  /** Set once a start has left the note that YOLO is on until you turn it off. */
+  /** Set once a start has left the note that YOLO is on until you turn it off. Read only: the
+   *  gateway sets it, and the onboarding PATCH refuses it. */
   yolo_lasting_noted?: boolean
 }
 /** `name_draft` in `onboarding.json` (`_NAME_DRAFT_SCHEMA` in `personalclaw/onboarding.py`). */
