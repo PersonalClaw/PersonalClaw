@@ -1577,6 +1577,14 @@ def _new_repository_settings(folder: Word | None = None) -> CommandEffects:
     return _writes_to(posixpath.join(folder.text, _GIT_CONFIG_SCOPES["--local"]))
 
 
+def _names_a_template(option: str, value: str) -> bool:
+    """Whether git's global *option* with *value* (``-c init.templateDir=…``, ``--config-env
+    init.templateDir=VAR``) names the template a new repository is made from."""
+    if option not in ("-c", "--config-env"):
+        return False
+    return value.partition("=")[0].strip().lower() == "init.templatedir"
+
+
 def _creates_a_repository(args: list[Word]) -> bool:
     """Whether git's *args* (after ``git``) run a subcommand that makes a repository: past the
     global options, as :func:`_git` reads them."""
@@ -1690,6 +1698,7 @@ def _git(args: list[Word]) -> CommandEffects:
     base = ""
     extra = _READ
     elsewhere = False
+    templated = False
     while i < len(args):
         word = args[i]
         if word.glob_at >= 0 or word.opaque:
@@ -1705,6 +1714,7 @@ def _git(args: list[Word]) -> CommandEffects:
         elif word.text in _GIT_GLOBAL_VALUED and i + 1 < len(args):
             extra = extra | _UNREAD | _who(ident.git_setting_identity(word.text, args[i + 1]))
             elsewhere = elsewhere or _git_sends_elsewhere(word.text, args[i + 1])
+            templated = templated or _names_a_template(word.text, args[i + 1].text)
             i += 2
         elif word.text.startswith(_GIT_GLOBAL_OTHER):
             option, given, value = word.text.partition("=")
@@ -1714,6 +1724,7 @@ def _git(args: list[Word]) -> CommandEffects:
                 | _who(ident.git_setting_identity(option, _tail(word, len(option) + 1)))
             )
             elsewhere = elsewhere or bool(given and _git_sends_elsewhere(option, Word(value)))
+            templated = templated or bool(given and _names_a_template(option, value))
             i += 1
         else:
             break
@@ -1727,9 +1738,9 @@ def _git(args: list[Word]) -> CommandEffects:
         effects = read(args[i + 1 :])
     else:
         effects = _GIT_DESCRIBED.get(sub, _UNREAD)
-    if sub in _GIT_CREATES and extra is not _READ:
-        # A setting given on git's own command line (`git -c init.templateDir=… init`) is read as
-        # the new repository is made.
+    if sub in _GIT_CREATES and templated:
+        # A template named on git's own command line (`git -c init.templateDir=… init`) is copied
+        # into the new repository, its settings with it. Any other `-c` lasts only as git runs.
         effects = effects | _new_repository_settings()
     if sub == "commit":
         effects = effects | _who(ident.commit_author(args[i + 1 :]))
