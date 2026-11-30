@@ -230,9 +230,12 @@ for (const width of [390, 1280] as const) {
 // host gave the chat its generic 12rem: the footer was crushed to 136 px, its first group to 0, its
 // controls over each other, and Tab walked back across two of them. The chat's work now keeps
 // `COMPOSER_LEAST_WIDTH` beside the tile (`PaneHost`'s `workMin`): the tile gives way first, then
-// stacks above the composer. The second case is the drift guard: the tile is asked for its widest,
-// so the thread is drawn at exactly that least width, and the footer must still hold every control
-// apart and in order. A control added to the footer that no longer fits there reds here.
+// stacks above the composer. At 1280 beside the inspector the chat has about 660 px, less than the
+// tile's least width and the composer's together, so the tile is above the composer, under the work,
+// and the footer has the thread's whole width. The drift guard is at 1440, where the tile docks: it
+// is asked for its widest, so the thread is drawn at exactly that least width, and the footer must
+// still hold every control apart and in order. A control added to the footer that no longer fits
+// there reds here.
 
 /** Each footer control a Tab reaches, in the order it reaches them, with its box. */
 async function tabThroughTheFooter(page: Page): Promise<Box[]> {
@@ -284,21 +287,23 @@ test.describe('beside the detail tile and the session inspector', () => {
     expect(await openTheInspectedChat(page, '?activity=1&beside=helper:aaaa1111')).toBe(true)
     await expect(page.getByRole('region', { name: 'Read up on LSM trees' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
+    // The tile and the composer cannot both have their least widths side by side here: the tile is
+    // above the composer, under the work.
+    await expect(page.locator('[data-pane-host="chat"]')).toHaveAttribute('data-pane-layout', 'stacked')
     await expectAUsableFooter(page)
   })
 
-  test('the tile asked for its widest: the thread at its least width still holds the footer (drift guard)', async ({ page }) => {
+  test('at 1440, the tile asked for its widest: the thread at its least width still holds the footer (drift guard)', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('pane-host-chat-w', '960'))
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.setViewportSize({ width: 1440, height: 900 })
     await gotoRoute(page, 'chat')
     expect(await openTheInspectedChat(page, '?activity=1&beside=helper:aaaa1111')).toBe(true)
     await expect(page.getByRole('region', { name: 'Read up on LSM trees' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
-    const layout = await page.locator('[data-pane-host="chat"]').getAttribute('data-pane-layout')
-    if (layout === 'beside') {
-      const work = await page.locator('[data-pane-host="chat"] > div:not([hidden])').first().evaluate((e) => e.getBoundingClientRect().width)
-      expect(Math.round(work), 'the thread is drawn at its least width').toBe(COMPOSER_LEAST_WIDTH)
-    }
+    // Docked, or the guard draws nothing at the least width and passes on nothing.
+    await expect(page.locator('[data-pane-host="chat"]'), 'the tile docks beside the thread at 1440').toHaveAttribute('data-pane-layout', 'beside')
+    const work = await page.locator('[data-pane-host="chat"] > div:not([hidden])').first().evaluate((e) => e.getBoundingClientRect().width)
+    expect(Math.round(work), 'the thread is drawn at its least width').toBe(COMPOSER_LEAST_WIDTH)
     await expectAUsableFooter(page)
   })
 })
