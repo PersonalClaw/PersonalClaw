@@ -42,6 +42,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **The chat-completions endpoint ends `finish_reason: "stop"` only for an answer, where every turn ended so before: a reply cut off part way ends `"length"` with the text that arrived, a turn waiting on an approval answers `409 needs_approval`, and a stopped or failed turn `502` with its code, each in OpenAI's error shape with `x-should-retry: false`, so an OpenAI client raises it once, to catch and branch on by its `code`.**
 - **`personalclaw run --format streaming-json` starts with a `run_started` record and ends with the `run_result` that `--format json` prints: a reader of the turn's frames skips the lines whose `type` is `run_started` or `run_result`, and reads the last line for how the run ended.**
 - **Automations' first tab, the list of what runs on its own, is called Triggers.**
+- **The Triggers list's filter for the automations an app brings is called App automations.**
 - **The Nix flake installs 0.4.2.**
 
 ### Fixed
