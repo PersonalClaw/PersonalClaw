@@ -216,3 +216,25 @@ def test_list_chats_is_the_chat_list(log: ConversationLog) -> None:
         "",
     )
     assert first.messages == len(log.read_messages("dashboard:first"))
+
+
+def test_a_file_attached_in_the_logs_own_home_reads_as_the_file_attached(tmp_path: Path) -> None:
+    """The home whose attachment folders hold what was attached to a chat is the one its log keeps
+    it in, here not this test's home: a file there reads as the file attached, never a mention."""
+    home = (tmp_path / "another-home").resolve()
+    kept = ConversationLog(base_dir=home / "sessions")
+    kept.init()
+    text = (CORPUS / "files.jsonl").read_text(encoding="utf-8")
+    kept._path(KEY).write_text(
+        text.replace("@HOME@", json.dumps(str(home))[1:-1]), encoding="utf-8"
+    )
+
+    message = ChatLog(kept).messages(KEY)[0]
+
+    files = [(p.ref.id, p.name) for p in message.parts if isinstance(p, turns.FilePart)]
+    assert files == [
+        (f"{home}/uploads/chart.png", "chart.png"),
+        (f"{home}/screenshots/snip.png", "snip.png"),
+    ]
+    mentioned = [p.ref for p in message.parts if isinstance(p, turns.MentionPart)]
+    assert not any(ref.startswith(str(home)) for ref in mentioned), mentioned
