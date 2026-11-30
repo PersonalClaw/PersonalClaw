@@ -154,6 +154,10 @@ async def test_a_model_that_never_answers_is_said_to_be_silent(monkeypatch):
         row = await asyncio.wait_for(_row(), timeout=5)
     assert row.ok is False
     assert row.detail == "Faster Whisper turbo didn't say whether it can run within 1 second."
+    assert row.remedy == (
+        "No automatic fix — restart PersonalClaw, or pick another speech model in Settings → "
+        "Models & Providers → Models."
+    )
 
 
 @pytest.mark.asyncio
