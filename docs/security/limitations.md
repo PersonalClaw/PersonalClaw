@@ -501,7 +501,7 @@ another) at mode 0600. The file that configures them holds a `{{secret:…}}`
 reference, resolved where the value is used (`src/personalclaw/config/secret_refs.py`), and only
 against the credentials of that file's owner: an app cannot name another app's key, a provider's,
 or a Secrets-panel credential in its settings and receive it. An MCP
-server variable you mark plain (the Add form's **Plain values**) stays readable in `mcp.json`
+server variable you mark plain (the Add form's **Other variables**) stays readable in `mcp.json`
 and travels with an export. One named like a token, secret, password or API key is stored
 whatever you mark. Snapshots and exports carry the references and never the store, so
 restoring onto another machine means entering those secrets again.

@@ -23,7 +23,7 @@ describe('the Tool groups tile', () => {
     expect(screen.getByText('Off: every session loads every tool.')).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Tool groups' })).toBeTruthy()
     expect(screen.queryByText(/What each surface/)).toBeNull()
-    expect(screen.queryByText(/costs context on every turn/)).toBeNull()
+    expect(screen.queryByText(/less context used on every turn/)).toBeNull()
   })
 
   it('keeps a group this install cannot offer in view', () => {
@@ -38,7 +38,7 @@ describe('the Tool groups tile', () => {
     expect(details.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(details)
     expect(screen.getByText(/What each surface would start with/)).toBeTruthy()
-    expect(screen.getByText(/costs context on every turn/)).toBeTruthy()
+    expect(screen.getByText(/less context used on every turn/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Hide details' }).getAttribute('aria-expanded')).toBe('true')
   })
 
