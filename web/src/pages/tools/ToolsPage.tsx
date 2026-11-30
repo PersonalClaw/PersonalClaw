@@ -27,7 +27,7 @@ import { useQueryParam, useQueryFlag, type RouteProps } from '../../app/useQuery
 import { useQuery, invalidateKeys } from '../../lib/data'
 import { refreshKinds, useChatSocket } from '../../lib/useChatSocket'
 import { readableErrText } from '../../lib/errText'
-import { api, hasApiCode, ApiError, type ToolItem, type McpServer, type McpServerDefinition, type McpTransport, type ImportableMcpServer, type ImportableMcpList, type ImportableTool, type ToolLoadFailure, type McpPoolStats, type ToolGroupsData, type McpSignInClientNeeded } from '../../lib/api'
+import { api, hasApiCode, ApiError, type ToolItem, type McpServer, type McpServerDefinition, type McpTransport, type ImportableMcpServer, type ImportableMcpList, type ImportableTool, type ToolLoadFailure, type ToolGroupsData, type McpSignInClientNeeded } from '../../lib/api'
 import { isKnownTrustTier, trustTierHint, trustTierLabel } from '../../lib/trustTier'
 import { schemaProps } from './schema'
 import { serverHealth } from './serverHealth'
@@ -41,7 +41,6 @@ import { ToolInspector } from './ToolInspector'
 import { ToolGroupsTile } from './ToolGroupsTile'
 import { ReadOnlyTrustReview, trustChangeSentence, trustChanges, trustQuestion } from './ReadOnlyTrustReview'
 import { PageTitle } from '../../ui/PageTitle'
-import { TOUCH_TARGET } from '../../ui/Toggle'
 
 /** Tools = the capability catalog agents invoke. Grouped by provider — native
  *  built-in providers plus connected MCP servers (shown with health + inline
@@ -137,7 +136,6 @@ interface ToolsIndexData {
    *  Settings › Security, since this read names none. Absent from a copy cached before it existed. */
   importTools?: ImportableTool[]
   /** `null` when the pool could not be read: the tile is then not drawn at all. */
-  poolStats: McpPoolStats | null
   groups: ToolGroupsData | null
   // The names of servers granted `elicitation/create` — the per-server right to
   // interrupt a tool call and ask the user a question. Empty on a fresh install; `null` when
@@ -147,8 +145,8 @@ interface ToolsIndexData {
 
 export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQuery'>) {
   const { data, error: loadErr, refresh } = useQuery<ToolsIndexData>('tools:index', async () => {
-    const [idx, importable, poolStats, groups, elicitationServers] = await Promise.all([
-      // 🔴 The reads below are tolerated on purpose — a dead MCP server or an unreachable pool
+    const [idx, importable, groups, elicitationServers] = await Promise.all([
+      // 🔴 The reads below are tolerated on purpose — a dead MCP server or an unreadable list
       // must not hide the built-in tools, and `load_failures` makes per-tool breakage first-class on
       // this surface. The INDEX is different in kind: it IS the collection, so substituting `[]` for
       // its rejection made a failed read render "No tools · Tools are the capabilities agents can
@@ -162,9 +160,8 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
       // Names no tool to look in: another tool's setup is read only for her Look in press below,
       // or on every visit once she turned it on in Settings › Security.
       api.importableMcp().catch(failedRead),
-      api.mcpPoolStats().catch(() => null),
       api.toolGroups().catch(() => null),
-      // Tolerated like the four above — an unreadable config must not hide the tool list — but
+      // Tolerated like the three above — an unreadable config must not hide the tool list — but
       // with `null`, never `[]`. `[]` was defended here as the fail-closed answer, and for the
       // DISPLAY it was: every grant rendered off. But a fabricated `[]` also paints a granted
       // server as not granted, so its switch would offer to grant what is already granted and
@@ -176,7 +173,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
       importable: isFailedRead(importable) ? null : importable.servers, importableError: isFailedRead(importable) ? importable.failed : '',
       importUnreadable: isFailedRead(importable) ? [] : importable.unreadable,
       importTools: isFailedRead(importable) ? [] : (importable.tools ?? []),
-      poolStats, groups, elicitationServers,
+      groups, elicitationServers,
     }
   }, { persist: true })
   // 🔴 THE SERVER CARDS ARE THEIR OWN READ, AND THE GATEWAY SAYS WHEN TO READ THEM AGAIN. They were
@@ -203,7 +200,6 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
   const importableError = data?.importableError ?? ''
   const importUnreadable = data?.importUnreadable ?? []
   const importTools = data?.importTools ?? []
-  const poolStats = data?.poolStats ?? null
   /** `null` while unread or unreadable: no grant can be written from it. */
   const elicitationServers = data?.elicitationServers ?? null
   const groupsInfo = data?.groups ?? null
@@ -642,7 +638,6 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
               {!filtered && loadFailures.length > 0 && <LoadFailures failures={loadFailures} />}
               {!filtered && serversUnread && <ServersUnread error={serversError} onRetry={load} />}
               {!filtered && groupsInfo && <ToolGroupsTile data={groupsInfo} onChanged={load} />}
-              {!filtered && <McpPoolTile stats={poolStats} />}
               {groups?.map((g) => <GroupBlock key={g.key} g={g} openName={openName} onOpen={setOpenName} onToggleServer={toggleServer} onEditServer={(sv) => setEditing(sv.name)} onRemoveServer={removeServer} onToggleTool={toggleTool} onToggleProvider={toggleProvider} onReconnect={reconnectServer} reconnecting={reconnecting} elicitationGranted={!g.server ? false : elicitationServers ? elicitationServers.includes(g.server.name) : null} onToggleElicitation={toggleElicitation} onToggleReadOnlyTrust={toggleReadOnlyTrust} onReviewReadOnlyTrust={(sv) => { void reviewReadOnlyTrust(sv) }} onSignIn={(sv) => { void signIn(sv) }} onSignOut={signOut} pendingSignIn={pendingSignIn?.name === g.server?.name ? pendingSignIn : null} onAllow={(sv) => { void allowServer(sv) }} allowing={allowing} />)}
               {importSection}
             </div>
@@ -655,60 +650,6 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
           onSubmit={(client) => { const sv = servers.find((x) => x.name === clientPrompt.server); return sv ? signIn(sv, client) : Promise.resolve(false) }} />}
       </>
     </ListBesideDetail>
-  )
-}
-
-/** The MCP connection-pool observability tile — surfaces the live pool snapshot
- *  (shared vs per-session connections) + lifetime spawn/reuse counters so the user can
- *  see pooling working. Hidden when the pool could not be read or knows no server yet
- *  (no pool activity → no tile clutter). */
-/** Exported for test: the gate (which pool states render at all) and the conditional Evicted cell
- *  are only observable by rendering the tile against a stubbed stats object — jsdom reports every
- *  box as 0, so nothing about them is measurable from layout. */
-export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
-  const [open, setOpen] = useState(false)
-  // `configured_servers` joins the gate: the old condition was `live_connections || spawns`, so a
-  // pool with servers CONFIGURED but none spawned yet rendered nothing — exactly the state where
-  // "the pool knows about N servers and has opened none" is the useful fact. A configured pool with
-  // no activity is a real answer; an empty pool is the only thing worth hiding.
-  if (!stats) return null
-  if (!(stats.live_connections || stats.spawns || stats.configured_servers)) return null
-  const cells: Array<{ label: string; value: number | undefined; hint: string }> = [
-    // Configured leads: it is the denominator the other numbers are read against — 0 live out of 1
-    // configured means something different from 0 live out of 6.
-    { label: 'Configured', value: stats.configured_servers, hint: 'MCP servers the pool knows about, whether or not a connection is open' },
-    { label: 'Live', value: stats.live_connections, hint: 'Open MCP connections right now' },
-    { label: 'Shared', value: stats.shared_conns, hint: 'Poolable servers shared across sessions (one process each)' },
-    { label: 'Per-session', value: stats.session_conns, hint: 'Stateful servers isolated to one session' },
-    { label: 'Reused', value: stats.reused, hint: 'Calls served by an existing connection instead of a new spawn' },
-    { label: 'Spawns', value: stats.spawns, hint: 'Connections started this process lifetime' },
-    { label: 'Reaped', value: stats.reaps, hint: 'Idle connections swept to reclaim memory' },
-    // Evicted is the ONLY counter here tied to session lifecycle rather than pooling: session
-    // expiry drops that session's isolated connections (shared ones are untouched). Shown only
-    // when non-zero — on the common single-session install it is permanently 0, and a zero cell
-    // beside six live ones reads as a metric that is broken rather than one that has not happened.
-    ...(stats.evicted ? [{ label: 'Evicted', value: stats.evicted, hint: 'Per-session connections dropped when their session expired (shared connections are untouched)' }] : []),
-  ]
-  // Above the Tools list, so at rest one line: how many servers the pool knows and how many are live.
-  // Details holds the rest of its counters.
-  return (
-    <div>
-      <div className="flex flex-wrap items-center gap-s">
-        <Server size={14} className="text-on-surface-low" />
-        <span data-type="caption" className="text-on-surface-low uppercase tracking-wide">MCP connection pool</span>
-        <span data-type="caption" className="text-on-surface-low">· {stats.configured_servers ?? 0} configured, {stats.live_connections ?? 0} live</span>
-        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className={`ml-auto ${TOUCH_TARGET}`}>{open ? 'Hide details' : 'Details'}</Button>
-      </div>
-      {open && <div className="mt-s grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
-        {cells.map((c) => (
-          <div key={c.label} title={c.hint}
-            className="rounded-lg border border-outline-variant/40 bg-surface-container/50 px-3 py-2">
-            <div className="text-on-surface text-[1.25rem] tabular-nums leading-tight">{c.value ?? 0}</div>
-            <div data-type="caption" className="text-on-surface-low">{c.label}</div>
-          </div>
-        ))}
-      </div>}
-    </div>
   )
 }
 
