@@ -67,7 +67,10 @@ describe('the row the list and the panel share', () => {
     expect(row, 'the row is marked').not.toBeNull()
     const classes = row.className.split(/\s+/)
     expect(classes).toContain('overflow-x-clip')
-    expect(classes.filter((c) => /^overflow-(hidden|clip|y-(hidden|clip))$/.test(c)), 'nothing clips it vertically').toEqual([])
+    // Plain or behind a variant (`md:`, `@xl:`), which clips at that width; and no inline style either.
+    expect(classes.filter((c) => /(^|:)overflow-(hidden|clip|y-(hidden|clip))$/.test(c)), 'nothing clips it vertically').toEqual([])
+    const [x = '', y = x] = row.style.overflow.split(/\s+/).filter(Boolean)
+    expect([row.style.overflowY, y].filter((v) => v === 'hidden' || v === 'clip'), 'no inline style clips it vertically').toEqual([])
   })
 })
 
