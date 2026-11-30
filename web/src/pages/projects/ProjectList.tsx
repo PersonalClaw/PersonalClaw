@@ -347,7 +347,11 @@ export function ProjectListPage({ navigate, onOpenTasks, query, setQuery }: {
   // Each project's threads, newest first: its card counts its chats and shows its last two.
   const threadsOf = useMemo(() => {
     const by = new Map<string, Thread[]>()
-    for (const t of threads) by.set(t.projectId, [...(by.get(t.projectId) ?? []), t])
+    for (const t of threads) {
+      const list = by.get(t.projectId)
+      if (list) list.push(t)
+      else by.set(t.projectId, [t])
+    }
     for (const list of by.values()) list.sort((a, b) => b.activeAt - a.activeAt)
     return (pid: string) => by.get(pid) ?? []
   }, [threads])
