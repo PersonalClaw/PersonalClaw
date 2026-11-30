@@ -37,11 +37,15 @@ the 100 ms bound, in a run the change never touched, and the row passed alone in
 from __future__ import annotations
 
 import asyncio
+import json
 import random
 import re
+import subprocess
 import sys
+import textwrap
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from loop_held import held, watch
@@ -155,12 +159,12 @@ _HELD_SWITCH = 60.0
 
 
 def _wakes_while_it_plans(
-    tmp_path, monkeypatch, *, then=lambda: None
+    tmp_path, monkeypatch, *, then=lambda: None, cold: bool = False
 ) -> tuple[object, list[tuple[float, float, str]]]:
     """The consolidate action awaited on this thread's loop, and each of the loop's 1 ms sleeps
     while it plans: how long the wake held the loop past its sleep (:func:`loop_held.held`), its
     wall time past the sleep, and what it held for. *then* runs after the untimed first run and
-    before the timed one (a plant)."""
+    before the timed one (a plant); *cold* times the first run itself, with none before it."""
     monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path))
     items = _many()
     monkeypatch.setattr(kmp, "_open_store", lambda: object())
@@ -177,9 +181,10 @@ def _wakes_while_it_plans(
         # Once on a few items first, untimed: the action's first run in a process loads its
         # modules and its config from disk on the loop, about 70 ms on a Mac, a cost of the first
         # call that a worker which ran another test first has already paid, and no planner moves.
-        monkeypatch.setattr(kmp, "_load_items", lambda store: items[:20])
-        await action()
-        monkeypatch.setattr(kmp, "_load_items", lambda store: items)
+        if not cold:
+            monkeypatch.setattr(kmp, "_load_items", lambda store: items[:20])
+            await action()
+            monkeypatch.setattr(kmp, "_load_items", lambda store: items)
         then()
         run = asyncio.ensure_future(action())
         wakes: list[tuple[float, float, str]] = []
@@ -197,6 +202,59 @@ def _wakes_while_it_plans(
         return await run, wakes
 
     return asyncio.run(awaited_on_this_loop())
+
+
+#: The longest a wake of the loop may be held in the action's first run in a process, which loads
+#: its modules and reads its config on the loop, all of it the wall time of blocking calls:
+#: measured on a Mac at 77 to 180 ms at a load of 18 and up to 432 ms at 40, and the plant at
+#: 1.3 s against a bound of 1.0 s. Coarse, so a runner at a load past 100 stays under it; the
+#: warm planner row above holds the loop to 100 ms.
+_COLD_BOUND = 2.0
+
+#: How long the planted first run blocks the loop: past :data:`_COLD_BOUND`.
+_COLD_PLANTED = 2.4
+
+#: The child that runs the action once, cold: a fresh interpreter that has imported only this
+#: module, as a worker has when it collects it. With a second argument it plants a blocking load
+#: of :data:`_COLD_PLANTED` in the action's first call on the loop (its store's opening). It prints
+#: the worst wake, held, and what it held for.
+_COLD_CHILD = textwrap.dedent("""
+    import json, sys, tempfile, time
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import pytest
+    import test_graph_maintenance_lets_the_gateway_answer as row
+
+    def slow_open():
+        time.sleep(row._COLD_PLANTED)
+        return object()
+
+    monkeypatch = pytest.MonkeyPatch()
+    plant = (lambda: monkeypatch.setattr(row.kmp, "_open_store", slow_open)) if sys.argv[2:] else (
+        lambda: None
+    )
+    try:
+        result, wakes = row._wakes_while_it_plans(
+            Path(tempfile.mkdtemp()), monkeypatch, then=plant, cold=True
+        )
+    finally:
+        monkeypatch.undo()
+    print(json.dumps({"ok": bool(result.success), "held": max(wakes)[0], "says": row._said(wakes)}))
+    """)
+
+
+def _cold(*plant: str) -> dict:
+    """The action's first run in a fresh child interpreter (:data:`_COLD_CHILD`), as it reports."""
+    child = subprocess.run(
+        [sys.executable, "-c", _COLD_CHILD, str(Path(__file__).parent), *plant],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert child.returncode == 0, child.stderr[-2000:]
+    cold = json.loads(child.stdout.strip().splitlines()[-1])
+    assert cold["ok"], cold
+    return cold
 
 
 def _said(wakes: list[tuple[float, float, str]]) -> str:
@@ -366,3 +424,18 @@ def test_a_slow_run_names_its_passes_in_the_log(monkeypatch, caplog):
     assert said == [
         "graph maintenance took 41.6 s: knowledge_consolidation 41.2 s, similarity_edges 0.4 s"
     ], said
+
+
+def test_the_actions_first_run_in_a_process_holds_the_loop_within_its_bound():
+    """What this guards: the action's own first-run imports and config read on the loop, not the
+    planner. The row above times the action after one untimed run, so that first run in a process
+    is pinned here instead, in a fresh interpreter, against its own bound (:data:`_COLD_BOUND`)."""
+    cold = _cold()
+    assert cold["held"] < _COLD_BOUND, cold["says"]
+
+
+def test_a_first_run_that_blocks_the_loop_fails_the_cold_bound():
+    """🔴 The plant: a blocking load of :data:`_COLD_PLANTED` in the action's first call on the
+    loop. The wake it blocks is held past :data:`_COLD_BOUND`, so the row above fails on it."""
+    cold = _cold("plant")
+    assert cold["held"] >= _COLD_BOUND, cold["says"]
