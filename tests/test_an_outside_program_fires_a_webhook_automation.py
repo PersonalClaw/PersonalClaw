@@ -32,6 +32,7 @@ from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 from signed_in_gateway import Gateway, signed_in_gateway
 
+from personalclaw.triggers import claims
 from personalclaw.triggers import tools as trigger_tools
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
@@ -107,6 +108,22 @@ async def _runs(gw: Gateway, automation: str, *, at_least: int = 1) -> list[dict
         assert status == 200, body
         if len(body["runs"]) >= at_least or time.monotonic() > deadline:
             return body["runs"]
+        await asyncio.sleep(0.05)
+
+
+async def _ended(gw: Gateway, automation: str, *, runs: int = 1) -> None:
+    """Wait until the automation's *runs* runs have ended: each in its history and none still
+    holding its claim. A fire sent while a run holds it is held (``409``, "still running from an
+    earlier request", `triggers.held`), so a row that fires twice waits for the first to end, as
+    that answer tells a program to."""
+    trigger_id = automation.removeprefix("store:")
+    deadline = time.monotonic() + 10
+    while True:
+        done = await _runs(gw, automation, at_least=runs)
+        idle = claims.read_claim(trigger_id, base_dir=gw.home) is None
+        if (len(done) >= runs and idle) or time.monotonic() > deadline:
+            assert len(done) >= runs and idle, (done, "a claim is still held" if not idle else "")
+            return
         await asyncio.sleep(0.05)
 
 
@@ -207,6 +224,9 @@ async def test_a_plain_create_prints_the_token_alone_and_the_explained_curl_fire
             f"{shlex.quote(gw.url(f'/api/triggers/{automation}/fire'))}"
         )
         assert status == 202, body
+        # The second fire waits for this run to end, or a loaded runner holds it at the
+        # automation's claim (409), as it would hold the program's.
+        await _ended(gw, automation)
 
         assert inbound_cmd(parse(["inbound", "webhook", "create", automation, "--explain"])) == 0
         out, err = capsys.readouterr()
