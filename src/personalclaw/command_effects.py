@@ -270,15 +270,21 @@ def _names_a_delete(command: str) -> bool:
     return bool(names & _REMOVERS) or ("find" in names and "-delete" in words)
 
 
+def _text_makes_a_repository(text: str) -> bool:
+    """Whether *text*, read as loose words, names git and a subcommand that makes a repository."""
+    words = [w for w in _LOOSE_BREAKS.split(re.sub(r"[\\'\"]", "", text)) if w]
+    return "git" in {w.rsplit("/", 1)[-1] for w in words} and bool(_GIT_CREATES & set(words))
+
+
 def _names_new_repository_settings(command: str) -> bool:
     """Whether *command*, a line this reader cannot split into commands (a function's body, a
     subshell), makes a repository with git and names a way to hand it settings of its own
     (:func:`_new_repository_settings`): read so, since what the reading cannot split it cannot say
     stays clear of them."""
+    if not _text_makes_a_repository(command):
+        return False
     words = [w for w in _LOOSE_BREAKS.split(re.sub(r"[\\'\"]", "", command)) if w]
     names = {w.rsplit("/", 1)[-1] for w in words}
-    if "git" not in names or not _GIT_CREATES & set(words):
-        return False
     return (
         any(
             w.startswith(_GIT_CREATE_SETTINGS_ENV)
@@ -287,7 +293,7 @@ def _names_new_repository_settings(command: str) -> bool:
             for w in words
         )
         or ("clone" in words and "-c" in words)
-        or bool({"source", "eval"} & names)
+        or bool({"source", "eval", "alias"} & names)
         or _SOURCES_A_FILE.search(command) is not None
     )
 
@@ -1653,9 +1659,10 @@ def _builtin_of(one: Simple) -> tuple[str, list[Word]]:
 
 
 def _runs_unseen(name: str, args: list[Word]) -> bool:
-    """Whether builtin *name* with *args* runs in the shell itself what this reading cannot see: a
-    file it sources (``source``, ``.``), or words ``eval`` is given with a value put in."""
-    return name in ("source", ".") or (name == "eval" and any(w.opaque for w in args))
+    """Whether builtin *name* with *args* may run in the shell itself what this reading does not
+    read: a file it sources (``source``, ``.``), words ``eval`` parses again, or an alias, which a
+    shell expands into the commands after it. Read so, never parsed a second time."""
+    return name in ("source", ".") or (name in ("eval", "alias") and bool(args))
 
 
 def _exports_git_settings(builtin: Word, args: list[Word]) -> bool:
@@ -1691,6 +1698,16 @@ def _makes_a_repository(one: Simple) -> bool:
     return k < len(words) and ident.is_git(words[k]) and _creates_a_repository(words[k + 1 :])
 
 
+def _aliases_a_repository(one: Simple) -> bool:
+    """Whether *one* defines an alias that makes a repository with git, or one whose words are
+    not all written out: what the alias's name runs later is then a repository being made."""
+    name, args = _builtin_of(one)
+    if name != "alias" or not args:
+        return False
+    values = " ".join(w.text.partition("=")[2] or w.text for w in args)  # `gi=git init …`
+    return any(w.opaque for w in args) or _text_makes_a_repository(values)
+
+
 def _hands_new_repository_settings(simple: list[Simple]) -> bool:
     """Whether a command in which git makes a repository hands it settings of its own through the
     shell, in a way one simple command's reading cannot see: ``GIT_TEMPLATE_DIR`` or a
@@ -1698,7 +1715,7 @@ def _hands_new_repository_settings(simple: list[Simple]) -> bool:
     ``typeset`` or ``local`` ``-x``) whose name is not written out, read as one of them (it fails
     closed), or a file sourced (``source``, ``.``) or words ``eval`` runs that the reading cannot
     see, either of which may set anything."""
-    if not any(_makes_a_repository(one) for one in simple):
+    if not any(_makes_a_repository(one) or _aliases_a_repository(one) for one in simple):
         return False
     allexport = False
     for one in simple:
@@ -1709,8 +1726,6 @@ def _hands_new_repository_settings(simple: list[Simple]) -> bool:
         name, args = _builtin_of(one)
         if _runs_unseen(name, args):
             return True
-        if name == "eval" and args:  # its words, read as written, run as a command of the shell
-            name, args = args[0].text, args[1:]
         operands = [w for w in args if not w.text.startswith("-")]
         if _exporting(name, args) and any(w.opaque or "$" in w.text for w in operands):
             return True
