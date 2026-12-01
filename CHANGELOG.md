@@ -8,6 +8,11 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
+### Added
+
+- **The chat box has two pickers, Agent and Model, and a gear at its right edge that holds the chat's mode and its Execution Boundary (permission, folder, memory), and opens Chat preferences. Whatever of these is not the default (Plan, YOLO, Incognito) is named beside the gear, and a project's start box has the same gear.**
+- **Bring in helpers, a switch in the chat's gear, is on unless you turn it off. Off, the chat's agent starts no helpers on its own, and neither does a helper it already started: their `subagent_run` is refused with `helpers_off` and told to do the work itself. A helper already running finishes its work, and one you start yourself still starts. Whatever is off is named beside the gear (No helpers). `PATCH /api/chat/sessions/{session}/helpers` sets it.**
+
 ### Changed
 
 - **The Nix flake installs 0.4.3.**

@@ -10,8 +10,9 @@ import { describedBy } from '../../../test/describedBy'
 
 // ── Chat preferences hold the rare overrides ───────────────────────────────────────────────────
 //
-// This chat's explanations, its reply style and Optimize sit behind one gear on the chat box, and
-// the footer keeps what is picked often. A pick applies at once to this chat only and says Saved;
+// This chat's explanations, its reply style and Optimize sit in a window the chat's gear opens
+// ("Reply style, explanations, Optimize", under its task mode and Execution Boundary), and the
+// footer keeps what is picked often. A pick applies at once to this chat only and says Saved;
 // before the chat exists it is held and written as the chat is created, before the first message
 // is sent. The gear shows a dot while the chat states a choice of its own and its description says
 // which. Optimize this draft closes the window, says the optimizer is at work, and offers the
@@ -123,6 +124,7 @@ beforeEach(async () => {
     // answers with the style the chat holds.
     setSessionReplyStyle: (_s, style) => { h.style = String(style); return Promise.resolve({ ok: true, ...voice(h.style) }) },
     setSessionExplain: (_s, explain) => Promise.resolve({ ok: true, ...voice(h.style, String(explain)) }),
+    setSessionHelpers: (_s, on) => Promise.resolve({ ok: true, helpers: on }),
     optimizePrompt: () => Promise.resolve({ changed: true, optimized: 'A clearer plan for the garden, please' }),
     sendChat: () => Promise.resolve({ disposition: 'started', message_id: 'msg_01jbxq3c6m8n9p2r4s5t6v7w8x', accepted_at: '2026-11-01T09:01:00+00:00' }),
     stopChat: () => Promise.resolve({ ok: true }),
@@ -151,10 +153,13 @@ function type(text: string) {
   act(() => { editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } }) })
 }
 
+/** The window, through the gear's menu, as a pointer opens it. */
 async function openPreferences() {
   fireEvent.click(gear())
+  fireEvent.click(await screen.findByRole('button', { name: 'Reply style, explanations, Optimize' }))
   return screen.findByRole('dialog', { name: 'Chat preferences' })
 }
+const DEFAULTS_SAID = 'Mode: Agent · Permission: Normal · Memory: Persistent · Helpers: On. Mode, permission and more, for this chat.'
 
 const saidSaved = (el: HTMLElement) => within(el).queryAllByRole('status').some((s) => s.textContent === 'Saved')
 
@@ -164,7 +169,7 @@ describe('the chat box', () => {
     expect(gear().getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('button', { name: /^Reply style/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Optimize prompt (⌘↵)' })).toBeNull()
-    expect(gear().compareDocumentPosition(screen.getByRole('button', { name: /^Task mode: / })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(gear().closest('[data-composer-actions]'), 'at the composer’s right edge').not.toBeNull()
   })
 
   it('shows the dot and names what this chat changed on a chat with its own choices', async () => {
@@ -176,7 +181,7 @@ describe('the chat box', () => {
 
   it('shows none on a chat that follows its defaults', async () => {
     await open()
-    expect(gear()).toHaveAccessibleDescription('Chat preferences: explanations, reply style and Optimize, for this chat.')
+    expect(gear()).toHaveAccessibleDescription(DEFAULTS_SAID)
     expect(gear().getAttribute('title')).toBeNull()
     expect(document.querySelector('[data-prefs-changed]')).toBeNull()
   })
@@ -185,7 +190,7 @@ describe('the chat box', () => {
     h.detail = chat({ reply_style_agent_default: 'terse', reply_style_effective: 'terse', reply_style_source: 'agent' })
     await open()
     expect(document.querySelector('[data-prefs-changed]')).toBeNull()
-    expect(gear()).toHaveAccessibleDescription('Chat preferences: explanations, reply style and Optimize, for this chat.')
+    expect(gear()).toHaveAccessibleDescription(DEFAULTS_SAID)
   })
 })
 
@@ -193,7 +198,7 @@ describe('the Chat preferences window', () => {
   it('holds Explanations, Reply style with its note word for word, and Optimize this draft with its key', async () => {
     await open()
     const win = await openPreferences()
-    expect(gear().getAttribute('aria-expanded')).toBe('true')
+    expect(gear().getAttribute('aria-expanded'), 'the gear’s menu closed as the window opened').toBe('false')
     const lead = document.getElementById(win.getAttribute('aria-describedby') ?? '')
     expect(lead?.textContent).toBe('For this chat only. Your defaults and the agent stay as they are.')
     const explanations = within(win).getByRole('radiogroup', { name: 'Explanations' })
@@ -457,5 +462,24 @@ describe('on a chat not created yet', () => {
     expect(result.current.replyStyle.pill.choice).toBe('terse')
     expect(result.current.replyStyle.pill.preview?.instruction).toContain('[EXPLANATIONS: briefly]')
     expect(result.current.explain.choice.choice).toBe('briefly')
+  })
+
+  it('holds Bring in helpers off, then writes it after create and before the first send', async () => {
+    const { result } = mount()
+    act(() => result.current.helpers.onToggle(false))
+    expect(result.current.helpers.on).toBe(false)
+    expect(called('setSessionHelpers')).toEqual([])
+    act(() => result.current.setInput('Plan the garden for spring'))
+    await act(async () => { await result.current.send() })
+    const order = h.calls.map(([n]) => n).filter((n) => ['createChatSession', 'setSessionHelpers', 'navigate', 'sendChat'].includes(n))
+    expect(order).toEqual(['createChatSession', 'setSessionHelpers', 'navigate', 'sendChat'])
+    expect(called('setSessionHelpers')).toEqual([[NEW_KEY, false]])
+  })
+
+  it('writes nothing for Bring in helpers left on, which every chat already is', async () => {
+    const { result } = mount()
+    act(() => result.current.setInput('Plan the garden for spring'))
+    await act(async () => { await result.current.send() })
+    expect(called('setSessionHelpers')).toEqual([])
   })
 })

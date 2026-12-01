@@ -713,8 +713,21 @@ export const OPENERS: Opener[] = [
   // Voice mode (#4963): hands-free on, the composer's 64 px orb listening. It is the composer's own
   // state with no address, so it is opened here rather than listed in `routes.ts`.
   { label: 'composer voice mode', route: 'chat', open: openVoiceMode },
-  // Chat preferences (the gear on the chat box): this chat's explanations, its reply style and
-  // Optimize, in a compact window.
+  // The chat's gear at the composer's right edge: its task mode and Execution Boundary menus, and
+  // the way to the Chat preferences window.
+  {
+    label: 'chat gear',
+    route: 'chat',
+    open: async (page) => {
+      const gear = page.getByRole('button', { name: 'Chat preferences' })
+      if (!(await gear.count())) return { skip: 'no Chat preferences button on #/chat' }
+      await gear.click()
+      await expect(page.getByRole('menu', { name: 'Execution boundary' })).toBeVisible()
+      return true
+    },
+  },
+  // Chat preferences (through the gear): this chat's explanations, its reply style and Optimize,
+  // in a compact window.
   {
     label: 'chat preferences',
     route: 'chat',
@@ -722,6 +735,9 @@ export const OPENERS: Opener[] = [
       const gear = page.getByRole('button', { name: 'Chat preferences' })
       if (!(await gear.count())) return { skip: 'no Chat preferences button on #/chat' }
       await gear.click()
+      const more = page.getByRole('button', { name: 'Reply style, explanations, Optimize' })
+      // A build from before the gear held a menu opened the window at once.
+      if (await more.count()) await more.click()
       await expect(page.getByRole('dialog', { name: 'Chat preferences' })).toBeVisible()
       return true
     },

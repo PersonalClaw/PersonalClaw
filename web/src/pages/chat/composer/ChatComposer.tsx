@@ -34,9 +34,9 @@ import { PasteCards } from './PasteCards'
 import { QueueStack } from './QueueStack'
 import { KeptDraftLine, WaitingSends } from './WaitingSends'
 import { AutoNudgeMenuItem } from './AutoNudgeMenuItem'
-import { ChatPreferencesGear, ChatPreferencesWindow, changedHere } from './ChatPreferences'
+import { ChatPreferencesMenu, ChatPreferencesWindow, changedHere } from './ChatPreferences'
 import { returnFocusTo } from '../../../ui/useFocusTrap'
-import { ExecutionBoundary, PERMISSION_MODES, TaskModePill, said, useBoundaryReading } from './ExecutionBoundary'
+import { ExecutionBoundaryPanel, PERMISSION_MODES, said, useBoundaryReading } from './ExecutionBoundary'
 import { MEMORY_MODES } from '../memoryModeCopy'
 import { WidgetDraftChips } from './WidgetDraftChips'
 import { publishChatEnvironment, useBoundaryAsks } from '../inspector/chatEnvironment'
@@ -95,7 +95,7 @@ export function ChatComposer({ composer, stream, sessionId, started, navigate, o
   /** The reply being read out, which hands-free waits on. */
   speakingTurn: number | null
 }) {
-  const { acpFor, editorKeep, activatePlanMode, startGoalLoop, applySelection, chooseApproval, chooseTaskMode, postureKnown, bindingsAnswered, artifactPickerOpen, attach, attachError, attachSnip, attachedPaths, captureProvider, captureScreenArea, composerRef, data, historyTexts, input, insertPrompt, knowledgePickerOpen, livePasteBlocks, memoryMode, mentionedArtifacts, mentionedFiles, mentionedKnowledge, replyStyle, explain, preferencesOpen, setPreferencesOpen, focusComposerSoon, notice, onLargePaste, onMentionFile, onMentionKnowledge, openAgentSignal, openModelSignal, openProjectSignal, openReasoningSignal, optimize, optimizing, pinScreenFrame, preOptimize, projectId, promptPaletteOpen, recallPrompt, removePaste, revertOptimize, routingSuggestion, screenShare, selection, send, setArtifactPickerOpen, setAttachError, setAttachedPaths, setComposerFocused, setKnowledgePickerOpen, setMemoryMode, setMentionedArtifacts, setMentionedFiles, setMentionedKnowledge, setPreOptimize, setProjectId, setPromptPaletteOpen, setSelection, setSnip, snip, stop, takeBack, toast, transcribe, uploadAborts, uploadHold, uploads, setRoutingSuggestion, widgetDraft, widgetSuggestion, addWidgetSuggestion, dismissWidgetSuggestion, clearWidgetDraft, editInput, touchComposer, takeBackQueued, fillHold, replaceDraft, sendWithPrompt, keptDraft, waitingSends, setInput } = composer
+  const { acpFor, editorKeep, activatePlanMode, startGoalLoop, applySelection, chooseApproval, chooseTaskMode, postureKnown, bindingsAnswered, artifactPickerOpen, attach, attachError, attachSnip, attachedPaths, captureProvider, captureScreenArea, composerRef, data, historyTexts, input, insertPrompt, knowledgePickerOpen, livePasteBlocks, memoryMode, mentionedArtifacts, mentionedFiles, mentionedKnowledge, replyStyle, explain, helpers, preferencesOpen, setPreferencesOpen, focusComposerSoon, notice, onLargePaste, onMentionFile, onMentionKnowledge, openAgentSignal, openModelSignal, openProjectSignal, openReasoningSignal, optimize, optimizing, pinScreenFrame, preOptimize, projectId, promptPaletteOpen, recallPrompt, removePaste, revertOptimize, routingSuggestion, screenShare, selection, send, setArtifactPickerOpen, setAttachError, setAttachedPaths, setComposerFocused, setKnowledgePickerOpen, setMemoryMode, setMentionedArtifacts, setMentionedFiles, setMentionedKnowledge, setPreOptimize, setProjectId, setPromptPaletteOpen, setSelection, setSnip, snip, stop, takeBack, toast, transcribe, uploadAborts, uploadHold, uploads, setRoutingSuggestion, widgetDraft, widgetSuggestion, addWidgetSuggestion, dismissWidgetSuggestion, clearWidgetDraft, editInput, touchComposer, takeBackQueued, fillHold, replaceDraft, sendWithPrompt, keptDraft, waitingSends, setInput } = composer
   const { sessionRef, turns, streaming, turnPhase, turnAct, turnEnding, takesSteers, sessionSkillsEpoch, queued, setQueued, steered, followups, setFollowups, contextPct, contextWindow, contextParts, sessionCost, autoChain, startedBy, sharedThread, workingDir } = stream
   // What the draft carries besides its words: a send that carries any of it is queued for a turn of
   // its own, never steered into the running one (`useChatComposer`'s mid-turn send), so the button
@@ -410,20 +410,22 @@ export function ChatComposer({ composer, stream, sessionId, started, navigate, o
           handsFree={{ confirmationPhrases: voiceCfg.confirmation_phrases, exitPhrases: voiceCfg.exit_phrases, speaking: speakingTurn !== null, muteWhileSpeaking: voiceCfg.duplex_mute_enabled }}
           onReplace={(v) => { replaceDraft(v); if (preOptimize !== null) setPreOptimize(null); if (followups.length) setFollowups([]) }} draftHoldsWidgetMessage={!!widgetDraft} onHandsFreeStart={() => notice.clear('voice-input')} onHandsFreeSubmit={(t) => { void send(t, { inputOrigin: 'voice' }) }}
           screenShare={{ available: screenShare.available, sharing: screenShare.sharing, disabledReason: screenShare.disabledReason, onToggle: screenShare.toggle }}
-          hostPills={(
-            <>
-              <ChatPreferencesGear wrapRef={gearWrap} open={preferencesOpen} changed={changedHere(replyStyle.pill, explain.choice)}
-                onOpen={() => { afterPreferences.current = () => returnFocusTo(gearWrap.current?.querySelector('button')); setPreferencesOpen(true) }} />
-              <TaskModePill value={selection.taskMode ?? 'agent'} onChoose={chooseTaskMode} />
-              {/* In an app's conversation the app's grant decides every turn and a choice here
-                  would be overwritten by it, so the permission mode shows that grant and is not
-                  hers to move (the notice above the composer says why too). */}
-              <ExecutionBoundary approval={approval} onApproval={chooseApproval} openSignal={boundaryAsks}
-                lockedReason={startedBy ? `${startedBy.name}'s permissions decide this chat, not yours` : undefined}
-                memoryMode={memoryMode} onMemoryMode={!sessionId ? setMemoryMode : undefined}
-                folder={folder} onChangeFolder={started && sessionRef.current ? onChangeFolder : undefined}
-                reading={boundaryReading} />
-            </>
+          preferences={(
+            // One gear at the right edge holds the task mode, the permission (the Execution
+            // Boundary) and the rarer overrides (the owner's pick A, 2026-11-27).
+            <ChatPreferencesMenu wrapRef={gearWrap} changed={changedHere(replyStyle.pill, explain.choice)}
+              taskMode={selection.taskMode ?? 'agent'} onTaskMode={chooseTaskMode} approval={approval} memoryMode={memoryMode} helpers={helpers} openSignal={boundaryAsks}
+              onMore={() => { afterPreferences.current = () => returnFocusTo(gearWrap.current?.querySelector('button')); setPreferencesOpen(true) }}
+              boundary={(close, refused) => (
+                // In an app's conversation the app's grant decides every turn and a choice here
+                // would be overwritten by it, so the permission mode shows that grant and is not
+                // hers to move (the notice above the composer says why too).
+                <ExecutionBoundaryPanel approval={approval} onApproval={chooseApproval} close={close} onRefused={refused}
+                  lockedReason={startedBy ? `${startedBy.name}'s permissions decide this chat, not yours` : undefined}
+                  memoryMode={memoryMode} onMemoryMode={!sessionId ? setMemoryMode : undefined}
+                  folder={folder} onChangeFolder={started && sessionRef.current ? onChangeFolder : undefined}
+                  reading={boundaryReading} />
+              )} />
           )} />
       </div>
       <AnimatePresence onExitComplete={() => { const then = afterPreferences.current; afterPreferences.current = null; then?.() }}>

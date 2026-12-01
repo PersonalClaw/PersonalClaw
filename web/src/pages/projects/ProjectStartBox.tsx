@@ -10,9 +10,10 @@ import { Composer } from '../../ui/Composer'
 import type { ComposerControls, ComposerValue } from '../../ui/composer/types'
 import { IconButton } from '../../ui/IconButton'
 import { returnFocusTo } from '../../ui/useFocusTrap'
-import { ChatPreferencesGear, ChatPreferencesWindow, changedHere } from '../chat/composer/ChatPreferences'
-import { ExecutionBoundary, TaskModePill, useBoundaryReading } from '../chat/composer/ExecutionBoundary'
+import { ChatPreferencesMenu, ChatPreferencesWindow, changedHere } from '../chat/composer/ChatPreferences'
+import { ExecutionBoundaryPanel, useBoundaryReading } from '../chat/composer/ExecutionBoundary'
 import { useExplainChoice } from '../chat/composer/useExplainChoice'
+import type { HelpersSwitch } from '../chat/composer/useHelpersSwitch'
 import { useInTurn, useReplyStyle } from '../chat/composer/useReplyStyle'
 
 /** ── A project's start box: the chat's own composer, handing its draft to a new chat here ──────
@@ -78,7 +79,13 @@ export function ProjectStartBox({ projectId, name, folder, offReason, folderMiss
   const prefWrites = useInTurn()
   const replyStyle = useReplyStyle(() => null, prefWrites)
   const explain = useExplainChoice(() => null, replyStyle.adoptPreview, prefWrites)
-  const picked = useRef<Pick<NewChatPicks, 'replyStyle' | 'explain'>>({})
+  const picked = useRef<Pick<NewChatPicks, 'replyStyle' | 'explain' | 'helpers'>>({})
+  // Bring in helpers, held until the chat is made: only off is handed on, as every chat starts on.
+  const [helpersOn, setHelpersOn] = useState(true)
+  const helpers: HelpersSwitch = {
+    on: helpersOn, refused: '',
+    onToggle: (on) => { setHelpersOn(on); picked.current = { ...picked.current, helpers: on ? undefined : false } },
+  }
   const [preferencesOpen, setPreferencesOpen] = useState(false)
   const gearWrap = useRef<HTMLSpanElement>(null)
   const reading = useBoundaryReading(null, true, '')
@@ -110,18 +117,22 @@ export function ProjectStartBox({ projectId, name, folder, offReason, folderMiss
         controls={START_CONTROLS} data={data} selection={selection} onSelect={pick}
         onAttach={(fs) => setFiles((prev) => [...prev, ...fs.filter((f) => !prev.some((p) => p.name === f.name && p.size === f.size))])}
         sendHeldReason={offReason} settled
-        hostPills={(
-          <>
-            <ChatPreferencesGear wrapRef={gearWrap} open={preferencesOpen} changed={changedHere(replyStyle.pill, explain.choice)}
-              onOpen={() => setPreferencesOpen(true)} />
-            <TaskModePill value={selection.taskMode ?? 'agent'} onChoose={async (m) => { pick({ taskMode: m }); return null }} />
-            <ExecutionBoundary approval={selection.approval ?? 'normal'} onApproval={async (a) => {
-              const refused = await refusalOf(a)
-              if (!refused) pick({ approval: a })
-              return refused
-            }}
-              memoryMode={memoryMode} onMemoryMode={setMemoryMode} folder={folder} reading={reading} />
-          </>
+        preferences={(
+          // The chat's gear, as on a new chat: the task mode, the Execution Boundary and the rarer
+          // overrides.
+          <ChatPreferencesMenu wrapRef={gearWrap} changed={changedHere(replyStyle.pill, explain.choice)}
+            taskMode={selection.taskMode ?? 'agent'} onTaskMode={async (m) => { pick({ taskMode: m }); return null }}
+            approval={selection.approval ?? 'normal'} memoryMode={memoryMode} helpers={helpers}
+            onMore={() => setPreferencesOpen(true)}
+            boundary={(close, refused) => (
+              <ExecutionBoundaryPanel approval={selection.approval ?? 'normal'} close={close} onRefused={refused}
+                onApproval={async (a) => {
+                  const said = await refusalOf(a)
+                  if (!said) pick({ approval: a })
+                  return said
+                }}
+                memoryMode={memoryMode} onMemoryMode={setMemoryMode} folder={folder} reading={reading} />
+            )} />
         )} />
       {files.length > 0 ? (
         <ul aria-label="Attached files" className="flex min-w-0 flex-wrap gap-xs">

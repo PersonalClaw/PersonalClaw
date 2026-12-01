@@ -123,7 +123,7 @@ function page(start: string, query: Record<string, string> = {}) {
 }
 
 async function pickMemory(label: string) {
-  fireEvent.click(await screen.findByRole('button', { name: /^Execution boundary:/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Chat preferences' }))
   const menu = await screen.findByRole('menu', { name: 'Execution boundary' })
   fireEvent.click(within(menu).getAllByRole('menuitemradio').find((r) => (r.textContent ?? '').startsWith(label))!)
 }
@@ -174,7 +174,7 @@ describe('an open chat', () => {
 describe('a new chat', () => {
   it('takes the tint as soon as a private mode is chosen for it, and loses it again', async () => {
     page('')
-    await screen.findByRole('button', { name: /^Execution boundary:/ })
+    await screen.findByRole('button', { name: 'Chat preferences' })
     await settle()
     expect(surface().getAttribute('data-memory-mode')).toBeNull()
     expect(tint()).toBe('')
@@ -189,7 +189,7 @@ describe('a new chat', () => {
   it.each(['Incognito', 'Temporary'])('kept as %s, keeps the tint through its first send, before its first read lands', async (label) => {
     h.newKey = `chat-31-${label.toLowerCase()}`
     const address = page('new', { seed: 'What does the parser keep?' })
-    await screen.findByRole('button', { name: /^Execution boundary:/ })
+    await screen.findByRole('button', { name: 'Chat preferences' })
     await settle()
     await pickMemory(label)
     await waitFor(() => expect(tint()).toBe(theTint()))

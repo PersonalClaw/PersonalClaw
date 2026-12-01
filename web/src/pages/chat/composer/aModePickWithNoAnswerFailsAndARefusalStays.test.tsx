@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react'
+import { gear, onGear } from '../../../test/chatGear'
 import { runState } from '../../../test/runState'
 
 // ── A mode pick the gateway never answers fails visibly, and a refusal stays until it is seen ────
@@ -200,20 +201,16 @@ async function open() {
   await settle()
 }
 
-/** The control that holds an axis, under either name it has had, and the menu it opens. */
-const AXES = {
-  permission: { trigger: /^(Execution boundary|Permission mode):/, menu: /^(Execution boundary|Permission mode)$/ },
-  task: { trigger: /^Task mode:/, menu: /^Task mode$/ },
-} as const
-type Axis = keyof typeof AXES
-const trigger = (axis: Axis) => screen.getByRole('button', { name: AXES[axis].trigger })
+/** The gear's menu that holds an axis. */
+const MENUS = { permission: 'Execution boundary', task: 'Task mode' } as const
+type Axis = keyof typeof MENUS
 
-/** Pick `label` from the control of `axis` as a pointer does: open it, choose the row. A control
- *  that does not open, or a row that cannot be chosen, picks nothing. */
+/** Pick `label` from the menu of `axis` as a pointer does: open the gear, choose the row. A menu
+ *  that is not there, or a row that cannot be chosen, picks nothing. */
 async function pick(axis: Axis, label: string) {
-  fireEvent.click(trigger(axis))
+  if (gear().getAttribute('aria-expanded') !== 'true') fireEvent.click(gear())
   await settle()
-  const menu = screen.queryByRole('menu', { name: AXES[axis].menu })
+  const menu = screen.queryByRole('menu', { name: MENUS[axis] })
   if (menu) {
     const row = within(menu).queryByRole('menuitemradio', { name: label })
     if (row) fireEvent.click(row)
@@ -221,14 +218,14 @@ async function pick(axis: Axis, label: string) {
   await settle()
 }
 
-
 /** Run the clock past a pick's deadline, as a gateway that never answers would. */
 async function pastTheDeadline() {
   await act(async () => { vi.advanceTimersByTime(deadline + 50) })
   await settle()
 }
 
-const pillSays = (axis: Axis) => (trigger(axis).getAttribute('aria-label') ?? trigger(axis).textContent ?? '')
+/** What the gear says the chat is on, for an axis: "Execution boundary: Trust". */
+const pillSays = (axis: Axis) => `${MENUS[axis]}: ${onGear()[axis === 'permission' ? 'permission' : 'mode']}`
 const alerts = () => screen.queryAllByRole('alert').map((a) => a.textContent ?? '')
 
 /** The chat open, with the clock under the test's hand from here on: a pick's wait starts on it. */
@@ -466,7 +463,7 @@ describe('a refusal beside a mode control', () => {
     gw.refuse.add('yolo')
     await pick('permission', 'YOLO')
     expect(alerts().join(' ')).toContain(REFUSAL)
-    fireEvent.click(trigger('permission'))
+    fireEvent.click(gear())
     await settle()
     expect(alerts().join(' '), 'opened: seen').not.toContain(REFUSAL)
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })

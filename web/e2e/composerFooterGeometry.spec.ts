@@ -6,8 +6,9 @@ import { idleRunState } from '../src/lib/workPhase'
 //
 // #3808 measured the chat composer with #3804's method (`docs/screenshots/baseline.mjs`): 276 px at
 // 390 before the redesign, 316 after it, because the footer wrapped one control per row with `+`
-// alone on the first. The footer now keeps `+` and the agent-and-model pill on the first row beside
-// the send cluster, and every other control on a second. jsdom lays nothing out
+// alone on the first. The footer now keeps `+` and the agent and model pickers on the first row
+// beside the send cluster, with the chat's gear at its edge, and every other control (the Context
+// control, once there is a reading) on a second. jsdom lays nothing out
 // (`aNarrowComposerKeepsItsFooterOnTwoRows.test.tsx` pins the structure only), so this asks a
 // browser, on a new chat and on a chat with a turn, across the phone widths and at the desktop one:
 // no control overlaps another or leaves the footer, the rows hold where the layout has room for
@@ -81,9 +82,9 @@ async function readFooter(page: Page): Promise<Footer> {
       controls,
       byName: {
         plus: find(/^(Add to message|Attach files)$/),
-        pill: find(/^Agent and model: /),
+        agent: find(/^Agent(: |$)/),
+        model: find(/^Model: /),
         send: find(/^Send message$/),
-        task: find(/^Task mode: /),
         boundary: find(/^Execution boundary: /),
         prefs: find(/^Chat preferences$/),
         runsOn: find(/^Runs on: /),
@@ -118,23 +119,25 @@ for (const screen of ['a new chat', 'a chat with a turn', 'a chat with a measure
     const route = screen === 'a new chat' ? 'chat' : `chat/${KEY}`
 
     for (const width of PHONES) {
-      test(`at ${width}: + and the pill on the first row, the rest on one row below, nothing colliding`, async ({ page }) => {
+      test(`at ${width}: + and the pickers on the first row, the gear with the send cluster, the rest below, nothing colliding`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 })
         await gotoRoute(page, route)
-        await expect(page.getByRole('button', { name: /^Execution boundary: / })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
         const f = await readFooter(page)
-        const { plus, pill, send, task, boundary, prefs, context } = f.byName
-        for (const [k, b] of Object.entries({ plus, pill, send, task, boundary, prefs })) expect(b, `${k} is in the composer`).not.toBeNull()
+        const { plus, agent, model, send, prefs, context } = f.byName
+        for (const [k, b] of Object.entries({ plus, agent, model, send, prefs })) expect(b, `${k} is in the composer`).not.toBeNull()
         if (screen === 'a chat with a measured context') expect(context, 'the Context control is in the composer').not.toBeNull()
         expectNothingCollides(f)
-        expect(sameRow(plus!, pill!), `+ and the pill share the first row: ${where(plus!)}, ${where(pill!)}`).toBe(true)
-        // The send cluster keeps the first row wherever `+`, the shortest pill and it fit: every
+        expect(sameRow(plus!, agent!), `+ and the agent picker share the first row: ${where(plus!)}, ${where(agent!)}`).toBe(true)
+        expect(sameRow(agent!, model!), `the two pickers share the first row: ${where(agent!)}, ${where(model!)}`).toBe(true)
+        // The gear rides the send cluster, at its edge.
+        expect(sameRow(prefs!, send!), `the gear is with the send cluster: ${where(prefs!)}, ${where(send!)}`).toBe(true)
+        expect(prefs!.right, 'the gear is before send').toBeLessThanOrEqual(send!.left + 1)
+        // The send cluster keeps the first row wherever `+`, the shortest picker and it fit: every
         // phone but the narrowest, where it takes a line of its own rather than collide.
-        if (width >= 360) expect(sameRow(pill!, send!), `the send cluster is on the first row: ${where(send!)}`).toBe(true)
-        // Chat preferences, the gear, sits on the second row with the task mode and the boundary.
-        const rest = [prefs!, task!, boundary!, ...(context ? [context] : [])]
-        for (const b of rest) expect(b.top, `${where(b)} is below the first row`).toBeGreaterThanOrEqual(pill!.bottom)
-        for (const b of rest) expect(sameRow(b, task!), `${where(b)} shares the second row`).toBe(true)
+        if (width >= 360) expect(sameRow(model!, send!), `the send cluster is on the first row: ${where(send!)}`).toBe(true)
+        // The Context control, once there is a reading, takes the second row.
+        if (context) expect(context.top, `${where(context)} is below the first row`).toBeGreaterThanOrEqual(agent!.bottom)
         if (MAX_COMPOSER_H[width]) {
           expect(f.height, `the composer's height at ${width}, against #3804's ${MAX_COMPOSER_H[width]}`).toBeLessThanOrEqual(MAX_COMPOSER_H[width])
         }
@@ -144,10 +147,10 @@ for (const screen of ['a new chat', 'a chat with a turn', 'a chat with a measure
     test('at 1280: every control on one row, no taller than before', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await gotoRoute(page, route)
-      await expect(page.getByRole('button', { name: /^Execution boundary: / })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
       const f = await readFooter(page)
       expectNothingCollides(f)
-      for (const b of f.controls) expect(sameRow(b, f.byName.pill!), `${where(b)} shares the one row`).toBe(true)
+      for (const b of f.controls) expect(sameRow(b, f.byName.agent!), `${where(b)} shares the one row`).toBe(true)
       expect(f.height, `the composer's height at 1280, against #3804's ${MAX_COMPOSER_H[1280]}`).toBeLessThanOrEqual(MAX_COMPOSER_H[1280])
     })
   })
@@ -156,7 +159,7 @@ for (const screen of ['a new chat', 'a chat with a turn', 'a chat with a measure
 // ── IN THE CHAT'S READING COLUMN THE FOOTER KEEPS ONE ROW, WHATEVER THE NAMES IN IT ────────────────
 //
 // The chat's composer sits in its reading column (768 px, #5718), so a real model's or agent's name
-// makes its row tight. The agent-and-model pill gives up width first, truncating its label with the
+// makes its row tight. The picker that names it gives up width first, truncating its label with the
 // whole of it on hover, and nothing wraps: a thread answered by a long model, with every control the
 // composer carries (the Context control among them), and a new chat started with a long agent's name.
 const LONG_MODEL = 'claude-opus-5-5'
@@ -167,19 +170,19 @@ const ANSWERED_BY_LONG_MODEL = {
 const LONG_AGENT = 'research-assistant-for-the-weekly-reading-digest'
 for (const width of [1280, 1920] as const) {
   for (const [screen, name] of [['a thread a long model answered', LONG_MODEL], ['a new chat with a long agent', LONG_AGENT]] as const) {
-    test(`at ${width}, ${screen}: every control on one row, the pill truncating`, async ({ page }) => {
+    test(`at ${width}, ${screen}: every control on one row, the picker truncating`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
       if (name === LONG_MODEL) await pinTheChat(page, true, ANSWERED_BY_LONG_MODEL)
       await gotoRoute(page, name === LONG_MODEL ? `chat/${KEY}` : `chat?agent=${LONG_AGENT}`)
-      await expect(page.getByRole('button', { name: /^Execution boundary: / })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
       const f = await readFooter(page)
-      const pill = f.byName.pill
-      expect(pill, 'the agent-and-model pill is in the composer').not.toBeNull()
+      const pill = name === LONG_MODEL ? f.byName.model : f.byName.agent
+      expect(pill, 'the picker that names it is in the composer').not.toBeNull()
       expect(pill!.name, 'its name carries the long label').toContain(name)
       if (name === LONG_MODEL) expect(f.byName.context, 'the Context control is in the composer').not.toBeNull()
       expectNothingCollides(f)
       for (const b of f.controls) expect(sameRow(b, pill!), `${where(b)} shares the one row`).toBe(true)
-      const pillButton = page.getByRole('button', { name: /^Agent and model: / }).first()
+      const pillButton = page.getByRole('button', { name: name === LONG_MODEL ? /^Model: / : /^Agent: / }).first()
       expect(await pillButton.getAttribute('title') ?? '', 'the whole label is on hover').toContain(name)
       const icon = await pillButton.locator('svg').first().evaluate((e) => e.getBoundingClientRect().width)
       expect(icon, 'the label gives up width, the icon keeps its 16 px').toBeGreaterThanOrEqual(15.5)

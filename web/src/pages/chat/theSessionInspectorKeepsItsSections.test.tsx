@@ -206,17 +206,18 @@ describe('the session inspector', () => {
     expect(within(section('Environment')).getByRole('button', { name: 'Move Environment up' }), 'nothing above the first').toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('says where the chat works, and its Change opens the composer\'s Execution Boundary', async () => {
+  it('says where the chat works, and its Change opens the Execution Boundary in the composer\'s gear', async () => {
     await openChat()
     fireEvent.click(header('Environment'))
     const env = section('Environment')
     await waitFor(() => expect(env.textContent).toMatch(/\/work\/launch/))
     expect(env.textContent).toMatch(/sandboxed on this computer/)
     expect(env.textContent).toMatch(/reach public hosts/)
-    const boundary = screen.getByRole('button', { name: /Execution boundary/i })
-    expect(boundary).toHaveAttribute('aria-expanded', 'false')
+    const gear = screen.getByRole('button', { name: 'Chat preferences' })
+    expect(gear).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(within(env).getByRole('button', { name: 'Change in the composer' }))
-    await waitFor(() => expect(boundary).toHaveAttribute('aria-expanded', 'true'))
+    await waitFor(() => expect(gear).toHaveAttribute('aria-expanded', 'true'))
+    expect(screen.getByRole('menu', { name: 'Execution boundary' })).toBeTruthy()
   })
 
   it('lists the connectors that need her first, shows more without losing focus, and runs nothing by being opened', async () => {

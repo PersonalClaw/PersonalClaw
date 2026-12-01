@@ -50,7 +50,7 @@ export function Composer({
   mentionProject, onMentionFile, onMentionKnowledge, onLargePaste,
   onOptimize, optimizing, history, onRecall, onTranscribe, onMicError, canQueue, canSteer, contextPct, contextWindow, sessionCost, contextPin, onCompact, contextParts, contextActions, servedModel, askBeforeModelSwitch, privateMode, autoChain, minChars = 1,
   openModelSignal, openAgentSignal, openReasoningSignal, handsFree, onHandsFreeSubmit, screenShare,
-  sendHeldReason, sendHeldEverywhere = false, onReplace, onHandsFreeStart, draftHoldsWidgetMessage, hostPills, settled = false,
+  sendHeldReason, sendHeldEverywhere = false, onReplace, onHandsFreeStart, draftHoldsWidgetMessage, hostPills, preferences, settled = false,
 }: ComposerProps) {
   const [focused, setFocused] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -207,7 +207,9 @@ export function Composer({
 
   const sel = selection
   // The footer's controls in two groups: what the next message is (`+`, and who answers it), then
-  // how the turn runs (the host's pills: the chat's Chat preferences, task mode and Execution Boundary). Wide, they
+  // how the turn runs (the host's pills, the loop's runtime and boundary, and the Context control;
+  // the chat's task mode and Execution Boundary are in its gear, `preferences`, at the right edge of
+  // the send cluster). Wide, they
   // share one row beside the send cluster; in the chat's reading column (768 px, #5718) that row is
   // tight, so it never wraps and the first group gives up width first, its pill truncating its label.
   // On a phone (#3808: at 390 the footer wrapped a
@@ -225,14 +227,20 @@ export function Composer({
   const lead = (
     <div data-composer-lead className={cx('flex min-w-0 flex-nowrap items-center gap-xs', twoRows ? 'flex-1 basis-[6.5rem]' : 'shrink-[100]')}>
       {controls.attach && <PlusMenu onAttach={() => fileRef.current?.click()} onOpenPrompts={onOpenPrompts} extra={plusMenuExtra} />}
-      {/* One pill for who answers: the agent, the model and, for a model that declares levels,
-          the reasoning effort. `/agent`, `/model` and `/effort` each open it; `/effort` opens its
-          levels too. */}
-      {(controls.agent || controls.model) && (
+      {/* Two pickers for who answers: the agent, then the model with, for a model that declares
+          levels, its reasoning effort. `/agent` opens the first, `/model` and `/effort` the second;
+          `/effort` opens its levels too. A long roster no longer hides the models below it. */}
+      {controls.agent && (
         <AgentModelPill data={data} agent={sel?.agent ?? ''} model={sel?.model ?? ''} effort={sel?.reasoning ?? ''}
-          parts={{ agent: !!controls.agent, model: !!controls.model, effort: !!controls.reasoning }}
+          parts={{ agent: true, model: false, effort: false }}
+          openSignal={openAgentSignal ?? 0}
+          onSelect={(p) => onSelect?.(p)} />
+      )}
+      {controls.model && (
+        <AgentModelPill data={data} agent={sel?.agent ?? ''} model={sel?.model ?? ''} effort={sel?.reasoning ?? ''}
+          parts={{ agent: false, model: true, effort: !!controls.reasoning }}
           served={servedModel} autoChain={autoChain} askBeforeSwitch={askBeforeModelSwitch} privateMode={privateMode}
-          openSignal={(openAgentSignal ?? 0) + (openModelSignal ?? 0) + (openReasoningSignal ?? 0)} effortSignal={openReasoningSignal}
+          openSignal={(openModelSignal ?? 0) + (openReasoningSignal ?? 0)} effortSignal={openReasoningSignal}
           onSelect={(p) => onSelect?.(p)} />
       )}
     </div>
@@ -291,6 +299,8 @@ export function Composer({
   const turning = !phase || SCENE_MOVES[ORB_SCENE_OF[phase]]
   const actions = (
     <div className="flex items-center gap-xs">
+      {/* The host's preferences, tucked at the right edge (the chat's gear). */}
+      {preferences}
       {/* The reason rides `disabledReason`, NOT the label. Folding it into the label mutates the
           accessible NAME, so the action stops being findable by the name it has when it works. */}
       {/* 🔑 THE SAME RULE, ONE STATE FURTHER. The comment above bans folding a REASON into the

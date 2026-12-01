@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { describedBy } from '../../test/describedBy'
 import userEvent from '@testing-library/user-event'
 import { EditorView } from '@codemirror/view'
 import { api, type ChatBoundary } from '../../lib/api'
@@ -34,11 +35,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); resetDataStore(); clearNewChat() })
 
 const startBox = () => document.querySelector('[data-start-box]') as HTMLElement
-const control = () => within(startBox()).getByRole('button', { name: /^Execution boundary:/ })
+/** The start box's gear, which holds its permission mode. */
+const control = () => within(startBox()).getByRole('button', { name: 'Chat preferences' })
+/** The permission mode the gear says the start box is on. */
+const permission = () => /Permission: (.+?) · /.exec(describedBy(control()))?.[1]
 const pickMode = async (label: string) => {
   await waitFor(() => expect(startBox()).toBeTruthy())
   await userEvent.click(control())
-  await userEvent.click(await screen.findByRole('menuitemradio', { name: label }))
+  const menu = await screen.findByRole('menu', { name: 'Execution boundary' })
+  await userEvent.click(within(menu).getByRole('menuitemradio', { name: label }))
 }
 const sendDraft = async (text: string) => {
   await waitFor(() => expect(startBox().querySelector('.cm-editor')).toBeTruthy())
@@ -57,7 +62,7 @@ describe("a start box's permission mode", () => {
     for (const label of ['Trust', 'YOLO']) {
       await pickMode(label)
       await waitFor(() => expect(within(startBox()).getByText(CEILING)).toBeTruthy())
-      expect(control()).toHaveAccessibleName('Execution boundary: Normal')
+      expect(permission()).toBe('Normal')
     }
     expect((await sendDraft('Tidy the beds'))?.picks.approval, 'nothing refused is handed to the chat').toBeUndefined()
   })
@@ -68,7 +73,7 @@ describe("a start box's permission mode", () => {
 
     await pickMode('Trust')
     await waitFor(() => expect(within(startBox()).getByText(/^Couldn't check whether this computer allows this permission mode/)).toBeTruthy())
-    expect(control()).toHaveAccessibleName('Execution boundary: Normal')
+    expect(permission()).toBe('Normal')
   })
 
   it('shows a mode the gateway would take, and hands it to the chat', async () => {
@@ -76,7 +81,7 @@ describe("a start box's permission mode", () => {
     mountPage({})
 
     await pickMode('Trust')
-    await waitFor(() => expect(control()).toHaveAccessibleName('Execution boundary: Trust'))
+    await waitFor(() => expect(permission()).toBe('Trust'))
     expect(within(startBox()).queryByText(CEILING)).toBeNull()
     expect((await sendDraft('Tidy the beds'))?.picks.approval).toBe('trust')
   })
@@ -88,8 +93,27 @@ describe("a start box's permission mode", () => {
     const asked = vi.mocked(api.chatBoundary).mock.calls.length
 
     await pickMode('Normal')
-    expect(control()).toHaveAccessibleName('Execution boundary: Normal')
+    expect(permission()).toBe('Normal')
     expect(within(startBox()).queryByText(CEILING)).toBeNull()
     expect(vi.mocked(api.chatBoundary).mock.calls.length).toBe(asked)
+  })
+})
+
+describe("a start box's Bring in helpers", () => {
+  it('hands nothing for one left on, which every chat starts as', async () => {
+    reading = async () => READING
+    mountPage({})
+    await waitFor(() => expect(startBox()).toBeTruthy())
+    expect((await sendDraft('Tidy the beds'))?.picks.helpers).toBeUndefined()
+  })
+
+  it('hands the chat it makes an off switch, named beside the gear', async () => {
+    reading = async () => READING
+    mountPage({})
+    await waitFor(() => expect(startBox()).toBeTruthy())
+    await userEvent.click(control())
+    await userEvent.click(await screen.findByRole('switch', { name: 'Bring in helpers' }))
+    await waitFor(() => expect(within(startBox()).getByText('No helpers')).toBeTruthy())
+    expect((await sendDraft('Tidy the beds'))?.picks.helpers).toBe(false)
   })
 })

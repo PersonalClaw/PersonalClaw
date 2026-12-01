@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { onGear } from '../../test/chatGear'
 import userEvent from '@testing-library/user-event'
 import { runState, runningState } from '../../test/runState'
 
@@ -99,7 +100,7 @@ describe('plan mode switched on while a turn runs', () => {
     await user.click(await screen.findByRole('button', { name: /Plan after this turn/ }))
     await waitFor(() => expect(h.chatPlanActivate).toHaveBeenCalledWith(SESSION, {}))
     await screen.findByText('Plan mode starts when this turn ends. Your next message gets a plan.')
-    expect(screen.getByRole('button', { name: 'Task mode: Agent' })).toBeTruthy()
+    expect(onGear().mode).toBe('Agent')
   })
 
   it('"Stop and plan" asks for the stop', async () => {
@@ -107,7 +108,7 @@ describe('plan mode switched on while a turn runs', () => {
     const user = await openPlusMenu(true)
     await user.click(await screen.findByRole('button', { name: /Stop and plan/ }))
     await waitFor(() => expect(h.chatPlanActivate).toHaveBeenCalledWith(SESSION, { stop: true }))
-    await screen.findByRole('button', { name: 'Task mode: Plan' })
+    await waitFor(() => expect(onGear().mode).toBe('Plan'))
   })
 
   it('an idle chat plans at once, as before', async () => {
@@ -116,6 +117,6 @@ describe('plan mode switched on while a turn runs', () => {
     await user.click(await screen.findByRole('button', { name: /Plan this first/ }))
     expect(screen.queryByRole('button', { name: /Stop and plan/ })).toBeNull()
     await waitFor(() => expect(h.chatPlanActivate).toHaveBeenCalledWith(SESSION, {}))
-    await screen.findByRole('button', { name: 'Task mode: Plan' })
+    await waitFor(() => expect(onGear().mode).toBe('Plan'))
   })
 })

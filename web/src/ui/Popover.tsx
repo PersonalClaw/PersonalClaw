@@ -50,7 +50,7 @@ const FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]),select:no
  *  already is for the other two — `portalPos` clamps `left` into the viewport. */
 export function Popover({
   trigger, children, align = 'left', width, placement = 'top', openSignal, portal = false, className,
-  followWhileTyping = false, phoneSheet = false,
+  followWhileTyping = false, phoneSheet = false, tabWalks = false,
 }: {
   trigger: (open: boolean, toggle: () => void) => ReactNode
   children: (close: () => void) => ReactNode
@@ -72,6 +72,10 @@ export function Popover({
   /** From 320 to 768 px, open as a `PhoneSheet` (a bottom sheet over a scrim, named by the trigger,
    *  its rows 44 px) in place of the anchored flyout. Off by default; wider, it is the flyout. */
   phoneSheet?: boolean
+  /** With `portal`: the flyout holds more than one popup (the chat's gear: two menus and a button),
+   *  each its own tab stop, so Tab walks between them as it walks any flyout's stops, though they
+   *  own their arrows. Each must then leave Tab alone (`TaskModeMenu`'s `walkedByTab`). */
+  tabWalks?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const isMobile = useIsMobile()
@@ -171,14 +175,19 @@ export function Popover({
   // Portaled mode: after the flyout renders, measure its REAL height and nudge
   // it back inside the viewport if it overflows the bottom/top fold. An
   // estimate-based clamp (à la ContextMenu) over-shifts small menus, and the
-  // menu height here varies with folders/tags count.
+  // menu height here varies with folders/tags count. A flyout taller than the
+  // window is held to it and scrolls inside, so its last rows stay reachable (a
+  // scroll inside it keeps it open); one that fits is left exactly as it was.
   useEffect(() => {
     if (!open || !portal || side === 'right') return
     const el = menuRef.current
     if (!el) return
     const r = el.getBoundingClientRect()
     const pad = 8
-    if (r.bottom > window.innerHeight - pad) { el.style.top = `${Math.max(pad, window.innerHeight - pad - r.height)}px`; el.style.bottom = 'auto' }
+    const room = window.innerHeight - 2 * pad
+    if (r.height > room) { el.style.maxHeight = `${room}px`; el.style.overflowY = 'auto' }
+    const height = Math.min(r.height, room)
+    if (r.bottom > window.innerHeight - pad) { el.style.top = `${Math.max(pad, window.innerHeight - pad - height)}px`; el.style.bottom = 'auto' }
     if (r.top < pad) { el.style.top = `${pad}px`; el.style.bottom = 'auto' }
   }, [open, portal, anchor, side])
 
@@ -288,7 +297,7 @@ export function Popover({
    *  from in the first place.
    */
   const onFlyoutKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Tab' || ownsItsKeyboard()) return
+    if (e.key !== 'Tab' || (!tabWalks && ownsItsKeyboard())) return
     const stops = [...(menuRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
       .filter((el) => el.tabIndex >= 0 && !el.closest('[inert],[aria-hidden="true"]'))
     const at = stops.indexOf(document.activeElement as HTMLElement)

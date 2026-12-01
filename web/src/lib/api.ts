@@ -9875,6 +9875,9 @@ export const api = {
      *  the rest is resolved by the backend, which owns the order: the composer displays
      *  `reply_style_source`, it never derives it. */
   } & Partial<ReplyStyleState> & Partial<ExplainState> & {
+    /** Bring in helpers: whether this chat's agent may start helpers on its own (on unless she
+     *  turned it off in the chat's gear). An older gateway says nothing: on. */
+    helpers?: boolean
     /** The newest `chat_chunk.seq` these messages hold (read in the same step as them). A
      *  chat resuming the in-flight `streaming` partial drops chunks stamped at or below it. */
     stream_seq?: number
@@ -9914,6 +9917,10 @@ export const api = {
   setSessionExplain: (session: string, explain: string) =>
     patch<{ ok: boolean } & ExplainState & ReplyStyleState>(
       `/api/chat/sessions/${encodeURIComponent(session)}/explain`, { explain }),
+  /** Turn Bring in helpers on or off for this chat: whether its agent may start helpers on its own.
+   *  The answer is what the chat now holds. */
+  setSessionHelpers: (session: string, helpers: boolean) =>
+    patch<{ ok: boolean; helpers: boolean }>(`/api/chat/sessions/${encodeURIComponent(session)}/helpers`, { helpers }),
   /** The reply styles a conversation or an agent can choose, in the order Chat preferences and the agent form list them. */
   replyStyles: () => get<ReplyStyleList>('/api/chat/reply-styles'),
   /** Create or replace one of your own styles (`styles/<name>.md`). The server applies the checks a

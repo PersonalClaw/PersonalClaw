@@ -66,6 +66,14 @@ const SETTINGS_LINK = "personalclaw://settings";
 const NO_ROUTE_LINK = "personalclaw://nowhere-the-app-has";
 /** A new thread's link that names its task mode (#4894). */
 const MODE_LINK = "personalclaw://threads/new?mode=plan";
+/** The page's own words for the chat's task mode: the "Mode: …" fact of the chat gear's description
+ *  (the hidden copy its `aria-describedby` names), "" when there is no gear or it says no mode. */
+const MODE_READ = `(() => {
+  const gear = [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Chat preferences");
+  const ids = ((gear && gear.getAttribute("aria-describedby")) || "").split(/\\s+/).filter(Boolean);
+  const said = ids.map((id) => (document.getElementById(id) || {}).textContent || "").join(" · ");
+  return said.split(/ · |\\. /).map((f) => f.trim()).find((f) => f.startsWith("Mode: ")) ?? "";
+})()`;
 /** A code cockpit's link, as one is shared: its changes pane on one file, and its open task. */
 const COCKPIT_LINK = `personalclaw://code/${CODE_LOOP.id}?pane=changes&diff=${encodeURIComponent(CODE_LOOP.diff)}&task=${CODE_LOOP.task}`;
 
@@ -444,12 +452,13 @@ async function smoke(executable, { app: appDir = null, gatewayPidFile = null, fi
     if ((await acted()).length) return fail(`the cockpit link acted on the loop: ${(await acted()).join("; ")}`);
     step(`${at} brought back ${CODE_LOOP.name}'s review in the same window and in a new one, and wrote nothing`);
 
-    const modePill = `[...document.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).find((n) => n.startsWith("Task mode:")) ?? ""`;
-    const inPlan = async () => (await evaluate(modePill)) === "Task mode: Plan";
+    // The task mode sits in the chat's gear, whose description says it at all times ("Mode: Plan · …").
+    const modePill = MODE_READ;
+    const inPlan = async () => (await evaluate(modePill)) === "Mode: Plan";
     const modeFrom = cdp.events.length;
     await hand(MODE_LINK);
     if (!(await until("the mode", async () => (await hash()).startsWith("#/chat/new") && (await inPlan())))) {
-      return fail(`${MODE_LINK} did not open a new thread in Plan: the page is on ${await hash()}, its pill says ${JSON.stringify(await evaluate(modePill).catch(() => ""))}`);
+      return fail(`${MODE_LINK} did not open a new thread in Plan: the page is on ${await hash()}, its gear says ${JSON.stringify(await evaluate(modePill).catch(() => ""))}`);
     }
     const planned = await hash();
     await wait(1500);
@@ -538,7 +547,7 @@ function cliOptions(argv) {
   };
 }
 
-module.exports = { COCKPIT_LINK, COMPOSER, DEVTOOLS_SWITCH, MODE_LINK, literal, LOOPBACK_PAGE, MAIN_ERROR, NO_ROUTE_LINK, SETTINGS_LINK, carriedOut, cliOptions, devtoolsPipe, landingMisses, linkLaunchArgs, needsDisplay, pageErrors, smoke, stopGateway };
+module.exports = { COCKPIT_LINK, COMPOSER, DEVTOOLS_SWITCH, MODE_LINK, MODE_READ, literal, LOOPBACK_PAGE, MAIN_ERROR, NO_ROUTE_LINK, SETTINGS_LINK, carriedOut, cliOptions, devtoolsPipe, landingMisses, linkLaunchArgs, needsDisplay, pageErrors, smoke, stopGateway };
 
 if (require.main === module) {
   const { executable, ...options } = cliOptions(process.argv.slice(2));

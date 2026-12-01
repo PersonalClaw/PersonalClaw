@@ -100,13 +100,13 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
 
-describe('the task-mode pill leaving plan mode while the plan drafts', () => {
+describe('the task mode, in the gear, leaving plan mode while the plan drafts', () => {
   it.each(['Ask', 'Agent'])('to %s closes the plan panel, so no Cancel is left for a plan that is gone', async (mode) => {
     render(<AppearanceProvider><ChatPage sub={SESSION} navigate={() => {}} query={{}} setQuery={() => {}} /></AppearanceProvider>)
     await screen.findByText(/Two of them, both in the parser/)
     expect(await screen.findByRole('button', { name: /Cancel plan mode/i })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: /^Task mode:/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chat preferences' }))
     await settle()
     fireEvent.click(within(screen.getByRole('menu', { name: /^Task mode$/ })).getByRole('menuitemradio', { name: mode }))
     await settle()

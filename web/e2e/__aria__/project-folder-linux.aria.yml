@@ -35,10 +35,9 @@
   - button "/srv/code/garden"
   - textbox "Message input"
   - button "Attach files"
-  - 'button "Agent and model: Agent · Auto"': Agent · Auto
+  - button "Agent"
+  - 'button "Model: Auto"': Auto
   - button "Chat preferences"
-  - 'button "Task mode: Agent"': Agent
-  - 'button "Execution boundary: Normal"': Normal
   - button "Send message" [disabled]
   - region "Needs you":
     - heading "Needs you" [level=#]

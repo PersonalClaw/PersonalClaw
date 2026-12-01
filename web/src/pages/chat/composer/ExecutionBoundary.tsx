@@ -1,35 +1,36 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Bot, ClipboardList, Eye, FolderCog, Hammer, MessageSquare, Shield, ShieldCheck, ShieldOff, type LucideIcon } from 'lucide-react'
 import { Eyebrow } from '../../../ui/Eyebrow'
-import { Popover, MenuRow } from '../../../ui/Popover'
-import { PillButton } from '../../../ui/composer/controls'
+import { MenuRow } from '../../../ui/Popover'
 import { menuCursorKeydown, useMenuCursor } from '../../../lib/useMenuCursor'
 import { api, type ApprovalMode, type ChatBoundary, type MemoryMode, type TaskMode } from '../../../lib/api'
 import { MEMORY_MODES } from '../memoryModeCopy'
 
-// ── Where the next turn may act, beside the composer ──────────────────────────────────────────────
+// ── Where the next turn may act, in the chat's gear ───────────────────────────────────────────────
 //
-// Two controls in the composer's footer decide what the next turn may do, before it runs:
+// Two menus in the chat's gear (`ChatPreferencesMenu`, at the composer's right edge) decide what the
+// next turn may do, before it runs:
 //
-// - The task mode (Agent, Ask, Plan, Build): what the agent may do in this chat, beside the agent-
-//   and-model pill. It is the "autonomy" the redesign names.
-// - The Execution Boundary control: where the turn may act. It shows the permission mode, the
-//   working folder, the sandbox its commands run in, the network its work reaches and the memory
-//   mode, and changes the permission mode, the folder (an open chat) and the memory mode (a new
-//   chat, the one place it is chosen).
+// - The task mode (Agent, Ask, Plan, Build): what the agent may do in this chat. It is the
+//   "autonomy" the redesign names.
+// - The Execution Boundary: where the turn may act. It shows the permission mode, the working
+//   folder, the sandbox its commands run in, the network its work reaches and the memory mode, and
+//   changes the permission mode, the folder (an open chat) and the memory mode (a new chat, the one
+//   place it is chosen).
 //
 // Both change what they change through the calls the chat header's pills made (`POST
 // /api/chat/mode`, `POST /api/chat/task-mode`), and both show only what the gateway took: a pick is
-// shown once the gateway answers it, and one it refuses leaves the control as it was, with the
-// gateway's reason beside it until it is seen. A pick the gateway does not answer is given up after
-// a short wait and says so. Picking the mode the chat is in asks for it again, as the header's
+// shown once the gateway answers it, and one it refuses leaves the menu as it was, with the
+// gateway's reason beside the gear until it is seen. A pick the gateway does not answer is given up
+// after a short wait and says so. Picking the mode the chat is in asks for it again, as the header's
 // pills did: that is how YOLO, which expires, is extended. The sandbox and the network are the
 // gateway's words (`GET /api/chat/boundary`), shown as they come.
 //
-// Each menu is a `role="menu"` of radio items with the shared cursor (`lib/useMenuCursor`): it
-// opens on the checked item, the arrows move without choosing anything, Enter or Space chooses, and
-// Escape or Tab closes it with focus back on its pill. Moving never chooses, because choosing Trust
-// or YOLO answers the approvals the chat is waiting on.
+// Each menu is a `role="menu"` of radio items with the shared cursor (`lib/useMenuCursor`), and one
+// tab stop: the gear opens on the task mode's checked item, Tab walks to the Execution Boundary's,
+// the arrows move without choosing anything, Enter or Space chooses, and Escape closes the gear with
+// focus back on it. Moving never chooses, because choosing Trust or YOLO answers the approvals the
+// chat is waiting on.
 
 /** One choice of a mode menu: its words and its hint, which the pill's tooltip says whole. */
 interface Mode<T extends string> { id: T; label: string; icon: LucideIcon; hint: string }
@@ -63,7 +64,7 @@ export type Choose<T> = (value: T) => Promise<string | null>
  *  it is next opened or a mode is picked again. The answer to a pick made before it came back never
  *  clears it: picks are answered one at a time, so that answer can come a moment later and the
  *  reason would go unread. */
-function Refusal({ reason }: { reason: string }) {
+export function Refusal({ reason }: { reason: string }) {
   if (!reason) return null
   return <span role="alert" data-type="caption" className="max-w-[20rem] truncate text-danger" title={reason}>{reason}</span>
 }
@@ -90,30 +91,13 @@ function ModeRows<T extends string>({ modes, value, onPick, disabledReason, tabI
   )
 }
 
-/** The task mode, beside the agent-and-model pill. */
-export function TaskModePill({ value, onChoose }: { value: TaskMode; onChoose: Choose<TaskMode> }) {
-  const [refusal, setRefusal] = useState('')
-  const cur = TASK_MODES.find((m) => m.id === value) ?? TASK_MODES[0]
-  const Icon = cur.icon
-  const choose = async (id: TaskMode) => {
-    setRefusal('')
-    const reason = await onChoose(id)
-    if (reason) setRefusal(reason)
-  }
-  return (
-    <span className="inline-flex min-w-0 items-center gap-xs">
-      <Popover portal width={280} trigger={(open, toggle) => (
-        <PillButton icon={<Icon size={16} strokeWidth={2} />} label={cur.label} dimension="Task mode" open={open}
-          title={sentence(cur)} toggle={() => { if (!open) setRefusal(''); toggle() }} />
-      )}>
-        {(close) => <TaskModeMenu value={value} close={close} onPick={(id) => { close(); void choose(id) }} />}
-      </Popover>
-      <Refusal reason={refusal} />
-    </span>
-  )
-}
-
-function TaskModeMenu({ value, close, onPick }: { value: TaskMode; close: () => void; onPick: (id: TaskMode) => void }) {
+/** The task mode's menu, in the chat's gear (`ChatPreferencesMenu`). */
+export function TaskModeMenu({ value, close, onPick, walkedByTab = false }: {
+  value: TaskMode; close: () => void; onPick: (id: TaskMode) => void
+  /** One of several menus in a flyout Tab walks (the chat's gear, `Popover`'s `tabWalks`): Tab
+   *  moves on to the next instead of closing it. */
+  walkedByTab?: boolean
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const { move, tabIndexFor } = useMenuCursor({
     containerRef: ref, count: TASK_MODES.length, openKey: 'open',
@@ -121,7 +105,7 @@ function TaskModeMenu({ value, close, onPick }: { value: TaskMode; close: () => 
   })
   return (
     <div ref={ref} role="menu" aria-label="Task mode" className="flex flex-col gap-0.5"
-      onKeyDown={(e) => { menuCursorKeydown(e.nativeEvent, { move, dismiss: close }) }}>
+      onKeyDown={(e) => { if (!(walkedByTab && e.key === 'Tab')) menuCursorKeydown(e.nativeEvent, { move, dismiss: close }) }}>
       <ModeRows modes={TASK_MODES} value={value} onPick={onPick} tabIndexFor={tabIndexFor} />
     </div>
   )
@@ -161,14 +145,14 @@ export function said(reading: ChatBoundary | null | undefined, part: 'sandbox' |
   return r
 }
 
-/** The Execution Boundary control: where the next turn may act, before it runs.
+/** The Execution Boundary: where the next turn may act, before it runs, as a section of the chat's
+ *  gear (`ChatPreferencesMenu`). `close` closes the menu it sits in.
  *
  *  `folder` is the working folder in words (a path, or "the workspace"); `onChangeFolder` opens the
  *  Working directory prompt, for a chat that has started. `onMemoryMode` is given only for a chat
  *  not started yet, whose memory mode is chosen here; a started chat's is shown. `lockedReason` is
- *  why the permission mode is not the owner's to change (an app's conversation). `openSignal` opens
- *  the control each time it goes up (the session inspector's Change). */
-export function ExecutionBoundary({ approval, onApproval, lockedReason, memoryMode, onMemoryMode, folder, onChangeFolder, reading, openSignal }: {
+ *  why the permission mode is not the owner's to change (an app's conversation). */
+export function ExecutionBoundaryPanel({ approval, onApproval, lockedReason, memoryMode, onMemoryMode, folder, onChangeFolder, reading, close, onRefused }: {
   approval: ApprovalMode
   onApproval: Choose<ApprovalMode>
   lockedReason?: string
@@ -177,41 +161,14 @@ export function ExecutionBoundary({ approval, onApproval, lockedReason, memoryMo
   folder: string
   onChangeFolder?: () => void
   reading: ChatBoundary | null | undefined
-  openSignal?: number
+  close: () => void
+  /** The gateway's reason when it refused a pick, for the menu to say. */
+  onRefused?: (reason: string) => void
 }) {
-  const [refusal, setRefusal] = useState('')
-  const cur = PERMISSION_MODES.find((m) => m.id === approval) ?? PERMISSION_MODES[0]
-  const memory = MEMORY_MODES.find((m) => m.id === memoryMode) ?? MEMORY_MODES[0]
-  const Icon = cur.icon
-  const sandbox = said(reading, 'sandbox')
-  const reach = said(reading, 'reach')
-  // A chat that keeps nothing says so on the control itself, so it is never mistaken for one that
-  // does.
-  const label = memoryMode === 'persistent' ? cur.label : `${cur.label} · ${memory.label}`
-  // The whole boundary on one line, for a reader that does not open the control.
-  const summary = [
-    `Permission: ${cur.label}`, `Working folder: ${folder}`, `Sandbox: ${sandbox.label}`,
-    `Network: ${reach.label}`, `Memory: ${memory.label}`,
-  ].join(' · ')
-  const choose = async (id: ApprovalMode) => {
-    setRefusal('')
-    const reason = await onApproval(id)
-    if (reason) setRefusal(reason)
-  }
   return (
-    <span className="inline-flex min-w-0 items-center gap-xs">
-      <Popover portal width={340} openSignal={openSignal} trigger={(open, toggle) => (
-        <PillButton icon={<Icon size={16} strokeWidth={2} />} label={label} dimension="Execution boundary" open={open}
-          wide={memoryMode !== 'persistent'} title={summary} toggle={() => { if (!open) setRefusal(''); toggle() }} />
-      )}>
-        {(close) => (
-          <BoundaryPanel approval={approval} lockedReason={lockedReason} memoryMode={memoryMode} onMemoryMode={onMemoryMode}
-            folder={folder} onChangeFolder={onChangeFolder} sandbox={sandbox.said} reach={reach.said} close={close}
-            onPick={(id) => { close(); void choose(id) }} />
-        )}
-      </Popover>
-      <Refusal reason={refusal} />
-    </span>
+    <BoundaryPanel approval={approval} lockedReason={lockedReason} memoryMode={memoryMode} onMemoryMode={onMemoryMode}
+      folder={folder} onChangeFolder={onChangeFolder} sandbox={said(reading, 'sandbox').said} reach={said(reading, 'reach').said}
+      close={close} onPick={(id) => { close(); void onApproval(id).then((reason) => { if (reason) onRefused?.(reason) }) }} />
   )
 }
 
@@ -225,8 +182,10 @@ function BoundaryPanel({ approval, lockedReason, memoryMode, onMemoryMode, folde
   const lockId = useId()
   const memory = MEMORY_MODES.find((m) => m.id === memoryMode) ?? MEMORY_MODES[0]
   const count = PERMISSION_MODES.length + (onMemoryMode ? MEMORY_MODES.length : 0) + (onChangeFolder ? 1 : 0)
+  // In the chat's gear it is the second menu: the first takes the focus as the gear opens, and Tab
+  // brings it here.
   const { move, tabIndexFor } = useMenuCursor({
-    containerRef: ref, count, openKey: 'open',
+    containerRef: ref, count, openKey: 'open', autoFocus: false,
     initialIndex: Math.max(0, PERMISSION_MODES.findIndex((m) => m.id === approval)),
   })
   return (
@@ -234,7 +193,7 @@ function BoundaryPanel({ approval, lockedReason, memoryMode, onMemoryMode, folde
       {/* The menu holds what the control changes; what it only shows is its description, read as
           the menu opens and drawn under it. */}
       <div ref={ref} role="menu" aria-label="Execution boundary" aria-describedby={factsId} className="flex flex-col gap-0.5"
-        onKeyDown={(e) => { menuCursorKeydown(e.nativeEvent, { move, dismiss: close }) }}>
+        onKeyDown={(e) => { if (e.key !== 'Tab') menuCursorKeydown(e.nativeEvent, { move, dismiss: close }) }}>
         <div role="group" aria-label="Permission mode" aria-describedby={lockedReason ? lockId : undefined}>
           <div aria-hidden><Eyebrow className="px-m pt-s pb-1">Permission mode</Eyebrow></div>
           <ModeRows modes={PERMISSION_MODES} value={approval} onPick={onPick} disabledReason={lockedReason} tabIndexFor={tabIndexFor} />

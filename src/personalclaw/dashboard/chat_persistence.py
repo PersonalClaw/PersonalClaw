@@ -660,8 +660,8 @@ def kept_mode(transcript: Path) -> str:
 def _restore_voice(session: _ChatSession, meta: dict) -> None:
     """The meta line's voice onto *session*: its reply style, the chosen style that went away that
     this chat has already said so about (``reply_style.notice_once``, so a restart does not say it
-    again), and its own explanations choice. Each is re-normalized on read, so a hand-edited meta
-    line can only ever yield a well-formed choice."""
+    again), its own explanations choice, and Bring in helpers turned off. Each is re-normalized on
+    read, so a hand-edited meta line can only ever yield a well-formed choice."""
     if meta.get("reply_style") or meta.get("reply_style_noticed"):
         from personalclaw.reply_style import normalize_choice
 
@@ -671,6 +671,9 @@ def _restore_voice(session: _ChatSession, meta: dict) -> None:
         from personalclaw import explanations
 
         session.explain = explanations.normalize_choice(meta.get("explain"))
+    # Bring in helpers, kept only when she turned it off: anything else on the line is on.
+    if meta.get("helpers") is False:
+        session.helpers = False
 
 
 def _voice_meta(session: _ChatSession) -> dict[str, str]:
@@ -685,6 +688,12 @@ def _voice_meta(session: _ChatSession) -> dict[str, str]:
     if getattr(session, "explain", ""):
         out["explain"] = session.explain
     return out
+
+
+def _helpers_meta(session: _ChatSession) -> dict[str, bool]:
+    """What *session*'s meta line holds of Bring in helpers: ``False`` when she turned it off, and
+    no key while it is on, as every other field is written only when it says something."""
+    return {} if getattr(session, "helpers", True) else {"helpers": False}
 
 
 def continue_kept_chat(
@@ -1196,6 +1205,7 @@ def save_session_to_history(
         if session.color_theme:
             meta_line["color_theme"] = session.color_theme
         meta_line.update(_voice_meta(session))
+        meta_line.update(_helpers_meta(session))
         if session.tags:
             meta_line["tags"] = list(session.tags)
         if session.bookmarks:
