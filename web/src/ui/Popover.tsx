@@ -175,14 +175,19 @@ export function Popover({
   // Portaled mode: after the flyout renders, measure its REAL height and nudge
   // it back inside the viewport if it overflows the bottom/top fold. An
   // estimate-based clamp (à la ContextMenu) over-shifts small menus, and the
-  // menu height here varies with folders/tags count.
+  // menu height here varies with folders/tags count. A flyout taller than the
+  // window is held to it and scrolls inside, so its last rows stay reachable (a
+  // scroll inside it keeps it open); one that fits is left exactly as it was.
   useEffect(() => {
     if (!open || !portal || side === 'right') return
     const el = menuRef.current
     if (!el) return
     const r = el.getBoundingClientRect()
     const pad = 8
-    if (r.bottom > window.innerHeight - pad) { el.style.top = `${Math.max(pad, window.innerHeight - pad - r.height)}px`; el.style.bottom = 'auto' }
+    const room = window.innerHeight - 2 * pad
+    if (r.height > room) { el.style.maxHeight = `${room}px`; el.style.overflowY = 'auto' }
+    const height = Math.min(r.height, room)
+    if (r.bottom > window.innerHeight - pad) { el.style.top = `${Math.max(pad, window.innerHeight - pad - height)}px`; el.style.bottom = 'auto' }
     if (r.top < pad) { el.style.top = `${pad}px`; el.style.bottom = 'auto' }
   }, [open, portal, anchor, side])
 
