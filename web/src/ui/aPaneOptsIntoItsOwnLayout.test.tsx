@@ -1,6 +1,7 @@
 // The list beside a detail takes Needs you's layout only where a page asks for it, each part a
-// named opt-in a Capabilities tab doesn't pass: the heading in the pane's scroller, 44 px Back and
-// Close, focus on every open, and a fade at each cut edge.
+// named opt-in a Capabilities tab doesn't pass: the heading in the pane's scroller, Back and Close
+// with their themed tips, focus on every open, and a fade at each cut edge. Their 44 px box below
+// 1024 px is every icon button's own, so every page has it.
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ListBesideDetail, type CapabilityDetail, type PaneOptions } from './ListBesideDetail'
@@ -51,7 +52,7 @@ describe('a pane opts into its own layout', () => {
     expect(header.contains(heading)).toBe(false)
   })
 
-  it('gives Close a 44 px box below 1024 px and a themed tip, never a native title', () => {
+  it('gives Close a themed tip, never a native title, in its 44 px box below 1024 px', () => {
     open(NEEDS_YOU)
     const close = screen.getByRole('button', { name: 'Close' })
     for (const cls of TOUCH_TARGET.split(' ')) expect(close.className).toContain(cls)
@@ -83,7 +84,10 @@ describe('a pane opts into its own layout', () => {
     for (const pane of Array.from(container.querySelectorAll<HTMLElement>('.overflow-y-auto'))) {
       expect(pane.style.scrollPaddingTop).toBe('')
     }
-    expect(screen.getByRole('button', { name: 'Close' }).className).not.toContain(TOUCH_TARGET.split(' ')[0])
+    // No themed tip: Close is named by its native title. Its 44 px box is every icon button's.
+    const close = screen.getByRole('button', { name: 'Close' })
+    expect(close.getAttribute('title')).toBe('Close')
+    for (const cls of TOUCH_TARGET.split(' ')) expect(close.className).toContain(cls)
   })
 })
 

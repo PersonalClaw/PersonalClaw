@@ -64,13 +64,16 @@ describe('IconButton renders the danger tone as a hover tint, not a fill', () =>
 
   it('`filled` and `active` win over the tone — a selected destructive button is not a pattern here', () => {
     render(<IconButton icon={Trash2} label="Filled danger" tone="danger" filled />)
+    // The fill is on the face, the declared size inside the button's box (a 44 px target on a
+    // phone); the ink is on the button.
+    const face = (name: string) => screen.getByRole('button', { name }).querySelector('[data-icon-face]')!.className
     const filled = screen.getByRole('button', { name: 'Filled danger' }).className
-    expect(filled, 'filled claims the colour').toContain('bg-primary')
+    expect(face('Filled danger'), 'filled claims the colour').toContain('bg-primary')
     expect(filled).not.toContain('hover:text-danger')
     cleanup()
     render(<IconButton icon={Trash2} label="Active danger" tone="danger" active />)
     const active = screen.getByRole('button', { name: 'Active danger' }).className
-    expect(active).toContain('bg-surface-high')
+    expect(face('Active danger')).toContain('bg-surface-high')
     expect(active).not.toContain('hover:text-danger')
     cleanup()
   })

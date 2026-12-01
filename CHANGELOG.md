@@ -25,6 +25,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **On a phone or tablet, every icon button, a header's segmented switch, a destination's tabs and Appearance's backdrop choices are 44 px targets: the space you can tap grows, and the button is drawn the same size it was. On a desktop nothing changes size.**
 - **On a phone or tablet, the controls that show on hover are shown: a message's actions (Copy, Edit & resend, Rewind, Regenerate, Branch, Speak), the chat header's, and row actions across chats, tasks, loops, files and notifications. They were invisible there but still took a tap.**
 - **No text you read is smaller than 12 px: a library card's chip and details, a rewind's labels, the Learning and identity report counts, an agent's warnings and the terminal's hint were 11 px.**
 - **In dark mode, the small grey chips (Apps' Default and First-party, the prompt palette's variables count, the triage digest's chip and a rule's "cooling off") read at AA contrast.**

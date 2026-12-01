@@ -1,6 +1,7 @@
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Loader2, type LucideIcon } from 'lucide-react'
 import { cx } from './cx'
+import { TOUCH_TARGET } from './Toggle'
 import { Tooltip, type TooltipTriggerProps } from './Tooltip'
 import { spring, physics, exprHeavy, duration, instant } from '../design/motion'
 import { phaseToken } from '../lib/workPhase'
@@ -119,6 +120,9 @@ export function IconButton({
     <motion.button
       type="button"
       {...trigger}
+      // What the phone-width target rows find and measure (`anIconButtonIsATargetOnAPhone.spec.ts`).
+      data-icon-button=""
+      data-size={size}
       aria-label={label}
       aria-disabled={disabled || undefined}
       // Same contract as `HeaderControl` below/above: `active` drove a tint only. The composer's optimize
@@ -145,20 +149,27 @@ export function IconButton({
         // next target 4px away so the undersized-target spacing exception does not apply either. Same
         // shape as the `Segmented` tab fix: a declared size means nothing until something says it cannot
         // be taken away. Census at 390px across 12 surfaces: 2 squeezed sites, both this control.
-        'group relative inline-flex shrink-0 items-center justify-center rounded-pill transition-colors duration-(--duration-short)',
+        //
+        // 🔑 BELOW THE LARGE BREAKPOINT THE BOX IS A 44 px TARGET (`TOUCH_TARGET`), the kit's own size
+        // above it. The inline `width`/`height` below stay the declared box, and `min-h-11 min-w-11`
+        // outgrow them under 1024 px, so a finger gets 44 x 44 while the FACE (below: the fill, the
+        // hover, the pressed state, the halo) is still drawn at the declared size inside it, as
+        // `Toggle` and a message's actions do. The review measured 22 of these at 24-26 px on a phone.
+        'group/ib relative inline-flex shrink-0 items-center justify-center rounded-pill transition-colors duration-(--duration-short)',
+        TOUCH_TARGET,
         disabled
           ? 'text-on-surface-var opacity-40 cursor-not-allowed'
           : filled
             // The ring is the ink, not coral: the global ring is the fill's own colour. Button's
             // solid tiers carry the rule's reasons; rail: `design/solidButtonFocusRing.test.ts`.
-            ? 'bg-primary text-on-primary hover:bg-primary-emphasis active:bg-primary-emphasis focus-visible:outline-on-surface'
+            ? 'text-on-primary focus-visible:outline-on-surface'
             : active
               // Listening wears its own tone, set below, instead of the fill a hover also uses.
-              ? (listening ? 'hover:brightness-110' : 'bg-surface-high text-on-surface')
+              ? (listening ? '' : 'text-on-surface')
               : tone === 'danger'
                 // This tier's own resting ink, with the sibling's danger RULE — see the prop's note.
                 ? 'text-on-surface-var hover:text-danger active:text-danger'
-                : 'text-on-surface-var hover:bg-surface-high hover:text-on-surface active:bg-surface-high active:text-on-surface',
+                : 'text-on-surface-var hover:text-on-surface active:text-on-surface',
         // In flight keeps its full ink and its colour — only the cursor changes, because "wait"
         // is the honest thing to say. Dimming here is what made a working button read as dead.
         loading && !disabled && 'cursor-progress',
@@ -167,14 +178,28 @@ export function IconButton({
       style={{
         width: size,
         height: size,
-        ...(listening ? { background: `color-mix(in srgb, var(${LISTENING_TONE}) 16%, transparent)`, color: `var(${LISTENING_TONE})` } : {}),
+        ...(listening ? { color: `var(${LISTENING_TONE})` } : {}),
       }}
     >
+      {/* The face: the declared size, wherever the box is larger. It carries the fill, the hover, the
+          pressed state and the listening tone, so a 44 px box draws the button it always drew. */}
+      <span data-icon-face className={cx(
+        'relative inline-flex items-center justify-center rounded-pill transition-colors duration-(--duration-short)',
+        !disabled && (filled
+          ? 'bg-primary group-hover/ib:bg-primary-emphasis group-active/ib:bg-primary-emphasis'
+          : active
+            ? (listening ? 'group-hover/ib:brightness-110' : 'bg-surface-high')
+            : tone === 'danger' ? '' : 'group-hover/ib:bg-surface-high group-active/ib:bg-surface-high'),
+      )} style={{
+        width: size,
+        height: size,
+        ...(listening ? { background: `color-mix(in srgb, var(${LISTENING_TONE}) 16%, transparent)` } : {}),
+      }}>
       {/* Hover halo — soft radial that fades in on hover (bold intensity only). */}
       {showHalo && (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-pill opacity-0 transition-opacity duration-(--duration-short) group-hover:opacity-100"
+          className="pointer-events-none absolute inset-0 rounded-pill opacity-0 transition-opacity duration-(--duration-short) group-hover/ib:opacity-100"
           style={{ background: 'radial-gradient(circle at center, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 70%)' }}
         />
       )}
@@ -217,6 +242,7 @@ export function IconButton({
           </motion.span>
         )}
       </AnimatePresence>
+      </span>
     </motion.button>
   )
   return tipText ? <Tooltip text={tipText}>{(trigger) => render(trigger)}</Tooltip> : render()

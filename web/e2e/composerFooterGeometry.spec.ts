@@ -209,7 +209,11 @@ for (const width of [390, 600] as const) {
 }
 
 // A started chat with nothing else to say about itself (no project, branch, app or investigation)
-// gets its one-row header back once the cost chip leaves it: 56 px, against 88 with the chip.
+// gets its one-row header back once the cost chip leaves it: 56 px, against 88 with the chip. On a
+// desktop the header is that one row and is never stacked. On a phone the bar's row sits under the
+// shell corners (`TopBar`'s stacked form: with 44 px targets the band between the corners cannot hold
+// the chat's row): its top padding is the corners' clearance and nothing else, and what is held to
+// one row is the header below it.
 for (const width of [390, 1280] as const) {
   test(`a started chat with a cost, at ${width}: a one-row header, with no cost in it`, async ({ page }) => {
     await pinTheChat(page, true)
@@ -218,7 +222,26 @@ for (const width of [390, 1280] as const) {
     await expect(page.getByRole('button', { name: 'Context' })).toBeVisible()
     const header = page.locator('header').first()
     await expect(header).not.toContainText('$0.0123')
-    const h = await header.evaluate((el) => el.getBoundingClientRect().height)
-    expect(h, `the header's height at ${width}`).toBeLessThanOrEqual(56)
+    const read = await header.evaluate((el) => {
+      const cs = getComputedStyle(el)
+      const root = getComputedStyle(document.documentElement)
+      const px = (v: string, fallback: number) => (v.trim() ? parseFloat(v) : fallback)
+      return {
+        stacked: el.hasAttribute('data-stacked'),
+        height: el.getBoundingClientRect().height,
+        padTop: parseFloat(cs.paddingTop),
+        // TopBar's own clearance: max(--shell-corner-lh, --shell-corner-rh), with its fallbacks, as
+        // the shell corners publish them on the root.
+        corners: Math.max(px(root.getPropertyValue('--shell-corner-lh'), 52), px(root.getPropertyValue('--shell-corner-rh'), 44)),
+      }
+    })
+    if (width === 1280) {
+      expect(read.stacked, 'a desktop header is not stacked under the corners').toBe(false)
+      expect(read.height, `the header's height at ${width}`).toBeLessThanOrEqual(56)
+    } else {
+      expect(read.stacked, 'on a phone the row sits under the corners').toBe(true)
+      expect(read.padTop, "the header's top padding is the corners' clearance and nothing else").toBeCloseTo(read.corners, 1)
+      expect(read.height - read.padTop, `the header's height below the corners' clearance at ${width}`).toBeLessThanOrEqual(56)
+    }
   })
 }

@@ -143,6 +143,19 @@ describe('titleReserveFor — the slot keeps what it cannot shed', () => {
     expect(titleReserveFor({ ...TASKS, inner: 328 })).toBe(64)
   })
 
+  // The Projects list at 390 px (358 px row) with 44 px phone targets: "Projects" is 77 px and
+  // shrinks whole (`minWidth` 0). The floor counts Show's three 44 px icons unfolded (search 52,
+  // Show 140, New 52, the `…` 44: 288 px), which leaves the title 54 px; folded to its pill the row
+  // is 200 px and the whole title fits beside it.
+  const PROJECTS = { hasContent: true, minWidth: 0, hardWidth: 0, naturalWidth: 77, floor: 288, keptFloor: 200 }
+  it('reserves a title whole where folding the view switch makes room for it', () => {
+    expect(titleReserveFor({ ...PROJECTS, inner: 358 })).toBe(77)
+    // Not even folded: the title yields as before (288 px row: 288 − 16 − 288 = −16, so nothing kept).
+    expect(titleReserveFor({ ...PROJECTS, inner: 288 })).toBe(0)
+    // A floor with nothing to fold changes nothing: the title still yields to it.
+    expect(titleReserveFor({ ...PROJECTS, keptFloor: 288, inner: 358 })).toBe(54)
+  })
+
   it('still reserves nothing for an empty slot, and never more than a short title needs', () => {
     expect(titleReserveFor({ hasContent: false, naturalWidth: 49, minWidth: 49, inner: 155, floor: 140 })).toBe(0)
     expect(titleReserveFor({ hasContent: true, naturalWidth: 51, minWidth: 8, inner: 155, floor: 88 })).toBe(51)

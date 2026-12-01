@@ -5,6 +5,7 @@ import type { ColorToken, ScalarToken, SelectToken } from '../design/tokenRegist
 import { useAppearance } from '../app/appearance'
 import { useMode } from '../app/theme'
 import { physics } from '../design/motion'
+import { TOUCH_TARGET } from './Toggle'
 
 /** Shared reset control — the RotateCcw icon spins a full turn on click (a literal
  *  "rewind to default" microinteraction), consistent across all token rows.
@@ -110,12 +111,16 @@ export function SelectControl({ token }: { token: SelectToken }) {
               aria-label={`${token.label}: ${opt}`}
               aria-pressed={on}
               data-type="body-s"
-              className={`relative rounded-pill px-m h-7 capitalize transition-colors ${on ? 'text-on-primary' : 'text-on-surface-var hover:text-on-surface'}`}
+              // A 44 px target below the large breakpoint (`TOUCH_TARGET`); the pill it draws stays
+              // 28 px, as a switch's and an icon button's faces do.
+              className={`inline-flex items-center justify-center capitalize ${TOUCH_TARGET} ${on ? 'text-on-primary' : 'text-on-surface-var hover:text-on-surface'}`}
             >
-              {/* The active option's fill. It moves to the new option at once: an option change
-                  is a high-frequency action, and a fill sliding over says nothing the fill does not. */}
-              {on && <span className="absolute inset-0 rounded-pill bg-primary" />}
-              <span className="relative">{opt}</span>
+              <span data-option-face className="relative inline-flex h-7 items-center rounded-pill px-m transition-colors">
+                {/* The active option's fill. It moves to the new option at once: an option change
+                    is a high-frequency action, and a fill sliding over says nothing the fill does not. */}
+                {on && <span className="absolute inset-0 rounded-pill bg-primary" />}
+                <span className="relative">{opt}</span>
+              </span>
             </button>
           )
         })}

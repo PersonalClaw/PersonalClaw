@@ -1,4 +1,4 @@
-import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
+import { test, expect, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
 import { gotoRoute } from './helpers'
 import { idleRunState } from '../src/lib/workPhase'
 
@@ -99,6 +99,22 @@ async function boxes(page: Page) {
 
 const composerStop = (page: Page) => page.locator('[data-composer-stage]').getByRole('button', { name: 'Stop this turn' })
 
+/** Until nothing above Stop is scaled: typing re-lays the composer's stage out, and its spring scales
+ *  the row for a few frames (measured at 390 px: an ancestor's scaleY from 1.11 to 0.98 while Stop's own
+ *  box stayed 44 x 44), so a box read then is the animation's, not the target's. The 44 px rows read
+ *  the box once the stage is at rest, and hold it to 44 as before. */
+async function atRest(stop: Locator): Promise<void> {
+  await expect.poll(() => stop.evaluate((el) => {
+    for (let p: Element | null = el; p; p = p.parentElement) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(p).transform === 'none' ? undefined : getComputedStyle(p).transform)
+      // At rest means no scale at all: the spring's tail sits within a hair of 1 for a while (measured
+      // 0.9998, a 43.99 px box), and that is still the animation's box, not the target's.
+      if (m.a !== 1 || m.d !== 1) return false
+    }
+    return true
+  }), { message: "the composer's stage comes to rest" }).toBe(true)
+}
+
 test.describe("a running turn's activity line sits bare at the end of the conversation", () => {
   test('under the last of 120 rows, inside the transcript and bare; it scrolls with the thread, and shows how the turn ended before it goes', async ({ page }) => {
     const turn = await plantTheTurn(page)
@@ -150,6 +166,7 @@ test.describe("a running turn's activity line sits bare at the end of the conver
     await expect(statusRow(page).getByRole('button'), 'the line has no button of its own').toHaveCount(0)
 
     const stop = composerStop(page)
+    await atRest(stop)
     const target = await stop.boundingBox()
     expect(target && target.height >= 44 && target.width >= 44, `Stop is ${target?.width}×${target?.height}`).toBe(true)
     await stop.click()
@@ -169,6 +186,7 @@ test.describe("a running turn's activity line sits bare at the end of the conver
 
     const stop = composerStop(page)
     await expect(stop, 'the turn keeps one Stop beside it').toHaveCount(1)
+    await atRest(stop)
     const target = await stop.boundingBox()
     expect(target && target.height >= 44 && target.width >= 44, `Stop is ${target?.width}×${target?.height}`).toBe(true)
     await stop.click()
