@@ -7,7 +7,10 @@ import { IDLE_PROBE_SCRIPT, IDLE_ROUTES, IDLE_TRIES, IDLE_WINDOW_MS, idleCostFin
 // Part of the one named UI quality check (`@ui-quality`, #3941). With the default identity, the
 // window focused and no turn running, each route in `IDLE_ROUTES` is loaded, left to come to rest,
 // and measured over a 5 s window by `idleCost.ts`: no animation frame at all, and no timer or
-// request that recurs faster than once a second. A window in which the gateway pushed something
+// request that recurs faster than once a second. The one exception is the new-chat hero's orb,
+// alive at rest at most `IDLE_HERO_ORB_FPS` frames a second on its own canvas (the owner's call,
+// 2026-11-27), its frames counted with any it passed over for coming too soon; a frame that
+// paints anything else, or a second moving orb, is held to none. A window in which the gateway pushed something
 // to the page, or a turn ran anywhere, is not idle, so the probe measures again; this spec shares
 // the run's gateway with specs that drive turns at any time. A route that polls at rest names the
 // read its window must hold an answer of (`holds`), since what a page costs at rest is mostly what

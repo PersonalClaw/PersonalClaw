@@ -15,11 +15,12 @@ const doc: UiDoc = {
     { name: 'className', description: 'Layout utilities only (margin, alignment). The colour is the orb tokens; never recolour it.' },
     { name: 'bloom', description: "Whether arriving at done may play its one swirl and bump (the default). Read when the change starts: the turn's live line, the history peek's head and voice mode pass it only for a turn that completed, so a stopped or declined one settles into done without it." },
     { name: 'onSettled', description: "Called with the state it has settled on: when a change's morph or done's swirl ends, at once for a change that swaps, and on its first paint. The turn's live line and the history peek's head hold a turn's ending until it is called." },
+    { name: 'living', description: "A living rest: at 64 px and at rest the orb cycles four loops (Breathe & listen, Look around, Spark & twinkle, Beat & scan), each rising from and settling back to rest while the next begins, under the same gates as any moving state. Under reduced motion it is one still. \"home\" is the home page's hero, the new chat's, which rests at 30 frames a second; any other living orb rests at 20. Only the hero passes it today; every other orb and state is as it is without it." },
   ],
   bestPractices: [
     { guidance: true, description: "Put the phase's words beside it (the gateway's line, or phaseLabel(phase)) in a polite live region: the orb is an image named once, and the line says what changes." },
     { guidance: true, description: 'Show one orb per turn, in its live line; let it settle when the turn ends.' },
-    { guidance: false, description: 'Do not animate an orb with nothing running: an empty chat\'s 64 px orb is the idle phase\'s still sphere. A sidebar row takes OrbMark, the still 12 px mark of its pip\'s state, never a moving orb.' },
+    { guidance: false, description: 'Do not animate an orb with nothing running, but for the empty chat\'s 64 px hero, which is alive at rest (`living`). A sidebar row takes OrbMark, the still 12 px mark of its pip\'s state, never a moving orb.' },
     { guidance: false, description: 'Do not derive the phase from status text, a timer or a flag of the page\'s own.' },
   ],
   anatomy: [

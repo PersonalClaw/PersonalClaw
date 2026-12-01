@@ -37,6 +37,17 @@ import { apiGet } from './pairedApi'
 export const IDLE_WINDOW_MS = 5_000
 /** Animation frames an idle page may ask for in the window. */
 export const IDLE_FRAME_BUDGET = 0
+/** The one exception: the new-chat hero's orb is alive at rest (`ui/orb/livingRest.ts`), the
+ *  owner's call of 2026-11-27, and paints its own canvas on the orb's capped clock at most this many
+ *  times a second (`HOME_LIVING_FPS`, the Orchestrator's call of 2026-11-28). Only frames that paint that one canvas and change nothing
+ *  else, with motion allowed and the tab shown, count against it, and the timers that ask for
+ *  them, and a frame its clock passed over for coming too soon (it drew nothing and asked for the
+ *  one that painted); a second moving orb or any other frame is held to `IDLE_FRAME_BUDGET` as before. */
+export const IDLE_HERO_ORB_FPS = 30
+/** What marks the hero orb's canvas while it is alive at rest: the one element that may paint. */
+export const HERO_ORB_ALIVE = '[data-orb-living="rest"]'
+/** How many of the hero orb's frames, and of the timers that ask for them, a window allows. */
+export const heroOrbAllowance = (windowMs: number) => Math.ceil((IDLE_HERO_ORB_FPS * windowMs) / 1000) + 1
 /** Windows the probe tries before it gives up on getting an idle one. */
 export const IDLE_TRIES = 4
 /** How long the probe waits after a window it threw away, so a burst of pushes can end first. */
@@ -70,6 +81,9 @@ export interface IdleSample {
   pushes: Record<string, number>
   /** The elements whose `style` or `class` changed, by a short path: what the frames moved. */
   moved?: Record<string, number>
+  /** The hero orb's own frames and the timers that asked for them (`IDLE_HERO_ORB_FPS`), counted
+   *  apart from `frames` and `timers`; absent on a page with no hero orb alive at rest. */
+  heroOrb?: { frames: number; timers: number }
   /** The elements that changed in the 2 s before the window opened, latest first: how many times,
    *  and the ms before the opening of the last change. Reported with a frame finding only. */
   movedBefore?: { el: string; n: number; msBefore: number }[]
@@ -125,6 +139,10 @@ export function idleCostFindings(sample: IdleSample): string[] {
   for (const [source, n] of worst(sample.timers)) {
     if (n > allowed) out.push(source.replace(' at ', ` fired ${n} times in ${window} idle, more than once a second: `))
   }
+  const hero = sample.heroOrb
+  const heroCap = heroOrbAllowance(sample.windowMs)
+  if (hero && hero.frames > heroCap) out.push(`the hero orb painted ${plural(hero.frames, 'frame')} in ${window} idle, more than ${IDLE_HERO_ORB_FPS} a second (${heroCap})`)
+  if (hero && hero.timers > heroCap) out.push(`the hero orb's clock fired ${plural(hero.timers, 'timer')} in ${window} idle, more than ${IDLE_HERO_ORB_FPS} a second (${heroCap})`)
   for (const [request, n] of worst(sample.requests)) {
     if (n > allowed) out.push(`${request} was requested ${n} times in ${window} idle, more than once a second`)
   }
@@ -214,6 +232,43 @@ export function installIdleProbe(win: Window = window): void {
   let byBurst: Record<number, number> = {}
   const stackOf = () => String(new Error().stack ?? '').split('\n').map((l) => l.trim()).filter((l) => l.startsWith('at '))
     .slice(2, 10).map((l) => l.slice(3).replace(/(?:https?|wss?|file):\/\/[^/\s)]*/g, '')).join('\n')
+  // The hero orb's exception (`IDLE_HERO_ORB_FPS`): each frame asked for while armed is kept, with
+  // what its callback painted (the canvases it cleared to draw on) and whether it changed anything
+  // else, and is the hero's only if it painted that one canvas alone, with motion allowed and the
+  // tab shown, and one hero on the page. Every other frame is counted as before, at disarm.
+  const ALIVE = '[data-orb-living="rest"]'
+  interface Asked {
+    caller: string; burst: number; hero: boolean; ran: boolean; fire: Fired | null
+    /** The frame whose callback asked for it, and the frames its own callback asked for. */
+    parent: Asked | null; kids: Asked[]
+    /** It drew nothing and changed nothing, with the hero shown: the shape of a frame the clock passed over. */
+    empty: boolean
+  }
+  interface Fired { source: string; delay: number; frames: Asked[] }
+  interface Painting { painted: unknown[]; elsewhere: boolean }
+  let asked: Asked[] = []
+  let fired: Fired[] = []
+  let painting: Painting | null = null
+  let firing: Fired | null = null
+  let framing: Asked | null = null
+  const inHero = (el: unknown) => !!(el && typeof (el as Element).closest === 'function' && (el as Element).closest(ALIVE))
+  const heroShown = () => {
+    const reduced = typeof w.matchMedia === 'function' && w.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const hidden = !!w.document && w.document.visibilityState === 'hidden'
+    const heroes = w.document ? w.document.querySelectorAll(ALIVE).length : 0
+    return !reduced && !hidden && heroes === 1
+  }
+  const Ctx = (w as { CanvasRenderingContext2D?: { prototype: { clearRect: (...a: number[]) => void } } }).CanvasRenderingContext2D
+  if (Ctx && Ctx.prototype && typeof Ctx.prototype.clearRect === 'function') {
+    // "Painted" is a canvas cleared with the 2D clearRect, as the orb clears before each frame. A
+    // canvas drawn with fillRect or drawImage and no clear, or a WebGL canvas, is not seen; only code
+    // running inside the hero's own frame could do that, so the hero's allowance can't reach it.
+    const clear = Ctx.prototype.clearRect
+    Ctx.prototype.clearRect = function (this: { canvas?: unknown }, ...a: number[]) {
+      if (painting) painting.painted.push(this.canvas)
+      return clear.apply(this, a)
+    }
+  }
   const raf = w.requestAnimationFrame
   w.requestAnimationFrame = function (this: unknown, cb: FrameRequestCallback) {
     let id = current
@@ -222,14 +277,32 @@ export function installIdleProbe(win: Window = window): void {
       starts[id] = { at: w.performance.now(), stack: stackOf() }
       delete starts[id - 64]
     }
-    if (armed) {
-      bump(frames, caller())
-      byBurst[id] = (byBurst[id] ?? 0) + 1
-    }
+    const one: Asked | null = armed
+      ? { caller: caller(), burst: id, hero: false, ran: false, fire: firing, parent: framing, kids: [], empty: false }
+      : null
+    if (one) { asked.push(one); one.fire?.frames.push(one); one.parent?.kids.push(one) }
     return raf.call(w, function (this: unknown, t: number) {
       const outer = current
+      const outerPainting = painting
+      const outerFraming = framing
       current = id
-      try { return cb(t) } finally { current = outer }
+      framing = one
+      painting = one ? { painted: [], elsewhere: false } : null
+      try { return cb(t) } finally {
+        if (one && painting) {
+          one.ran = true
+          // What the frame changed, taken now so it is this frame's, and still recorded as moved.
+          const list = observer ? observer.takeRecords() : []
+          if (list.length) record(list)
+          if (list.some((m) => !inHero(m.target))) painting.elsewhere = true
+          const shown = heroShown()
+          one.hero = painting.painted.length > 0 && !painting.elsewhere && painting.painted.every(inHero) && shown
+          one.empty = painting.painted.length === 0 && !painting.elsewhere && shown
+        }
+        current = outer
+        painting = outerPainting
+        framing = outerFraming
+      }
     })
   } as typeof w.requestAnimationFrame
 
@@ -240,12 +313,11 @@ export function installIdleProbe(win: Window = window): void {
       const source = `${kind} at ${caller()}`
       const delay = Number(ms) || 0
       return native.call(w, function (this: unknown, ...args: unknown[]) {
-        if (armed) {
-          bump(timers, source)
-          const seen = delays[source]
-          delays[source] = seen ? [Math.min(seen[0], delay), Math.max(seen[1], delay)] : [delay, delay]
-        }
-        return (handler as (...a: unknown[]) => unknown).apply(this, args)
+        const fire: Fired | null = armed ? { source, delay, frames: [] } : null
+        if (fire) fired.push(fire)
+        const outer = firing
+        firing = fire
+        try { return (handler as (...a: unknown[]) => unknown).apply(this, args) } finally { firing = outer }
       }, ms, ...rest)
     }
   }
@@ -375,6 +447,8 @@ export function installIdleProbe(win: Window = window): void {
       frames = {}
       timers = {}
       delays = {}
+      asked = []
+      fired = []
       requests = {}
       pushes = {}
       moved = {}
@@ -386,6 +460,37 @@ export function installIdleProbe(win: Window = window): void {
       // The records not yet delivered are the window's too.
       if (observer) record(observer.takeRecords())
       armed = false
+      // Each frame and timer counted: the hero orb's apart (a timer is its only when every frame it
+      // asked for was), everything else by the line that asked, as before.
+      const hero = { frames: 0, timers: 0 }
+      // A frame the hero's clock passed over (`orbDots`' tooSoon: it came before the gap was up): a
+      // timer's frame that drew nothing, changed nothing and asked for exactly one frame, its next.
+      // It is the hero's when that next frame painted the hero; any other shape is an ordinary frame.
+      const passedOver = (one: Asked) => one.ran && one.empty && !!one.fire && one.kids.length === 1
+      for (const one of asked) if (passedOver(one) && one.kids[0].ran && one.kids[0].hero) one.hero = true
+      // A frame asked for just before the window closed has not run, so what it paints is unknown:
+      // it is the hero's only when the timer that asked for it is one whose every frame that ran
+      // in the window was the hero's. So is a frame passed over whose next frame the window closed
+      // on, and that next frame with it.
+      const closedOn = (one: Asked) => passedOver(one) && !one.kids[0].ran
+      const ranAll = new Map<string, boolean>()
+      for (const one of asked) {
+        if (!one.ran || !one.fire || closedOn(one)) continue
+        ranAll.set(one.fire.source, (ranAll.get(one.fire.source) ?? true) && one.hero)
+      }
+      for (const one of asked) if (!one.ran && one.fire && ranAll.get(one.fire.source)) one.hero = true
+      for (const one of asked) if (closedOn(one) && ranAll.get(one.fire!.source)) { one.hero = true; one.kids[0].hero = true }
+      for (const one of asked) {
+        if (one.hero) { hero.frames++; continue }
+        bump(frames, one.caller)
+        byBurst[one.burst] = (byBurst[one.burst] ?? 0) + 1
+      }
+      for (const fire of fired) {
+        if (fire.frames.length && fire.frames.every((f) => f.hero)) { hero.timers++; continue }
+        bump(timers, fire.source)
+        const seen = delays[fire.source]
+        delays[fire.source] = seen ? [Math.min(seen[0], fire.delay), Math.max(seen[1], fire.delay)] : [fire.delay, fire.delay]
+      }
       // Each timer named with its delay, or the range of its delays: `setTimeout(100-139 ms) at …`.
       const named: Record<string, number> = {}
       for (const [source, n] of Object.entries(timers)) {
@@ -404,6 +509,7 @@ export function installIdleProbe(win: Window = window): void {
       return {
         windowMs: Math.round(w.performance.now() - openedAt), frames, timers: named, requests, pushes,
         ...(observer ? { moved } : {}), ...(woke.length ? { wakes: woke } : {}),
+        ...(hero.frames || hero.timers ? { heroOrb: hero } : {}),
         ...(woke.length && movedBefore.length ? { movedBefore } : {}),
       }
     },
