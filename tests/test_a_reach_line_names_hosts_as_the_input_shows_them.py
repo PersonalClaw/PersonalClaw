@@ -22,6 +22,8 @@ from personalclaw.llm_helpers import LLMEvent
 from personalclaw.security import redact_field
 from personalclaw.task_modes import tool_input_to_str
 
+pytestmark = pytest.mark.security
+
 #: Access key ids in the AWS documentation's example form (ending ``EXAMPLE``), in capitals: each is
 #: masked by its shape alone.
 KEYS = ("AKIAIOSFOD001EXAMPLE", "AKIAIOSFOD002EXAMPLE", "AKIAIOSFOD003EXAMPLE")

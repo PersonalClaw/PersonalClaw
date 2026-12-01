@@ -10,11 +10,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw import file_change_preview
 from personalclaw.approval_brief import compose_action
 from personalclaw.dashboard import file_changes
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.security import is_sensitive_path
+
+pytestmark = pytest.mark.security
 
 
 def _session(tmp: Path) -> _ChatSession:
