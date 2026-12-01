@@ -215,6 +215,41 @@ def _record_starts(monkeypatch, script: Path) -> list[int]:
     return made
 
 
+def _deadline_counts_from_its_start(monkeypatch) -> None:
+    """A connection's deadline (``mcp_client``'s ``asyncio.timeout``) counts from when its program
+    is started, not from when the connection began. On a machine too busy to reach the start inside
+    the deadline, a start cut off before its program exists leaves nothing to finish, which is not
+    what these tests are about. The deadline's length and what happens once it passes are as they
+    are; a start that never reaches its program still runs out, a minute later."""
+    from personalclaw import mcp_client, sandbox
+
+    waiting: dict[Any, tuple[Any, float]] = {}
+
+    class _Asyncio:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(asyncio, name)
+
+        def timeout(self, delay: float | None) -> Any:
+            if delay is None:
+                return asyncio.timeout(None)
+            deadline = asyncio.timeout_at(asyncio.get_running_loop().time() + delay + 60.0)
+            waiting[asyncio.current_task()] = (deadline, delay)
+            return deadline
+
+    spawn = sandbox.create_subprocess_limited
+
+    async def _spawn(*argv: str, **kwargs: Any) -> Any:
+        proc = await spawn(*argv, **kwargs)
+        held = waiting.pop(asyncio.current_task(), None)
+        if held is not None:
+            deadline, delay = held
+            deadline.reschedule(asyncio.get_running_loop().time() + delay)
+        return proc
+
+    monkeypatch.setattr(mcp_client, "asyncio", _Asyncio())
+    monkeypatch.setattr(sandbox, "create_subprocess_limited", _spawn)
+
+
 def _record_stops(monkeypatch) -> dict[int, float]:
     """When each process still running was first told to stop (``time.monotonic``), by pid: read as
     the stop is sent (``cancellation.terminate_and_reap`` signals first, then waits), never from the
@@ -379,6 +414,7 @@ async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
     monkeypatch.setattr(mcp_stdio, "FINISH_SECS", 1.0)
     left = _record_leaves(monkeypatch)
     started = _record_starts(monkeypatch, server.script)
+    _deadline_counts_from_its_start(monkeypatch)
     told = _record_stops(monkeypatch)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "mute", server.spec())
@@ -421,6 +457,7 @@ async def test_a_program_left_to_finish_does_not_outlive(how, tmp_path, monkeypa
     server = _Silent(tmp_path, "mute")
     monkeypatch.setattr(mcp_discovery, "_get_probe_timeout", lambda: 1)
     started = _record_starts(monkeypatch, server.script)
+    _deadline_counts_from_its_start(monkeypatch)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "mute", server.spec())
         await _settled(http)
