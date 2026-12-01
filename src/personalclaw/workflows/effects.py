@@ -354,8 +354,13 @@ async def run_teardown(
     if proc.returncode == 0:
         return True, (out or b"").decode("utf-8", "replace")[:2000]
     detail = (err or b"").decode("utf-8", "replace")[:2000]
-    note = sandbox.no_network_note(held_to)
-    return False, f"teardown exited {proc.returncode}: {detail}" + (f" {note}" if note else "")
+    notes = (
+        sandbox.no_network_note(held_to),
+        sandbox.open_file_limit_words(detail, child="a workflow's teardown command"),
+    )
+    return False, f"teardown exited {proc.returncode}: {detail}" + "".join(
+        f" {note}" for note in notes if note
+    )
 
 
 # ── caller idempotency dedupe (start/edit) ───────────────────────────────────

@@ -2602,6 +2602,69 @@ def child_ceilings_note(ceilings: "ResourceCeilings | None" = None) -> str:
     )
 
 
+#: Where ``sandbox.nofile`` is changed, in the words Settings shows.
+OPEN_FILE_LIMIT_SETTING = "Settings › Security › Child process ceilings › Max open files"
+#: The audit row a child that ran out of open files leaves; the Doctor counts them over a day.
+OPEN_FILE_LIMIT_OPERATION = "child.open_file_limit"
+#: How a child says it ran out of open files: the C library's words, errno's name, Python's.
+#: "…in system" is the whole machine's table (ENFILE), which no ceiling here sets.
+_OUT_OF_FILES = re.compile(
+    r"too many open files(?! in system)|\bEMFILE\b|\[Errno 24\]", re.IGNORECASE
+)
+
+
+def _ran_out_of_files_at(output: str, ceilings: "ResourceCeilings | None") -> int:
+    """The open-file ceiling a failed child's *output* says it ran out at, or 0."""
+    if not output or not _OUT_OF_FILES.search(output):
+        return 0
+    cel = ceilings if ceilings is not None else ResourceCeilings.from_config()
+    return max(cel.nofile, 0)
+
+
+def _record_open_file_limit(child: str, limit: int) -> None:
+    """The audit row of one child that ran out of open files at *limit*; best-effort."""
+    try:
+        from personalclaw.sel import sel
+
+        sel().log_api_access(
+            caller=child[:80],
+            operation=OPEN_FILE_LIMIT_OPERATION,
+            outcome="failed",
+            source="sandbox",
+            resources=child[:200],
+            metadata={"limit": limit},
+        )
+    except Exception:  # noqa: BLE001 — the sentence still reaches the error without its row
+        logger.debug("open-file-limit audit row failed", exc_info=True)
+
+
+def open_file_limit_words(
+    output: str, *, child: str, ceilings: "ResourceCeilings | None" = None
+) -> str:
+    """The sentence a failed tool child's error ends with when it ran out of open files, or "".
+
+    A tool child holds both open-file limits at ``sandbox.nofile``, so one that needs more fails
+    with EMFILE, and its own words never say where that limit is set. A caller passes the
+    failed child's output; when it says EMFILE and the ceiling is on, this hands one audit row
+    (what *child* is, and the limit) to the log's own thread for the Doctor, never waiting on the
+    disk, so async code calls it as it is, and returns where to raise the limit. Never call it
+    for a child that succeeded: output can quote the words without having run out.
+    """
+    limit = _ran_out_of_files_at(output, ceilings)
+    if not limit:
+        return ""
+    try:
+        from personalclaw.sel import sel_log_soon
+
+        sel_log_soon(_record_open_file_limit, child, limit)
+    except Exception:  # noqa: BLE001 — the sentence still reaches the error without its row
+        logger.debug("open-file-limit audit row not handed off", exc_info=True)
+    return (
+        f"It ran out of open files at the limit of {limit}: raise {OPEN_FILE_LIMIT_SETTING} "
+        "if it needs more."
+    )
+
+
 def cgroup_scope_argv(argv: list[str], ceilings: "ResourceCeilings") -> list[str]:
     """Wrap *argv* in a ``systemd-run --user --scope``, or return it UNCHANGED.
 

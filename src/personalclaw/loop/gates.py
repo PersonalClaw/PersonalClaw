@@ -337,6 +337,10 @@ async def run_verify_command(
     report.named = mask_child_output(named, limit=CHECK_NAMED_CHARS, one_line=False)
     if rc and (note := sandbox.no_network_note(held_to)):
         report.output = f"{report.output}\n{note}".strip()
+    if rc and (
+        limit := sandbox.open_file_limit_words(report.output, child="a loop's check command")
+    ):
+        report.output = f"{report.output}\n{limit}".strip()
     if rc == 127:
         # The tool isn't installed here. For a verifiable gate this command IS the
         # done-ness signal, so a missing tool means the loop can NEVER self-complete

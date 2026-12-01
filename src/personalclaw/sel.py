@@ -407,6 +407,40 @@ def _audit_matches(data: dict, filters: dict[str, str], since: str, until: str) 
     return True
 
 
+def _backward_lines(path: Path, end: int) -> "Iterator[tuple[int, str]]":
+    """Yield ``(start_offset, text)`` for every non-empty line of *path* strictly before byte
+    ``end``, NEWEST FIRST, reading the file backward in chunks: the log's one backward reader
+    (:meth:`SecurityEventLog._lines_backward`), which :func:`rows_since` reads without opening
+    the log as a writer."""
+
+    if end <= 0 or not path.exists():
+        return
+    try:
+        with open(path, "rb") as f:
+            pos = end
+            # Bytes of a line whose start lies before `pos`; resolved by the next chunk.
+            carry = b""
+            while pos > 0:
+                step = min(65536, pos)
+                pos -= step
+                f.seek(pos)
+                buf = f.read(step) + carry
+                parts = buf.split(b"\n")
+                carry = parts[0]
+                offset = pos + len(parts[0]) + 1
+                complete: list[tuple[int, bytes]] = []
+                for part in parts[1:]:
+                    complete.append((offset, part))
+                    offset += len(part) + 1
+                for line_offset, part in reversed(complete):
+                    if part.strip():
+                        yield line_offset, part.decode("utf-8", "replace")
+            if carry.strip():
+                yield 0, carry.decode("utf-8", "replace")
+    except OSError:
+        return
+
+
 class SecurityEventLog:
     """Append-only, HMAC-chained security event log.
 
@@ -504,32 +538,7 @@ class SecurityEventLog:
         The offset is the byte at which the line's first character sits, so passing it back as
         ``end`` resumes strictly older than that line — the line itself is never re-served.
         """
-        if end <= 0 or not self._path.exists():
-            return
-        try:
-            with open(self._path, "rb") as f:
-                pos = end
-                # Bytes of a line whose start lies before `pos`; resolved by the next chunk.
-                carry = b""
-                while pos > 0:
-                    step = min(65536, pos)
-                    pos -= step
-                    f.seek(pos)
-                    buf = f.read(step) + carry
-                    parts = buf.split(b"\n")
-                    carry = parts[0]
-                    offset = pos + len(parts[0]) + 1
-                    complete: list[tuple[int, bytes]] = []
-                    for part in parts[1:]:
-                        complete.append((offset, part))
-                        offset += len(part) + 1
-                    for line_offset, part in reversed(complete):
-                        if part.strip():
-                            yield line_offset, part.decode("utf-8", "replace")
-                if carry.strip():
-                    yield 0, carry.decode("utf-8", "replace")
-        except OSError:
-            return
+        yield from _backward_lines(self._path, end)
 
     def _read_last_hash(self) -> str:
         try:
@@ -1158,6 +1167,35 @@ def sel() -> SecurityEventLog:
     return SecurityEventLog()
 
 
+def rows_since(operation: str, since: str, *, limit: int = 50) -> list[dict]:
+    """This home's audit rows of *operation* at or after *since* (ISO-8601 UTC), newest first, at
+    most *limit*, redacted. The log is written in time order, so the walk stops at its first row
+    older than *since* and reads only that tail. It reads the file and nothing else: no key is
+    made and no archive moved, so a Doctor on a fresh home writes nothing."""
+    from personalclaw.config.loader import resolve_config_dir
+
+    path = resolve_config_dir() / _SEL_FILE
+    try:
+        end = path.stat().st_size
+    except OSError:
+        return []
+    found: list[dict] = []
+    for _offset, line in _backward_lines(path, end):
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        if str(data.get("timestamp", "")) < since:
+            break
+        if data.get("operation") == operation:
+            found.append(redact_event(data))
+            if len(found) >= limit:
+                break
+    return found
+
+
 def _writer() -> memory_writes.ScopeCarryingExecutor:
     """A thread of the log's own for the writes async code makes (:func:`sel_log_async`). Each
     write runs in its caller's context, so the row names the caller's scope."""
@@ -1200,6 +1238,15 @@ async def sel_log_async(write: Callable[..., object], /, *args: object, **kwargs
     """
     call = functools.partial(write, *args, **kwargs)
     await asyncio.shield(asyncio.get_running_loop().run_in_executor(_WRITER, call))
+
+
+def sel_log_soon(write: Callable[..., object], /, *args: object, **kwargs: object) -> None:
+    """Hand a security event to the log's own thread (:data:`_WRITER`) and go on, from code that
+    must not wait for the disk and cannot await: a supervisor's sync callback that may run on the
+    event loop or on a reader thread. In the order asked, with its caller's context, like
+    :func:`sel_log_async`; unlike it, a process that dies before the thread runs it loses the
+    row, so it is only for a row nothing depends on being on disk before the caller goes on."""
+    _WRITER.submit(functools.partial(write, *args, **kwargs))
 
 
 class AuditKeyUnusable(OSError):

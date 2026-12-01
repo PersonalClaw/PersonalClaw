@@ -297,6 +297,7 @@ class BashActionProvider(ActionProvider):
             build_child_env,
             create_subprocess_limited,
             no_network_note,
+            open_file_limit_words,
             wrap_argv,
         )
 
@@ -352,6 +353,10 @@ class BashActionProvider(ActionProvider):
             # connect; its run's record says why. An exit 2 is a hook's own answer, in its words.
             if exit_code not in (0, 2) and (note := no_network_note()):
                 stderr = f"{stderr}\n{note}" if stderr else note
+            if exit_code not in (0, 2) and (
+                limit := open_file_limit_words(stderr, child="a hook's command")
+            ):
+                stderr = f"{stderr}\n{limit}"
             return ActionResult(
                 success=exit_code == 0,
                 exit_code=exit_code,

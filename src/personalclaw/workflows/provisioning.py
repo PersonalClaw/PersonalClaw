@@ -470,7 +470,10 @@ async def run_step(
             durable = None
         if durable is not None:
             sandbox.remove_wrap(cleanup)
-            return durable if durable[0] or not note else (False, f"{durable[1]} {note}")
+            if durable[0]:
+                return durable
+            limit = sandbox.open_file_limit_words(durable[1], child="a workflow's setup step")
+            return False, durable[1] + "".join(f" {n}" for n in (note, limit) if n)
 
     try:
         # start_new_session: a setup/teardown step is workflow-authored text, and the
@@ -503,7 +506,10 @@ async def run_step(
     if proc.returncode == 0:
         return True, (out or b"").decode("utf-8", "replace")[:2000]
     detail = (err or b"").decode("utf-8", "replace")[:2000]
-    return False, f"exited {proc.returncode}: {detail}" + (f" {note}" if note else "")
+    limit = sandbox.open_file_limit_words(detail, child="a workflow's setup step")
+    return False, f"exited {proc.returncode}: {detail}" + "".join(
+        f" {n}" for n in (note, limit) if n
+    )
 
 
 # ── provisioning ──

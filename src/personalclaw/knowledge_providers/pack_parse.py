@@ -478,7 +478,13 @@ def run_parse_script(
     saying so (``python_children``).
     """
     from personalclaw import python_children
-    from personalclaw.sandbox import PROFILE_TOOL, build_child_env, spawn_shim_argv, wrap_argv
+    from personalclaw.sandbox import (
+        PROFILE_TOOL,
+        build_child_env,
+        open_file_limit_words,
+        spawn_shim_argv,
+        wrap_argv,
+    )
 
     if not python_children.available():
         raise ParseFailure(
@@ -559,9 +565,10 @@ def run_parse_script(
         if fence_status == "unrunnable":
             raise ParseFailure(ParseFailure.UNRUNNABLE, fence_detail or "script unreadable")
         if fence_detail:
+            limit = open_file_limit_words(fence_detail, child="a knowledge pack's parse script")
             raise ParseFailure(
                 _classify_stderr(fence_detail) or ParseFailure.MALFORMED,
-                f"the parse script raised: {fence_detail}",
+                f"the parse script raised: {fence_detail}" + (f" {limit}" if limit else ""),
             )
         rows = _rows_from(lines)
         return ParseResult(rows=rows, stderr=stderr[:2000], output_bytes=size)

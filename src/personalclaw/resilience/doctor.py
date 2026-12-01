@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import enum
+import json
 import socket
 import sys
 import time
@@ -2361,6 +2362,52 @@ async def _probe_resource_limits(_ctx: DoctorContext) -> ProbeResult:
     )
 
 
+def _row_limit(row: dict) -> object:
+    meta = row.get("metadata") or {}
+    if isinstance(meta, str):
+        with contextlib.suppress(ValueError):
+            meta = json.loads(meta)
+    return meta.get("limit") if isinstance(meta, dict) else None
+
+
+async def _probe_open_file_limit(_ctx: DoctorContext) -> ProbeResult:
+    """sandbox — did a child PersonalClaw ran stop at the open-file ceiling in the last day?
+
+    A child an agent's work starts (a command, an MCP server, an app's backend, a scheduled
+    script) holds both open-file limits at ``sandbox.nofile``, so one that needs more dies with
+    EMFILE. Its error says where the limit is set, and each such death leaves an audit row
+    (``sandbox.open_file_limit_words``); this lists the last day's. A warning, not a broken
+    gateway: the ceiling did what it is for, and only the setting can give the child more.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from personalclaw import sandbox
+    from personalclaw.sel import rows_since
+
+    since = (datetime.now(tz=timezone.utc) - timedelta(days=1)).isoformat()
+    rows = await asyncio.to_thread(rows_since, sandbox.OPEN_FILE_LIMIT_OPERATION, since)
+    if not rows:
+        return ProbeResult(ok=True, detail="No child ran out of open files in the last day.")
+    children = sorted({str(r.get("resources") or "a child") for r in rows})
+    limit = _row_limit(rows[0])
+    n = len(rows)
+    shown = ", ".join(children[:5]) + (
+        f" and {len(children) - 5} more" if len(children) > 5 else ""
+    )
+    return ProbeResult(
+        ok=False,
+        detail=(
+            f"{n} time{'s' if n != 1 else ''} in the last day a child ran out of open files at "
+            f"the limit of {limit}: {shown}."
+        ),
+        evidence={"count": n, "limit": limit, "children": children},
+        remedy=(
+            f"There is no automatic fix: raise {sandbox.OPEN_FILE_LIMIT_SETTING} if they need "
+            "more. This row clears a day after the last one."
+        ),
+    )
+
+
 async def _probe_incident_history(ctx: DoctorContext) -> ProbeResult:
     """Whether the last incident's line reached its history (`guardrails/incident.py`). A Resume
     whose line could not be written still resumed; this says so until a line is written again."""
@@ -2611,6 +2658,15 @@ def _register_builtin_probes() -> None:
             Tier.CAPABILITY,
             _probe_resource_limits,
             "POSIX resource-limits (rlimit) availability",
+        )
+    )
+    register_probe(
+        Probe(
+            "sandbox.open_file_limit",
+            "sandbox",
+            Tier.CAPABILITY,
+            _probe_open_file_limit,
+            "A child that ran out of open files",
         )
     )
     register_probe(

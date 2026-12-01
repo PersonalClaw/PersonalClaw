@@ -230,6 +230,7 @@ class ChildOutput:
         self._noted = float("-inf")
         self._stopping = False
         self._exit: ChildExit | None = None
+        self._limit = ""
 
     # -- what it printed ---------------------------------------------------
 
@@ -343,6 +344,14 @@ class ChildOutput:
             logger.log(*note)
         if self._exit.stopped:
             return
+        if code != 0:
+            from personalclaw.sandbox import open_file_limit_words
+
+            with self._lock:
+                kept = list(self._kept)
+            self._limit = open_file_limit_words(
+                "\n".join(kept), child=f"{self.app}'s {self.process}"
+            )
         cause = self.cause()
         logger.log(
             logging.INFO if code == 0 else logging.WARNING,
@@ -353,6 +362,12 @@ class ChildOutput:
             ended_words(code),
             f": {cause}" if cause else "",
         )
+
+    @property
+    def limit_note(self) -> str:
+        """Where to raise the open-file limit, when it ended because it ran out at it, or ``""``
+        (``sandbox.open_file_limit_words``, read once as it ended)."""
+        return self._limit
 
     def report(self) -> dict[str, Any] | None:
         """How this run ended and the last lines it printed, for the surface that says why the
@@ -367,7 +382,7 @@ class ChildOutput:
             "exitCode": ended.code,
             "ended": ended_words(ended.code),
             "endedAt": utc_iso(ended.at),
-            "cause": self.cause(),
+            "cause": " ".join(part for part in (self.cause(), self._limit) if part),
             "lines": self.lines(),
         }
 
