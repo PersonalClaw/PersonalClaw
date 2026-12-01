@@ -61,8 +61,13 @@ def _cron(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> dict:
     return ss.run_script_sandboxed(f"{script}:run", "script-job", "", timeout=_TIMEOUT)
 
 
-#: A cron script that raises its own soft limit to its hard limit, then reports both and how
-#: many descriptors it could open.
+#: A soft limit above the ceiling and below any host's hard limit: a raise to it succeeds unless
+#: the hard limit is the ceiling, on every platform (an unlimited hard limit macOS refuses to
+#: be raised to would make a raise to the hard limit itself prove nothing there).
+_RAISED = 1000
+
+#: A cron script that raises its own soft limit, then reports both limits and how many
+#: descriptors it could open.
 _RAISES_ITS_OWN = """
     import os
     import resource
@@ -70,7 +75,7 @@ _RAISES_ITS_OWN = """
     def run(ctx):
         soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
         try:
-            resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
+            resource.setrlimit(resource.RLIMIT_NOFILE, (RAISED, hard))
         except (ValueError, OSError):
             pass
         soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
@@ -87,12 +92,10 @@ _RAISES_ITS_OWN = """
     """
 
 
-def test_a_cron_child_that_raises_its_soft_limit_to_its_hard_limit_stays_at_the_ceiling(
-    monkeypatch, capped
-):
-    """🔴 Before: the hard limit was the parent's (unlimited on this Mac), so the raise took the
-    child far past the ceiling and it opened every descriptor it asked for."""
-    r = _cron(monkeypatch, capped, _RAISES_ITS_OWN)
+def test_a_cron_child_that_raises_its_soft_limit_stays_at_the_ceiling(monkeypatch, capped):
+    """🔴 Before: the hard limit was the parent's, so the raise took the child past the ceiling
+    and it opened every descriptor it asked for."""
+    r = _cron(monkeypatch, capped, _RAISES_ITS_OWN.replace("RAISED", str(_RAISED)))
     assert r["status"] == "ok", r
     soft, hard, opened = (int(n) for n in r["message"].split("|"))
     assert soft <= _CEILING and hard <= _CEILING, r["message"]
@@ -103,13 +106,13 @@ def test_a_python3_on_the_path_that_lifts_its_limit_before_the_interpreter_runs_
     monkeypatch, capped
 ):
     """The shape that failed on this Mac: a ``python3`` earlier on PATH (a version manager's
-    shim) that raises NOFILE to its hard limit, then execs the interpreter. 🔴 Before: the child
+    shim) that raises NOFILE as it starts, then execs the interpreter. 🔴 Before: the child
     reported the shim's number, not the ceiling."""
     bin_dir = capped / "bin"
     bin_dir.mkdir()
     surrogate = bin_dir / "python3"
     surrogate.write_text(
-        f'#!/bin/sh\nulimit -n "$(ulimit -H -n)" 2>/dev/null\nexec "{sys.executable}" "$@"\n'
+        f'#!/bin/sh\nulimit -S -n {_RAISED} 2>/dev/null\nexec "{sys.executable}" "$@"\n'
     )
     surrogate.chmod(surrogate.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
@@ -127,10 +130,10 @@ def test_a_python3_on_the_path_that_lifts_its_limit_before_the_interpreter_runs_
     assert r["message"] == str(_CEILING), r["message"]
 
 
-@pytest.mark.parametrize("raise_it", ['ulimit -n "$(ulimit -H -n)" 2>/dev/null; ulimit -n'])
+@pytest.mark.parametrize("raise_it", [f"ulimit -S -n {_RAISED} 2>/dev/null; ulimit -n"])
 def test_an_agent_shell_command_that_raises_its_soft_limit_stays_at_the_ceiling(capped, raise_it):
-    """The agent's own shell, through its spawn: a ``ulimit -n`` to the hard limit reaches no
-    further than the ceiling. 🔴 Before: it reached the parent's hard limit."""
+    """The agent's own shell, through its spawn: a ``ulimit -n`` past the ceiling is refused.
+    🔴 Before: it reached the number asked for."""
     import asyncio
 
     from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
@@ -140,6 +143,29 @@ def test_an_agent_shell_command_that_raises_its_soft_limit_stays_at_the_ceiling(
     assert result.success, result.error
     reported = str(result.output).strip().splitlines()[-1]
     assert reported.isdigit() and int(reported) <= _CEILING, result.output
+
+
+def test_the_shim_gets_the_operator_s_ceilings_not_the_defaults(monkeypatch, tmp_path):
+    """Only the shim sets the process limit, so a cron child reporting the operator's
+    ``sandbox.max_pids`` proves the shim was handed the one read of the operator's ceilings
+    (``ResourceCeilings.from_config``), never ``ResourceCeilings()``'s defaults."""
+    from personalclaw.config import loader as loader_mod
+
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps({"sandbox": {"nofile": _CEILING, "max_pids": 4000, "max_rss_mb": 0}}))
+    monkeypatch.setattr(loader_mod, "config_path", lambda: cfg)
+    r = _cron(
+        monkeypatch,
+        tmp_path,
+        """
+        import resource
+
+        def run(ctx):
+            return str(resource.getrlimit(resource.RLIMIT_NPROC)[0])
+        """,
+    )
+    assert r["status"] == "ok", r
+    assert r["message"] == "4000", r["message"]
 
 
 class _Planted:
