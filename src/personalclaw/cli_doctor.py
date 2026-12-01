@@ -601,6 +601,27 @@ def _doctor_sandbox() -> list[str]:
     return [f"sandbox: none on this computer. {remedy}"]
 
 
+def _doctor_open_file_limit() -> list[str]:
+    """Print whether a child an agent's work started ran out of open files in the last day;
+    return an issue when one did. The Doctor page's own check (``sandbox.open_file_limit``), read
+    from this home's audit log, so no gateway has to be asked."""
+    try:
+        import asyncio
+
+        from personalclaw.resilience.doctor import DoctorContext, _probe_open_file_limit
+
+        res = asyncio.run(_probe_open_file_limit(DoctorContext()))
+    except Exception as exc:
+        print(f"  open files:  ⚠️  could not read ({terminal_text(str(exc)[:120])})")
+        return []
+    if res.ok:
+        print(f"  open files:  ✅ {res.detail}")
+        return []
+    print(f"  open files:  ⚠️  {terminal_text(res.detail)}")
+    print(f"               {terminal_text(res.remedy)}")
+    return [f"open files: {res.detail}"]
+
+
 def _doctor_session_lifetime(cfg: AppConfig) -> list[str]:
     """Print how long a sign-in lasts; return an issue when ``auth.session_ttl`` is over the
     90-day limit.
@@ -1142,7 +1163,7 @@ def _doctor(*, start_agent_clis: bool = False) -> None:
     print(f"  approval:    {approval_grants.setting_sentence()}")
     issues.extend(_doctor_config_readable())
 
-    issues.extend(_doctor_timezone() + _doctor_sandbox())
+    issues.extend(_doctor_timezone() + _doctor_sandbox() + _doctor_open_file_limit())
     issues.extend(_doctor_credentials())
     issues.extend(_doctor_session_lifetime(cfg))
 

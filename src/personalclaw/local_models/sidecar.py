@@ -575,9 +575,12 @@ class SidecarRunner:
                 proc.kill()
             except OSError:
                 pass
+        else:
+            # Ended on its own: its end is read now, so the error can say what it ran out of.
+            child.output.ended(proc.returncode)
         if self._child is child:
             self._child = None
-        detail = "; ".join(child.output.lines()[-3:])
+        detail = "; ".join([*child.output.lines()[-3:], *filter(None, [child.output.limit_note])])
         logger.warning("sidecar %s died: %s (generation %s)", self.app, reason, child.generation)
         return SidecarCrashed(reason, generation=child.generation, detail=detail)
 
@@ -710,7 +713,11 @@ async def run_once(
         code = proc.returncode
         reason = "eof" if code is None else f"signal_{-code}" if code < 0 else f"exit_{code}"
         logger.warning("%s: its child process ended before it answered (%s)", app, reason)
-        raise SidecarCrashed(reason, generation=1, detail="; ".join(output.lines()[-3:]))
+        raise SidecarCrashed(
+            reason,
+            generation=1,
+            detail="; ".join([*output.lines()[-3:], *filter(None, [output.limit_note])]),
+        )
     if reply.get("ok"):
         return reply.get("result")
     raise SidecarWorkerError(

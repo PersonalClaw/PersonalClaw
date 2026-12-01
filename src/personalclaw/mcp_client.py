@@ -48,7 +48,7 @@ import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -606,6 +606,18 @@ class McpServerConn:
                 self._settle(left, False, _not_sent_text(left.tool, self._ended_first()))
 
     def _start_failure(self, exc: BaseException, *, timed_out: bool) -> StartFailure:
+        """Why this start failed (:meth:`_why_it_failed`), its headline ending with where to raise
+        the open-file limit when a stdio program ran out of open files at it."""
+        failure = self._why_it_failed(exc, timed_out=timed_out)
+        run = self._stdio
+        if run is None or failure.pending:
+            return failure
+        from personalclaw.sandbox import open_file_limit_words
+
+        limit = open_file_limit_words(run.stderr, child=f"the MCP server {self.name}")
+        return replace(failure, headline=f"{failure.headline} {limit}") if limit else failure
+
+    def _why_it_failed(self, exc: BaseException, *, timed_out: bool) -> StartFailure:
         """Why this start failed, in `mcp_status`'s words. A stdio program that ended on its own
         exited; one still starting at the deadline, and left to finish, is still starting, as is a
         start that waited for an earlier one still finishing; one still running at the deadline

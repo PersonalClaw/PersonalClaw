@@ -1677,7 +1677,7 @@ class NativeBuiltinToolProvider(ToolProvider):
 
     async def _t_bash(self, a: dict, *, timeout: float | None = None) -> ToolResult:
         from personalclaw import security
-        from personalclaw.sandbox import no_network_note, wrap_argv
+        from personalclaw.sandbox import no_network_note, open_file_limit_words, wrap_argv
 
         # Read the module global at CALL time (not as a default arg, which binds at
         # def-time) so a test monkeypatching _BASH_TIMEOUT still takes effect.
@@ -1784,9 +1784,10 @@ class NativeBuiltinToolProvider(ToolProvider):
         # told why, so it does not take the host for down or try another program to reach it.
         if note := no_network_note():
             hints.insert(0, f"{note} No command in this run can reach a host.")
+        limit = open_file_limit_words(raw, child="a command an agent ran")
         return ToolResult(
             success=False,
-            error=f"exit {rc}:\n{proj.text}",
+            error=f"exit {rc}:\n{proj.text}" + (f"\n{limit}" if limit else ""),
             recovery_hints=hints,
             truncated=proj.truncated,
             original_length=proj.original_length,

@@ -553,12 +553,17 @@ async def _run_driver(op: str, payload: dict[str, Any], *, tool: str) -> dict[st
         answer = json.loads(stdout.decode() or "{}")
     except Exception:
         answer = None
+    from personalclaw.sandbox import open_file_limit_words
+
     if not isinstance(answer, dict):
+        limit = open_file_limit_words(
+            stderr.decode(errors="replace"), child="the desktop computer-use driver"
+        )
         _refuse(
             ERR_DRIVER_FAILED,
             what=f"The desktop driver returned no usable answer for {tool}.",
             why=f"exit={proc.returncode} stderr={stderr.decode()[:200]!r}",
-            fix="Check the gateway log; this is a driver defect, not a policy refusal.",
+            fix=limit or "Check the gateway log; this is a driver defect, not a policy refusal.",
         )
     err = answer.get("error")
     if err:
@@ -568,11 +573,13 @@ async def _run_driver(op: str, payload: dict[str, Any], *, tool: str) -> dict[st
         # audit row would then record a verdict the policy never reached.
         detail = str(err.get("message") or err) if isinstance(err, dict) else str(err)
         raw_code = str(err.get("code") or "") if isinstance(err, dict) else ""
+        limit = open_file_limit_words(detail, child="the desktop computer-use driver")
         _refuse(
             raw_code if raw_code in _CHILD_CODES else ERR_DRIVER_FAILED,
             what=f"{tool} could not run: {detail}",
             why=str(err.get("why") or "") if isinstance(err, dict) else "",
-            fix=str(err.get("fix") or "See the gateway log.") if isinstance(err, dict) else "",
+            fix=limit
+            or (str(err.get("fix") or "See the gateway log.") if isinstance(err, dict) else ""),
         )
     return answer
 

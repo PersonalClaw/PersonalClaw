@@ -257,7 +257,11 @@ async def _run_cli(
         return BackendResult(False, reason=str(exc))
     if proc.returncode != 0:
         detail = (err or out or b"").decode(errors="replace").strip()
-        return BackendResult(False, reason=detail[-500:] or f"exit {proc.returncode}")
+        from personalclaw.sandbox import open_file_limit_words
+
+        limit = open_file_limit_words(detail, child=f"the container command {argv[0]}")
+        reason = detail[-500:] or f"exit {proc.returncode}"
+        return BackendResult(False, reason=f"{reason}\n{limit}" if limit else reason)
     return BackendResult(True, value=(out or b"").decode(errors="replace").strip())
 
 
