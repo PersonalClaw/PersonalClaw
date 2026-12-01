@@ -2317,11 +2317,14 @@ def judge_waiting(
             newest = _newest_verdict(get, repo, commit, app)
             note = rerun_note(newest)
             if note is not None:
-                # The backstop behind an in-place rerun's poller (#5809, CORE): its attempt 2,
-                # once complete, is judged; past the note's deadline with none, attempt 1's red
-                # posts; else the rerun still runs, and nothing is posted.
+                # The backstop behind an in-place rerun's poller (#5809, CORE): its last
+                # attempt, once complete, is judged; past the note's deadline with none, attempt
+                # 1's red posts; else the rerun still runs, and nothing is posted. An attempt red
+                # again only for jobs no runner took, with time for another, is not its last.
                 run = read_run(get, repo, note.run_id)
-                if isinstance(run, Run) and run.attempt == 2:
+                if isinstance(run, Run) and 2 <= run.attempt <= RERUN_LAST_ATTEMPT:
+                    if _rerun_waits(get, repo, run, note):
+                        continue  # no runner took its jobs again: the rerun job reruns them
                     outcome = decide_queue(get, repo, run, controller_revision, queue)
                 elif _clock() >= note.deadline:
                     outcome = rerun_ended(get, repo, note.run_id, controller_revision, queue)
@@ -3092,7 +3095,7 @@ def _queue_retry_note(
     if all(r.startswith(WAITING) for r in reasons):
         return None
     try:
-        return retry(
+        found = retry(
             get,
             repo,
             run,
@@ -3104,8 +3107,41 @@ def _queue_retry_note(
             changed=_change(get, repo, built_on, run.head_sha),
             ends=(built_on, run.head_sha),
         )
+        if isinstance(found, Retry) and run.attempt > 1:
+            # An attempt red only for jobs no runner took ran nothing of the change: its rerun
+            # in place retried nothing, so it is outside the budget.
+            spared = sum(
+                _untaken_only_or_not(
+                    _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/{n}/jobs", "jobs"),
+                    run.id,
+                    n,
+                )
+                for n in range(1, run.attempt)
+            )
+            found = Retry(max(found.count - spared, 0), found.flake_class, found.why)
+        return found
     except (Unread, trust.Refused) as exc:
         return _unread(exc)
+
+
+def _untaken_only_or_not(jobs: list[Mapping[str, Any]], run_id: int, attempt: int) -> bool:
+    """:func:`_untaken_only`, with jobs its reading refuses read as red for more: such an attempt
+    counts as a retry."""
+    try:
+        return _untaken_only(jobs, run_id, attempt)
+    except Unread:
+        return False
+
+
+def _untaken_red(get: Get, repo: str, run: Run) -> bool:
+    """Whether the run is on attempt 1 and red only for jobs no runner took (unread: not)."""
+    if run.attempt != 1:
+        return False
+    try:
+        jobs = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/1/jobs", "jobs")
+        return _untaken_only(jobs, run.id)
+    except Unread:
+        return False
 
 
 # ── A flake-class queue red's failed jobs, rerun in place (#5809 piece 3) ─────────────────────
@@ -3117,6 +3153,13 @@ def _queue_retry_note(
 # poster for it; and attempt 2 is judged by main's verdict in its ``results``, which names the
 # keys red only on attempt 1 (``verdict.EARLIER_NOTICE``). That attempt's red is excused only when
 # those keys are exactly the jobs the poster's own note names. Any other end posts attempt 1's red.
+#
+# A red only for jobs no runner took (GitHub cancels a hosted job no runner took about 15 minutes
+# after it is created) ran nothing of the change, so it reruns in place without a flake-class red
+# or a retry left, and an attempt red again only for such jobs reruns them again, each rerun ten
+# minutes after the attempt before it, up to attempt :data:`RERUN_LAST_ATTEMPT`, while the wait
+# and another attempt fit before the note's deadline. Those attempts are outside the retry budget.
+# The attempt the rerun job stops at is judged; one with no runner again posts its red.
 
 #: The fence an in-place rerun's note holds its run, its attempt, its deadline and its jobs in.
 RERUN_FENCE = "merge-verdict-rerun"
@@ -3131,6 +3174,13 @@ RERUN_FALLBACK_MINUTES = 12
 #: The poller never waits longer than this, under its job's 100-minute bound, and its pause.
 RERUN_POLL_MINUTES = 95
 RERUN_POLL_SECONDS = 30
+#: A rerun whose failed jobs are only jobs no runner took (GitHub's hosted pool had none to give,
+#: "The job was not acquired by Runner") reruns them again, in place, up to this attempt: three
+#: more attempts after attempt 1, each after :data:`RERUN_UNTAKEN_WAIT_SECONDS`, so a slow pool
+#: delays a merge instead of failing it. Such a rerun needs no retry left: no runner ran anything,
+#: so it retries nothing of the change. A fourth attempt with no runner again posts its red.
+RERUN_LAST_ATTEMPT = 4
+RERUN_UNTAKEN_WAIT_SECONDS = 600
 #: Main's merge queue's rule, read for its check limit (``check_response_timeout_minutes``).
 QUEUE_RULE = "merge_queue"
 _RED_JOBS = ("failure", "cancelled", "timed_out")
@@ -3240,14 +3290,73 @@ def _red_jobs(jobs: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return [j for j in jobs if j.get("name") != RESULTS_JOB and j.get("conclusion") in _RED_JOBS]
 
 
-def _untaken(job: Mapping[str, Any], run: Run) -> bool:
-    """Whether no runner took attempt 1's *job*, read as main's verdict reads it
-    (``verdict.listed_job``, then ``verdict.never_acquired``). A job it refuses is unread."""
+def _untaken(job: Mapping[str, Any], run_id: int, attempt: int = 1) -> bool:
+    """Whether no runner took the *attempt*'s *job*, read as main's verdict reads it
+    (``verdict.listed_job``, then ``verdict.never_acquired``): completed and cancelled, with no
+    step, no runner name and no runner id, never "cancelled" alone. A job it refuses is unread."""
     try:
-        listed = verdict.listed_job(dict(job), run_id=run.id, attempt=1, where="attempt 1's jobs")
+        listed = verdict.listed_job(
+            dict(job), run_id=run_id, attempt=attempt, where=f"attempt {attempt}'s jobs"
+        )
     except verdict.Refused as exc:
         raise Unread(str(exc)) from None
     return verdict.never_acquired(listed)
+
+
+def _untaken_or_not(job: Mapping[str, Any], run_id: int, attempt: int = 1) -> bool:
+    """:func:`_untaken`, with a job its reading refuses read as one a runner took: it is then
+    held to main's verdict naming it red earlier, never excused for having no runner."""
+    try:
+        return _untaken(job, run_id, attempt)
+    except Unread:
+        return False
+
+
+def _untaken_only(jobs: list[Mapping[str, Any]], run_id: int, attempt: int = 1) -> bool:
+    """Whether the *attempt*'s *jobs* are red for some jobs and only ones no runner took."""
+    red = _red_jobs(jobs)
+    return bool(red) and all(_untaken(j, run_id, attempt) for j in red)
+
+
+def _attempt_need(jobs: list[Mapping[str, Any]], run_id: int) -> datetime.timedelta:
+    """What one more attempt is given to complete: the longest that any of attempt 1's *jobs* a
+    runner took ran (a shard no runner took names no time it ran), and one poll at least."""
+    took = [
+        _job_time(j, "completed_at") - _job_time(j, "started_at")
+        for j in jobs
+        if j.get("status") == "completed" and not _untaken_or_not(j, run_id)
+    ]
+    return max([datetime.timedelta(seconds=RERUN_POLL_SECONDS), *took])
+
+
+def _fits(need: datetime.timedelta, ceiling: datetime.datetime) -> bool:
+    """Whether the wait before a rerun of jobs no runner took, then an attempt that takes *need*,
+    end before *ceiling*: one that cannot would hold a runner for a red."""
+    wait = datetime.timedelta(seconds=RERUN_UNTAKEN_WAIT_SECONDS)
+    return _clock() + wait + need < ceiling
+
+
+def _reruns_again(get: Get, repo: str, run_id: int, attempt: int, note: RerunNote) -> bool:
+    """Whether the rerun job reruns the run's completed *attempt* once more: it is before
+    :data:`RERUN_LAST_ATTEMPT`, and red only for jobs no runner took, each one the note's."""
+    if not 2 <= attempt < RERUN_LAST_ATTEMPT:
+        return False
+    jobs = _pages(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
+    names = {str(j.get("name") or "") for j in _red_jobs(jobs)}
+    return names <= set(note.jobs) and _untaken_only(jobs, run_id, attempt)
+
+
+def _rerun_waits(get: Get, repo: str, run: Run, note: RerunNote) -> bool:
+    """Whether the sweep leaves the note's completed *run* to its rerun job, which reruns it once
+    more (:func:`_reruns_again`) when the wait and another attempt fit before the note's deadline.
+    A read that gives no answer leaves it to be judged, which posts its red."""
+    try:
+        first = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/1/jobs", "jobs")
+        return _reruns_again(get, repo, run.id, run.attempt, note) and _fits(
+            _attempt_need(first, run.id), note.deadline
+        )
+    except Unread:
+        return False
 
 
 def _rerun_plan(
@@ -3255,29 +3364,36 @@ def _rerun_plan(
 ) -> RerunNote | str:
     """The in-place rerun of attempt 1's failed jobs, or why there is none, so the red posts: it
     is attempt 1 of the run; its red is flake-class (the retry note's :func:`flake_class`) with a
-    retry left; every reason is its ``results``' (no gate, contract, queue or change reason);
-    every red job is a flake-class job's, failed, cancelled or timed out, and none was cut short
-    but one no runner took (CORE N3); and the queue's check limit leaves at least
+    retry left, or only jobs no runner took (which need neither, and the queue's time for the
+    pool's wait too, :data:`RERUN_UNTAKEN_WAIT_SECONDS`); every reason is its ``results``' (no
+    gate, contract, queue or change reason); every red job is named once and, on a flake-class
+    red, a flake-class job's, failed, cancelled or timed out; none was cut short but one no runner
+    took (CORE N3); and the queue's check limit leaves at least
     :data:`RERUN_FLOOR_MINUTES`, and the longest red job's attempt-1 time and
     :data:`RERUN_MARGIN_MINUTES`, from the earlier of the queue commit's commit time and the run's
     creation."""
     if run.attempt != 1:
         return f"it is attempt {run.attempt}: only attempt 1's failed jobs rerun in place, once"
-    if not isinstance(retried, Retry) or not retried.flake_class:
-        return "its red is not flake-class"
-    if retried.count >= RETRIES:
-        return "its retry budget is spent"
     if not failing or set(reasons) != set(failing):
         return "it is red for more than its results"
     jobs = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/1/jobs", "jobs")
     red = _red_jobs(jobs)
     names = [str(j.get("name") or "") for j in red]
-    if not red or not all(_flake_job(n) for n in names) or len(set(names)) != len(names):
+    # Red only for jobs no runner took: they ran nothing, so their rerun retries nothing of the
+    # change and needs no retry left, nor a flake-class red. Any other red needs both.
+    untaken = _untaken_only(jobs, run.id)
+    if not untaken and (not isinstance(retried, Retry) or not retried.flake_class):
+        return "its red is not flake-class"
+    if not untaken and isinstance(retried, Retry) and retried.count >= RETRIES:
+        return "its retry budget is spent"
+    if not red or len(set(names)) != len(names):
+        return "its red jobs are not each named once"
+    if not untaken and not all(_flake_job(n) for n in names):
         return "its red jobs are not each a flake-class job's, named once"
     cut = [
         str(j.get("name") or "")
         for j in red
-        if j.get("conclusion") != "failure" and not _untaken(j, run)
+        if j.get("conclusion") != "failure" and not _untaken(j, run.id)
     ]
     if cut:
         # A job cut short may have left no attempt-1 record, and then main's verdict reads it
@@ -3309,6 +3425,8 @@ def _rerun_plan(
         datetime.timedelta(minutes=RERUN_FLOOR_MINUTES),
         longest + datetime.timedelta(minutes=RERUN_MARGIN_MINUTES),
     )
+    if untaken:
+        need += datetime.timedelta(seconds=RERUN_UNTAKEN_WAIT_SECONDS)  # the pool's wait first
     if left < need:
         return (
             f"{int(left.total_seconds() // 60)} of the queue's {limit} minutes are left, under the"
@@ -3318,14 +3436,24 @@ def _rerun_plan(
     return RerunNote(run.id, deadline, tuple(sorted(names)))
 
 
-def _rerun_posting(run: Run, sha: str, note: RerunNote, retried: Retry) -> Posting:
+def _rerun_posting(
+    run: Run, sha: str, note: RerunNote, retried: Retry, *, untaken: bool = False
+) -> Posting:
     """The note an in-place rerun posts: in progress, no conclusion, so the queue keeps the entry;
-    its fence what :func:`rerun_note` reads back."""
+    its fence what :func:`rerun_note` reads back. *untaken*: attempt 1 is red only for jobs no
+    runner took."""
     named = ", ".join(f"`{j}`" for j in note.jobs)
+    why = (
+        "This queue commit's red is only jobs no runner took, so they rerun in place, about"
+        f" {RERUN_UNTAKEN_WAIT_SECONDS // 60} minutes apart up to attempt {RERUN_LAST_ATTEMPT},"
+        " while the queue keeps its entry (#5809):"
+        if untaken
+        else "This queue commit's red is flake-class, so its failed jobs rerun in place while the"
+        " queue keeps its entry (#5809):"
+    )
     summary = "\n".join(
         [
-            "This queue commit's red is flake-class, so its failed jobs rerun in place while the"
-            " queue keeps its entry (#5809):",
+            why,
             "",
             *[f"- {line}" for line in retried.lines()],
             f"- rerun: {named}",
@@ -3346,56 +3474,93 @@ def _rerun_posting(run: Run, sha: str, note: RerunNote, retried: Retry) -> Posti
 
 def rerun_reasons(get: Get, repo: str, run: Run, note: RerunNote) -> tuple[list[str], list[str]]:
     """Rule 4 for a queue commit's rerun attempt (#5809): why its ``results`` are not green on
-    every attempt with the poster's own note excusing attempt 1, and attempt 2's ``results``
-    runner's labels. Read only on the in-place path (CORE G2): a queue commit's run, its attempt
-    2 exactly, with the App's note on attempt 1. Attempt 1's red is excused, and attempt 2's
-    ``results`` red with it, only when: attempt 1's red jobs are exactly the note's; attempt 2
-    reran exactly them and ``results`` (CORE G1: a job reran when it started at or after attempt
-    2's ``run_started_at``, since GitHub gives a carried job a new id but its old times; a missing
-    time is unread); attempt 2's own listing shows every job but ``results`` ``success`` or
-    ``skipped`` (the proof, as #5848's is); and attempt 2's ``results`` passed, or its
-    annotations hold exactly one ``verdict.EARLIER_NOTICE``, a JSON list of distinct names equal
-    to the note's jobs (CORE G3): main's verdict's word that each is green on attempt 2 and
-    nothing else is red. Two such notices are unread."""
-    if run.id != note.run_id or run.attempt != 2 or run.event != QUEUE_EVENT:
+    every attempt with the poster's own note excusing attempt 1, and the last attempt's
+    ``results`` runner's labels. Read only on the in-place path (CORE G2): a queue commit's run,
+    its attempt 2 to :data:`RERUN_LAST_ATTEMPT`, with the App's note on attempt 1. The attempts
+    before the last are excused only when attempt 1's red jobs are exactly the note's, and each
+    attempt after it but the last was red only for jobs no runner took (``verdict.never_acquired``,
+    never "cancelled" alone), each one the attempt before it reran. The last attempt, *k*, is
+    excused only when: it reran exactly the jobs attempt *k* - 1 had red and ``results`` (CORE
+    G1: a job reran when it started at or after the attempt's ``run_started_at``, since GitHub
+    gives a carried job a new id but its old times; a missing time is unread; a skipped job ran
+    nothing, though GitHub starts its skipped matrix placeholders again on every rerun); its own
+    listing shows every job but ``results`` ``success`` or ``skipped`` (the proof, as #5848's is),
+    and a listing red again only for jobs no runner took reads that no runner took them on
+    attempts 1 to *k*; and its ``results`` passed, or its annotations hold exactly one
+    ``verdict.EARLIER_NOTICE``, a JSON list of distinct names equal to the note's jobs a runner
+    took on attempt 1 (CORE G3): main's verdict's word that each is green now and nothing else is
+    red. A job no runner took on attempt 1 ran nothing to be red earlier: main's verdict fills it
+    from the first attempt that ran it. Two such notices are unread."""
+    last = run.attempt
+    if run.id != note.run_id or not 2 <= last <= RERUN_LAST_ATTEMPT or run.event != QUEUE_EVENT:
         return [f"run {run.id}'s attempt {run.attempt} is not its note's rerun"], []
     first = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/1/jobs", "jobs")
-    second = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/2/jobs", "jobs")
-    began = _read(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/2")
-    since = _moment(began.get("run_started_at") if isinstance(began, Mapping) else None)
-    if since is None:
-        raise Unread(f"attempt 2 of run {run.id} names no time it started")
     reasons: list[str] = []
-    red = {str(j.get("name") or "") for j in _red_jobs(first)}
+    first_red = _red_jobs(first)
+    red = {str(j.get("name") or "") for j in first_red}
     if red != set(note.jobs):
         reasons.append("attempt 1's red jobs are not the ones its rerun note names")
-    rerun = {str(j.get("name") or "") for j in second if _job_time(j, "started_at") >= since}
-    if rerun != {*note.jobs, RESULTS_JOB}:
+    untaken_first = {str(j.get("name") or "") for j in first_red if _untaken_or_not(j, run.id)}
+    asked = set(note.jobs)
+    for attempt in range(2, last):
+        jobs = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/{attempt}/jobs", "jobs")
+        again = _red_jobs(jobs)
+        names = {str(j.get("name") or "") for j in again}
+        if not again or not names <= asked or not all(_untaken(j, run.id, attempt) for j in again):
+            reasons.append(
+                f"attempt {attempt} was red for more than jobs no runner took, which its rerun"
+                f" reran: {', '.join(sorted(names)) or 'nothing'}"
+            )
+            break
+        asked = names
+    latest = _pages(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/{last}/jobs", "jobs")
+    began = _read(get, f"/repos/{repo}/actions/runs/{run.id}/attempts/{last}")
+    since = _moment(began.get("run_started_at") if isinstance(began, Mapping) else None)
+    if since is None:
+        raise Unread(f"attempt {last} of run {run.id} names no time it started")
+    # A skipped job ran nothing: GitHub starts a run's skipped matrix placeholders (`matrix.key`)
+    # again on every rerun of its failed jobs (runs 46430537343, 46441858542): no rerun.
+    rerun = {
+        str(j.get("name") or "")
+        for j in latest
+        if j.get("conclusion") != "skipped" and _job_time(j, "started_at") >= since
+    }
+    if rerun != {*asked, RESULTS_JOB}:
+        before = "attempt 1's failed jobs" if last == 2 else f"attempt {last - 1}'s failed jobs"
         reasons.append(
-            "attempt 2 did not rerun exactly attempt 1's failed jobs and `results`:"
+            f"attempt {last} did not rerun exactly {before} and `results`:"
             f" {', '.join(sorted(rerun)) or 'nothing'}"
         )
-    unclean = sorted(
-        str(j.get("name") or "")
-        for j in second
+    unclean = [
+        j
+        for j in latest
         if j.get("name") != RESULTS_JOB
         and not (j.get("status") == "completed" and j.get("conclusion") in ("success", "skipped"))
+    ]
+    shown = ", ".join(sorted(str(j.get("name") or "") for j in unclean))
+    untaken_now = bool(unclean) and all(
+        j.get("status") == "completed" and _untaken(j, run.id, last) for j in unclean
     )
-    if unclean:
-        reasons.append(f"attempt 2's listing shows {', '.join(unclean)} other than green")
-    found = [j for j in second if j.get("name") == RESULTS_JOB]
+    if untaken_now:
+        reasons.append(f"no runner took {shown} on attempts 1 to {last}")
+    elif unclean:
+        reasons.append(f"attempt {last}'s listing shows {shown} other than green")
+    found = [j for j in latest if j.get("name") == RESULTS_JOB]
     labels: list[str] = []
     if len(found) != 1:
-        return [*reasons, f"attempt 2 has {len(found)} `{RESULTS_JOB}` jobs, not one"], labels
+        return [*reasons, f"attempt {last} has {len(found)} `{RESULTS_JOB}` jobs, not one"], labels
     job = found[0]
     raw = job.get("labels")
     labels = [str(x) for x in raw] if isinstance(raw, list) else []
+    expected = set(note.jobs) - untaken_first
     if job.get("status") != "completed":
-        reasons.append(f"attempt 2's `{RESULTS_JOB}` is {job.get('status')!r}")
+        reasons.append(f"attempt {last}'s `{RESULTS_JOB}` is {job.get('status')!r}")
+    elif job.get("conclusion") == "failure" and untaken_now:
+        pass  # red for the jobs no runner took on any attempt: the reason above says so
     elif job.get("conclusion") == "failure":
         job_id = _int(job.get("id"))
         if job_id is None:
-            raise Unread(f"attempt 2's `{RESULTS_JOB}` job has no id to read its notices from")
+            raise Unread(f"attempt {last}'s `{RESULTS_JOB}` job has no id to read its notices from")
         notes = _all_pages(get, f"/repos/{repo}/check-runs/{job_id}/annotations")
         these = [
             n.get("message")
@@ -3404,8 +3569,9 @@ def rerun_reasons(get: Get, repo: str, run: Run, note: RerunNote) -> tuple[list[
         ]
         if len(these) > 1:
             raise Unread(
-                f"attempt 2's `{RESULTS_JOB}` writes {len(these)} notices of keys red only on"
-                " attempt 1, where main's verdict writes one"
+                f"attempt {last}'s `{RESULTS_JOB}` writes {len(these)} notices of keys red only on"
+                f" {'attempt 1' if last == 2 else 'an earlier attempt'}, where main's verdict"
+                " writes one"
             )
         try:
             named = json.loads(these[0]) if these and isinstance(these[0], str) else None
@@ -3417,15 +3583,15 @@ def rerun_reasons(get: Get, repo: str, run: Run, note: RerunNote) -> tuple[list[
             or len(set(named)) != len(named)
         ):
             reasons.append(
-                f"attempt 2's `{RESULTS_JOB}` is 'failure' for more than the jobs it reran"
+                f"attempt {last}'s `{RESULTS_JOB}` is 'failure' for more than the jobs it reran"
             )
-        elif set(named) != set(note.jobs):
+        elif set(named) != expected:
             reasons.append(
-                f"attempt 2's `{RESULTS_JOB}` is red only on attempt 1 for"
+                f"attempt {last}'s `{RESULTS_JOB}` is red only on attempt 1 for"
                 f" {', '.join(sorted(named))}, not for the jobs its rerun note names"
             )
     elif job.get("conclusion") != "success":
-        reasons.append(f"attempt 2's `{RESULTS_JOB}` is {job.get('conclusion')!r}")
+        reasons.append(f"attempt {last}'s `{RESULTS_JOB}` is {job.get('conclusion')!r}")
     return reasons, labels
 
 
@@ -3575,8 +3741,9 @@ def decide_queue(
     ended: bool = False,
 ) -> Outcome:
     """A queue commit's run (the module's "A queue commit" rules). A flake-class red on attempt 1
-    with time left posts the in-place rerun's note instead (:func:`_rerun_plan`), and the run's
-    attempt 2 under that note is judged by :func:`rerun_reasons`. With *ended* (``decide
+    with time left, or one only for jobs no runner took, posts the in-place rerun's note instead
+    (:func:`_rerun_plan`), and the run's last rerun attempt under that note is judged by
+    :func:`rerun_reasons`. With *ended* (``decide
     --rerun-ended``, the poster's fallback or the sweep past a note's deadline), *run* is attempt 1
     under the note, and its red posts, with no rerun asked again."""
     if queue is None:
@@ -3687,15 +3854,20 @@ def decide_queue(
     if reasons:
         retried = _queue_retry_note(get, repo, run, entry, built_on, failing, reasons, queue)
         detail: list[str] = []
-        if not ended and note is None and isinstance(retried, Retry) and retried.flake_class:
+        untaken = not ended and note is None and _untaken_red(get, repo, run)
+        if (
+            not ended
+            and note is None
+            and isinstance(retried, Retry)
+            and (retried.flake_class or untaken)
+        ):
             try:
                 plan = _rerun_plan(get, repo, run, sha, reasons, failing, retried)
             except (Unread, trust.Refused) as exc:
                 plan = _unread(exc)
             if isinstance(plan, RerunNote) and isinstance(retried, Retry):
-                return Outcome(
-                    posting=_rerun_posting(run, sha, plan, retried), base=base, rerun=run.id
-                )
+                posting = _rerun_posting(run, sha, plan, retried, untaken=untaken)
+                return Outcome(posting=posting, base=base, rerun=run.id)
             detail = [f"- no rerun in place: {plan}"]
         return Outcome(
             posting=_red(run, reasons, sha, None, retried, detail),
@@ -3835,7 +4007,12 @@ def rerun_in_place(
     branch, attempt 1, completed ``failure``; the App's newest verdict on its queue commit is this
     run's note, its deadline not passed; and attempt 1's red jobs are exactly the note's. It waits
     until the note's deadline at most, and :data:`RERUN_POLL_MINUTES` (CORE's refinement): a red
-    after GitHub dropped the entry would be no use. A third attempt, or anyone else's rerun, is
+    after GitHub dropped the entry would be no use. An attempt red only for jobs no runner took,
+    attempt 1 included, waits :data:`RERUN_UNTAKEN_WAIT_SECONDS` before its rerun, and an attempt
+    red again only for such jobs, each the note's, reruns again up to
+    :data:`RERUN_LAST_ATTEMPT` (:func:`_reruns_again`), while the wait and the longest job a runner
+    took on attempt 1 fit before that ceiling (:func:`_fits`); attempt 1 with no time for that
+    reruns nothing, and its fallback posts its red. Any other attempt, or anyone else's rerun, is
     no rerun of the note's."""
     raw = _read(get, f"/repos/{repo}/actions/runs/{run_id}")
     if not isinstance(raw, Mapping):
@@ -3866,19 +4043,37 @@ def rerun_in_place(
     ceiling = min(note.deadline, _clock() + datetime.timedelta(minutes=RERUN_POLL_MINUTES))
     if _clock() >= ceiling:
         return f"the note's deadline, {_stamp(note.deadline)}, has passed"
-    status, answer = api("POST", f"/repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs", None)
-    if status != 201:
-        return f"GitHub did not rerun the failed jobs ({status}): {answer!r}"
+    # Red only for jobs no runner took: the pool had none, so each rerun waits for it first.
+    untaken = _untaken_only(jobs, run_id)
+    need = _attempt_need(jobs, run_id)
+    if untaken and not _fits(need, ceiling):
+        return f"no time is left before {_stamp(ceiling)} to wait for a runner and rerun"
+    attempt = 1
     while True:
-        sleep(RERUN_POLL_SECONDS)
-        now = _read(get, f"/repos/{repo}/actions/runs/{run_id}")
-        attempt = _int(now.get("run_attempt")) if isinstance(now, Mapping) else None
-        if attempt is not None and attempt > 2:
-            return f"run {run_id} is on attempt {attempt}: another rerun than the note's"
-        if attempt == 2 and isinstance(now, Mapping) and now.get("status") == "completed":
+        if untaken:
+            sleep(RERUN_UNTAKEN_WAIT_SECONDS)
+        rerun_path = f"/repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs"
+        status, answer = api("POST", rerun_path, None)
+        if status != 201:
+            if attempt == 1:
+                return f"GitHub did not rerun the failed jobs ({status}): {answer!r}"
+            break  # the poster judges the attempt that ran
+        attempt += 1
+        while True:
+            sleep(RERUN_POLL_SECONDS)
+            now = _read(get, f"/repos/{repo}/actions/runs/{run_id}")
+            listed = _int(now.get("run_attempt")) if isinstance(now, Mapping) else None
+            if listed is not None and listed > attempt:
+                return f"run {run_id} is on attempt {listed}: another rerun than the note's"
+            if listed == attempt and isinstance(now, Mapping) and now.get("status") == "completed":
+                break
+            if _clock() >= ceiling:
+                return f"attempt {attempt} of run {run_id} did not complete by {_stamp(ceiling)}"
+        # Again only jobs no runner took, each the note's, with time for another: once more. Else
+        # the poster judges this attempt, its last.
+        if not _reruns_again(get, repo, run_id, attempt, note) or not _fits(need, ceiling):
             break
-        if _clock() >= ceiling:
-            return f"attempt 2 of run {run_id} did not complete by {_stamp(ceiling)}"
+        untaken = True
     path = f"/repos/{repo}/actions/workflows/{POSTER_WORKFLOW}/dispatches"
     status, answer = api("POST", path, {"ref": "main", "inputs": {"head": head}})
     if status != 204:
@@ -3890,11 +4085,11 @@ def rerun_ended(
     get: Get, repo: str, run_id: int, controller_revision: str, queue: Queue | None
 ) -> Outcome:
     """The poster's ``rerun-fallback`` (``decide --rerun-ended``): the rerun job did not end with
-    its wake. Attempt 2, when it has completed, is judged as its wake would have judged it; else
-    attempt 1's red posts, saying its rerun ended. Either posts only while the App's newest
-    verdict on the queue commit is the run's note (:func:`decide_queue`)."""
+    its wake. Its last rerun attempt, when it has completed, is judged as its wake would have
+    judged it; else attempt 1's red posts, saying its rerun ended. Either posts only while the
+    App's newest verdict on the queue commit is the run's note (:func:`decide_queue`)."""
     run = read_run(get, repo, run_id)
-    if isinstance(run, Run) and run.attempt == 2:
+    if isinstance(run, Run) and 2 <= run.attempt <= RERUN_LAST_ATTEMPT:
         return decide_queue(get, repo, run, controller_revision, queue)
     raw = _read(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/1")
     if not isinstance(raw, Mapping) or raw.get("status") != "completed":

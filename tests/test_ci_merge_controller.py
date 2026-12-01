@@ -5777,7 +5777,13 @@ def test_a_cut_short_red_job_reruns_nothing_in_place(monkeypatch: pytest.MonkeyP
 _UNLISTED = object()
 
 
-def _cancelled_shard(monkeypatch: pytest.MonkeyPatch, *, ran: bool, **listed: object) -> object:
+def _cancelled_shard(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    ran: bool,
+    retried: mc.Retry = mc.Retry(0, True, "a shard"),
+    **listed: object,
+) -> object:
     """The rerun plan for attempt 1 red only in a cancelled suite shard: one that ran (a step and
     a runner), or one GitHub cancelled before any runner took it (no step, no runner name or id),
     as e704f86a7's and 90dab8394's macOS shards were. *listed* then sets fields of the shard's
@@ -5796,7 +5802,7 @@ def _cancelled_shard(monkeypatch: pytest.MonkeyPatch, *, ran: bool, **listed: ob
     run = mc.read_run(api, REPO, RUN)
     assert isinstance(run, mc.Run)
     reasons = ["attempt 1's `results` is 'failure'"]
-    return mc._rerun_plan(api, REPO, run, QUEUE, reasons, reasons, mc.Retry(0, True, "a shard"))
+    return mc._rerun_plan(api, REPO, run, QUEUE, reasons, reasons, retried)
 
 
 def test_a_shard_no_runner_took_reruns_in_place(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -5874,15 +5880,19 @@ def test_a_rerun_in_place_a_job_of_which_names_no_start_is_unread(
     assert "names no started_at" in found.output["summary"]
 
 
-def test_a_note_s_attempt_3_excuses_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """CORE G2: the note excuses its run's attempt 2 alone; a third attempt is someone else's."""
+def test_a_note_s_attempt_past_its_last_rerun_excuses_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CORE G2: the note excuses its run's rerun attempts, up to the last a run with no runner
+    may take; an attempt past that is someone else's."""
     api, queue = _rerun_ready(monkeypatch)
     _noted(api)
     _rerun_attempt(api)
-    api.answers[_RERUN_RUN]["run_attempt"] = 3
+    past = mc.RERUN_LAST_ATTEMPT + 1
+    api.answers[_RERUN_RUN]["run_attempt"] = past
     found = mc.decide(api, REPO, RUN, CONTROLLER, queue).posting
     assert found is not None and found.conclusion == "failure"
-    assert f"run {RUN}'s attempt 3 is not its note's rerun" in found.output["summary"]
+    assert f"run {RUN}'s attempt {past} is not its note's rerun" in found.output["summary"]
 
 
 def test_a_red_job_others_wait_on_reruns_nothing_in_place(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -6031,6 +6041,15 @@ def _poller(
     clock = [now]
     monkeypatch.setattr(mc, "_clock", lambda: _T0 + datetime.timedelta(minutes=clock[0]))
     writer = FakeWriter({_RERUNS: (201, None), _WAKES: (204, None)})
+    # Attempt 2's jobs, all green, as the job reads them once attempt 2 has completed.
+    first = api.answers[f"/repos/{REPO}/actions/runs/{RUN}/attempts/1/jobs?per_page=100&page=1"]
+    api.listing(
+        2,
+        *(
+            {**j, "id": j["id"] + 1000, "run_attempt": 2, "conclusion": "success"}
+            for j in first["jobs"]
+        ),
+    )
     return api, writer, _Polled(api, *states, clock=clock)
 
 
@@ -6215,6 +6234,320 @@ def test_the_sweep_posts_attempt_1_s_red_past_a_rerun_s_deadline(
     (found,) = [o.posting for o in _swept(api, queue)]
     assert found is not None and found.conclusion == "failure"
     assert "ended with no verdict on it by" in found.output["summary"]
+
+
+# Jobs no runner took, rerun in place again (option A): GitHub cancels a hosted job no runner
+# took about 15 minutes after it is created ("The job was not acquired by Runner of type hosted
+# even after multiple attempts"), as it did to macOS shards six times on 2026-12-01. Such an
+# attempt ran nothing of the change, so its jobs rerun again, up to attempt 4, outside the retry
+# budget. Any other red is judged as before.
+
+_SHARD_2 = "python-suite (2/3)"
+
+
+def _no_runner(job: dict[str, Any]) -> dict[str, Any]:
+    """*job* as GitHub lists one it cancelled when no runner took it: no step, no runner."""
+    job.update(conclusion="cancelled", steps=[], runner_name="", runner_id=0)
+    return job
+
+
+def _untaken_run(
+    api: FakeApi,
+    first: Mapping[str, str],
+    *later: Mapping[str, str],
+    results: str = "failure",
+    earlier: tuple[str, ...] | None = None,
+) -> None:
+    """The run's attempts as GitHub lists them, each later one a rerun of the failed jobs before
+    it. *first* sets how attempt 1's red jobs ended, and each of *later* the jobs that attempt
+    reran: ``"untaken"`` is a job cancelled before any runner took it, else its conclusion
+    (naming :data:`_SHARD_2` adds that shard, green unless named). Attempt *k*'s run starts at
+    minute 20 + 10k and its reruns a minute on; every other job is carried with its last times.
+    Each later attempt's `results` reran and failed but the last's, which is *results*, with
+    *earlier* its notice of keys red only on an earlier attempt."""
+    listing = f"/repos/{REPO}/actions/runs/{RUN}/attempts/1/jobs?per_page=100&page=1"
+    jobs = api.answers[listing]["jobs"]
+    if _SHARD_2 in first and all(j["name"] != _SHARD_2 for j in jobs):
+        jobs.insert(1, {**jobs[0], "id": 150, "name": _SHARD_2, "conclusion": "success"})
+        api.answers[listing]["total_count"] = len(jobs)
+        api.listing(1, *jobs)
+    ran = {j["name"]: dict(j) for j in jobs}
+    for job in jobs:
+        how = first.get(job["name"])
+        if how == "untaken":
+            _no_runner(job)
+        elif how is not None:
+            job["conclusion"] = how
+    current = [dict(j) for j in jobs]
+    for k, reran in enumerate(later, start=2):
+        api.answers[f"{_RERUN_RUN}/attempts/{k}"] = {
+            "run_attempt": k,
+            "run_started_at": _at(20 + 10 * k),
+        }
+        listed = []
+        for job in current:
+            name = job["name"]
+            if name in reran or name == "results":
+                job = {
+                    **ran[name],
+                    "started_at": _at(21 + 10 * k),
+                    "completed_at": _at(25 + 10 * k),
+                }
+                if name == "results":
+                    job["conclusion"] = results if k == len(later) + 1 else "failure"
+                elif reran[name] == "untaken":
+                    _no_runner(job)
+                else:
+                    job["conclusion"] = reran[name]
+            listed.append({**job, "id": job["id"] % 1000 + 1000 * k, "run_attempt": k})
+        current = listed
+        api.listing(k, *listed)
+    if later:
+        api.answers[_RERUN_RUN]["run_attempt"] = len(later) + 1
+    if earlier is not None:
+        notice = {
+            "annotation_level": "notice",
+            "title": verdict.EARLIER_NOTICE,
+            "message": json.dumps(list(earlier)),
+        }
+        api.answers[api.notes_path(len(later) + 1)] = [notice]
+
+
+_REASONS = ["attempt 1's `results` is 'failure'"]
+
+
+@pytest.mark.parametrize(
+    "retried",
+    [mc.Retry(2, True, "a shard"), mc.Retry(0, False, "no failed test")],
+    ids=["budget-spent", "not-flake-class"],
+)
+def test_a_shard_no_runner_took_reruns_in_place_outside_the_retry_budget(
+    monkeypatch: pytest.MonkeyPatch, retried: mc.Retry
+) -> None:
+    """🔴 Red before: the rerun needed a flake-class red with a retry left, so a queue commit whose
+    macOS shard no runner took posted its red, and the lane re-enqueued it by hand."""
+    plan = _cancelled_shard(monkeypatch, ran=False, retried=retried)
+    assert plan == mc.RerunNote(RUN, _T0 + datetime.timedelta(minutes=108), (SHARD,))
+
+
+def test_a_shard_a_runner_took_then_cancelled_is_held_to_the_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The control: a shard that ran ("cancelled" alone) is no shard no runner took."""
+    plan = _cancelled_shard(monkeypatch, ran=True, retried=mc.Retry(2, True, "a shard"))
+    assert plan == "its retry budget is spent"
+
+
+def test_a_mixed_attempt_is_held_to_the_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The control: one shard no runner took beside one that failed is a red of the change."""
+    api, _ = _rerun_ready(monkeypatch)
+    _untaken_run(api, {SHARD: "untaken", _SHARD_2: "failure"})
+    run = mc.read_run(api, REPO, RUN)
+    assert isinstance(run, mc.Run)
+    retried = mc.Retry(2, True, "a flake")
+    plan = mc._rerun_plan(api, REPO, run, QUEUE, _REASONS, _REASONS, retried)
+    assert plan == "its retry budget is spent"
+
+
+def test_decide_posts_the_rerun_note_for_a_shard_no_runner_took_with_the_budget_spent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """🔴 Red before: decide's own path to the plan, through the queue commit's retry note."""
+    api, queue = _rerun_ready(monkeypatch, retry=FakeRetry(timeline=(_removed(), _removed())))
+    _untaken_run(api, {SHARD: "untaken"})
+    outcome = mc.decide(api, REPO, RUN, CONTROLLER, queue)
+    found = outcome.posting
+    assert found is not None and outcome.rerun == RUN, found and found.output
+    assert found.body()["status"] == "in_progress"
+    assert found.output["summary"].startswith(
+        "This queue commit's red is only jobs no runner took, so they rerun in place, about 10"
+        " minutes apart up to attempt 4"
+    )
+
+
+def _untaken_poller(
+    monkeypatch: pytest.MonkeyPatch,
+    attempts: tuple[Mapping[str, str], ...],
+    *states: tuple[int, str],
+    now: float = 20,
+) -> tuple[FakeApi, FakeWriter, _Polled]:
+    """The rerun job's run, its attempt 1 red only for the shard no runner took, and its later
+    *attempts* (:func:`_untaken_run`) listed for the job to read as each poll reaches them."""
+    api, writer, polled = _poller(monkeypatch, *states, now=now)
+    _untaken_run(api, {SHARD: "untaken"}, *attempts)
+    api.answers[_RERUN_RUN]["run_attempt"] = 1  # the job starts on attempt 1: each poll moves it
+    return api, writer, polled
+
+
+def test_the_rerun_job_waits_and_reruns_again_after_an_attempt_no_runner_took(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """🔴 Red before: one rerun, at once, and the poster woken on attempt 2 whatever it was."""
+    states = [(1, "completed"), (2, "completed"), (2, "completed"), (3, "completed")]
+    attempts = ({SHARD: "untaken"}, {SHARD: "success"})
+    api, writer, polled = _untaken_poller(monkeypatch, attempts, *states)
+    assert mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=polled) == ""
+    assert [c[:2] for c in writer.calls] == [_RERUNS, _RERUNS, _WAKES]
+    # Ten minutes before each rerun, and one poll after it.
+    assert polled.clock[0] == 20 + 10 + 0.5 + 10 + 0.5 and polled.states == []
+
+
+def test_the_rerun_job_stops_after_a_fourth_attempt_no_runner_took(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fourth attempt with no runner again wakes the poster, which posts its red: no loop."""
+    states = [(1, "completed"), (2, "completed"), (2, "completed"), (3, "completed")]
+    states += [(3, "completed"), (4, "completed")]
+    untaken = {SHARD: "untaken"}
+    api, writer, polled = _untaken_poller(monkeypatch, (untaken, untaken, untaken), *states)
+    assert mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=polled) == ""
+    assert [c[:2] for c in writer.calls] == [_RERUNS, _RERUNS, _RERUNS, _WAKES]
+    assert polled.states == []
+
+
+@pytest.mark.parametrize(
+    "now, calls, says",
+    [
+        (80, [_RERUNS, _WAKES], ""),
+        (90, [], f"no time is left before {_at(108)} to wait for a runner and rerun"),
+    ],
+    ids=["no-time-for-a-second", "no-time-for-the-first"],
+)
+def test_the_rerun_job_reruns_no_more_than_fits_before_the_note_s_deadline(
+    monkeypatch: pytest.MonkeyPatch, now: float, calls: list[tuple[str, str]], says: str
+) -> None:
+    """An attempt that cannot complete by the deadline would hold a macOS runner for a red: the
+    wait (10 minutes) and the longest job a runner took (10) must fit first."""
+    states = ((1, "completed"), (2, "completed"))
+    api, writer, polled = _untaken_poller(monkeypatch, ({SHARD: "untaken"},), *states, now=now)
+    assert mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=polled) == says
+    assert [c[:2] for c in writer.calls] == calls
+
+
+def test_the_rerun_job_reruns_no_attempt_red_for_more_than_jobs_no_runner_took_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The control: attempt 2's shard ran and failed, so the poster judges attempt 2."""
+    states = ((1, "completed"), (2, "completed"))
+    api, writer, polled = _untaken_poller(monkeypatch, ({SHARD: "failure"},), *states)
+    assert mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=polled) == ""
+    assert [c[:2] for c in writer.calls] == [_RERUNS, _WAKES]
+
+
+def test_attempt_3_green_after_an_attempt_2_no_runner_took_posts_green(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """🔴 Red before: the note excused attempt 2 alone, so attempt 3 was "not its note's"."""
+    api, queue = _rerun_ready(monkeypatch)
+    _noted(api)
+    _untaken_run(api, {SHARD: "untaken"}, {SHARD: "untaken"}, {SHARD: "success"}, results="success")
+    found = mc.decide(api, REPO, RUN, CONTROLLER, queue).posting
+    assert found is not None and found.conclusion == "success", found and found.output
+
+
+def test_a_flake_and_a_shard_no_runner_took_are_each_excused_by_the_attempt_that_ran_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Attempt 1 red for a flaky shard and one no runner took; attempt 2 the flake green and the
+    other shard no runner again; attempt 3 that shard green. Main's verdict names the flaky shard
+    alone red earlier: the other ran nothing to be red."""
+    api, queue = _rerun_ready(monkeypatch)
+    _noted(api, jobs=(SHARD, _SHARD_2))
+    _untaken_run(
+        api,
+        {SHARD: "failure", _SHARD_2: "untaken"},
+        {SHARD: "success", _SHARD_2: "untaken"},
+        {_SHARD_2: "success"},
+        earlier=(SHARD,),
+    )
+    found = mc.decide(api, REPO, RUN, CONTROLLER, queue).posting
+    assert found is not None and found.conclusion == "success", found and found.output
+
+
+def test_a_rerun_that_starts_the_skipped_matrix_placeholders_again_reran_only_the_note_s_jobs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """🔴 Red before: GitHub starts a run's skipped matrix placeholders (`matrix.key`) again on
+    every rerun of its failed jobs, as run 46430537343's attempt 2 did, so every in-place
+    attempt read as rerunning more than its note's jobs and posted red. A skipped job ran
+    nothing: it is no rerun."""
+    api, queue = _rerun_ready(monkeypatch)
+    _noted(api)
+    listing = f"/repos/{REPO}/actions/runs/{RUN}/attempts/1/jobs?per_page=100&page=1"
+    jobs = api.answers[listing]["jobs"]
+    placeholder = {**jobs[0], "id": 191, "name": "matrix.key", "conclusion": "skipped", "steps": []}
+    jobs.append(placeholder)
+    api.listing(1, *jobs)
+    _untaken_run(
+        api,
+        {SHARD: "untaken"},
+        {SHARD: "untaken", "matrix.key": "skipped"},
+        {SHARD: "success", "matrix.key": "skipped"},
+        results="success",
+    )
+    found = mc.decide(api, REPO, RUN, CONTROLLER, queue).posting
+    assert found is not None and found.conclusion == "success", found and found.output
+
+
+@pytest.mark.parametrize(
+    "attempts, says",
+    [
+        (
+            ({SHARD: "untaken"}, {SHARD: "failure"}, {SHARD: "success"}),
+            f"attempt 2 was red for more than jobs no runner took, which its rerun reran: {SHARD}",
+        ),
+        (
+            ({SHARD: "untaken"}, {SHARD: "untaken"}, {SHARD: "untaken"}, {SHARD: "untaken"}),
+            f"no runner took {SHARD} on attempts 1 to 4",
+        ),
+    ],
+    ids=["attempt-2-ran-and-failed", "no-runner-on-attempts-1-to-4"],
+)
+def test_a_later_attempt_other_than_one_no_runner_took_posts_red(
+    monkeypatch: pytest.MonkeyPatch, attempts: tuple[Mapping[str, str], ...], says: str
+) -> None:
+    api, queue = _rerun_ready(monkeypatch)
+    _noted(api)
+    _untaken_run(api, *attempts, results="success" if len(attempts) == 3 else "failure")
+    found = mc.decide(api, REPO, RUN, CONTROLLER, queue).posting
+    assert found is not None and found.conclusion == "failure"
+    assert says in found.output["summary"], found.output["summary"]
+
+
+def test_a_red_after_attempts_no_runner_took_counts_them_outside_the_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """🔴 Red before: attempts 2 to 4 counted three retries, so the red read as its budget spent
+    and its re-enqueue was refused."""
+    api, queue = _rerun_ready(monkeypatch)
+    _noted(api)
+    untaken = {SHARD: "untaken"}
+    _untaken_run(api, untaken, untaken, untaken, untaken)
+    found = mc.decide(api, REPO, RUN, CONTROLLER, queue).posting
+    assert found is not None and found.conclusion == "failure"
+    assert found.output["title"].startswith("Red (retry 0 of 2"), found.output["title"]
+
+
+@pytest.mark.parametrize(
+    "now, posted",
+    [(40, False), (95, True)],
+    ids=["time-for-another", "no-time-left"],
+)
+def test_the_sweep_leaves_an_attempt_no_runner_took_to_the_rerun_job_while_another_fits(
+    monkeypatch: pytest.MonkeyPatch, now: float, posted: bool
+) -> None:
+    """🔴 Red before: the sweep judged a completed attempt 2 at once, so an attempt 2 no runner
+    took posted its red while the rerun job waited to rerun it."""
+    api, queue = _rerun_ready(monkeypatch, now=now)
+    _noted(api)
+    _untaken_run(api, {SHARD: "untaken"}, {SHARD: "untaken"})
+    found = [o.posting for o in _swept(api, queue)]
+    if not posted:
+        assert found == []
+    else:
+        (red,) = found
+        assert red is not None and red.conclusion == "failure"
+        assert f"no runner took {SHARD} on attempts 1 to 2" in red.output["summary"]
 
 
 def test_decide_names_the_run_to_rerun_and_posts_its_note(
