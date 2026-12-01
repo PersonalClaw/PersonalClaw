@@ -138,10 +138,15 @@ def test_an_app_that_declares_a_sign_in_requires_the_core_feature():
 
 
 def test_this_core_refuses_to_install_an_app_that_signs_in_yet():
-    """Until the sign-in routes exist, an app that needs them is refused, never run signed out."""
+    """Until the sign-in routes exist, an app that needs them is refused, never run signed out, in
+    the words every missing core feature is refused in."""
     from personalclaw.apps.core_features import CORE_FEATURES
+    from personalclaw.apps.core_version import CORE_COMPAT_INCOMPATIBLE
 
     assert ACCOUNT_SIGN_IN not in CORE_FEATURES
+    verdict = _manifest(SIGN_IN).core_compatibility()
+    assert verdict.state == CORE_COMPAT_INCOMPATIBLE and not verdict.admits
+    assert f"does not have the core feature '{ACCOUNT_SIGN_IN}' it relies on" in verdict.reason
 
 
 # ── the one OAuth client, as both callers use it ─────────────────────────────────────────────────
