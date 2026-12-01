@@ -94,11 +94,10 @@ class _Installer:
     """A server that installs what it runs on its first start, as a package runner does: a half-done
     marker while it installs, the finished one when it is done, and from then on it starts at once
     and serves one tool. The install lasts until the test calls :meth:`finish_install` (or a minute,
-    so a broken test cannot hang on it). It records each launch, and a launch that found another
-    still installing."""
+    so a broken test cannot hang on it). It records a launch that found another still installing;
+    how many times it was started is read from its starts (:func:`_record_starts`)."""
 
     def __init__(self, root: Path, name: str) -> None:
-        self.launches_file = root / f"{name}.launches"
         self.partial = root / f"{name}.partial"
         self.installed = root / f"{name}.installed"
         self.overlap = root / f"{name}.overlap"
@@ -108,8 +107,6 @@ class _Installer:
             f"""
             import os, time
 
-            with open({str(self.launches_file)!r}, "a", encoding="utf-8") as fh:
-                fh.write("launched\\n")
             if not os.path.exists({str(self.installed)!r}):
                 if os.path.exists({str(self.partial)!r}):
                     open({str(self.overlap)!r}, "w").write("two installs at once")
@@ -125,14 +122,18 @@ class _Installer:
             """,
         )
 
+    async def installing(self, timeout: float = 30.0) -> bool:
+        """Its first start has begun installing: waited for, since a start left to finish runs on
+        however busy the machine is, but not on the clock of the deadline it outlived."""
+        deadline = time.monotonic() + timeout
+        while not self.partial.exists():
+            if time.monotonic() > deadline:
+                return False
+            await asyncio.sleep(0.05)
+        return True
+
     def finish_install(self) -> None:
         self.release.touch()
-
-    @property
-    def launches(self) -> int:
-        if not self.launches_file.exists():
-            return 0
-        return len(self.launches_file.read_text(encoding="utf-8").splitlines())
 
     def spec(self) -> dict[str, Any]:
         return {"command": str(self.script), "args": ["--fixture"]}
@@ -146,44 +147,20 @@ def _first_probe_waits(monkeypatch, secs: float) -> None:
 
 
 class _Silent:
-    """A server that never says a word and never ends on its own. It writes down its pid, and when
-    it is told to stop (``SIGTERM``), on the clock every process on the machine reads alike
-    (``time.monotonic``); then it stops as it would have."""
+    """A server that never says a word and never ends on its own. Which pids it ran as and when each
+    was told to stop are read from its starts and its stops (:func:`_record_starts`,
+    :func:`_record_stops`), never from the program, which a busy machine may not have run that far.
+    """
 
     def __init__(self, root: Path, name: str) -> None:
-        self.pids = root / f"{name}.pids"
-        self.stops = root / f"{name}.stops"
         self.script = _write_script(
             root / f"{name}_server.py",
-            f"""
-            import os, signal, time
+            """
+            import time
 
-            def _told_to_stop(signum, _frame):
-                with open({str(self.stops)!r}, "a", encoding="utf-8") as fh:
-                    fh.write(f"{{os.getpid()}} {{time.monotonic()!r}}\\n")
-                signal.signal(signum, signal.SIG_DFL)
-                os.kill(os.getpid(), signum)
-
-            signal.signal(signal.SIGTERM, _told_to_stop)
-            with open({str(self.pids)!r}, "a", encoding="utf-8") as fh:
-                fh.write(f"{{os.getpid()}}\\n")
             time.sleep(120)
             """,
         )
-
-    def pid_list(self) -> list[int]:
-        if not self.pids.exists():
-            return []
-        return [int(p) for p in self.pids.read_text(encoding="utf-8").split()]
-
-    def told_to_stop_at(self, pid: int) -> float:
-        """When *pid* was told to stop (``time.monotonic``)."""
-        if self.stops.exists():
-            for line in self.stops.read_text(encoding="utf-8").splitlines():
-                stopped, at = line.split()
-                if int(stopped) == pid:
-                    return float(at)
-        raise AssertionError(f"{pid} was never told to stop")
 
     def spec(self) -> dict[str, Any]:
         return {"command": str(self.script), "args": ["--fixture"]}
@@ -219,6 +196,43 @@ def _record_leaves(monkeypatch) -> list[float]:
     return left
 
 
+def _record_starts(monkeypatch, script: Path) -> list[int]:
+    """The pid of each process a start of *script* made, in the order they were made: read from
+    the start itself (``sandbox.create_subprocess_limited``), never from what the program writes
+    once it runs, which a machine too busy to run it before its start's deadline never gets to."""
+    from personalclaw import sandbox
+
+    made: list[int] = []
+    spawn = sandbox.create_subprocess_limited
+
+    async def _spawn(*argv: str, **kwargs: Any) -> Any:
+        proc = await spawn(*argv, **kwargs)
+        if str(script) in argv:
+            made.append(proc.pid)
+        return proc
+
+    monkeypatch.setattr(sandbox, "create_subprocess_limited", _spawn)
+    return made
+
+
+def _record_stops(monkeypatch) -> dict[int, float]:
+    """When each process still running was first told to stop (``time.monotonic``), by pid: read as
+    the stop is sent (``cancellation.terminate_and_reap`` signals first, then waits), never from the
+    program, which a stop sent before it has run far enough to note one never reaches."""
+    from personalclaw import cancellation
+
+    told: dict[int, float] = {}
+    stop = cancellation.terminate_and_reap
+
+    async def _stop(proc: Any, *args: Any, **kwargs: Any) -> bool:
+        if getattr(proc, "pid", None) is not None and proc.returncode is None:
+            told.setdefault(proc.pid, time.monotonic())
+        return await stop(proc, *args, **kwargs)
+
+    monkeypatch.setattr(cancellation, "terminate_and_reap", _stop)
+    return told
+
+
 async def _gone(pid: int, timeout: float = 10.0) -> bool:
     deadline = time.monotonic() + timeout
     while _alive(pid):
@@ -234,6 +248,7 @@ async def test_a_first_start_still_installing_is_left_to_finish_and_then_looked_
 ) -> None:
     server = _Installer(tmp_path, "notes")
     _first_probe_waits(monkeypatch, 3)
+    started = _record_starts(monkeypatch, server.script)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "notes", server.spec())
         await _settled(http)
@@ -242,7 +257,7 @@ async def test_a_first_start_still_installing_is_left_to_finish_and_then_looked_
         assert row["status"] == "probing", row
         assert "has not answered after 3 seconds and is still starting" in row["error"], row
         assert "installs what it runs" in row["error"] and "10 minutes" in row["error"], row
-        assert server.partial.exists() and server.launches == 1
+        assert len(started) == 1 and await server.installing(), started
         assert mcp_discovery._probe_cache["notes"].failures == 0, "a start still going counted"
 
         server.finish_install()
@@ -250,7 +265,7 @@ async def test_a_first_start_still_installing_is_left_to_finish_and_then_looked_
 
         assert server.installed.exists(), "the install was cut off part-way"
         assert not server.partial.exists(), "the install left a half-done part behind"
-        assert server.launches == 2, "one start to install, one look once it had"
+        assert len(started) == 2, f"one start to install, one look once it had: {started}"
         looked = mcp_discovery._probe_cache["notes"]
         assert (looked.status, looked.error, looked.detail) == ("ok", "", ""), looked
         assert [t["name"] for t in looked.tools] == ["hello"]
@@ -262,15 +277,16 @@ async def test_a_start_meanwhile_waits_for_the_one_still_installing(tmp_path, mo
     server = _Installer(tmp_path, "notes")
     _first_probe_waits(monkeypatch, 3)
     monkeypatch.setattr(mcp_client, "_CONNECT_TIMEOUT_SECS", 30.0)
+    started = _record_starts(monkeypatch, server.script)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "notes", server.spec())
         await _settled(http)
-        assert server.launches == 1 and server.partial.exists()
+        assert len(started) == 1 and await server.installing(), started
 
         # An agent's turn while the install runs: it waits for it, then starts what is installed.
         turn = asyncio.ensure_future(_agent_lists("notes", "chat-1"))
         await asyncio.sleep(1.0)
-        assert not turn.done() and server.launches == 1, "it started beside the one installing"
+        assert not turn.done() and len(started) == 1, "it started beside the one installing"
         server.finish_install()
         listed = await turn
         assert [tool.name for tool in listed] == ["hello"]
@@ -284,6 +300,7 @@ async def test_a_start_that_waited_out_its_own_deadline_says_so(tmp_path, monkey
     server = _Installer(tmp_path, "notes")
     _first_probe_waits(monkeypatch, 3)
     monkeypatch.setattr(mcp_client, "_CONNECT_TIMEOUT_SECS", 1.0)
+    started = _record_starts(monkeypatch, server.script)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "notes", server.spec())
         await _settled(http)
@@ -292,7 +309,7 @@ async def test_a_start_that_waited_out_its_own_deadline_says_so(tmp_path, monkey
         conn = mcp_client.get_mcp_client_registry().get("notes", "chat-1")
         assert conn is not None
         assert "still finishing an earlier start" in conn.error, conn.error
-        assert server.launches == 1, "the waiting start started a second program"
+        assert len(started) == 1, "the waiting start started a second program"
         assert mcp_discovery._probe_cache["notes"].failures == 0
         server.finish_install()
         await _all_finished()
@@ -328,27 +345,23 @@ async def test_a_server_that_spoke_and_then_stalled_is_stopped_as_before(
 ) -> None:
     """Not every server still running at its deadline is installing: one that answered its
     handshake is running, and one that then never lists its tools did not answer."""
-    pids = tmp_path / "stalls.pids"
     script = _write_script(
         tmp_path / "stalls_server.py",
-        f"""
-        import os
-
-        with open({str(pids)!r}, "a", encoding="utf-8") as fh:
-            fh.write(f"{{os.getpid()}}\\n")
+        """
         serve(list_tools=False)
         import time
         time.sleep(120)
         """,
     )
     monkeypatch.setattr(mcp_discovery, "_get_probe_timeout", lambda: 5)
+    started = _record_starts(monkeypatch, script)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "stalls", {"command": str(script), "args": ["--fixture"]})
         await _settled(http)
         row = await _row(http, "stalls")
         assert row["status"] == "error", row
         assert "did not answer within 5 seconds, so PersonalClaw stopped it" in row["error"], row
-        [pid] = [int(p) for p in pids.read_text(encoding="utf-8").split()]
+        [pid] = started
         assert await _gone(pid), "a server that stalled was left running"
 
 
@@ -358,25 +371,29 @@ async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
 ) -> None:
     """Each start's time is read from when it was left to finish to when it was told to stop, so a
     busy machine only makes it longer: no check reads whether a program lives at a moment the test
-    picked."""
+    picked. Each start is counted as it is made and each stop read as it is sent
+    (:func:`_record_starts`, :func:`_record_stops`): a start stopped before its program ran far
+    enough to note anything is a start, and a stop, all the same."""
     server = _Silent(tmp_path, "mute")
     monkeypatch.setattr(mcp_discovery, "_get_probe_timeout", lambda: 1)
     monkeypatch.setattr(mcp_stdio, "FINISH_SECS", 1.0)
     left = _record_leaves(monkeypatch)
+    started = _record_starts(monkeypatch, server.script)
+    told = _record_stops(monkeypatch)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "mute", server.spec())
         await _settled(http)
         await _all_finished()
 
-        first = server.pid_list()[0]
+        first = started[0]
         assert await _gone(first), "it outlived the time it was given to finish"
         assert len(left) == 1, f"it was stopped as the probe gave up, not left to finish: {left}"
-        given = server.told_to_stop_at(first) - left[0]
+        assert first in told, f"{first} was never told to stop"
+        given = told[first] - left[0]
         assert given >= mcp_stdio.FINISH_SECS, f"it was stopped {given:.3f}s after it was left"
         # It was looked at again once stopped; a server left once that has not answered since is
         # not installing, and is stopped and said not to answer.
-        pids = server.pid_list()
-        assert len(pids) == 2 and await _gone(pids[1]), pids
+        assert len(started) == 2 and await _gone(started[1]), started
         row = await _row(http, "mute")
         assert row["status"] == "error", row
         assert "did not answer within 1 second, so PersonalClaw stopped it" in row["error"], row
@@ -388,14 +405,14 @@ async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
         assert (await _row(http, "mute"))["status"] == "probing"
         await _all_finished()
         assert len(left) == 2, f"the Retry's start was not left to finish: {left}"
-        pids = server.pid_list()
-        assert len(pids) == 4, pids  # the Retry's start, and the one look after it
-        third = pids[2]
-        given = server.told_to_stop_at(third) - left[1]
+        assert len(started) == 4, started  # the Retry's start, and the one look after it
+        third = started[2]
+        assert third in told, f"{third} was never told to stop"
+        given = told[third] - left[1]
         assert (
             given >= mcp_stdio.FINISH_SECS
         ), f"the Retry's start was stopped {given:.3f}s after it was left"
-        assert all([await _gone(pid) for pid in server.pid_list()]), "something outlived its time"
+        assert all([await _gone(pid) for pid in started]), "something outlived its time"
 
 
 @pytest.mark.asyncio
@@ -403,10 +420,11 @@ async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
 async def test_a_program_left_to_finish_does_not_outlive(how, tmp_path, monkeypatch) -> None:
     server = _Silent(tmp_path, "mute")
     monkeypatch.setattr(mcp_discovery, "_get_probe_timeout", lambda: 1)
+    started = _record_starts(monkeypatch, server.script)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "mute", server.spec())
         await _settled(http)
-        [pid] = server.pid_list()
+        [pid] = started
         assert _alive(pid)
 
         if how == "the gateway stops":
@@ -416,7 +434,7 @@ async def test_a_program_left_to_finish_does_not_outlive(how, tmp_path, monkeypa
 
         assert await _gone(pid), f"it went on running after {how}"
         await _all_finished()
-        assert server.pid_list() == [pid], "it was started again after it was stopped"
+        assert started == [pid], "it was started again after it was stopped"
 
 
 @pytest.mark.asyncio
