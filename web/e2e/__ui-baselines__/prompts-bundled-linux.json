@@ -14,14 +14,19 @@
         "button[role=radio] \"User\""
       ],
       "412": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Bundled\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
         "button[role=radio] \"Snippets\"",
+        "button[role=radio] \"Store\"",
         "button[role=radio] \"System\"",
+        "button[role=radio] \"Tools\"",
         "button[role=radio] \"User\""
       ],
       "768": [
         "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
         "button[role=radio] \"Bundled\"",
         "button[role=radio] \"Learning\"",
         "button[role=radio] \"Prompts\"",
@@ -54,14 +59,19 @@
         "button[role=radio] \"User\""
       ],
       "412": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Bundled\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
         "button[role=radio] \"Snippets\"",
+        "button[role=radio] \"Store\"",
         "button[role=radio] \"System\"",
+        "button[role=radio] \"Tools\"",
         "button[role=radio] \"User\""
       ],
       "768": [
         "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
         "button[role=radio] \"Bundled\"",
         "button[role=radio] \"Learning\"",
         "button[role=radio] \"Prompts\"",

@@ -30,7 +30,6 @@
     - radio "Learning"
     - radio "Tools"
     - radio "Prompts"
-    - radio "Apps"
     - radio "Store"
   - heading "Skill proposals" [level=#]
   - radiogroup "Skills view":

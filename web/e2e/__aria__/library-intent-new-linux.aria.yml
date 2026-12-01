@@ -25,11 +25,12 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Library":
-    - radio "Library" [checked]
+    - radio "Artifacts" [checked]
     - radio "Memory"
     - radio "Files"
-  - heading "Library" [level=#]
-  - button "Power user view"
+    - radio "Apps"
+    - radio "More"
+  - heading "Artifacts" [level=#]
   - button "More actions"
   - button "Add"
   - region "Library items":
@@ -46,6 +47,7 @@
       - link "Open Chat":
         - /url: "#/chat/new"
       - button "Dismiss this tip"
+  - separator "Resize panel — arrow keys to resize, double-click to reset"
   - region "New intent":
     - button "Back to Feeds, intents and reports"
     - heading "New intent" [level=#]
