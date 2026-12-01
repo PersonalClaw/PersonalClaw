@@ -1841,6 +1841,22 @@ INVENTORY: tuple[StateEntry, ...] = (
         merge=MERGE_REPLACE_ONLY,
         help="most-recently-opened project directories (capped at 10)",
     ),
+    # The look a browser with none saved opens this install on (`appearance_start`): Auto for a
+    # new install, Dark for one that ran a release from before Auto, settled once at the first
+    # start of a release that has the rule. Every start writes it, so left in neither list it put
+    # "1 unclaimed path" on Settings › Doctor for every install. Claimed, not ignored: a restore
+    # onto a new machine brings back "dark" for someone whose install ran before, so their look
+    # does not change under them (the update run state it was settled from is ignored, so a
+    # restored install would otherwise read as new and open on Auto). A sync leaves each home's
+    # own answer as it is.
+    StateEntry(
+        id="appearance_start",
+        kind=KIND_JSON_FILE,
+        path="appearance_start.json",
+        domain=DOMAIN_CONFIG,
+        merge=MERGE_REPLACE_ONLY,
+        help="the look a browser with none saved opens on: Auto, or Dark for an older install",
+    ),
     # A bare list of `ReportDefinition` rows each carrying `id`: a sync, a restore's merge and an
     # import take them in one at a time, by id.
     StateEntry(
