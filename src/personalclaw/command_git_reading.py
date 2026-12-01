@@ -25,6 +25,34 @@ def _text_makes_a_repository(text: str) -> bool:
     return "git" in {w.rsplit("/", 1)[-1] for w in words} and bool(_GIT_CREATES & set(words))
 
 
+#: ``.`` where a command starts, sourcing the file after it (``git add .`` names a folder). The
+#: blanks before it leave out the newline, a start of its own, so each start reads only its own
+#: blanks: a line of many newlines is read once, not once from each.
+_SOURCES_A_FILE = re.compile(r"(?:^|[;&|{}()\n]|\b(?:then|do|else)\b)[^\S\n]*\.\s+\S")
+
+
+def _names_new_repository_settings(command: str) -> bool:
+    """Whether *command*, a line this reader cannot split into commands (a function's body, a
+    subshell), makes a repository with git and names a way to hand it settings of its own
+    (``command_effects._new_repository_settings``): read so, since what the reading cannot split
+    it cannot say stays clear of them."""
+    if not _text_makes_a_repository(command):
+        return False
+    words = [w for w in _LOOSE_BREAKS.split(re.sub(r"[\\'\"]", "", command)) if w]
+    names = {w.rsplit("/", 1)[-1] for w in words}
+    return (
+        any(
+            w.startswith(_GIT_CREATE_SETTINGS_ENV)
+            or w.startswith(("--template", "--config"))
+            or w.partition("=")[0].lower() == "init.templatedir"
+            for w in words
+        )
+        or ("clone" in words and "-c" in words)
+        or bool({"source", "eval", "alias"} & names)
+        or _SOURCES_A_FILE.search(command) is not None
+    )
+
+
 _GIT_GLOBAL_FLAGS = frozenset({"--no-pager", "-P", "--no-optional-locks"})
 #: Global options that change what git runs or where it looks, and take the next word.
 _GIT_GLOBAL_VALUED = frozenset(
@@ -182,3 +210,32 @@ def _gives_new_repository_settings(assignments: list[Word], args: list[Word]) ->
     return any(n.startswith(_GIT_CREATE_SETTINGS_ENV) for n in names) and _creates_a_repository(
         args
     )
+
+
+#: Git settings (``-c key=value``) that can send it to another host than the one it names, or
+#: have it write elsewhere: URL rewrites, proxies, remotes, the ssh it runs, included settings.
+_GIT_ELSEWHERE_KEYS = (
+    "url.",
+    "http.",
+    "https.",
+    "remote.",
+    "protocol.",
+    "include.",
+    "includeif.",
+    "ssh.",
+    "submodule.",
+    "fetch.",
+    "push.",
+    "core.sshcommand",
+    "core.gitproxy",
+    "core.worktree",
+)
+
+
+def _git_sends_elsewhere(option: str, value: Word) -> bool:
+    """Whether git's global *option* given *value* may send it to another host or folder than
+    the ones its command names."""
+    if option in ("-c", "--config-env"):
+        key = value.text.split("=", 1)[0].lower()
+        return value.opaque or key.startswith(_GIT_ELSEWHERE_KEYS)
+    return option in ("--git-dir", "--work-tree", "--exec-path")
