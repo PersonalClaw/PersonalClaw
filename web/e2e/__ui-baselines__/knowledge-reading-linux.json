@@ -2,19 +2,15 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ],
       "390": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ],
       "412": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ],
       "768": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ]
     },
@@ -28,19 +24,15 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ],
       "390": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ],
       "412": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ],
       "768": [
-        "button \"Back to Library\"",
         "button \"Library\""
       ]
     },

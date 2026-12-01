@@ -3,34 +3,19 @@
     "targets": {
       "320": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Open\""
       ],
       "390": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Open\""
       ],
       "412": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Open\""
       ],
       "768": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
+        "button \"Open\""
       ]
     },
     "known": {
@@ -43,34 +28,19 @@
     "targets": {
       "320": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Open\""
       ],
       "390": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Open\""
       ],
       "412": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Open\""
       ],
       "768": [
         "button \"Actions for E#E UI fixture\"",
-        "button \"Open\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
+        "button \"Open\""
       ]
     },
     "known": {

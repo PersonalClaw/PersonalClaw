@@ -1,25 +1,14 @@
 {
   "dark": {
     "targets": {
-      "320": [
-        "button \"Close detail\""
-      ],
-      "390": [
-        "button \"Close detail\""
-      ],
-      "412": [
-        "button \"Close detail\""
-      ],
+      "320": [],
+      "390": [],
+      "412": [],
       "768": [
         "button \"Agent\"",
         "button \"Attach files\"",
-        "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Close detail\"",
-        "button \"Expand detail\"",
         "button \"Model: Auto\"",
-        "button \"Move detail\"",
-        "button \"Send message\"",
         "div[role=separator] \"Resize detail — arrow keys to resize\""
       ]
     },
@@ -32,25 +21,14 @@
   },
   "light": {
     "targets": {
-      "320": [
-        "button \"Close detail\""
-      ],
-      "390": [
-        "button \"Close detail\""
-      ],
-      "412": [
-        "button \"Close detail\""
-      ],
+      "320": [],
+      "390": [],
+      "412": [],
       "768": [
         "button \"Agent\"",
         "button \"Attach files\"",
-        "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Close detail\"",
-        "button \"Expand detail\"",
         "button \"Model: Auto\"",
-        "button \"Move detail\"",
-        "button \"Send message\"",
         "div[role=separator] \"Resize detail — arrow keys to resize\""
       ]
     },

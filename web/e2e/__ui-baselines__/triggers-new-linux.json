@@ -2,7 +2,6 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -16,14 +15,11 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
       ],
       "390": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -38,14 +34,11 @@
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
       ],
       "412": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -60,14 +53,11 @@
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
       ],
       "768": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -82,8 +72,6 @@
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
@@ -101,7 +89,6 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -115,14 +102,11 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
       ],
       "390": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -137,14 +121,11 @@
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
       ],
       "412": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -159,14 +140,11 @@
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""
       ],
       "768": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -181,8 +159,6 @@
         "button[role=radio] \"One-shot\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input",
         "input \"Run every — interval count\"",
         "select \"Run every — interval unit\""

@@ -2,47 +2,31 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Investigate in chat\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
         "textarea"
       ],
       "390": [
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Investigate in chat\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
         "textarea"
       ],
       "412": [
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Investigate in chat\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
         "textarea"
       ],
       "768": [
         "button \"Agent\"",
         "button \"Attach files\"",
-        "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Expand task\"",
-        "button \"Investigate in chat\"",
         "button \"Model: Auto\"",
-        "button \"Move task\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
-        "button \"Send message\"",
         "div[role=separator] \"Resize task — arrow keys to resize\"",
         "textarea"
       ]
@@ -53,54 +37,38 @@
         "<nav> \"PersonalClawChatProjectsLibraryNew chatW\" clips at #%: #x# in #x#"
       ],
       "focus order": [
-        "focus moves backwards from <button .group.relative.inline-flex> \"Post comment\" to <div .group/handle.absolute.top-#> \"Resize task — arrow keys to resize\""
+        "focus moves backwards from <button .group/ib.relative.inline-flex> \"Post comment\" to <div .group/handle.absolute.top-#> \"Resize task — arrow keys to resize\""
       ]
     }
   },
   "light": {
     "targets": {
       "320": [
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Investigate in chat\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
         "textarea"
       ],
       "390": [
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Investigate in chat\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
         "textarea"
       ],
       "412": [
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Investigate in chat\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
         "textarea"
       ],
       "768": [
         "button \"Agent\"",
         "button \"Attach files\"",
-        "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Expand task\"",
-        "button \"Investigate in chat\"",
         "button \"Model: Auto\"",
-        "button \"Move task\"",
-        "button \"Post comment\"",
         "button \"Retry\"",
-        "button \"Send message\"",
         "div[role=separator] \"Resize task — arrow keys to resize\"",
         "textarea"
       ]
@@ -111,7 +79,7 @@
         "<nav> \"PersonalClawChatProjectsLibraryNew chatW\" clips at #%: #x# in #x#"
       ],
       "focus order": [
-        "focus moves backwards from <button .group.relative.inline-flex> \"Post comment\" to <div .group/handle.absolute.top-#> \"Resize task — arrow keys to resize\""
+        "focus moves backwards from <button .group/ib.relative.inline-flex> \"Post comment\" to <div .group/handle.absolute.top-#> \"Resize task — arrow keys to resize\""
       ]
     }
   }

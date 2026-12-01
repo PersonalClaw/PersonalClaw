@@ -1,33 +1,10 @@
 {
   "dark": {
     "targets": {
-      "320": [
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
-      ],
-      "390": [
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
-      ],
-      "412": [
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
-      ],
-      "768": [
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Proposals\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
-      ]
+      "320": [],
+      "390": [],
+      "412": [],
+      "768": []
     },
     "known": {
       "200% text zoom": [
@@ -37,33 +14,10 @@
   },
   "light": {
     "targets": {
-      "320": [
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
-      ],
-      "390": [
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
-      ],
-      "412": [
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
-      ],
-      "768": [
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Browse\"",
-        "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Proposals\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
-      ]
+      "320": [],
+      "390": [],
+      "412": [],
+      "768": []
     },
     "known": {
       "200% text zoom": [

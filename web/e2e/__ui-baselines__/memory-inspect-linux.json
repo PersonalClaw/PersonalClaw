@@ -3,42 +3,18 @@
     "targets": {
       "320": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ],
       "390": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ],
       "412": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ],
       "768": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ]
     },
@@ -52,42 +28,18 @@
     "targets": {
       "320": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ],
       "390": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ],
       "412": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ],
       "768": [
         "button \"Preview\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "input \"Query to preview injected memory context\""
       ]
     },

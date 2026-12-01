@@ -4,50 +4,26 @@
       "320": [
         "button \"Entity\"",
         "button \"Fact\"",
-        "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button \"Lesson\""
       ],
       "390": [
         "button \"Entity\"",
         "button \"Fact\"",
         "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Records\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button[role=radio] \"Records\""
       ],
       "412": [
         "button \"Entity\"",
         "button \"Fact\"",
         "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Records\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button[role=radio] \"Records\""
       ],
       "768": [
         "button \"Entity\"",
         "button \"Fact\"",
         "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
         "button[role=radio] \"Entities\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Records\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button[role=radio] \"Records\""
       ]
     },
     "known": {
@@ -61,50 +37,26 @@
       "320": [
         "button \"Entity\"",
         "button \"Fact\"",
-        "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button \"Lesson\""
       ],
       "390": [
         "button \"Entity\"",
         "button \"Fact\"",
         "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Records\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button[role=radio] \"Records\""
       ],
       "412": [
         "button \"Entity\"",
         "button \"Fact\"",
         "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Records\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button[role=radio] \"Records\""
       ],
       "768": [
         "button \"Entity\"",
         "button \"Fact\"",
         "button \"Lesson\"",
-        "button[role=radio] \"Audit\"",
         "button[role=radio] \"Entities\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Records\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
+        "button[role=radio] \"Records\""
       ]
     },
     "known": {
