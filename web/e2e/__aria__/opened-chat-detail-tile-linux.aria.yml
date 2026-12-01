@@ -55,10 +55,9 @@
   - status
   - textbox "Message input"
   - button "Add to message"
-  - 'button "Agent and model: Agent · Auto"': Agent · Auto
+  - button "Agent"
+  - 'button "Model: Auto"': Auto
   - button "Chat preferences"
-  - 'button "Task mode: Agent"': Agent
-  - 'button "Execution boundary: Normal"': Normal
   - button "Voice input"
   - button "Hands-free voice"
   - button "Send message" [disabled]

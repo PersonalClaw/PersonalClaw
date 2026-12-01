@@ -1,0 +1,74 @@
+- navigation:
+  - button "PersonalClaw, Home":
+    - img "PersonalClaw"
+    - text: PersonalClaw
+  - button "Chat"
+  - button "Projects"
+  - button "Library"
+  - group "Chat history":
+    - button "New chat"
+    - button "Open Chat history"
+    - searchbox "Search chats"
+    - 'button "Sort and filter: Recent activity · Active"'
+    - status
+    - text: No chats yet
+  - text: Platform
+  - button "Inbox"
+  - button "Automations"
+  - button "Capabilities"
+  - button "Settings"
+- separator "Resize navigation — arrow keys to resize"
+- main:
+  - button "Collapse sidebar"
+  - button "Open terminal"
+  - button "Notifications"
+  - 'button "Theme: <theme> — switch to <theme>"'
+  - button "Choose a model"
+  - button "Chat history"
+  - button "More actions"
+  - img "Nothing running"
+  - heading "Good <time of day>, Alex" [level=#]
+  - status
+  - status
+  - textbox "Message input"
+  - button "Add to message"
+  - button "Agent"
+  - 'button "Model: Auto"': Auto
+  - button "Chat preferences"
+  - button "Voice input"
+  - button "Hands-free voice"
+  - button "Send message" [disabled]
+  - 'button "Project: No project"': No project
+  - button "Show health-check status"
+  - button "Break a goal into tasks"
+  - button "Save a note to my knowledge base"
+  - button "Run a command and explain the output"
+  - button "What can you help me with?"
+  - button "Set up a daily briefing"
+- contentinfo "Status":
+  - button "<theme> status — Gateway connected"
+- text: Mode
+- menu "Task mode":
+  - menuitemradio "Agent" [checked]: Agent full execution (default)
+  - menuitemradio "Ask": Ask read-only Q&A; mutating tools are blocked
+  - menuitemradio "Plan": Plan plan the work without executing any tool
+  - menuitemradio "Build": Build scoped to producing an artifact / widget / skill
+- menu "Execution boundary":
+  - group "Permission mode":
+    - menuitemradio "Normal" [checked]: Normal a tool that only reads runs; the rest ask when they need approval
+    - menuitemradio "Trust reads": Trust reads read-only shell commands run without asking too
+    - menuitemradio "Trust": Trust auto-approve every tool in this chat
+    - menuitemradio "YOLO": YOLO auto-approve everywhere; auto-expires, re-enable to extend
+  - group "Memory":
+    - menuitemradio "Persistent" [checked]: Persistent Remember across sessions
+    - menuitemradio "Temporary": Temporary No memory read or written, and forgotten when the session ends
+    - menuitemradio "Incognito": Incognito Reads memory, writes nothing back
+- term: "Working folder :"
+- definition: the workspace
+- term: "Sandbox :"
+- definition: "This computer has no sandbox PersonalClaw can use, so the commands it runs are not sandboxed: they run with your account's access, held only by PersonalClaw's own checks. PersonalClaw's sandbox needs <platform> namespaces, and this computer's AppArmor withholds the unprivileged user namespaces it needs (kernel.apparmor_restrict_unprivileged_userns=#): give PersonalClaw an AppArmor profile that allows them, or allow them for every program with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=#`, and keep that after a restart in a file under /etc/sysctl.d."
+- term: "Network :"
+- definition: Its web tools reach public hosts, within your Network egress settings, and the commands it runs keep the network.
+- text: Bring in helpers PersonalClaw may start helpers on its own in this chat.
+- switch "Bring in helpers" [checked]
+- button "Reply style, explanations, Optimize"

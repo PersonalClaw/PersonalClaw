@@ -32,10 +32,9 @@
   - status: End with “do it” to send, or say “cancel” to clear.
   - textbox "Message input"
   - button "Add to message"
-  - 'button "Agent and model: Agent · Auto"': Agent · Auto
+  - button "Agent"
+  - 'button "Model: Auto"': Auto
   - button "Chat preferences"
-  - 'button "Task mode: Agent"': Agent
-  - 'button "Execution boundary: Normal"': Normal
   - button "Listening to your microphone — stop recording": Listening
   - button "Hands-free voice" [pressed]
   - button "Send message" [disabled]
