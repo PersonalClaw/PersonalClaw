@@ -437,7 +437,7 @@ export function TextArea({ value, onChange, placeholder, rows = 4, mono, ariaLab
 // `width` is the only visual axis (the panels ship w-20/w-24); the rest of the
 // chrome is invariant. Defaults reproduce the prior hand-rolled field exactly, so
 // every migrated call-site is byte-identical.
-export function NumberField({ value, onChange, min, max, step, width = 'w-24', ariaLabel }: {
+export function NumberField({ value, onChange, min, max, step, width = 'w-24', ariaLabel, touchTarget = false }: {
   value: number
   /** Commit a parsed, clamped number. A caller whose save can be refused returns how it went —
    *  `false`, or a promise that settles `false` or rejects, when nothing was stored — and the box
@@ -451,6 +451,10 @@ export function NumberField({ value, onChange, min, max, step, width = 'w-24', a
   /** Tailwind width class — the one axis the steppers vary (w-20/w-24). */
   width?: string
   ariaLabel?: string
+  /** A 44 px tall box at the compact widths (under 1024 px; `Toggle`'s `TOUCH_TARGET` height),
+   *  the kit's own above them. Set on a field the UI quality matrix holds no allowance under 44 px
+   *  for; the fields it already holds under it keep their box until every one moves at once. */
+  touchTarget?: boolean
 }) {
   const labelId = useFieldLabelId()
   const { describedBy, invalid } = useFieldDescription()
@@ -485,7 +489,7 @@ export function NumberField({ value, onChange, min, max, step, width = 'w-24', a
       onChange={(e) => setLocal(e.target.value)} onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
       data-type="body-s"
-      className={cx('h-8 rounded-md bg-surface-high px-2 text-right text-on-surface tabular-nums outline-none focus:ring-2 focus:ring-inset focus:ring-primary', width)} />
+      className={cx('h-8 rounded-md bg-surface-high px-2 text-right text-on-surface tabular-nums outline-none focus:ring-2 focus:ring-inset focus:ring-primary', width, touchTarget && 'max-lg:min-h-11')} />
   )
 }
 
