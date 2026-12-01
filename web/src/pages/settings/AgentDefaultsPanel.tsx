@@ -629,15 +629,19 @@ function NumberRow({ label, hint, cfg, field, patch, min, max, step, suffix, tou
  *  time YOLO is switched here. */
 function useYoloDay(): string {
   const [said, setSaid] = useState('')
+  // A status read that fails is said, never read as "no chat has YOLO on": that is a claim the
+  // gateway did not make.
+  const [readFailed, setReadFailed] = useState(false)
   useEffect(() => {
     const load = () => {
       Promise.resolve().then(() => api.status()).then((s) => {
         const timed = s?.yolo && !s.yolo_lasting && typeof s.yolo_expires_in === 'number' && s.yolo_expires_in > 0
+        setReadFailed(false)
         setSaid(timed ? yoloLasts(false, s.yolo_expires_in as number) : '')
-      }).catch(() => setSaid(''))
+      }).catch(() => { setReadFailed(true) })
     }
     load()
     return onYoloChanged(load)
   }, [])
-  return said
+  return readFailed ? "Couldn't read whether a chat has YOLO on for a day." : said
 }

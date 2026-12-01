@@ -43,4 +43,11 @@ describe('YOLO mode', () => {
     render(<AgentDefaultsPanel />)
     expect(await screen.findByText('Runs every tool without asking, over Tool approvals, until you turn it off. Use it only in a sandbox.')).toBeTruthy()
   })
+
+  it('says it could not read the status, never that no day runs', async () => {
+    status.mockRejectedValue(new Error('gateway down'))
+    const { AgentDefaultsPanel } = await import('./AgentDefaultsPanel')
+    render(<AgentDefaultsPanel />)
+    expect(await screen.findByText(/Use it only in a sandbox\. Couldn't read whether a chat has YOLO on for a day\./)).toBeTruthy()
+  })
 })
