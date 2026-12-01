@@ -884,6 +884,14 @@ def _value_in_effect(path_key: str) -> object:
     return _lookup(AppConfig.load().to_dict(), path_key)[1]
 
 
+def _end_yolo_first(state: DashboardState | None, path_key: str, value: object) -> None:
+    """Her off of ``agent.yolo`` ends the live state before the config is written
+    (``yolo_switch``): a config that cannot be written must never keep the bypass on, so a refused
+    or failed write leaves YOLO off now."""
+    if path_key == "agent.yolo" and not value and state is not None:
+        state.disable_yolo()
+
+
 async def _apply_yolo_live(state: DashboardState | None, value: object) -> None:
     """``agent.yolo`` applied to the running instance as the PATCH just saved it, under the
     posture lock the PATCH holds.
@@ -1189,6 +1197,7 @@ async def api_personalclaw_config_patch(request: web.Request) -> web.Response:
     state = request.app.get("state")
     yolo = path_key == "agent.yolo"
     async with state.posture_lock if yolo and state is not None else contextlib.nullcontext():
+        _end_yolo_first(state, path_key, value)
         try:
             await mutate_config_async(_apply)
         except RefusedInConfigTransaction as stopped:

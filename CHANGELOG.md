@@ -76,6 +76,7 @@ This release brings calendars to the agent, lets an answer take a reaction, and 
 
 ### Security
 
+- **Turning YOLO off in a chat now turns it off for good. When it was on from Settings (until you turn it off), your off on the chat's control also takes it out of your settings, so the next start no longer turns it back on, and if that can't be saved you are told. Turning it on for a day while it was on until you turn it off starts the day in its place.**
 - **Calendar entries, from apps or shared .ics files, now reach the model screened and fenced as outside text.**
 - **The credential mask covers more of the forms a printed private key or a password takes.**
 - **A replace restore names the trust it gives back: each project folder's Trust, each chat channel's allowed senders, groups, paired owner and policies, and each autonomy rung granted by hand. A snapshot counts as this home's own only when it names this home and carries this home's audit key. From any other, that trust is kept to what this home already grants, and each grant left out is named with where to give it again. The lifecycle hooks and settings it brings back as that home had them are named too. A dry run says the same and changes nothing.**

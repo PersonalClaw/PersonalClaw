@@ -1828,6 +1828,15 @@ surface activation (`YOLO_CHANNEL_TTL_SECS`), with `on_disable` callbacks.
 Config-driven YOLO is read back from `agent.yolo` while it is on, by `is_yolo_active()` and by
 `yolo_from_config()` alike, so a channel asked "is YOLO permanent?" gets the config's answer, not
 a cached one.
+The owner's switch is `dashboard/yolo_switch.py`. Her off, from the chat's control (her own
+numbered pick, `stale_pick`) or from Settings, ends the live state first, unconditionally, and then
+takes `agent.yolo` out of the config through the config transaction, under the posture lock, with a
+`mode_change:yolo_config` row (`removed` or `error`). A removal that fails is said in the answer
+(`config_error`), since the next start would turn YOLO back on. Turning it on for a day while it
+lasts removes the key and starts the day; the on row names `length=day`. The lasting state is
+turned on only by Settings' consented write of `agent.yolo`. `trust_mode.disable()` itself never
+writes the config: an incident, a time running out, a restart, a new chat's first mode and an app's
+`disable_yolo` end the live state only.
 Dashboard and channel apps delegate to it — there is deliberately no second
 implementation. Task-mode tool-gating postures are hard-enforced before approval
 for the native runtime, and for every call an agent CLI asks about, YOLO or not;

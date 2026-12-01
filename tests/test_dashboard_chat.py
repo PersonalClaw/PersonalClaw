@@ -2349,7 +2349,7 @@ class TestApiChatModePropagation:
             release.set()
             _tm.disable_yolo()
         assert rows == [
-            "mode_change:yolo s1",
+            "mode_change:yolo length=day;s1",
             "tool_approval:bulk_yolo call-1",
             "mode_change:normal s1",
         ], rows
