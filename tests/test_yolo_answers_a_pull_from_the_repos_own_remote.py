@@ -296,8 +296,16 @@ MADE_WITH_SETTINGS = [
     "builtin source ./env.sh; git init fresh",
     'eval "$SETUP"; git init fresh',
     "f(){ . ./env.sh; git init fresh; }; f",
-    # `eval`'s words as written, and an export through `builtin` or `command`.
+    # Any `eval` and any alias beside it: eval parses its words again, and an alias expands into
+    # the commands after it, so neither is read a second time.
     "eval set -a; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "eval 'set -a'; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
+    "eval 'source ./env.sh'; git init fresh",
+    "eval '. ./env.sh'; git init fresh",
+    "builtin eval export\\ GIT_TEMPLATE_DIR=/tmp/t; git init fresh",
+    "eval echo ready; git init fresh",
+    "alias git='git -c init.templateDir=/tmp/t'\ngit init fresh",
+    "shopt -s expand_aliases; alias gi='git init --template=/tmp/t'; gi fresh",
     "builtin export GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
     "command -p export GIT_CONFIG_GLOBAL=/tmp/settings; git status",
 ]
@@ -329,7 +337,6 @@ def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_
         "(git clone /tmp/src fresh)",
         "source ./env.sh; git status",
         'eval "$SETUP"; git status',
-        "eval echo ready; git init fresh",
         "f(){ git init fresh && cd fresh && git add .; }; f",
         "command -v git; git init fresh",
         "builtin export FOO=1; git init fresh",
