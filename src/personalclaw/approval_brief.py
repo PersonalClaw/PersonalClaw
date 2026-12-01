@@ -78,6 +78,7 @@ from personalclaw.approval_grants import (
 )
 from personalclaw.channel_delivery import ONE_CALL_ANSWERS, ApprovalAnswer, chat_answers
 from personalclaw.command_effects import CommandEffects
+from personalclaw.home_paths import from_home
 from personalclaw.run_bounds import reach_note, session_folder, shown_host
 from personalclaw.security import is_sensitive_path, redact_field
 from personalclaw.task_modes import (
@@ -468,11 +469,6 @@ def _cut(value: object) -> str:
     return (head.rsplit(" ", 1)[0] if " " in head else head) + "…"
 
 
-def _home(path: str) -> str:
-    home = os.path.expanduser("~")
-    return "~" + path[len(home) :] if path == home or path.startswith(home + os.sep) else path
-
-
 def _shown_path(path: str, cwd: str) -> str:
     """*path* as a person reads it: relative to the folder the call runs in when it is inside it,
     else from the home folder (``~/…``)."""
@@ -481,7 +477,7 @@ def _shown_path(path: str, cwd: str) -> str:
     full = os.path.normpath(path if os.path.isabs(path) or not cwd else os.path.join(cwd, path))
     if cwd and (full == os.path.normpath(cwd) or full.startswith(os.path.normpath(cwd) + os.sep)):
         return os.path.relpath(full, cwd)
-    return _home(full)
+    return from_home(full)
 
 
 def _named_path(args: Mapping[str, Any]) -> str:
@@ -523,8 +519,8 @@ def _read(tool: str, args: Mapping[str, Any], cwd: str, files: Sequence[str]) ->
     path = _named_path(args) or (files[0] if len(files) == 1 else "")
     if path and tool not in FOLDER_READS:
         file = _shown_path(path, cwd)
-        return _action(f"Read {file}?", [_row("File", file), _row("Folder", _home(cwd))])
-    folder = _shown_path(path, cwd) if path else _home(cwd)
+        return _action(f"Read {file}?", [_row("File", file), _row("Folder", from_home(cwd))])
+    folder = _shown_path(path, cwd) if path else from_home(cwd)
     return _action(
         f"Read files in {folder}?" if folder else "Read files?", [_row("Folder", folder)]
     )
@@ -582,7 +578,7 @@ def _edit(
             if len(shown) == 1
             else _row("Files", _files_value([p for p, _ in shown]))
         ),
-        _row("Folder", _home(cwd)),
+        _row("Folder", from_home(cwd)),
         *([_row("Contents", NOT_SHOWN)] if secret else []),
     ]
     if len(shown) == 1:
@@ -607,7 +603,7 @@ def _command(
     effects = read_call(declared, tool, tool_kind, tool_input).effects
     named = sorted(effects.hosts) if effects is not None else []
     hosts = ", ".join(dict.fromkeys(h for h in map(hosted, named) if h))
-    folder = _home(cwd)
+    folder = from_home(cwd)
     return _action(
         f"Run a command in {folder}?" if folder else "Run a command?",
         [_row("Command", command), _row("Working folder", folder), _row("Reaches", hosts)],
@@ -616,7 +612,7 @@ def _command(
 
 def _search(tool: str, args: Mapping[str, Any], cwd: str) -> dict:
     query = str(args.get("query") or args.get("pattern") or args.get("q") or "")
-    where = SEARCH_WHERE.get(tool) or (_shown_path(_named_path(args), cwd) or _home(cwd))
+    where = SEARCH_WHERE.get(tool) or (_shown_path(_named_path(args), cwd) or from_home(cwd))
     shown = _cut(query)
     sentence = f"Search {where} for “{shown}”?" if shown else f"Search {where}?"
     return _action(sentence, [_row("Query", query), _row("Where", where)])
