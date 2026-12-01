@@ -13,8 +13,12 @@ from __future__ import annotations
 
 import ast
 import gc
+import importlib
 import os
+import re
 import subprocess
+import sys
+import textwrap
 import types
 from pathlib import Path
 
@@ -107,6 +111,184 @@ def test_a_second_parse_of_the_same_file_is_refused(tmp_path):
     assert first.tree(path) is first.tree(path)
     with pytest.raises(source_index.DoubleParse, match="src/personalclaw/mod.py was parsed again"):
         source_index.SourceIndex(tmp_path, floors).tree(path)
+
+
+def test_a_parse_a_timeout_ended_is_made_again_by_the_next_reader(tmp_path, monkeypatch):
+    """A parse that never returned (pytest-timeout's alarm raised in it, a reader having walked
+    the package inside its own time) made no tree, so the next reader parses the file rather than
+    finding it counted and not cached, the refusal that ended a whole worker in its warm-up."""
+
+    class TimedOut(BaseException):  # pytest-timeout's Failed is a BaseException too
+        pass
+
+    def times_out(*args, **kwargs):
+        raise TimedOut
+
+    _near_empty_root(tmp_path)
+    path = _write(tmp_path, "src/personalclaw/mod.py", "X = 1\n")
+    index = source_index.SourceIndex(tmp_path, dict.fromkeys(source_index.ROOTS, 1))
+    with monkeypatch.context() as patched:
+        patched.setattr(ast, "parse", times_out)
+        with pytest.raises(TimedOut):
+            index.tree(path)
+    assert source_index.PARSES[path] == 0
+    assert isinstance(index.tree(path), ast.Module)
+    assert source_index.PARSES[path] == 1
+    with pytest.raises(source_index.DoubleParse):
+        source_index.SourceIndex(tmp_path, dict.fromkeys(source_index.ROOTS, 1)).tree(path)
+
+
+def _planted(name: str, source: str) -> types.ModuleType:
+    module = types.ModuleType(name)
+    exec(compile(textwrap.dedent(source), f"<{name}>", "exec"), module.__dict__)  # noqa: S102
+    return module
+
+
+def test_a_module_that_imports_the_index_inside_a_test_is_a_reader():
+    """The warm-up runs before a reader's first test; a reader whose ``import source_index`` is
+    in a test's body (or a test method's, or a helper nested in one) is one, so it never walks
+    the package inside its own timeout."""
+    in_a_test = _planted(
+        "planted_reads_in_a_test",
+        """
+        def test_walks():
+            import source_index
+            return source_index.package_files()
+        """,
+    )
+    in_a_method = _planted(
+        "planted_reads_in_a_method",
+        """
+        class TestTree:
+            def test_walks(self):
+                from source_index import tree
+                return tree
+        """,
+    )
+    in_a_nested_helper = _planted(
+        "planted_reads_in_a_nested_helper",
+        """
+        def test_walks_through_a_helper():
+            def walk():
+                import source_index
+                return source_index.package_files()
+            return walk
+        """,
+    )
+    reads_nothing = _planted(
+        "planted_reads_nothing",
+        """
+        import ast
+
+        def test_parses_its_own():
+            return ast.parse("x = 1")
+        """,
+    )
+    assert source_index.reads_the_index(in_a_test)
+    assert source_index.reads_the_index(in_a_method)
+    assert source_index.reads_the_index(in_a_nested_helper)
+    assert not source_index.reads_the_index(reads_nothing)
+
+
+def test_a_reader_behind_a_decorator_or_in_a_nested_class_is_a_reader():
+    """The walk reads through what wraps a test: hypothesis's ``@given``, a pytest fixture,
+    ``functools.wraps``, and a test class nested in another."""
+    planted = {
+        "given": """
+            from hypothesis import given, strategies as st
+
+            @given(st.integers())
+            def test_drawn(n):
+                import source_index
+                return source_index.package_files()
+            """,
+        "fixture": """
+            import pytest
+
+            @pytest.fixture
+            def trees():
+                import source_index
+                return source_index.package_trees()
+            """,
+        "wraps": """
+            import functools
+
+            def _timed(test):
+                @functools.wraps(test)
+                def run(*args, **kwargs):
+                    return test(*args, **kwargs)
+                return run
+
+            @_timed
+            def test_walks():
+                import source_index
+                return source_index.package_files()
+            """,
+        "nested class": """
+            class TestOuter:
+                class TestInner:
+                    def test_walks(self):
+                        import source_index
+                        return source_index.package_files()
+            """,
+    }
+    missed = [
+        shape
+        for shape, source in planted.items()
+        if not source_index.reads_the_index(
+            _planted(f"planted_reads_through_{shape.replace(' ', '_')}", source)
+        )
+    ]
+    assert missed == []
+
+
+def _imports_the_index_in_a_function(tree: ast.Module) -> bool:
+    """Whether a function anywhere in *tree* imports the index in its body. Import nodes only, so
+    a module that names it in a string (a planted test's source, a child's script) is not one."""
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for inner in ast.walk(node):
+            if isinstance(inner, ast.Import) and any(a.name == "source_index" for a in inner.names):
+                return True
+            if isinstance(inner, ast.ImportFrom) and inner.module == "source_index":
+                return True
+    return False
+
+
+def _loaded(path: Path) -> types.ModuleType:
+    """The test module at *path*, as this process collected it, else imported by its name."""
+    for module in list(sys.modules.values()):
+        if getattr(module, "__file__", None) == str(path):
+            return module
+    return importlib.import_module(path.stem)
+
+
+def test_every_test_module_that_imports_the_index_in_a_function_is_a_reader():
+    """The census: each test module whose function imports the index (read from its tree, so a
+    name in a string is no import) is one the warm-up takes for a reader, so none walks the
+    package inside its own timeout."""
+    indented = re.compile(r"^[ \t]+(import source_index\b|from source_index import)", re.M)
+    found = []
+    for path in sorted((REPO / "tests").rglob("test_*.py")):
+        text = path.read_text(encoding="utf-8")
+        # An indented import line first, so only the few candidates are parsed; the tree decides.
+        if indented.search(text) and _imports_the_index_in_a_function(ast.parse(text)):
+            found.append(path)
+    assert len(found) >= 3, found  # the three readers that import it in a test, at least
+    missed = [
+        str(p.relative_to(REPO)) for p in found if not source_index.reads_the_index(_loaded(p))
+    ]
+    assert missed == []
+
+
+def test_the_run_start_census_is_warmed_before_it_walks_the_package():
+    """The reader that ran past 30 s on a loaded macOS worker of a queue run, then crashed the
+    next reader's warm-up: it imports the index inside its test."""
+    import test_a_run_someone_else_starts_names_no_command as census
+
+    assert "source_index" not in vars(census)
+    assert source_index.reads_the_index(census)
 
 
 def _generation(obj: object) -> int | None:

@@ -32,9 +32,9 @@ import gc
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from types import ModuleType
+from types import CodeType, ModuleType
 
 import pytest
 
@@ -76,13 +76,18 @@ class NotIndexed(AssertionError):
 
 
 def _parse(path: Path, source: str, rel: str) -> ast.Module:
-    """The one place this module parses. A second parse of the same file is refused."""
+    """The one place this module parses. A second parse of the same file is refused.
+
+    The caller counts the parse once it holds the tree (:meth:`SourceIndex.tree`). One that never
+    returned (a test's timeout raised inside it, under load) made no tree to keep, so the next
+    reader parses the file again rather than finding it counted and not cached: that refusal, in
+    the warm-up of the next test that read the index, ended its whole xdist worker.
+    """
     if PARSES[path]:
         raise DoubleParse(
             f"{rel} was parsed again in this process: read it through one source index "
             "(tests/source_index.py) instead of keeping a second copy of its tree"
         )
-    PARSES[path] += 1
     return ast.parse(source, filename=rel)
 
 
@@ -155,6 +160,7 @@ class SourceIndex:
         self._tell("file", path)
         if path not in self._trees:
             self._trees[path] = _parse(path, self.text(path), self.rel(path))
+            PARSES[path] += 1  # counted once cached: nothing can leave it counted and not kept
         return self._trees[path]
 
     def warm(self) -> None:
@@ -311,12 +317,75 @@ def report(terminalreporter) -> None:
             terminalreporter.write_line(f"{worker}: {seconds:.2f}s")
 
 
+def _names_in(code: CodeType) -> Iterator[str]:
+    """Every name *code* and the code nested in it (inner functions, comprehensions) uses."""
+    yield from code.co_names
+    for const in code.co_consts:
+        if isinstance(const, CodeType):
+            yield from _names_in(const)
+
+
+#: How many wrappers deep :func:`_unwrapped` looks, so an object that answers every attribute
+#: (a mock held on a test class) cannot lead it on for ever.
+_UNWRAP_DEPTH = 8
+
+
+def _unwrapped(fn: object) -> Iterator[object]:
+    """*fn* and each function it wraps: ``functools.wraps``' ``__wrapped__`` (a pytest fixture's
+    definition holds its function there too), hypothesis's ``inner_test`` behind ``@given``, and
+    a staticmethod's or classmethod's ``__func__``."""
+    seen: set[int] = set()
+    layer = [fn]
+    for _ in range(_UNWRAP_DEPTH):
+        nxt = []
+        for f in layer:
+            if id(f) in seen:
+                continue
+            seen.add(id(f))
+            yield f
+            inner = getattr(getattr(f, "hypothesis", None), "inner_test", None)
+            for wrapped in (getattr(f, "__wrapped__", None), inner, getattr(f, "__func__", None)):
+                if wrapped is not None:
+                    nxt.append(wrapped)
+        layer = nxt
+        if not layer:
+            return
+
+
+def _imports_it_inside(value: object, module: str, seen: set[int]) -> bool:
+    """Whether *value*, a function or class of the module named *module*, imports this module in
+    its body: through any wrapper, and in a class's methods and the classes nested in it."""
+    if id(value) in seen:
+        return False
+    seen.add(id(value))
+    if isinstance(value, type):
+        return any(
+            _imports_it_inside(member, module, seen)
+            for member in vars(value).values()
+            if not isinstance(member, type) or member.__module__ == module
+        )
+    for f in _unwrapped(value):
+        code = getattr(f, "__code__", None)
+        if isinstance(code, CodeType) and __name__ in _names_in(code):
+            return True
+    return False
+
+
 def reads_the_index(module: ModuleType | None) -> bool:
-    """Whether a test module reads this index: it imported this module or one of its names."""
+    """Whether a test module reads this index: it imported this module or one of its names, at
+    module level or inside one of its tests or helpers (``import source_index`` in a test's body
+    names the module only in that function's code), through a decorator (``@given``, a fixture,
+    ``functools.wraps``) and in nested test classes. A reader the hook missed parsed the package
+    inside its own timeout, and on a loaded macOS worker ran past it."""
     if module is None:
         return False
     this = sys.modules[__name__]
     return any(
-        value is this or getattr(value, "__module__", None) == __name__
+        value is this
+        or getattr(value, "__module__", None) == __name__
+        or (
+            getattr(value, "__module__", None) == module.__name__
+            and _imports_it_inside(value, module.__name__, set())
+        )
         for value in vars(module).values()
     )

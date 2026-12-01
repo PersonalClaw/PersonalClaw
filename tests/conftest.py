@@ -2266,6 +2266,54 @@ def pytest_sessionstart(session):
     if pre_resident:
         raise RuntimeError(native_omp_guard.explain(pre_resident, "session start"))
     _children_get_a_temp_of_their_own(session.config)
+    _hypothesis_registers_its_prng_while_the_heap_is_small()
+
+
+#: The hypothesis release whose internals the session-start registration below was read against.
+#: tests/test_hypothesis_registers_its_prng_at_session_start.py fails once the lock names another,
+#: so an upgrade re-reads ``hypothesis.internal.entropy`` before it lands.
+HYPOTHESIS_READ_AGAINST = "6.157.2"
+
+#: The PRNG hypothesis made for this process's main thread at session start (None until then).
+HYPOTHESIS_PRNG_AT_START = None
+
+
+def _hypothesis_registers_its_prng_while_the_heap_is_small() -> None:
+    """In CI every property test is derandomized: hypothesis loads its ``ci`` profile whenever
+    ``CI`` is set, and the suite's profiles inherit it. So a thread's own PRNG is first made
+    inside the first example's ``deterministic_PRNG``, and registering it runs ``gc.collect()``
+    and ``gc.get_referrers()`` over the whole heap (``hypothesis.internal.entropy``). In a worker
+    thousands of tests in, on a loaded macOS runner, that one scan outran the first property
+    test's whole timeout: the test failed inside ``register_random`` before its first example,
+    and passed alone in 7 s. Made here, at session start in every process, the scan reads a
+    small heap once, and no test pays for it. Each property test still runs every example it ran
+    before. (Outside CI hypothesis would leave that PRNG unregistered; registered, it is seeded
+    and set back around each example like ``random``, and no test sees a difference.)
+
+    ``deterministic_PRNG`` saves the state of every PRNG hypothesis manages (``random``'s, and
+    numpy's once numpy is imported), seeds them, and sets each back, so ``random`` leaves here
+    exactly as it came. The names are hypothesis-internal: if a release moves them, or stops
+    registering the PRNG here, the session stops here and says so."""
+    global HYPOTHESIS_PRNG_AT_START
+    import hypothesis
+
+    moved = (
+        f"hypothesis {hypothesis.__version__} no longer registers its PRNG the way "
+        f"{HYPOTHESIS_READ_AGAINST} did, so the first property test on each worker pays for the "
+        "heap scan again: re-read hypothesis.internal.entropy and update "
+        "tests/conftest.py::_hypothesis_registers_its_prng_while_the_heap_is_small"
+    )
+    try:
+        from hypothesis.core import threadlocal
+        from hypothesis.internal.entropy import RANDOMS_TO_MANAGE, deterministic_PRNG
+    except ImportError as gone:
+        raise RuntimeError(f"{moved} ({gone})") from gone
+    with deterministic_PRNG():
+        pass
+    made = getattr(threadlocal, "_hypothesis_global_random", None)
+    if made is None or not any(r is made for r in list(RANDOMS_TO_MANAGE.values())):
+        raise RuntimeError(moved)
+    HYPOTHESIS_PRNG_AT_START = made
 
 
 def _children_get_a_temp_of_their_own(config) -> None:
