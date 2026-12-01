@@ -11,16 +11,15 @@
         "button \"Close folder\""
       ],
       "768": [
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
         "button \"Close folder\"",
-        "button \"Execution boundary: Normal\"",
         "button \"Expand folder\"",
+        "button \"Model: Auto\"",
         "button \"Move folder\"",
         "button \"Send message\"",
-        "button \"Task mode: Agent\"",
         "div[role=separator] \"Resize folder — arrow keys to resize\""
       ]
     },
@@ -49,16 +48,15 @@
         "button \"Close folder\""
       ],
       "768": [
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
         "button \"Close folder\"",
-        "button \"Execution boundary: Normal\"",
         "button \"Expand folder\"",
+        "button \"Model: Auto\"",
         "button \"Move folder\"",
         "button \"Send message\"",
-        "button \"Task mode: Agent\"",
         "div[role=separator] \"Resize folder — arrow keys to resize\""
       ]
     },

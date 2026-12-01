@@ -29,21 +29,20 @@
         "textarea"
       ],
       "768": [
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
         "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Execution boundary: Normal\"",
         "button \"Expand task\"",
         "button \"Investigate in chat\"",
+        "button \"Model: Auto\"",
         "button \"Move task\"",
         "button \"Post comment\"",
         "button \"Retry\"",
         "button \"Send message\"",
-        "button \"Task mode: Agent\"",
         "div[role=separator] \"Resize task — arrow keys to resize\"",
         "textarea"
       ]
@@ -88,21 +87,20 @@
         "textarea"
       ],
       "768": [
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
         "button \"Close task\"",
         "button \"Delete\"",
         "button \"Edit\"",
-        "button \"Execution boundary: Normal\"",
         "button \"Expand task\"",
         "button \"Investigate in chat\"",
+        "button \"Model: Auto\"",
         "button \"Move task\"",
         "button \"Post comment\"",
         "button \"Retry\"",
         "button \"Send message\"",
-        "button \"Task mode: Agent\"",
         "div[role=separator] \"Resize task — arrow keys to resize\"",
         "textarea"
       ]

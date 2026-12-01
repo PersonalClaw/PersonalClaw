@@ -3,43 +3,39 @@
     "targets": {
       "320": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ],
       "390": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ],
       "412": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ],
       "768": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ]
     },
     "known": {
@@ -53,43 +49,39 @@
     "targets": {
       "320": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ],
       "390": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ],
       "412": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ],
       "768": [
         "a \"Secrets for Garden\"",
-        "button \"Agent and model: Agent · Auto\"",
+        "button \"Agent\"",
         "button \"Attach files\"",
         "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Execution boundary: Normal\"",
-        "button \"Send message\"",
-        "button \"Task mode: Agent\""
+        "button \"Model: Auto\"",
+        "button \"Send message\""
       ]
     },
     "known": {
