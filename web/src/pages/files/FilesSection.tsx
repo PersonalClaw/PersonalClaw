@@ -425,8 +425,12 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
           // The explorer takes the page; a file opens in the panel beside it.
           <div className="flex h-full flex-col">
             <div className="flex flex-col gap-2 border-b border-outline/40 p-m">
-              <SearchField inputRef={searchRef} value={grep} onChange={setGrep} size="sm"
-                placeholder="Search contents…  ⌘F" name="workspace-grep" ariaLabel="Search file contents" />
+              {/* Under 1024 px, where Files is the page on a tablet or a phone, the search, the path bar,
+                  the glob and the three actions below are 44 px, the house's touch rule, as the rows are. */}
+              <div data-files-search="" className="max-lg:[&_input]:min-h-11">
+                <SearchField inputRef={searchRef} value={grep} onChange={setGrep} size="sm"
+                  placeholder="Search contents…  ⌘F" name="workspace-grep" ariaLabel="Search file contents" />
+              </div>
               {/* Content search replaces the whole explorer body with hits, and said nothing about
                   how many. `showResults` is the surface's own threshold (>= 2 chars), so a
                   one-character query does not announce a count for a search that has not run.
@@ -442,7 +446,7 @@ export function FilesSection({ navigate, query: routeQuery, setQuery }: RoutePro
               {showResults && (
                 <input value={include} onChange={(e) => setInclude(e.target.value)} placeholder="include glob e.g. *.py"
                   name="workspace-grep-include" aria-label="Restrict search to files matching glob"
-                  className="h-7 w-full rounded-md bg-surface-high px-2.5 text-[0.75rem] text-on-surface placeholder:text-on-surface-low outline-none focus:ring-2 focus:ring-inset focus:ring-primary" />
+                  className="h-7 w-full rounded-md bg-surface-high px-2.5 text-[0.75rem] text-on-surface placeholder:text-on-surface-low outline-none focus:ring-2 focus:ring-inset focus:ring-primary max-lg:h-11" />
               )}
               {!showResults && (
                 <>
@@ -581,7 +585,7 @@ function SearchResults({ results, busy, error, onOpen }: { results: ContentMatch
 function RailBtn({ icon: Icon, label, active, onClick }: { icon: typeof Search; label: string; active?: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} type="button" title={label} aria-label={label}
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-high"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-high max-lg:size-11"
       style={{ color: active ? 'var(--color-primary)' : 'var(--color-on-surface-low)' }}><Icon size={15} /></button>
   )
 }

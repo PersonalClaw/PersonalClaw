@@ -79,7 +79,10 @@ const OVERLAY_FOCUS = 'focus:ring-2 focus:ring-inset focus:ring-primary'
  *  once (the `active:` tint is the hover's): it used to squish on press too, and nothing
  *  in the button family scales on press any more.
  *  Rendered only while there's a value to clear. Shared by both variants; `dense`
- *  shrinks the hit area to sit inside a compact inline palette row. */
+ *  shrinks the hit area to sit inside a compact inline palette row.
+ *  Under 1024 px (the compact widths' touch rule) the overlay's clear is a 44 px box, with its paint
+ *  still the 24 px circle inside it: the overlay pins it at the input's end (`right-0`) and keeps that
+ *  much end room while there is something to clear, so the box covers none of the typed text. */
 function ClearButton({ show, onClear, label, dense }: { show: boolean; onClear: () => void; label: string; dense?: boolean }) {
   return (
     <AnimatePresence>
@@ -87,8 +90,13 @@ function ClearButton({ show, onClear, label, dense }: { show: boolean; onClear: 
         <motion.button type="button" onClick={onClear} aria-label={label}
           initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }}
           transition={physics.snappy}
-          className={cx('inline-flex shrink-0 items-center justify-center rounded-full text-on-surface-low hover:bg-surface-highest hover:text-on-surface active:bg-surface-highest active:text-on-surface', dense ? 'size-5' : 'size-6')}>
-          <X size={dense ? 13 : 14} />
+          className={cx('inline-flex shrink-0 items-center justify-center rounded-full text-on-surface-low hover:text-on-surface active:text-on-surface',
+            dense ? 'size-5 hover:bg-surface-highest active:bg-surface-highest' : 'group/clear size-6 max-lg:size-11')}>
+          {dense ? <X size={13} /> : (
+            <span data-clear-paint="" className="grid size-6 place-items-center rounded-full group-hover/clear:bg-surface-highest group-active/clear:bg-surface-highest">
+              <X size={14} />
+            </span>
+          )}
         </motion.button>
       )}
     </AnimatePresence>
@@ -208,12 +216,13 @@ export function SearchField({
   // button's room (pr-9) only while there is something there to clear, or a trailing slot: an empty
   // field gives it to its placeholder, so a narrow one (the sidebar's, at its narrowest) still reads
   // "Search" whole.
-  const endRoom = (clearable && value) || trailingSlot ? 'pr-9' : 'pr-3'
+  // Under 1024 px the clear is a 44 px box at the very end (`right-0`), so the room is 48 px.
+  const endRoom = (clearable && value) || trailingSlot ? 'pr-9 max-lg:pr-12' : 'pr-3'
   return (
     <div className="relative w-full">
       <Search size={14} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-on-surface-low" />
       <input {...inputProps} className={cx('w-full pl-9', endRoom, INPUT_CHROME, OVERLAY_FOCUS, OVERLAY_SIZE[size], SEARCH_SURFACE[surface], edge && EDGE)} />
-      <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+      <div data-search-end="" className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1 max-lg:right-0">
         {clearable && <ClearButton show={!!value} onClear={() => onChange('')} label={clearLabel} />}
         {trailingSlot}
       </div>
