@@ -6,6 +6,7 @@ import { duration, spring, physics, expr } from '../../design/motion'
 import { useFocusTrap } from '../useFocusTrap'
 import { unavailableWhen } from '../unavailable'
 import type { DialogField, DialogResult, DialogRequest } from './dialogStore'
+import { useFramesMayHaveMovedWhenGone } from '../framesMayHaveMoved'
 
 /** How long a `deliberate` confirm stays quiet before its Confirm answers. */
 export const ARM_MS = 1000
@@ -38,6 +39,8 @@ export function DialogShell({ request, onClose }: {
   onClose: (result: DialogResult) => void
 }) {
   const { kind, title, body, tone, confirmLabel, cancelLabel, fields, icon: Icon } = request
+  // Gone from over the page's widget frames: they are coming to rest under the pointer again.
+  useFramesMayHaveMovedWhenGone()
   const danger = tone === 'danger'
   const deliberate = request.deliberate === true
   const isPrompt = kind === 'prompt'

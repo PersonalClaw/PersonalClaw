@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { fvs } from '../design/fontWeight'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { framesMayHaveMoved } from './framesMayHaveMoved'
+import { FramesMayHaveMovedWhenGone } from './framesMayHaveMoved'
 import { overlayEnter } from '../design/motion'
 import { useIsMobile } from '../app/useIsMobile'
 import { PhoneSheet, useInPhoneSheet } from './PhoneSheet'
@@ -308,8 +308,7 @@ export function Popover({
   }
 
   const flyout = (
-    // A flyout gone from over the page's widget frames: they are coming to rest again.
-    <AnimatePresence onExitComplete={framesMayHaveMoved}>
+    <AnimatePresence>
       {open && (portal ? anchor != null : true) && (
         <motion.div
           ref={menuRef}
@@ -327,6 +326,8 @@ export function Popover({
             ...(portal && anchor ? portalPos(anchor, side, align, width ?? 200) : null),
           }}
         >
+          {/* A flyout gone from over the page's widget frames: they are coming to rest again. */}
+          <FramesMayHaveMovedWhenGone />
           {children(() => { setOpen(false); triggerFocusRef.current?.focus() })}
         </motion.div>
       )}

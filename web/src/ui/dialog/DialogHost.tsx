@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { DialogShell } from './DialogShell'
-import { framesMayHaveMoved } from '../framesMayHaveMoved'
 import { closeDialog, subscribeDialogs, type DialogRequest, type DialogResult } from './dialogStore'
 
 interface HostDialog extends DialogRequest { id: number }
@@ -16,9 +15,9 @@ export function DialogHost() {
 
   useEffect(() => subscribeDialogs((list) => setDialogs(list as HostDialog[])), [])
 
-  // A dialog gone from over the page's frames: they are coming to rest under the pointer again.
+  // A dialog gone from over the page's frames says so itself as it leaves (`DialogShell`).
   return (
-    <AnimatePresence onExitComplete={framesMayHaveMoved}>
+    <AnimatePresence>
       {dialogs.map((d) => (
         <DialogShell
           key={d.id}

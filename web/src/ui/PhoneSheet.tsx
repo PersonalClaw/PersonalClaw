@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { returnFocusTo, useFocusTrap } from './useFocusTrap'
 import { spring } from '../design/motion'
-import { framesMayHaveMoved } from './framesMayHaveMoved'
+import { useFramesMayHaveMovedWhenGone } from './framesMayHaveMoved'
 
 /** Whether a row is drawn inside a phone sheet: `MenuRow` and `FilterRow` are 44 px rows there. */
 const InPhoneSheet = createContext(false)
@@ -37,7 +37,7 @@ export function PhoneSheet({ name, onClose, returnTo, children }: {
 }) {
   const trapRef = useFocusTrap<HTMLDivElement>()
   const reduce = useReducedMotion()
-  useEffect(() => () => framesMayHaveMoved(), [])
+  useFramesMayHaveMovedWhenGone()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
