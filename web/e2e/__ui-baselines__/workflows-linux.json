@@ -2,32 +2,16 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ],
       "390": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ],
       "412": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ],
       "768": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ]
     },
     "known": {
@@ -39,32 +23,16 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ],
       "390": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ],
       "412": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ],
       "768": [
-        "button \"Browse all definitions\"",
-        "button[role=radio] \"Definitions\"",
-        "button[role=radio] \"Runs\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\""
+        "button \"Browse all definitions\""
       ]
     },
     "known": {

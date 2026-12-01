@@ -3,25 +3,21 @@
     "targets": {
       "320": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
       ],
       "390": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
       ],
       "412": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
       ],
       "768": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button \"Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
@@ -37,25 +33,21 @@
     "targets": {
       "320": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
       ],
       "390": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
       ],
       "412": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""
       ],
       "768": [
         "button \"Add a price\"",
-        "button \"Back to Settings\"",
         "button \"Settings\"",
         "button[role=radio] \"# days\"",
         "button[role=radio] \"Today\""

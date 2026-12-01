@@ -5,44 +5,28 @@
         "button \"Filter by project “Garden”\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ],
       "390": [
         "button \"Filter by project “Garden”\"",
         "button \"Garden: its page\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ],
       "412": [
         "button \"Filter by project “Garden”\"",
         "button \"Garden: its page\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ],
       "768": [
         "button \"Filter by project “Garden”\"",
         "button \"Garden: its page\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ]
     },
     "known": {
@@ -57,44 +41,28 @@
         "button \"Filter by project “Garden”\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ],
       "390": [
         "button \"Filter by project “Garden”\"",
         "button \"Garden: its page\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ],
       "412": [
         "button \"Filter by project “Garden”\"",
         "button \"Garden: its page\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ],
       "768": [
         "button \"Filter by project “Garden”\"",
         "button \"Garden: its page\"",
         "button \"Select: Fix the gate latch\"",
         "button \"Select: Order the soil\"",
-        "button \"Select: Plant the beans\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"Select: Plant the beans\""
       ]
     },
     "known": {

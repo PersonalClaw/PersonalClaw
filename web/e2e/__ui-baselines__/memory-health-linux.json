@@ -6,12 +6,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ],
       "390": [
@@ -19,12 +13,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory keyword searchKeyword search over memory is working.\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ],
@@ -33,12 +21,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory keyword searchKeyword search over memory is working.\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ],
@@ -47,12 +29,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory keyword searchKeyword search over memory is working.\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ]
@@ -70,12 +46,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ],
       "390": [
@@ -83,12 +53,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory keyword searchKeyword search over memory is working.\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ],
@@ -97,12 +61,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory keyword searchKeyword search over memory is working.\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ],
@@ -111,12 +69,6 @@
         "button \"Export as HTML\"",
         "button \"Re-scan\"",
         "button \"Rebuild links\"",
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\"",
         "summary \"Memory keyword searchKeyword search over memory is working.\"",
         "summary \"Memory store + faiss consistencymemory.db healthy\""
       ]

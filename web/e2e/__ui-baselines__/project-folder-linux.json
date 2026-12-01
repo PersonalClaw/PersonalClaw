@@ -1,25 +1,14 @@
 {
   "dark": {
     "targets": {
-      "320": [
-        "button \"Close folder\""
-      ],
-      "390": [
-        "button \"Close folder\""
-      ],
-      "412": [
-        "button \"Close folder\""
-      ],
+      "320": [],
+      "390": [],
+      "412": [],
       "768": [
         "button \"Agent\"",
         "button \"Attach files\"",
-        "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Close folder\"",
-        "button \"Expand folder\"",
         "button \"Model: Auto\"",
-        "button \"Move folder\"",
-        "button \"Send message\"",
         "div[role=separator] \"Resize folder — arrow keys to resize\""
       ]
     },
@@ -38,25 +27,14 @@
   },
   "light": {
     "targets": {
-      "320": [
-        "button \"Close folder\""
-      ],
-      "390": [
-        "button \"Close folder\""
-      ],
-      "412": [
-        "button \"Close folder\""
-      ],
+      "320": [],
+      "390": [],
+      "412": [],
       "768": [
         "button \"Agent\"",
         "button \"Attach files\"",
-        "button \"Chat preferences\"",
         "button \"Chat: When to sow the beans\"",
-        "button \"Close folder\"",
-        "button \"Expand folder\"",
         "button \"Model: Auto\"",
-        "button \"Move folder\"",
-        "button \"Send message\"",
         "div[role=separator] \"Resize folder — arrow keys to resize\""
       ]
     },

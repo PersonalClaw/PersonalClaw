@@ -2,7 +2,6 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -14,7 +13,6 @@
         "input \"Sign-in username\""
       ],
       "390": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -26,7 +24,6 @@
         "input \"Sign-in username\""
       ],
       "412": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -38,7 +35,6 @@
         "input \"Sign-in username\""
       ],
       "768": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -60,7 +56,6 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -72,7 +67,6 @@
         "input \"Sign-in username\""
       ],
       "390": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -84,7 +78,6 @@
         "input \"Sign-in username\""
       ],
       "412": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
@@ -96,7 +89,6 @@
         "input \"Sign-in username\""
       ],
       "768": [
-        "button \"Back to Settings\"",
         "button \"Run setup\"",
         "button \"Save sign-in\"",
         "button \"Save: Assistant name\"",
