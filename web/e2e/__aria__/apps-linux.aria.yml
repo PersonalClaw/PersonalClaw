@@ -24,14 +24,12 @@
   - button "Notifications"
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
-  - radiogroup "Capabilities":
-    - radio "Agents"
-    - radio "Skills"
-    - radio "Learning"
-    - radio "Tools"
-    - radio "Prompts"
+  - radiogroup "Library":
+    - radio "Artifacts"
+    - radio "Memory"
+    - radio "Files"
     - radio "Apps" [checked]
-    - radio "Store"
+    - radio "More"
   - heading "Apps" [level=#]
   - searchbox "Search apps"
   - 'button "Show: All apps · Sorted by name"'

@@ -25,9 +25,11 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Library":
-    - radio "Library" [checked]
+    - radio "Artifacts" [checked]
     - radio "Memory"
     - radio "Files"
+    - radio "Apps"
+    - radio "More"
   - button "Back to Library"
   - button "Library"
   - text: /
