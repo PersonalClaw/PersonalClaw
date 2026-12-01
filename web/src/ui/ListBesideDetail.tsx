@@ -4,7 +4,6 @@ import { ArrowLeft, Maximize2, Minimize2, X } from 'lucide-react'
 import { spring } from '../design/motion'
 import { IconButton } from './IconButton'
 import { ScrollFade } from './ScrollFade'
-import { TOUCH_TARGET } from './Toggle'
 import { useFocusReturn } from './useFocusReturn'
 import { useResizablePanel } from './useResizablePanel'
 
@@ -49,7 +48,8 @@ export interface PaneOptions {
   /** The heading is the first thing in the pane's scroller, wrapping in full (no `truncate`, no
    *  native title), rather than a line of the fixed header. */
   headingScrolls?: boolean
-  /** Back and Close are 44 px targets below 1024 px (`TOUCH_TARGET`), each with its tip. */
+  /** Back, Expand and Close each show their themed tip, not a native title. Their 44 px box below
+   *  1024 px is every icon button's own (`IconButton`), on every page. */
   compactTargets?: boolean
   /** An open takes the focus to the heading at every width (`preventScroll`), not only where the
    *  detail replaces the list; a detail that `followsSelection` does not. */
@@ -258,7 +258,6 @@ function DetailPane({ detail, compact, noun, options, expanded, onExpand }: {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  const target = options.compactTargets ? { className: TOUCH_TARGET } : {}
   const back = `Back to ${noun}`
   const scrolls = options.headingScrolls === true
   const heading = scrolls
@@ -271,11 +270,11 @@ function DetailPane({ detail, compact, noun, options, expanded, onExpand }: {
   return (
     <section ref={focusReturnRef} role="region" aria-labelledby={titleId} className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
       <div className="flex shrink-0 items-center gap-s border-b border-outline-variant/40 px-l py-m">
-        {compact && <IconButton icon={ArrowLeft} label={back} tip={options.compactTargets ? back : undefined} size={34} iconSize={18} onClick={detail.onClose} {...target} />}
+        {compact && <IconButton icon={ArrowLeft} label={back} tip={options.compactTargets ? back : undefined} size={34} iconSize={18} onClick={detail.onClose} />}
         {detail.icon}
         {scrolls ? <div className="min-w-0 flex-1">{detail.eyebrow}</div> : heading}
-        {!compact && onExpand && <IconButton icon={expanded ? Minimize2 : Maximize2} label={grow} tip={options.compactTargets ? grow : undefined} size={34} iconSize={18} onClick={onExpand} {...target} />}
-        {!compact && <IconButton icon={X} label="Close" tip={options.compactTargets ? 'Close' : undefined} size={34} iconSize={18} onClick={detail.onClose} {...target} />}
+        {!compact && onExpand && <IconButton icon={expanded ? Minimize2 : Maximize2} label={grow} tip={options.compactTargets ? grow : undefined} size={34} iconSize={18} onClick={onExpand} />}
+        {!compact && <IconButton icon={X} label="Close" tip={options.compactTargets ? 'Close' : undefined} size={34} iconSize={18} onClick={detail.onClose} />}
       </div>
       {options.edgeFade
         ? <ScrollFade ground="surface" style={options.decideBar ? { containerType: 'size' } : undefined}>{body}</ScrollFade>

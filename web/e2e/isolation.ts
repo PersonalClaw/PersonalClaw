@@ -47,6 +47,7 @@ export const SPEC_ISOLATION: Readonly<Record<string, SpecIsolation>> = {
   'needsYou.spec.ts': { mode: 'shared', why: 'answers Needs you\'s reads in the page itself (`NEEDS_YOU_READS`), so it writes nothing and reads nothing another spec counts' },
   'theCodeStripFitsAPhone.spec.ts': { mode: 'shared', why: 'answers its code session\'s reads with route stubs, measures its strip and writes nothing' },
   'settingsRowsFitAPhone.spec.ts': { mode: 'shared', why: 'reads each settings page as the run\'s gateway answers it, measures its rows and writes nothing' },
+  'anIconButtonIsATargetOnAPhone.spec.ts': { mode: 'shared', why: 'opens a new chat without sending, the Projects list on route stubs and Capabilities, measures their icon buttons and the strip\'s tabs at their widths and writes nothing' },
   'theProjectsTitleReadsWholeOnAPhone.spec.ts': { mode: 'shared', why: 'answers the Projects list\'s reads with route stubs, measures its title and writes nothing' },
   'aProjectsPageScrolls.spec.ts': { mode: 'shared', why: "answers a project page's reads with route stubs, scrolls it with the wheel and writes nothing" },
   'aNewChatScrollsOnAPhone.spec.ts': { mode: 'shared', why: 'answers a new chat\'s onboarding and suggestions reads with route stubs, scrolls it with the wheel and writes nothing' },
