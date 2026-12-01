@@ -2,15 +2,27 @@
   "dark": {
     "targets": {
       "320": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Bundled\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
         "button[role=radio] \"Snippets\"",
+        "button[role=radio] \"Store\"",
         "button[role=radio] \"System\"",
+        "button[role=radio] \"Tools\"",
         "button[role=radio] \"User\""
       ],
       "390": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Bundled\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
         "button[role=radio] \"Snippets\"",
+        "button[role=radio] \"Store\"",
         "button[role=radio] \"System\"",
+        "button[role=radio] \"Tools\"",
         "button[role=radio] \"User\""
       ],
       "412": [
@@ -47,15 +59,27 @@
   "light": {
     "targets": {
       "320": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Bundled\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
         "button[role=radio] \"Snippets\"",
+        "button[role=radio] \"Store\"",
         "button[role=radio] \"System\"",
+        "button[role=radio] \"Tools\"",
         "button[role=radio] \"User\""
       ],
       "390": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Bundled\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
         "button[role=radio] \"Snippets\"",
+        "button[role=radio] \"Store\"",
         "button[role=radio] \"System\"",
+        "button[role=radio] \"Tools\"",
         "button[role=radio] \"User\""
       ],
       "412": [
