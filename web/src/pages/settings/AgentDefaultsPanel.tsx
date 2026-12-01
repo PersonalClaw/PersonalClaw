@@ -152,7 +152,7 @@ export function AgentDefaultsPanel() {
             hint="How long a tool approval waits for your answer before it is denied — the Inbox then says what was denied. An approval a running subagent or workflow step asks for also ends with that work's own time limit; asking to start a subagent waits this long. A workflow's approval gates wait this long too, except in a run started unattended, where a gate gives up after 45 seconds and the run says so. An automation or a loop allowed to run on its own never waits: a call its grant does not cover is declined at once, since no one is there to ask." />
           {/* What YOLO doesn't answer still asks, and each such ask held the night for the whole
               approval wait. Capped at the approval wait when it is read; a lapse declines, never runs. */}
-          <NumberRow label="While YOLO is on, an ask waits" cfg={cfg} field="yolo_ask_wait_minutes" patch={patch} min={1} max={10080} suffix="min"
+          <NumberRow label="While YOLO is on, an ask waits" cfg={cfg} field="yolo_ask_wait_minutes" patch={patch} min={1} max={10080} suffix="min" touchTarget
             hint="With YOLO on in your own chats, anything YOLO doesn't answer still asks you. Each such ask waits this long, then is declined and the agent carries on without it. Never longer than the approval wait." />
         </RowGroup>
       </Section>
@@ -597,9 +597,11 @@ function EnumRow({ label, hint, cfg, field, patch, options }: {
   )
 }
 
-function NumberRow({ label, hint, cfg, field, patch, min, max, step, suffix }: {
+function NumberRow({ label, hint, cfg, field, patch, min, max, step, suffix, touchTarget }: {
   label: string; hint?: string; cfg: AgentCfg; field: string; patch: (k: string, v: unknown, cb: () => void) => void
   min?: number; max?: number; step?: number; suffix?: string
+  /** The field's 44 px box at the compact widths (`NumberField`'s `touchTarget`). */
+  touchTarget?: boolean
 }) {
   const [saved, flash] = useSavedFlash()
   // Every agent.* field is always serialized by the backend (asdict), so cfg[field]
@@ -609,7 +611,7 @@ function NumberRow({ label, hint, cfg, field, patch, min, max, step, suffix }: {
       <div className="flex items-center gap-2">
         <SavedToast show={saved} />
         <NumberField value={Number(cfg[field] ?? min ?? 0)} min={min} max={max} step={step}
-          onChange={(n) => patch(field, n, flash)} ariaLabel={label} />
+          onChange={(n) => patch(field, n, flash)} ariaLabel={label} touchTarget={touchTarget} />
         {suffix && <span data-type="caption" className="w-6 text-on-surface-low">{suffix}</span>}
       </div>
     </Row>
