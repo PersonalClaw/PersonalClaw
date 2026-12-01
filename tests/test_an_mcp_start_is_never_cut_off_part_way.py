@@ -453,7 +453,10 @@ async def test_a_start_is_given_up_a_deadline_after_it_began_however_late_its_pr
 
         assert calls, "no start reached its spawn"
         assert len(given_up) == len(calls), f"a start was not given up before its spawn: {calls}"
-        assert given_up[0] - began >= 1.0, f"given up {given_up[0] - began:.3f}s after it began"
+        # Its own deadline, 1 s, from when it began: not before, and not one several times as long
+        # (the stub would hold the spawn ten).
+        took = given_up[0] - began
+        assert 1.0 <= took < 5.0, f"given up {took:.3f}s after it began"
         assert started == [], f"a program was started for a start already given up: {started}"
         assert not mcp_stdio._finishing, "a start given up before its program left one to finish"
         row = await _row(http, "mute")
