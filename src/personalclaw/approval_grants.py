@@ -597,9 +597,10 @@ ASKS_BECAUSE = frozenset(
 def asks_because(
     to_a_person: bool, held: list[str], refused: list[str], app_conversation: str
 ) -> str:
-    """Why a call that nothing answered is asked (:data:`ASKS_BECAUSE`): it is put to a person,
-    one of the owner's grants was *held* for her in work someone else asked for, the operator
-    ceiling *refused* a grant, or the conversation is an app's."""
+    """Why a call that nothing answered is asked (:data:`ASKS_BECAUSE`): it is put to a person
+    past every grant it tried (*to_a_person*: none reached it, not even YOLO's one fetch), one of
+    the owner's grants was *held* for her in work someone else asked for, the operator ceiling
+    *refused* a grant, or the conversation is an app's."""
     if to_a_person:
         return ASKS_PROTECTED
     if held:
@@ -619,17 +620,29 @@ def asks_because_of(
     tried: Sequence[tuple[str, str]],
     asked_by: Mapping[str, str] | None = None,
     app_conversation: str = "",
+    watched: bool = False,
 ) -> str:
     """Why a gate that asks *event* asks it, in ``approval_decision.decide``'s words.
 
     *tried* is each grant the gate tried on its way to the ask, with its level: an operator's
     pattern, Trust reads, the chat's standing grant. Each is read as ``decide`` reads it: no grant
-    answers a call put to a person, one of the owner's grants answers nothing in work someone else
-    asked for (*asked_by*), and the operator ceiling may refuse it. Pure: it audits nothing."""
+    answers a call put to a person but YOLO's one fetch in a chat someone watches (*watched*, as
+    the gate tried it: :func:`yolo_fetch_hosts`), one of the owner's grants answers nothing in
+    work someone else asked for (*asked_by*), and the operator ceiling may refuse it. So a call
+    put to a person is asked for that only when no grant it tried reached it; when YOLO's fetch
+    did, the word is why YOLO did not stand. Pure: it audits nothing."""
     from personalclaw.run_bounds import put_to_a_person
 
     if put_to_a_person(event, session_key=session_key, cwd=cwd):
-        return ASKS_PROTECTED
+        tried = [
+            (grant, level)
+            for grant, level in tried
+            if yolo_fetch_hosts(
+                grant, session_key=session_key, event=event, cwd=cwd, watched=watched
+            )
+        ]
+        if not tried:
+            return ASKS_PROTECTED
     held = [grant for grant, _ in tried if someone_else(grant, asked_by)]
     refused = [
         grant

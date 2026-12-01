@@ -555,6 +555,7 @@ async def ask(turn: TurnRecord, event: Any) -> Next:
             tried=turn._tried,
             asked_by=_someone,
             app_conversation=turn._app_chat,
+            watched=not turn._unattended_turn,
         ),
         app=turn._app_chat,
         asked_by=_someone,

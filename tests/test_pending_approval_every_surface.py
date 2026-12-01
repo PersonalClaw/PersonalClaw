@@ -217,6 +217,40 @@ async def test_a_grant_the_ceiling_refused_is_why_the_gate_asks(world, monkeypat
 
 
 @pytest.mark.asyncio
+async def test_a_fetch_yolo_reached_is_asked_for_the_ceiling_at_the_gate(world, monkeypatch):
+    """A watched chat under YOLO fetches from a host off the allowed hosts: YOLO's one fetch
+    reaches the call, and the operator ceiling refuses YOLO. The card says the ceiling is why it
+    asks, as ``decide`` does, not that no grant reaches the call: the gate reads YOLO's fetch as it
+    tried it, with someone watching the turn."""
+    from personalclaw import approval_grants, trust_mode
+    from personalclaw.config.loader import config_dir
+    from personalclaw.guardrails import policy
+
+    path = config_dir() / "config.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    data.setdefault("security", {})["egress"] = {
+        "allow_hosts": ["localhost"],
+        "deny_hosts": [],
+        "allow_private": False,
+    }
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(policy, "ceiling_permits_approval", lambda level: False)
+    trust_mode.enable_yolo(ttl_secs=600)
+    try:
+        task = await _start(world, _turn(_bash_request(command="curl -s https://example.org/")))
+        try:
+            [row] = list(world.state._pending_approvals.values())
+            assert row["why_asked"] == {
+                "sentence": approval_grants.refusal_sentence(),
+                "where": "#/settings/security#operator-ceiling",
+            }
+        finally:
+            await _finish(task)
+    finally:
+        trust_mode.disable_yolo()
+
+
+@pytest.mark.asyncio
 async def test_an_agent_cli_edit_shows_its_files_and_diff_at_the_gate(world):
     """An agent CLI's edit: the files it names and the diff it declared reach the card's action."""
     edit = LLMEvent(

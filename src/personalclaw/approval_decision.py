@@ -313,6 +313,9 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
     to_a_person = put_to_a_person(call.event, session_key=call.session, cwd=ctx.cwd)
     held: list[str] = []
     refused: list[str] = []
+    #: The grants YOLO's one fetch let reach a call put to a person: once one has, the call is
+    #: asked for why that grant did not stand, not as one no grant reaches.
+    reached: list[str] = []
 
     def fetch_answered(grant: str) -> bool:
         # The one exception to 10 and 11, the chat gate's own (`stands_for_call`): YOLO, in a
@@ -325,8 +328,10 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
         )
 
     def stands(grant: str, level: str = approval_grants.LEVEL_AUTO) -> bool:
-        if to_a_person and not fetch_answered(grant):
-            return False
+        if to_a_person:
+            if not fetch_answered(grant):
+                return False
+            reached.append(grant)
         if approval_grants.someone_else(grant, ctx.asked_by):
             held.append(grant)
             return False
@@ -376,7 +381,9 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
     # 20. Ask.
     return Decision(
         ASK,
-        asks_because=approval_grants.asks_because(to_a_person, held, refused, ctx.app_conversation),
+        asks_because=approval_grants.asks_because(
+            to_a_person and not reached, held, refused, ctx.app_conversation
+        ),
         ceiling_refused=tuple(refused),
         held_for=tuple(held),
     )
