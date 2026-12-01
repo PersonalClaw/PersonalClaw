@@ -176,7 +176,7 @@ def test_shim_malformed_argv_exits_nonzero():
 def test_tool_profile_caps_nofile_and_biases_oom():
     cel = ResourceCeilings(nofile=1024, max_pids=256, max_rss_mb=0)
     p = cel.policy(PROFILE_TOOL)
-    assert p["limits"]["RLIMIT_NOFILE"] == [1024, "hard"]
+    assert p["limits"]["RLIMIT_NOFILE"] == [1024, 1024]
     assert p["limits"]["RLIMIT_NPROC"] == [256, 256]
     assert p["oom_score_adj"] == ResourceCeilings.OOM_BIAS
 
@@ -231,7 +231,7 @@ def test_spawn_shim_argv_wraps_with_shim_module():
     assert wrapped[sep + 1 :] == ["bash", "-lc", "echo hi"]
     # The policy is valid JSON carrying the tool ceiling.
     policy = json.loads(wrapped[4])
-    assert policy["limits"]["RLIMIT_NOFILE"] == [1024, "hard"]
+    assert policy["limits"]["RLIMIT_NOFILE"] == [1024, 1024]
 
 
 # ── config four-point round-trip ──────────────────────────────────────────────
@@ -309,7 +309,7 @@ def test_default_ceilings_do_not_emit_nproc():
     cel = ResourceCeilings()  # ship defaults: nofile=4096, max_pids=0, max_rss_mb=0
     p = cel.policy(PROFILE_TOOL)
     assert "RLIMIT_NPROC" not in p["limits"], "default ceiling must not set a per-user NPROC cap"
-    assert p["limits"]["RLIMIT_NOFILE"] == [4096, "hard"]
+    assert p["limits"]["RLIMIT_NOFILE"] == [4096, 4096]
 
 
 @pytest.mark.skipif(shim._resource is None, reason="resource module unavailable (Windows)")

@@ -2471,12 +2471,15 @@ class ResourceCeilings:
         if profile == PROFILE_NONE or profile not in _PROFILES:
             return {}
         limits: dict[str, list] = {}
-        # NOFILE: tool clamps to the configured soft cap; session_host/build raise it to
-        # the inherited hard limit (the "hard" sentinel the shim resolves in-child).
+        # NOFILE: tool holds both limits at the configured cap, so nothing in the child's chain
+        # (an interpreter shim, a `ulimit -n`, a runtime that raises its own) can lift the soft
+        # limit back to an inherited hard one; the shim still clamps to a lower inherited hard
+        # limit. session_host/build raise it to the inherited hard limit (the "hard" sentinel
+        # the shim resolves in-child).
         if profile in (PROFILE_SESSION_HOST, PROFILE_BUILD):
             limits["RLIMIT_NOFILE"] = ["hard", "hard"]
         elif self.nofile > 0:
-            limits["RLIMIT_NOFILE"] = [self.nofile, "hard"]
+            limits["RLIMIT_NOFILE"] = [self.nofile, self.nofile]
         # NPROC (fork-bomb bound) and RSS apply to every non-none profile when configured.
         if self.max_pids > 0:
             limits["RLIMIT_NPROC"] = [self.max_pids, self.max_pids]
