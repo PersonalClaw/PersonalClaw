@@ -70,7 +70,7 @@
     - 'button "Explanations: Briefly"': Briefly
     - 'button "Explanations: Step by step"': Step by step
     - 'button "Explanations: With the background"': With the background
-    - text: YOLO mode Skip every tool-approval confirmation — overrides approval mode, applies immediately, and stays on until turned off (no expiry, unlike the chat YOLO pill). Only inside a sandbox or for trusted automation.
+    - text: YOLO mode Runs every tool without asking, over Tool approvals, until you turn it off. Use it only in a sandbox.
     - status
     - switch "YOLO mode"
     - text: "Approval wait How long a tool approval waits for your answer before it is denied — the Inbox then says what was denied. An approval a running subagent or workflow step asks for also ends with that work's own time limit; asking to start a subagent waits this long. A workflow's approval gates wait this long too, except in a run started unattended, where a gate gives up after # seconds and the run says so. An automation or a loop allowed to run on its own never waits: a call its grant does not cover is declined at once, since no one is there to ask."
