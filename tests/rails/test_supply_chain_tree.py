@@ -17,6 +17,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import signing_key
 import yaml
 from ci_run_job import catalogue_entries, entry_of, read_run_job
 from supply_chain_shared import _LOGIN_SHELL_RE, README, REPO_ROOT, _logical_lines
@@ -375,14 +376,20 @@ def test_every_secret_the_release_reads_is_held_by_an_environment() -> None:
     """A repository secret reaches every workflow a branch of this repository runs, a pull
     request's included. An environment's reaches only a job that names the environment and
     passes its deployment rule, which for `website-follow` admits `v*` tags only. So no release
-    job reads a secret outside an environment (`GITHUB_TOKEN` is the run's own token)."""
+    job reads a secret outside an environment (`GITHUB_TOKEN` is the run's own token).
+
+    The `artifacts` call is the one pass-through: it hands the Android release key's two secrets
+    down by name to the job that signs (signing_key.py), where they resolve only in the
+    android-signing environment, and it passes nothing else."""
     jobs = _jobs()
     readers = {
         name: sorted(set(re.findall(r"secrets\.(\w+)", json.dumps(job))) - {"GITHUB_TOKEN"})
         for name, job in jobs.items()
+        if not signing_key.passes_only_the_key(RELEASE_WORKFLOW.name, name, job)
     }
     readers = {name: secrets for name, secrets in readers.items() if secrets}
     assert readers == {"website-follow": ["WEBSITE_DISPATCH_TOKEN"]}, readers
+    assert signing_key.passes_only_the_key(RELEASE_WORKFLOW.name, "artifacts", jobs["artifacts"])
     unheld = [name for name in readers if not jobs[name].get("environment")]
     assert not unheld, f"these jobs read a repository secret: {unheld}"
     assert jobs["website-follow"]["environment"] == "website-follow"

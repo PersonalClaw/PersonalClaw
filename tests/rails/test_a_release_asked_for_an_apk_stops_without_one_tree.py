@@ -139,6 +139,17 @@ def test_a_run_that_asked_for_no_apk_goes_on_without_one(tmp_path: Path) -> None
     assert not list((tmp_path / "staged").glob("*.apk"))
 
 
+def test_a_staging_run_told_nothing_about_the_apk_stops(tmp_path: Path) -> None:
+    """The step's env always sets APK_REQUIRED, and its script reads it under `set -u`: a run
+    without it stops, so a dropped line can never read as a release that asked for no APK."""
+    step = _step("release-artifacts.yml", "manifest", "Stage the release's files")
+    work = _artifacts(tmp_path, apk=False)
+    env = {"VERSION": VERSION, "ANDROID_APK": "", "RUNNER_TEMP": str(work)}
+    proc = _run(step["run"], env, work)
+    assert proc.returncode != 0, proc.stdout
+    assert "APK_REQUIRED" in proc.stderr, proc.stderr
+
+
 def test_a_signed_apk_is_staged_with_its_checksum_and_sbom(tmp_path: Path) -> None:
     proc = _stage(tmp_path, apk="signed", required="true", signed_files=True)
     assert proc.returncode == 0, proc.stdout + proc.stderr
