@@ -10,3 +10,19 @@
 # Only a high or critical finding (or a Python one, which pip-audit reports unrated) fails the
 # run when it is not waived. A moderate or low one is reported and gates nothing; it is listed
 # here so that what is left after the in-range updates is written down with its reason and date.
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "cross-spawn GHSA-ghv9-86vm-4v8m"
+owner = "maintainers"
+reason = "Critical: command injection when cross-spawn spawns a batch file on Windows. cross-spawn 7.0.6 is in the lock only as a dev package, reached through the desktop and mobile build tools (electron-builder's builder-util, @malept/cross-spawn-promise, @ionic/utils-subprocess), which run on macOS and Linux and build no Windows artifact, so the Windows-only path is never taken. The fix, 7.1.0, and its follow-ups 7.1.1 and 7.1.2 were published on 2026-11-28 and 2026-11-29, inside the 7-day cooldown the lockfiles keep. This ends when 7.1.2 has cleared it, on 2026-12-06: the in-range update then clears the finding, and this waiver, matching nothing, fails the run until it is deleted."
+expires = 2026-12-06
+
+[[waiver]]
+file = "deploy/docker/agent-clis/package-lock.json"
+scope = "npm-audit"
+reference = "cross-spawn GHSA-ghv9-86vm-4v8m"
+owner = "maintainers"
+reason = "Critical: command injection when cross-spawn spawns a batch file on Windows. cross-spawn 7.0.6 runs in the gateway image, in the agent CLIs it installs from this lock (/opt/agent-clis), through @agentclientprotocol/codex-acp and @modelcontextprotocol/sdk; that image is built for linux/amd64 and linux/arm64 only, so the Windows-only path is never taken. The fix, 7.1.0, and its follow-ups 7.1.1 and 7.1.2 were published on 2026-11-28 and 2026-11-29, inside the 7-day cooldown the lockfiles keep. This ends when 7.1.2 has cleared it, on 2026-12-06: the in-range update then clears the finding, and this waiver, matching nothing, fails the run until it is deleted."
+expires = 2026-12-06
