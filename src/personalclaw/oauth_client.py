@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import hmac
 import ipaddress
 import json
 import secrets
@@ -422,8 +423,16 @@ class PendingStore(Generic[P]):
         self._entries[state] = pending
 
     def take(self, state: str) -> P | None:
+        """The sign-in ``state`` names, taken out so it is answered once: a replayed answer finds
+        nothing. Compared in constant time, never by a lookup that stops at the first difference."""
         self._forget_stale(time.time())
-        return self._entries.pop(state, None) if state else None
+        if not state:
+            return None
+        wanted = state.encode("utf-8", "surrogatepass")
+        for held in list(self._entries):
+            if hmac.compare_digest(held.encode("utf-8", "surrogatepass"), wanted):
+                return self._entries.pop(held)
+        return None
 
     def any(self, test: Callable[[P], bool]) -> bool:
         self._forget_stale(time.time())
