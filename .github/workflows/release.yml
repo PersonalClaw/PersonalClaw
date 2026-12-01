@@ -47,6 +47,15 @@ jobs:
     with:
       ref: ${{ github.ref_name }}
       retention-days: 30
+    # The Android release key's two android-signing secrets, by name and no others, for the one
+    # job that signs (android-apk.yml's `sign`, through release-artifacts.yml). A called workflow
+    # receives only the secrets its caller passes: unpassed, they read as empty and the release
+    # had no APK, with no error. A rail holds every call to that
+    # (tests/rails/test_a_called_workflow_is_passed_every_secret_it_reads_tree.py).
+    # Not `inherit`, which would hand every job of release-artifacts.yml every secret of this one.
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   pypi:
     # personalclaw → PyPI via Trusted Publishing. Owner-approved via the `release`

@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import signing_key
 import source_index
 import yaml
 from rails_repo import REPO
@@ -99,8 +100,11 @@ def publish_problems(name: str, text: str) -> list[str]:
     """Everything in the workflow *text* that could publish, or reach what publishing needs."""
     doc = _load(text)
     out: list[str] = []
-    if "secrets." in text or "secrets: inherit" in text:
-        out.append(f"{name}: reads or passes a secret")
+    # The one secret path allowed: the Android release key, passed by name down the chain to the
+    # signing job (signing_key.py), whose values resolve only in the android-signing environment.
+    read = set(re.findall(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)", text)) - signing_key.SECRETS
+    if read or "secrets: inherit" in text:
+        out.append(f"{name}: reads or passes a secret ({sorted(read) or 'inherit'})")
     perms = doc.get("permissions")
     if perms != READ_ONLY:
         out.append(f"{name}: the workflow's permissions are {perms!r}, not contents: read alone")
@@ -110,7 +114,7 @@ def publish_problems(name: str, text: str) -> list[str]:
             out.append(f"{where}: names environment {job['environment']!r}")
         if "permissions" in job and job["permissions"] not in JOB_PERMISSIONS:
             out.append(f"{where}: asks for permissions {job['permissions']!r}")
-        if job.get("secrets"):
+        if job.get("secrets") and not signing_key.passes_only_the_key(name, job_id, job):
             out.append(f"{where}: passes secrets")
         for step in _steps(job):
             uses = str(step.get("uses") or "")

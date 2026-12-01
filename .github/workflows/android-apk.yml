@@ -34,6 +34,16 @@ on:
         description: "The days the APK is kept: as long as the caller may still publish it"
         type: number
         required: true
+    secrets:
+      # The release key `sign` reads in the android-signing environment: a caller passes both by
+      # name (release-artifacts.yml), or `sign` reads them as empty and signs nothing. A dispatch
+      # reads them from the environment itself.
+      ANDROID_KEYSTORE_B64:
+        description: "The release keystore, base64 (android-signing)"
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        description: "The release keystore's password (android-signing)"
+        required: false
     outputs:
       apk:
         description: "`signed` when the release key signed the APK, empty when nothing was signed"
@@ -211,6 +221,11 @@ jobs:
           name: android-unsigned
           path: ${{ runner.temp }}/unsigned
       - name: The release key, or no APK
+        # This job runs only when it was asked to sign, so a key that does not arrive is a red job,
+        # never a green one with nothing signed: v0.4.3's run read both secrets as empty, its call
+        # chain having passed none, and went on green with no APK. On a release the job's
+        # continue-on-error still lets the release go on, and the manifest refuses a release with
+        # ANDROID_APK on that has no APK (release-artifacts.yml), before anything publishes.
         id: key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -219,9 +234,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] || [ "$HAS_PASSWORD" != true ] || [ -z "$CERT_SHA256" ]; then
-            echo "::notice title=No Android APK::android-signing holds no release key (the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD secrets and the ANDROID_CERT_SHA256 variable): nothing is signed, and this run has no APK"
+            echo "::error title=No Android APK::asked to sign, but the release key did not arrive (the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD secrets of android-signing, passed down by each call, and its ANDROID_CERT_SHA256 variable): nothing is signed"
             echo "key=none" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 1
           fi
           umask 077
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
