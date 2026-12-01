@@ -84,7 +84,11 @@ export const TICK_GUARD_MS = 0.5
 function waitFor(fps: number, c: Clock): number {
   const gap = 1000 / fps
   if (!c.aimed || !c.last) return gap
-  return Math.max(0, c.last + gap - c.aim - performance.now())
+  // A timer waits whole milliseconds (its delay is a `long`: 32.9 waits 32), so the wait is rounded
+  // up: rounded down, a timer aimed at the end of the gap fired up to a millisecond short of it, and
+  // on a host that draws a frame as soon as one is asked for (headless Chromium, the idle-cost
+  // check's) that frame came too soon and was passed over, 6 and 17 in two 5 s windows.
+  return Math.max(0, Math.ceil(c.last + gap - c.aim - performance.now()))
 }
 
 /** Whether a living rest's frame came before its gap was up, on a screen whose frames don't divide

@@ -126,6 +126,72 @@ describe.each([HOME_LIVING_FPS, LIVING_REST_FPS])('a living rest at %i a second'
   })
 })
 
+describe('a headless host: its frames come as soon as they are asked for, its timers by whole milliseconds', () => {
+  // Measured on the idle-cost check's host, 2026-12-01: headless Chromium draws a frame soon after
+  // one is asked for, on no screen's grid, and a timer's delay is a whole number of milliseconds (a
+  // `long`: 32.9 is 32), so a timer could fire up to a millisecond before the time it was aimed at.
+  // Aimed at the end of its gap, the clock's timer then fired short of it, the frame came at once,
+  // and the tick was too soon: the clock drew nothing in it and asked for the next, 6 and 17 empty
+  // frames in two 5 s windows, over the hero's allowance. Its timer now waits whole milliseconds
+  // rounded up, so it never fires before its aim.
+  /** A host whose timers fire `Math.trunc(ms)` after they are set, as a browser's do, and whose
+   *  frames run `late(n)` ms after they are asked for, handed that time as their start. Time moves
+   *  a twentieth of a millisecond at a time. Counts every frame asked for. */
+  function headless(late: (n: number) => number) {
+    type Due = { at: number; id: number; run: (at: number) => void }
+    const timers: Due[] = []
+    const frames: Due[] = []
+    const counted = { frames: 0 }
+    let id = 0
+    const drop = (list: Due[], n: number) => { const i = list.findIndex((d) => d.id === n); if (i >= 0) list.splice(i, 1) }
+    const setT = (fn: () => void, ms?: number) => { timers.push({ at: performance.now() + Math.trunc(Number(ms) || 0), id: ++id, run: () => fn() }); return id }
+    const clearT = (n?: number) => { if (n) drop(timers, n) }
+    vi.stubGlobal('setTimeout', setT)
+    vi.stubGlobal('clearTimeout', clearT)
+    Object.assign(window, { setTimeout: setT, clearTimeout: clearT })
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      counted.frames++
+      const n = ++id
+      frames.push({ at: performance.now() + late(n), id: n, run: cb })
+      return n
+    })
+    vi.stubGlobal('cancelAnimationFrame', (n: number) => drop(frames, n))
+    const step = (ms: number) => {
+      for (let t = 0; t < ms; t += 0.05) {
+        vi.advanceTimersByTime(0.05)
+        for (const list of [timers, frames]) {
+          for (const d of list.filter((d) => d.at <= performance.now())) {
+            drop(list, d.id)
+            d.run(d.at)
+          }
+        }
+      }
+    }
+    return { counted, step }
+  }
+  const PAINT_MS = 0.45
+  /** Each frame's latency, irregular as a loaded host's: 0.05 to 0.95 ms. */
+  const jitter = (n: number) => 0.05 + ((Math.imul(n, 2654435761) >>> 0) % 19) * 0.05
+
+  it.each([HOME_LIVING_FPS, LIVING_REST_FPS])('at %i a second: no frame asked for and passed over, and never over its cap', (fps) => {
+    const host = headless(jitter)
+    const at: number[] = []
+    // Each paint takes the hero's measured half a millisecond (0.44 to 0.49 ms a frame), so the
+    // clock asks for its next timer that much after its tick began.
+    const paint = () => { at.push(performance.now()); vi.advanceTimersByTime(PAINT_MS) }
+    const stop = runDots(paint, { running: true, fps, aimed: true, speed: 1, retint: () => {} })
+    host.step(1_000)
+    at.length = 0
+    const before = host.counted.frames
+    host.step(5_000)
+    stop()
+    expect(host.counted.frames - before - at.length, 'frames it asked for and drew nothing in').toBeLessThanOrEqual(1)
+    expect(at.length).toBeLessThanOrEqual(allowance(fps, 5_000))
+    expect(perSecond(at, 5_000)).toBeGreaterThanOrEqual(fps - 2)
+    for (const g of gapsOf(at)) expect(g).toBeGreaterThanOrEqual(1000 / fps - TICK_GUARD_MS)
+  })
+})
+
 describe('every other clock waits its whole gap, as it always has', () => {
   it(`the plain ${ORB_FPS} a second clock lands on every 3rd frame at 60 Hz, the first frame after its whole gap`, () => {
     // 33.3 ms after a tick that ran 1 ms into its frame, the next frame is the third: an unchanged
