@@ -291,11 +291,29 @@ describe('where a turn’s outcome lands', () => {
 
 // ── 4. A chat that does not exist says so ───────────────────────────────────────────────────
 
+/** Wait for the page's state, not for a clock: until `call` was made, then until what it returned
+ *  has settled (resolved or refused) and the page has drawn what that answer makes it draw. A role
+ *  query raced against a fixed timeout instead read a page that had not yet heard the answer; on a
+ *  slow runner the wait ran out first. */
+async function settled(call: ReturnType<typeof vi.fn>, times = 1) {
+  await waitFor(() => expect(call).toHaveBeenCalledTimes(times))
+  await act(async () => { await Promise.resolve(call.mock.results[times - 1].value).catch(() => {}) })
+}
+
+/** The Send button once it takes a press: it keeps its name while it is held or disabled, so a
+ *  find by name alone can return one a click does nothing on. */
+async function enabledSend() {
+  const button = await screen.findByRole('button', { name: 'Send message' })
+  await waitFor(() => expect(button).toBeEnabled())
+  return button
+}
+
 describe('a link to a chat that does not exist', () => {
   it('says the chat does not exist and offers a new one — instead of an empty composer', async () => {
     h.chatSessionDetail.mockRejectedValue(new ApiError('not found', 404))
     const user = userEvent.setup()
     page()
+    await settled(h.chatSessionDetail)
     expect(await screen.findByRole('heading', { name: 'This chat doesn’t exist' })).toBeTruthy()
     // No composer to type into — on the defect this was the empty-chat hero + composer.
     expect(screen.queryByRole('button', { name: 'Send message' })).toBeNull()
@@ -309,8 +327,10 @@ describe('a link to a chat that does not exist', () => {
     h.sendChat.mockRejectedValue(new ApiError('No such chat session.', 404, 'session_not_found'))
     const user = userEvent.setup()
     page({ seed: 'keep me' })
-    await waitFor(() => expect(h.chatSessionDetail).toHaveBeenCalled())
-    await user.click(await screen.findByRole('button', { name: 'Send message' }))
+    // The page as it is once its read has landed, then the send as it is once it was refused.
+    await settled(h.chatSessionDetail)
+    await user.click(await enabledSend())
+    await settled(h.sendChat)
 
     const heading = await screen.findByRole('heading', { name: 'This chat doesn’t exist' })
     expect(within(heading.parentElement!).getByText(/Your message was not sent/)).toBeTruthy()
@@ -322,6 +342,7 @@ describe('a link to a chat that does not exist', () => {
     h.chatSessionDetail.mockRejectedValueOnce(new ApiError('upstream broke', 500))
     const user = userEvent.setup()
     page()
+    await settled(h.chatSessionDetail)
     expect(await screen.findByText('Couldn\'t load your chat')).toBeTruthy()
     expect(screen.queryByText('This chat doesn’t exist')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Retry/ }))
