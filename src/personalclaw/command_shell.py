@@ -71,6 +71,11 @@ def _lead(words: Sequence[Word]) -> tuple[int, bool]:
     return k, relays
 
 
+def is_git(word: Word) -> bool:
+    """Whether *word* names git: its program, by path or by name, written out."""
+    return not word.opaque and word.text.rsplit("/", 1)[-1] == "git"
+
+
 def _program_of(one: Simple) -> tuple[str, list[Word]]:
     """The name of the program *one* runs, past its leading assignments and reserved words
     (``FOO=1 cd /x`` and ``if cd /x`` run ``cd``: :func:`_lead`), and the words it is given:
