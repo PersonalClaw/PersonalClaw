@@ -1349,7 +1349,9 @@ function ImportSuggestions({ servers, startOpen, onImported }: { servers: Import
 const ARGS_HINT = 'Space-separated args passed to the command (optional). Put an argument with a space in "double quotes".'
 /** The two environment hints, shared by the Add and Edit forms so one field reads one way. */
 const ENV_HINT = 'One KEY=value per line. Saved as secrets, never in mcp.json or an export.'
-const PLAIN_HINT = 'Saved in mcp.json and exports. Names ending in TOKEN, SECRET, PASSWORD or API_KEY are saved as secrets anyway.'
+// The field's values stay plaintext in mcp.json and go out with every export, so its hint says a secret does not
+// belong here.
+const PLAIN_HINT = 'Readable as written in mcp.json and in every export, so keep secrets out of here. Names ending in TOKEN, SECRET, PASSWORD or API_KEY are saved as secrets anyway.'
 
 /** Add a tool server — either an MCP server, started with a command or reached at a URL (→ PUT
  *  /api/mcp/servers/{name}, writes ~/.personalclaw/mcp.json) OR an OpenAI-compatible REST tool
