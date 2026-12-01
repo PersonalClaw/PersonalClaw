@@ -4,7 +4,7 @@
  *  found every row's ring cut 4 px left and right, and its Actions button's 2 px right, in both themes
  *  (e2e/surfaceChecks.ts's CLIPPED_RING). jsdom lays nothing out, so this reads the padding classes
  *  between a row's button and the clipping row. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, within } from '@testing-library/react'
 
 const ROOT = '/data/workspace'
