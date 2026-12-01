@@ -40,12 +40,14 @@ describe('ChatHero', () => {
     await screen.findByText('Summarise my week')
   })
 
-  it('opens on the agent orb at its 64 px size, still in the rest colour: nothing runs in a new chat', async () => {
+  it('opens on the agent orb at its 64 px size, in the rest colour and alive at rest: nothing runs in a new chat', async () => {
     const { container } = render(<ChatHero name="Ada" stage={null} onPickStarter={vi.fn()} onPickSuggestion={vi.fn()} draftUnderWay={() => false} onExplainClosed={vi.fn()} />)
     const orb = container.querySelector('[data-agent-orb]') as HTMLElement
     expect(orb.dataset.orbSize).toBe('64')
     expect(orb.dataset.orbPhase).toBe('idle')
-    expect(orb.dataset.agentOrb, 'a still frame: no animation runs on a page with no turn').toBe('still')
+    // Alive at rest: it cycles its four loops while nothing runs (`ui/orb/livingRest.ts`), its phase
+    // still idle and its ink the rest ink.
+    expect([orb.dataset.agentOrb, orb.dataset.orbLiving]).toEqual(['animated', 'rest'])
     expect(orb.dataset.orbInkToken).toBe('--color-orb-rest')
     expect(screen.queryByRole('img', { name: 'PersonalClaw' }), 'the morphing brand blob is gone').toBeNull()
     await screen.findByText('Summarise my week')

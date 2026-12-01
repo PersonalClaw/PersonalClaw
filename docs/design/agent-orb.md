@@ -70,7 +70,7 @@ with its ×, and then goes; after that, with no turn running, nothing on the pag
 
 | State | What it draws | Motion | Ink |
 |---|---|---|---|
-| Ready | the sphere | none | rest |
+| Ready | the sphere; the new-chat hero's 64 px orb is alive at rest, cycling four loops (Breathe & listen, Look around, Spark & twinkle, Beat & scan), each rising from and settling back to rest while the next begins, with one low warmth through all | none; the hero's queue is about 32 s a round, one still under reduced motion | rest, with the alive ink's warmth on the hero |
 | Thinking | the ripple, out from the centre | one ripple per 1.9 s | alive |
 | Queued | the orb waits, dimmed and breathing, behind a small grey orb whose turn it is; a quiet ellipsis between | slow breath, the ellipsis every 2 s | alive, the other's grey |
 | Planning | the globe turns a little and charts a great-circle route on its surface, waypoint by waypoint (rings of 8 dots, the last one green); a 3-dot pulse then runs the route | one route per 6.4 s | alive, ok at the end |

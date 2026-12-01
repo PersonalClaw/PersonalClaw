@@ -1,8 +1,8 @@
 /** The halftone orb (`docs/design/agent-orb.md`, "The form"): the agent as a sphere of 272 dots.
  *
  *  The sphere is a golden-angle spiral of dots tilted toward you, each dot as large and as solid as
- *  it is near. At rest it is still and in the rest ink; while it thinks a ripple travels out from its
- *  centre in the alive ink. Done, needs your OK, asks you, error and offline step the orb up and to
+ *  it is near. At rest it is still and in the rest ink (the new-chat hero's is alive: `livingRest.ts`);
+ *  while it thinks a ripple travels out from its centre in the alive ink. Done, needs your OK, asks you, error and offline step the orb up and to
  *  the left, smaller, and put a bold mark on a small plate at its lower right (`plateMarks.ts`). Every
  *  other state is a scene the same dots fly out of the sphere to become (`scenes.ts`): a document
  *  being read, a diff being made, a globe being charted.
@@ -18,6 +18,7 @@
  *  drawn at any instant, a still is the same frame every time, and tests can read what is drawn. */
 
 import type { OrbScene } from '../../lib/orbState'
+import { livingLook, queueAt, stillLook } from './livingRest'
 import { drawMark, markOf, type MarkWeights } from './plateMarks'
 
 export const DOTS = 272
@@ -100,8 +101,11 @@ export const DONE_SWIRL_S = 0.9
 export const DONE_MOVES_S = 1.0
 
 /** The sphere, as each state that is the sphere draws it: still and grey at rest, the ripple while
- *  it thinks, and beside its plate for done, needs your OK, asks you, error and offline. */
-function sphereScene(s: OrbScene, clock: Clock, C: Inks, small: boolean, out: (Particle | null)[]): void {
+ *  it thinks, and beside its plate for done, needs your OK, asks you, error and offline. A `living`
+ *  rest (the new-chat hero's) is the four loops' queue instead (`livingRest.ts`), its still frame
+ *  Breathe & listen mid-breath. */
+function sphereScene(s: OrbScene, clock: Clock, C: Inks, small: boolean, out: (Particle | null)[], living = false): void {
+  if (s === 'ready' && living) { livingRest(clock, C, out); return }
   const plate = isPlate(s)
   const sw = s === 'done' && !clock.still ? easeOut(clamp(clock.since / DONE_SWIRL_S)) * TAU : 0
   const cs = Math.cos(sw), sn = Math.sin(sw)
@@ -134,6 +138,17 @@ function sphereScene(s: OrbScene, clock: Clock, C: Inks, small: boolean, out: (P
       if (small) a = 0
     }
     out[i] = [x, y, r, a, 0, 0, col.r, col.g, col.b]
+  }
+}
+
+/** The living rest's dots: the queue at the page clock, or its still. */
+function livingRest(clock: Clock, C: Inks, out: (Particle | null)[]): void {
+  const parts = clock.still ? null : queueAt(clock.t)
+  for (let i = 0; i < DOTS; i++) {
+    const p = SPHERE[i], front = (p.z + 1) / 2
+    const [x, y, v, a, m] = parts ? livingLook(p, front, parts, clock.t) : stillLook(p, front)
+    const col = mixRgb(C.rest, C.alive, m)
+    out[i] = [x, y, sphereR(v, front), Math.min(1, a), 0, 0, col.r, col.g, col.b]
   }
 }
 
@@ -308,14 +323,16 @@ export type Weights = Partial<Record<OrbScene, number>>
 const BURST = 0.15
 const JITTER = 0.8
 
-/** Every particle of a frame, blended from each weighted state's places, with the mid-change burst. */
-export function particles(w: Weights, clock: Clock, C: Inks, small: boolean, scenes: Partial<Record<OrbScene, Scene>>): Particle[] {
+/** Every particle of a frame, blended from each weighted state's places, with the mid-change burst.
+ *  `living` draws the rest as the hero's living rest (`livingRest.ts`); every other state is as it
+ *  is without it. */
+export function particles(w: Weights, clock: Clock, C: Inks, small: boolean, scenes: Partial<Record<OrbScene, Scene>>, living = false): Particle[] {
   const per: [number, Particle[]][] = []
   for (const [s, wt] of Object.entries(w) as [OrbScene, number][]) {
     if (!(wt > 0.001)) continue
     const out: (Particle | null)[] = new Array(DOTS).fill(null)
     const scene = scenes[s]
-    if (SPHERE_SCENES.has(s) || !scene) sphereScene(s, clock, C, small, out)
+    if (SPHERE_SCENES.has(s) || !scene) sphereScene(s, clock, C, small, out, living)
     else scene(pen(clock, C, small, out))
     for (let i = 0; i < DOTS; i++) if (!out[i]) { const p = SPHERE[i]; out[i] = [p.x, p.y, 0.01, 0, 0, 0, C.rest.r, C.rest.g, C.rest.b] }
     per.push([wt, out as Particle[]])
@@ -361,6 +378,8 @@ export interface FrameOpts {
   bloom?: boolean
   /** The whole frame's opacity, 1 in full: the buddy's dozing and waking dims. */
   alpha?: number
+  /** Whether the rest is the living rest the new-chat hero's orb shows (`livingRest.ts`). */
+  living?: boolean
 }
 
 /** Draws one frame of the orb into `ctx` (already scaled to CSS pixels): the dots, then the plate
@@ -370,7 +389,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: Weights, clock: Cloc
   const small = S < 30
   // A done that may not bloom is drawn as its settled self from its first frame.
   const swirlClock = opts.bloom === false ? { ...clock, since: 1e6 } : clock
-  const P = particles(w, swirlClock, C, small, scenes)
+  const P = particles(w, swirlClock, C, small, scenes, !!opts.living)
   const dy = bump(swirlClock.since, swirlClock.still) * S * (w.done ?? 0)
   const c = S / 2, sc = S * 0.44
   ctx.lineCap = 'round'

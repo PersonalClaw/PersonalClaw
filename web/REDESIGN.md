@@ -345,7 +345,12 @@ Everything else is in [`docs/design/buddy/`](../docs/design/buddy/README.md).
    `app.getAppMetrics()` CPU, before and after, with the window idle. With the default identity, the
    window focused and no turn running, the app schedules no animation-frame callbacks. The UI
    quality check's idle-cost probe (`web/e2e/idleCost.spec.ts`) holds Home and Chat to that over
-   5 s, and to no timer or request that recurs more than once a second.
+   5 s, and to no timer or request that recurs more than once a second. One exception, chosen: the
+   new-chat hero's orb is alive at rest, painting its own canvas at most 30 times a second, because
+   the owner asked for it on 2026-11-27 ("animate that slightly and tastefully showing that it's
+   alive and listening") and left the rate to us on 2026-11-28 ("You decide"): 30 on the home page,
+   where a spark round the rim judders most at a lower rate; nothing else on an idle page may move
+   (`IDLE_HERO_ORB_FPS`).
 10. A visual change never changes what the agent says or may do. The instructions a turn sends
     change only in a PR that is about them.
 11. Where the look changed, `web/DESIGN.md` changed first.

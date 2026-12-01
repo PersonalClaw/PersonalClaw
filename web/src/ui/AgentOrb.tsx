@@ -9,14 +9,15 @@ import { drawFrame, type Inks, type Rgb } from './orb/halftone'
 import { SCENES } from './orb/scenes'
 import { useHeldToolStep } from './orb/useHeldToolStep'
 import { useSceneMorph } from './orb/useSceneMorph'
-import { runDots, tintOf, useOnScreen } from './orbDots'
+import { HOME_LIVING_FPS, LIVING_REST_FPS, ORB_FPS, runDots, tintOf, useOnScreen } from './orbDots'
 
 /** AgentOrb — what an agent's turn is doing, as the halftone orb (`docs/design/agent-orb.md`).
  *
  *  It is handed a phase of the contract (`lib/workPhase.ts`), and a stage where a page has one that
  *  is not a phase (a capture, a transcription, a reply read aloud, the gateway away), and reads its
  *  state from the one mapping (`lib/orbState.ts`), so no page can show a state the gateway or the
- *  page did not measure. The orb is a sphere of 272 dots (`ui/orb/halftone.ts`): still at rest, a
+ *  page did not measure. The orb is a sphere of 272 dots (`ui/orb/halftone.ts`): still at rest (but
+ *  for the new-chat hero's, which is `living`: `ui/orb/livingRest.ts`), a
  *  ripple while it thinks, a mark on a plate beside it when it is done, needs the owner or stopped,
  *  and for each kind of work a scene its dots fly out to become (`ui/orb/scenes.ts`). A change of
  *  state moves every dot on the `smooth` spring, and arriving at done from a completed turn plays
@@ -130,7 +131,7 @@ export function orbInksOf(tokens: Record<Exclude<keyof Inks, 'dark'>, string>): 
   }
 }
 
-export function AgentOrb({ phase, act = null, stage = null, size = 20, className, onSettled, bloom = true }: {
+export function AgentOrb({ phase, act = null, stage = null, size = 20, className, onSettled, bloom = true, living = false }: {
   /** The turn's phase, from the phase contract. Never an orb state or a status line's words. */
   phase: WorkPhase
   /** What the call does while the phase is `tool`, as the gateway says it (`work_phase`'s `act`):
@@ -152,6 +153,12 @@ export function AgentOrb({ phase, act = null, stage = null, size = 20, className
   /** Whether arriving at done may play its swirl (default true). Read when the change starts: a turn
    *  that was stopped or declined settles into done without it. */
   bloom?: boolean
+  /** A living rest (`orb/livingRest.ts`): at 64 px, at rest, the orb cycles its four loops instead
+   *  of holding still, under the same gates as any moving state; under reduced motion it is one
+   *  still. `"home"` is the home page's hero, the new chat's, which rests at `HOME_LIVING_FPS`; any
+   *  other living orb rests at `LIVING_REST_FPS`. Every other state, and every orb without it, is as
+   *  it is. */
+  living?: boolean | 'home'
 }) {
   const look = ORB_STATE_OF[phase]
   const mark = size === 12
@@ -170,7 +177,8 @@ export function AgentOrb({ phase, act = null, stage = null, size = 20, className
   const canvas = useRef<HTMLCanvasElement>(null)
   const onScreen = useOnScreen(canvas)
   const reduced = motion === 'reduced'
-  const moves = SCENE_MOVES[scene] && !mark && !reduced && !hidden
+  const lives = living && size === 64 && scene === 'ready'
+  const moves = (SCENE_MOVES[scene] || lives) && !mark && !reduced && !hidden
 
   // The morph to each new state, and done's swirl (`orb/useSceneMorph.ts`), which `bloom` can hold
   // back. A change nobody can see, in a hidden tab or off screen, is an instant swap, and a change
@@ -196,16 +204,21 @@ export function AgentOrb({ phase, act = null, stage = null, size = 20, className
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const still = !running
       const clock = still ? { t: 0.9, since: 1e6, still: true } : { t, since: morph.since(t), still: false }
-      drawFrame(ctx, morph.weights(), clock, inks, SCENES, { size, x: pad, y: pad, bloom: morph.blooms() })
+      drawFrame(ctx, morph.weights(), clock, inks, SCENES, { size, x: pad, y: pad, bloom: morph.blooms(), living: living && size === 64 })
     }
-    return runDots(paint, { running, speed: 1, retint: () => { inks = orbInksOf(tokens) } })
-  }, [scene, size, pad, ink, contrast, running, moves, changing]) // eslint-disable-line react-hooks/exhaustive-deps -- the morph is read through its refs at each paint
+    // The living rest paints on a clock of its own, at the home page's rate there and 20 wherever
+    // else it idles; a change of state on it paints on the orb's own clock.
+    const resting = lives && changing === 'none'
+    const fps = resting ? (living === 'home' ? HOME_LIVING_FPS : LIVING_REST_FPS) : ORB_FPS
+    return runDots(paint, { running, fps, aimed: resting, speed: 1, retint: () => { inks = orbInksOf(tokens) } })
+  }, [scene, size, pad, ink, contrast, running, moves, changing, living, lives]) // eslint-disable-line react-hooks/exhaustive-deps -- the morph is read through its refs at each paint
 
   const label = stage ? ORB_STAGE_LABELS[stage] : phaseLabel(phase)
   const badge = stage ? undefined : look.badge
   return (
     <span
-      data-agent-orb={!SCENE_MOVES[scene] || mark ? 'still' : reduced ? 'instant' : 'animated'}
+      data-agent-orb={!(SCENE_MOVES[scene] || lives) || mark ? 'still' : reduced ? 'instant' : 'animated'}
+      {...(living && size === 64 ? { 'data-orb-living': lives ? 'rest' : 'off' } : {})}
       data-orb-phase={phase} data-orb-family={WORK_PHASE_LOOKS[phase].family} data-orb-state={look.state}
       data-orb-scene={scene} {...(stage ? { 'data-orb-stage': stage } : {})}
       data-orb-size={size} data-orb-ink={ink ?? ''} data-orb-ink-token={inkToken} data-orb-contrast={contrast}

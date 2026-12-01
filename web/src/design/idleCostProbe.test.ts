@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  HERO_ORB_ALIVE,
   IDLE_FRAME_BUDGET,
+  IDLE_HERO_ORB_FPS,
   IDLE_PROBE_SCRIPT,
   IDLE_ROUTES,
   IDLE_TRIES,
   IDLE_WINDOW_MS,
+  heroOrbAllowance,
   idleCostFindings,
   installIdleProbe,
   measureIdle,
@@ -14,6 +17,7 @@ import {
   type IdleSample,
 } from '../../e2e/idleCost'
 import { ROUTES } from '../../e2e/routes'
+import { HOME_LIVING_FPS } from '../ui/orbDots'
 
 // ── The idle-cost probe sees what an idle page schedules, and fails on it ────────────────────────
 //
@@ -420,5 +424,310 @@ describe('the probe as the browser runs it', () => {
     // Neither polls at rest: Home re-reads on the frames that move it (#3813), and Chat polls nothing.
     expect(IDLE_ROUTES.map((r) => r.holds)).toEqual([undefined, undefined])
     for (const r of IDLE_ROUTES) expect(ROUTES).toContainEqual(expect.objectContaining({ route: r.route, label: r.label }))
+  })
+})
+
+// ── The one exception: the new-chat hero's orb, alive at rest (owner, 2026-11-27) ───────────────
+//
+// The hero's orb paints its own canvas on the orb's capped clock (a timer, then one frame) at most
+// `IDLE_HERO_ORB_FPS` a second, and those frames and timers are counted apart. Everything else is
+// held to the budget as before: a frame that paints any other canvas, or changes anything else, a
+// second living orb, and the hero moving under reduced motion or in a hidden tab.
+describe('the hero orb alive at rest', () => {
+  class FakeCtx {
+    canvas: Element
+    constructor(canvas: Element) { this.canvas = canvas }
+    clearRect() {}
+  }
+  const heroes: Element[] = []
+  function hero(alive = 'rest'): Element {
+    const span = document.createElement('span')
+    span.setAttribute('data-orb-living', alive)
+    const canvas = document.createElement('canvas')
+    span.append(canvas)
+    document.body.append(span)
+    heroes.push(span)
+    return canvas
+  }
+  afterEach(() => { for (const el of heroes.splice(0)) el.remove() })
+
+  /** How a frame the clock passes over is shaped (`orbDots`' tooSoon), for the rows that hold the
+   *  probe to that shape alone. */
+  interface Pass {
+    /** Whether the frame that runs `ms` after the plant is one that came too soon. */
+    over: (ms: number) => boolean
+    /** What its next frame paints: the clock's own canvases unless said; `null` paints nothing. */
+    retry?: Element[] | null
+    /** What the passed-over frame does itself besides asking for its next: nothing unless said. */
+    does?: () => void
+    /** A second frame it asks for after its next one, which draws nothing. */
+    asksTwo?: boolean
+    /** It is asked for by the clock's own painting frame, not by its timer. */
+    fromFrame?: boolean
+    /** Counted: passes whose frame and next frame both ran inside the window (1 s to 6 s in). */
+    seen?: { n: number }
+  }
+  /** The orb's capped clock: a timer, then one frame, in which it clears and draws `canvases`. */
+  function cappedClock(page: FakePage, fps: number, canvases: Element[], also: () => void = noop, pass?: Pass) {
+    const Ctx = (page as unknown as { CanvasRenderingContext2D: typeof FakeCtx }).CanvasRenderingContext2D
+    const ctxs = canvases.map((c) => new Ctx(c))
+    const retry = pass?.retry === undefined ? ctxs : pass.retry === null ? null : pass.retry.map((c) => new Ctx(c))
+    const t0 = Date.now()
+    const paint = (cs: FakeCtx[]) => { for (const c of cs) c.clearRect(); also() }
+    const next = () => page.requestAnimationFrame(() => { if (retry) paint(retry); arm() })
+    const passOver = (ms: number) => {
+      if (pass!.seen && ms - 16 >= 1_000 && ms + 16 < 6_000) pass!.seen.n++
+      pass!.does?.()
+      next()
+      if (pass!.asksTwo) page.requestAnimationFrame(noop)
+    }
+    const arm = () => page.setTimeout(() => page.requestAnimationFrame(() => {
+      const ms = Date.now() - t0
+      if (!pass?.over(ms)) { paint(ctxs); arm() } else if (pass.fromFrame) { paint(ctxs); page.requestAnimationFrame(() => passOver(ms + 16)) } else passOver(ms)
+    }), 1000 / fps)
+    arm()
+  }
+  const run = (plant: (page: FakePage) => void, extra: Record<string, unknown> = {}) =>
+    probe(plant, { page: { document, MutationObserver, CanvasRenderingContext2D: class extends FakeCtx {}, ...extra } as never })
+
+  it(`paints at ${IDLE_HERO_ORB_FPS} a second inside its allowance, and nothing else is spent`, () => {
+    const canvas = hero()
+    const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas]))
+    expect(idleCostFindings(sample)).toEqual([])
+    expect(sample.frames).toEqual({})
+    expect(sample.timers).toEqual({})
+    expect(sample.heroOrb!.frames).toBeGreaterThan(0)
+    expect(sample.heroOrb!.frames).toBeLessThanOrEqual(heroOrbAllowance(sample.windowMs))
+  })
+
+  it('the cap is the orb’s own rate, written into the row', () => {
+    expect(IDLE_HERO_ORB_FPS).toBe(HOME_LIVING_FPS)
+    expect(IDLE_HERO_ORB_FPS).toBe(30)
+    expect(HERO_ORB_ALIVE).toBe('[data-orb-living="rest"]')
+  })
+
+  it('over its cap, it fails', () => {
+    // Well over: the hero painted on every frame of this harness's 60 Hz clock, not on a capped one.
+    const canvas = hero()
+    const { sample } = run((page) => {
+      const Ctx = (page as unknown as { CanvasRenderingContext2D: typeof FakeCtx }).CanvasRenderingContext2D
+      const ctx = new Ctx(canvas)
+      const every = () => page.requestAnimationFrame(() => { ctx.clearRect(); every() })
+      page.setTimeout(every, 0)
+    })
+    const findings = idleCostFindings(sample)
+    expect(findings).toContainEqual(expect.stringMatching(/^the hero orb painted \d+ frames in 5 s idle, more than 30 a second/))
+  })
+
+  it('a second canvas painted in the same frame fails, as any frame would', () => {
+    const canvas = hero()
+    const other = document.createElement('canvas')
+    document.body.append(other)
+    heroes.push(other)
+    const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas, other]))
+    expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+    expect(sample.heroOrb).toBeUndefined()
+  })
+
+  it('a hero frame that also moves another element fails', () => {
+    const canvas = hero()
+    const box = document.createElement('div')
+    box.setAttribute('aria-label', 'Planted mover')
+    document.body.append(box)
+    heroes.push(box)
+    let x = 0
+    const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], () => { box.style.transform = `translateX(${x++}px)` }))
+    expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+  })
+
+  it('a second living orb fails: only one hero may move', () => {
+    const a = hero(), b = hero()
+    const { sample } = run((page) => { cappedClock(page, IDLE_HERO_ORB_FPS, [a]); cappedClock(page, IDLE_HERO_ORB_FPS, [b]) })
+    expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+  })
+
+  it('moving under reduced motion fails', () => {
+    const canvas = hero()
+    const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas]), {
+      matchMedia: (q: string) => ({ matches: q.includes('prefers-reduced-motion') }),
+    })
+    expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+  })
+
+  it('moving in a hidden tab fails', () => {
+    const canvas = hero()
+    const shown = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState')!
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    try {
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas]))
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+    } finally {
+      Object.defineProperty(document, 'visibilityState', shown)
+      delete (document as { visibilityState?: unknown }).visibilityState
+    }
+  })
+
+  it('an orb that is not alive at rest has no allowance', () => {
+    const canvas = hero('off')
+    const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas]))
+    expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+  })
+  // A frame is the hero's only when it painted the hero: one that paints nothing and moves nothing
+  // (another component's idle loop, a layout read, a WebGL draw) is an ordinary frame, whatever else
+  // is on the page. Every one of no canvases is inside the hero, so this is the condition that keeps
+  // the allowance to the hero's own paints.
+  it('with the hero alive, a frame that paints nothing is an ordinary frame and fails budget 0', () => {
+    const canvas = hero()
+    const { sample } = run((page) => {
+      cappedClock(page, IDLE_HERO_ORB_FPS, [canvas])
+      page.setTimeout(() => page.requestAnimationFrame(noop), 3_000)
+    })
+    expect(Object.values(sample.frames)).toEqual([1])
+    expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for 1 frame in 5 s idle, budget 0: /)
+    expect(sample.heroOrb!.frames).toBeGreaterThan(0)
+  })
+
+  // The hero's clock passes over a frame that comes before its gap is up (`orbDots`' tooSoon): that
+  // frame draws nothing and asks for the next one, which draws. A loaded or headless browser brings
+  // such frames in now and then however the clock aims, so they are the hero's, counted against its
+  // allowance, but only in that shape: a frame of no timer's, or one that asks for anything but the
+  // one frame that paints the hero, is ordinary.
+  describe('a frame the hero’s clock passed over', () => {
+    const now = (ms: number) => Math.floor(ms / 33) % 7 === 3
+    const framesOf = (sample: IdleSample) => Object.values(sample.frames).reduce((a, b) => a + b, 0)
+    /** A second canvas, outside the hero. */
+    const otherCanvas = () => { const c = document.createElement('canvas'); document.body.append(c); heroes.push(c); return c }
+    it('drew nothing and asked for the frame that painted the hero: both are the hero’s, inside its allowance', () => {
+      const canvas = hero()
+      const seen = { n: 0 }
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: now, seen }))
+      expect(seen.n, 'frames were passed over in the window').toBeGreaterThan(10)
+      expect(idleCostFindings(sample)).toEqual([])
+      expect(sample.frames).toEqual({})
+      expect(sample.timers).toEqual({})
+      expect(sample.heroOrb!.frames).toBeGreaterThan(sample.heroOrb!.timers)
+      expect(sample.heroOrb!.frames).toBeLessThanOrEqual(heroOrbAllowance(sample.windowMs))
+    })
+
+    // Each condition of the shape held by a row: break any one and the frame passed over is an
+    // ordinary frame, counted as one, with the window failing on it.
+    it('whose next frame painted another canvas: both are ordinary, two frames a pass', () => {
+      const canvas = hero()
+      const seen = { n: 0 }
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: now, retry: [otherCanvas()], seen }))
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+      expect(seen.n).toBeGreaterThan(10)
+      expect(framesOf(sample)).toBe(2 * seen.n)
+    })
+
+    it('whose next frame drew nothing either (a stray loop): both are ordinary, two frames a pass', () => {
+      const canvas = hero()
+      const seen = { n: 0 }
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: now, retry: null, seen }))
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+      expect(seen.n).toBeGreaterThan(10)
+      expect(framesOf(sample)).toBe(2 * seen.n)
+    })
+
+    it.each([
+      ['painted a second canvas', (page: FakePage) => {
+        const Ctx = (page as unknown as { CanvasRenderingContext2D: typeof FakeCtx }).CanvasRenderingContext2D
+        const other = new Ctx(otherCanvas())
+        return () => other.clearRect()
+      }],
+      ['moved an element outside the hero', () => {
+        const box = document.createElement('div')
+        document.body.append(box)
+        heroes.push(box)
+        let x = 0
+        return () => { box.style.transform = `translateX(${x++}px)` }
+      }],
+    ] as const)('that %s before asking for the hero’s frame is ordinary, though the frame it asked for is the hero’s', (_what, doing) => {
+      const canvas = hero()
+      const seen = { n: 0 }
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: now, does: doing(page), seen }))
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+      expect(seen.n).toBeGreaterThan(10)
+      expect(framesOf(sample)).toBe(seen.n)
+      expect(Object.keys(sample.frames)).toHaveLength(1)
+    })
+
+    it('asked for by a frame, not by a timer, is ordinary', () => {
+      // The clock's painting frame asks for one that draws nothing and asks for the hero's next:
+      // the shape of a pass, but no timer asked for it.
+      const canvas = hero()
+      const seen = { n: 0 }
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: now, fromFrame: true, seen }))
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+      expect(seen.n).toBeGreaterThan(10)
+      expect(framesOf(sample)).toBe(seen.n)
+    })
+
+    it('that asks for two frames, one of them the hero’s, is ordinary, and so is the other', () => {
+      const canvas = hero()
+      const seen = { n: 0 }
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: now, asksTwo: true, seen }))
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for \d+ frames in 5 s idle, budget 0: /)
+      expect(seen.n).toBeGreaterThan(10)
+      expect(framesOf(sample)).toBe(2 * seen.n)
+    })
+
+    it('and the window closed before its next frame ran: the hero’s, as its clock is', () => {
+      // The window closes 6000 ms after the plant. This clock starts 20 ms in and ticks every
+      // 49.3 ms in this harness (its 33.3 ms gap, then a 16 ms frame), so a frame runs at 5989 ms:
+      // passed over, it asks for one that runs at 6005, after the window closed.
+      const canvas = hero()
+      let passed = 0
+      const { sample } = run((page) => page.setTimeout(() => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas], noop, { over: (ms) => {
+        const late = ms + 20 > 5_984 && ms + 20 < 6_000
+        if (late) passed++
+        return late
+      } }), 20))
+      expect(passed, 'a frame was passed over in the window’s last frame').toBe(1)
+      expect(idleCostFindings(sample)).toEqual([])
+      expect(sample.frames).toEqual({})
+    })
+  })
+
+  // A frame asked for just before the window closes has not run, so what it would paint is unknown.
+  // It is the hero's only when the timer that asked for it is one whose every frame that ran was.
+  describe('a frame the window closed on before it ran', () => {
+    it('from a timer that is not the hero’s is an ordinary frame', () => {
+      const canvas = hero()
+      const { sample } = run((page) => {
+        cappedClock(page, IDLE_HERO_ORB_FPS, [canvas])
+        // Fires 10 ms before the window closes; its frame runs 6 ms after.
+        page.setTimeout(() => page.requestAnimationFrame(noop), 5_990)
+      })
+      expect(Object.values(sample.frames)).toEqual([1])
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for 1 frame in 5 s idle, budget 0: /)
+    })
+
+    it('from no timer, a frame a frame asked for, is an ordinary frame', () => {
+      const canvas = hero()
+      const ctx = { canvas, clearRect() {} }
+      const { sample } = run((page) => {
+        const Ctx = (page as unknown as { CanvasRenderingContext2D: { prototype: { clearRect: () => void } } }).CanvasRenderingContext2D
+        // A frame chain that paints the hero for three frames, then asks for a fourth the window
+        // closes on: the fourth was asked for by a frame, not a timer.
+        page.setTimeout(() => {
+          let left = 3
+          const step = () => { Ctx.prototype.clearRect.call(ctx); if (left-- > 0) page.requestAnimationFrame(step) }
+          page.requestAnimationFrame(step)
+        }, 5_940)
+      })
+      expect(Object.values(sample.frames)).toEqual([1])
+      expect(idleCostFindings(sample)[0]).toMatch(/^requestAnimationFrame asked for 1 frame in 5 s idle, budget 0: /)
+    })
+
+    it('from the hero’s own clock is the hero’s', () => {
+      // At 20 a second the clock's frame runs 66 ms apart in this harness: its last timer fires at
+      // 5990 ms and asks for a frame that runs at 6006, after the window closed at 6000.
+      const canvas = hero()
+      const { sample } = run((page) => cappedClock(page, IDLE_HERO_ORB_FPS, [canvas]))
+      expect(sample.frames).toEqual({})
+      expect(sample.timers).toEqual({})
+      expect(sample.heroOrb!.timers).toBe(sample.heroOrb!.frames)
+    })
   })
 })
