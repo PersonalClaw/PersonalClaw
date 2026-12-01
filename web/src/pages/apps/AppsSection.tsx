@@ -1455,6 +1455,8 @@ const PROVIDER_ENTITY_LABEL: Record<string, string> = {
   // guard below caught "vector_store provider" before a user read it. Sentence case, matching
   // `trigger_source` → "Trigger source": the house convention is the first word only.
   vector_store: 'Vector store',
+  // SIXTH — `connection` (an account's shared runtime, #3843) joined `PROVIDER_TYPES` with no entry.
+  connection: 'Connection',
 }
 
 
