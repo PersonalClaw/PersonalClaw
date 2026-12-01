@@ -562,6 +562,9 @@ ENTRY_POINT_UNITS: tuple[str, ...] = (
     "cli_server",
     "cli_setup",
     "gateway",
+    # The gateway's loops' auto-nudge, a mixin of the gateway moved out of gateway.py to make room
+    # (row 87): the same code, in the same layer.
+    "gateway_autonudge",
 )
 
 #: The foundation: the units every other layer stands on, each with the reason it is one. A unit is

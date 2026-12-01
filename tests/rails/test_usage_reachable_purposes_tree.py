@@ -189,14 +189,17 @@ def test_the_app_name_census_is_not_vacuous() -> None:
     # `loops` is plan_walkthrough's planner session: a real app name that is NOT a source key, so
     # it proves the census sees BOTH kinds and the collision test below is discriminating.
     assert "loops" in apps, apps
-    # Comments must not be readable as call sites. `gateway.py` mentions `app="loop"` in prose and
-    # creates no session with it, so it is the live proof that the stripping discriminates: the raw
-    # text matches and the code-only text must not.
-    gw = (_SRC / "gateway.py").read_text(encoding="utf-8")
-    assert _APP_ARG.findall(gw), "gateway.py no longer mentions an app name; re-derive this guard"
+    # Comments must not be readable as call sites. The loops' auto-nudge (`gateway_autonudge.py`,
+    # moved out of `gateway.py` with its prose) mentions `app="loop"` in comments and creates no
+    # session with it, so it is the live proof that the stripping discriminates: the raw text
+    # matches and the code-only text must not.
+    nudge = (_SRC / "gateway_autonudge.py").read_text(encoding="utf-8")
+    assert _APP_ARG.findall(
+        nudge
+    ), "gateway_autonudge.py no longer mentions an app name; re-derive this guard"
     assert not _APP_ARG.findall(
-        _code_lines(gw)
-    ), "comment stripping is broken — gateway.py's prose is counting as a writer"
+        _code_lines(nudge)
+    ), "comment stripping is broken — gateway_autonudge.py's prose is counting as a writer"
 
 
 def _takes_the_passed_app(node: ast.AST) -> bool:

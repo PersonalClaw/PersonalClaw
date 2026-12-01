@@ -297,8 +297,8 @@ class TestOneEngineTwoSurfaces:
         nudges = MagicMock()
         nudges.start = AsyncMock()
         with (
-            patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-            patch("personalclaw.gateway.AutoNudgeService", return_value=nudges),
+            patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+            patch("personalclaw.gateway_autonudge.AutoNudgeService", return_value=nudges),
             patch("personalclaw.loop.watchdog.LoopWatchdog"),
             patch("personalclaw.workflows.watchdog.WorkflowWatchdog", Supervisor),
             patch("personalclaw.workflows.batch_start.resume"),

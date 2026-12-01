@@ -117,7 +117,9 @@ def test_the_gateway_has_no_loop_boot_adoption_hook():
     Anchored on the loop-watchdog construction so this cannot pass by the block having moved
     or been renamed out from under it.
     """
-    body = _text("gateway.py")
+    # The loops' auto-nudge, which builds the watchdog, is the gateway's mixin in its own module
+    # (row 87): both files are the gateway.
+    body = _text("gateway.py") + _text("gateway_autonudge.py")
     assert "LoopWatchdog(self.dashboard_state, self.autonudge_svc)" in body, (
         "the gateway no longer constructs the LoopWatchdog where this rail expects it — "
         "re-anchor this scan rather than deleting it"

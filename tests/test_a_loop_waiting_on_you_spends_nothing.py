@@ -94,8 +94,8 @@ class _Loop(_Cycle):
 
         async def _go() -> None:
             with (
-                patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-                patch("personalclaw.gateway.AutoNudgeService", _Nudges),
+                patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+                patch("personalclaw.gateway_autonudge.AutoNudgeService", _Nudges),
                 patch("personalclaw.inbox.emit_attention_item", lambda *_a, **_kw: "i-1"),
             ):
                 await orch._init_autonudge()

@@ -205,8 +205,8 @@ def _drive_one_cycle(key: str, on_turn, watchdog=None) -> tuple[list[str], Magic
 
     async def _go() -> None:
         with (
-            patch("personalclaw.gateway.autonudge_enabled", return_value=True),
-            patch("personalclaw.gateway.AutoNudgeService", _Nudges),
+            patch("personalclaw.gateway_autonudge.autonudge_enabled", return_value=True),
+            patch("personalclaw.gateway_autonudge.AutoNudgeService", _Nudges),
             patch("personalclaw.dashboard.chat.run_chat", _fake_run_chat),
         ):
             await orch._init_autonudge()
