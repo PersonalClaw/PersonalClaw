@@ -215,15 +215,26 @@ def _record_starts(monkeypatch, script: Path) -> list[int]:
     return made
 
 
-def _deadline_counts_from_its_start(monkeypatch) -> None:
+#: How long past its own deadline a connection the shim below holds may wait for its program to be
+#: started before the deadline passes anyway (and the shim says it was never moved).
+_START_CEILING_SECS = 20.0
+
+
+@pytest.fixture
+def deadline_from_its_start(monkeypatch):
     """A connection's deadline (``mcp_client``'s ``asyncio.timeout``) counts from when its program
     is started, not from when the connection began. On a machine too busy to reach the start inside
     the deadline, a start cut off before its program exists leaves nothing to finish, which is not
-    what these tests are about. The deadline's length and what happens once it passes are as they
-    are; a start that never reaches its program still runs out, a minute later."""
+    what these tests are about. The deadline's length is the product's own, and what happens once
+    it passes is as it is; where the product's deadline starts counting is pinned without this
+    (:func:`test_a_start_is_given_up_a_deadline_after_it_began_however_late_its_program`).
+
+    It fails the test, naming itself, when a connection has no deadline, or when one's program is
+    never started in the connection's own task (so its deadline was never moved there)."""
     from personalclaw import mcp_client, sandbox
 
     waiting: dict[Any, tuple[Any, float]] = {}
+    missed: list[str] = []
 
     class _Asyncio:
         def __getattr__(self, name: str) -> Any:
@@ -231,8 +242,10 @@ def _deadline_counts_from_its_start(monkeypatch) -> None:
 
         def timeout(self, delay: float | None) -> Any:
             if delay is None:
-                return asyncio.timeout(None)
-            deadline = asyncio.timeout_at(asyncio.get_running_loop().time() + delay + 60.0)
+                missed.append("a connection was given no deadline")
+                raise AssertionError("deadline_from_its_start: a connection was given no deadline")
+            loop = asyncio.get_running_loop()
+            deadline = asyncio.timeout_at(loop.time() + delay + _START_CEILING_SECS)
             waiting[asyncio.current_task()] = (deadline, delay)
             return deadline
 
@@ -248,6 +261,9 @@ def _deadline_counts_from_its_start(monkeypatch) -> None:
 
     monkeypatch.setattr(mcp_client, "asyncio", _Asyncio())
     monkeypatch.setattr(sandbox, "create_subprocess_limited", _spawn)
+    yield
+    missed += ["a connection's program was never started in its own task"] * len(waiting)
+    assert not missed, f"deadline_from_its_start: {missed}"
 
 
 def _record_stops(monkeypatch) -> dict[int, float]:
@@ -401,8 +417,53 @@ async def test_a_server_that_spoke_and_then_stalled_is_stopped_as_before(
 
 
 @pytest.mark.asyncio
-async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
+async def test_a_start_is_given_up_a_deadline_after_it_began_however_late_its_program(
     tmp_path, monkeypatch
+) -> None:
+    """The probe's deadline counts from when its start began, not from when the program is started:
+    a start whose program has not been started when the deadline passes is given up then, and
+    leaves no program behind. Stubbed, not loaded: the start's spawn does not return until it is
+    given up (and fails, saying so, if it is not within ten seconds)."""
+    from personalclaw import sandbox
+
+    server = _Silent(tmp_path, "mute")
+    monkeypatch.setattr(mcp_discovery, "_get_probe_timeout", lambda: 1)
+    calls: list[float] = []
+    given_up: list[float] = []
+    spawn = sandbox.create_subprocess_limited
+
+    async def _late(*argv: str, **kwargs: Any) -> Any:
+        if str(server.script) in argv:
+            calls.append(time.monotonic())
+            try:
+                await asyncio.sleep(10.0)
+            except asyncio.CancelledError:
+                given_up.append(time.monotonic())
+                raise
+            raise AssertionError("the start was not given up while its program was not started")
+        return await spawn(*argv, **kwargs)
+
+    monkeypatch.setattr(sandbox, "create_subprocess_limited", _late)
+    started = _record_starts(monkeypatch, server.script)
+    async with _tools_page(monkeypatch) as http:
+        began = time.monotonic()
+        await _save(http, "mute", server.spec())
+        await _settled(http)
+        await _all_finished()
+
+        assert calls, "no start reached its spawn"
+        assert len(given_up) == len(calls), f"a start was not given up before its spawn: {calls}"
+        assert given_up[0] - began >= 1.0, f"given up {given_up[0] - began:.3f}s after it began"
+        assert started == [], f"a program was started for a start already given up: {started}"
+        assert not mcp_stdio._finishing, "a start given up before its program left one to finish"
+        row = await _row(http, "mute")
+        assert row["status"] == "error", row
+        assert "did not answer within 1 second" in row["error"], row
+
+
+@pytest.mark.asyncio
+async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
+    tmp_path, monkeypatch, deadline_from_its_start
 ) -> None:
     """Each start's time is read from when it was left to finish to when it was told to stop, so a
     busy machine only makes it longer: no check reads whether a program lives at a moment the test
@@ -414,7 +475,6 @@ async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
     monkeypatch.setattr(mcp_stdio, "FINISH_SECS", 1.0)
     left = _record_leaves(monkeypatch)
     started = _record_starts(monkeypatch, server.script)
-    _deadline_counts_from_its_start(monkeypatch)
     told = _record_stops(monkeypatch)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "mute", server.spec())
@@ -453,11 +513,12 @@ async def test_a_program_left_to_finish_is_stopped_once_its_time_is_up(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("how", ["the gateway stops", "the server goes"])
-async def test_a_program_left_to_finish_does_not_outlive(how, tmp_path, monkeypatch) -> None:
+async def test_a_program_left_to_finish_does_not_outlive(
+    how, tmp_path, monkeypatch, deadline_from_its_start
+) -> None:
     server = _Silent(tmp_path, "mute")
     monkeypatch.setattr(mcp_discovery, "_get_probe_timeout", lambda: 1)
     started = _record_starts(monkeypatch, server.script)
-    _deadline_counts_from_its_start(monkeypatch)
     async with _tools_page(monkeypatch) as http:
         await _save(http, "mute", server.spec())
         await _settled(http)
