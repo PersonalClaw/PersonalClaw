@@ -109,3 +109,42 @@ describe('a Popover gone from over the page', () => {
     }
   })
 })
+
+describe('a portaled flyout taller than the window', () => {
+  afterEach(() => { Element.prototype.getBoundingClientRect = realRect })
+
+  /** A portaled menu whose flyout measures `height` tall, opened from a trigger low in an 800px
+   *  window (the chat's gear at the composer's edge). */
+  function openTall(height: number) {
+    Object.defineProperty(window, 'innerHeight', { value: VIEWPORT_H, configurable: true })
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const flyout = this instanceof HTMLElement && this.hasAttribute('data-flyout')
+      const top = flyout ? 760 - height : 760
+      const h = flyout ? height : 32
+      return { top, bottom: top + h, left: 100, right: 400, width: 300, height: h, x: 100, y: top, toJSON: () => ({}) } as DOMRect
+    }
+    render(
+      <Popover portal width={300} trigger={(_open, toggle) => <button onClick={toggle}>Open</button>}>
+        {() => <div data-testid="menu-body">rows</div>}
+      </Popover>,
+    )
+    act(() => { screen.getByText('Open').click() })
+    return screen.getByTestId('menu-body').parentElement as HTMLElement
+  }
+
+  it('🔴 is held to the window and scrolls inside, so its last row can be reached', () => {
+    // The gear's menu (task mode, the Execution Boundary, Bring in helpers, the way to Chat
+    // preferences) ran past a 900px window, and its last button was off screen: unclickable.
+    const flyout = openTall(1100)
+    expect(flyout.style.maxHeight).toBe(`${VIEWPORT_H - 16}px`)
+    expect(flyout.style.overflowY).toBe('auto')
+    expect(flyout.style.top).toBe('8px')
+  })
+
+  it('leaves a flyout that fits exactly as it was', () => {
+    const flyout = openTall(300)
+    expect(flyout.style.maxHeight).toBe('')
+    expect(flyout.style.overflowY).toBe('')
+  })
+})
