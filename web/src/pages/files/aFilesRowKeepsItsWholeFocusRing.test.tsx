@@ -134,3 +134,25 @@ describe('at touch widths a Files row and its Actions are 44 px', () => {
     expect(Math.max(0, ...clear), 'the row\'s right padding under 1024 px clears a 44 px Actions').toBeGreaterThanOrEqual(44)
   })
 })
+
+describe("at touch widths the Files header's controls are 44 px too", () => {
+  // The baseline refresh for the list-plus-panel pages measured the explorer's header under 44 px at 320
+  // to 768, where Files is the page: the content search, the path bar, and New file, New folder and
+  // Refresh. The root switch is the header's segmented control, which the release's header work owns.
+  it('🔴 the search, the path bar and the three actions are 44 px under 1024 px', async () => {
+    render(<FilesSection sub="" navigate={() => {}} navEpoch={0} query={{}} setQuery={() => {}} />)
+    const list = document.querySelector<HTMLElement>('[data-capability-list]')!
+    await within(list).findByText('NOTES.md')
+    const cls = (el: Element | null) => (el?.getAttribute('class') ?? '').split(/\s+/)
+    for (const name of ['New file', 'New folder', 'Refresh']) {
+      expect(cls(within(list).getByRole('button', { name })), `${name} is 44 px square`).toContain('max-lg:size-11')
+    }
+    const path = within(list).getByRole('textbox', { name: 'Go to path' })
+    expect(cls(path.parentElement), 'the path bar is 44 px tall').toContain('max-lg:h-11')
+    expect(cls(path), 'and its input fills it').toContain('self-stretch')
+    const search = within(list).getByRole('searchbox', { name: 'Search file contents' }).closest('[data-files-search]')
+    // Its clear button, with a query typed, is the search field's own (`ui/headerSearchAndFilterAreTappable.test.tsx`).
+    expect(cls(search), 'the content search\'s input is 44 px tall').toContain('max-lg:[&_input]:min-h-11')
+  })
+})
+
