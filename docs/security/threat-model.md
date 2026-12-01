@@ -621,7 +621,8 @@ Data leaving the running system:
   `GET /api/mcp` sends no server's definition at all. A remote server's headers are resolved from
   the store when the native client connects, against the server's own owner (below), and sent on
   each request, never written anywhere.
-- **A remote MCP server's OAuth sign-in** (`mcp_oauth.py`). Its tokens and any client secret live in
+- **A remote MCP server's OAuth sign-in** (`mcp_oauth.py`, on the one OAuth client,
+  `oauth_client.py`). Its tokens and any client secret live in
   the credential store under the server's own owner; its spec's `signIn` holds references and what
   the grant is for, and never reaches another tool's copy. The connection reads the token from the
   store at each request and renews it there, and never sends it to a URL outside the resource it was
