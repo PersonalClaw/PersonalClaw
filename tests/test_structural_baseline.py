@@ -569,6 +569,42 @@ def test_the_content_disposition_detector_counts_only_an_INLINE_header_value(tmp
     assert gen._content_disposition_sites(tree) == ["dict_form", "rfc_form", "subscript_form"]
 
 
+def test_a_function_counts_what_its_nested_function_does(tmp_path):
+    """A function-level family reads the function's whole subtree, its nested functions
+    included, as ``ast.walk(function)`` does: a handler whose inner helper composes the header
+    inline, or commits the temp file it made, is a site itself. Its inner helper is a site only
+    for what it does on its own. The render reads each file in one walk (``_TreeIndex``), and
+    this is the reading that walk must keep: no file in the tree nests a site, so a walk that
+    marked only the innermost function would still render the committed baseline."""
+    tree = _module(
+        tmp_path,
+        "nested.py",
+        """
+        def handler():
+            def headers():
+                return {"Content-Disposition": f'attachment; filename="{n}"'}
+            return headers()
+
+        def writer(path, data):
+            fd, tmp = tempfile.mkstemp(dir=str(path.parent))
+
+            def commit():
+                os.replace(tmp, path)
+
+            os.write(fd, data)
+            commit()
+
+        class Store:
+            def save(self):
+                def inner():
+                    return {"Content-Disposition": "inline"}
+                return inner()
+        """,
+    )
+    assert sorted(gen._content_disposition_sites(tree)) == ["handler", "headers", "inner", "save"]
+    assert gen._durable_write_sites(tree) == ["writer"]
+
+
 def test_the_content_disposition_family_is_at_its_floor_of_zero():
     """The family ships at 0 rather than at a measured population, which is the OPPOSITE of the
     other three — and legitimate only because the unification that emptied it landed in the same
