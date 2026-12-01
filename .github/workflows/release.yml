@@ -283,7 +283,9 @@ jobs:
           while IFS= read -r ref; do
             [ -n "$ref" ] || continue
             skopeo copy --all --preserve-digests "oci-archive:$LAYOUT" "docker://$ref"
-            got="sha256:$(skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)"
+            # Read back through the retry (tools/ci/pull_retry.sh): its standard output is the
+            # manifest as the registry holds it, untouched.
+            got="sha256:$(sh tools/ci/pull_retry.sh skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)"
             if [ "$got" != "$want" ]; then
               echo "::error::$ref names $got, not the index that was smoked and recorded, $want"
               exit 1

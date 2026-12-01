@@ -3895,6 +3895,29 @@ logs in its Runner identity step.
   - change the URL, the digest, the version and both cache keys together, in the action and in
     the record. The setup-step rails hold them to one another.
 
+### A registry that refuses a pull
+
+A registry can refuse a pull it would serve a minute later: Docker Hub's pull limit,
+mirror.gcr.io's per-minute quota, a 502 from its front end. Such a refusal fails a job that
+changed nothing near it, so every registry pull CI makes runs through `tools/ci/pull_retry.sh`,
+as `sh tools/ci/pull_retry.sh [--stdin] <command>`. It runs the command again only when its
+standard error reads as the registry's 429 or 5xx, at most four times in all, after 30, 60 and
+120 seconds, and exits at once with the command's own status on any other failure. The command's
+standard output passes through untouched, so a `skopeo inspect --raw` read through it is still
+the manifest, and `--stdin` keeps a heredoc's Dockerfile for each attempt.
+
+The `pull-retry` rule holds it. In a workflow's or a local action's `run:`, a catalogue job's
+command and a repository script, `docker pull`, `docker build`, `docker buildx build` and
+`skopeo inspect|copy` from `docker://` run through the helper. A `docker run|create` of an image
+the job neither built, loaded nor pulled through it first is a pull of its own. setup-buildx's
+BuildKit image is pulled through it by an earlier step, since setup-buildx starts the image the
+daemon holds. And the helper runs those pulls and nothing else, never a test: a retried test
+would hide a red. An action that pulls inside itself (setup-qemu-action, which runs its own
+`docker pull` even after loading its cache, and a build action) is a violation until its pull
+moves to a step; the policy waives the five there are today (four in the release's images job
+and the smokes, one BuildKit pull the release's job does not yet make first), until 2026-12-30.
+A job's `container:` and `services:` are pulled by the runner before any step, outside the rule.
+
 ### How a refresh arrives
 
 Dependabot's version updates for Python, npm and actions wait a week after a release before

@@ -41,6 +41,11 @@ a malformed input: that reads as a violation too. The rules:
 - ``release-tooling``: the pull-request smoke of the release's QEMU and buildx steps runs
   release.yml's own pins and the images' own node base, on every change of either file, holding
   no permission, always running, building every platform the release builds, and nothing else.
+- ``pull-retry``: every registry pull a workflow, a local action, a catalogue job or a repository
+  script makes (``docker pull``, a build, ``skopeo inspect|copy`` from ``docker://``, a ``docker
+  run`` of an image nothing pulled first, setup-buildx's BuildKit image) runs through
+  tools/ci/pull_retry.sh, which runs it again only on the registry's 429 or 5xx, and the helper
+  runs nothing else; an action that pulls inside itself is a violation.
 - ``workflow-yaml``: every workflow and action file parses. Never waived.
 - ``policy-file`` and ``exception``: the policy itself is well formed, and an exception waives
   exactly one violation.
@@ -74,7 +79,14 @@ DEPENDABOT_FILE = ".github/dependabot.yml"
 WORKFLOW_FOLDER = ".github/workflows"
 EXCEPTION_MAX_DAYS = 30
 #: The rules an exception may waive. A write is audited in the policy, never waived for a month.
-WAIVABLE = ("action-sha", "image-digest", "run-install", "setup-floating", "node-eol")
+WAIVABLE = (
+    "action-sha",
+    "image-digest",
+    "run-install",
+    "setup-floating",
+    "node-eol",
+    "pull-retry",
+)
 EXCEPTION_FIELDS = ("file", "reference", "scope", "owner", "reason", "expires")
 AUDITED_WRITE_FIELDS = ("workflow", "job", "permission", "steps", "reason")
 CREDENTIALS = "persist-credentials"
@@ -518,6 +530,49 @@ _DOCKER_VALUED = set(
     "--security-opt --ulimit --shm-size --gpus --runtime --stop-signal --health-cmd".split()
 )
 
+#: The helper every registry pull CI makes runs through: it runs the pull again, a bounded number
+#: of times, only when the registry refused it (a 429 or a 5xx), and exits on any other failure.
+PULL_RETRY = "tools/ci/pull_retry.sh"
+#: An image transport skopeo reads from or writes to, at the front of an argument.
+_TRANSPORT = re.compile(
+    r"(?:docker|oci|oci-archive|docker-archive|dir|containers-storage|docker-daemon):"
+)
+
+
+def through_pull_retry(words: list[str]) -> tuple[list[str], bool]:
+    """*words* with ``sh tools/ci/pull_retry.sh [--stdin]`` taken off the front (and any wrapper
+    after it), so the first word is the command it runs, and whether it was there."""
+    if (
+        len(words) > 1
+        and words[0].rsplit("/", 1)[-1] in ("sh", "dash", "bash")
+        and words[1].removeprefix("./") == PULL_RETRY
+    ):
+        rest = words[2:]
+        if rest[:1] == ["--stdin"]:
+            rest = rest[1:]
+        return shell_installs.unwrap(rest), True
+    return words, False
+
+
+def registry_pull(words: list[str]) -> str:
+    """What *words* fetch from a registry, named by the command (``docker pull``, ``docker
+    buildx build``, ``skopeo inspect``), or ``""`` for a command that fetches no image: a build
+    pulls its bases, and skopeo reads a registry when its source is ``docker://``. A push is not
+    a pull, and neither is a run of an image the job built or loaded."""
+    if not words:
+        return ""
+    tool = words[0].rsplit("/", 1)[-1]
+    if tool in ("docker", "podman", "nerdctl"):
+        verb = words[1:3] if words[1:2] in (["buildx"], ["image"]) else words[1:2]
+        if verb in (["pull"], ["build"], ["buildx", "build"], ["image", "pull"]):
+            return " ".join([tool, *verb])
+        return ""
+    if tool == "skopeo" and words[1:2] in (["inspect"], ["copy"]):
+        places = [w.strip("'\"") for w in words[2:] if _TRANSPORT.match(w.strip("'\""))]
+        if places and places[0].startswith("docker://"):
+            return f"skopeo {words[1]}"
+    return ""
+
 
 def base_args(tree: Tree) -> set[str]:
     """The ARG names a Dockerfile's FROM reads, so a build that overrides one is refused."""
@@ -604,6 +659,10 @@ def _run_images(
     for number, line in script.lines:
         for commands in shell_installs.pipelines(line):
             for words in commands:
+                # A pull run through the retry is judged as the pull it runs.
+                words, _ = through_pull_retry(words)
+                if not words:
+                    continue
                 tool = words[0].rsplit("/", 1)[-1]
                 if tool == "skopeo" and words[1:2] == ["copy"]:
                     local = _LOCAL_COPY.fullmatch(words[-1].strip("'\""))
@@ -2114,9 +2173,9 @@ def release_tooling(tree: Tree) -> list[Violation]:
     pin for pin (release-artifacts.yml's ``images`` job), on every pull request that changes the
     release's workflows or its own, holding nothing it could publish with: it always runs, it
     builds every platform the release builds, on the images' own node base, and its steps are
-    only the two setup actions and a cache-only build. Its ``layout-smoke`` runs the same pins
-    and copies an image only to a file on the runner (``skopeo copy`` to ``oci:`` or
-    ``docker-archive:``), with nothing to log in with."""
+    only a checkout (for tools/ci/pull_retry.sh), the two setup actions and a cache-only build.
+    Its ``layout-smoke`` runs the same pins and copies an image only to a file on the runner
+    (``skopeo copy`` to ``oci:`` or ``docker-archive:``), with nothing to log in with."""
     workflows = dict(_workflows(tree))
     smoke_workflow = workflows.get(RELEASE_TOOLING, {})
     release_workflow = workflows.get(RELEASE_BUILD, {})
@@ -2155,8 +2214,11 @@ def release_tooling(tree: Tree) -> list[Violation]:
         name = step_name(step)
         uses = action(step)
         run = str(step.get("run", ""))
-        if uses and uses not in _SMOKE_ACTIONS:
-            fail(f"pin-smoke step {name} runs {uses}; only the two setup actions may run there")
+        if uses and uses not in _SMOKE_ACTIONS | {"actions/checkout"}:
+            fail(
+                f"pin-smoke step {name} runs {uses}; only checkout (for tools/ci/pull_retry.sh) "
+                "and the two setup actions may run there"
+            )
         if _PUBLISHES.search(run) or any(
             _PUBLISHES.search(str(v))
             for v in (step.get("with") or {}).values()
@@ -2198,6 +2260,130 @@ def release_tooling(tree: Tree) -> list[Violation]:
         fail(f"{WEB_DOCKERFILE} has no node base to hold pin-smoke's equal to")
     elif froms[0] != base:
         fail(f"pin-smoke builds on {froms[0]}, the images' web stage on {base}")
+    return bad
+
+
+# ── every registry pull runs through the retry ─────────────────────────────────────────────
+
+#: Actions that pull an image inside themselves, which no step around them can retry:
+#: setup-qemu-action runs its own ``docker pull`` even after it loads the image from its cache,
+#: and a build action pulls its bases itself. setup-buildx-action is not one: it starts BuildKit
+#: from the image the daemon holds, so a pull of that image through the retry before it is enough.
+_PULLING_ACTIONS = {
+    "docker/setup-qemu-action": "pulls its QEMU image itself, which no step can retry",
+    "docker/build-push-action": "builds inside the action, whose base pulls no step can retry",
+    "docker/bake-action": "builds inside the action, whose base pulls no step can retry",
+}
+_VARIABLE = re.compile(r"\$\{?([A-Za-z_]\w*)\}?")
+
+
+def _with_env(word: str, env: Mapping[str, str]) -> str:
+    """*word* with each ``$NAME`` that *env* sets read from it."""
+    return _VARIABLE.sub(lambda m: env.get(m.group(1), m.group(0)), word)
+
+
+def _run_image(words: list[str], env: Mapping[str, str]) -> str:
+    """The image a ``docker run|create`` names, its variables read from *env*, or ``""``."""
+    if not words or words[0].rsplit("/", 1)[-1] not in ("docker", "podman", "nerdctl"):
+        return ""
+    if words[1:2] not in (["run"], ["create"]):
+        return ""
+    skip = False
+    for word in words[2:]:
+        if skip:
+            skip = False
+        elif word.startswith("-"):
+            skip = word in _DOCKER_VALUED
+        else:
+            return _with_env(word, env)
+    return ""
+
+
+def _pull_problems(
+    words: list[str], env: Mapping[str, str], built: set[str] | None, pulled: set[str]
+) -> list[str]:
+    """What is wrong with one command, for the pull-retry rule: a pull outside the retry, the
+    retry running anything but a pull, or (given *built*, a job's own tags) a run of an image
+    the job neither built nor pulled through the retry. A pull through it adds its image to
+    *pulled*."""
+    inner, wrapped = through_pull_retry(words)
+    pull = registry_pull(inner)
+    if wrapped and not pull:
+        shown = " ".join(inner[:3]) or "nothing"
+        return [f"runs `{shown}` through {PULL_RETRY}, which runs a registry pull and nothing else"]
+    if pull and not wrapped:
+        return [f"`{pull}` runs outside {PULL_RETRY}, so a registry's 429 or 5xx fails the job"]
+    if pull.endswith(" pull"):
+        image = next((w for w in inner[2:] if not w.startswith("-") and w != "pull"), "")
+        pulled.add(_with_env(image, env))
+        return []
+    image = _run_image(inner, env)
+    if built is not None and image and "$" not in image and image not in built | pulled:
+        return [
+            f"runs {image}, which no earlier step pulls through {PULL_RETRY}, so the run pulls it"
+        ]
+    return []
+
+
+def pull_retry(tree: Tree) -> list[Violation]:
+    """Every registry pull CI makes runs through tools/ci/pull_retry.sh, and the helper runs
+    nothing else, a test least of all. In a workflow's or a local action's ``run:``, a catalogue
+    job's command and a repository script, a command that pulls (``docker pull``, a build, which
+    pulls its bases, and ``skopeo inspect|copy`` from ``docker://``) runs as
+    ``sh tools/ci/pull_retry.sh <command>``. In a job, a ``docker run|create`` of an image the job
+    neither built, loaded nor pulled through the helper first pulls it, and is one too;
+    setup-buildx-action's BuildKit image is pulled through it by an earlier step; and an action
+    that pulls inside itself is a violation until that pull moves to a step. A job's
+    ``container:`` and ``services:`` are pulled by the runner before any step, outside the rule."""
+    bad: list[Violation] = []
+    workflows = dict(_workflows(tree))
+    for rel, job_id, job, steps in _step_lists(tree):
+        built: set[str] = set()
+        pulled: set[str] = set()
+        top = workflows.get(rel, {}).get("env")
+        for step in steps:
+            ref = f"{job_id} {step_name(step)}"
+            found: list[str] = []
+            uses = action(step)
+            if uses in _PULLING_ACTIONS:
+                found.append(f"{uses} {_PULLING_ACTIONS[uses]}")
+            inputs = step.get("with")
+            if uses == "docker/setup-buildx-action" and isinstance(inputs, dict):
+                image = re.search(r"\bimage=(\S+)", str(inputs.get("driver-opts", "")))
+                if image and image.group(1) not in pulled:
+                    found.append(
+                        f"starts BuildKit from {image.group(1)}, which no earlier step pulls "
+                        f"through {PULL_RETRY}"
+                    )
+            env: dict[str, str] = {}
+            for scope in (top, job.get("env"), step.get("env")):
+                if isinstance(scope, dict):
+                    env.update({str(k): str(v) for k, v in scope.items()})
+            run = str(step.get("run", ""))
+            if run:
+                _run_images([], rel, run, env, built, set(), set())  # the tags it builds or loads
+                for _number, line in shell_installs.read_script(run).lines:
+                    for commands in shell_installs.pipelines(line):
+                        for words in commands:
+                            found += _pull_problems(words, env, built, pulled)
+            bad += [Violation("pull-retry", rel, ref, f"{ref}: {m}") for m in found]
+    for rel, text in sorted(tree.items()):
+        if rel == PULL_RETRY or not is_script(rel, text):
+            continue
+        for number, line in shell_installs.read_script(text).lines:
+            for commands in shell_installs.pipelines(line):
+                for words in commands:
+                    for message in _pull_problems(words, {}, None, set()):
+                        bad.append(Violation("pull-retry", rel, f"line {number}", message))
+    try:
+        jobs = catalogue.load(tree.get(catalogue.CATALOGUE, ""), catalogue.CATALOGUE).jobs
+    except catalogue.CatalogueError:
+        jobs = ()
+    for entry in jobs:
+        for number, command in enumerate(entry.command, 1):
+            for message in _pull_problems(list(command.argv), {}, None, set()):
+                ref = f"{entry.id} command {number}"
+                bad.append(Violation("pull-retry", catalogue.CATALOGUE, ref, f"{ref}: {message}"))
     return bad
 
 
@@ -2277,6 +2463,7 @@ def check(
         ("least-privilege", lambda: least_privilege(tree, policy)),
         ("dependabot", lambda: dependabot(tree)),
         ("release-tooling", lambda: release_tooling(tree)),
+        ("pull-retry", lambda: pull_retry(tree)),
     ]
     found: list[Violation] = []
     for rule, run in checks:

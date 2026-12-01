@@ -77,6 +77,13 @@ jobs:
           path: ${{ runner.temp }}/index
           run-id: ${{ inputs.run-id }}
           github-token: ${{ github.token }}
+      # tools/ci/pull_retry.sh, which release.yml's push step reads its tags back through, and
+      # nothing else of the tree.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/pull_retry.sh
+          sparse-checkout-cone-mode: false
       # release.yml's login, as it is there.
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -97,7 +104,9 @@ jobs:
           while IFS= read -r ref; do
             [ -n "$ref" ] || continue
             skopeo copy --all --preserve-digests "oci-archive:$LAYOUT" "docker://$ref"
-            got="sha256:$(skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)"
+            # Read back through the retry (tools/ci/pull_retry.sh): its standard output is the
+            # manifest as the registry holds it, untouched.
+            got="sha256:$(sh tools/ci/pull_retry.sh skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)"
             if [ "$got" != "$want" ]; then
               echo "::error::$ref names $got, not the index that was smoked and recorded, $want"
               exit 1
