@@ -71,17 +71,17 @@ from urllib.parse import urlsplit
 from personalclaw import command_identity as ident
 from personalclaw.command_git_reading import (
     _GIT_CREATE_SETTINGS,
-    _GIT_CREATE_SETTINGS_ENV,
     _GIT_CREATES,
     _GIT_GLOBAL_FLAGS,
     _GIT_GLOBAL_OTHER,
     _GIT_GLOBAL_VALUED,
     _LOOSE_BREAKS,
     _exports_git_settings,
+    _git_sends_elsewhere,
     _gives_new_repository_settings,
     _hands_new_repository_settings,
+    _names_new_repository_settings,
     _past_builtin,
-    _text_makes_a_repository,
 )
 from personalclaw.command_operands import _scan, _Scan, _tail, _value_words
 from personalclaw.command_shell import (
@@ -266,8 +266,6 @@ _MAX_DEPTH = 4
 
 #: The programs whose whole work is removing what they are given.
 _REMOVERS = frozenset({"rm", "rmdir", "unlink"})
-#: ``.`` where a command starts, sourcing the file after it (``git add .`` names a folder).
-_SOURCES_A_FILE = re.compile(r"(?:^|[;&|{}()\n]|\b(?:then|do|else)\b)\s*\.\s+\S")
 
 
 def _names_a_delete(command: str) -> bool:
@@ -277,28 +275,6 @@ def _names_a_delete(command: str) -> bool:
     words = [w for w in _LOOSE_BREAKS.split(re.sub(r"[\\'\"]", "", command)) if w]
     names = {w.rsplit("/", 1)[-1] for w in words}
     return bool(names & _REMOVERS) or ("find" in names and "-delete" in words)
-
-
-def _names_new_repository_settings(command: str) -> bool:
-    """Whether *command*, a line this reader cannot split into commands (a function's body, a
-    subshell), makes a repository with git and names a way to hand it settings of its own
-    (:func:`_new_repository_settings`): read so, since what the reading cannot split it cannot say
-    stays clear of them."""
-    if not _text_makes_a_repository(command):
-        return False
-    words = [w for w in _LOOSE_BREAKS.split(re.sub(r"[\\'\"]", "", command)) if w]
-    names = {w.rsplit("/", 1)[-1] for w in words}
-    return (
-        any(
-            w.startswith(_GIT_CREATE_SETTINGS_ENV)
-            or w.startswith(("--template", "--config"))
-            or w.partition("=")[0].lower() == "init.templatedir"
-            for w in words
-        )
-        or ("clone" in words and "-c" in words)
-        or bool({"source", "eval", "alias"} & names)
-        or _SOURCES_A_FILE.search(command) is not None
-    )
 
 
 def _unsplit(command: str, depth: int) -> CommandEffects:
@@ -1655,35 +1631,6 @@ _GIT_DESCRIBED_READS: dict[str, _Read] = {
     "submodule": _git_submodule,
     "config": _git_config,
 }
-
-
-#: Git settings (``-c key=value``) that can send it to another host than the one it names, or
-#: have it write elsewhere: URL rewrites, proxies, remotes, the ssh it runs, included settings.
-_GIT_ELSEWHERE_KEYS = (
-    "url.",
-    "http.",
-    "https.",
-    "remote.",
-    "protocol.",
-    "include.",
-    "includeif.",
-    "ssh.",
-    "submodule.",
-    "fetch.",
-    "push.",
-    "core.sshcommand",
-    "core.gitproxy",
-    "core.worktree",
-)
-
-
-def _git_sends_elsewhere(option: str, value: Word) -> bool:
-    """Whether git's global *option* given *value* may send it to another host or folder than
-    the ones its command names."""
-    if option in ("-c", "--config-env"):
-        key = value.text.split("=", 1)[0].lower()
-        return value.opaque or key.startswith(_GIT_ELSEWHERE_KEYS)
-    return option in ("--git-dir", "--work-tree", "--exec-path")
 
 
 def _git(args: list[Word]) -> CommandEffects:

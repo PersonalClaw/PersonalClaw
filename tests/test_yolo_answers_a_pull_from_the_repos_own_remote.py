@@ -296,6 +296,7 @@ MADE_WITH_SETTINGS = [
     "builtin source ./env.sh; git init fresh",
     'eval "$SETUP"; git init fresh',
     "f(){ . ./env.sh; git init fresh; }; f",
+    "(cd /tmp\n  \n\t. ./env.sh\ngit init fresh)",
     # Any `eval` and any alias beside it: eval parses its words again, and an alias expands into
     # the commands after it, so neither is read a second time.
     "eval set -a; GIT_TEMPLATE_DIR=/tmp/tpl; git init fresh",
@@ -317,6 +318,34 @@ def test_a_repository_made_with_settings_of_the_command_s_own_is_owner_only(tmp_
     other setting, the agent chose. 🔴 Before: each read as a plain write of the new folder."""
     named = owner_only.named_in(command, cwd=tmp_path)
     assert named is not None and named.kind == owner_only.GIT, command
+
+
+@pytest.mark.parametrize(
+    "line, sources",
+    [
+        ("git init fresh\n\t. ./env.sh", True),
+        ("git init fresh\n  \n . ./env.sh", True),
+        ("git init fresh;. ./env.sh", True),
+        ("git init fresh && git add .", False),
+        ("git init fresh\n\n\n", False),
+    ],
+)
+def test_a_file_sourced_where_a_command_starts_is_read_in_a_line_not_split(line, sources):
+    from personalclaw.command_git_reading import _names_new_repository_settings
+
+    assert _names_new_repository_settings(line) is sources, line
+
+
+def test_a_line_of_many_newlines_is_read_in_one_pass():
+    """Where a sourced file is looked for, each start of a command reads only its own blanks, so a
+    line of many newlines is read once, not once from each. 🔴 Before: about a minute here."""
+    import time
+
+    from personalclaw.command_git_reading import _names_new_repository_settings
+
+    started = time.monotonic()
+    assert not _names_new_repository_settings("(git init fresh" + "\n" * 200_000 + ")")
+    assert time.monotonic() - started < 2.0
 
 
 @pytest.mark.parametrize(
