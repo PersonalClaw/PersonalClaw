@@ -2285,11 +2285,13 @@ class AppManifest:
         errors = [e for prov in self.all_providers() for e in prov.validate()]
         from personalclaw.apps.account_settings import account_field_refusals, settings_refusals
         from personalclaw.apps.capability_ids import capability_refusals
+        from personalclaw.apps.sign_in_declaration import sign_in_refusals
 
         return (
             errors
             + capability_refusals(self)
             + settings_refusals(self)
+            + sign_in_refusals(self)
             + account_field_refusals(self)
         )
 
