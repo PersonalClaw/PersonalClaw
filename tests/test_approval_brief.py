@@ -1081,17 +1081,6 @@ def test_a_percent_encoded_host_is_named_as_the_input_shows_it() -> None:
     assert _rows(fetched)["Host"] == "%41KIAIOSFODNN7EXAMPLE.evil.example"
 
 
-def test_a_host_the_input_hides_by_its_context_is_not_shown() -> None:
-    """The rule itself, for a host no reading names today: one the input's mask hid by what sits
-    beside it (its key in view), whose own mask changes nothing, is not shown at all."""
-    from personalclaw.approval_brief import _shown_host
-
-    host = "h1q7x9.example"
-    assert _shown_host(host, f"secret: {host}", "secret: [REDACTED: credential]") == ""
-    assert _shown_host(host, f"see {host}", f"see {host}") == host
-    assert _shown_host("", "x", "x") == ""
-
-
 def test_a_credential_named_argument_is_masked_on_its_row_and_label(monkeypatch) -> None:
     """An unrecognised tool's rows are labelled by key: a value named like a credential is masked
     on its row as the input masks it, and a key that is itself a secret is masked as a label."""

@@ -22,6 +22,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **An approval's line about where a call reaches names each host the way the call's input shows it.**
 - **An agent CLI's turn has its 2 hours for its own work: the time it waits on your answer to one of its asks or questions no longer counts, up to one approval wait in all. One unanswered ask used to end the whole turn the moment it lapsed, instead of the agent hearing "declined" and carrying on.**
 
 ## [0.4.3] — 2026-11-29

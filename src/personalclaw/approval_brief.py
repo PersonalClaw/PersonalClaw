@@ -78,7 +78,7 @@ from personalclaw.approval_grants import (
 )
 from personalclaw.channel_delivery import ONE_CALL_ANSWERS, ApprovalAnswer, chat_answers
 from personalclaw.command_effects import CommandEffects
-from personalclaw.run_bounds import reach_note, session_folder
+from personalclaw.run_bounds import reach_note, session_folder, shown_host
 from personalclaw.security import is_sensitive_path, redact_field
 from personalclaw.task_modes import (
     read_call,
@@ -448,53 +448,6 @@ def _masked_args(shown: str) -> dict[str, Any]:
     return whole if isinstance(whole, dict) else {}
 
 
-#: A run of JSON escapes (``\\u00fc``): how a call's input, written with ``ensure_ascii``, spells
-#: a letter outside ASCII.
-_ESCAPED = re.compile(r"(?:\\u[0-9a-fA-F]{4})+")
-
-
-def _unescaped(text: str) -> str:
-    """*text* with each run of JSON escapes read as the letters it writes, as a person reads the
-    card's input: a host the input spells ``b\\u00fccher.example`` is ``bücher.example``."""
-
-    def letters(run: re.Match[str]) -> str:
-        try:
-            return str(json.loads(f'"{run.group(0)}"'))
-        except ValueError:
-            return run.group(0)
-
-    return _ESCAPED.sub(letters, text)
-
-
-def _with_ascii(name: str) -> str:
-    """*name*, and for one with letters outside ASCII its ASCII form too (its IDNA ``xn--`` name,
-    else its escapes), so a look-alike host cannot pass as the ASCII one it resembles."""
-    if name.isascii():
-        return name
-    try:
-        ascii_name = name.encode("idna").decode("ascii")
-    except UnicodeError:
-        ascii_name = name.encode("ascii", "backslashreplace").decode("ascii")
-    return f"{name} ({ascii_name})"
-
-
-def _shown_host(host: str, raw: str, shown: str) -> str:
-    """*host*, read from the raw call, as the masked input *shown* shows it: its own spelling in
-    the raw input text *raw* (a parsed host is lowercased, and the mask reads case), both read as
-    their letters (:func:`_unescaped`), kept where *shown* has it, else masked as the input is,
-    and ``""`` where the mask hid it some other way (with its key in view, or inside a URL it hid
-    whole). A host with letters outside ASCII is named with its ASCII form (:func:`_with_ascii`)."""
-    if not host:
-        return ""
-    raw, shown = _unescaped(raw), _unescaped(shown)
-    found = re.search(re.escape(host), raw, re.IGNORECASE)
-    spelled = found.group(0) if found else host
-    if spelled in shown:
-        return _with_ascii(spelled)
-    masked = redact_field(spelled)
-    return _with_ascii(masked) if masked != spelled and masked in shown else ""
-
-
 def _masked_text(text: str) -> str:
     """*text* masked as a call's input is: as the JSON text its card's mask reads, so a key and
     its value on two lines are read together, and then as itself."""
@@ -649,7 +602,7 @@ def _command(
 ) -> dict:
     """A command's question: the command as the masked input *shown* gives it, and the hosts the
     raw call's reading (``task_modes.read_call``) names, each as the masked input shows it
-    (*hosted*, :func:`_shown_host`)."""
+    (*hosted*, ``run_bounds.shown_host``)."""
     command = shell_call_command(tool, tool_kind, shown, declared) or ""
     effects = read_call(declared, tool, tool_kind, tool_input).effects
     named = sorted(effects.hosts) if effects is not None else []
@@ -671,7 +624,7 @@ def _search(tool: str, args: Mapping[str, Any], cwd: str) -> dict:
 
 def _host(args: Mapping[str, Any]) -> tuple[str, str]:
     """The call's URL and its host, parsed (lowercased); its callers show the host as the masked
-    input shows it (:func:`_shown_host`)."""
+    input shows it (``run_bounds.shown_host``)."""
     url = str(args.get("url") or args.get("uri") or "")
     try:
         return url, (urlparse(url).hostname or "") if url else ""
@@ -777,7 +730,7 @@ def compose_action(
     Every word is read from the same masked input the card shows (``redact_field`` over
     ``tool_input_to_str``), read back as arguments (:func:`_masked_args`). Only what must match
     the raw call reads it: the edit's reconstruction, the command's hosts, a URL's host and the
-    family; a host is then shown only as the masked input shows it (:func:`_shown_host`)."""
+    family; a host is then shown only as the masked input shows it (``run_bounds.shown_host``)."""
     try:
         raw = _args(tool_input)
         shown = redact_field(tool_input_to_str(tool_input))
@@ -786,7 +739,7 @@ def compose_action(
         raw_text = tool_input_to_str(tool_input)
 
         def hosted(host: str) -> str:
-            return _shown_host(host, raw_text, shown)
+            return shown_host(host, raw_text, shown)
 
         files = [str(f) for f in named_files if f]
         family = family_of(tool, tool_kind, declared, tool_input)
