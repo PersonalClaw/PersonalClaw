@@ -37,6 +37,10 @@ _DOCKERFILE = "deploy/docker/Dockerfile.backend"
 _CATALOGUE = catalogue.CATALOGUE
 _ID_FILE = "{runner_temp}/gateway-image.id"
 _BUILD = f"docker build --file {_DOCKERFILE} --target runtime --iidfile {_ID_FILE} ."
+#: The registry-pull retry (tools/ci/pull_retry.sh), which may run the build: it runs it again only
+#: when a registry refuses a base's pull, so the build it runs is still the plain one.
+_RETRY = ("sh", "tools/ci/pull_retry.sh")
+_BUILDS = ([_BUILD], [f"{' '.join(_RETRY)} {_BUILD}"])
 _SMOKE = f"python3 tools/docker_single_container_smoke.py --image-id-file {_ID_FILE}"
 #: The inputs #3917 names: the backend, the lock it installs from, and the image's own folder.
 _REQUIRED_INPUTS = ("src/personalclaw/", "uv.lock", "deploy/docker/")
@@ -101,7 +105,7 @@ def _step_problems(texts: dict[str, str]) -> list[str]:
     lines = [" ".join(step.argv) for step in job.command]
     bad: list[str] = []
     builds = [line for line in lines if "docker" in line and "build" in line]
-    if builds != [_BUILD]:
+    if builds not in _BUILDS:
         bad.append(f"the image entry builds with {builds}, not one plain {_BUILD!r}")
     smokes = [line for line in lines if "docker_single_container_smoke" in line]
     if smokes != [_SMOKE]:
@@ -145,12 +149,20 @@ def _as_filter(spec: str) -> str:
     return f"{spec}**" if spec.endswith("/") else spec
 
 
+def _unretried(argv: tuple[str, ...]) -> tuple[str, ...]:
+    """*argv* with the registry-pull retry taken off its front."""
+    return argv[len(_RETRY) :] if argv[: len(_RETRY)] == _RETRY else argv
+
+
 def _entry_problems(texts: dict[str, str]) -> list[str]:
     cat = catalogue.load(texts[_CATALOGUE], _CATALOGUE)
     found = [
         j
         for j in cat.jobs
-        if any(s.argv[:2] == ("docker", "build") and _DOCKERFILE in s.argv for s in j.command)
+        if any(
+            _unretried(s.argv)[:2] == ("docker", "build") and _DOCKERFILE in s.argv
+            for s in j.command
+        )
     ]
     if [j.id for j in found] != ["image"]:
         return [f"the catalogue's entries that build the gateway image are {[j.id for j in found]}"]
@@ -218,8 +230,9 @@ _BUILD_ARGV = '"--target", "runtime", "--iidfile", "{runner_temp}/gateway-image.
         (_CATALOGUE, '  "deploy/docker/",\n', "", "leave out deploy/docker/"),
         (
             _CATALOGUE,
-            '{ argv = ["docker", "build", "--file", "deploy/docker/Dockerfile.backend"',
-            '{ argv = ["docker", "image", "--file", "deploy/docker/Dockerfile.backend"',
+            # The build's own words, with or without the retry before them.
+            '"docker", "build", "--file", "deploy/docker/Dockerfile.backend"',
+            '"docker", "image", "--file", "deploy/docker/Dockerfile.backend"',
             "entries that build the gateway image are []",
         ),
     ],

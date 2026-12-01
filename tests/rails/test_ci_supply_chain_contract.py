@@ -256,6 +256,18 @@ def _together(name: str, *controls: Control, fails: bool = True, expect: str = "
     return Control(name, plant, fails, expect)
 
 
+def _plant_last(name: str, rel: str, old: str, new: str, **kw: Any) -> Control:
+    """Replace the last *old* in *rel*: the one in a file's last job, wherever its steps move."""
+
+    def plant(root: Path) -> None:
+        text = (root / rel).read_text(encoding="utf-8")
+        before, found, after = text.rpartition(old)
+        assert found, f"the plant {name!r} found no {old!r} in {rel}"
+        _write(root, rel, before + new + after)
+
+    return Control(name, plant, **kw)
+
+
 def _line(name: str, rel: str, start: str, new: str = "", **kw: Any) -> Control:
     """Replace (or, with *new* empty, remove) the first line of *rel* that begins with *start*."""
 
@@ -2011,11 +2023,12 @@ SUPPLY_CHAIN_ROWS: tuple[Row, ...] = (
                 "",
             ),
             # layout-smoke: the same pins, nothing to publish with, and only local copies.
-            _plant(
+            _plant_last(
                 "the layout smoke's QEMU action moved alone",
                 _TOOLING,
-                f"persist-credentials: false\n      - uses: {_TOOLING_QEMU_ACTION}",
-                "persist-credentials: false\n      - uses: docker/setup-qemu-action@" + "0" * 40,
+                # layout-smoke's is the file's last, whatever step comes before it.
+                f"      - uses: {_TOOLING_QEMU_ACTION}",
+                "      - uses: docker/setup-qemu-action@" + "0" * 40,
                 expect="layout-smoke runs docker/setup-qemu-action as",
             ),
             _plant(
@@ -2105,7 +2118,8 @@ SUPPLY_CHAIN_ROWS: tuple[Row, ...] = (
                 + "a" * 40
                 + " # v7.4.0\n        with:\n          push: true\n"
                 "      - name: Build a two-platform image (no push)\n",
-                expect="only the two setup actions may run there",
+                # Whatever else the message lets run there (a checkout, for the pull retry).
+                expect="the two setup actions may run there",
             ),
             _plant(
                 "the smoke logging in from a run step",
