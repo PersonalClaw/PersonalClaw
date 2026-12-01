@@ -31,8 +31,8 @@ import { join } from 'node:path'
 describe('the file-tree row-action trigger', () => {
   const src = readFileSync(join(process.cwd(), 'src/pages/files/browse/FileTree.tsx'), 'utf8')
 
-  it('clicks 24px', () => {
-    expect(src).toMatch(/grid size-6 place-items-center rounded text-on-surface-low/)
+  it('clicks 24px at 1024 px and up, and 44 px below, where Files is the page on a tablet or a phone', () => {
+    expect(src).toMatch(/grid size-6 max-lg:size-11 place-items-center rounded text-on-surface-low/)
   })
 
   it('absorbs the extra width in its offset, so the glyph does not move', () => {
@@ -45,9 +45,11 @@ describe('the file-tree row-action trigger', () => {
     expect(src).toMatch(/<MoreHorizontal size=\{13\} \/>/)
   })
 
-  it('stays hidden until the row is hovered or focused', () => {
+  it('stays hidden until the row is hovered or focused at 1024 px and up, and is shown below', () => {
     // The control is `opacity-0` until hover, which is WHY the surface capture is 0%: nothing about
     // this change is visible at rest. Worth pinning so a future pass does not "fix" the reveal.
-    expect(src).toMatch(/opacity-0 transition-opacity[^"]*focus-visible:opacity-100 group-hover\/row:opacity-100/)
+    // Below 1024 px it is shown (`max-lg:opacity-100`): a finger has no hover and a tap gives no
+    // focus-visible, so it is the row menu's only touch path (`aFilesRowKeepsItsWholeFocusRing.test.tsx`).
+    expect(src).toMatch(/opacity-0 max-lg:opacity-100 transition-opacity[^"]*focus-visible:opacity-100 group-hover\/row:opacity-100/)
   })
 })
