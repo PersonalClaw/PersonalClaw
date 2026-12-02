@@ -56,7 +56,6 @@
 {"site": "src/personalclaw/dashboard/session_bulk.py::api_chat_sessions_bulk", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 138, "complexity": 32}
 {"site": "src/personalclaw/dashboard/token_auth.py::token_auth_middleware", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 414, "complexity": 62}
 {"site": "src/personalclaw/dashboard/token_auth.py::token_auth_middleware.middleware", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 261, "complexity": 47}
-{"site": "src/personalclaw/dashboard/turn_rows.py::_Reader._parts", "reason": "over complexity 30 when it landed in #5670, before the rail came (#4015): split it below both, then delete this line", "lines": 84, "complexity": 39}
 {"site": "src/personalclaw/durability/pull_engine.py::_pull_one_seq", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 154, "complexity": 33}
 {"site": "src/personalclaw/durability/reconcile.py::reconcile_entry", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 213, "complexity": 46}
 {"site": "src/personalclaw/durability/shards.py::export_shards", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 154, "complexity": 35}
@@ -138,6 +137,7 @@
 {"site": "src/personalclaw/triggers/when.py::_day_and_clock", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 131, "complexity": 57}
 {"site": "src/personalclaw/turn_checkpoints.py::_backed_up_preview", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 118, "complexity": 40}
 {"site": "src/personalclaw/turn_checkpoints.py::_name_unbacked_changes", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 142, "complexity": 48}
+{"site": "src/personalclaw/turn_rows.py::_Reader._parts", "reason": "over complexity 30 when it landed in #5670, before the rail came (#4015), as dashboard/turn_rows.py; moved unchanged when the typed turn moved into core: split it below both, then delete this line", "lines": 84, "complexity": 39, "added": "2026-11-25"}
 {"site": "src/personalclaw/validation.py::validate_field", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 106, "complexity": 48}
 {"site": "src/personalclaw/vector_memory.py::VectorMemoryStore.migrate_from_markdown", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 113, "complexity": 31}
 {"site": "src/personalclaw/vector_memory.py::VectorMemoryStore.write_episodic", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 170, "complexity": 33}

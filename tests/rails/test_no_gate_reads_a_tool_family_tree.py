@@ -27,7 +27,7 @@ MODULE = "personalclaw.tool_families"
 
 #: The modules that import ``tool_families``, each a surface that says a call in words.
 WORDS: dict[str, str] = {
-    "src/personalclaw/dashboard/turn_rows.py": "each tool part of a typed turn carries its family",
+    "src/personalclaw/turn_rows.py": "each tool part of a typed turn carries its family",
 }
 
 #: The modules that decide whether a call runs, asks or is refused, by their path: the approval
@@ -120,7 +120,7 @@ def _reads_through_words(tree: ast.AST, rel: str) -> list[str]:
     imported by name, or read as an attribute of the module (``turn_rows.family_of``) under any
     name the module is bound to."""
     words = {_module_of(path) for path in WORDS}
-    bound = set(words)  # ``import personalclaw.dashboard.turn_rows`` reads it by its full name
+    bound = set(words)  # ``import personalclaw.turn_rows`` reads it by its full name
     found = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -218,15 +218,15 @@ def test_the_scan_sees_each_spelling_of_the_import(subtests) -> None:
 def test_a_family_read_through_a_surface_of_words_is_seen() -> None:
     """The positive control for the re-export scan."""
     rel = "src/personalclaw/task_modes.py"
-    planted = "from personalclaw.dashboard.turn_rows import family_of, Row\n"
+    planted = "from personalclaw.turn_rows import family_of, Row\n"
     assert _reads_through_words(ast.parse(planted), rel) == ["family_of"]
-    relative = "from .dashboard.turn_rows import CORE_FAMILIES\n"
+    relative = "from .turn_rows import CORE_FAMILIES\n"
     assert _reads_through_words(ast.parse(relative), rel) == ["CORE_FAMILIES"]
     for source in (
-        "from personalclaw.dashboard import turn_rows\nturn_rows.family_of\n",
-        "from .dashboard import turn_rows as rows\nrows.KIND_FAMILIES\n",
-        "import personalclaw.dashboard.turn_rows as rows\nrows.family_of\n",
-        "import personalclaw.dashboard.turn_rows\npersonalclaw.dashboard.turn_rows.family_of\n",
+        "from personalclaw import turn_rows\nturn_rows.family_of\n",
+        "from . import turn_rows as rows\nrows.KIND_FAMILIES\n",
+        "import personalclaw.turn_rows as rows\nrows.family_of\n",
+        "import personalclaw.turn_rows\npersonalclaw.turn_rows.family_of\n",
     ):
         assert _reads_through_words(ast.parse(source), rel), source
     unrelated = "from personalclaw import turns\nturns.family_of\n"

@@ -19,8 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from personalclaw import turns
-from personalclaw.dashboard import turn_rows
+from personalclaw import turn_rows, turns
 from personalclaw.dashboard.chat_runner import run_chat
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
@@ -50,7 +49,7 @@ def _rows(*tool_rows: dict[str, Any]) -> list[dict[str, Any]]:
 def _part(rows: list[dict[str, Any]], call_id: str = "c1") -> turns.ToolPart:
     (part,) = [
         p
-        for m in turn_rows.from_rows(rows, session_key=SESSION)
+        for m in turn_rows.from_rows(rows, session_key=SESSION, home=None)
         for p in m.parts
         if isinstance(p, turns.ToolPart) and p.tool_call_id == call_id
     ]

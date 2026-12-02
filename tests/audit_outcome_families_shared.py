@@ -77,7 +77,7 @@ _NO_FAMILY: dict[str, tuple[str, ...]] = {
     # and waiting for review (`trigger.import`, #3691): it records that an import happened, and
     # the rows' own grant decisions are audited separately (`trigger.grant`).
     # `complete` is how a chat turn ended (`turns.Outcome`), as an earlier answer Regenerate kept
-    # reads (`dashboard.turn_rows`): its turn ran to its end, which says nothing was refused.
+    # reads (`turn_rows`): its turn ran to its end, which says nothing was refused.
     # `rewound` is a loop's `iteration` row where a rewind sent it back to a cycle
     # (`iteration_context.REWOUND`, `mid_flight._back_to_cycles`): the cycle it runs again from,
     # which says nothing was allowed, refused or broke.

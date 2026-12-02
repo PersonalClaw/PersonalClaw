@@ -37,9 +37,9 @@ the one the run-again question reads a replaced attempt through (``dashboard.rep
 A ``queued`` row (a message waiting for its turn) is passed over, and so is a row of a role not in
 :data:`ROLES`. :func:`rewinds` reads the tails an edit and replay kept (``rewound``) the same way.
 The words and keys it reads are the modules' own (``turn_source``, ``own_words``,
-``chat_session_map``, ``chat_runner``, ``step_notes``, ``approval_state``, ``owner_questions``),
-which is why it sits in ``dashboard/`` beside the chat that writes the rows: core does not import
-the HTTP surface (``scripts/generate_structural_baseline.py``).
+``owner_questions``), and the ones the dashboard writes a chat's rows with, kept below it
+(``turn_row_words``). So it is core, and a reader below the dashboard reads the typed turn
+through it: core does not import the HTTP surface (``scripts/generate_structural_baseline.py``).
 """
 
 from __future__ import annotations
@@ -51,13 +51,13 @@ import typing
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from personalclaw import ids, turns
-from personalclaw.dashboard.step_notes import REFUSED_BY, REFUSED_RULE
 from personalclaw.instants import as_instant
 from personalclaw.tool_families import family_of
-from personalclaw.turn_source import (
+from personalclaw.turn_origin import (
     ASKED_FOR_BY,
     FROM_OUTSIDE,
     MERGED,
@@ -67,6 +67,7 @@ from personalclaw.turn_source import (
     source_of,
     starts_a_turn,
 )
+from personalclaw.turn_row_words import REFUSED_BY, REFUSED_RULE
 
 #: What a tool declares for one call, as the approval gate reads it:
 #: ``(title, tool_kind, tool_input) -> declared``.
@@ -139,12 +140,23 @@ class _Words:
 
 @functools.cache
 def _words() -> _Words:
-    from personalclaw import owner_questions as asked
-    from personalclaw.dashboard import chat_session_map as stamped
-    from personalclaw.dashboard.approval_state import SESSION_APPROVAL_ACTIONS, UNANSWERED_OUTCOMES
-    from personalclaw.dashboard.chat_runner import TURN_CUT_SHORT_NOTICE, TURN_INTERRUPTED_NOTICES
-    from personalclaw.dashboard.step_notes import ABOUT_CALL, NOT_RUN, NOTE
-    from personalclaw.own_words import OWN_WORDS, PASTES, RAN_PROMPT
+    from personalclaw import turn_row_words as stamped
+    from personalclaw.turn_row_words import (
+        ABOUT_CALL,
+        ANSWERED,
+        NOT_RUN,
+        NOTE,
+        OWN_WORDS,
+        PASTES,
+        RAN_PROMPT,
+        SESSION_APPROVAL_ACTIONS,
+        SKIPPED,
+        TURN_CUT_SHORT_NOTICE,
+        TURN_INTERRUPTED_NOTICES,
+        UNANSWERABLE,
+        UNANSWERED,
+        UNANSWERED_OUTCOMES,
+    )
 
     return _Words(
         interrupted=frozenset(TURN_INTERRUPTED_NOTICES.values()),
@@ -154,8 +166,8 @@ def _words() -> _Words:
         not_run=NOT_RUN,
         answers=frozenset(SESSION_APPROVAL_ACTIONS),
         unanswered=frozenset(UNANSWERED_OUTCOMES),
-        question_endings=frozenset({asked.ANSWERED, asked.SKIPPED, *asked.UNANSWERED}),
-        unanswerable=asked.UNANSWERABLE,
+        question_endings=frozenset({ANSWERED, SKIPPED, *UNANSWERED}),
+        unanswerable=UNANSWERABLE,
         own_words=OWN_WORDS,
         ran_prompt=RAN_PROMPT,
         pastes=PASTES,
@@ -171,20 +183,29 @@ def _words() -> _Words:
 
 
 def from_rows(
-    rows: Iterable[Mapping[str, Any]], *, session_key: str, declared: Declared | None = None
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    session_key: str,
+    declared: Declared | None = None,
+    home: Path | None,
 ) -> list[turns.Message]:
     """*rows*, a chat's rows in order, as its typed messages (see the module docstring).
 
     *declared* says what a call's tool declares, for a call whose row records neither its effect
     nor its risk: the run-again question passes the chat's live declarations. Without it, such a
-    call is ``unchecked`` and a write."""
-    return _Reader(session_key, session_key, declared).read(rows)
+    call is ``unchecked`` and a write. *home* is the home whose attachment folders a file the user
+    attached is saved in (``turn_row_words.ATTACHMENT_FOLDERS``): a file anywhere else is a
+    mention, and with no home (``None``, said on purpose) every file is one. Handed in, so this
+    reads no settings."""
+    return _Reader(session_key, session_key, declared, home).read(rows)
 
 
-def rewinds(rows: Iterable[Mapping[str, Any]], *, session_key: str) -> list[Rewind]:
+def rewinds(
+    rows: Iterable[Mapping[str, Any]], *, session_key: str, home: Path | None
+) -> list[Rewind]:
     """The tails an edit and replay kept on *rows* (``rewound``), each read as messages of its
-    own, with ids of its own, on the message whose row keeps it."""
-    reader = _Reader(session_key, session_key, None)
+    own, with ids of its own, on the message whose row keeps it. *home* as in :func:`from_rows`."""
+    reader = _Reader(session_key, session_key, None, home)
     rows = list(rows)
     reader.read(rows)
     out: list[Rewind] = []
@@ -197,7 +218,7 @@ def rewinds(rows: Iterable[Mapping[str, Any]], *, session_key: str) -> list[Rewi
             if not isinstance(kept, list):
                 continue
             seed = f"{reader.seeds[id(row)]}|rewound|{k}"
-            messages = _Reader(session_key, seed, None).read(kept)
+            messages = _Reader(session_key, seed, None, home).read(kept)
             out.append(
                 Rewind(reader.message_ids[id(row)], str(snap.get("ts") or ""), tuple(messages))
             )
@@ -316,14 +337,16 @@ class _Call:
 class _Reader:
     """One read of a chat's rows: *session* names the chat, *seed* begins every id's seed."""
 
-    def __init__(self, session: str, seed: str, declared: Declared | None) -> None:
-        from personalclaw.chat_traces import attachment_roots
+    def __init__(
+        self, session: str, seed: str, declared: Declared | None, home: Path | None
+    ) -> None:
+        from personalclaw.turn_row_words import attachment_roots_in
 
         self.session = session
         self.seed = seed
         self.declared = declared
         self.words = _words()
-        self.roots = attachment_roots()
+        self.roots = attachment_roots_in(home) if home is not None else ()
         self.seeds: dict[int, str] = {}
         self.message_ids: dict[int, str] = {}
 
@@ -547,7 +570,7 @@ class _Reader:
     ) -> list[turns.Part]:
         """The newest attempt's parts, in row order. *keyed* is the row Regenerate kept the earlier
         versions on, whose own text is *keyed_text* when an earlier version is the one shown."""
-        from personalclaw.dashboard.chat_utils import strip_status_sentinel
+        from personalclaw.turn_row_words import strip_status_sentinel
 
         words = self.words
         calls: dict[str, _Call] = {}

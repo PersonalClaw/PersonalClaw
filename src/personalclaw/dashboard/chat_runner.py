@@ -95,6 +95,7 @@ from personalclaw.security import (
 )
 from personalclaw.sel import sel, sel_log_async
 from personalclaw.skills.allocation import SkillLoadState
+from personalclaw.turn_row_words import TURN_CUT_SHORT_NOTICE, TURN_INTERRUPTED_NOTICES
 from personalclaw.turn_source import (
     ASKED_FOR_BY,
     DASHBOARD_SOURCE,
@@ -189,21 +190,6 @@ TURN_ERROR = "error"
 #: The gateway restarted or shut down in the middle of the turn (``DashboardState.stopping_for``).
 TURN_INTERRUPTED = "interrupted"
 
-#: Said where a conversation is when its turn stopped before it finished, nobody asked for the
-#: stop, and nothing said why: its runtime was reset under it, a queued turn ran out of time. A
-#: stop that says why (the loop breaker's) is that turn's error instead, and a turn the gateway
-#: ended says it did (below).
-TURN_CUT_SHORT_NOTICE = "The reply stopped before it finished. Send your message again to retry."
-#: Said where a conversation is when the gateway ended its turn to restart, or to shut down —
-#: persisted, so the chat still says it after the restart, and on the channel it is linked to.
-TURN_INTERRUPTED_NOTICES = {
-    RESTARTING: (
-        "The gateway restarted before this reply finished. Send your message again to retry."
-    ),
-    SHUTTING_DOWN: (
-        "The gateway shut down before this reply finished. Send your message again to retry."
-    ),
-}
 #: Said instead when that turn was waiting on your answer to a call, and is kept: the next start
 #: asks it again, and your answer carries the reply on from that call (`parked_chat_turns`).
 TURN_KEPT_WAITING_NOTICES = {

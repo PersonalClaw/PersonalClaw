@@ -6,7 +6,7 @@ reads only the call's tool, its kind and its declaration, never a guess that wid
 
 * PersonalClaw's own tools, by :data:`CORE_FAMILIES`, an exact lookup by name: the native
   built-ins, the tools of the apps it ships, and the tool server an agent CLI is handed. A call an
-  agent CLI makes to one through that server is that tool's (``acp.mcp_servers.core_tool_titled``).
+  agent CLI makes to one through that server is that tool's (``core_tool_names.core_tool_titled``).
   Each of these tools has a row, and each row names one of them, so a tool added without a row,
   or a row left behind by a renamed tool, fails ``tests/test_tool_families.py``.
 * A shell call (``task_modes.is_shell_invocation``) is a command.
@@ -23,6 +23,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Mapping
 
+from personalclaw.core_tool_names import core_tool_titled
 from personalclaw.turns import Family
 
 _READ = (
@@ -218,7 +219,6 @@ def family_of(tool: str, tool_kind: str, declared: object, tool_input: object) -
 
     *tool_input* is not read: a call's arguments can name any tool, and its family is only ever
     the words that describe it."""
-    from personalclaw.acp.mcp_servers import core_tool_titled
     from personalclaw.task_modes import is_shell_invocation
 
     own = core_tool_titled(tool) or tool

@@ -29,6 +29,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+# The ``meta`` keys of a message's own words, a saved prompt it ran and the blocks pasted into it:
+# the keys its row is read by too, so they are defined with the chat rows' (``turn_row_words``).
+from personalclaw.turn_row_words import OWN_WORDS, PASTES, RAN_PROMPT  # noqa: F401  re-exported
 from personalclaw.turn_source import Row, sent_by_owner
 
 #: The ``meta`` key the page puts on a message that came from a widget: an action a widget's frame
@@ -45,25 +48,6 @@ def came_from_a_widget(meta: object) -> bool:
     return isinstance(meta, Mapping) and (
         bool(meta.get("ui_label")) or meta.get(WIDGET_ACTION) is True
     )
-
-
-#: The ``meta`` key of a message whose text holds more than its sender typed: the words they did
-#: type, ``""`` when none. Written only by the code that composed the row; a send's own meta never
-#: carries it (``dashboard.chat_handlers`` drops it), because a key a client could set would let a
-#: message teach something other than what it says.
-OWN_WORDS = "own_words"
-
-#: The ``meta`` key of a message a saved prompt ran in place of: ``{"name", "text"}``, the prompt
-#: and the text the agent was sent for it. The chat shows that text under the message, folded and
-#: labelled as the prompt's, and it is never part of :func:`own_words`.
-RAN_PROMPT = "ran_prompt"
-
-#: The ``meta`` key of the blocks a person pasted into a message: ``[{"seq", "lines", "content"}]``.
-#: The composer sends each block in the message's text where its ``[Paste #N]`` marker stood in the
-#: draft, and the blocks beside it, whichever way the message is sent: a send, a steer, a queued
-#: send, an edit or a rewind. The message's row keeps them, so the chat shows each block as its
-#: chip again, and learning reads them as material, never as her words.
-PASTES = "pastes"
 
 
 def paste_marker(seq: int) -> str:

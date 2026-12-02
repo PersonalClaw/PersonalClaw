@@ -7,7 +7,6 @@ persona injection, and other helpers used across chat_*.py modules.
 import functools
 import json
 import logging
-import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -31,6 +30,7 @@ from personalclaw.dashboard.state import (
 from personalclaw.llm.events import COMPACTION_AUTOMATIC
 from personalclaw.security import redact_credentials, redact_exfiltration_urls
 from personalclaw.sel import SecurityEvent, sel
+from personalclaw.turn_row_words import strip_status_sentinel  # noqa: F401  its old name
 from personalclaw.turn_streams import closing_stream
 from personalclaw.usage_ledger import Attribution
 
@@ -410,20 +410,6 @@ _SLASH_COMMAND_HINTS: dict[str, str] = {
     "/compact": "Compact the conversation to free context",
     "/context": "Show what fills the context window, part by part",
 }
-
-
-# Tool/status turns once persisted their content with a leading status emoji
-# (a wrench for a call, a prohibition sign for blocked/rejected, a check for
-# approved). That violated the no-emoji rule and made the emoji a load-bearing
-# sentinel, so new writes carry the bare title/text. This strips a leading
-# pictographic sentinel + following space from ALREADY-PERSISTED sessions on read,
-# so historical turns still render a clean tool name. No-op for new content.
-_LEADING_STATUS_EMOJI_RE = re.compile(r"^[\U0001F000-\U0001FAFF☀-➿️⬀-⯿]+\s*")
-
-
-def strip_status_sentinel(content: str) -> str:
-    """Remove a legacy leading status-emoji sentinel from persisted turn content."""
-    return _LEADING_STATUS_EMOJI_RE.sub("", content).strip() if content else content
 
 
 def _broadcast_auto_tool(state: DashboardState, session: _ChatSession, event: "LLMEvent") -> str:

@@ -23,8 +23,9 @@ from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
 
-from personalclaw import ids, turns
-from personalclaw.dashboard import chat_intake, turn_rows
+from personalclaw import ids, turn_rows, turns
+from personalclaw.config import loader as config_loader
+from personalclaw.dashboard import chat_intake
 from personalclaw.http_errors import json_error
 
 if TYPE_CHECKING:
@@ -86,7 +87,9 @@ def find(session: _ChatSession, message_id: str) -> Found | None:
     for item in session._queue:
         if item.get(chat_intake.MESSAGE_ID) == message_id:
             return Found("queued", message_id, (message_id,), _queued(session, message_id))
-    messages = turn_rows.from_rows(session.messages, session_key=session.key)
+    messages = turn_rows.from_rows(
+        session.messages, session_key=session.key, home=config_loader.config_dir()
+    )
     running = chat_intake.running_turn_ids(session)
     # A steer the running turn has not taken yet has no row: its receipt names the turn it joined.
     start = _start_of(messages, running[0] if message_id in running[1:] else message_id)

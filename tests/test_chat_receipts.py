@@ -18,8 +18,7 @@ import asyncio
 import pytest
 from chat_send_world import World, configure, new_id, rows_of, turn_starts
 
-from personalclaw import api_version, ids, turns
-from personalclaw.dashboard import turn_rows
+from personalclaw import api_version, ids, turn_rows, turns
 
 ASKED = "Write the loader for the garden config."
 LATER = "Now add a test for it."
@@ -502,7 +501,7 @@ async def test_the_turn_model_reads_each_receipt_and_each_merged_message(tmp_pat
         world.model.go_on.set()
         session = await world.settled(key)
 
-    messages = turn_rows.from_rows(session.messages, session_key=key)
+    messages = turn_rows.from_rows(session.messages, session_key=key, home=None)
     first = next(m for m in messages if m.id == asked["message_id"])
     assert first.facts.receipt is not None
     assert first.facts.receipt["accepted_at"] == asked["accepted_at"]

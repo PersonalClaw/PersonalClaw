@@ -1,6 +1,6 @@
 """Today's transcript rows read as the typed turn (shared contracts §3.10), over a fixture corpus.
 
-``dashboard.turn_rows.from_rows`` reads a chat's rows, as its file or its buffer holds them, as
+``turn_rows.from_rows`` reads a chat's rows, as its file or its buffer holds them, as
 ``turns.Message`` values: a turn from each row that starts one (``turn_source.by_turn``), its
 answer as attempts of typed parts, each tool call in the state its rows say it reached. The corpus
 in ``tests/fixtures/transcripts/`` holds every role and shape a chat's rows take today. A path
@@ -21,8 +21,7 @@ from typing import Any
 
 import pytest
 
-from personalclaw import ids, turns
-from personalclaw.dashboard import turn_rows
+from personalclaw import ids, turn_rows, turns
 from personalclaw.history import model_view
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.turn_source import by_turn, starts_a_turn
@@ -65,7 +64,13 @@ def _load(name: str) -> list[dict[str, Any]]:
 
 
 def _read(name: str, declared: turn_rows.Declared | None = None) -> list[turns.Message]:
-    return turn_rows.from_rows(_load(name), session_key=SESSION, declared=declared)
+    """The corpus file *name*, read as a chat's log reads it: in its home, whose attachment
+    folders are where a file part's row points (``turn_rows.from_rows``'s ``home``)."""
+    from personalclaw.config.loader import config_dir
+
+    return turn_rows.from_rows(
+        _load(name), session_key=SESSION, declared=declared, home=config_dir()
+    )
 
 
 def _shape(message: turns.Message) -> tuple[str, str, tuple[str, ...]]:
@@ -436,7 +441,9 @@ def test_regenerated_answers_are_attempts_of_one_parent() -> None:
 @pytest.mark.parametrize("name", [n for n in FIXTURES if n != DIFFERS])
 def test_dialogue_equals_todays_turns(name: str) -> None:
     rows = _load(name)
-    assert turns.dialogue(turn_rows.from_rows(rows, session_key=SESSION)) == model_view(rows, None)
+    assert turns.dialogue(turn_rows.from_rows(rows, session_key=SESSION, home=None)) == model_view(
+        rows, None
+    )
 
 
 def test_a_switched_variant_of_a_multi_segment_answer_reads_as_its_own_attempt() -> None:
@@ -445,7 +452,7 @@ def test_a_switched_variant_of_a_multi_segment_answer_reads_as_its_own_attempt()
     model view reads the row's new text with the newest attempt's other rows; the typed turn reads
     the earlier attempt, which is the one shown, and dialogue gives its words alone."""
     rows = _load(DIFFERS)
-    messages = turn_rows.from_rows(rows, session_key=SESSION)
+    messages = turn_rows.from_rows(rows, session_key=SESSION, home=None)
     shown, newest = messages[1], messages[2]
     assert (shown.shown, _texts(shown)) == (True, ["It is the off-by-one in the loop."])
     assert (newest.shown, _texts(newest)) == (
@@ -462,8 +469,8 @@ def test_a_switched_variant_of_a_multi_segment_answer_reads_as_its_own_attempt()
 
 def test_a_rewound_tail_is_kept_beside_the_message_it_was_cut_at() -> None:
     rows = _load("files.jsonl")
-    messages = turn_rows.from_rows(rows, session_key=SESSION)
-    (rewind,) = turn_rows.rewinds(rows, session_key=SESSION)
+    messages = turn_rows.from_rows(rows, session_key=SESSION, home=None)
+    (rewind,) = turn_rows.rewinds(rows, session_key=SESSION, home=None)
     assert rewind.message_id == messages[2].id and rewind.ts == "2026-10-05T14:04:59+00:00"
     assert [(_shape(m)[:2], _texts(m)) for m in rewind.messages] == [
         (("user", "message"), ["Now the code"]),
@@ -474,3 +481,46 @@ def test_a_rewound_tail_is_kept_beside_the_message_it_was_cut_at() -> None:
     kept = {m.id for m in messages}
     assert not kept & {m.id for m in rewind.messages}, "a kept message is not a live one"
     assert not any("Now the code" in e["content"] for e in turns.dialogue(messages))
+
+
+#: Each word the typed turn reads a chat's rows by, and the dashboard module that writes it.
+_WRITTEN_BY = {
+    "chat_runner": ("TURN_CUT_SHORT_NOTICE", "TURN_INTERRUPTED_NOTICES"),
+    "step_notes": ("ABOUT_CALL", "NOTE", "NOT_RUN", "REFUSED_BY", "REFUSED_RULE"),
+    "approval_state": ("SESSION_APPROVAL_ACTIONS", "UNANSWERED_OUTCOMES"),
+    "chat_session_map": (
+        "TURN_TELEMETRY_KEY",
+        "TURN_SUMMARY_KEY",
+        "FINISH_REASON_KEY",
+        "MODEL_SUBSTITUTION_KEY",
+        "LEARNED_KEY",
+        "CONTEXT_FED_KEY",
+    ),
+    "chat_utils": ("strip_status_sentinel",),
+}
+
+
+@pytest.mark.parametrize("module", sorted(_WRITTEN_BY))
+def test_a_row_is_written_with_the_words_the_typed_turn_reads_it_by(module: str) -> None:
+    """The writers in the dashboard and the typed turn, which is core, share one copy of each word
+    (``turn_row_words``): a writer that kept a word of its own would write rows the typed turn
+    reads wrong, and nothing else would say so."""
+    from personalclaw import turn_row_words
+    from personalclaw.dashboard import (
+        approval_state,
+        chat_runner,
+        chat_session_map,
+        chat_utils,
+        step_notes,
+    )
+
+    writers = {
+        "approval_state": approval_state,
+        "chat_runner": chat_runner,
+        "chat_session_map": chat_session_map,
+        "chat_utils": chat_utils,
+        "step_notes": step_notes,
+    }
+    writer = writers[module]
+    for name in _WRITTEN_BY[module]:
+        assert getattr(writer, name) is getattr(turn_row_words, name), f"{module}.{name}"
