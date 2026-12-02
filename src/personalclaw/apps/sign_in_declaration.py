@@ -116,12 +116,23 @@ def _url_refusal(name: str, value: Any) -> str | None:
     where = f"settings.signIn.{name}"
     if not isinstance(value, str) or not value:
         return f"{where} must be an address"
-    parts = urlsplit(value)
-    if not parts.hostname:
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+        parts.port  # noqa: B018 — reading it is the check: a port that is no number raises
+    except ValueError:
+        # A bracketed host that is no IP address, a port that is no number or out of range, a
+        # netloc whose characters normalize into its separators: refused here, never raised.
+        return f"{where} ({value}) is not an address"
+    if not host:
         return f"{where} ({value}) names no host"
+    if parts.username is not None or parts.password is not None:
+        return (
+            f"{where} ({value}) carries a user name or password, which a sign-in address never does"
+        )
     if parts.scheme == "https":
         return None
-    if parts.scheme == "http" and is_loopback_host(parts.hostname):
+    if parts.scheme == "http" and is_loopback_host(host):
         return None
     return f"{where} ({value}) is not an HTTPS address, and a sign-in is sent only over HTTPS"
 
@@ -186,6 +197,11 @@ def sign_in_refusals(manifest: AppManifest) -> list[str]:
         errors.append("settings.signIn.implies must be an object of scope lists by scope")
     else:
         for scope, included in implies.items():
+            if not _SCOPE.fullmatch(str(scope)):
+                errors.append(
+                    f"settings.signIn.implies has {scope!r}, which is not a scope name "
+                    "(RFC 6749 §3.3)"
+                )
             _scopes(f"settings.signIn.implies.{scope}", included, errors)
     if ACCOUNT_SIGN_IN not in manifest.requiresCoreFeatures:
         errors.append(

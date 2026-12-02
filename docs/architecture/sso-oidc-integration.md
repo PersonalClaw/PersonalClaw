@@ -170,7 +170,7 @@ the shape one needs, and the two places it fell short, both measured before it w
 
 **The front half exists in the gateway already.** PersonalClaw has one OAuth client
 (`src/personalclaw/oauth_client.py`), which a remote MCP server's sign-in
-(`src/personalclaw/mcp_oauth.py`) and an app's run on. The MCP sign-in discovers an authorization
+(`src/personalclaw/mcp_oauth.py`) runs on, and an app's will. The MCP sign-in discovers an authorization
 server's endpoints through RFC 8414 and OpenID configuration
 (`src/personalclaw/mcp_oauth.py::_server_metadata_urls`); the client runs the code flow with PKCE
 S256 and a single-use 256-bit `state` (`src/personalclaw/oauth_client.py::authorization_url`) and

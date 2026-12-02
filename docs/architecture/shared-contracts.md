@@ -2465,7 +2465,7 @@ Status: planned
 | an MCP server `unknown`, `probing`, still starting (`mcp_status.still_starting`; `mcp_client.py:504`) | as above | `checking` |
 | an MCP server `ok` | as above | `ready` |
 | an MCP server connected but not served (`unserved`): its provider switched off, or failed to load | `as_agents_see_it`, which says which | `switched_off`; `failed` |
-| an MCP sign-in `required` or `signed_out` | `mcp_oauth.py:924-926, :944`; `SignInRequired`, `oauth_client.py:54` | `needs_sign_in` |
+| an MCP sign-in `required` or `signed_out` | `mcp_oauth.py:924-926, :944`; `SignInRequired`, `oauth_client.py:55` | `needs_sign_in` |
 | an MCP server that asked for a scope its sign-in lacks (a recorded step-up) | the connection's auth flow | `needs_access` |
 | an MCP start failure, by its closed cause (`mcp_status.CAUSES`): `missing_value`, `foreign_value`, `bad_name`, `no_command`, `needs_token` | the probe | `needs_setup` |
 | the cause `command_not_found` | the probe | `needs_prerequisite` |
