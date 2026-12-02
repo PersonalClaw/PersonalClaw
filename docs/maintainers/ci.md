@@ -517,7 +517,27 @@ verdict says all it must fix:
   verdict if it completed, else attempt 1's red), posting only while the note is the newest
   verdict, or while the queue commit has no verdict at all (the note never posted); and the sweep beside each Merge run's completion does the same for a note past its
   deadline. One in-place rerun per queue commit: a red on attempt 2 posts, with its retry counted,
-  for the lane's re-enqueue. Pull requests' runs are unchanged.
+  for the lane's re-enqueue, but for jobs no runner took, below. Pull requests' runs are
+  unchanged.
+- **A queue red only for jobs no runner took reruns them again, up to attempt 4.** GitHub cancels
+  a hosted job no runner took about 15 minutes after it is created ("The job was not acquired by
+  Runner of type hosted even after multiple attempts"); on 2026-12-01 it did so to macOS shards
+  six times. Such a job ran nothing of the change, read as `main`'s verdict reads it
+  (`verdict.never_acquired`: cancelled, with no step, no runner name and no runner id, never
+  "cancelled" alone). When every red job of attempt 1 is one, the rerun needs no flake-class red
+  and no retry left, and the queue's time it needs adds the ten-minute wait. The `rerun` job waits
+  ten minutes before each rerun of such jobs, and an attempt red again only for them, each one the
+  note's, reruns them again, up to attempt 4, while the wait and the longest job a runner took on
+  attempt 1 fit before the note's deadline (with no time for the first, it reruns nothing and its
+  fallback posts attempt 1's red). The attempt it stops at is judged: it reran exactly the jobs
+  the attempt before it had red and `results`, each attempt between was red only for jobs no
+  runner took, and its own listing is green, or red again only for such jobs, which posts "no
+  runner took ... on attempts 1 to 4" (or to the attempt it stopped at). A job no runner took on
+  attempt 1 is never named red earlier: `main`'s verdict fills it from the first attempt that ran
+  it, so the notice names only the note's jobs a runner took. The sweep leaves such an attempt to
+  the `rerun` job while another fits, and judges it once none does. The retry note counts no
+  attempt red only for jobs no runner took, so a red after them has its budget as before. A
+  mixed attempt, or a job a runner took and then cancelled, is judged as before.
 - **The dependency review, by main's own read (#4585 step 6):** the poster reads the dependency
   graph's comparison of `main`'s tip with the head itself, both by sha and three dots, so only the
   head's own changes count. It judges it by the action's rule with core's settings, its defaults:

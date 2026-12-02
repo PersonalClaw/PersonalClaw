@@ -40,7 +40,9 @@
 # queue keeps the entry; the `rerun` job reruns those jobs, waits for that attempt and dispatches
 # this poster for the queue commit; and `rerun-fallback` posts attempt 1's red if it ends any
 # other way. The rerun attempt is green only when main's verdict in its `results` is red for
-# nothing but the jobs the note named, each green on attempt 2.
+# nothing but the jobs the note named, each green on the attempt it judges. A red only for jobs
+# no runner took reruns too, with no retry left, and again up to attempt 4, ten minutes apart,
+# while each attempt fits before the note's deadline.
 #
 # The check run is posted with the controller App's token (personalclaw-ci-controller, the one
 # App main-protect will name), minted only when there is one to post and handed only to the
