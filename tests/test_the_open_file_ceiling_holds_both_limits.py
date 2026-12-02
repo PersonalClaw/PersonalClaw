@@ -148,11 +148,21 @@ def test_an_agent_shell_command_that_raises_its_soft_limit_stays_at_the_ceiling(
 def test_the_shim_gets_the_operator_s_ceilings_not_the_defaults(monkeypatch, tmp_path):
     """Only the shim sets the process limit, so a cron child reporting the operator's
     ``sandbox.max_pids`` proves the shim was handed the one read of the operator's ceilings
-    (``ResourceCeilings.from_config``), never ``ResourceCeilings()``'s defaults."""
+    (``ResourceCeilings.from_config``), never ``ResourceCeilings()``'s defaults (0, no limit).
+
+    The ceiling asked for sits under both of this process's limits. An unprivileged child can't go
+    above its hard limit (a macOS runner's is 1333, so 4000 came back as 1333), and macOS also
+    holds the soft limit to ``kern.maxprocperuid`` (8000 on a Mac whose hard limit is 12000, so
+    11999 came back as 8000). Under the soft limit, it is never what the child would inherit
+    without the shim either."""
     from personalclaw.config import loader as loader_mod
 
+    soft, hard = resource.getrlimit(resource.RLIMIT_NPROC)
+    finite = [limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY]
+    pids = min(finite) - 1 if finite else 4000
+    assert pids > 0, (soft, hard)
     cfg = tmp_path / "config.json"
-    cfg.write_text(json.dumps({"sandbox": {"nofile": _CEILING, "max_pids": 4000, "max_rss_mb": 0}}))
+    cfg.write_text(json.dumps({"sandbox": {"nofile": _CEILING, "max_pids": pids, "max_rss_mb": 0}}))
     monkeypatch.setattr(loader_mod, "config_path", lambda: cfg)
     r = _cron(
         monkeypatch,
@@ -165,7 +175,7 @@ def test_the_shim_gets_the_operator_s_ceilings_not_the_defaults(monkeypatch, tmp
         """,
     )
     assert r["status"] == "ok", r
-    assert r["message"] == "4000", r["message"]
+    assert r["message"] == str(pids), (r["message"], soft, hard)
 
 
 class _Planted:
