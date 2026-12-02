@@ -509,9 +509,9 @@ _ONE_OF_EACH = ("docs/vision.md", "src/personalclaw/app.py", "web/src/App.tsx", 
 
 
 def test_no_entry_plan_runs_the_macos_suite_and_every_merge_plan_does() -> None:
-    """The macOS suite holds all five macOS runners for a run: it leaves every pull request's
-    run, a docs-only one included, and stays in every queue run's, whatever changed (a security
-    job is in every plan of its tier)."""
+    """The macOS suite holds three of the five macOS runners for a run: it leaves every pull
+    request's run, a docs-only one included, and stays in every queue run's, whatever changed (a
+    security job is in every plan of its tier)."""
     for path in _ONE_OF_EACH:
         assert "python-suite-macos" not in _plan(path, tier=catalogue.ENTRY_TIER).jobs, path
         assert "python-suite-macos" in _plan(path).jobs, path

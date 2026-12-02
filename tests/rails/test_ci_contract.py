@@ -3376,10 +3376,10 @@ def macos_suite_first_violations(tree: Tree) -> list[str]:
 #: and breadth's macOS jobs share them.
 _MACOS_RUNNERS = 5
 #: The macOS runners one merge-tier run may hold of them: every one. Pull requests run one at a
-#: time and a tested push holds none, so the merge tier's macOS suite runs in as many shards as
+#: time and a tested push holds none, so the merge tier's macOS suite may run in as many shards as
 #: the account has runners, and breadth's macOS jobs queue behind a run that holds them (their
-#: timeouts count only the minutes they run). This was three until the suite's shards ran 20 to 25
-#: minutes, the longest leg of every merge (#3915, #3923).
+#: timeouts count only the minutes they run). It runs in three, so a queue run still starts when
+#: the hosted pool is thin (it was five until a thin macos-26 pool left shards with no runner).
 _MERGE_MACOS = _MACOS_RUNNERS
 #: The macOS runners breadth's jobs may hold at once, so a pull request's run beside a night's
 #: breadth still starts two of its shards at once: the `macos` leg (one shard at a time,
