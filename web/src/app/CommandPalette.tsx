@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState, useId } from 'react'
 import { useFocusTrap } from '../ui/useFocusTrap'
 import { AnimatePresence, motion } from 'framer-motion'
-import { framesMayHaveMoved } from '../ui/framesMayHaveMoved'
+import { FramesMayHaveMovedWhenGone } from '../ui/framesMayHaveMoved'
 import { CornerDownLeft, ArrowRight, MessageSquare, Brain, BookOpen, ListChecks, Keyboard } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { overlayEnter } from '../design/motion'
@@ -170,12 +170,13 @@ export function CommandPalette({ commands, navigate, projectRowsAfter }: {
   return (
     <>
     {open && projectRowsAfter && <PaletteProjectRows onRows={onProjectRows} navigate={navigate} />}
-    {/* Gone from over the page's widget frames: they are coming to rest under the pointer again. */}
-    <AnimatePresence onExitComplete={framesMayHaveMoved}>
+    <AnimatePresence>
       {open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           className="fixed inset-0 z-[var(--z-toast)] flex items-start justify-center px-l pt-[14vh]" data-command-palette=""
           onClick={() => setOpen(false)}>
+          {/* Gone from over the page's widget frames: they are coming to rest under the pointer again. */}
+          <FramesMayHaveMovedWhenGone />
           <div className="absolute inset-0 bg-canvas/70 backdrop-blur-sm" />
           {/* 🔴 THE APP'S KEYBOARD FEATURE ANNOUNCED NOTHING. Measured with the palette open on
               `#/dashboard`: **0** dialogs, **0** listboxes, **0** options for 22

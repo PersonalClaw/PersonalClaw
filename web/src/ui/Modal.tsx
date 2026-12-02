@@ -6,7 +6,7 @@ import { IconButton } from './IconButton'
 import { useFocusTrap } from './useFocusTrap'
 import { spring, physics, expr } from '../design/motion'
 import { SURFACE_WIDTHS } from '../app/appearance'
-import { framesMayHaveMoved } from './framesMayHaveMoved'
+import { useFramesMayHaveMovedWhenGone } from './framesMayHaveMoved'
 import { PhoneSheetRows } from './PhoneSheet'
 import { useIsMobile } from '../app/useIsMobile'
 
@@ -44,7 +44,7 @@ export function Modal({ title, icon, onClose, children, layoutId, size = 'sheet'
   const isMobile = useIsMobile()
   const asSheet = phoneSheet && isMobile
   // Gone from over the page's widget frames: they are coming to rest under the pointer again.
-  useEffect(() => () => framesMayHaveMoved(), [])
+  useFramesMayHaveMovedWhenGone()
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
