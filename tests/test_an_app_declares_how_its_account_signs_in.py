@@ -122,6 +122,9 @@ def test_a_service_on_this_machine_may_be_plain_http():
             "effect must be one of read, change, send",
         ),
         (_with(implies={"mail.modify": "mail.read"}), "implies.mail.modify must be a list"),
+        (_with(implies={'bad scope"': ["mail.read"]}), "which is not a scope name"),
+        (_with(tokenUrl="https://u:p@accounts.example.com/t"), "carries a user name or password"),
+        (_with(revokeUrl="https://user@accounts.example.com/r"), "carries a user name or password"),
     ],
 )
 def test_a_sign_in_it_may_not_declare_is_refused(block, says):
@@ -130,6 +133,24 @@ def test_a_sign_in_it_may_not_declare_is_refused(block, says):
     assert any(says in r for r in refusals), refusals
     assert any(says in r for r in _manifest(block).validate()), "validate() names it too"
     assert sign_in_declaration(_manifest(block)) is None
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://[::1",
+        "https://[bad]/t",
+        "https://accounts.example.com:99999/t",
+        "https://u:p＠a.example/t",
+    ],
+)
+def test_an_address_that_is_no_address_is_refused_by_name_never_raised(address):
+    """🔴 Before: ``urlsplit``'s ValueError came out of ``validate()``, so an install read a bare
+    error instead of the field that was wrong."""
+    refusals = _manifest(_with(tokenUrl=address)).validate()
+    assert any(
+        r.startswith("settings.signIn.tokenUrl (") and "not an address" in r for r in refusals
+    ), refusals
 
 
 def test_an_app_that_declares_a_sign_in_requires_the_core_feature():
