@@ -2024,17 +2024,21 @@ joins that group on a Dependabot pull request's close.
 ### `test-macos`
 
 Pull requests into `main` run the suite on `macos-26` with Python 3.13 (`python-suite-macos`, the
-`test-macos` leg of the shard plan), in five shards of whole test files planned from macOS's own
+`test-macos` leg of the shard plan), in three shards of whole test files planned from macOS's own
 durations, two xdist workers each (a macOS runner's memory holds it there: at three workers its
 7 GiB with no swap ran under real pressure, #3923) and no coverage. The macOS leg splits on its
-own: five shards beside `python-suite`'s three, each
+own: three shards beside `python-suite`'s three, each
 listing its own share of its own leg, and the shard plan holds every file in exactly one shard of
 each. With `python-suite` on Ubuntu and 3.12, every
 change that merges has run both operating systems and both Pythons. The security corpus is the exception: no shard collects it, so a pull request
 runs it once, in `security`, on Ubuntu and 3.12, and breadth runs it each night on macOS on
-3.13. The five shards take every macOS runner the account runs at once (the free plan's five),
-as a merge-tier run may: pull requests run one at a time, and at three shards the suite's shards
-were the longest leg of every merge (14 to 25 minutes each; five bring the slowest to about 14). Breadth's macOS jobs hold at most three at once
+3.13. The three shards take three of the five macOS runners the account runs at once (the free
+plan's five), so a queue run still starts with two of them taken or missing. At five shards a run
+held every one, and when the hosted `macos-26` pool ran thin (mostly 12 to 15 UTC and 19 to 22
+UTC; 23 to 07 UTC almost never) a shard waited past its limit with no runner while the others had
+passed, and the entry left the queue. At three the shards run about 29 minutes each (80 to 95
+shard-minutes a run, measured on 12-01 and 12-02), inside the 50-minute limit.
+Breadth's macOS jobs hold at most three at once
 (`rails-macos` beside the `macos` leg, which runs one shard at a time with `max-parallel: 1`, or
 beside `security-macos` and `planned-ids-macos`, which wait for it), so a pull request's run
 beside a night's breadth always starts two of its shards, and the rest queue until breadth frees a
