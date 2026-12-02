@@ -377,7 +377,10 @@ _LAYERS = {
 async def test_closing_a_layer_closes_the_stream_it_passes_on(build, monkeypatch):
     """Red before the fix, for every layer: the stream it passed on was left open."""
     layer, beneath = build(monkeypatch)
-    first = await asyncio.wait_for(anext(layer), timeout=5)
+    # No clock of its own: every layer's first event is its fake's, yielded at once, and a layer
+    # that never passes it on hangs into the suite's per-test timeout (pyproject's `--timeout`).
+    # A 5 s wait here was missed by a busy 3-vCPU runner on a layer that does pass it on.
+    first = await anext(layer)
     assert first.kind == EVENT_TEXT_CHUNK and first.text == "Reading the incident report"
     assert beneath and not _closed(beneath), "vacuity: the stream beneath is open while read"
 
@@ -471,7 +474,9 @@ async def test_the_chat_closes_a_turn_whose_reading_fails_part_way(tmp_path, mon
         raise RuntimeError("the answer could not be shown")
 
     monkeypatch.setattr(type(session), "stream_chunk", fails)
+    # A chat that left the turn open would wait on it for good: the suite's per-test timeout is
+    # the bound, not a clock of this test's own (see the first test above).
     with _patch_stats():
-        await asyncio.wait_for(run_chat(state, session, "Summarise the report"), timeout=10)
+        await run_chat(state, session, "Summarise the report")
     assert session._last_turn_errored, "vacuity: the reading failed part way"
     assert _closed(turn.streams)
