@@ -54,6 +54,14 @@ expires = 2026-12-05
 [[waiver]]
 file = "package-lock.json"
 scope = "npm-audit"
+reference = "tar GHSA-9hmx-4f52-v64x"
+owner = "maintainers"
+reason = "High: a decompressed stream within the ratio limit is buffered in memory with no backpressure, and zero-size entries queue without bound, so a crafted archive exhausts memory when tar reads it (tar below 8.0.0). tar 7.5.21 is in the lock only as a dev package, reached through three build tools: @capacitor/cli, which unpacks the platform templates it ships with; app-builder-lib, which unpacks the build toolsets it downloads from electron-builder's own binary releases and checks against the checksums it carries; and node-gyp, through @electron/rebuild, which unpacks Electron's headers from Electron's headers site and checks them against that site's SHASUMS256. No first-party code imports tar, the app ships none of it, and nothing a user or an app supplies is unpacked with it, so a crafted archive has no way in. The fix is tar 8.0.0, outside the three tools' ^7.5 ranges, published on 2026-11-28, inside the 7-day cooldown the lockfiles keep; no release of the three tools takes tar 8 yet. This advisory was published on 2026-12-02, after the other tar waivers were written. This ends on 2026-12-05, when tar 8.0.2 has cleared the cooldown: tar then moves to 8 for those tools, checked against how each of them calls it, and this waiver, matching nothing, fails the run until it is deleted."
+expires = 2026-12-05
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
 reference = "tar GHSA-ffhw-4r4q-5cwv"
 owner = "maintainers"
 reason = "High: a global PAX extended header injects an attacker-controlled linkpath into parsed entries, past strict-mode validation, when tar reads a crafted archive (tar below 8.0.0). tar 7.5.21 is in the lock only as a dev package, reached through three build tools: @capacitor/cli, which unpacks the platform templates it ships with; app-builder-lib, which unpacks the build toolsets it downloads from electron-builder's own binary releases and checks against the checksums it carries; and node-gyp, through @electron/rebuild, which unpacks Electron's headers from Electron's headers site and checks them against that site's SHASUMS256. No first-party code imports tar, the app ships none of it, and nothing a user or an app supplies is unpacked with it, so a crafted archive has no way in. The fix is tar 8.0.0, outside the three tools' ^7.5 ranges, published on 2026-11-28, inside the 7-day cooldown the lockfiles keep; no release of the three tools takes tar 8 yet. This ends on 2026-12-05, when tar 8.0.2 has cleared the cooldown: tar then moves to 8 for those tools, checked against how each of them calls it, and this waiver, matching nothing, fails the run until it is deleted."
@@ -129,4 +137,12 @@ scope = "npm-audit"
 reference = "tar GHSA-wpwg-r92p-fjjh"
 owner = "maintainers"
 reason = "High: incomplete NUL-byte truncation in ustar, GNU and PAX names causes name differentials and async crashes, when tar reads a crafted archive (tar below 8.0.0). tar 7.5.21 is in the lock only as a dev package, reached through three build tools: @capacitor/cli, which unpacks the platform templates it ships with; app-builder-lib, which unpacks the build toolsets it downloads from electron-builder's own binary releases and checks against the checksums it carries; and node-gyp, through @electron/rebuild, which unpacks Electron's headers from Electron's headers site and checks them against that site's SHASUMS256. No first-party code imports tar, the app ships none of it, and nothing a user or an app supplies is unpacked with it, so a crafted archive has no way in. The fix is tar 8.0.0, outside the three tools' ^7.5 ranges, published on 2026-11-28, inside the 7-day cooldown the lockfiles keep; no release of the three tools takes tar 8 yet. This ends on 2026-12-05, when tar 8.0.2 has cleared the cooldown: tar then moves to 8 for those tools, checked against how each of them calls it, and this waiver, matching nothing, fails the run until it is deleted."
+expires = 2026-12-05
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "tar GHSA-xm6h-2993-3ch9"
+owner = "maintainers"
+reason = "High: path reservations grow quadratically with a symlink linkpath's depth, so a crafted archive kills the process out of memory when tar reads it (tar below 8.0.0). tar 7.5.21 is in the lock only as a dev package, reached through three build tools: @capacitor/cli, which unpacks the platform templates it ships with; app-builder-lib, which unpacks the build toolsets it downloads from electron-builder's own binary releases and checks against the checksums it carries; and node-gyp, through @electron/rebuild, which unpacks Electron's headers from Electron's headers site and checks them against that site's SHASUMS256. No first-party code imports tar, the app ships none of it, and nothing a user or an app supplies is unpacked with it, so a crafted archive has no way in. The fix is tar 8.0.0, outside the three tools' ^7.5 ranges, published on 2026-11-28, inside the 7-day cooldown the lockfiles keep; no release of the three tools takes tar 8 yet. This advisory was published on 2026-12-02, after the other tar waivers were written. This ends on 2026-12-05, when tar 8.0.2 has cleared the cooldown: tar then moves to 8 for those tools, checked against how each of them calls it, and this waiver, matching nothing, fails the run until it is deleted."
 expires = 2026-12-05
