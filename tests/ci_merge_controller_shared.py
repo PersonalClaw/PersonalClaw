@@ -37,6 +37,7 @@ GATE_FILTERS: dict[str, list[str]] = {
         _WORKFLOWS + "release-artifacts.yml",
         _WORKFLOWS + "release-image-tooling.yml",
         "tools/ci/oci_layout.py",
+        "tools/ci/pull_retry.sh",
     ],
 }
 

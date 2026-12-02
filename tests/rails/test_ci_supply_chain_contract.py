@@ -75,6 +75,8 @@ _QEMU_IMAGE = _pinned(
     _ARTIFACTS_YML, r"^\s*image: docker\.io/tonistiigi/(binfmt:[\w.-]+@sha256:[0-9a-f]{64})$"
 )
 _QEMU_AMD64 = _QEMU_IMAGE.rsplit(":", 1)[1]
+#: The whole QEMU reference the release pins, for a planted QEMU action.
+_QEMU_IMAGE_REF = f"docker.io/tonistiigi/{_QEMU_IMAGE}"
 _QEMU_INDEX = _pinned(
     _ARTIFACTS_YML,
     r"# tonistiigi/binfmt:[\w.-]+, the linux/amd64 manifest[^\n]*\n"
@@ -87,6 +89,9 @@ _UBUNTU_INDEX = _pinned(
 _BUILDKIT_AMD64 = _pinned(
     _ARTIFACTS_YML, r"^\s*driver-opts: image=moby/buildkit:[\w.-]+@sha256:([0-9a-f]{64})$"
 )
+#: BuildKit as the smokes and the release pull it through the retry, and the release's build action.
+_BUILDKIT_REF = f"moby/buildkit:v0.34.0@sha256:{_BUILDKIT_AMD64}"
+_BUILD_PUSH = "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"
 #: setup-qemu-action as the layout smoke pins it today, the anchor of its moved-alone plant.
 _TOOLING_QEMU_ACTION = _pinned(_TOOLING, r"(docker/setup-qemu-action@[0-9a-f]{40})")
 _BUILDKIT_INDEX = _pinned(
@@ -2149,6 +2154,116 @@ SUPPLY_CHAIN_ROWS: tuple[Row, ...] = (
                 "# These three steps are",
                 "# These steps are",
                 fails=False,
+            ),
+        ),
+    ),
+    # Every registry pull runs through tools/ci/pull_retry.sh, and the helper runs nothing else.
+    _supply_row(
+        "pull-retry",
+        ("pull-retry",),
+        (
+            _run_step(
+                "docker pull busybox", expect="`docker pull` runs outside tools/ci/pull_retry.sh"
+            ),
+            _run_step("docker buildx build .", expect="`docker buildx build` runs outside"),
+            _run_step("docker build -t local:1 .", expect="`docker build` runs outside"),
+            _run_step(
+                "skopeo inspect --raw docker://ghcr.io/acme/app:1",
+                expect="`skopeo inspect` runs outside",
+            ),
+            _run_step(
+                "skopeo copy --override-os linux docker://ghcr.io/acme/app:1 oci:here",
+                expect="`skopeo copy` runs outside",
+            ),
+            # A push is not a pull, and the helper runs a pull and nothing else, a test least of
+            # all.
+            _run_step("skopeo copy oci-archive:here docker://ghcr.io/acme/app:1", fails=False),
+            _run_step(
+                "sh tools/ci/pull_retry.sh skopeo copy oci-archive:here "
+                "docker://ghcr.io/acme/app:1",
+                expect="which runs a registry pull and nothing else",
+            ),
+            _run_step(
+                "sh tools/ci/pull_retry.sh python -m pytest tests",
+                expect="runs `python -m pytest` through tools/ci/pull_retry.sh",
+            ),
+            _run_step("sh tools/ci/pull_retry.sh docker pull busybox", fails=False),
+            _run_step("sh tools/ci/pull_retry.sh --stdin docker buildx build -", fails=False),
+            # A run of an image nobody pulled pulls it; one the job built or pulled first does not.
+            _run_step(
+                "docker run --rm busybox true", expect="runs busybox, which no earlier step pulls"
+            ),
+            _planted_workflow(
+                "a run of an image pulled through the retry first",
+                "      - run: sh tools/ci/pull_retry.sh docker pull busybox\n"
+                "      - run: docker run --rm busybox true\n",
+                fails=False,
+            ),
+            _planted_workflow(
+                "a run of an image the job built",
+                "      - run: sh tools/ci/pull_retry.sh docker build -t local:1 .\n"
+                "      - run: docker run --rm local:1 true\n",
+                fails=False,
+            ),
+            # setup-buildx starts BuildKit from the image an earlier step pulled through the retry.
+            _plant(
+                "the smoke's BuildKit pull gone",
+                _TOOLING,
+                f"sh tools/ci/pull_retry.sh docker pull {_BUILDKIT_REF}",
+                "true",
+                expect="starts BuildKit from moby/buildkit",
+            ),
+            _plant(
+                "the smoke pulling another BuildKit",
+                _TOOLING,
+                f"docker pull moby/buildkit:v0.34.0@sha256:{_BUILDKIT_AMD64}",
+                "docker pull moby/buildkit:v0.34.0@sha256:" + "c" * 64,
+                expect="starts BuildKit from moby/buildkit",
+            ),
+            # The smoke's build, the release's read-back and the image job's build.
+            _plant(
+                "the smoke's build outside the retry",
+                _TOOLING,
+                "sh tools/ci/pull_retry.sh --stdin docker buildx build "
+                "--platform linux/amd64,linux/arm64 "
+                "--output type=cacheonly",
+                "docker buildx build --platform linux/amd64,linux/arm64 --output type=cacheonly",
+                expect=(
+                    "pin-smoke Build a two-platform image (no push): `docker buildx build` runs "
+                    "outside"
+                ),
+            ),
+            _plant(
+                "the release reading its tags back outside the retry",
+                _RELEASE_YML,
+                'sh tools/ci/pull_retry.sh skopeo inspect --raw "docker://$ref"',
+                'skopeo inspect --raw "docker://$ref"',
+                expect="images Push the layout, every digest kept: `skopeo inspect` runs outside",
+            ),
+            _plant(
+                "the image job's build outside the retry",
+                catalogue.CATALOGUE,
+                '"sh", "tools/ci/pull_retry.sh", "docker", "build"',
+                '"docker", "build"',
+                expect="image command 1: `docker build` runs outside",
+            ),
+            _append(
+                "a repository script pulling outside the retry",
+                "tools/ci/planted.sh",
+                "#!/bin/sh\ndocker pull busybox\n",
+                expect="tools/ci/planted.sh: `docker pull` runs outside",
+            ),
+            # An action that pulls inside itself is one no step can retry.
+            _planted_workflow(
+                "a QEMU action",
+                f"      - uses: {_TOOLING_QEMU_ACTION} # v4.4.0\n"
+                f"        with:\n          image: {_QEMU_IMAGE_REF}\n",
+                expect="pulls its QEMU image itself",
+            ),
+            _planted_workflow(
+                "a build action",
+                f"      - uses: {_BUILD_PUSH} # v7.4.0\n" "        with:\n          push: false\n",
+                expect="builds inside the action",
             ),
         ),
     ),

@@ -165,4 +165,46 @@ reason = "Reruns the failed jobs of one queue commit's run whose red is flake-cl
 # reason. An expired entry, one more than 30 days out, one that matches nothing or more than one
 # violation, and one missing a field all fail. `file`, `scope` and `reference` are the
 # violation's own, as the row prints them; on the expiry day CI goes red, which is the point.
-# There are none.
+# The five below are the pulls the pull-retry rule found inside the release's images job and
+# the smokes' QEMU actions, which its follow-up moves to steps that run through
+# tools/ci/pull_retry.sh.
+
+[[exception]]
+file = ".github/workflows/release-artifacts.yml"
+scope = "pull-retry"
+reference = "images docker/setup-qemu-action"
+owner = "maintainers"
+reason = "setup-qemu-action runs its own docker pull of the binfmt image, even after it loads the image from its cache, so no step around it can retry a Docker Hub 429. The follow-up moves QEMU's install to a run step that pulls the same pinned image through tools/ci/pull_retry.sh, in the release's images job and both smokes, pin for pin."
+expires = 2026-12-30
+
+[[exception]]
+file = ".github/workflows/release-image-tooling.yml"
+scope = "pull-retry"
+reference = "pin-smoke docker/setup-qemu-action"
+owner = "maintainers"
+reason = "setup-qemu-action runs its own docker pull of the binfmt image, even after it loads the image from its cache, so no step around it can retry a Docker Hub 429. The follow-up moves QEMU's install to a run step that pulls the same pinned image through tools/ci/pull_retry.sh, in the release's images job and both smokes, pin for pin."
+expires = 2026-12-30
+
+[[exception]]
+file = ".github/workflows/release-image-tooling.yml"
+scope = "pull-retry"
+reference = "layout-smoke docker/setup-qemu-action"
+owner = "maintainers"
+reason = "setup-qemu-action runs its own docker pull of the binfmt image, even after it loads the image from its cache, so no step around it can retry a Docker Hub 429. The follow-up moves QEMU's install to a run step that pulls the same pinned image through tools/ci/pull_retry.sh, in the release's images job and both smokes, pin for pin."
+expires = 2026-12-30
+
+[[exception]]
+file = ".github/workflows/release-artifacts.yml"
+scope = "pull-retry"
+reference = "images Build the image for both arches with supply-chain attestations, to an OCI layout"
+owner = "maintainers"
+reason = "docker/build-push-action pulls the Dockerfiles' bases inside itself, where no step can retry a registry's 429 or 5xx. The follow-up builds the release's images with docker buildx build through tools/ci/pull_retry.sh, its attestations and layout output unchanged."
+expires = 2026-12-30
+
+[[exception]]
+file = ".github/workflows/release-artifacts.yml"
+scope = "pull-retry"
+reference = "images docker/setup-buildx-action"
+owner = "maintainers"
+reason = "setup-buildx starts the BuildKit image the daemon holds, pulling it if missing; the release's images job has no step yet that pulls it through tools/ci/pull_retry.sh first. The follow-up adds that pull with the job's other moves, where the release's single-build rail is read again."
+expires = 2026-12-30

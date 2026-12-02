@@ -977,6 +977,7 @@ inputs = [
   "scripts/install_git_hooks.sh",
   "scripts/installed_bundled_model_probe.py",
   "tools/docker_single_container_smoke.py",
+  "tools/ci/pull_retry.sh",
 ]
 external_inputs = ["package-index"]
 toolchain = []
@@ -984,7 +985,8 @@ cache = []
 security = "ordinary"
 timeout_min = 60
 command = [
-  { argv = ["docker", "build", "--file", "deploy/docker/Dockerfile.backend", "--target", "runtime", "--iidfile", "{runner_temp}/gateway-image.id", "."] },
+  # Through the retry (tools/ci/pull_retry.sh): the build pulls the Dockerfile's bases.
+  { argv = ["sh", "tools/ci/pull_retry.sh", "docker", "build", "--file", "deploy/docker/Dockerfile.backend", "--target", "runtime", "--iidfile", "{runner_temp}/gateway-image.id", "."] },
   { argv = ["python3", "tools/docker_single_container_smoke.py", "--image-id-file", "{runner_temp}/gateway-image.id"] },
 ]
 
