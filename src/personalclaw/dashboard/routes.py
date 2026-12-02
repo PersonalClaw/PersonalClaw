@@ -90,6 +90,27 @@ def _register_agent_routes(app: web.Application) -> None:
     app.router.add_delete("/api/agents/{name}", handlers.api_personalclaw_agent_delete)
 
 
+def _register_owner_settings_routes(app: web.Application) -> None:
+    """Owner-only settings routes registered together: the model prices, the requests waiting on a
+    busy local model, whether the microphone is live, and how new chats in a project start."""
+    # The prices model calls are counted at (Settings → Usage → Model prices): the owner's.
+    from personalclaw.dashboard.handlers.model_rates import register_model_rates_routes
+
+    register_model_rates_routes(app)
+    # The requests you are waiting for while a local model is busy, and moving one on now.
+    from personalclaw.dashboard.handlers.model_waits import register_model_waits_routes
+
+    register_model_waits_routes(app)
+    # Whether the microphone is live, as the desktop shell says it (#3833): the owner's only.
+    from personalclaw.dashboard.handlers.listening import register_listening_routes
+
+    register_listening_routes(app)
+    # How new chats in a project start (#4256): the owner's only.
+    from personalclaw.dashboard.handlers.project_defaults import register_project_defaults_routes
+
+    register_project_defaults_routes(app)
+
+
 def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> None:
     """Register the dashboard's page and API routes on *app*, in the order they match.
 
@@ -319,18 +340,7 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
     from personalclaw.dashboard.handlers.model_telemetry import register_model_telemetry_routes
 
     register_model_telemetry_routes(app)
-    # The prices model calls are counted at (Settings → Usage → Model prices): the owner's.
-    from personalclaw.dashboard.handlers.model_rates import register_model_rates_routes
-
-    register_model_rates_routes(app)
-    # The requests you are waiting for while a local model is busy, and moving one on now.
-    from personalclaw.dashboard.handlers.model_waits import register_model_waits_routes
-
-    register_model_waits_routes(app)
-    # Whether the microphone is live, as the desktop shell says it (#3833): the owner's only.
-    from personalclaw.dashboard.handlers.listening import register_listening_routes
-
-    register_listening_routes(app)
+    _register_owner_settings_routes(app)
     # The buddy's policy (#3901): its knobs and the notification posture, the owner's only.
     from personalclaw.dashboard.handlers.buddy import register_buddy_routes
 

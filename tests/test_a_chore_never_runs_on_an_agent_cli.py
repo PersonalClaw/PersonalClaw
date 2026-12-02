@@ -229,7 +229,10 @@ async def _detail(state, session) -> dict:
     """The chat as its page reads it, on opening it and after each turn."""
     from personalclaw.dashboard.chat_handlers import api_chat_session_detail
 
-    request = SimpleNamespace(app={"state": state}, match_info={"session": session.key}, query={})
+    # A request of yours, as aiohttp's reads one: nothing stored on it names an app.
+    request = SimpleNamespace(
+        app={"state": state}, match_info={"session": session.key}, query={}, get=lambda k, d=None: d
+    )
     return json.loads((await api_chat_session_detail(request)).body)
 
 

@@ -2436,6 +2436,14 @@ export interface WorkBoard {
 /** `GET/PUT /api/projects/settings`: the default project (`""` for none) and the pinned
  *  projects, in the owner's order. Either key alone is a whole `PUT`. */
 export interface ProjectSettings { default_project_id: string; pinned_project_ids: string[] }
+/** `GET/PUT /api/project-defaults/{id}` (#4256): how new chats in a project start, every key
+ *  optional. A new chat keeps a copy of them from its start, so a save changes new chats only. */
+export interface ProjectDefaults {
+  agent?: string; model?: string; effort?: '' | 'low' | 'medium' | 'high' | 'max'
+  permission_mode?: 'normal' | 'trust_reads'; extra_folders?: string[]
+  starters?: { title: string; prompt: string }[]
+}
+export interface ProjectDefaultsRead { defaults: ProjectDefaults; revision: string; effective_global: Record<string, unknown> }
 /** The server-side cap on a project or task-list NAME, mirroring `hierarchy.MAX_NAME_LEN`.
  *  Kept in step by `projectNameCap.test.ts`, which reads the Python constant — a name field
  *  bounded here but not there (or vice versa) is exactly the drift that let 3000 characters
@@ -10567,6 +10575,12 @@ export const api = {
   // every browser; `""` when none, or when the stored one is deleted or archived.
   projectSettings: () => get<ProjectSettings>('/api/projects/settings'),
   updateProjectSettings: (body: Partial<ProjectSettings>) => put<ProjectSettings>('/api/projects/settings', body),
+  // A project's defaults are replaced whole, so the save names the revision its read reported, the
+  // consent resend too (a save that loosens asks first, `securityConsent.ts`).
+  projectDefaults: (id: string) => get<ProjectDefaultsRead>(`/api/project-defaults/${encodeURIComponent(id)}`),
+  updateProjectDefaults: (id: string, defaults: ProjectDefaults, base: string) =>
+    withSecurityConsent((c) => put<{ defaults: ProjectDefaults; revision: string }>(`/api/project-defaults/${encodeURIComponent(id)}`,
+      c ? { defaults, confirm: true } : { defaults }, basedOn(base))),
   // Render the marker-fenced PClaw context block into the project's
   // bound workspace_dir adapter files (CLAUDE.md / AGENTS.md / .cursorrules), replace-
   // in-place. Gated server-side on legibility.context_adapters + a bound workspace_dir.

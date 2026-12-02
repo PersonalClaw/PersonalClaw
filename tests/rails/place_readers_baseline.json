@@ -14,7 +14,6 @@
       "session": 1
     },
     "dashboard/chat_handlers.py::api_chat_session_create": {
-      "project": 1,
       "session": 1
     },
     "dashboard/chat_handlers.py::api_chat_session_detail": {

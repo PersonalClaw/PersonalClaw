@@ -233,6 +233,9 @@ def _project_payload(
     PUT writing it must name in ``If-Match`` (``personalclaw/stale_write.py``). The other fields
     are one scalar each, so a write of one is the edit the user made and needs no base."""
     d = project.to_dict()
+    # How the project's new chats start is the owner's to read, on its own route
+    # (`/api/project-defaults`, which no app reaches); an app reads projects here.
+    d.pop("defaults", None)
     d["context_dir"] = str(store.context_dir(project.id))
     if list_counts is None:
         d["task_list_count"] = len(store.list_task_lists(project_id=project.id))
@@ -321,6 +324,11 @@ async def api_projects_create(request: web.Request) -> web.Response:
     manifest declares (``apps/permissions.ROUTE_AUTHZ``, ``owner_only_fields``)."""
     body = await json_object_body(request)
     name = require_string(body, "name")
+    if "defaults" in body:
+        # Refused, not dropped: a 201 would say they were set. Only the owner's route sets them.
+        return web.json_response(
+            {"error": "a project's defaults are set on /api/project-defaults/{id}"}, status=400
+        )
     store = _store()
     workspace_dir = string_field(body, "workspace_dir")
     refusal = _workspace_refusal(workspace_dir)

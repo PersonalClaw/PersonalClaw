@@ -3619,7 +3619,7 @@ agent's `default_dir`).
 | `folder` | str | the working folder, resolved; "" for none |
 | `works_in` | `folder` \| `worktree` \| `sandbox` | where the chat works: its folder, its own worktree of that folder's repository, or a sandbox tier; `folder` until the changes that make a chat work in a worktree or a sandbox |
 | `source_folder` | str | the folder whose memory, trust and folder skills the session uses: `folder`, except for a chat in its own worktree, whose source folder is the folder it was cut from |
-| `extra_folders` | `[{path, origin: project \| access, access: read \| read_write, lasts: turn \| chat \| null}]` | a chat's only: the folders the owner granted it (`origin: access`, from the chat record's `access_grants`), present only for the owner's own attended turns, and the project's extra folders (`lasts: null`) once project defaults (§13.3) add them; read by the native file tools, never by `run_bounds` |
+| `extra_folders` | `[{path, origin: project \| access, access: read \| read_write, lasts: turn \| chat \| null}]` | a chat's only: the folders the owner granted it (`origin: access`, from the chat record's `access_grants`), present only for the owner's own attended turns, and the project's extra folders (`origin: project`, `lasts: null`, from the copy of its project's defaults the chat took at its start, §13.3), on the same turns; read by the native file tools, never by `run_bounds` |
 | `partition` | str | the id of the memory partition `memory_locality.partition_for(source_folder)` gives: "" for the global memory, else its directory's name (keyed by the folder; keying by the folder's repository is the memory theme's change) |
 | `agent_partition` | str | the memory partition of the session's own agent when it is a kept agent; joins the place with the kept agent's partition, and is not answered until then |
 | `trusted` | bool | the project trust decision for `source_folder` |
@@ -3680,6 +3680,44 @@ shrinks; a project's; another record's).
 ### 13.3 Project defaults
 
 Status: planned
+
+Built in part (#4256): the store, the owner's route, the precedence and its words, and what a new
+chat takes at its start. The permission-mode floor is the next part; until it lands a saved
+`permission_mode` is checked and kept, and seeds nothing. **A project edit affects new chats only**:
+where the design below has the agent, model and effort apply at the next turn, a chat takes them
+once, at its start, and a running chat never changes under its owner.
+
+As built:
+
+- **Taken at the start.** A new chat in a project records a copy of the project's defaults when it is
+  made (`tasks.project_defaults.taken`, kept in the chat record's `project_defaults`) and reads that
+  copy from then on, so a later edit of the project changes the chats made after it and never one
+  already running. A kept chat a name opens takes none.
+  - Its agent (when the request names none) and its effort become the chat's at its start.
+  - Its model is a choice of its own in `provider_bridge._inner_model`, after the chat's pick and
+    before the agent's pin; a model that cannot serve is said as "project Billing API's model", and
+    how the model was chosen names it too.
+  - The chat starts in the project's bound folder, else its agent's declared one. An agent switch
+    keeps a project chat in its folder (`config.loader.resolve_session_workspace`'s
+    `project_folder`).
+  - Its extra folders reach the chat only through its place (`place.extra_folders`, origin
+    `project`, `read_write`, `lasts: null`), for the owner's own attended turns as an access grant
+    does, and through no other tool-root list.
+  - The starters are served in `effective.starters` for the empty thread.
+- **The keys `effective` answers** are `agent`, `model`, `effort`, `folder`, `extra_folders` and
+  `starters`; `permission_mode` joins them with its floor. `GET /api/chat/sessions/{session}` serves
+  `place` and `effective` to the owner (an app's read of its own chat carries neither).
+- **The route.** `GET /api/project-defaults/{project_id}` answers `{defaults, revision,
+  effective_global}`; `PUT` takes `{"defaults": {...}}` and answers `{defaults, revision}`, or
+  `400 project_default_invalid` (naming the key in `error.key`), `400 project_default_refused`,
+  `400 confirmation_required`, `404 project_not_found`, `409 stale_write` or `428
+  revision_required`. An agent's tools (the internal secret) are refused as an app is (`403
+  project_defaults_owner_only`). `posture_changed` does not exist yet, so a save sends nothing.
+- **One writer.** `HierarchyStore.set_project_defaults` is called from the route alone
+  (`tests/rails/test_project_defaults_have_one_writer_tree.py`); `POST` and `PUT /api/projects` refuse
+  a body naming `defaults`, the project reads omit them, and an import never carries them.
+
+The design:
 
 `Project` gains `defaults` (optional, every key optional), written only by the owner's route (an agent's
 project tools make a project with none):

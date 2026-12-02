@@ -213,6 +213,7 @@ class _ChatSession(ChatQueue):
         "mode",
         "workspace_dir",
         "project_id",
+        "project_defaults",
         "created_at",
         "messages",
         "_stream",
@@ -314,6 +315,10 @@ class _ChatSession(ChatQueue):
         # its project's workspace + loop history + context-dir locations, so
         # every loop + chat under a project shares one cohesive context. "" = unscoped.
         self.project_id: str = project_id
+        # The copy of its project's defaults the chat took when it was made
+        # (`tasks.project_defaults.taken`), kept in its record and read from then on, so a later
+        # edit of the project changes no chat already running. {} = it took none.
+        self.project_defaults: dict = {}
         # When set, this dashboard session is linked to another session's
         # conversation (e.g. a cron-{id} chat threaded to its cron:{id} agent
         # session). Drives the "Continue" affordance + bidirectional threading.
@@ -2334,13 +2339,16 @@ class DashboardState(DashboardWebSocketState, DashboardApprovalState):
         app: str = "",
         project_id: str = "",
         created_by_app: str = "",
+        project_defaults: dict[str, Any] | None = None,
+        reasoning_effort: str = "",
     ) -> _ChatSession:
         """Return existing session or create a new one. With no *name*, the new chat is given
         one no chat has (:func:`~personalclaw.dashboard.chat_names.new_chat_name`).
 
         A *name* a chat is kept under makes that chat, its record and whole transcript
         (``chat_persistence.open_kept_chat``), as an open one is returned as it is: the other
-        arguments shape a new chat only.
+        arguments shape a new chat only, *project_defaults* (the copy of its project's defaults a
+        new chat keeps) and *reasoning_effort* included.
 
         ``app`` is the origin tag (a hidden worker's, a channel's). ``created_by_app`` is the
         VERIFIED identity of the app whose request starts the conversation, which only a route
@@ -2381,6 +2389,9 @@ class DashboardState(DashboardWebSocketState, DashboardApprovalState):
                 memory_mode=memory_mode or "persistent",
                 project_id=project_id,
             )
+            # What a new chat in a project took from it (`chat_defaults.start_in`).
+            session.project_defaults = dict(project_defaults or {})
+            session.reasoning_effort = reasoning_effort
         session._on_message = self._broadcast_chat_message
         session._channel_link_of = functools.partial(channel_links.chat_link, self, name)
         held_tab = persisted.get("tab_id") if persisted else None

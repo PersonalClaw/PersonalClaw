@@ -22,9 +22,9 @@ from personalclaw.config.loader import (
     AppConfig,
     default_workspace_dir,
     resolve_agent_bindings,
-    resolve_session_workspace,
 )
 from personalclaw.dashboard import (
+    chat_defaults,
     chat_drain,
     chat_intake,
     chat_phase,
@@ -1221,6 +1221,9 @@ async def api_chat_session_detail(request: web.Request) -> web.Response:
         **(_started_by(session.created_by_app, {}) if app_chat else {}),
         # Its memory mode and its project, as the session list returns them (`_session_scope`).
         **_session_scope(session),
+        # Where it works, and each value it starts from with where it came from (#4256): the
+        # owner's to read, as the folders its project gave it are, so an app's read has neither.
+        **({} if request.get("app") else _place_and_effective(session)),
         # Reply style and explanations, each RESOLVED (the style with its preview), as for
         # memory_mode: the composer must restore to what actually takes effect, and it must
         # not re-derive either resolution order to work that out.
@@ -1309,27 +1312,11 @@ async def api_chat_session_create(request: web.Request) -> web.Response:
     model = body.get("model", "")
     project_id = str(body.get("project_id", "") or "")
 
-    # Resolve the agent's default working directory from its bindings.
-    workspace_dir = ""
-    try:
-        cfg = AppConfig.load()
-        if agent and agent in cfg.agents:
-            workspace_dir = resolve_session_workspace(cfg, agent)
-    except Exception:
-        logger.warning("Failed to resolve bindings for session create", exc_info=True)
-    # A project-bound chat works in the project's bound workspace (so file tools +
-    # memory scope to the project's codebase). The project's workspace wins over the
-    # agent default; falls back to the agent default when the project has none.
-    if project_id:
-        try:
-            from personalclaw.tasks.hierarchy import HierarchyStore
-
-            proj = HierarchyStore().get_project(project_id)
-            pdir = str(getattr(proj, "workspace_dir", "") or "") if proj else ""
-            if pdir:
-                workspace_dir = pdir
-        except Exception:
-            logger.debug("project workspace resolve failed for %s", project_id, exc_info=True)
+    # What a new chat in a project takes from it (`chat_defaults.start_in`): the copy of its
+    # defaults it keeps, the project's agent when the request names none, the project's bound
+    # folder (else the agent's declared one), and its effort. A kept chat a name opens takes none.
+    start = chat_defaults.start_in(project_id, agent=agent if isinstance(agent, str) else "")
+    agent, workspace_dir = start.agent or agent, start.folder
 
     try:
         memory_mode = body.get("memory_mode", "persistent")
@@ -1348,6 +1335,8 @@ async def api_chat_session_create(request: web.Request) -> web.Response:
             ephemeral=bool_field(body, "ephemeral", default=False),
             created_by_app=request.get("app", ""),
             project_id=project_id,
+            project_defaults=start.taken,
+            reasoning_effort=start.effort,
         )
     except ValueError as exc:
         return web.json_response({"error": str(exc)}, status=409)
@@ -3368,6 +3357,20 @@ def _explain_payload(session: _ChatSession) -> dict[str, object]:
         "explain_source": resolved.source,
         "explain_default": default,
     }
+
+
+def _place_and_effective(session: _ChatSession) -> dict[str, object]:
+    """``{place, effective}`` for *session*'s detail: where it works, as its owner's own turn reads
+    it (``place.of_session``), and each value it starts from with its origin and the words that
+    origin is said in (``chat_defaults.effective_of``). A place that cannot be read is ``None``."""
+    from personalclaw import memory_locality, place  # noqa: F401 - memory_locality wires place
+
+    try:
+        where = place.of_session(session, asked_by={})
+    except (place.PlaceUnwired, place.PlaceUnreadable):
+        logger.debug("chat %s: its place cannot be read", session.key, exc_info=True)
+        return {"place": None, "effective": chat_defaults.effective_of(session, where=place.EMPTY)}
+    return {"place": where.to_dict(), "effective": chat_defaults.effective_of(session, where=where)}
 
 
 def _session_scope(session: _ChatSession) -> dict[str, str]:

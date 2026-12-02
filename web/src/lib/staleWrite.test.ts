@@ -291,7 +291,9 @@ describe('the census of saves that replace what they read', () => {
     expect(census.writes, 'a method that only calls a revisioned one is revisioned too').toContain('setProjectionRules')
     // The two plan-step approvals name the step as it was shown (`review_revision`).
     expect(census.writes).toEqual(expect.arrayContaining(['chatPlanApprove', 'uLoopPlanApprove']))
-    expect(census.writes).toHaveLength(39)
+    // 40: a project's defaults (`updateProjectDefaults`), saved over the revision its read reported.
+    expect(census.writes).toContain('updateProjectDefaults')
+    expect(census.writes).toHaveLength(40)
   })
 
   it('every caller holds the guard, shows the notice, and is reached from a route', () => {

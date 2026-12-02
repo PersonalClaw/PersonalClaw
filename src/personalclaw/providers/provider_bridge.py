@@ -698,6 +698,27 @@ class _InnerModel:
     resolve: Callable[[str | None], ModelProvider]
 
 
+def _project_model(session_key: str | None) -> tuple[str, str, str] | None:
+    """The model the copy of its project's defaults gives chat *session_key*
+    (``memory_locality.taken_defaults``), as one of :func:`_inner_model`'s choices: ``(ref, who,
+    fix)``. ``None`` when it gives none, or the copy cannot be read."""
+    if not session_key:
+        return None
+    try:
+        from personalclaw.memory_locality import taken_defaults
+        from personalclaw.tasks import project_defaults
+
+        taken = taken_defaults(session_key)
+        ref = str(project_defaults.taken_value(taken, "model") or "")
+    except Exception:  # noqa: BLE001 - a copy that cannot be read gives no model
+        logger.debug("project model unreadable for %s", session_key, exc_info=True)
+        return None
+    if not ref:
+        return None
+    name = str(taken.get("project_name") or "")
+    return (ref, f"project {name}'s model", f"pick another model for {name} on its project page")
+
+
 def _inner_model(
     *,
     agent: str | None,
@@ -710,6 +731,7 @@ def _inner_model(
     kwargs: dict[str, Any],
 ) -> _InnerModel:
     """The inference model a native runtime for *agent* runs on: the session's own pick, else the
+    model its project's defaults gave the chat when it was made (:func:`_project_model`), else the
     agent's pin, else the chain of the use case *model_axis* governs (Settings → Models).
 
     The ONE choice of it, made for the runtime (:func:`_build_native_runtime`) and for a surface
@@ -733,6 +755,9 @@ def _inner_model(
                 "pick another model for this chat in the composer",
             )
         )
+    project = _project_model(session_key)
+    if project is not None:
+        choices.append(project)
     pin = str(getattr(prof, "model", "") or "") if prof is not None else ""
     if pin:
         choices.append(
@@ -851,6 +876,7 @@ def _inner_model(
                 agent=name,
                 chain=basis.chains[0],
                 axis=inner_axis,
+                project=project,
             ),
         ),
         resolve=_resolve,
@@ -858,10 +884,17 @@ def _inner_model(
 
 
 def _model_sources(
-    *, pick: str, pin: str, agent: str, chain: tuple[str, ...], axis: str
+    *,
+    pick: str,
+    pin: str,
+    agent: str,
+    chain: tuple[str, ...],
+    axis: str,
+    project: tuple[str, str, str] | None = None,
 ) -> tuple[tuple[str, str], ...]:
     """How each model a native runtime may run on was chosen, as ``(ref, how)`` pairs in the order
-    the runtime tries them: the chat's own pick, the agent's pin, then the *chain* of the use case
+    the runtime tries them: the chat's own pick, its project's model (*project*, the choice
+    :func:`_project_model` made), the agent's pin, then the *chain* of the use case
     that governs it, named for the use case whose chain it is (Code & tools with nothing bound is
     the Chat chain). The chain is the one the runtime's basis read, so the name and the models it
     covers are one reading."""
@@ -870,6 +903,8 @@ def _model_sources(
     sources: dict[str, str] = {}
     if pick:
         sources[_qualified_chat_ref(pick)] = "picked for this chat"
+    if project is not None:
+        sources.setdefault(_qualified_chat_ref(project[0]), project[1])
     if pin:
         sources.setdefault(_qualified_chat_ref(pin), f"{agent}'s own model")
     owner = chain_owner(axis)

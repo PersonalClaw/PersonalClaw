@@ -33,6 +33,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 from personalclaw import lasting_work
 from personalclaw.atomic_write import atomic_json_write
@@ -417,6 +418,8 @@ class HierarchyStore:
 
     def update_project(self, project_id: str, **fields) -> Project | None:
         lasting_work.refuse(lasting_work.TASKS, lasting_work.CHANGE)
+        if "defaults" in fields:
+            raise ValueError("a project's defaults are set by set_project_defaults alone")
         project = self.get_project(project_id)
         if not project:
             return None
@@ -459,6 +462,27 @@ class HierarchyStore:
             # Only the gateway's own callers name it (the project PUT clears it, never sets it):
             # the PUT's allowlist refuses it in a body.
             project.made_for = made_for_value(fields["made_for"])
+        project.updated_at = _now_iso()
+        self._write_project(project)
+        return project
+
+    def set_project_defaults(
+        self, project_id: str, defaults: dict[str, Any], *, by: str
+    ) -> Project | None:
+        """Replace project *project_id*'s defaults with *defaults*, set by *by*: the ONE writer of
+        them, called from the owner's route alone (``dashboard/handlers/project_defaults.py``).
+        *defaults* is what that route validated; their shape is checked again here, so nothing
+        else lands in the record. ``None`` when there is no such project."""
+        from personalclaw.tasks import project_defaults
+
+        lasting_work.refuse(lasting_work.TASKS, lasting_work.CHANGE)
+        if not by:
+            raise ValueError("a project's defaults are set by someone")
+        shaped = project_defaults.validate(defaults)
+        project = self.get_project(project_id)
+        if not project:
+            return None
+        project.defaults = shaped
         project.updated_at = _now_iso()
         self._write_project(project)
         return project

@@ -48,7 +48,13 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 from personalclaw.config.loader import AppConfig, resolve_session_workspace
-from personalclaw.dashboard import chat_phase, chat_reactions, repeated_steps, turn_endings
+from personalclaw.dashboard import (
+    chat_defaults,
+    chat_phase,
+    chat_reactions,
+    repeated_steps,
+    turn_endings,
+)
 from personalclaw.dashboard.chat_intake import MESSAGE_ID, RECEIPT, STEERED_INTO
 from personalclaw.dashboard.chat_queue import shown
 from personalclaw.dashboard.chat_utils import (
@@ -106,7 +112,9 @@ def to_agent(session: _ChatSession, agent_name: str) -> Rebinding:
     could not be restored: the saved agent answers now, and a choice made by name is no fallback to
     report. The working directory becomes the agent's own when it declares one, and an agent that
     declares none leaves the session's where it is (``resolve_session_workspace``), so a folder
-    the session was bound to is not moved out from under it.
+    the session was bound to is not moved out from under it. A chat in a project that binds a
+    folder keeps the folder it works in whatever its new agent declares: the project's folder
+    comes before the agent's.
     """
     workspace_dir = session.workspace_dir
     try:
@@ -118,7 +126,12 @@ def to_agent(session: _ChatSession, agent_name: str) -> Rebinding:
                     matched = key
                     break
         if matched:
-            workspace_dir = resolve_session_workspace(cfg, matched, session.workspace_dir)
+            workspace_dir = resolve_session_workspace(
+                cfg,
+                matched,
+                session.workspace_dir,
+                project_folder=chat_defaults.project_folder(session.project_id),
+            )
     except Exception:
         logger.warning("Failed to resolve agent bindings for %r", agent_name, exc_info=True)
     return Rebinding(
