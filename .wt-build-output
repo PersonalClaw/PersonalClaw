@@ -1,0 +1,12 @@
+# Ignored paths in a worktree that are regenerable build output, for a worktree clean-up that keeps
+# anything else ignored as evidence. One entry per line; a line with a "/" is a path prefix from
+# the root, a bare name matches a folder anywhere. reports/ is not listed: it stays evidence.
+
+# The run-job cache: the pre-push hook's venv, a clone of the shared uv cache rebuilt on every push.
+# Only the cache: each run's own folder under .local/run-job/ (junit, kept files, its record) stays
+# evidence.
+.local/run-job/cache/
+# The rails-select cache the hook reads which rails a change reaches by.
+.local/select/
+# setuptools' metadata for the editable install.
+src/personalclaw.egg-info/

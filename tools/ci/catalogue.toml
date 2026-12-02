@@ -115,6 +115,7 @@ inputs = [
 ".gitignore",
 ".nvmrc",
 ".python-version",
+".wt-build-output",
 "AGENTS.md",
 "ASSET_LICENSES.json",
 "CHANGELOG.md",
