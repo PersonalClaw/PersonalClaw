@@ -12,11 +12,16 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 - **The chat box has two pickers, Agent and Model, and a gear at its right edge that holds the chat's mode and its Execution Boundary (permission, folder, memory), and opens Chat preferences. Whatever of these is not the default (Plan, YOLO, Incognito) is named beside the gear, and a project's start box has the same gear.**
 - **Bring in helpers, a switch in the chat's gear, is on unless you turn it off. Off, the chat's agent starts no helpers on its own, and neither does a helper it already started: their `subagent_run` is refused with `helpers_off` and told to do the work itself. A helper already running finishes its work, and one you start yourself still starts. Whatever is off is named beside the gear (No helpers). `PATCH /api/chat/sessions/{session}/helpers` sets it.**
+- **With YOLO on, an ask that YOLO doesn't answer waits 5 minutes in your own chats, then is declined and the agent carries on without that call, where it waited the whole approval wait (2 hours by default). Set it under Settings › Agent defaults › "While YOLO is on, an ask waits"; it is never longer than the approval wait. The agent is told "Nobody answered within 5 minutes, so this wasn't run", and the Inbox row offers Run it again as before.**
 
 ### Changed
 
 - **The Nix flake installs 0.4.3.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
+
+### Fixed
+
+- **An agent CLI's turn has its 2 hours for its own work: the time it waits on your answer to one of its asks or questions no longer counts, up to one approval wait in all. One unanswered ask used to end the whole turn the moment it lapsed, instead of the agent hearing "declined" and carrying on.**
 
 ## [0.4.3] — 2026-11-29
 

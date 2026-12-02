@@ -48,7 +48,7 @@ from personalclaw.acp.errors import (  # noqa: F401 — re-exported for existing
     AcpProcessDied,
     AcpTimeoutError,
 )
-from personalclaw.acp.transport import AcpProcess
+from personalclaw.acp.transport import PROMPT_WORK_SECS, AcpProcess
 from personalclaw.acp.types import (
     CAP_LOAD_SESSION,
     EVENT_COMPLETE,
@@ -79,7 +79,6 @@ DEFAULT_MODEL = "auto"
 # Timeouts for session initialization steps
 _INIT_TIMEOUT = 240.0  # 4 min — MCP servers can be slow to initialize
 _DRAIN_DURATION = 10.0  # drain MCP server init notifications (~3s observed)
-_DEFAULT_PROMPT_TIMEOUT = 7200.0  # 2 hours — allow very long tool execution
 
 
 # Process-tree helpers live in the shared transport; re-exported here because the
@@ -839,7 +838,7 @@ class AcpClient:
 
     # ── the turn (delegates to the single session) ──────────────────────────────
     async def stream_events(
-        self, message: str, timeout: float = _DEFAULT_PROMPT_TIMEOUT
+        self, message: str, timeout: float = PROMPT_WORK_SECS
     ) -> AsyncIterator[AcpEvent]:
         """Send a prompt and yield AcpEvent objects. Delegates to the session's turn
         loop (its per-session lock keeps one prompt in flight); telemetry is stamped on
@@ -928,7 +927,7 @@ class AcpClient:
         return self._can_execute_commands
 
     async def stream_command(
-        self, command: str, timeout: float = _DEFAULT_PROMPT_TIMEOUT
+        self, command: str, timeout: float = PROMPT_WORK_SECS
     ) -> AsyncIterator[AcpEvent]:
         """Execute a slash command (e.g. '/compact', '/usage') and yield streaming
         AcpEvents. Delegates to the session's ``stream_command``.
@@ -949,7 +948,7 @@ class AcpClient:
                 self._last_stop_reason = self._session._last_stop_reason
                 yield event
 
-    async def send_message(self, message: str, timeout: float = _DEFAULT_PROMPT_TIMEOUT) -> str:
+    async def send_message(self, message: str, timeout: float = PROMPT_WORK_SECS) -> str:
         """Send a prompt and return the full response text (thinking excluded).
 
         Reimplemented on the shared frame stream: drain ``stream_events`` and

@@ -128,6 +128,7 @@ const docs: UiDoc[] = [
       { name: 'step', description: 'Native step increment (default 1). It is also the granularity the browser holds a value to, so give a money field 0.01: at 1, a saved $33.50 read invalid.' },
       { name: 'width', description: "Tailwind width class — the one visual axis the steppers vary (default 'w-24'; panels ship w-20/w-24)." },
       { name: 'ariaLabel', description: "Explicit accessible name; a Field's published label (aria-labelledby) is used when no ariaLabel is given." },
+      { name: 'touchTarget', description: "Opt-in (default off): a 44 px tall box below 1024 px, the kit's own above it, for a field the UI quality matrix holds no allowance under 44 px for. The fields it already holds under 44 px keep their box until every one moves at once." },
     ],
     bestPractices: [
       { guidance: true, description: 'Reach for NumberField for any clamped numeric setting rather than hand-rolling <input type="number"> — the local-buffer + clamp-on-commit + revert-on-empty behavior (hand-rolled verbatim three times) comes built in.' },

@@ -190,6 +190,8 @@ class TurnRecord:
     _asked_by: dict[str, str] = field(init=False)
     outcome: str = field(init=False)
     timed_out: bool = field(init=False)
+    #: The seconds YOLO's shorter wait allowed an ask that lapsed on it, else 0.
+    yolo_wait: float = field(init=False, default=0.0)
     _why: Any = field(init=False)
     _steps_made: Callable[..., int] = field(init=False)
     _send_again: Callable[..., None] = field(init=False)

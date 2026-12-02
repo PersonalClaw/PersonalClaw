@@ -33,6 +33,12 @@ from personalclaw.env import augmented_path, startup_path
 
 logger = logging.getLogger(__name__)
 
+#: How long an agent CLI's turn may work: its prompt's deadline, for the agent's own work. Time the
+#: turn spends waiting on its owner's answer to one of its own asks is not counted, up to one owner
+#: window in all (``session.WorkClock``). The one copy, which the one-session client and the
+#: concurrent session both read: each used to say 7200 for itself.
+PROMPT_WORK_SECS = 7200.0
+
 _ACP_TRACE = os.environ.get("PERSONALCLAW_ACP_TRACE") == "1"
 
 
