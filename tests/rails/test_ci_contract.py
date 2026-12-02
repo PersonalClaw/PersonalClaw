@@ -4603,6 +4603,22 @@ _SUITE_MACOS_PYTEST = (
     ' "--junitxml=reports/junit-test-macos-{shard}.xml"'
 )
 
+#: The start of python-suite-macos's pytest step line, through its report path's prefix, so no
+#: other job's line starts the same; and a line plant that adds *key* to that step after its argv's
+#: closing bracket: it reads the line rather than naming where the argv ends, so a word the step
+#: gains after its report path leaves these plants standing.
+_SUITE_MACOS_STEP_START = '{ argv = ["uv", "run", "pytest", ' + _SUITE_MACOS_PYTEST.removesuffix(
+    '{shard}.xml"'
+)
+
+
+def _after_argv(key: str) -> Callable[[str], str]:
+    def make(line: str) -> str:
+        assert line.endswith("] },"), line
+        return f"{line[: -len(' },')]}, {key} }},"
+
+    return make
+
 
 #: python-suite's pytest step, and breadth.yml's macOS suite leg's head, as the tree spells them.
 _SUITE_PYTEST = (
@@ -5570,11 +5586,11 @@ ROWS: tuple[Row, ...] = (
                 _SUITE_MACOS_LEG.replace("test-macos", "test-shard"),
                 expect="python-suite-macos does not list its own shard",
             ),
-            _plant(
+            _plant_line(
                 "PYTEST_ADDOPTS narrowing the macOS suite's pytest step",
                 catalogue.CATALOGUE,
-                _SUITE_MACOS_PYTEST + "] },",
-                _SUITE_MACOS_PYTEST + '], env = { PYTEST_ADDOPTS = "-k vector" } },',
+                _SUITE_MACOS_STEP_START,
+                _after_argv('env = { PYTEST_ADDOPTS = "-k vector" }'),
                 expect="python-suite-macos's pytest step's env differs",
             ),
             _plant(
@@ -5587,11 +5603,11 @@ ROWS: tuple[Row, ...] = (
                 'junit = ["reports/junit-test-macos',
                 expect="python-suite-macos's environment differs",
             ),
-            _plant(
+            _plant_line(
                 "the macOS suite's pytest narrowed by its working directory",
                 catalogue.CATALOGUE,
-                _SUITE_MACOS_PYTEST + "] },",
-                _SUITE_MACOS_PYTEST + '], workdir = "tests/security" },',
+                _SUITE_MACOS_STEP_START,
+                _after_argv('workdir = "tests/security"'),
                 expect="python-suite-macos's pytest step's workdir differs",
             ),
         ),
