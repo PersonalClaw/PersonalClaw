@@ -280,6 +280,7 @@
       "memory_topology",
       "notification_kinds",
       "notification_providers",
+      "oauth_client",
       "ocr",
       "password_values",
       "path_form",

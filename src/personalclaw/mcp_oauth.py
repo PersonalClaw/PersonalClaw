@@ -48,23 +48,19 @@ secret typed for it are never written anywhere, and one not finished within ten 
 from __future__ import annotations
 
 import asyncio
-import base64
 import contextlib
-import hashlib
-import ipaddress
 import json
 import logging
 import re
-import secrets
 import time
-import weakref
 from collections.abc import AsyncGenerator, Generator, Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote, urlencode, urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 import httpx
 
+from personalclaw import oauth_client
 from personalclaw.config.secret_refs import MCP_SIGN_IN, MCP_SIGN_IN_CLIENT_REFUSED
 
 logger = logging.getLogger(__name__)
@@ -72,34 +68,21 @@ logger = logging.getLogger(__name__)
 #: The gateway route an authorization server sends the browser back to.
 CALLBACK_PATH = "/api/mcp/oauth/callback"
 
-#: How long a started sign-in may take: the owner signs in and consents in another tab.
-_PENDING_TTL_SECS = 600.0
-#: At most this many sign-ins in progress at once; starting one more drops the oldest.
-_PENDING_CAP = 16
-#: A token this close to its expiry is renewed before it is sent rather than after it is refused.
-_EXPIRY_SKEW_SECS = 60.0
 #: The name PersonalClaw registers under, which the authorization server shows on its consent page.
 _CLIENT_NAME = "PersonalClaw"
-#: Token-endpoint answers that mean the grant itself is no longer good. Anything else a renewal
-#: meets (the network, a 5xx) is the world's condition and leaves the tokens where they are.
-_GRANT_ENDED_STATUSES = frozenset({400, 401})
-#: The token endpoint's error for a client it does not know (RFC 6749 §5.2): a registration it has
-#: forgotten, or a client ID it no longer accepts.
-_CLIENT_UNKNOWN = "invalid_client"
+#: The token endpoint's error for a client it does not know (``oauth_client.CLIENT_UNKNOWN``).
+_CLIENT_UNKNOWN = oauth_client.CLIENT_UNKNOWN
+
+#: The server needs its owner to sign in, or to sign in again, before it can be used: raised by
+#: the connection's auth and read by ``mcp_client`` as the connection's error, so the sentence is
+#: what the Tools page shows and what an agent's failed tool call says.
+SignInRequired = oauth_client.SignInRequired
 
 
-class SignInRequired(Exception):
-    """The server needs its owner to sign in, or to sign in again, before it can be used.
-
-    Raised by the connection's auth and read by ``mcp_client`` as the connection's error, so the
-    sentence is what the Tools page shows and what an agent's failed tool call says.
-    """
-
-
-class SignInFailed(Exception):
-    """Starting or finishing a sign-in failed. ``code`` is the wire code the route answers with,
-    ``status`` its HTTP status, ``extra`` keys for the error object, and the message the sentence
-    the owner reads."""
+class SignInFailed(oauth_client.SignInFailed):
+    """Starting or finishing a sign-in to a server failed. ``code`` is the wire code the route
+    answers with (``mcp_sign_in_failed`` unless it says otherwise), ``status`` its HTTP status,
+    ``extra`` keys for the error object, and the message the sentence the owner reads."""
 
     def __init__(
         self,
@@ -109,106 +92,27 @@ class SignInFailed(Exception):
         status: int = 502,
         extra: Mapping[str, Any] | None = None,
     ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.status = status
-        self.extra = dict(extra or {})
+        super().__init__(message, code=code, status=status, extra=extra)
 
 
-class _TokenRefused(Exception):
-    """The token endpoint answered, and not with a token."""
+_TokenRefused = oauth_client.TokenRefused
 
-    def __init__(self, status: int, error: str, description: str) -> None:
-        detail = description or error or f"HTTP {status}"
-        super().__init__(detail)
-        self.status = status
-        self.error = error
+# ── addresses (the one OAuth client's: ``oauth_client``) ────────────────────
 
-
-# ── addresses ───────────────────────────────────────────────────────────────
-
-
-def canonical_resource(url: str) -> str:
-    """The server's resource identifier (RFC 8707, as the MCP spec uses it): its URL with the
-    scheme and host lower-cased and no fragment."""
-    parts = urlsplit(url.strip())
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, ""))
-
-
-def covers(resource: str, url: str) -> bool:
-    """Whether a token issued for ``resource`` may be sent to ``url``: the same origin, and the
-    URL's path at or under the resource's."""
-    have, want = urlsplit(canonical_resource(resource)), urlsplit(canonical_resource(url))
-    if not have.scheme or (have.scheme, have.netloc) != (want.scheme, want.netloc):
-        return False
-    base = have.path.rstrip("/")
-    path = want.path.rstrip("/")
-    return path == base or path.startswith(base + "/")
-
-
-def _is_loopback_host(host: str) -> bool:
-    host = (host or "").lower().strip("[]")
-    if host == "localhost" or host.endswith(".localhost"):
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-def _host(url: str) -> str:
-    return urlsplit(url).hostname or url
+canonical_resource = oauth_client.canonical_resource
+covers = oauth_client.covers
+_is_loopback_host = oauth_client.is_loopback_host
+_host = oauth_client.host_of
+_endpoint_problem = oauth_client.endpoint_problem
+_issuers_match = oauth_client.issuers_match
 
 
 def redirect_uri_for(dashboard_origin: str) -> str | None:
     """Where an authorization server sends the browser back to, for a dashboard served at
-    ``dashboard_origin`` (``scheme://host[:port]``), or ``None`` when it cannot be sent back there.
-
-    The MCP spec allows a loopback or an HTTPS redirect. A dashboard on this machine over plain
-    HTTP is sent back to ``127.0.0.1`` on the port the browser used (RFC 8252 §7.3: the literal
-    loopback address, not ``localhost``), which also reaches a gateway behind a port mapping or the
-    dev server's proxy. One served over HTTPS is sent back to that same address. A plain-HTTP
-    address on another machine is neither, and gets ``None``.
-    """
-    parts = urlsplit(dashboard_origin.strip())
-    try:
-        port = parts.port
-    except ValueError:
-        return None
-    if not parts.hostname:
-        return None
-    if parts.scheme == "https":
-        return f"https://{parts.netloc}{CALLBACK_PATH}"
-    if parts.scheme == "http" and _is_loopback_host(parts.hostname):
-        return f"http://127.0.0.1:{port or 80}{CALLBACK_PATH}"
-    return None
-
-
-def _endpoint_problem(url: str, server_url: str, what: str) -> str | None:
-    """Why ``url`` (``what`` names it) cannot take part in signing in to ``server_url``, or
-    ``None``. HTTPS, which the MCP spec requires of an authorization server — unless the server
-    itself is plain HTTP on this machine, where an authorization server beside it is a server
-    under development, and a loopback address never leaves the machine."""
-    parts = urlsplit(url)
-    if parts.scheme == "https" and parts.hostname:
-        return None
-    server = urlsplit(server_url)
-    if (
-        parts.scheme == "http"
-        and _is_loopback_host(parts.hostname or "")
-        and server.scheme == "http"
-        and _is_loopback_host(server.hostname or "")
-    ):
-        return None
-    return f"its {what} ({url}) is not an HTTPS address, and a sign-in is sent only over HTTPS"
-
-
-def _issuers_match(a: str, b: str) -> bool:
-    """RFC 8414 §3.3's simple string comparison, with one tolerance: a root issuer written with
-    and without its trailing slash names the same server."""
-    if a == b:
-        return True
-    return a.rstrip("/") == b.rstrip("/") and urlsplit(a).path in ("", "/")
+    ``dashboard_origin``, or ``None`` when it cannot be sent back there: the gateway's
+    :data:`CALLBACK_PATH` at the loopback or HTTPS address ``oauth_client.redirect_uri_for``
+    gives."""
+    return oauth_client.redirect_uri_for(dashboard_origin, CALLBACK_PATH)
 
 
 # ── the challenge ───────────────────────────────────────────────────────────
@@ -261,18 +165,7 @@ def bearer_challenge(response: Any) -> dict[str, str] | None:
 # ── the gateway's own HTTP, through the egress guard ────────────────────────
 
 
-@dataclass(frozen=True)
-class _Answer:
-    status: int
-    headers: Mapping[str, str]
-    body: bytes
-
-    def json(self) -> dict[str, Any] | None:
-        try:
-            data = json.loads(self.body or b"null")
-        except ValueError:
-            return None
-        return data if isinstance(data, dict) else None
+_Answer = oauth_client.Answer
 
 
 def _policy(server_url: str) -> Any:
@@ -309,6 +202,22 @@ async def _request(
             f"PersonalClaw could not reach {url}: {exc or type(exc).__name__}"
         ) from exc
     return _Answer(got.status, got.headers, got.body)
+
+
+def _requester(server_url: str) -> oauth_client.Request:
+    """:func:`_request` for the sign-in to the server at ``server_url``, as the OAuth client asks
+    for it."""
+
+    def request(
+        url: str,
+        *,
+        method: str = "GET",
+        headers: Mapping[str, str] | None = None,
+        data: bytes | None = None,
+    ) -> Any:
+        return _request(url, server_url, method=method, headers=headers, data=data)
+
+    return request
 
 
 async def _get_json(url: str, server_url: str) -> dict[str, Any] | None:
@@ -517,25 +426,12 @@ async def discover(
 # ── the client ──────────────────────────────────────────────────────────────
 
 
-@dataclass(frozen=True)
-class _Client:
-    id: str
-    secret: str
-    method: str  # none | client_secret_basic | client_secret_post
-    registered: bool
+_Client = oauth_client.Client
 
 
 def _typed_client(client_id: str, client_secret: str, found: AuthorizationServer) -> _Client:
-    """The app the owner registered themselves. With a secret, the way to send it is the first of
-    Basic (RFC 6749's default) and form post the authorization server lists."""
-    if not client_secret:
-        return _Client(client_id, "", "none", registered=False)
-    listed = found.token_auth_methods or ("client_secret_basic",)
-    method = next(
-        (m for m in ("client_secret_basic", "client_secret_post") if m in listed),
-        "client_secret_basic",
-    )
-    return _Client(client_id, client_secret, method, registered=False)
+    """The app the owner registered themselves (``oauth_client.typed_client``)."""
+    return oauth_client.typed_client(client_id, client_secret, found.token_auth_methods)
 
 
 async def _register(
@@ -576,95 +472,21 @@ async def _register(
 # ── tokens ──────────────────────────────────────────────────────────────────
 
 
-@dataclass(frozen=True)
-class Tokens:
-    """One grant's tokens, as the credential store holds them (one JSON value)."""
-
-    access_token: str
-    refresh_token: str = ""
-    expires_at: float | None = None
-    scope: str = ""
-
-    def expired(self, now: float | None = None) -> bool:
-        if self.expires_at is None:
-            return False
-        return (time.time() if now is None else now) >= self.expires_at - _EXPIRY_SKEW_SECS
-
-    def to_json(self) -> str:
-        return json.dumps(
-            {
-                "access_token": self.access_token,
-                "refresh_token": self.refresh_token,
-                "expires_at": self.expires_at,
-                "scope": self.scope,
-            },
-            separators=(",", ":"),
-        )
-
-    @classmethod
-    def from_json(cls, text: str) -> Tokens | None:
-        try:
-            data = json.loads(text)
-        except ValueError:
-            return None
-        access = data.get("access_token") if isinstance(data, dict) else None
-        if not isinstance(access, str) or not access:
-            return None
-        expires = data.get("expires_at")
-        refresh, scope = data.get("refresh_token"), data.get("scope")
-        return cls(
-            access_token=access,
-            refresh_token=refresh if isinstance(refresh, str) else "",
-            expires_at=float(expires) if isinstance(expires, (int, float)) else None,
-            scope=scope if isinstance(scope, str) else "",
-        )
+Tokens = oauth_client.Tokens
 
 
 async def _token_request(
     *, issuer: str, token_endpoint: str, server_url: str, client: _Client, form: dict[str, str]
 ) -> Tokens:
-    """POST ``form`` to the token endpoint with the client's authentication. :class:`_TokenRefused`
-    when it answers with an error, :class:`SignInFailed` when it cannot be asked or answers
-    something that is not a bearer token."""
-    body = dict(form)
-    headers = {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
-    if client.method == "client_secret_basic" and client.secret:
-        pair = f"{quote(client.id, safe='')}:{quote(client.secret, safe='')}"
-        headers["Authorization"] = "Basic " + base64.b64encode(pair.encode("utf-8")).decode("ascii")
-    else:
-        body["client_id"] = client.id
-        if client.method == "client_secret_post" and client.secret:
-            body["client_secret"] = client.secret
-    got = await _request(
-        token_endpoint, server_url, method="POST", headers=headers, data=urlencode(body).encode()
-    )
-    answer = got.json() or {}
-    if got.status != 200:
-        error, description = answer.get("error"), answer.get("error_description")
-        raise _TokenRefused(
-            got.status,
-            error if isinstance(error, str) else "",
-            description if isinstance(description, str) else "",
-        )
-    access = answer.get("access_token")
-    if not isinstance(access, str) or not access:
-        raise SignInFailed(f"{issuer} answered without an access token.")
-    kind = answer.get("token_type")
-    if isinstance(kind, str) and kind.lower() != "bearer":
-        raise SignInFailed(
-            f"{issuer} issued a {kind} token; PersonalClaw sends bearer tokens only."
-        )
-    lifetime = answer.get("expires_in")
-    refresh, scope = answer.get("refresh_token"), answer.get("scope")
-    return Tokens(
-        access_token=access,
-        refresh_token=refresh if isinstance(refresh, str) else "",
-        expires_at=(
-            time.time() + float(lifetime)
-            if isinstance(lifetime, (int, float)) and not isinstance(lifetime, bool)
-            else None
-        ),
-        scope=scope if isinstance(scope, str) else "",
+    """POST ``form`` to the token endpoint for the server at ``server_url``
+    (``oauth_client.token_request``, through this sign-in's egress guard)."""
+    return await oauth_client.token_request(
+        _requester(server_url),
+        issuer=issuer,
+        token_endpoint=token_endpoint,
+        client=client,
+        form=form,
+        failure=SignInFailed,
     )
 
 
@@ -880,40 +702,27 @@ class _Pending:
     reused: bool = False
 
 
-_PENDING: dict[str, _Pending] = {}
-
-
-def _forget_stale(now: float) -> None:
-    for state in [s for s, p in _PENDING.items() if now - p.started > _PENDING_TTL_SECS]:
-        del _PENDING[state]
+#: The sign-ins in progress, one per server (``oauth_client.PendingStore``).
+_PENDING: oauth_client.PendingStore[_Pending] = oauth_client.PendingStore(
+    key=lambda p: p.server, started=lambda p: p.started
+)
 
 
 def _remember(state: str, pending: _Pending) -> None:
-    _forget_stale(pending.started)
-    for other in [s for s, p in _PENDING.items() if p.server == pending.server]:
-        del _PENDING[other]  # one sign-in per server: the newest is the one the owner is in
-    while len(_PENDING) >= _PENDING_CAP:
-        del _PENDING[min(_PENDING, key=lambda s: _PENDING[s].started)]
-    _PENDING[state] = pending
+    _PENDING.remember(state, pending)
 
 
 def _take(state: str) -> _Pending | None:
-    _forget_stale(time.time())
-    return _PENDING.pop(state, None) if state else None
+    return _PENDING.take(state)
 
 
 def _reuse_unanswered(server: str) -> bool:
     """Whether a sign-in to ``server`` that sent its stored registration again is still waiting for
     the browser to come back, within the time a sign-in may take."""
-    _forget_stale(time.time())
-    return any(p.server == server and p.reused and p.client.registered for p in _PENDING.values())
+    return _PENDING.any(lambda p: p.server == server and p.reused and p.client.registered)
 
 
-def _pkce() -> tuple[str, str]:
-    """A PKCE verifier (RFC 7636: 43-128 unreserved characters; 86 here) and its S256 challenge."""
-    verifier = secrets.token_urlsafe(64)
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    return verifier, base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+_pkce = oauth_client.pkce
 
 
 async def start_sign_in(
@@ -989,27 +798,23 @@ async def start_sign_in(
         )
 
     verifier, challenge = _pkce()
-    state = secrets.token_urlsafe(32)
+    state = oauth_client.new_state()
     _remember(
         state,
         _Pending(
             server, url, found, client, redirect_uri, verifier, started=time.time(), reused=reused
         ),
     )
-    query = {
-        "response_type": "code",
-        "client_id": client.id,
-        "redirect_uri": redirect_uri,
-        "state": state,
-        "code_challenge": challenge,
-        "code_challenge_method": "S256",
-        "resource": found.resource,
-    }
-    if found.scope:
-        query["scope"] = found.scope
     _audit(server, "mcp_sign_in_started", "started", caller="dashboard")
-    joiner = "&" if urlsplit(found.authorization_endpoint).query else "?"
-    return f"{found.authorization_endpoint}{joiner}{urlencode(query)}"
+    return oauth_client.authorization_url(
+        found.authorization_endpoint,
+        client_id=client.id,
+        redirect_uri=redirect_uri,
+        state=state,
+        challenge=challenge,
+        resource=found.resource,
+        scope=found.scope,
+    )
 
 
 @dataclass(frozen=True)
@@ -1044,17 +849,11 @@ async def finish_sign_in(params: Mapping[str, str]) -> FinishedSignIn:
             code="mcp_sign_in_refused",
             status=400,
         )
-    iss = params.get("iss")
-    if (iss is not None and not _issuers_match(iss, found.issuer)) or (
-        iss is None and found.iss_parameter
-    ):
-        _audit(
-            server,
-            "mcp_sign_in",
-            "refused",
-            f"answer from {iss!r}, not {found.issuer}",
-            caller="dashboard",
-        )
+    wrong_server = oauth_client.answer_problem(
+        params, found.issuer, iss_expected=found.iss_parameter
+    )
+    if wrong_server is not None:
+        _audit(server, "mcp_sign_in", "refused", wrong_server, caller="dashboard")
         raise SignInFailed(
             f"The answer did not come from {found.issuer}, the authorization server this sign-in "
             "started with, so it was not used.",
@@ -1074,13 +873,12 @@ async def finish_sign_in(params: Mapping[str, str]) -> FinishedSignIn:
             token_endpoint=found.token_endpoint,
             server_url=pending.server_url,
             client=pending.client,
-            form={
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": pending.redirect_uri,
-                "code_verifier": pending.verifier,
-                "resource": found.resource,
-            },
+            form=oauth_client.code_form(
+                code,
+                redirect_uri=pending.redirect_uri,
+                verifier=pending.verifier,
+                resource=found.resource,
+            ),
         )
     except _TokenRefused as exc:
         _audit(server, "mcp_sign_in", "refused", str(exc), caller="dashboard")
@@ -1151,20 +949,10 @@ def sign_in_state(server: str, spec: Mapping[str, Any], status: str) -> dict[str
 
 # ── each request of the connection ──────────────────────────────────────────
 
-#: One renewal at a time per server (a stateful server has a connection per session, all sharing
-#: one grant), per event loop — an asyncio lock belongs to the loop it was first used on.
-_RENEWAL_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = (
-    weakref.WeakKeyDictionary()
-)
-
-
-def _renewal_lock(server: str) -> asyncio.Lock:
-    locks = _RENEWAL_LOCKS.setdefault(asyncio.get_running_loop(), {})
-    return locks.setdefault(server, asyncio.Lock())
-
 
 class _SignedInAuth(httpx.Auth):
-    """The bearer token of server ``server``'s sign-in on every request of its connection."""
+    """The bearer token of server ``server``'s sign-in on every request of its connection: the
+    grant's tokens (``oauth_client.usable``), renewed once when the server answers 401."""
 
     requires_request_body = True  # a request refused with 401 is sent again after a renewal
 
@@ -1172,6 +960,30 @@ class _SignedInAuth(httpx.Auth):
         self._server = server
         self._grant = dict(grant)
         self._url = url
+
+    def _oauth_grant(self) -> oauth_client.Grant:
+        """The grant as the OAuth client renews it. Every callable looks this module's names up
+        when it runs, so the grant always reaches what this module names now."""
+        server, grant = self._server, self._grant
+        return oauth_client.Grant(
+            key=("mcp", server),
+            issuer=str(grant.get("issuer") or ""),
+            token_endpoint=str(grant.get("tokenEndpoint") or ""),
+            resource=str(grant.get("resource") or ""),
+            request=_requester(self._url),
+            stored=lambda: _stored_tokens(server, grant),
+            client=lambda: _grant_client(server, grant),
+            keep=lambda fresh: _keep(_tokens_key(server), fresh.to_json()),
+            end=lambda reason, next_step: _end_sign_in(server, reason, next_step),
+            client_refused=lambda client: _client_refused(server, client),
+            signed_out=lambda: _say_signed_out(server),
+            ended=lambda reason, next_step: _say_ended(server, reason, next_step),
+            forgot_client=lambda issuer, client: _forgot_client(issuer, client),
+            sign_in_again=_SIGN_IN_AGAIN,
+            name=server,
+            renewed=lambda: _audit(server, "mcp_sign_in_renewed", "completed"),
+            failure=SignInFailed,
+        )
 
     def sync_auth_flow(
         self, request: httpx.Request
@@ -1187,13 +999,14 @@ class _SignedInAuth(httpx.Auth):
         response = yield request
         if response.status_code != 401:
             return
-        tokens = await self._renew(tokens)
+        tokens = await oauth_client.renew(self._oauth_grant(), tokens)
         request.headers["Authorization"] = f"Bearer {tokens.access_token}"
         response = yield request
         if response.status_code == 401:
-            reason = "it refused the token its authorization server had just renewed"
-            await asyncio.to_thread(_end_sign_in, self._server, reason)
-            raise SignInRequired(_say_ended(self._server, reason))
+            raise await oauth_client.end(
+                self._oauth_grant(),
+                "it refused the token its authorization server had just renewed",
+            )
 
     async def _usable(self) -> Tokens:
         resource = str(self._grant.get("resource") or "")
@@ -1203,62 +1016,7 @@ class _SignedInAuth(httpx.Auth):
                 f"{self._server} was signed in for {resource or 'another address'}, and its URL "
                 "has changed since. Sign in again on the Tools page."
             )
-        tokens = await asyncio.to_thread(_stored_tokens, self._server, self._grant)
-        if tokens is None:
-            raise SignInRequired(_say_signed_out(self._server))
-        if tokens.expired():
-            return await self._renew(tokens)
-        return tokens
-
-    async def _renew(self, stale: Tokens) -> Tokens:
-        async with _renewal_lock(self._server):
-            current = await asyncio.to_thread(_stored_tokens, self._server, self._grant)
-            if current is not None and current.access_token != stale.access_token:
-                if not current.expired():
-                    return current  # another connection to this server renewed it meanwhile
-            if current is None:
-                raise SignInRequired(_say_signed_out(self._server))
-            if not current.refresh_token:
-                reason = "it expired, and its authorization server gave no way to renew it"
-                await asyncio.to_thread(_end_sign_in, self._server, reason)
-                raise SignInRequired(_say_ended(self._server, reason))
-            client = await asyncio.to_thread(_grant_client, self._server, self._grant)
-            issuer = str(self._grant.get("issuer") or "")
-            try:
-                fresh = await _token_request(
-                    issuer=issuer,
-                    token_endpoint=str(self._grant.get("tokenEndpoint") or ""),
-                    server_url=self._url,
-                    client=client,
-                    form={
-                        "grant_type": "refresh_token",
-                        "refresh_token": current.refresh_token,
-                        "resource": str(self._grant.get("resource") or ""),
-                    },
-                )
-            except _TokenRefused as exc:
-                if exc.status not in _GRANT_ENDED_STATUSES:
-                    raise RuntimeError(
-                        f"{_host(issuer)} could not renew the sign-in to {self._server} right now "
-                        f"({exc}); PersonalClaw will try again on the next call."
-                    ) from exc
-                if exc.error == _CLIENT_UNKNOWN:
-                    await asyncio.to_thread(_client_refused, self._server, client)
-                    reason, next_step = _forgot_client(issuer, client)
-                else:
-                    reason = f"{_host(issuer)} refused to renew it ({exc.error or exc})"
-                    next_step = _SIGN_IN_AGAIN
-                await asyncio.to_thread(_end_sign_in, self._server, reason, next_step)
-                raise SignInRequired(_say_ended(self._server, reason, next_step)) from exc
-            except SignInFailed as exc:
-                raise RuntimeError(
-                    f"PersonalClaw could not renew the sign-in to {self._server} right now: {exc}"
-                ) from exc
-            if not fresh.refresh_token:
-                fresh = replace(fresh, refresh_token=current.refresh_token)
-            await asyncio.to_thread(_keep, _tokens_key(self._server), fresh.to_json())
-            _audit(self._server, "mcp_sign_in_renewed", "completed")
-            return fresh
+        return await oauth_client.usable(self._oauth_grant())
 
 
 def connection_auth(server: str, spec: Mapping[str, Any]) -> httpx.Auth | None:
