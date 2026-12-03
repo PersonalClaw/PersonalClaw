@@ -27,7 +27,8 @@ import { useResizablePanel } from './useResizablePanel'
 // of these is anything but presentation: the work stays mounted under an expanded pane.
 //
 // A compact surface stacks the pane under the work. Beside the work the pane takes at least its
-// smallest width and the work keeps its own 12rem, so a surface narrower than the two together
+// smallest width and the work keeps its own least width (`workMin`: 12rem, or what the surface's work
+// needs, as the chat's composer does), so a surface narrower than the two together
 // cannot hold them side by side without one giving way: there the pane sits under the work, each
 // at the surface's full width, with no width handle. The room is the host's own box, not the
 // window's, so a sidebar docked beside it takes its share first. A work that keeps something at its
@@ -55,7 +56,7 @@ export type PaneSize = { def: number; min: number; max: number }
 
 const DEFAULT_SIZE: PaneSize = { def: 480, min: 320, max: 960 }
 
-/** The width the work keeps beside a pane (`min-w-48`, 12rem). */
+/** The width the work keeps beside a pane by default (12rem). */
 const WORK_MIN = 192
 
 type Side = 'left' | 'right'
@@ -75,28 +76,29 @@ function inAField(target: EventTarget | null): boolean {
   return !!el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .monaco-editor')
 }
 
-/** Whether `box` is narrower than `room`. Read before the first paint and again whenever the box
- *  changes size. A box with no width (not laid out yet, or hidden while a page loads) has no room
- *  to read, so it keeps the last reading, which starts beside. */
-function useNarrowerThan(box: RefObject<HTMLElement | null>, room: number): boolean {
+/** Whether `box` is narrower than `least`, and its width. Read before the first paint and again
+ *  whenever the box changes size. A box with no width (not laid out yet, or hidden while a page
+ *  loads) has no room to read, so it keeps the last reading, which starts beside with no width. */
+function useRoom(box: RefObject<HTMLElement | null>, least: number): [boolean, number] {
   const [narrow, setNarrow] = useState(false)
+  const [room, setRoom] = useState(0)
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
     const read = () => {
       const width = el.getBoundingClientRect().width
-      if (width > 0) setNarrow(width < room)
+      if (width > 0) { setNarrow(width < least); setRoom(width) }
     }
     read()
     if (typeof ResizeObserver !== 'function') return
     const watch = new ResizeObserver(read)
     watch.observe(el)
     return () => watch.disconnect()
-  }, [box, room])
-  return narrow
+  }, [box, least])
+  return [narrow, room]
 }
 
-export function PaneHost({ surface, dock = 'right', size = DEFAULT_SIZE, pane, stackInto = null, stacks = 'under', children }: {
+export function PaneHost({ surface, dock = 'right', size = DEFAULT_SIZE, workMin = WORK_MIN, pane, stackInto = null, stacks = 'under', children }: {
   /** The surface the pane belongs to. Its size is remembered for this surface alone. */
   surface: string
   /** The side of the work the pane docks on until a person moves it (then the side they chose,
@@ -104,6 +106,10 @@ export function PaneHost({ surface, dock = 'right', size = DEFAULT_SIZE, pane, s
   dock?: Side
   /** The pane's default, smallest and largest width, in px. */
   size?: PaneSize
+  /** The least width the work keeps beside the pane, in px (12rem by default): the width below which
+   *  the work stops working (the chat's composer, its controls). The pane gives way to it, and stacks
+   *  where the box cannot hold the pane's smallest width beside it. */
+  workMin?: number
   /** What the pane shows, or null while it is closed. */
   pane: PaneContent | null
   /** Where a stacked pane goes: an element inside the work, before what the work keeps at its foot
@@ -123,19 +129,22 @@ export function PaneHost({ surface, dock = 'right', size = DEFAULT_SIZE, pane, s
   const [expanded, setExpanded] = useState(false)
   const [said, setSaid] = useState('')
   const side: Side = preview ?? placed
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [stacked, room] = useRoom(boxRef, size.min + workMin)
+  // Beside the work, the pane is drawn no wider than the room the work leaves it: the width chosen
+  // for the surface is kept, and drawn again once there is room for it.
   const { width, fitWidth, onHandleDown, onHandleKey, min, max } = useResizablePanel(`pane-host-${surface}`, {
     def: size.def, min: size.min, max: size.max, side,
+    ceiling: room > 0 ? Math.max(size.min, room - workMin) : undefined,
   })
   const titleId = useId()
   const whereId = useId()
   const paneRef = useRef<HTMLElement>(null)
-  const boxRef = useRef<HTMLDivElement>(null)
   // The header's controls, so a move can hand the focus to Place and back to Move.
   const controlsRef = useRef<HTMLDivElement>(null)
   const focusControl = (name: string) => {
     controlsRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)?.focus()
   }
-  const stacked = useNarrowerThan(boxRef, size.min + WORK_MIN)
   // Stacked on a surface that asks for it, the pane is a sheet over the work: expanded, with no
   // way back to a split there is no room for.
   const sheet = stacked && stacks === 'over'
@@ -226,8 +235,8 @@ export function PaneHost({ surface, dock = 'right', size = DEFAULT_SIZE, pane, s
 
   const inner = side === 'right' ? 'left' : 'right'
   // Beside the work, the pane is drawn at the width chosen for this surface (`fitWidth` keeps it
-  // inside the window), and gives way where the surface is narrower than that, so the work keeps
-  // its own 12rem beside it and nothing spills past the surface. The chosen width is kept, and
+  // inside the window and inside the room the work leaves it), and gives way first, so the work
+  // keeps its own `workMin` beside it and nothing spills past the surface. The chosen width is kept, and
   // drawn again once there is room for it. Stacked, the pane takes the surface's width and half its
   // height, under the work.
   const edge = over ? 'flex-1' : stacked ? 'flex-1 border-t' : side === 'right' ? 'border-l' : 'border-r'
@@ -282,7 +291,7 @@ export function PaneHost({ surface, dock = 'right', size = DEFAULT_SIZE, pane, s
     <div ref={boxRef} data-pane-host={surface} data-pane-layout={pane ? layout : undefined}
       className={`flex min-h-0 min-w-0 flex-1 ${stacked ? 'flex-col' : ''}`}>
       {before ? paneEl : null}
-      <div hidden={workHidden} className={`min-h-0 flex-1 ${stacked ? 'min-w-0' : 'min-w-48'}`}>{children}</div>
+      <div hidden={workHidden} className="min-h-0 min-w-0 flex-1" style={stacked ? undefined : { minWidth: workMin }}>{children}</div>
       {before || into ? null : paneEl}
       {into && paneEl ? createPortal(paneEl, into) : null}
     </div>

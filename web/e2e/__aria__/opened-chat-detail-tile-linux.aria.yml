@@ -63,9 +63,8 @@
   - button "Send message" [disabled]
   - region "Read up on LSM trees":
     - heading "Read up on LSM trees" [level=#]
-    - text: Docked on the right of the work
+    - text: Under the work
     - status
-    - button "Move helper"
     - button "Expand helper"
     - button "Close helper"
     - group "The helper, beside the conversation":
@@ -76,7 +75,6 @@
       - term: State
       - definition: Done
       - paragraph: LSM trees trade read cost for write throughput.
-    - separator "Resize helper — arrow keys to resize"
   - region "Activity":
     - separator "Resize panel — arrow keys to resize"
     - heading "Activity" [level=#]

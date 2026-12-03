@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import { gotoRoute } from './helpers'
+import { gotoRoute, openTheInspectedChat } from './helpers'
 import { idleRunState } from '../src/lib/workPhase'
+import { COMPOSER_LEAST_WIDTH } from '../src/ui/composer/composerRoom'
 
 // ── A PHONE'S COMPOSER KEEPS ITS FOOTER ON TWO ROWS, AND NO TALLER THAN #3804's ──────────────────
 //
@@ -222,3 +223,87 @@ for (const width of [390, 1280] as const) {
     expect(h, `the header's height at ${width}`).toBeLessThanOrEqual(56)
   })
 }
+
+// ── BESIDE THE DETAIL TILE AND THE SESSION INSPECTOR, THE COMPOSER KEEPS ITS ROOM ────────────────────
+//
+// At 1280 x 900, with a helper open in the chat's tile beside the 420 px session inspector, the pane
+// host gave the chat its generic 12rem: the footer was crushed to 136 px, its first group to 0, its
+// controls over each other, and Tab walked back across two of them. The chat's work now keeps
+// `COMPOSER_LEAST_WIDTH` beside the tile (`PaneHost`'s `workMin`): the tile gives way first, then
+// stacks above the composer. At 1280 beside the inspector the chat has about 660 px, less than the
+// tile's least width and the composer's together, so the tile is above the composer, under the work,
+// and the footer has the thread's whole width. The drift guard is at 1440, where the tile docks: it
+// is asked for its widest, so the thread is drawn at exactly that least width, and the footer must
+// still hold every control apart and in order. A control added to the footer that no longer fits
+// there reds here.
+
+/** Each footer control a Tab reaches, in the order it reaches them, with its box. */
+async function tabThroughTheFooter(page: Page): Promise<Box[]> {
+  const first = page.locator('[data-composer-footer] button:visible').first()
+  await first.focus()
+  const seen: Box[] = []
+  for (let i = 0; i < 24; i++) {
+    const at = await page.evaluate(() => {
+      const el = document.activeElement
+      const footer = document.querySelector('[data-composer-footer]')
+      if (!el || !footer?.contains(el)) return null
+      const r = el.getBoundingClientRect()
+      return { name: el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName, left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: (r.top + r.bottom) / 2 }
+    })
+    if (!at) break
+    seen.push(at)
+    await page.keyboard.press('Tab')
+  }
+  return seen
+}
+
+async function expectAUsableFooter(page: Page) {
+  const f = await readFooter(page)
+  expectNothingCollides(f)
+  // The footer holds its min-content: none of its controls spills past it.
+  const spill = await page.locator('[data-composer-footer]').first().evaluate((e) => e.scrollWidth - e.clientWidth)
+  expect(spill, `the footer is narrower than its controls by ${spill}px: ${where(f.footer)}`).toBeLessThanOrEqual(1)
+  const lead = await page.locator('[data-composer-lead]').first().evaluate((e) => e.getBoundingClientRect().width)
+  expect(lead, `the first group keeps its controls: ${lead}px`).toBeGreaterThan(0)
+  // The focus walks the footer the way it reads: left to right along a row, and down, never up,
+  // from one row to the next. Crushed, two steps went back: the agent-and-model pill to the gear,
+  // and the Execution Boundary to the mic, each drawn over or left of the control before it. The
+  // footer has since become two pickers and a gear, so the rule is every step, not those two names.
+  const walk = await tabThroughTheFooter(page)
+  const path = walk.map((b) => b.name).join(' > ')
+  expect(walk.length, 'the footer has controls to walk').toBeGreaterThan(3)
+  for (let i = 1; i < walk.length; i++) {
+    const [a, b] = [walk[i - 1], walk[i]]
+    if (sameRow(a, b)) expect(b.left, `Tab goes back from ${where(a)} to ${where(b)}: ${path}`).toBeGreaterThanOrEqual(a.right - 1)
+    else expect(b.top, `Tab goes up from ${where(a)} to ${where(b)}: ${path}`).toBeGreaterThanOrEqual(a.top - 1)
+  }
+}
+
+test.describe('beside the detail tile and the session inspector', () => {
+  for (const colorScheme of ['light', 'dark'] as const) test(`at 1280 x 900, ${colorScheme}: the footer keeps its room, nothing colliding, Tab in reading order`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await gotoRoute(page, 'chat')
+    expect(await openTheInspectedChat(page, '?activity=1&beside=helper:aaaa1111')).toBe(true)
+    await expect(page.getByRole('region', { name: 'Read up on LSM trees' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
+    // The tile and the composer cannot both have their least widths side by side here: the tile is
+    // above the composer, under the work.
+    await expect(page.locator('[data-pane-host="chat"]')).toHaveAttribute('data-pane-layout', 'stacked')
+    await expectAUsableFooter(page)
+  })
+
+  test('at 1440, the tile asked for its widest: the thread at its least width still holds the footer (drift guard)', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('pane-host-chat-w', '960'))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoRoute(page, 'chat')
+    expect(await openTheInspectedChat(page, '?activity=1&beside=helper:aaaa1111')).toBe(true)
+    await expect(page.getByRole('region', { name: 'Read up on LSM trees' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Chat preferences' })).toBeVisible()
+    // Docked, or the guard draws nothing at the least width and passes on nothing.
+    await expect(page.locator('[data-pane-host="chat"]'), 'the tile docks beside the thread at 1440').toHaveAttribute('data-pane-layout', 'beside')
+    const work = await page.locator('[data-pane-host="chat"] > div:not([hidden])').first().evaluate((e) => e.getBoundingClientRect().width)
+    expect(Math.round(work), 'the thread is drawn at its least width').toBe(COMPOSER_LEAST_WIDTH)
+    await expectAUsableFooter(page)
+  })
+})

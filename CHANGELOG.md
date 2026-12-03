@@ -25,6 +25,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 - **An approval's line about where a call reaches names each host the way the call's input shows it.**
 - **An agent CLI's turn has its 2 hours for its own work: the time it waits on your answer to one of its asks or questions no longer counts, up to one approval wait in all. One unanswered ask used to end the whole turn the moment it lapsed, instead of the agent hearing "declined" and carrying on.**
+- **The chat's composer keeps its room beside a detail tile and the session inspector. The tile narrows first, then sits above the composer, instead of pushing the composer's controls over each other.**
 
 ## [0.4.3] — 2026-11-29
 

@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { type RoutingSuggestion } from './chat/RoutingChip'
 import { DotGlow } from '../ui/DotGlow'
 import { PaneHost } from '../ui/PaneHost'
+import { COMPOSER_LEAST_WIDTH } from '../ui/composer/composerRoom'
 import { BesideRegistry, OpenBesideProvider, useBesideBlock } from '../ui/OpenBeside'
 import { LoadError } from '../ui/ListScaffold'
 import { RoomView } from './chat/RoomView'
@@ -252,7 +253,7 @@ function ChatSession({ sessionId, navigate, query, setQuery, projectId: initialP
             The header control that closes the drawer lives ABOVE this row, so the user is never
             shut out. */}
         <div className="flex min-h-0 min-w-0 flex-1" inert={mapOpen && isMobile && started}>
-        <PaneHost surface="chat" pane={beside} stackInto={stackSlot}>
+        <PaneHost surface="chat" pane={beside} stackInto={stackSlot} workMin={COMPOSER_LEAST_WIDTH}>
         {/* The thread's surface. A chat that is not persistent wears a faint tint on it, from the
             moment its mode is picked in a new chat's composer to the end of the chat, so the page
             itself says it is private, not only the control and the notice. */}
