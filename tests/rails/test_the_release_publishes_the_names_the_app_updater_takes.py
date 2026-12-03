@@ -86,8 +86,11 @@ def _stage(tmp_path: Path, desktop_version: str) -> subprocess.CompletedProcess[
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "RUNNER_TEMP": str(runner_temp),
         "VERSION": TAG_VERSION,
-        # A release with no APK: the android job signed none (docs/maintainers/mobile-release.md).
+        # A release with no APK: the android job signed none (docs/maintainers/mobile-release.md),
+        # and none was asked for (the step's env always sets APK_REQUIRED; its script reads it
+        # under `set -u`, so a run without it fails rather than reading as "no APK asked for").
         "ANDROID_APK": "",
+        "APK_REQUIRED": "false",
     }
     return subprocess.run(
         [bash, "-c", script], cwd=work, env=env, capture_output=True, text=True, timeout=60

@@ -30,6 +30,17 @@ on:
         description: "The days every artifact is kept: as long as the caller may still publish it"
         type: number
         required: true
+    secrets:
+      # The release key, an android-signing environment secret: passed by name, since a called
+      # workflow receives only the secrets its caller passes, and one it is not passed reads as an
+      # empty string, with no error. A job that names android-signing resolves them; every other
+      # job here holds no value for them. A rehearsal passes none: it never signs.
+      ANDROID_KEYSTORE_B64:
+        description: "The release keystore, base64 (android-signing)"
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        description: "The release keystore's password (android-signing)"
+        required: false
     outputs:
       version:
         description: "The release's version, as the tag names it"
@@ -911,6 +922,12 @@ jobs:
       ref: ${{ inputs.ref }}
       sign: ${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}
       retention-days: ${{ inputs.retention-days }}
+    # The key's two secrets, by name and no others: `sign` in android-apk.yml reads them in the
+    # android-signing environment. Not `inherit`, which would hand every job of android-apk.yml
+    # every secret this run was passed.
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   manifest:
     # Every artifact above, staged in one folder and recorded in one digest-bound manifest (#3911's
@@ -946,6 +963,8 @@ jobs:
         env:
           VERSION: ${{ needs.build.outputs.version }}
           ANDROID_APK: ${{ needs.android.outputs.apk }}
+          # A release that asked for an APK, exactly as the android call's `sign` input asks.
+          APK_REQUIRED: ${{ startsWith(github.ref, 'refs/tags/v') && vars.ANDROID_APK == 'on' }}
         run: |
           set -euo pipefail
           A="$RUNNER_TEMP/artifacts"
@@ -968,9 +987,15 @@ jobs:
           if [ "$ANDROID_APK" = signed ]; then
             cp "$A"/android-apk/PersonalClaw-*.apk "$A"/android-apk/PersonalClaw-*.apk.sha256 staged/
             cp "$A"/android-apk/personalclaw-android-*.spdx.json staged/
-            for name in "PersonalClaw-${VERSION}.apk" "PersonalClaw-${VERSION}.apk.sha256"; do
+            for name in "PersonalClaw-${VERSION}.apk" "PersonalClaw-${VERSION}.apk.sha256" "personalclaw-android-${VERSION}.spdx.json"; do
               test -f "staged/$name" || { echo "::error::no staged/$name, though the APK was signed"; ls staged; exit 1; }
             done
+          elif [ "$APK_REQUIRED" = true ]; then
+            # A release with ANDROID_APK on stops here, before anything publishes, rather than go
+            # on green without its app: v0.4.3's key reached its signing job empty, and nothing
+            # said so but a notice.
+            echo "::error title=No Android APK::ANDROID_APK is on for this release, but no signed APK, checksum and SBOM arrived from android-apk.yml: the manifest is not written, and nothing publishes"
+            exit 1
           else
             echo "::notice title=No Android APK::the release key signed no APK for this run"
           fi

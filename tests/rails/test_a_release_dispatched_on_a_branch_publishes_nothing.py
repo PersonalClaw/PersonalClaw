@@ -20,6 +20,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import signing_key
 import yaml
 from rails_repo import REPO
 
@@ -70,8 +71,13 @@ def _upstream(jobs: dict, name: str) -> set[str]:
     return seen
 
 
-def _can_publish(workflow: dict, job: dict) -> list[str]:
-    """What lets *job* change something outside its run: a write grant, an environment, a secret."""
+def _can_publish(workflow: dict, job: dict, where: tuple[str, str] = ("", "")) -> list[str]:
+    """What lets *job* change something outside its run: a write grant, an environment, a secret.
+    A call that passes only the Android release key down to its signing job (*where*, its workflow
+    and job name, on signing_key.CHAIN) holds no value of it: the two resolve only in the
+    android-signing environment, which deploys from a v* tag alone."""
+    if signing_key.passes_only_the_key(*where, job):
+        job = {key: value for key, value in job.items() if key != "secrets"}
     held = job.get("permissions", workflow.get("permissions"))
     reasons = []
     if held == "write-all" or (isinstance(held, dict) and "write" in held.values()):
@@ -146,7 +152,9 @@ def test_build_refuses_a_branch_at_its_first_step(tmp_path: Path) -> None:
 def test_every_job_that_can_publish_needs_the_artifacts() -> None:
     workflow = _load(_RELEASE)
     jobs = workflow["jobs"]
-    publishing = {name: _can_publish(workflow, job) for name, job in jobs.items()}
+    publishing = {
+        name: _can_publish(workflow, job, ("release.yml", name)) for name, job in jobs.items()
+    }
     publishing = {name: why for name, why in publishing.items() if why}
     # Vacuity floor: PyPI, the images, the Release, the attestation and the website nudge.
     assert {"pypi", "pypi-client", "images", "notes", "attest", "website-follow"} <= set(
@@ -162,7 +170,7 @@ def test_every_job_that_can_publish_needs_the_artifacts() -> None:
 def test_what_a_dispatch_on_a_branch_runs_can_publish_nothing() -> None:
     release = _load(_RELEASE)
     assert sorted(name for name, job in release["jobs"].items() if not _needs(job)) == ["artifacts"]
-    assert not _can_publish(release, release["jobs"]["artifacts"])
+    assert not _can_publish(release, release["jobs"]["artifacts"], ("release.yml", "artifacts"))
     workflow = _load(_ARTIFACTS)
     jobs = workflow["jobs"]
     runs_on_a_branch = sorted(name for name, job in jobs.items() if not _needs(job))
