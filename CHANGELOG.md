@@ -28,6 +28,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **An agent CLI's turn has its 2 hours for its own work: the time it waits on your answer to one of its asks or questions no longer counts, up to one approval wait in all. One unanswered ask used to end the whole turn the moment it lapsed, instead of the agent hearing "declined" and carrying on.**
 - **The chat's composer keeps its room beside a detail tile and the session inspector. The tile narrows first, then sits above the composer, instead of pushing the composer's controls over each other.**
 - **A command an agent runs, a scheduled script and an app's backend can no longer lift their open-file limit past Settings › Security › Child process ceilings › Max open files: the setting now holds the hard limit as well as the soft one. A tool that needs more than 4096 open files gets them by raising that setting.**
+- **The wheel, the gateway image and the desktop bundle install lxml-html-clean 0.4.7, which fixes cross-site scripting through a comment that closes `<noscript>` when a cleaner keeps comments (GHSA-vfhw-gfwp-vxfj).**
 
 ### Security
 
