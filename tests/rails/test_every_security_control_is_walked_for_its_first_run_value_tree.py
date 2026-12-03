@@ -23,6 +23,8 @@ from typing import Any
 import pytest
 import source_index
 
+pytestmark = pytest.mark.security
+
 #: The modules the walk reads, by their path in the package.
 WALKED = {
     "config/editable.py",
