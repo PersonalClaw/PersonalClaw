@@ -271,6 +271,11 @@ def seed(fixture_name: str, *, replace: bool = False) -> None:
     # Into the folder as it is: an empty home, the home just emptied, or none yet. Either of the
     # first two may hold the claim's lock, which stays.
     shutil.copytree(src, dst, dirs_exist_ok=True)
+    # The fixture is in: the claim's decision for it, an existing install's, is final. A seed that
+    # stopped before here leaves it unfinished, and the next start decides the home as it was.
+    from personalclaw.durability import install_origin
+
+    install_origin.seeded(dst)
 
 
 def _held(dst: Path) -> list[Path]:

@@ -46,6 +46,12 @@ NEW_INSTALL_SETTINGS: dict[str, Any] = {
     "agent.unattended_requires_verified_adapter": True,
 }
 
+#: The key of a record a start stored for a home it seeds from a fixture next: what the home was
+#: before that start (:data:`NEW` or :data:`UPGRADE`), kept until the seed is done
+#: (``install_origin.seeded``). Until then the home reads as an existing install, and a start that
+#: finds the key, its seed never finished, decides the home as it was.
+UNTIL_SEEDED = "until_seeded"
+
 #: The decision each home read in this process, by its path: one read a process, as the decision
 #: never changes once stored.
 _READ: dict[str, tuple[str, str]] = {}
@@ -114,6 +120,25 @@ def _decision_in(fd: int) -> tuple[str, str]:
     if stored in (NEW, UPGRADE):
         return stored, ""
     return UPGRADE, f"{FILE} does not say whether this home was a new install"
+
+
+def unfinished_seed(home: Path | str | None = None) -> str:
+    """What *home* was before a start that seeds it from a fixture claimed it (:data:`NEW` or
+    :data:`UPGRADE`), while that seed is not done (:data:`UNTIL_SEEDED`); ``""`` for any other
+    record, one that cannot be read, or none. Read as :func:`stored_origin` reads, never cached."""
+    try:
+        fd = os.open(home_of(home) / FILE, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return ""
+    with os.fdopen(fd, "r", encoding="utf-8") as handle:
+        facts = os.fstat(handle.fileno())
+        if not stat.S_ISREG(facts.st_mode) or facts.st_nlink > 1:
+            return ""
+        try:
+            was = json.loads(handle.read()).get(UNTIL_SEEDED)
+        except (ValueError, AttributeError, OSError):
+            return ""
+    return was if was in (NEW, UPGRADE) else ""
 
 
 def is_new(home: Path | str | None = None) -> bool:

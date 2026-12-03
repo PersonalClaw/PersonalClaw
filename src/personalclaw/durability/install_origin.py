@@ -113,27 +113,42 @@ def held_before_the_first_start(home: Path) -> list[str]:
 
 def decide(home: Path | str | None = None, *, from_a_fixture: bool = False) -> str:
     """This home's decision: the stored one, or, when none is stored, one made now from what the
-    home holds and stored once. A home a start is about to seed from a fixture
-    (*from_a_fixture*, ``gateway --seed``) is an upgrade whatever it holds: its settings are the
-    fixture's, someone's own, and nothing of a new install's is written into them. Deciders take
-    turns (:data:`LOCK`), and each reads again once it has its turn, so of two starts racing the
-    second reads the first one's decision. A new install is seeded with its defaults by the start
-    that stored the decision, and by no other. A decision that cannot be stored is an upgrade for
-    this start, and the next start decides again."""
+    home holds and stored once.
+
+    A home a start seeds from a fixture next (*from_a_fixture*, ``gateway --seed``) is an existing
+    install for that start, whatever it holds: its settings will be the fixture's, someone's own,
+    and nothing of a new install's is written into them. That is final only once the seed is done
+    (:func:`seeded`): the record keeps what the home was before the start
+    (``new_install.UNTIL_SEEDED``), and a later start that finds it, the seed having failed or
+    stopped, decides the home as it was then, so a fixture that never came leaves a new install
+    new.
+
+    Deciders take turns (:data:`LOCK`), and each reads again once it has its turn, so of two starts
+    racing the second reads the first one's decision. A new install is seeded with its defaults by
+    the start that stored the decision, and by no other. A decision that cannot be stored is an
+    upgrade for this start, and the next start decides again."""
     where = new_install.home_of(home)
     decided, _problem = new_install.stored_origin(where)
-    if decided:
+    if decided and not new_install.unfinished_seed(where):
         return decided
     try:
         with _deciding(where):
             new_install.forget(where)
             decided, _problem = new_install.stored_origin(where)
-            if decided:
+            was = new_install.unfinished_seed(where)
+            if decided and not was:
                 return decided
-            held = held_before_the_first_start(where)
-            if from_a_fixture:
-                held = [*held, "a fixture this start seeds"]
+            if was:
+                # A start claimed this home for a fixture and its seed never finished: the home is
+                # what it was before that start, whatever the failed seed left in it.
+                held = [] if was == NEW else ["what it held before a seed that did not finish"]
+            else:
+                held = held_before_the_first_start(where)
             decided = UPGRADE if held else NEW
+            if from_a_fixture:
+                _store(where, UPGRADE, until_seeded=decided)
+                logger.info("install origin: this home is seeded from a fixture: an upgrade")
+                return UPGRADE
             _store(where, decided)
     except Exception:  # noqa: BLE001 - an undecided home is held to an upgrade's defaults
         logger.exception("install origin: the decision could not be stored; held as an upgrade")
@@ -163,15 +178,33 @@ def _deciding(home: Path) -> Iterator[None]:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def _store(home: Path, decided: str) -> None:
-    """Store *decided*, with this home's turn to decide held and no decision stored: written whole
-    and renamed into place, owner-only (``atomic_write``), so a reader finds the record whole or not
-    at all."""
+def seeded(home: Path | str | None = None) -> None:
+    """The seed from a fixture that a start claimed *home* for is done: its decision, an existing
+    install's, is final (:func:`decide`). Nothing for a home whose record is final already, or
+    that has none."""
+    where = new_install.home_of(home)
+    if not new_install.unfinished_seed(where):
+        return
+    try:
+        with _deciding(where):
+            if new_install.unfinished_seed(where):
+                _store(where, UPGRADE)
+    except Exception:  # noqa: BLE001 - left unfinished, the next start decides it as it was
+        logger.exception("install origin: the seeded home's decision could not be made final")
+
+
+def _store(home: Path, decided: str, *, until_seeded: str = "") -> None:
+    """Store *decided*, with this home's turn to decide held: written whole and renamed into place,
+    owner-only (``atomic_write``), so a reader finds the record whole or not at all. With
+    *until_seeded*, what the home was before a start that seeds it from a fixture (:func:`decide`).
+    """
     from personalclaw.atomic_write import atomic_write
     from personalclaw.durability.home_paths import home_path
 
     target = home_path(home, FILE)
     record: dict[str, Any] = {"origin": decided, "decided_at": int(time.time())}
+    if until_seeded:
+        record[new_install.UNTIL_SEEDED] = until_seeded
     try:
         from personalclaw import __version__
 

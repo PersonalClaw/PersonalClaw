@@ -335,6 +335,7 @@ def test_a_home_a_start_seeds_from_a_fixture_is_an_existing_install_with_the_fix
     into it, and the seed, a replace included, leaves that decision where it is, as it leaves the
     claim's lock and stamp."""
     from personalclaw import gateway_base, seed
+    from personalclaw.config import new_install
 
     monkeypatch.setattr(gateway_base, "_held", {})
     gateway_base.claim_home(from_a_fixture=True)
@@ -345,7 +346,50 @@ def test_a_home_a_start_seeds_from_a_fixture_is_an_existing_install_with_the_fix
     seed.seed("empty")
     seed.seed("empty", replace=True)
     assert _stored(home) == install_origin.UPGRADE, "the seed took the decision away"
+    record = json.loads((home / install_origin.FILE).read_text(encoding="utf-8"))
+    assert new_install.UNTIL_SEEDED not in record, "the seed was done, but not its decision"
     install_origin.forget()
+    assert install_origin.status()["problem"] == ""
+
+
+@pytest.mark.parametrize("failure", ["a fixture that does not resolve", "a copy that fails"])
+def test_a_seed_that_never_finished_leaves_a_new_install_new(home, monkeypatch, failure):
+    """A start claimed an empty home for a fixture and its seed failed, as a mistyped
+    ``--seed`` does: that start ends with the seed's error, and the next start, with no fixture,
+    finds the home a new install and seeds its defaults, as if the failed start had not run."""
+    import shutil
+
+    from personalclaw import gateway_base, seed
+    from personalclaw.config import new_install
+
+    def claim(**how) -> None:
+        monkeypatch.setattr(gateway_base, "_held", {})
+        gateway_base.claim_home(**how)
+        for _claim, handle in gateway_base._held.values():
+            handle.close()
+
+    claim(from_a_fixture=True)
+    assert install_origin.origin() == install_origin.UPGRADE
+    if failure == "a copy that fails":
+
+        def refuse(*_a, **_k):
+            raise OSError(28, "No space left on device")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(shutil, "copytree", refuse)
+            with pytest.raises(OSError):
+                seed.seed("empty")
+    else:
+        with pytest.raises(seed.SeedError):
+            seed.seed("no-such-fixture")
+    install_origin.forget()
+    claim()
+    assert _stored(home) == install_origin.NEW
+    record = json.loads((home / install_origin.FILE).read_text(encoding="utf-8"))
+    assert new_install.UNTIL_SEEDED not in record
+    assert _config(home)["guardrails"]["budgets"]["max_dollars_per_day"] == (
+        install_origin.NEW_INSTALL_DAILY_DOLLAR_CAP
+    )
     assert install_origin.status()["problem"] == ""
 
 
