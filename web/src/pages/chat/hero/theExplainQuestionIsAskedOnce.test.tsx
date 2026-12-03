@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BUSY_REASON } from '../../../ui/unavailable'
+import { ChatHero } from './ChatHero'
+import { resetExplainQuestionForTests } from './ExplainQuestion'
 
 // ── "How should I explain things?", asked once ──────────────────────────────────────────────
 //
@@ -11,8 +13,8 @@ import { BUSY_REASON } from '../../../ui/unavailable'
 // screen, the tour not walking the app, no draft under way and nothing else holding the owner. A
 // choice is the Explanations default (`agent.explain`, the Settings row's own write); Use the
 // default, ×, Escape and the scrim write nothing more. Driven through ChatHero, where the new
-// chat's hero mounts it, and fresh modules for each case, since the module keeps, for the page
-// load, that the question was claimed.
+// chat's hero mounts it. The module keeps, for the page load, that the question was claimed, so
+// each case starts from a fresh page load's state (`resetExplainQuestionForTests`).
 
 const h = vi.hoisted(() => ({
   onboarding: vi.fn(), answerExplain: vi.fn(), patchConfig: vi.fn(), notify: vi.fn(), sessionTemplates: vi.fn(),
@@ -44,7 +46,6 @@ const LEAD = 'I can shape how I explain things to you. That never changes a fact
 let visibility: DocumentVisibilityState = 'visible'
 
 async function hero(props: { draft?: string; draftUnderWay?: () => boolean; onExplainClosed?: () => void } = {}) {
-  const { ChatHero } = await import('./ChatHero')
   const view = (p: typeof props) => (
     <ChatHero name="Alex Rivera" stage={<div data-testid="stage" />} onPickStarter={() => {}} onPickSuggestion={() => {}}
       draftUnderWay={p.draftUnderWay ?? (() => !!p.draft?.trim())} onExplainClosed={p.onExplainClosed ?? (() => {})} />
@@ -66,7 +67,6 @@ async function opened() {
   await act(async () => { answer({ ok: true, state: { step: 'done', explain_asked: true } }) })
   return screen.getByRole('dialog', { name: QUESTION })
 }
-const pause = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)))
 const claims = () => h.answerExplain.mock.calls.length
 /** Fake timers, for the cases that wait. Use tick() with getByRole or queryByRole only: findBy* and
  *  waitFor hang under a faked setTimeout, since RTL's asyncWrapper drains on a setTimeout(0). */
@@ -82,7 +82,7 @@ const otherDialog = (attrs: Record<string, string>) => {
 }
 
 beforeEach(() => {
-  vi.resetModules()
+  resetExplainQuestionForTests()
   for (const f of [h.onboarding, h.answerExplain, h.patchConfig, h.notify, h.sessionTemplates]) f.mockReset()
   h.others.length = 0
   h.onboarding.mockResolvedValue({ step: 'done', explain_asked: false })
@@ -134,8 +134,12 @@ describe('the explain question opens once, as a window', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use the default' }))
     await waitFor(() => expect(dialog()).toBeNull())
     first.unmount()
-    await hero()
-    await pause(1200)
+    // A second new chat, given the moment and a look again on fake time.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      await hero()
+      await tick(1200)
+    } finally { vi.useRealTimers() }
     expect(h.onboarding).toHaveBeenCalledTimes(1)
     expect(claims()).toBe(1)
     expect(dialog()).toBeNull()

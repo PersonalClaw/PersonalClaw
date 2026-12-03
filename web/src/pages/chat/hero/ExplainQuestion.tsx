@@ -31,6 +31,14 @@ let claimed = false
  *  read or claim. */
 let owed = false
 
+/** A fresh page load's state again (nothing claimed, nothing owed): for tests that mount one new
+ *  chat after another, so each case starts as a page load does without importing the hero's whole
+ *  module graph again (`theExplainQuestionIsAskedOnce.test.tsx`). */
+export function resetExplainQuestionForTests(): void {
+  claimed = false
+  owed = false
+}
+
 /** Something else has the owner now: a window, the palette, the phone's navigation drawer or a
  *  menu is open over the page, or a text field other than the composer's editor has the focus. */
 function busyElsewhere(): boolean {
