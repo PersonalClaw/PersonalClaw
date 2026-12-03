@@ -1359,8 +1359,8 @@ reads it too, but it is what the Nix workflow builds and checks, a workflow of i
 catalogue job, so a change to it alone is named by no input and plans the whole tier.
 
 The list does not decide whether `python-suite` runs: it is a security job, so every plan holds
-it, as every plan holds `python-suite-macos`, `browse-live` and `namespace-sandbox`. It decides
-which paths are known.
+it, as every plan holds `python-suite-macos`, `browse-live`, `namespace-sandbox` and
+`security-deep`. It decides which paths are known.
 Because it names `src/`, a `src/` diff is known: the plan is not the whole tier, and
 `apps-contract` runs only when the diff reaches one of its inputs. So two kinds of rule now
 decide plans alone, and `tests/rails/test_ci_plan_tree.py` holds each across the tree:
@@ -2918,6 +2918,16 @@ changes to tests, `tools/ci`, `scripts`, docs and the web.
   `namespace-sandbox` is the job that names it: the three files with namespace cases, run with
   `PERSONALCLAW_REQUIRE_NAMESPACE_SANDBOX=1`, so a namespace the host still withholds is an error
   there, never a skip (`tests/namespace_sandbox.py`).
+- **The security-marked deep tests.** `security-deep` runs them on every pull request's and
+  queue run, beside the quick suite: security posture, never reused, and in `every_push`. Its
+  first step, `python -m tools.ci tier list security --base {base}`, writes the files it runs
+  and prints each with why: every module `tools/ci/security_gaps.py`'s `GAPS` lists (each starts
+  a child the import graph cannot follow, so no change can be said to reach it or not), and
+  every other security-marked deep module the diff from `{base}` reaches through its import
+  closure. In the merge queue `{base}` is the queue's target, main's tip, so an entry's diff holds
+  the entries ahead of it. A diff it cannot read, a changed path that maps to no half or reaches
+  every test, and any error run every security-marked deep module; a pick that failed never
+  runs the listed ones alone. Its pytest run reads that list (`--shard-list`).
 - **Electron's sandbox.** Off GitHub, a job whose toolchain names `electron` cannot run on a
   Linux host whose kernel withholds the user namespaces Chromium's sandbox needs: Ubuntu 24.04's
   `kernel.apparmor_restrict_unprivileged_userns = 1` (`tools/ci/sandbox_host.py`). Electron then
