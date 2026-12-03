@@ -9,7 +9,7 @@ import { reportingWrite } from '../../app/reportingWrite'
 export function composerRouteFor(loop: Loop): string {
   const q = new URLSearchParams({ kind: loop.kind, task: loop.task })
   if (loop.project_id) q.set('project', loop.project_id)
-  if (loop.attended) q.set('mode', 'attended')
+  q.set('mode', loop.attended === false ? 'unattended' : 'attended')
   if (loop.provider) {
     q.set('runtime', loop.provider)
     if (loop.provider_agent) q.set('runtime_agent', loop.provider_agent)

@@ -116,7 +116,9 @@ export function LoopComposer({ onCreated, onHistory, initialProjectId, initialKi
   const [focused, setFocused] = useState(false)
   const [busy, setBusy] = useState(false)
   const [granularity, setGranularity] = useState<Granularity>('balanced')
-  const [attended, setAttended] = useState(!!initialAttended)
+  // Attended unless the route brings back an Unattended loop's Mode: a loop runs on a
+  // standing grant only once its owner picks Unattended on the footer pill.
+  const [attended, setAttended] = useState(initialAttended ?? true)
   // How a goal loop reports (#3824), asked once here: only its outcome unless the owner says otherwise.
   const [report, setReport] = useState<LoopReport>(DEFAULT_REPORT)
   // What the loop's planner and workers run on — PersonalClaw unless she picks an agent CLI here.
