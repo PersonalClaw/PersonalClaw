@@ -111,12 +111,15 @@ def held_before_the_first_start(home: Path) -> list[str]:
     )
 
 
-def decide(home: Path | str | None = None) -> str:
+def decide(home: Path | str | None = None, *, from_a_fixture: bool = False) -> str:
     """This home's decision: the stored one, or, when none is stored, one made now from what the
-    home holds and stored once. Deciders take turns (:data:`LOCK`), and each reads again once it
-    has its turn, so of two starts racing the second reads the first one's decision. A new install
-    is seeded with its defaults by the start that stored the decision, and by no other. A decision
-    that cannot be stored is an upgrade for this start, and the next start decides again."""
+    home holds and stored once. A home a start is about to seed from a fixture
+    (*from_a_fixture*, ``gateway --seed``) is an upgrade whatever it holds: its settings are the
+    fixture's, someone's own, and nothing of a new install's is written into them. Deciders take
+    turns (:data:`LOCK`), and each reads again once it has its turn, so of two starts racing the
+    second reads the first one's decision. A new install is seeded with its defaults by the start
+    that stored the decision, and by no other. A decision that cannot be stored is an upgrade for
+    this start, and the next start decides again."""
     where = new_install.home_of(home)
     decided, _problem = new_install.stored_origin(where)
     if decided:
@@ -128,6 +131,8 @@ def decide(home: Path | str | None = None) -> str:
             if decided:
                 return decided
             held = held_before_the_first_start(where)
+            if from_a_fixture:
+                held = [*held, "a fixture this start seeds"]
             decided = UPGRADE if held else NEW
             _store(where, decided)
     except Exception:  # noqa: BLE001 - an undecided home is held to an upgrade's defaults

@@ -315,7 +315,9 @@ class HomeClaim:
 _held: dict[Path, tuple[HomeClaim, io.FileIO]] = {}
 
 
-def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeClaim:
+def claim_home(
+    *, pair_sign_ins: Callable[[Path], None] | None = None, from_a_fixture: bool = False
+) -> HomeClaim:
     """Claim this home for the gateway this process runs, or raise.
 
     The claim is an exclusive, non-blocking ``flock`` on ``<home>/gateway.lock``, opened through
@@ -328,9 +330,11 @@ def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeCl
 
     With the lock held it holds the home to the newest version that has served it
     (:func:`_hold_the_version`), and lets the lock go again when that refuses this version. A
-    *pair_sign_ins* runs there too, at every claim, with the lock held and before the stamp is
-    raised: the session rows, not the stamp, say whether there is anything for it to end
-    (``dashboard.sign_in_update``). It raises :class:`HomeNotClaimed` to stop the start.
+    start that seeds the home from a fixture next says so (*from_a_fixture*): the home is decided
+    an existing install (``install_origin.decide``). A *pair_sign_ins* runs there too, at every
+    claim, with the lock held and before the stamp is raised: the session rows, not the stamp, say
+    whether there is anything for it to end (``dashboard.sign_in_update``). It raises
+    :class:`HomeNotClaimed` to stop the start.
 
     Raises :class:`HomeAlreadyServed` when another process holds the claim, naming the gateway that
     serves the home (:func:`_serving`), :class:`HomeServedByNewer` when a newer version has served
@@ -364,7 +368,7 @@ def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeCl
         handle.close()
         raise HomeNotClaimed(_not_claimed(home, lock, exc)) from exc
     try:
-        rolled_back_from = _hold_the_version(home, pair_sign_ins)
+        rolled_back_from = _hold_the_version(home, pair_sign_ins, from_a_fixture=from_a_fixture)
     except BaseException:
         handle.close()
         raise
@@ -373,7 +377,12 @@ def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeCl
     return claim
 
 
-def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None = None) -> str:
+def _hold_the_version(
+    home: Path,
+    pair_sign_ins: Callable[[Path], None] | None = None,
+    *,
+    from_a_fixture: bool = False,
+) -> str:
     """Hold *home*, whose lock this process holds, to the newest version that has served it: the
     version that served it last when that is newer than this one, else this one.
 
@@ -415,7 +424,7 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
     # is written into it, the version stamp included (`install_origin`).
     from personalclaw.durability import install_origin
 
-    install_origin.decide(home)
+    install_origin.decide(home, from_a_fixture=from_a_fixture)
     if pair_sign_ins is not None:
         pair_sign_ins(home)
     now = int(time.time())

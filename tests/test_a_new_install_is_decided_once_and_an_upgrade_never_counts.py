@@ -327,6 +327,28 @@ def test_every_later_stamp_still_says_the_home_held_a_decision(home, monkeypatch
     assert not (home / install_origin.FILE).exists(), "the missing record was decided again"
 
 
+def test_a_home_a_start_seeds_from_a_fixture_is_an_existing_install_with_the_fixtures_settings(
+    home, monkeypatch
+):
+    """A start that seeds its home from a fixture (``gateway --seed``) claims it for the fixture's
+    settings: decided an existing install at the claim, with nothing of a new install's written
+    into it, and the seed, a replace included, leaves that decision where it is, as it leaves the
+    claim's lock and stamp."""
+    from personalclaw import gateway_base, seed
+
+    monkeypatch.setattr(gateway_base, "_held", {})
+    gateway_base.claim_home(from_a_fixture=True)
+    for _claim, handle in gateway_base._held.values():
+        handle.close()
+    assert _stored(home) == install_origin.UPGRADE
+    assert not (home / "config.json").exists(), "a new install's settings were written"
+    seed.seed("empty")
+    seed.seed("empty", replace=True)
+    assert _stored(home) == install_origin.UPGRADE, "the seed took the decision away"
+    install_origin.forget()
+    assert install_origin.status()["problem"] == ""
+
+
 def test_a_home_with_no_stamp_note_is_decided_as_before(home):
     """Vacuity: a record missing from a home whose stamp says nothing of one (a home before this
     release) is decided as any home is."""

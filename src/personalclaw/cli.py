@@ -1770,7 +1770,7 @@ def _gateway_log_handler(log_file: Path) -> RotatingFileHandler:
     return handler
 
 
-def _claim_the_home() -> None:
+def _claim_the_home(*, from_a_fixture: bool = False) -> None:
     """Claim this home for the gateway this command starts (``gateway_base.claim_home``), or end
     the start here with the reason on stderr and nothing written into the home: another gateway
     serves it (exit ``gateway_base.HOME_SERVED_EXIT``, the sentence naming that gateway), a newer
@@ -1789,7 +1789,7 @@ def _claim_the_home() -> None:
     try:
         # The update to pair-bound sign-ins runs here at every start, with the claim held and
         # before the listener binds; the session rows say what it ends (sign_in_update.py).
-        claim = gateway_base.claim_home(pair_sign_ins=pair_sign_ins)
+        claim = gateway_base.claim_home(pair_sign_ins=pair_sign_ins, from_a_fixture=from_a_fixture)
     except gateway_base.HomeAlreadyServed as served:
         print(served, file=sys.stderr)
         sys.exit(gateway_base.HOME_SERVED_EXIT)
@@ -2135,7 +2135,8 @@ def main() -> None:
     gateway_kwargs: dict = {}
     if args.command == "gateway":
         gateway_kwargs = _resolve_gateway_args(args)
-        _claim_the_home()
+        # A start that seeds the home claims it for a fixture's settings (`install_origin`).
+        _claim_the_home(from_a_fixture=getattr(args, "seed", None) is not None)
     # `setup` writes the home's first settings, so a home it starts on is decided first: whether it
     # is a new install, read from what it holds before this start writes anything (the log below
     # included), as a gateway's claim decides it (`install_origin`).
