@@ -30,6 +30,9 @@ from personalclaw.triggers import service as SVC
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: A store cut off in the middle of its first row, as a crashed editor or a full disk leaves one.
 BROKEN = '{"version": 1, "triggers": [{"id": "morning", "name": "Morning brief"'
 

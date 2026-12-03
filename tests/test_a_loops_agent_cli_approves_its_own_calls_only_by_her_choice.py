@@ -22,7 +22,7 @@ from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.sel import sel
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: An agent CLI whose residual PersonalClaw declares, and one nobody measured.

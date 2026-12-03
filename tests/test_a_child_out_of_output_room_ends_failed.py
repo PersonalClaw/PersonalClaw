@@ -44,6 +44,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.journal import ledger
 from personalclaw.workflows.models import FailureClass, InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 CAP = 8_192
 OUT_OF_ROOM = "the model ran out of output room before it answered (8,192 tokens)"
 

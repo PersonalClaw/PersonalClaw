@@ -22,7 +22,11 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from personalclaw.apps.backend_runtime import BackendSupervisor
+
+pytestmark = pytest.mark.quick
 
 
 def _write_entry(tmp_path: Path, app: str = "myapp") -> Path:

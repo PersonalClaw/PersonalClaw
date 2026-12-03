@@ -33,6 +33,8 @@ from personalclaw.llm.base import (
 )
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.quick
+
 
 async def _events(items):
     for item in items:

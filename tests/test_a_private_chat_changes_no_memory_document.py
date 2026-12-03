@@ -62,7 +62,7 @@ from personalclaw.llm.events import (
 )
 from personalclaw.memory import MemoryStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 KEY = "dashboard:chat-garden-1700000000"

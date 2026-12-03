@@ -21,6 +21,9 @@ import pytest
 
 from personalclaw.prompt_providers.runtime import render_snippet_block
 
+pytestmark = pytest.mark.deep
+
+
 DENSITIES = ("more", "less")
 
 

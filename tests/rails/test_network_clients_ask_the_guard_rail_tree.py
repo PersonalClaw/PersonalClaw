@@ -11,6 +11,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 import source_index
 from network_clients_ask_the_guard_rail_shared import (
     _CORE,
@@ -20,6 +21,9 @@ from network_clients_ask_the_guard_rail_shared import (
     _named,
     unguarded_clients,
 )
+
+pytestmark = pytest.mark.deep
+
 
 #: The apps that ship inside core.
 _BUNDLED_APPS = _CORE / "apps" / "native"

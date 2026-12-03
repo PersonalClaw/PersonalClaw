@@ -28,6 +28,9 @@ import pytest
 from personalclaw import context_engine as ce
 from personalclaw.context_engine import DEFAULT_ENGINE_NAME, AssembledContext
 
+pytestmark = pytest.mark.deep
+
+
 TEST_ENGINE = "test-engine-1783"
 
 

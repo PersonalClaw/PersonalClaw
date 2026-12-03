@@ -28,10 +28,14 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 import turn_engine
 from approval_deny_list_sites import _DECIDES, _GATES
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

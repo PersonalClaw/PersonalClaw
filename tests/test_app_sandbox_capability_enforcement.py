@@ -18,7 +18,7 @@ from personalclaw.apps import manager
 from personalclaw.apps.manifest import Permissions
 from personalclaw.apps.permissions import PermissionChecker
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _install_app(

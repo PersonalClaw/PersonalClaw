@@ -46,6 +46,9 @@ from personalclaw.dashboard.handlers import mcp as mcp_handlers
 from personalclaw.dashboard.handlers import tools as tools_handlers
 from personalclaw.tool_providers import registry as tool_registry
 
+pytestmark = pytest.mark.deep
+
+
 #: What the fake server writes to its error output before it exits: a traceback longer than the
 #: 4 KB the probe used to read, whose last line is the plain cause.
 _CAUSE = "RuntimeError: the fixture's native dependency did not build"

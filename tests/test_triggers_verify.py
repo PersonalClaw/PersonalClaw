@@ -27,6 +27,8 @@ import pytest
 from personalclaw.triggers import verify as V
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 def _crons(*jobs):
     return {"version": 1, "jobs": list(jobs)}

@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw import container_host
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def run_install(monkeypatch: pytest.MonkeyPatch) -> None:

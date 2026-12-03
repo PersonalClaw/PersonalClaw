@@ -15,6 +15,9 @@ import pytest
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 _EMB_DIM = 64
 _seen_texts: list[str] = []
 

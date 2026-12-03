@@ -7,6 +7,10 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_the_hard_delete_handler_purges_the_checkpoint_tree(tmp_path):
     """The cap is per session, so a tree the delete path forgets is never reclaimed.

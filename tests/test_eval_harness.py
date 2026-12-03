@@ -32,6 +32,9 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── Mock Provider ──
 
 

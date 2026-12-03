@@ -24,6 +24,9 @@ from personalclaw.packs.build import build_pack
 from personalclaw.packs.import_ import import_pack
 from personalclaw.workflows import defs as defs_mod
 
+pytestmark = pytest.mark.quick
+
+
 #: A template whose first step fixes things on its own, and whose second only reads.
 ROOT = {
     "kind": "sequence",

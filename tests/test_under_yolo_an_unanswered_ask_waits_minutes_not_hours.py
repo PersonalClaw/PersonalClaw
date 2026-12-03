@@ -24,6 +24,9 @@ from personalclaw.config.editable import _EDITABLE_CONFIG
 from personalclaw.config.loader import AppConfig
 from personalclaw.dashboard import chat_runner
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "dashboard:overnight"
 SAID = "so this wasn't run. Carry on without it, or end your turn saying what you need from me."
 

@@ -38,6 +38,9 @@ from personalclaw.llm.base import (
 )
 from personalclaw.llm.events import EVENT_TEXT_CHUNK
 
+pytestmark = pytest.mark.deep
+
+
 LIMIT = "personalclaw.dashboard.chat_drain.CHAT_TURN_IDLE_LIMIT"
 REPORT = f"{SUBAGENT_COMPLETION_PREFIX}\nAgent `a1b2c3` completed ✅\nThe flaky test is fixed."
 STOPPED_QUIET = (

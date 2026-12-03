@@ -7,10 +7,15 @@ hold to.
 
 from __future__ import annotations
 
+import connector_pack_shared
+
 # Reached through the SDK facade on purpose: this is the exact import a pack's own
 # ``provider.py`` writes, so exercising it here means the published boundary is what the
 # tests drive rather than the core module behind it.
-import connector_pack_shared
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 _isolated_home = connector_pack_shared._isolated_home
 

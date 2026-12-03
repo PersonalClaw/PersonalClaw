@@ -24,7 +24,7 @@ from test_ci_admission import _Machine
 from tools.ci import admission, catalogue, jobs, run, verdict
 from tools.ci.catalogue import Catalogue, Env, Job, Step
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 PY = sys.executable
 REPO = catalogue.REPO

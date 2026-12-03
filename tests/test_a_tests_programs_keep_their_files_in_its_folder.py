@@ -23,6 +23,8 @@ import tool_homes
 
 from personalclaw.library_env import LIBRARY_ENV_NAMES, library_env
 
+pytestmark = pytest.mark.deep
+
 
 def _inside(path: str | Path, folder: str | Path) -> bool:
     real, root = os.path.realpath(path), os.path.realpath(folder)

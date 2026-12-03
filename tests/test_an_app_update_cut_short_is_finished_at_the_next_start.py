@@ -22,6 +22,9 @@ import pytest
 from personalclaw.apps import app_manager, capability_lifecycle, manager, update_recovery
 from personalclaw.providers import registry as registry_module
 
+pytestmark = pytest.mark.quick
+
+
 APP = "mail-demo"
 
 _PROVIDER_PY = "def create(config):\n    return None\n"

@@ -18,6 +18,9 @@ import pytest
 
 from personalclaw.reply_grounding import LIBRARY, WORKSPACE, ground
 
+pytestmark = pytest.mark.quick
+
+
 OUTLINE = "# Talk outline\n\n1. The double text\nClosing line: explain every crash point.\n"
 
 

@@ -41,6 +41,9 @@ from personalclaw.schedule_history import ScheduleRunStore
 from personalclaw.triggers import parks
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "t-acme"
 _clean_provider_registry = guardrails_rung_routing_shared._clean_provider_registry
 _isolated_home = guardrails_rung_routing_shared._isolated_home

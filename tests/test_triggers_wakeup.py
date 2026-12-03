@@ -27,8 +27,13 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw.triggers import wakeup as W
 from personalclaw.triggers.models import Trigger
+
+pytestmark = pytest.mark.quick
+
 
 NOW = 1_800_000_000.0
 

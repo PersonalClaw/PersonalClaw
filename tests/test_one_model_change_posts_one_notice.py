@@ -15,6 +15,8 @@ import pytest
 from personalclaw.resilience import degraded
 from personalclaw.resilience.degraded import DegradedContract
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _only_these_contracts():

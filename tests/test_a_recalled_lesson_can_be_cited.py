@@ -19,6 +19,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 DEDUPE = "carrier-webhooks dedupes in Postgres, the LRU is only a fast path."
 TALK = "Talk notes are conversational, no jokes about Kafka."
 

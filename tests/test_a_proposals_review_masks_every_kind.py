@@ -17,7 +17,7 @@ import pytest
 
 from personalclaw.learning import review
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 SECRET = "ghp_" + "A1b2C3d4E5" * 4
 MASK = "[REDACTED: credential]"

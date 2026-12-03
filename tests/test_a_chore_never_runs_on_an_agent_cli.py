@@ -48,6 +48,9 @@ from personalclaw.llm.base import (
 from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry, set_default_registry
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 CLI = "pcfixture-cli"
 DEFAULT_AGENT = "Pcfixture"

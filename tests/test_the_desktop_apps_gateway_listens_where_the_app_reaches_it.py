@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 #: A bind host the home stores. Any value other than the app's would do.
 STORED = "::1"
 #: What the desktop app names (``LOOPBACK_BIND_HOST`` in ``desktop/gatewayEnv.js``).

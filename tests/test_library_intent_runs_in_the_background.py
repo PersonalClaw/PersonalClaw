@@ -13,6 +13,8 @@ from types import SimpleNamespace
 import pytest
 from library_shared import client, isolate, note
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

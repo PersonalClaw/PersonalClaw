@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from table_rows import row
 
 from personalclaw.documents.from_markup import (
@@ -18,6 +19,8 @@ from personalclaw.documents.from_markup import (
     inline_text,
     parse_inline,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _flat(text: str) -> list[tuple[str, bool, bool, bool, str]]:

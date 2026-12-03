@@ -34,6 +34,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.rooms import arbiter, posture, store
 from personalclaw.rooms.turn import session_key
 
+pytestmark = pytest.mark.deep
+
+
 TITLE = "Should the incident notes say the key is claimed first?"
 MEMBER = "executor"
 NOTE = "incident-notes.md"

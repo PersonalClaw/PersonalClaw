@@ -52,6 +52,8 @@ from personalclaw.dashboard.handlers import triggers as T
 from personalclaw.triggers.models import MIN_CLOCK_INTERVAL_SECS
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

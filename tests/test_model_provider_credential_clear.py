@@ -22,9 +22,13 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import providers as H
+
+pytestmark = pytest.mark.quick
+
 
 _KEY = "fake-key-fixture-not-a-real-credential"
 

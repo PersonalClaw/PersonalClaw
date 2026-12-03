@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 
 from personalclaw import workref
 from personalclaw.subagent import agent_work_id
 from personalclaw.workflows.models import run_work_id
+
+pytestmark = pytest.mark.deep
+
 
 #: Each writer of a work's name, and the kind of work the parser reads its names as.
 KNOWN = {"agent_work_id": (agent_work_id, "subagent"), "run_work_id": (run_work_id, "workflow")}

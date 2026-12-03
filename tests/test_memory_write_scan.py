@@ -5,7 +5,11 @@ invisible-Unicode payload is blocked, so a poisoned tool output can't persist a 
 instruction that re-injects on later turns. Direct user writes are trusted (never scanned).
 """
 
+import pytest
+
 from personalclaw.memory_service import MemoryService
+
+pytestmark = pytest.mark.quick
 
 
 class _FakeVS:

@@ -34,6 +34,8 @@ expires by itself if core ever starts serving the name.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.action_providers.registry import (
     _ensure_default_providers_registered,
     list_action_providers,
@@ -43,6 +45,8 @@ from personalclaw.triggers.screen import (
     READ_ONLY_PROVIDERS,
     WRITE_CAPABLE_PROVIDERS,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _registered() -> set[str]:

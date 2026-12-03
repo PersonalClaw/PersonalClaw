@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from kill_timed_out_pipe_block_shared import (
     _async_spawn_vars,
@@ -23,6 +24,9 @@ from kill_timed_out_pipe_block_shared import (
 )
 
 from personalclaw.loop import gates
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = Path(gates.__file__).resolve().parents[1]
 

@@ -28,6 +28,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.onboarding_import import ImportCategory, WriteOutcome, run_import, scan_source
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURE = Path(__file__).parent / "fixtures" / "agent_tool_homes" / "noor"
 
 #: Claude Code's setup as a place outside the home. The owner pressing Look in Claude Code

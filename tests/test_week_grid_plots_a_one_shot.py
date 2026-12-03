@@ -33,8 +33,12 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
+
 from personalclaw.dashboard.handlers import triggers as handlers
 from personalclaw.triggers.models import CLOCK_KINDS
+
+pytestmark = pytest.mark.quick
 
 
 class _Clock:

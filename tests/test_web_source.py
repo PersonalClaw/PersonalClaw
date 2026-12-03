@@ -57,6 +57,9 @@ from personalclaw.knowledge_providers.web_source import (
     looks_like_js_shell,
 )
 
+pytestmark = pytest.mark.deep
+
+
 PAGE_URL = "https://app.example.com/changelog"
 
 

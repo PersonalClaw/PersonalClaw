@@ -54,6 +54,9 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 QUESTION = "Save the plan to notes/plan.md."
 FOLLOW_UP = "Thanks. What is next on the list?"
 LOOK = "Read me notes/plan.md."

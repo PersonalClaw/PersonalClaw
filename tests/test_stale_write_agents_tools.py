@@ -30,6 +30,8 @@ from personalclaw.approval_answer import YOU
 from personalclaw.config import loader as config_loader
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.deep
+
 
 def revision_of(document):
     """Imported per call, so this file collects on a tree that predates the module and each test

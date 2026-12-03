@@ -29,6 +29,8 @@ from personalclaw.config import validation
 from personalclaw.config.loader import AppConfig
 from personalclaw.config.schema import JSON_SCHEMA
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(monkeypatch, tmp_path):

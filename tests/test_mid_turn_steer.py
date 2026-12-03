@@ -37,6 +37,8 @@ import pytest
 from personalclaw.config import AppConfig
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
 
 def _cfg() -> AppConfig:
     return AppConfig.load()

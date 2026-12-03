@@ -10,7 +10,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 _PAGES = Path("web/src/pages")
 

@@ -35,7 +35,7 @@ from table_rows import row
 
 from tools.ci import superseded as sp
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 REPO = "PersonalClaw/PersonalClaw"
 WORKFLOW = "merge.yml"

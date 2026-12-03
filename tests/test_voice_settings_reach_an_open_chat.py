@@ -19,6 +19,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.providers import use_cases
 
+pytestmark = pytest.mark.quick
+
 
 class TestASavedUseCaseSettingIsAnnounced:
     def test_every_listener_is_told_which_use_case_was_saved(self):

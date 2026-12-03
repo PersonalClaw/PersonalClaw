@@ -36,6 +36,9 @@ from personalclaw.proactive.collect import collect_all, collect_channels, curren
 from personalclaw.proactive.manifest import SOURCE_CHANNEL
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "discord"
 DM = "880000000000000001"
 ADA = "770000000000000002"

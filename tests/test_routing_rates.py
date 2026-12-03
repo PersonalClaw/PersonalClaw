@@ -33,6 +33,9 @@ from personalclaw.routing.rates import (
 )
 from personalclaw.sdk.provider_helpers import BrandedProviderSpec
 
+pytestmark = pytest.mark.quick
+
+
 #: A model no tier prices, so what answers for it is the local tier or nothing.
 _UNPRICED = "qwen3:8b"
 

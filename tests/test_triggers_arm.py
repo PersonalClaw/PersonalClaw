@@ -34,6 +34,9 @@ from personalclaw.triggers import service as SVC
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 NOW = 1_800_000_000.0  # 2027-01-15T08:00:00Z
 
 

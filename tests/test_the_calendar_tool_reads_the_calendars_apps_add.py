@@ -36,6 +36,9 @@ from personalclaw.sdk.calendar import CalendarEvent, CalendarInfo, CalendarProvi
 from personalclaw.tool_providers import calendar_events
 from personalclaw.tool_providers.calendar_events import TOOL, CalendarToolProvider
 
+pytestmark = pytest.mark.deep
+
+
 _ZONE = "America/Toronto"
 _SYNCED = datetime(2026, 10, 5, 11, 30, tzinfo=timezone.utc)  # 07:30 in Toronto
 

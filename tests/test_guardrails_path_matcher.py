@@ -30,6 +30,9 @@ from personalclaw.guardrails.registries import (
     path_glob,
 )
 
+pytestmark = pytest.mark.quick
+
+
 HOME = str(Path.home())
 
 #: PLAN ROW 2 with the home written out, as a caller may pass it: the table's one row built from

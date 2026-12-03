@@ -35,6 +35,9 @@ from personalclaw.triggers import boot_migrate as BM
 from personalclaw.triggers import schedule_view as SV
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0  # 2027-01-15T08:00:00Z
 
 _ACTION = {"provider": "notify", "config": {"title_template": "Nightly"}}

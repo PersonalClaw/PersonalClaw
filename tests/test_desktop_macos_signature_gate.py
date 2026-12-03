@@ -37,7 +37,11 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
 from desktop_macos_signature_gate_shared import GATE_SCRIPT_NAME, MAKEFILE, REPO_ROOT
+
+pytestmark = pytest.mark.quick
+
 
 DESKTOP_PACKAGE_JSON = REPO_ROOT / "desktop" / "package.json"
 GATE = REPO_ROOT / "scripts" / "verify_macos_app_signature.sh"

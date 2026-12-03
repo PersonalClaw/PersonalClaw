@@ -53,6 +53,9 @@ from tests.documents import test_decks as _deck_suite
 from tests.documents import test_document_parser_limits as _limits_suite
 from tests.documents import test_sheets as _sheet_suite
 
+pytestmark = pytest.mark.deep
+
+
 _W = nsdecls("w")
 #: VML is not in python-docx's namespace map, so a legacy shape's declaration is spelled
 #: out. Word still emits VML text boxes for compatibility-mode documents.

@@ -23,6 +23,9 @@ import pytest
 
 from personalclaw.resilience.doctor import DoctorContext, run_capability
 
+pytestmark = pytest.mark.deep
+
+
 _LEGACY = {"mcpServers": {"left-behind": {"command": "/usr/bin/true", "args": ["--from-legacy"]}}}
 
 

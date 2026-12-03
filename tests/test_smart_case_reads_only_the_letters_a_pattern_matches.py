@@ -12,6 +12,8 @@ import pytest
 
 from personalclaw.agents.native.smart_case import case_override, glob_case_sensitive, ignores_case
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize(
     "pattern",

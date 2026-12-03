@@ -26,7 +26,10 @@ import pytest
 
 from personalclaw.loop import worktree as wt
 
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+pytestmark = [
+    pytest.mark.skipif(shutil.which("git") is None, reason="git not installed"),
+    pytest.mark.deep,
+]
 
 
 @pytest.fixture(autouse=True)

@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def fake_config_dir(tmp_path):

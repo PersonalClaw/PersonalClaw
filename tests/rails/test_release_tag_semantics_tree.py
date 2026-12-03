@@ -12,6 +12,9 @@ import re
 import pytest
 from release_tag_semantics_shared import REPO_ROOT
 
+pytestmark = pytest.mark.quick
+
+
 RELEASE_YML = REPO_ROOT / ".github" / "workflows" / "release.yml"
 #: Where release.yml builds: its `artifacts` job calls it, and the version comes from its `build`.
 ARTIFACTS_YML = REPO_ROOT / ".github" / "workflows" / "release-artifacts.yml"

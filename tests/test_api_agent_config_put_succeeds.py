@@ -12,6 +12,8 @@ from aiohttp import web
 
 from personalclaw.dashboard.handlers import api_agent_config
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.asyncio
 async def test_api_agent_config_put_succeeds(tmp_path):

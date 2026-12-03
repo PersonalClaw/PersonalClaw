@@ -15,10 +15,15 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 
+import pytest
+
 from personalclaw import mcp_read_only_trust
 from personalclaw.evals.studies import StudyRegistration
 from personalclaw.ledger.hashing import canonical_digest
 from personalclaw.workflows import versions
+
+pytestmark = pytest.mark.quick
+
 
 WORKFLOW = {
     "name": "café-run",

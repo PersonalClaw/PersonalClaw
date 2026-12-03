@@ -66,6 +66,9 @@ from personalclaw.documents.writers.pptx_writer import render_pptx
 from personalclaw.documents.writers.xlsx_writer import render_xlsx
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 DOCX_MIME = mime_for_ext("docx")
 PDF_MIME = mime_for_ext("pdf")
 PNG_MIME = mime_for_ext("png")

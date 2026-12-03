@@ -25,6 +25,8 @@ from personalclaw.triggers.store import TriggerStore
 from personalclaw.workflows import store as runs
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

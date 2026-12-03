@@ -23,11 +23,14 @@ reads its calls too.
 
 from __future__ import annotations
 
+import pytest
 from every_internal_call_names_an_operation_that_takes_it_shared import _routes
 
 from personalclaw.dashboard import server
 from personalclaw.manifest_meta import canonical_route
 from personalclaw.manifest_reference import _routes_from_ast
+
+pytestmark = pytest.mark.deep
 
 
 def _registered() -> set[tuple[str, str]]:

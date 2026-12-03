@@ -36,6 +36,9 @@ from personalclaw.apps.core_version import (
 )
 from personalclaw.apps.manifest import AppManifest
 
+pytestmark = pytest.mark.quick
+
+
 HOST = "1.4.2"  # the pretend running core for every path test below
 
 

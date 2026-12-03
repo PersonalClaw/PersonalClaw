@@ -29,6 +29,9 @@ from personalclaw.knowledge.pipeline.nodes.media_nodes import _run_cmd
 from personalclaw.knowledge.pipeline.registry import register_node
 from personalclaw.knowledge.pipeline.types import NodeContext, NodeOutput
 
+pytestmark = pytest.mark.deep
+
+
 #: How long the stand-in freezes the process.
 _FREEZE = 1.5
 

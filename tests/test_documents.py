@@ -23,7 +23,7 @@ from personalclaw.html_documents import document_from_html
 from personalclaw.knowledge.readers import FileReader
 
 # The HTML path's rows hold its sanitizer and credential mask.
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 def _base(reply: str) -> str:

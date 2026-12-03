@@ -38,6 +38,9 @@ from personalclaw.skills import surfacing as surfacing_mod
 from personalclaw.skills.loader import SkillsLoader
 from personalclaw.skills.usage import SkillUsageStore
 
+pytestmark = pytest.mark.quick
+
+
 # The prompt shares every word of the skill's triggers, so the keyword half of
 # the union scores 1.0 — comfortably over surfacing's 0.7 gate.
 PROMPT = "please run the widget release flow now"

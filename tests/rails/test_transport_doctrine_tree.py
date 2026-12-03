@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from transport_doctrine_shared import _read
+
+pytestmark = pytest.mark.quick
 
 
 def test_workflow_engine_sse_events_are_all_registered_in_the_frontend():

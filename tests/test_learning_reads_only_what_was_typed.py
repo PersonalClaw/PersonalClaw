@@ -35,6 +35,9 @@ from personalclaw.preference_facets import load_facets
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: A saved prompt as an importer brings one over from an agent CLI's commands folder. Its body
 #: says "what I said", which the correction heuristic reads as a person pushing back, and "Do not
 #: read", which the preference detector reads as a standing veto.

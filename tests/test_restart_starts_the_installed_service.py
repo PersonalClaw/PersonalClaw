@@ -30,6 +30,8 @@ from personalclaw.service import linux as svc_linux
 from personalclaw.service import macos as svc_macos
 from personalclaw.service.common import Platform
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeManager:
     """A service manager's command line, as a script on PATH: what it was asked, and whether

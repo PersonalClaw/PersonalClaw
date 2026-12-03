@@ -30,6 +30,9 @@ from personalclaw import started_work
 from personalclaw.workflows import store
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "Weekly digest"
 CLAUSE = f"the workflow run “{NAME}” that started it was cancelled"
 

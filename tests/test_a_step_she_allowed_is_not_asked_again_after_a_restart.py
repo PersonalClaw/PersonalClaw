@@ -33,6 +33,9 @@ from personalclaw.workflows import store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 STAGE = "root.children[0]"
 PROMPT = "Judge the draft in two sentences."
 

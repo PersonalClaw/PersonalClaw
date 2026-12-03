@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.knowledge.artifact_ingest import (
     ARTIFACT_ITEM_TYPE,
     ARTIFACT_SOURCE_PROVIDER,
@@ -19,6 +21,8 @@ from personalclaw.knowledge.artifact_ingest import (
     find_source,
 )
 from personalclaw.knowledge.store import KnowledgeStore
+
+pytestmark = pytest.mark.quick
 
 
 def _library(root: Path) -> KnowledgeStore:

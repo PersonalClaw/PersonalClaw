@@ -42,6 +42,9 @@ from personalclaw.loop.loop import Loop, LoopStatus, LoopStopReason
 from personalclaw.loop.manager import session_key
 from personalclaw.triggers import idle_poll
 
+pytestmark = pytest.mark.deep
+
+
 FIRE = "fire"
 
 

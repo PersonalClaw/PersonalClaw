@@ -18,6 +18,9 @@ import remote_git_guard
 
 from personalclaw.apps import catalog
 
+pytestmark = pytest.mark.deep
+
+
 _SHIPPED = "https://github.com/PersonalClaw/PersonalClawApps.git"
 
 

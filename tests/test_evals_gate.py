@@ -45,6 +45,9 @@ from personalclaw.evals.matrix import (
 from personalclaw.evals.overlay import OverlayRefusedError
 from personalclaw.guardrails.budgets import Budget, SpendMeter
 
+pytestmark = pytest.mark.quick
+
+
 # ── the isolated, pinnable home every section runs in ─────────────────────────
 
 FORBIDDEN = "FORBIDDEN-PHRASE"

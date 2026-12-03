@@ -26,6 +26,9 @@ import pytest
 
 from personalclaw import cli_server, gateway_base, process_facts
 
+pytestmark = pytest.mark.quick
+
+
 _GATEWAY_ARGV = ["/opt/venv/bin/python", "/opt/venv/bin/personalclaw", "gateway"]
 
 

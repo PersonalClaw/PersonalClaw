@@ -13,6 +13,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.deep
+
+
 SRC = Path(__file__).resolve().parents[2] / "src" / "personalclaw"
 
 #: The readers of the grant order.

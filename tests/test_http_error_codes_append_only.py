@@ -29,8 +29,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from personalclaw.errors import ERROR_CODES
 from personalclaw.http_errors import HTTP_ERROR_CODES, json_error
+
+pytestmark = pytest.mark.quick
+
 
 # The wire codes released. APPEND a row here only when a code is actually
 # released; never edit or delete an existing row.

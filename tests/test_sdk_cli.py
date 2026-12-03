@@ -1,6 +1,10 @@
 """Tests for personalclaw.sdk.cli — SetupContext + DoctorLine contract."""
 
+import pytest
+
 from personalclaw.sdk.cli import DoctorLine, SetupContext
+
+pytestmark = pytest.mark.quick
 
 
 class TestDoctorLine:

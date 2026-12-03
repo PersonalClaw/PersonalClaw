@@ -24,6 +24,9 @@ from personalclaw.llm import registry as registry_lib
 from personalclaw.llm.capabilities import Capability
 from tests.test_evals_matrix_runner import _FakeRun, write_pinnable_home  # noqa: F401
 
+pytestmark = pytest.mark.quick
+
+
 AMBIENT_KEY = "OPENAI_API_KEY"
 
 

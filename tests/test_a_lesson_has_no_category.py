@@ -27,6 +27,9 @@ import test_lessons_memory_reroute as reroute
 from personalclaw import mcp_memory
 from personalclaw.dashboard.handlers.schedule import api_lessons, api_lessons_create
 
+pytestmark = pytest.mark.quick
+
+
 #: What the route answers a lesson sent with a category.
 NO_CATEGORY = (
     "A lesson takes no category, since no lesson stores one, so nothing was saved: send the rule "

@@ -43,6 +43,7 @@ from personalclaw.loop.manager import session_key, task_session_key
 pytestmark = [
     pytest.mark.skipif(shutil.which("git") is None, reason="git not installed"),
     pytest.mark.security,
+    pytest.mark.deep,
 ]
 
 OWNER = ("Ada Example", "ada@example.com")

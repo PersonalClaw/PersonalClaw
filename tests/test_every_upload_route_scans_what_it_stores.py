@@ -42,6 +42,9 @@ from personalclaw.uploads.content_scan import (
     window_of,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: A shopping list with a right-to-left override in it: the scanner refuses it.
 REFUSED_TEXT = "Shopping list for Saturday: \u202eeggs\u202c, flour, apples.\n".encode()
 #: The same list without the override: ordinary content, which the scanner passes.

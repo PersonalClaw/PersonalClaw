@@ -17,6 +17,8 @@ from personalclaw.llm_helpers import (
     stream_and_collect,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestParseLlmJson:
     def test_valid_json(self) -> None:

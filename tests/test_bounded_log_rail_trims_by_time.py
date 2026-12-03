@@ -22,7 +22,11 @@ from __future__ import annotations
 
 import textwrap
 
+import pytest
 from bounded_log_rail_trims_by_time_shared import _PRUNE_BY_ID, position_trims
+
+pytestmark = pytest.mark.quick
+
 
 # ── the rail ─────────────────────────────────────────────────────────────────────────────────
 

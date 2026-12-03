@@ -14,6 +14,8 @@ from __future__ import annotations
 import pytest
 from library_shared import artifacts, client, isolate, loop, project
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

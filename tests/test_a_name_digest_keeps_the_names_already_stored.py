@@ -11,8 +11,12 @@ before the move to SHA-256 keeps its id. The values here are the ones each write
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.learning import self_model_observer
 from personalclaw.skills import proposals
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_self_model_key_is_the_digest_its_rows_are_stored_under():

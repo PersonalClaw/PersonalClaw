@@ -61,6 +61,9 @@ from personalclaw.tasks.models import (
 )
 from personalclaw.tasks.native import NativeTaskProvider
 
+pytestmark = pytest.mark.quick
+
+
 #: The `created_at` spelling a write stamps a note with (#383).
 _ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 

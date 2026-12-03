@@ -35,6 +35,9 @@ from personalclaw.workflows.bindings import BindingContext
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import Node, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 GUIDANCE = "Reject any change that has no test."
 
 

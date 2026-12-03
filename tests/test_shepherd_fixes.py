@@ -6,7 +6,7 @@ import pytest
 
 from personalclaw.security import audit_bash_command
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 class TestExpandedBashPatterns:

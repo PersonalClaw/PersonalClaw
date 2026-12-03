@@ -18,6 +18,9 @@ from personalclaw.net.client import EgressBlocked, FetchResponse
 from personalclaw.net.guard import GuardDecision
 from personalclaw.video_gen.provider import VideoGenModel, VideoGenProvider, VideoResult
 
+pytestmark = pytest.mark.quick
+
+
 VIDEO_URL = "https://video-store.example/clip-test.mp4"
 IMAGE_URL = "https://image-store.example/still-test.png"
 

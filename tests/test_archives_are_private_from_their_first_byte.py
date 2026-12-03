@@ -25,6 +25,8 @@ import pytest
 
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _umask():

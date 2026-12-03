@@ -16,6 +16,8 @@ from personalclaw.acp.types import (
 )
 from personalclaw.llm.acp_session_provider import AcpSessionProvider
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeSession:
     def __init__(self, session_id="S1"):

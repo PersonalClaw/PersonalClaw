@@ -30,6 +30,9 @@ from browser_sign_in import browser_headers
 from personalclaw.dashboard import session_store, token_auth
 from personalclaw.dashboard.handlers.devices import register_device_routes
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 
 

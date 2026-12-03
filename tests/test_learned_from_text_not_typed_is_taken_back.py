@@ -18,6 +18,9 @@ from personalclaw.learning import composed_text, installers, proposals
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The lesson as the after-turn review wrote it: the prompt's expansion, quoted to 240 characters.
 BODY_LESSON = (
     "User correction to honor: Execute the following instructions:\n\nRun my weekly review from "

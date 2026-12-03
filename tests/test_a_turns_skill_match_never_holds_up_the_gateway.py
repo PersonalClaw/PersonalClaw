@@ -22,6 +22,9 @@ import personalclaw.skills.surfacing as surf
 from personalclaw.agents.native.tool_vectors import ToolVectors
 from tests import slow_embedding_model
 
+pytestmark = pytest.mark.deep
+
+
 SKILLS = [
     {
         "key": f"skill-{n}",

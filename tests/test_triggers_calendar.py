@@ -46,6 +46,9 @@ from personalclaw.triggers.calendar import (
     window_closes_at,
 )
 
+pytestmark = pytest.mark.quick
+
+
 MONDAY = datetime(2024, 1, 1)  # a Monday, so weekday() arithmetic is readable
 FRIDAY = datetime(2024, 1, 5)
 SATURDAY = datetime(2024, 1, 6)

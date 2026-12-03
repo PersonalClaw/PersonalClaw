@@ -15,6 +15,8 @@ from personalclaw.tool_providers.registry import (
     create_native_provider,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.asyncio
 async def test_native_factory_yields_core_tools():

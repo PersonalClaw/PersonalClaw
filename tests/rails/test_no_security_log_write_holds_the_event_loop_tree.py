@@ -29,8 +29,12 @@ import ast
 import re
 from collections.abc import Iterator
 
+import pytest
 import site_baseline
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 BASELINE = "tests/rails/baselines/security-log-writes-on-the-loop.sites.jsonl"
 

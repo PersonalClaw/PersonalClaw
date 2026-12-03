@@ -16,6 +16,9 @@ import pytest
 
 from personalclaw import notification_kinds as nk
 
+pytestmark = pytest.mark.quick
+
+
 # ── which alert a note is ────────────────────────────────────────────────────────────────────
 
 

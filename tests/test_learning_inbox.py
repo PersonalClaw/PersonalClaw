@@ -31,6 +31,8 @@ from personalclaw.learning.inbox import (
     row_from_proposal,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _Prop:
     """A stand-in for a stored `Proposal`, built by keyword so a test can omit fields."""

@@ -16,7 +16,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from tools import ghcr_anonymous_pull as rail
+
+pytestmark = pytest.mark.quick
+
 
 _OURS = f"{rail.OWNER}/{rail.OUR_IMAGES[0]}"
 

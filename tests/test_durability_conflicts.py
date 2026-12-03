@@ -27,6 +27,9 @@ from personalclaw.durability import (
 from personalclaw.durability.ancestors import DELETE_HORIZON_SECS, Ancestors, Deletion
 from personalclaw.durability.registry import Registry
 
+pytestmark = pytest.mark.quick
+
+
 _ENTRY = inv.StateEntry(
     id="tasks_test",
     kind=inv.KIND_JSON_ENTITY_DIR,

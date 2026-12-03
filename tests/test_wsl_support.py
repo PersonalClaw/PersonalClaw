@@ -9,7 +9,12 @@ gateway tests, which is why they are re-run as part of this PR's gate.
 
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw import env, gateway
+
+pytestmark = pytest.mark.deep
+
 
 # ── _is_wsl ──────────────────────────────────────────────────────────────────
 

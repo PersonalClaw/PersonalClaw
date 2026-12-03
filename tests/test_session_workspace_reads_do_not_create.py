@@ -34,6 +34,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import session_workspace as ws
 from personalclaw.tool_providers import result_store as rs
 
+pytestmark = pytest.mark.quick
+
+
 # ── the classification the rails are built on ──────────────────────────────────
 #
 # READ  = a lookup, a probe, a path resolve, or a delete-check. Must not create.

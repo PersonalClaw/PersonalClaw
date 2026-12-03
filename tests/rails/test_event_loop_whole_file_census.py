@@ -45,6 +45,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _PACKAGE = REPO / "src" / "personalclaw"
 
 #: Whole-file calls of the standard library, by module and function.

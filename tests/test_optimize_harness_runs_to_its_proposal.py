@@ -45,6 +45,9 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun, spec_path, walk
 
+pytestmark = pytest.mark.deep
+
+
 TARGET = "code-project"
 
 #: The scorer's model: one entry, priced in Settings' own table at nothing per prompt token and

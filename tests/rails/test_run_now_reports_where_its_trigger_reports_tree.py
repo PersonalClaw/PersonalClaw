@@ -10,8 +10,12 @@ from __future__ import annotations
 import ast
 import inspect
 
+import pytest
+
 from personalclaw.dashboard.handlers import trigger_runs
 from personalclaw.dashboard.handlers import triggers as handlers
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_run_of_yours_hands_the_dispatch_its_state():

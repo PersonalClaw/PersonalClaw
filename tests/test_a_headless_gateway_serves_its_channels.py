@@ -31,6 +31,9 @@ from pathlib import Path
 import pytest
 from port_guard import GUARD
 
+pytestmark = pytest.mark.deep
+
+
 APP = "file-chat"
 PROVIDER = "filechat"
 OWNER = "4242"

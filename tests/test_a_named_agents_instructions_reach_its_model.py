@@ -40,6 +40,9 @@ from test_every_agent_is_handed_the_safety_rules import (
 
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = "map-keeper"
 #: A sentence no prompt of the product's carries: where it lands is where the instructions did.
 SENTENCE = "Mark every place you name with its grid square, as in [C4]."

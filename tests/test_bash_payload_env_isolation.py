@@ -39,6 +39,8 @@ from personalclaw.action_providers.bash_provider import (
     _payload_env,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _ctx(**payload) -> ActionContext:
     return ActionContext(event="trigger.fired", context="web_watch:w", payload=payload)

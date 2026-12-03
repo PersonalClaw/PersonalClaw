@@ -26,6 +26,9 @@ from personalclaw.packs import import_ as pack_import
 from personalclaw.packs.build import build_pack
 from personalclaw.packs.import_ import PackImportRefused, import_pack, inspect_pack
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER = {"name": "nightly", "kind": "clock", "enabled": True, "action": {"ref": "prompt:intro"}}
 
 

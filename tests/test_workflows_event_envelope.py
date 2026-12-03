@@ -28,7 +28,7 @@ from personalclaw.workflows.models import NodeInstance, RunStatus, WorkflowRun
 
 _isolated_home = workflows_event_envelope_shared._isolated_home
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

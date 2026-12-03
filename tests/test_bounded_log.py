@@ -18,6 +18,9 @@ import pytest
 
 from personalclaw import bounded_log
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)
 
 

@@ -17,7 +17,11 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import pytest
 import yaml
+
+pytestmark = pytest.mark.quick
+
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = ROOT / "mobile" / "gradle-verification"

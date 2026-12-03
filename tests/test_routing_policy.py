@@ -26,6 +26,9 @@ from table_rows import row
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 from personalclaw.routing import policy
 
+pytestmark = pytest.mark.quick
+
+
 _ollama_is_installed = routing_policy_shared._ollama_is_installed
 
 

@@ -41,6 +41,8 @@ from personalclaw.workflows.workspace import (
     validate_frontmatter,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def codes(issues) -> set[str]:
     return {i.code for i in issues}

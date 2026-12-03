@@ -36,6 +36,9 @@ from personalclaw.dashboard.chat_utils import persisted_history_key
 from personalclaw.gateway import GatewayOrchestrator
 from personalclaw.restart_request import RESTARTING, SHUTTING_DOWN
 
+pytestmark = pytest.mark.deep
+
+
 QUESTION = "What's 2+2?"
 
 

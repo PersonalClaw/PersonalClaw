@@ -24,7 +24,11 @@ import textwrap
 from pathlib import Path
 
 import nested_pytest
+import pytest
 import state_leak_guard
+
+pytestmark = pytest.mark.deep
+
 
 _TESTS_DIR = Path(__file__).resolve().parent
 _SRC = _TESTS_DIR.parent / "src"

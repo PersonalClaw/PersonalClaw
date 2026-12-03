@@ -23,6 +23,9 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import files as F
 
+pytestmark = pytest.mark.deep
+
+
 # The stub git outlives the bound by a wide margin so a loaded host cannot flip the
 # comparison: the fixed path returns at its (injected) deadline, the broken one waits
 # out the grandchild.

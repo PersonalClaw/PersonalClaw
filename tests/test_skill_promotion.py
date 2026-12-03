@@ -22,6 +22,9 @@ from personalclaw.skills.loader import skills_dir
 from personalclaw.workflows import store as run_store
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 _PROCEDURE = "1. Fetch the feed.\n2. Render the report.\n3. Publish and verify it."
 
 

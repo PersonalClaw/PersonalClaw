@@ -28,6 +28,9 @@ from personalclaw.apps.app_config import validate_config
 from personalclaw.apps.schema_validate import ENFORCED_KEYWORDS, field_label, validate_properties
 from personalclaw.providers.settings import ProviderSettings
 
+pytestmark = pytest.mark.quick
+
+
 LABELLED = {
     "api_key": {"type": "string", "minLength": 8, "x-meta": {"label": "API key"}},
     "timeout": {"type": "integer", "minimum": 1, "maximum": 600, "x-meta": {"label": "Timeout"}},

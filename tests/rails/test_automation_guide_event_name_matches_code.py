@@ -25,10 +25,14 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw.triggers import delivery
+
+pytestmark = pytest.mark.quick
+
 
 GUIDE = REPO / "docs" / "guides" / "automations.md"
 DELIVERY = REPO / "src" / "personalclaw" / "triggers" / "delivery.py"

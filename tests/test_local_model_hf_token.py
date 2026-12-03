@@ -19,6 +19,8 @@ import pytest
 from personalclaw.local_models import hf_token
 from personalclaw.net.client import FetchResponse
 
+pytestmark = pytest.mark.quick
+
 
 def test_cascade_is_reachable_through_the_sdk_credentials_facade():
     """The cascade is re-exported via ``personalclaw.sdk.credentials`` so an HF-touching APP

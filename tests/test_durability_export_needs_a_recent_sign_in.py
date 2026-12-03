@@ -34,7 +34,7 @@ from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 from personalclaw.dashboard.owner_presence import ACTION_EXPORT, PRESENCE_WINDOW_SECS
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 EXPORT = "/api/durability/export"
 

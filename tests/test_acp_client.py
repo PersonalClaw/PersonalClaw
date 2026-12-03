@@ -35,6 +35,8 @@ from personalclaw.acp.types import (
     AcpPromptStats,
 )
 
+pytestmark = pytest.mark.quick
+
 
 # ── construction / config ─────────────────────────────────────────────────────
 class TestAcpClientInit:

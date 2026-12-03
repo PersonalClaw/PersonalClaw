@@ -26,6 +26,9 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 _ROOT = REPO
 
 

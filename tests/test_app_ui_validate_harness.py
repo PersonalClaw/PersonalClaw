@@ -26,6 +26,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPORT_MODULE = REPO_ROOT / "scripts" / "lib" / "app_validate_report.mjs"
 REPORT_TESTS = REPO_ROOT / "scripts" / "lib" / "app_validate_report.test.mjs"

@@ -29,6 +29,9 @@ from personalclaw.config import credentials as cred
 from personalclaw.config import loader
 from personalclaw.config.credentials import CREDENTIAL_BACKEND_ENV, get_credential
 
+pytestmark = pytest.mark.quick
+
+
 _ENV_BODY = (
     "# provider credentials — do not edit by hand\n"
     "SH2_ALPHA=alpha-secret\n"

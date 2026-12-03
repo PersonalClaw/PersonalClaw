@@ -21,6 +21,8 @@ import pytest
 from harness import tool_dispatch_bench as tdb
 from personalclaw.agents.native import dispatch_plan
 
+pytestmark = pytest.mark.deep
+
 
 def _row(ms: int, *, mode: str = dispatch_plan.MODE_CONCURRENT, widest: int = 8) -> tdb.DispatchRow:
     return tdb.DispatchRow(mode=mode, calls=8, waves=1, widest=widest, ms=ms)

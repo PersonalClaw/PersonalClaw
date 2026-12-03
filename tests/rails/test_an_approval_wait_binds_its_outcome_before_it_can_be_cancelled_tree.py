@@ -20,6 +20,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 DASHBOARD = REPO / "src" / "personalclaw" / "dashboard"
 WAITS = [DASHBOARD / "chat_runner.py", DASHBOARD / "parked_chat_turns.py"]
 

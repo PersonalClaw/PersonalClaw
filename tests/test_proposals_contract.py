@@ -21,6 +21,8 @@ import pytest
 from personalclaw import proposals_contract as pc
 from personalclaw.inbox import InboxItem, InboxStore, ItemStatus
 
+pytestmark = pytest.mark.quick
+
 
 def _item(apply: dict, *, editable: bool = False, status: str = ItemStatus.PENDING.value):
     payload = pc.Proposal(

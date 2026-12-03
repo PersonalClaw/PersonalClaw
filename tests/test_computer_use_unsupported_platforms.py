@@ -56,6 +56,9 @@ from personalclaw.computer_use import unsupported_platform
 from personalclaw.errors import ERROR_CODES
 from personalclaw.manifest_meta import TOOL_META
 
+pytestmark = pytest.mark.deep
+
+
 _isolated = computer_use_unsupported_platforms_shared._isolated
 
 ARMED_APP = "TextEdit"

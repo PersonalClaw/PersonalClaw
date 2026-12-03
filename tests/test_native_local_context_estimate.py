@@ -42,6 +42,8 @@ from personalclaw.context_compaction import total_chars
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 from personalclaw.model_windows import LOCAL_SERVED_CONTEXT_WINDOW, model_context_window
 
+pytestmark = pytest.mark.quick
+
 
 class _Model:
     supports_tools = True

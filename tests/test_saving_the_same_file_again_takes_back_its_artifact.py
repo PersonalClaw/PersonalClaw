@@ -27,6 +27,9 @@ from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.config import loader as config_loader
 from personalclaw.stale_write import revision_of
 
+pytestmark = pytest.mark.deep
+
+
 PLAN = "# Plan\n\nThe beds by the south fence get tomatoes.\n"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 SAVED = "# Plan\n\nThe beds by the south fence get beans.\n"

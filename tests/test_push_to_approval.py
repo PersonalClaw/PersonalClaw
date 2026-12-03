@@ -48,6 +48,9 @@ from personalclaw import notification_kinds, notification_rules, push
 from personalclaw.approval_answer import YOU
 from personalclaw.config.loader import config_dir
 
+pytestmark = pytest.mark.deep
+
+
 # ── Fixtures ────────────────────────────────────────────────────────────────
 
 

@@ -37,6 +37,9 @@ from personalclaw.apps.native_contract import (
     native_bundle_dirs,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the import boundary, over the tree the installed-app rail never sees ──────
 
 

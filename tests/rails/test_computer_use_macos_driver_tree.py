@@ -8,9 +8,13 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 
 import personalclaw.computer_use as computer_use
+
+pytestmark = pytest.mark.deep
+
 
 #: The one call that moves the owner's real pointer.
 WARP = "CGWarpMouseCursorPosition"

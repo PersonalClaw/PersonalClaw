@@ -47,6 +47,9 @@ from personalclaw.action_providers.base import ActionResult
 from personalclaw.dashboard.handlers import trigger_runs
 from personalclaw.triggers.models import Trigger
 
+pytestmark = pytest.mark.deep
+
+
 STOP = "personalclaw stop"
 UPDATE = "personalclaw update"
 ORDINARY = "echo nightly backup done"

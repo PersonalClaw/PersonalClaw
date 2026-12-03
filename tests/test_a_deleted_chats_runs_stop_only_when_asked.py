@@ -19,6 +19,9 @@ from personalclaw.dashboard.chat_forget import delete_chats
 from personalclaw.workflows import store
 from personalclaw.workflows.models import RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "chat-a"
 KEY = f"dashboard:{CHAT}"
 OTHER = "dashboard:chat-b"

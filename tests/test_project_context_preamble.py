@@ -12,6 +12,8 @@ import pytest
 from personalclaw.dashboard.chat_utils import _project_context_preamble
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

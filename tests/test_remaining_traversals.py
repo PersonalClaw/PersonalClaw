@@ -32,6 +32,8 @@ import pytest
 from personalclaw.dashboard.handlers import files as F
 from personalclaw.record_ids import UnsafeRecordId
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def roots(tmp_path, monkeypatch):

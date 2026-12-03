@@ -35,7 +35,7 @@ from personalclaw.workflows.macros import expand_spec
 from personalclaw.workflows.models import Node, RunStatus, WorkflowRun, spec_path, walk
 from personalclaw.workflows.tick import Limits
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 LANES = Limits(lanes={"llm": 8, "io": 2, "compute": 64})
 TARGET = "src/app/"

@@ -36,6 +36,8 @@ import pytest
 
 from personalclaw.acp.mcp_servers import CORE_SERVER_NAME, core_mcp_servers
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

@@ -12,11 +12,15 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.action_providers.create_task_provider import CreateTaskActionProvider
 from personalclaw.action_providers.notify_provider import NotifyActionProvider
 from personalclaw.action_providers.send_message_provider import SendMessageActionProvider
 from personalclaw.action_providers.template import render_template
+
+pytestmark = pytest.mark.deep
 
 
 def _ctx() -> ActionContext:

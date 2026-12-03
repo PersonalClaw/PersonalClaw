@@ -23,6 +23,9 @@ from personalclaw import file_scope, subagent_tier
 from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 from personalclaw.llm.events import TOOL_META_REFUSED_BY
 
+pytestmark = pytest.mark.quick
+
+
 CHECKLIST = "orb_demo/states_round2.md"
 
 

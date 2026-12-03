@@ -32,6 +32,9 @@ from personalclaw import __version__, self_update
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.action_providers.bash_provider import BashActionProvider
 
+pytestmark = pytest.mark.deep
+
+
 #: What the other install's ``personalclaw`` on ``PATH`` prints, so a step that reached it shows.
 ANOTHER_INSTALL = "another install of personalclaw"
 

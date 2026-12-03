@@ -46,7 +46,7 @@ from personalclaw.workflows import handlers as H
 from personalclaw.workflows import service
 from personalclaw.workflows.native_defs import NativeWorkflowDefProvider
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 NAME = "weekly-report"
 PART = "report-part"

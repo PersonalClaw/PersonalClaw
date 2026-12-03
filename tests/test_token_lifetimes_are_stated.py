@@ -29,6 +29,9 @@ from fakes import gateway_stand_in
 from personalclaw import cli_server
 from personalclaw.dashboard import token_auth
 
+pytestmark = pytest.mark.quick
+
+
 _SYNTHETIC_TOKEN = "synthetic.placeholder.not-a-real-token"
 
 

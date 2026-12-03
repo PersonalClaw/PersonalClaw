@@ -47,6 +47,8 @@ from personalclaw.workflows.introspection import (
 from personalclaw.workflows.models import InstanceState
 from personalclaw.workflows.step_usage import StepUsage
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def journal_home(monkeypatch):

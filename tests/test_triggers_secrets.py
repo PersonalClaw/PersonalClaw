@@ -25,6 +25,9 @@ import pytest
 from personalclaw.triggers import secrets as S
 from personalclaw.workflows import node_bindings
 
+pytestmark = pytest.mark.quick
+
+
 _FAKE = {"MY_KEY": "fake-key-abc123", "TOK": "t0k"}
 
 

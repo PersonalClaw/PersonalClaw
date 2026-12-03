@@ -20,6 +20,9 @@ import pytest
 from personalclaw.llm.events import EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.rooms import store, turn
 
+pytestmark = pytest.mark.deep
+
+
 MEMBER = "talk-editor"
 
 

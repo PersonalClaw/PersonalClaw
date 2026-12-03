@@ -29,6 +29,9 @@ from personalclaw.dashboard.chat_utils import _dequeue_next_message
 from personalclaw.dashboard.handlers.messaging import api_send_message
 from personalclaw.dashboard.state import CRON_NOTIFY_PREFIX, SUBAGENT_COMPLETION_PREFIX
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "chat-notices-1"
 AUTOMATION = "check pipeline"
 

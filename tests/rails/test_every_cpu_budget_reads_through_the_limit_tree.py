@@ -16,6 +16,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.deep
+
+
 TESTS = Path(__file__).resolve().parents[1]
 
 #: The budgets that do not read through ``cpu_budget.limit``, each with why: its regression is

@@ -33,6 +33,8 @@ from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 from personalclaw_stays_inside_its_home_shared import _sites
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def real_home(tmp_path, monkeypatch) -> Path:

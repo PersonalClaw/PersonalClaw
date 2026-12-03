@@ -26,6 +26,9 @@ from personalclaw.dashboard.chat import (
 from personalclaw.dashboard.handlers import providers as providers_mod
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 
+pytestmark = pytest.mark.quick
+
+
 RUNTIME = "acp:codex"
 
 

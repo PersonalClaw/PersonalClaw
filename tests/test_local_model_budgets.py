@@ -30,6 +30,8 @@ from personalclaw.local_models.budgets import (
 from personalclaw.local_models.provider import LocalModel, LocalModelProvider
 from personalclaw.model_windows import DEFAULT_CONTEXT_WINDOW
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeLocalProvider(LocalModelProvider):
     """A local provider whose catalog is whatever the test hands it."""

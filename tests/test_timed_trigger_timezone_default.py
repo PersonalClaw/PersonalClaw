@@ -70,6 +70,9 @@ from personalclaw.triggers.arm import _trigger_tz, next_fire, semantic_spec_issu
 from personalclaw.triggers.calendar import _resolve_zone
 from personalclaw.triggers.models import Trigger
 
+pytestmark = pytest.mark.quick
+
+
 #: The instant every fire computation below is anchored at — 2026-09-07T04:00Z. Fixed so a
 #: measured epoch can be quoted in an assertion instead of recomputed.
 NOW = datetime(2026, 9, 7, 4, 0, 0, tzinfo=timezone.utc).timestamp()

@@ -13,6 +13,8 @@ import pytest
 
 from tools.ci import catalogue, jobs, run
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize("module", [catalogue, jobs, run], ids=lambda m: m.__name__)
 def test_it_imports_only_the_standard_library(module) -> None:

@@ -47,6 +47,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.llm.openai import _read_cache_usage as _openai_read_cache
 
+pytestmark = pytest.mark.quick
+
+
 # The measured numbers from the issue: the provider reported 4224 cache reads and the
 # terminal event carried 0.
 _READ = 4224

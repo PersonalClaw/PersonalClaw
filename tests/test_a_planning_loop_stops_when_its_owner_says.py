@@ -33,6 +33,8 @@ from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.planning import runner as R
 from personalclaw.planning.session import PlanSession, PlanStep
 
+pytestmark = pytest.mark.deep
+
 
 class _FakeSse:
     def publish(self, *a, **k):

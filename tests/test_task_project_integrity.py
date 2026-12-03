@@ -45,6 +45,8 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 from personalclaw.tasks.models import TaskStatus
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

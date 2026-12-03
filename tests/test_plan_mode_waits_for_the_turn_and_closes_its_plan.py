@@ -39,6 +39,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.planning.session import StepStatus
 
+pytestmark = pytest.mark.deep
+
+
 #: In a turn's script: the turn holds here until it is let go on, or until a stop is asked.
 WAIT = object()
 

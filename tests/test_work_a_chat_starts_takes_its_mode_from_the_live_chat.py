@@ -40,6 +40,9 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.workflows import ownership
 from personalclaw.workflows.ownership import MemoryMode
 
+pytestmark = pytest.mark.deep
+
+
 #: The chat's own model, on this machine, and the model bound for everything else. Invented names.
 HERE, HERE_REF = "here", "here:tiny"
 FAR, FAR_REF = "far", "far:wide"

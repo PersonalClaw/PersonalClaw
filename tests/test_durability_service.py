@@ -21,6 +21,8 @@ from personalclaw.durability import retention, service
 # code under test opens the file through the stores' has two copies on one database.
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.deep
+
 
 def _snap(directory: Path, when: datetime, *, size: int = 100) -> Path:
     path = directory / f"personalclaw-snapshot-{when:%Y%m%dT%H%M%SZ}.tar.gz"

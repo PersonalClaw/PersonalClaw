@@ -2,7 +2,11 @@
 
 import os
 
+import pytest
+
 from personalclaw.env import _EXTRA_PATH_DIRS, augmented_path
+
+pytestmark = pytest.mark.quick
 
 
 class TestAugmentedPath:

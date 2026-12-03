@@ -18,6 +18,9 @@ import pytest
 
 from tools.ci import rails_select
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime.datetime(2026, 10, 24, 12, 0, tzinfo=datetime.timezone.utc)
 COMMIT = "a" * 40
 

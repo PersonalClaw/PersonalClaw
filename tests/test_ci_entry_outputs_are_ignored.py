@@ -15,8 +15,13 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path, PurePosixPath
 
+import pytest
+
 from tools.ci import catalogue
 from tools.ci.catalogue import REPO
+
+pytestmark = pytest.mark.quick
+
 
 #: A step's env names that are a path Playwright writes, relative to the step's working folder,
 #: and whether the path is a folder.

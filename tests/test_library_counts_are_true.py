@@ -13,6 +13,9 @@ from collections import Counter
 import pytest
 from library_shared import artifacts, client, isolate, knowledge_store
 
+pytestmark = pytest.mark.deep
+
+
 KNOWLEDGE, ARTIFACTS = 4_800, 200
 TYPES = ("note", "bookmark", "pdf", "image", "journal")
 TAGS = ("garden", "homelab", "travel")

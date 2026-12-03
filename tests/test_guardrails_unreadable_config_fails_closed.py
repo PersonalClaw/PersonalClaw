@@ -40,6 +40,8 @@ from typing import Any
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _explode() -> Any:
     raise OSError("config unreadable (permissions, bad mount, truncated read)")

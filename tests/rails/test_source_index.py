@@ -27,6 +27,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = REPO / "tests"
 
 

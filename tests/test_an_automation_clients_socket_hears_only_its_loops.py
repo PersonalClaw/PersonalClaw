@@ -24,6 +24,9 @@ from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import devices as devices_h
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.deep
+
+
 DAY = 86400
 
 

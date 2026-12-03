@@ -23,6 +23,9 @@ from personalclaw.channel_transports.base import ChannelTransportProvider
 from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID
 
+pytestmark = pytest.mark.quick
+
+
 #: Every channel a test here connects: its owner id, which ``save_credential`` mirrors into the
 #: environment, and its transport are given back after the test, whether it passed or not.
 _PROVIDERS = ("telegram", "discord", "slackish")

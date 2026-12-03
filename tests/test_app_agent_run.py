@@ -26,6 +26,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.apps import app_manager, manager
 from personalclaw.dashboard.handlers.apps import register_app_routes
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeSubagents:
     """Minimal subagents store: spawn returns a done info with a result.

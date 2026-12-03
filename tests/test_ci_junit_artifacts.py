@@ -25,6 +25,7 @@ has an upload step") is carried by the text. Same convention as
 
 from __future__ import annotations
 
+import pytest
 from ci_junit_artifacts_shared import (
     _REPO,
     _REPORT_DIR,
@@ -36,6 +37,9 @@ from ci_junit_artifacts_shared import (
     steps,
     with_key,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── parsers (text in, answer out — so the vacuity tests below can drive them) ──────────
 

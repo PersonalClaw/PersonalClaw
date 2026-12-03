@@ -13,8 +13,12 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 RUNNER = REPO / "src" / "personalclaw" / "dashboard" / "chat_runner.py"
 WRAPPER = "_says_its_phases"

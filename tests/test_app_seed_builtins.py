@@ -13,6 +13,8 @@ import pytest
 from personalclaw.apps import app_manager, manager
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

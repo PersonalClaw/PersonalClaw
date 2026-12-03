@@ -9,6 +9,9 @@ import re
 import pytest
 from library_shared import artifacts, client, intent, isolate, knowledge_store, note, report
 
+pytestmark = pytest.mark.quick
+
+
 SPELLED = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 

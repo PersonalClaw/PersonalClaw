@@ -18,6 +18,8 @@ import pytest
 
 from personalclaw.resilience import degraded
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _fresh_transitions():

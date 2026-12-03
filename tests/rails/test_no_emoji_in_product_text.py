@@ -19,8 +19,12 @@ from __future__ import annotations
 import ast
 import re
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

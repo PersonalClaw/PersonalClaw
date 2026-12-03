@@ -28,6 +28,8 @@ from personalclaw.dashboard.handlers import research_reports as handlers
 from personalclaw.knowledge import research_reports as rr
 from personalclaw.triggers import claims
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

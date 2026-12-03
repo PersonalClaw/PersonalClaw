@@ -12,7 +12,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import personalclaw.mcp_discovery as disc
+
+pytestmark = pytest.mark.quick
+
 
 #: The owner's press, Look in Claude Code: what lets the list read Claude Code's file at all.
 PRESS = frozenset({"setup:claude_code"})

@@ -21,6 +21,8 @@ from personalclaw.providers.settings import (
     load_stored_capability,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home():

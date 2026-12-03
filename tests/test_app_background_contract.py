@@ -43,6 +43,9 @@ from personalclaw.sdk.background import (
     run_worker,
 )
 
+pytestmark = pytest.mark.quick
+
+
 CORE_SRC = Path(core_background.__file__)
 FACADE_SRC = Path(sdk_background.__file__)
 

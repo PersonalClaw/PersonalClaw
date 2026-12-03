@@ -19,6 +19,8 @@ from personalclaw.tasks.handlers import register_task_routes
 from personalclaw.workflows import project_archive as pa
 from personalclaw.workflows.project_export import plan_export
 
+pytestmark = pytest.mark.quick
+
 
 @asynccontextmanager
 async def _client(tmp_path):

@@ -29,6 +29,8 @@ from personalclaw.llm.events import EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEven
 from personalclaw.task_modes import resolve_effective_risk
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 def _writes(tool: str, risk: str = "caution") -> bool:
     radius = derive_blast_radius(tool, risk=risk)

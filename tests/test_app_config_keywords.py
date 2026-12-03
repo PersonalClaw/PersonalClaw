@@ -14,7 +14,12 @@ shared-authority half (the provider path, which is the reachable one) is in
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.apps.app_config import validate_config
+
+pytestmark = pytest.mark.quick
+
 
 # The issue's measured schema, verbatim.
 SCHEMA = {

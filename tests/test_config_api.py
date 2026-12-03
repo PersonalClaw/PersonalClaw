@@ -20,6 +20,9 @@ from hypothesis import strategies as st
 
 from personalclaw.config.schema import SCHEMA_REGISTRY
 
+pytestmark = pytest.mark.deep
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

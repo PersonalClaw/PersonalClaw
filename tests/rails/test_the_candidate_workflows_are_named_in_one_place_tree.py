@@ -29,6 +29,9 @@ from rails_repo import REPO
 
 from tools.ci import workflows
 
+pytestmark = pytest.mark.deep
+
+
 #: The workflow the flip deleted, and the name its runs carried.
 DELETED, DELETED_NAME = "ci.yml", "CI"
 #: Where a runtime reader lives.

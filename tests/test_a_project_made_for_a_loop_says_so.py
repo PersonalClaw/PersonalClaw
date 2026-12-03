@@ -44,6 +44,8 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.deep
+
 
 @contextmanager
 def _home(tmp_path):

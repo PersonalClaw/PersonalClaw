@@ -40,6 +40,9 @@ import pytest
 from personalclaw.acp import permission_authority
 from personalclaw.acp.permission_authority import NOT_GATEABLE, NotGateable, ProviderCoverage
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 

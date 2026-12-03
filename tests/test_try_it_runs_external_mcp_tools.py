@@ -49,7 +49,7 @@ from personalclaw.config.secret_refs import write_mcp_document
 from personalclaw.tool_providers import registry as tool_registry
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 SERVER = "fixture"

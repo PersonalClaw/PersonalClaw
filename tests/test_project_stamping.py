@@ -38,6 +38,8 @@ import personalclaw.mcp_artifacts as ma
 from personalclaw import artifact_project, mcp_core
 from personalclaw.mcp_core import _CURRENT_SESSION_KEY
 
+pytestmark = pytest.mark.deep
+
 
 def _serves(monkeypatch, key: str) -> None:
     """The tool server serves the session *key* (``mcp_core._resolve_session_key``)."""

@@ -23,6 +23,8 @@ from personalclaw.llm.catalog import (
 )
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

@@ -17,6 +17,8 @@ import pytest
 
 from personalclaw import channel_trust as ct
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

@@ -37,6 +37,8 @@ from personalclaw.sandbox_providers.lima import (
     translate_path,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _argv(spec: SandboxSpec, inner=("echo", "hi"), *, workspace="/ws", instance="testvm", **kw):
     return build_lima_argv(list(inner), workspace_dir=workspace, spec=spec, instance=instance, **kw)

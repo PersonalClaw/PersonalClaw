@@ -30,6 +30,8 @@ from personalclaw.workflows import loop_view, store
 from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

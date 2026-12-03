@@ -1,6 +1,10 @@
 """Tests for get_update_info accessor in dashboard/handlers.py."""
 
+import pytest
+
 from personalclaw.dashboard.handlers import get_update_info
+
+pytestmark = pytest.mark.quick
 
 
 class TestGetUpdateInfo:

@@ -34,7 +34,7 @@ import personalclaw.config.loader as loader
 from personalclaw import owner_only
 from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 LOOP_ID = "ab12cd34"
 TASK_ID = "t-9f3e2a1b"

@@ -39,7 +39,7 @@ from personalclaw.workflows.models import RunStatus
 from personalclaw.workflows.native_defs import NativeWorkflowDefProvider
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 PARENT = "weekly-report"
 PART = "report-part"

@@ -31,6 +31,8 @@ from personalclaw.documents.model_codec import get_codec
 from personalclaw.documents.pptx_parser import parse_pptx
 from personalclaw.documents.writers.pptx_writer import render_pptx
 
+pytestmark = pytest.mark.deep
+
 
 def _lap(model: DeckModel) -> DeckModel:
     """One full trip through the real writer AND the real parser."""

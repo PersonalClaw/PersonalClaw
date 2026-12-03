@@ -20,6 +20,9 @@ from personalclaw.triggers import pull_on_view as V
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 
 

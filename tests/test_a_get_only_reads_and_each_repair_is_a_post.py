@@ -22,6 +22,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.memory_lint import lint_memory
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 OLD = "2020-01-01T00:00:00+00:00"
 
 

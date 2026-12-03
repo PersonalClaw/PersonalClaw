@@ -54,6 +54,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 SRC = REPO / "src" / "personalclaw"
 
 #: The one module allowed to resolve a zone. Everything else calls into it.

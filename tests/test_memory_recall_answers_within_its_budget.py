@@ -34,6 +34,9 @@ from personalclaw import memory_service
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 LESSON = "Noor is left-handed, so the dishwasher goes to the left of the sink."
 FACTS = {
     "pref.kitchen_dishwasher_placement": "left of the sink",

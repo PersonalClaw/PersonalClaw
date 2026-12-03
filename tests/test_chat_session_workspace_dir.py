@@ -10,6 +10,8 @@ from personalclaw.config.loader import AgentProfile, AppConfig
 from personalclaw.dashboard.chat import api_chat_session_agent, api_chat_session_workspace_dir
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app(state: DashboardState) -> web.Application:
     app = web.Application()

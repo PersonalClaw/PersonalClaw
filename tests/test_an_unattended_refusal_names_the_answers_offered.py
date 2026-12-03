@@ -16,7 +16,7 @@ import pytest
 from personalclaw import security
 from personalclaw.dashboard import chat_refusals
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 _OFFERED = [

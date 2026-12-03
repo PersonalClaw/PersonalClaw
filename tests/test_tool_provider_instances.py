@@ -21,6 +21,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.providers import instances as inst_mod
 from personalclaw.providers.registry import ToolTypeHandler
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeToolProvider:
     """A minimal tool provider built from an instance config."""

@@ -23,6 +23,9 @@ from test_ended_owner_ends_its_approvals import _real_manager, _until
 from personalclaw import memory_writes, session_keys, subagent_persistence
 from personalclaw.dashboard.chat_forget import delete_chats
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "chat-a"
 KEY = f"dashboard:{CHAT}"
 #: How what a deleted chat started reads once its delete ends it (``started_work.CHAT_DELETED``).

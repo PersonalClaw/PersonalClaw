@@ -42,7 +42,10 @@ _wt_root = loop_worktree_sparse_shared._wt_root
 # `shutil.which`, not `wt.git_available()`: that probe reads git's version with git's child
 # environment, built from the owner's settings, and a module-level mark runs at collection,
 # before any test chose a home.
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+pytestmark = [
+    pytest.mark.skipif(shutil.which("git") is None, reason="git not installed"),
+    pytest.mark.deep,
+]
 
 
 # ── scope derivation ──────────────────────────────────────────────────────────

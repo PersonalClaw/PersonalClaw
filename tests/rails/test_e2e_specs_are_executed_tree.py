@@ -18,6 +18,9 @@ from e2e_specs_are_executed_shared import _E2E, _ROOT, LOCAL_ONLY, _specs
 
 from tools.ci.catalogue import Catalogue, Step
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 
 

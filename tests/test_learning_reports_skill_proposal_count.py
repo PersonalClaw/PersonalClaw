@@ -32,6 +32,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import learning as L
 
+pytestmark = pytest.mark.quick
+
 
 class _State:
     """The endpoint reads no state, but `request.app["state"]` must exist."""

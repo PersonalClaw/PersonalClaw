@@ -16,6 +16,8 @@ import pytest
 from personalclaw.config import loader as config_loader
 from personalclaw.providers import mcp_instances as mi
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home():

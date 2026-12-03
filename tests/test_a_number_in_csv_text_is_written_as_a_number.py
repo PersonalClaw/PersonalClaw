@@ -18,6 +18,8 @@ import io
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _quiet(*_args, **_kwargs) -> None:
     pass

@@ -7,6 +7,9 @@ import pytest
 
 from tools.ci import catalogue, jobs
 
+pytestmark = pytest.mark.quick
+
+
 _BASE = """
 [tier.merge]
 jobs = ["rails", "python-suite", "python-suite-macos", "security"]

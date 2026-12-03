@@ -55,7 +55,7 @@ from personalclaw.proactive.proposals import (
 )
 from personalclaw.proactive.rank import DIGEST_NOTIFY_KIND, rank_items, render_digest
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

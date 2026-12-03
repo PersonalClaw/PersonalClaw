@@ -37,6 +37,9 @@ from personalclaw.inbound import capture_proxy
 from personalclaw.inbound import clients as clients_mod
 from personalclaw.inbound import mcp_http, openai_dialect
 
+pytestmark = pytest.mark.deep
+
+
 _SURFACES = ("openai", "mcp", "a2a", "capture", "bridge")
 _DAY = 86400
 _UNIFORM = HTTP_ERROR_CODES["unauthorized"]

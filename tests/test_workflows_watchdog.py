@@ -31,7 +31,7 @@ from personalclaw.workflows.watchdog import (
     registry_key,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

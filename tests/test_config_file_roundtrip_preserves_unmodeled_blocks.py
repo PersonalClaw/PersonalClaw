@@ -32,6 +32,9 @@ import pytest
 
 from personalclaw.apps.secret_fields import SECRET_MASK
 
+pytestmark = pytest.mark.quick
+
+
 _REAL_KEY = "fake-key-2"
 
 

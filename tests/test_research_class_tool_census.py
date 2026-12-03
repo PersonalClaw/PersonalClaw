@@ -27,6 +27,9 @@ import pytest
 
 from personalclaw.tool_providers.base import PROPOSES_META_KEY
 
+pytestmark = pytest.mark.quick
+
+
 #: The in-process MCP registries whose tools a leaf/subagent can reach — the modules the
 #: ``mcp-core`` server aggregates (``mcp_core._AGGREGATED_CATEGORY_MODULES``) and core itself.
 _REGISTRIES = (

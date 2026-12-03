@@ -28,6 +28,8 @@ from personalclaw.sdk.provider_helpers import (
     register_branded_app,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeAsyncAnthropic:
     """Stand-in for ``anthropic.AsyncAnthropic`` so provider construction never

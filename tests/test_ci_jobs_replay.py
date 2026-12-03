@@ -28,7 +28,7 @@ import random_order
 from tools.ci import jobs, run, verdict
 from tools.ci.catalogue import Catalogue, Job, Step
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 PY = sys.executable
 TESTS = Path(__file__).resolve().parent

@@ -25,6 +25,9 @@ import pytest
 from personalclaw import cli
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 #: command -> (argv after the program name, the module-level handler `main()` dispatches to).
 _MODEL_RESOLVING = {
     "consolidate": (["consolidate", "--all"], "_consolidate_cmd"),

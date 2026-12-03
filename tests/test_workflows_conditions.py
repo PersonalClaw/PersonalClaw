@@ -19,6 +19,8 @@ import pytest
 from personalclaw.workflows.bindings import BindingContext, BindingError
 from personalclaw.workflows.conditions import evaluate, truthy
 
+pytestmark = pytest.mark.quick
+
 
 def _ctx(**inputs) -> BindingContext:
     return BindingContext(

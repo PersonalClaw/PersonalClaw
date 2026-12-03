@@ -34,6 +34,9 @@ from personalclaw.dashboard.session_store import ISSUER_STARTUP
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER, bound
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 #: The gateway's own origin, which the WebSocket's origin check admits, so a refusal of the

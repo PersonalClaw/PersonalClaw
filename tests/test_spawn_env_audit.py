@@ -30,7 +30,11 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from spawn_env_audit_shared import _BUILT, _called_name, env_source
+
+pytestmark = pytest.mark.quick
+
 
 # ── BUILT: the child allowlist (`sandbox.build_child_env`) ─────────────────────────────────────
 

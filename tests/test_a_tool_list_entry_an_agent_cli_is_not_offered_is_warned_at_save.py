@@ -18,6 +18,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import mcp_core
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 AGENT = "reviewer"
 
 

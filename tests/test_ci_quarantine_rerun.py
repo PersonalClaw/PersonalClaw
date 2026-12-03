@@ -18,6 +18,8 @@ import pytest
 
 from tools.ci import quarantine_rerun, report
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.mark.parametrize(
     ("nodeid", "case"),

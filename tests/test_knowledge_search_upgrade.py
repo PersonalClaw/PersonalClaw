@@ -4,6 +4,8 @@ import pytest
 
 from personalclaw.knowledge.embedder import UnifiedEmbedder, create_embedder_from_config
 
+pytestmark = pytest.mark.quick
+
 
 class TestCreateEmbedderFromConfig:
     """create_embedder_from_config resolves through the one unified embedding path

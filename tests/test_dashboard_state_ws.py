@@ -8,7 +8,7 @@ import pytest
 
 from personalclaw.dashboard.state import DashboardState
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

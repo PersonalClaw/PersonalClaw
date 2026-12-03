@@ -25,6 +25,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOWS = REPO / ".github" / "workflows"
 _LIST = REPO / "tools" / "ci" / "workflows.py"
 _NAME = "PULL_REQUEST_TARGET"

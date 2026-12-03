@@ -48,6 +48,9 @@ import container_runtime
 import pytest
 import yaml
 
+pytestmark = pytest.mark.deep
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_DIR = REPO_ROOT / "deploy" / "compose"
 COMPOSE_FILE = COMPOSE_DIR / "compose.yaml"

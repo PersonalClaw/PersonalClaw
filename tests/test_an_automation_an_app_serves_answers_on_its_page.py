@@ -29,6 +29,9 @@ from personalclaw.triggers import routing as ROUTE
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 OWNER = "noor"
 PROBE = "app-row-probe"
 REMINDER = "dayplanner:reminder:bins"

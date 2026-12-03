@@ -15,6 +15,9 @@ import pytest
 
 from personalclaw.workflows.validator import SEVERITY_WARNING, validate_spec
 
+pytestmark = pytest.mark.quick
+
+
 CODE = "WF_GATE_TEXT_UNSHOWN"
 
 

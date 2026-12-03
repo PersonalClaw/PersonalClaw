@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.fs_watch import FS_WATCH_FEED, ConfigFsWatcher, _signature
+
+pytestmark = pytest.mark.quick
 
 
 # ── ConfigFsWatcher.scan_once ──

@@ -30,6 +30,8 @@ from personalclaw.durability import state_history as sh
 from personalclaw.durability.service import DurabilityService
 from personalclaw.gateway import GatewayOrchestrator
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _clean(tmp_path, monkeypatch):

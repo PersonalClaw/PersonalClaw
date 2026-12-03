@@ -39,6 +39,9 @@ from personalclaw.workflows.judge_contract import (
 )
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 RUN_TIMEOUT = 20.0
 
 #: A general-project judge's account of the onboarding note, in the shape a real one had: a

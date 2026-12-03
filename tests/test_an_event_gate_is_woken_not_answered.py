@@ -38,6 +38,9 @@ from personalclaw.workflows.models import (
 from personalclaw.workflows.native_defs import register_native_provider
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 
 PARK = "root.children[0]"

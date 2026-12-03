@@ -28,7 +28,7 @@ from personalclaw.guardrails.policy import (
     unattended_dispatch_key,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _write_ceiling(tmp_path, scopes: dict) -> None:

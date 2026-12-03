@@ -30,6 +30,9 @@ from personalclaw.net import client as net_client
 from personalclaw.net.client import FetchResponse
 from personalclaw.web import fetch as wf
 
+pytestmark = pytest.mark.quick
+
+
 _REFUSAL = "<html><body><p>Please set a user-agent and respect our robot policy.</p></body></html>"
 _PAGE = (
     "<html><head><title>Heron</title></head><body><article><p>"

@@ -38,6 +38,9 @@ from personalclaw.documents.model import (
 )
 from personalclaw.documents.writers.docx_writer import render_docx
 
+pytestmark = pytest.mark.deep
+
+
 #: One twentieth of a point in EMU. `w:pgSz` / `w:pgMar` are stored in twips, so a page
 #: dimension read back off a saved file cannot equal its exact EMU value however precisely
 #: the writer computes it. Asserting exact equality would fail on a correct writer.

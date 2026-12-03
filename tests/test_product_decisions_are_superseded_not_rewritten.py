@@ -31,6 +31,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 REPO = Path(__file__).resolve().parents[1]
 
 #: The folder, relative to a repository root.

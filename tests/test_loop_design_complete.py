@@ -12,6 +12,8 @@ import pytest
 from personalclaw.loop import kinds, store
 from personalclaw.loop.loop import Loop
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

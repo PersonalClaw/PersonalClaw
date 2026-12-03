@@ -20,6 +20,8 @@ import pytest
 from personalclaw import notification_kinds
 from personalclaw.triggers import delivery as D
 
+pytestmark = pytest.mark.quick
+
 
 class _State:
     """A `DashboardState` stand-in that records what reached `notify`.

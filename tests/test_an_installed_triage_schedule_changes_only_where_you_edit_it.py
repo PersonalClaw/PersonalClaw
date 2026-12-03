@@ -42,7 +42,7 @@ from personalclaw.dashboard.handlers.apps import register_app_routes
 from personalclaw.dashboard.handlers.proactive import api_proactive_install
 from personalclaw.proactive import digest_state
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 APP = "probe-triage"
 ROUTE = "/api/proactive/install"

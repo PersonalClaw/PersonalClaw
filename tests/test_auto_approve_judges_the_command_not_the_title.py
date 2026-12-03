@@ -32,6 +32,9 @@ import pytest
 from personalclaw.acp.permission_authority import screen_tool_call
 from personalclaw.hooks import TOOL_AUTO_APPROVE, TOOL_DENY, HookManager, HooksConfig
 
+pytestmark = pytest.mark.quick
+
+
 #: A second command the operator never named, one nothing else refuses or asks about (the deny
 #: list lets it run, and it reaches no host): only the pattern decides.
 CHAIN = "ls -la; touch notes-copy"

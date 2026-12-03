@@ -23,6 +23,9 @@ from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 from personalclaw.dashboard.chat import api_chat_session_rewind, api_chat_session_rewind_preview
 from personalclaw.dashboard.chat_utils import _history_key_for
 
+pytestmark = pytest.mark.deep
+
+
 ORIGINAL = "the plan, as it was\n"
 WRITTEN = "the plan, as the agent wrote it\n"
 

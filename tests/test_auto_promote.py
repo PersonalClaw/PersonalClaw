@@ -10,6 +10,8 @@ import pytest
 
 from personalclaw.history import HistoryConsolidator
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _tmp_home(monkeypatch, tmp_path):

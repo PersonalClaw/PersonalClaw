@@ -43,9 +43,14 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from personalclaw.workflows.bundled_defs import read_template, template_names
 from personalclaw.workflows.models import InstanceState, Node, NodeKind, walk
 from personalclaw.workflows.tick import Frontier, Limits, frontier
+
+pytestmark = pytest.mark.quick
+
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "frontier_golden"
 

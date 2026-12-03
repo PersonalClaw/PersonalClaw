@@ -29,6 +29,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import Node, RunStatus, WorkflowRun
 from personalclaw.workflows.tick import loop_should_continue
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = loop_aliases.KIND_TO_TEMPLATE["general"]
 RUN_TIMEOUT = 20.0
 

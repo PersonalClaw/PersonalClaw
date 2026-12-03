@@ -34,6 +34,9 @@ from personalclaw.dashboard import token_auth
 from personalclaw.inbound import auth
 from personalclaw.inbound import capture_proxy as proxy
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 CAPTURE_PATHS = (proxy.ROUTE_OPENAI, proxy.ROUTE_ANTHROPIC)
 # The modes `token_auth.py` implements a bypass list for. AuthMode.NONE is deliberately

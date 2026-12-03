@@ -29,7 +29,7 @@ import quarantine
 import security_census
 import waiver_guard
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 TESTS = Path(__file__).resolve().parent
 TODAY = datetime.date(2026, 10, 18)

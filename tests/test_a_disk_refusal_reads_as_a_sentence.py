@@ -32,6 +32,9 @@ from personalclaw.dashboard.handlers import model_downloads as H
 from personalclaw.local_models import fit
 from personalclaw.local_models.provider import LocalModel
 
+pytestmark = pytest.mark.quick
+
+
 # The #3706 download harness: no bytes move, the catalog is wired per test.
 _download_env = _payload._download_env
 _req = _payload._req

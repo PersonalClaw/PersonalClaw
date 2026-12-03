@@ -13,6 +13,9 @@ import pytest
 
 from tools.ci import shards, telemetry, workflows
 
+pytestmark = pytest.mark.deep
+
+
 PYPROJECT = '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
 
 

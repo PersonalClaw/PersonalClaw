@@ -28,6 +28,8 @@ import pytest
 
 from personalclaw.knowledge import link_backfill
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

@@ -25,6 +25,9 @@ from personalclaw.home_paths import from_home
 from personalclaw.onboarding_import import detected
 from personalclaw.onboarding_import.sources import claude_code, codex
 
+pytestmark = pytest.mark.quick
+
+
 #: Sits inside every broken fixture, so a test can show the reason never quotes the file.
 PLANTED = "planted-value-7c1f"
 #: The owner's press, Look in Claude Code and Codex: what lets the Tools page's list read them.

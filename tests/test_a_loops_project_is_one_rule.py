@@ -16,11 +16,15 @@ rule's own cases are ``test_library_a_loop_belongs_to_one_project.py``'s. Here, 
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop import files as loop_files
 from personalclaw.loop import manager
 from personalclaw.loop import store as loops
 from personalclaw.loop.loop import Loop
 from personalclaw.tasks.hierarchy import HierarchyStore
+
+pytestmark = pytest.mark.quick
 
 
 def _project(name: str, brief: str = "") -> str:

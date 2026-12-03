@@ -33,6 +33,8 @@ from __future__ import annotations
 import pytest
 from config_section_modules_shared import _CONFIG_DIR, SECTION_MODULES
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize("module", SECTION_MODULES)
 def test_a_section_module_never_postpones_its_annotations(module: str):

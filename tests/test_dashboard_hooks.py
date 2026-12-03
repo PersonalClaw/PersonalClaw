@@ -12,6 +12,8 @@ from personalclaw.hooks import (
     ScriptHookStore,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _make_state(tmp_path):
     """Create a DashboardState wired for run_chat hook tests."""

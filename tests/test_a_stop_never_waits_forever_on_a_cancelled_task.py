@@ -45,6 +45,9 @@ from personalclaw.durability import service as durability
 from personalclaw.providers.availability import AvailabilityBoard
 from personalclaw.service import linux, macos
 
+pytestmark = pytest.mark.deep
+
+
 #: Long enough that a stop meeting its bound is plainly not the stop that never returns.
 _WITHIN = 5.0
 

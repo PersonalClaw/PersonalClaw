@@ -29,7 +29,7 @@ import pytest
 
 from personalclaw.llm.credentials import Credential
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 def _cred() -> Credential:

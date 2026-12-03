@@ -46,6 +46,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLME
 from personalclaw.llm.events import EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 #: Three tools that change something and carry no write-shaped word, from three registries.
 _CHANGES = [
     ("personalclaw.mcp_memory", "memory_remember", '{"rule": "always x"}'),

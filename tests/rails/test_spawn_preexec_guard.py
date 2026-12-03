@@ -20,8 +20,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 # Documented, deliberate exceptions (``file::qualname`` keys). Empty by design: the shim
 # mechanism means an async spawn never needs preexec_fn. An entry here must carry a written

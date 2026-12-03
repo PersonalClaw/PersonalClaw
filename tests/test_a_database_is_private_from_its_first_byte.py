@@ -27,6 +27,9 @@ from a_database_is_private_from_its_first_byte_shared import USUAL_UMASK
 
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.quick
+
+
 _the_usual_umask = a_database_is_private_from_its_first_byte_shared._the_usual_umask
 
 SIDECARS = ("-wal", "-shm", "-journal")

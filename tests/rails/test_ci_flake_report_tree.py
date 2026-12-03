@@ -18,6 +18,9 @@ from rails_repo import REPO
 
 from tools.ci import fetch
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOWS = REPO / ".github" / "workflows"
 _FLAKE = "flake-report.yml"
 _TOKEN = re.compile(r"\$\{\{[^}]*\b(?:github\.token|secrets\.)")

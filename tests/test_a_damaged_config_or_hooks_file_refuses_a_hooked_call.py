@@ -23,6 +23,9 @@ from personalclaw import pre_tool_hooks
 from personalclaw.action_providers.base import ActionResult
 from personalclaw.hooks import HOOK_EVENT_PRE_TOOL_USE, HOOK_EVENT_STOP, ScriptHook, ScriptHookStore
 
+pytestmark = pytest.mark.quick
+
+
 AGENT = "keeper"
 WRITE = '{"path": "notes.md", "content": "x"}'
 

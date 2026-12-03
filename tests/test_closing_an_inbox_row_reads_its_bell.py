@@ -37,6 +37,8 @@ from personalclaw.inbox import (
     resolve_attention_items,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def world(tmp_path):

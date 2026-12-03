@@ -14,8 +14,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw import pricing
 from personalclaw.pricing import _candidates, price_row
+
+pytestmark = pytest.mark.quick
 
 
 def has_pricing(model: str) -> bool:

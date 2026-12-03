@@ -35,6 +35,9 @@ from personalclaw import artifact_project, mcp_core
 from personalclaw.dashboard import token_auth
 from personalclaw.inbox_providers import native_source
 
+pytestmark = pytest.mark.deep
+
+
 SECRET = "the-internal-credential-for-these-tests"
 PORT = 10000
 IN_P, LOOSE = "chat-in-p", "chat-loose"

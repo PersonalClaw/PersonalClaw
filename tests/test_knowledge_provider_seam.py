@@ -12,6 +12,8 @@ from fakes import BoundEmbedder
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.knowledge_providers.native import NATIVE_TYPES, create_native_provider
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.run(coro)

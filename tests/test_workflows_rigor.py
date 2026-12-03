@@ -28,6 +28,8 @@ from personalclaw.workflows.rigor import (
 )
 from personalclaw.workflows.validator import validate_node_tree
 
+pytestmark = pytest.mark.quick
+
 
 def seq(*children) -> dict:
     return {"root": {"kind": "sequence", "id": "root", "children": list(children)}}

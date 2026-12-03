@@ -17,6 +17,9 @@ import pytest
 
 from personalclaw.evals import child, learning_bench, provenance, scenarios
 
+pytestmark = pytest.mark.deep
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUNNER = REPO_ROOT / "scripts" / "learning_benchmark.py"
 

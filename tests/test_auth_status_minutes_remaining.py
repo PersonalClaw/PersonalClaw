@@ -22,6 +22,9 @@ from personalclaw.auth.modes import AuthConfig, AuthMode
 from personalclaw.dashboard import session_store, token_auth
 from personalclaw.dashboard.handlers_system import api_auth_status
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 
 

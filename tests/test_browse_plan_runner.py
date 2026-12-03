@@ -12,6 +12,9 @@ from personalclaw.browse.cdp import NavigationOutcome
 from personalclaw.browse.plan_runner import make_content_tick_runner
 from personalclaw.guardrails.autonomy import RUNG_ONE_TAP
 
+pytestmark = pytest.mark.quick
+
+
 _MISSING = object()
 
 

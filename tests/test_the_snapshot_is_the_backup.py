@@ -32,6 +32,9 @@ from personalclaw.durability import inventory as inv
 from personalclaw.durability import shards
 from personalclaw.durability.shards import NOT_A_BACKUP, export_shards, import_shards
 
+pytestmark = pytest.mark.quick
+
+
 #: One file of each kind of folder a user keeps, at a path a restore must put it back at.
 FOLDER_FILES = {
     "skills/weekly-review/SKILL.md": "---\nname: weekly-review\n---\nSum up the week.\n",

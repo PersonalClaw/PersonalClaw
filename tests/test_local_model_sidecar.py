@@ -40,6 +40,9 @@ from personalclaw.local_models import residency, sidecar
 from personalclaw.local_models.provider import LocalModel, LocalModelProvider
 from personalclaw.local_models.sidecar import SidecarCrashed, SidecarRunner, SidecarWorkerError
 
+pytestmark = pytest.mark.deep
+
+
 # ── the fixture worker: real app-side code, loaded by path into the child ──
 
 _WORKER = '''

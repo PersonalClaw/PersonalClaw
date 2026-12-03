@@ -20,6 +20,8 @@ from personalclaw.memory_record import MemoryKind
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeProvider:
     """Stands in for the native runtime — accumulates + drains (tool, outcome) pairs."""

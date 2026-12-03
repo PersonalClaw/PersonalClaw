@@ -56,6 +56,9 @@ from personalclaw.workflows.verified_done import (
     sweep,
 )
 
+pytestmark = pytest.mark.deep
+
+
 HOUR = 3600.0
 NOW = 1_700_000_000.0
 

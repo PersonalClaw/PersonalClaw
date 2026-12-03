@@ -17,6 +17,9 @@ from personalclaw.documents import Block, Cell, DocumentModel, PageSetup, Paragr
 from personalclaw.documents import model as model_module
 from personalclaw.documents.model import ALIGNMENTS, BLOCK_KINDS, ORIENTATIONS
 
+pytestmark = pytest.mark.quick
+
+
 # --- the two acceptance clauses, directly -----------------------------------------------
 
 

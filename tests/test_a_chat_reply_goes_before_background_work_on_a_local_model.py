@@ -25,6 +25,9 @@ from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
+
 SUBSTITUTION = "model_substitution"
 HERE_REF, RELAY_REF = "here:tiny", "relay:swift"
 

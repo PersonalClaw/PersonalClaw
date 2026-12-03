@@ -24,6 +24,9 @@ import nested_pytest
 import pytest
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = REPO / "tests"
 
 #: The helper, the one place a nested pytest's command is spelled, and this rail, which spells it

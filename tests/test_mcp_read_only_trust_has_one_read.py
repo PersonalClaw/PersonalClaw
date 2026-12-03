@@ -24,6 +24,7 @@ from __future__ import annotations
 import ast
 import inspect
 
+import pytest
 from mcp_read_only_trust_has_one_read_shared import (
     GATE,
     SRC,
@@ -31,6 +32,9 @@ from mcp_read_only_trust_has_one_read_shared import (
     _record_reads,
     _standing_reads,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── the tree ────────────────────────────────────────────────────────────────────────────────────
 

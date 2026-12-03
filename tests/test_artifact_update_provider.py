@@ -30,7 +30,7 @@ from personalclaw.action_providers.registry import (
     get_action_provider,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

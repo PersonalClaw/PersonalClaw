@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from turn_engine import folded_runner
+
+pytestmark = pytest.mark.quick
 
 
 class TestTheProductionCallShapes:

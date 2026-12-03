@@ -24,6 +24,9 @@ from personalclaw.inbox import InboxState, InboxStore
 from personalclaw.inbox_providers.base import IncomingMessage
 from personalclaw.inbox_service import InboxService
 
+pytestmark = pytest.mark.quick
+
+
 MAIL = SimpleNamespace(source_name="mail-inbox")
 SLACK = SimpleNamespace(source_name="slack")
 #: Two mails sent in the same second, to the same receiving address.

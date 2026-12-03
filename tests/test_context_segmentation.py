@@ -6,10 +6,14 @@ fallback otherwise (the designed no-model tier)."""
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.context_segmentation import (
     DEFAULT_TURNS_PER_SEGMENT,
     segment_messages,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _u(text):

@@ -43,6 +43,9 @@ from personalclaw.routing import rates as rates_mod
 from personalclaw.tts.provider import TtsProvider
 from personalclaw.voice_reply import synthesize_speech
 
+pytestmark = pytest.mark.quick
+
+
 #: An invented app, installed with the agent permission the way an app's manifest asks for it.
 APP = "field-notes"
 

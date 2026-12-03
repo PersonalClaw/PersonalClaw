@@ -39,7 +39,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import Node, NodeKind, RunStatus, WorkflowRun
 from personalclaw.workflows.validator import GATE_TEXT_KEYS, GATE_TEXT_READ
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

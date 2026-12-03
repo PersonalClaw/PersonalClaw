@@ -19,6 +19,8 @@ from personalclaw.dashboard.handlers import (
     _validate_theme_data,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestSanitizeCssValue:
     """Unit tests for _sanitize_css_value positive allowlist."""

@@ -23,6 +23,8 @@ import pytest
 from personalclaw.packs.triggers import deploy_triggers, staged_trigger_ids
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch) -> Path:

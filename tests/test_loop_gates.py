@@ -12,6 +12,8 @@ from personalclaw.loop.gates import run_verify_command
 from personalclaw.loop.loop import Loop as _Loop
 from personalclaw.workflows.supervisor_policy import policy_for_kind
 
+pytestmark = pytest.mark.quick
+
 
 async def _signal(loop: "_Loop", findings: list[dict]) -> bool | None:
     """The done-ness signal through the SHIPPED path: resolve the loop's kind

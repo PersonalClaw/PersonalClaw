@@ -39,7 +39,7 @@ from personalclaw.loop import worktree as loop_worktree
 from personalclaw.loop.loop import Loop
 from personalclaw.session import SessionManager
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 TASK = SimpleNamespace(
     id="t-query",

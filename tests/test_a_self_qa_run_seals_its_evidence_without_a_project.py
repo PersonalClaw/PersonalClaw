@@ -36,6 +36,9 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 SHA = "5f1c2ab9d0e4"
 
 #: The PNG signature and a header: a screenshot as the drive step's browser writes one.

@@ -32,6 +32,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.skills import curator, overlays
 from personalclaw.skills.loader import AutoSkillProvenance, SkillsLoader
 
+pytestmark = pytest.mark.quick
+
+
 SKILL = "---\nname: notes\ndescription: Take notes.\n---\n# Notes\nKeep them short.\n"
 EDITED = SKILL.replace("Keep them short.", "Keep them short and dated.")
 CITE = "Cite the source of every note."

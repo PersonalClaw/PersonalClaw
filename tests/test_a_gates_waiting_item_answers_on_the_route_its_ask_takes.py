@@ -26,6 +26,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw import waiting
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "test" / "fixtures" / "waitingGates.json"
 )

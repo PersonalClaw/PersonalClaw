@@ -1,6 +1,10 @@
 """Tests for board_options — powers inline Waiting-lane buttons on the board."""
 
+import pytest
+
 from personalclaw.textfmt import board_options
+
+pytestmark = pytest.mark.quick
 
 
 def test_parse_simple_options():

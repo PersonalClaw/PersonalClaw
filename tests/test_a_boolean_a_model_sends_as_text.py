@@ -41,7 +41,7 @@ from personalclaw.tasks.models import (
     normalize_exit_criterion,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 CRITERION = "Proofread by a second reader"

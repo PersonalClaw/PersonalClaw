@@ -41,6 +41,9 @@ from personalclaw.task_modes import (
     task_mode_denies,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: Tools whose declared risk a decoy must never lower. Real tools with real declared
 #: risks, named in #443's measurement.
 DESTRUCTIVE_TOOLS = [

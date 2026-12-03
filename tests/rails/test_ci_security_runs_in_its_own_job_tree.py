@@ -34,6 +34,9 @@ from test_each_tree_check_runs_in_one_place import named_runs
 
 from tools.ci import catalogue, shards, verdict
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOWS = Path(".github") / "workflows"
 _BREADTH = (_WORKFLOWS / "breadth.yml").as_posix()
 #: The owner the tier workflows run: the catalogue's entry, through run-job, in every pull

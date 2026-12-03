@@ -4,7 +4,11 @@ filter. ``_origin_of`` is the pure classifier; this pins its key/app parsing."""
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.dashboard.chat_handlers import _origin_of
+
+pytestmark = pytest.mark.quick
 
 
 def test_manual_chat_is_manual():

@@ -26,6 +26,9 @@ from signed_in_sessions import without_sign_in
 from personalclaw.dashboard import exposure, origin
 from personalclaw.dashboard.handlers import devices as devices_h
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 LAN = "192.0.2.5"
 

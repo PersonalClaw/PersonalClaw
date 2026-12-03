@@ -45,6 +45,9 @@ from personalclaw.memory_service import service_for
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What the consolidation model keeps from a chat about the garden notes. Invented content.
 GARDEN = {
     "history_entry": "Planned the spring beds from the garden notes; seed order moves to March.",

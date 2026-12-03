@@ -53,6 +53,9 @@ from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import rungs as rg
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.quick
+
+
 _isolated = computer_use_approval_ladder_shared._isolated
 
 SRC = str(Path(__file__).resolve().parents[1] / "src")

@@ -9,10 +9,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
 from a_cli_refusal_prints_on_stderr_shared import _refusals_on_stdout, _Site
 
 import personalclaw
+
+pytestmark = pytest.mark.deep
+
 
 PACKAGE = Path(personalclaw.__file__).parent
 

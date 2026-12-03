@@ -33,7 +33,7 @@ from personalclaw.workflows import mutations, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, NodeInstance, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 GATE = "root.children[1]"
 

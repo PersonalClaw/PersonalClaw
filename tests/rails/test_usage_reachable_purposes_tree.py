@@ -10,11 +10,15 @@ from __future__ import annotations
 import ast
 import re
 
+import pytest
 import source_index
 import turn_engine
 from rails_repo import REPO
 
 from personalclaw.routing.usage import PURPOSE_BY_SOURCE, UNWRITTEN_PURPOSES, reachable_purposes
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = REPO / "src" / "personalclaw"
 

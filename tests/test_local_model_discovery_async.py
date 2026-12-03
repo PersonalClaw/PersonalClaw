@@ -12,7 +12,11 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw.embedding_providers import registry as emb_reg
+
+pytestmark = pytest.mark.quick
 
 
 class _FakeModel:

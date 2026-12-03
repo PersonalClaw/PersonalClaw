@@ -33,6 +33,9 @@ from personalclaw.learning.staging import FlushOutcome, StagingStore
 from personalclaw.learning.surfacing_events import SurfacingEvent, SurfacingEventStore
 from personalclaw.portability import apply_import_zip, create_export_zip, validate_import_zip
 
+pytestmark = pytest.mark.deep
+
+
 #: When each home's rows were written: the other home's first, this one's later.
 THERE_AT = 1_790_000_000.0
 HERE_AT = 1_790_400_000.0

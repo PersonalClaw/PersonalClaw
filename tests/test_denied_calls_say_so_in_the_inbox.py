@@ -43,6 +43,8 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _notes(store) -> list:
     """The open denial notes: kind `system`, carrying `refs.auto_denied`."""

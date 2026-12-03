@@ -27,6 +27,9 @@ import pytest
 from personalclaw.agents.native.builtin_tools import PLATFORM_CATEGORIES, NativeBuiltinToolProvider
 from personalclaw.file_scope import FileScope, places_note, refusal
 
+pytestmark = pytest.mark.deep
+
+
 _NAME = "imported/claude_code/incident-writeup"
 _FOLDER = f"~/.personalclaw/skills/{_NAME}"
 _TEMPLATE = "## Customer impact\n\n## Timeline (UTC)\n"

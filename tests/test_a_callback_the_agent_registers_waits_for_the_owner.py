@@ -27,6 +27,8 @@ from personalclaw.dashboard.handlers import hooks as hooks_mod
 from personalclaw.dashboard.handlers import triggers as T
 from personalclaw.hooks import ScriptHookStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

@@ -30,6 +30,9 @@ from typing import Any
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _PACKAGE = Path(__file__).resolve().parents[1] / "src" / "personalclaw"
 
 #: The template whose steps this rail was written for, relative to the package.

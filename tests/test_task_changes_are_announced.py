@@ -21,6 +21,8 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.models import Task
 from personalclaw.tasks.provider import TaskProvider
 
+pytestmark = pytest.mark.quick
+
 
 class _Dashboard:
     def __init__(self) -> None:

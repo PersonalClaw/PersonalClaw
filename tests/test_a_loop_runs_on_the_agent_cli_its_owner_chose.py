@@ -36,6 +36,9 @@ from personalclaw.llm.registry import ProviderEntry, get_default_registry, reset
 from personalclaw.loop import store
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
+
 RUNTIME = "acp:scripted-cli"
 CHOSEN = "careful-coder"
 

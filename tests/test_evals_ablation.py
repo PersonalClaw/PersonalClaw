@@ -36,6 +36,9 @@ from personalclaw.evals.matrix import (
     aggregate_by,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 8, 17, 12, 0, tzinfo=timezone.utc)
 
 

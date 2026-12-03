@@ -57,6 +57,9 @@ from personalclaw.sandbox_providers.tool_gateway import (
 )
 from personalclaw.tool_providers.base import RiskLevel
 
+pytestmark = pytest.mark.quick
+
+
 #: A run held to reading (a research spawn's posture) and one that may write, built here: the
 #: gateway's refusal reads ``tool_grants`` alone, so these two are all a profile needs to say.
 READ_ONLY = SafetyProfile(

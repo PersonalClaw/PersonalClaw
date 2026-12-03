@@ -29,6 +29,8 @@ from personalclaw.loop import watchdog as W
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.skills import proposals
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

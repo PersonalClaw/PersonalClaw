@@ -38,6 +38,9 @@ from personalclaw.workflows.engine import dispatch_action
 from personalclaw.workflows.journal import MAX_INLINE_OUTPUT_BYTES, Journal
 from personalclaw.workflows.models import InstanceState, Node, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 #: Whose work an event's data might say it is, naming somewhere other than the work's own.
 ELSEWHERE: dict[str, str] = {
     "run_id": "run-elsewhere",

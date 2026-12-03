@@ -21,6 +21,9 @@ from personalclaw.search_providers.base import (
     SearchResult,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── Fakes ─────────────────────────────────────────────────────────────────────
 
 

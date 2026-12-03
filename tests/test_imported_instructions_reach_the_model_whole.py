@@ -23,6 +23,9 @@ import pytest
 
 from personalclaw.onboarding_import import ImportCategory, run_import, scan_source
 
+pytestmark = pytest.mark.deep
+
+
 #: The last rule of a long global file: far past the old 220-character record and the
 #: 1,110-character preferences cap a 32k window used to leave.
 _LAST_RULE = "- Rule 40: never push to a remote without asking first."

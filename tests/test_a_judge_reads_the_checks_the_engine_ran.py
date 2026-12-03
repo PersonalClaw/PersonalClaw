@@ -35,6 +35,9 @@ from personalclaw.workflows.judge_checks import declared
 from personalclaw.workflows.judge_contract import JudgeHints
 from personalclaw.workflows.models import Node, NodeKind, RunStatus, WorkflowRun, walk
 
+pytestmark = pytest.mark.deep
+
+
 #: An instruction to run a command: "re-run", "rerun", "execute", "run … yourself" or "run these
 #: checks". A sentence that says the step cannot run one ("your tools … have no shell") is not one.
 _TOLD_TO_RUN = re.compile(

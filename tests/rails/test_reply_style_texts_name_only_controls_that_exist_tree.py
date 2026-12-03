@@ -12,10 +12,14 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+import pytest
 import source_index
 from table_rows import row
 
 from personalclaw.config.loader import AgentConfig, AgentProfile
+
+pytestmark = pytest.mark.quick
+
 
 REPO = source_index.REPO
 

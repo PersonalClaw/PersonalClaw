@@ -46,7 +46,7 @@ from personalclaw.apps import manager
 from personalclaw.dashboard import handlers_system
 from personalclaw.dashboard.handlers import local_model, model_check
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 APP = "probe-onboarding"

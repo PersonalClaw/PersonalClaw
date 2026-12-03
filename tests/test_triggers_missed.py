@@ -29,6 +29,9 @@ from personalclaw.triggers.missed import (
 )
 from personalclaw.triggers.models import Outcome
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 HOUR = 3600.0
 DAY = 24 * HOUR

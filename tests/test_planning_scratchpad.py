@@ -24,6 +24,8 @@ from table_rows import row
 from personalclaw.inbox import InboxStore, ItemKind, ItemStatus
 from personalclaw.planning import scratchpad
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

@@ -55,6 +55,9 @@ from personalclaw.triggers.store import TriggerStore
 from personalclaw.workflows import automation_version, versions
 from personalclaw.workflows.models import InputParam, Node, NodeKind, RunDefaults, WorkflowDef
 
+pytestmark = pytest.mark.quick
+
+
 #: The defaults rail's snapshot: the definition model's default values, and the revision they were
 #: taken under (`versions.model_defaults`, `versions.DEFINITION_REVISION`).
 SNAPSHOT = Path(__file__).parent / "fixtures" / "workflow_definition_defaults.json"

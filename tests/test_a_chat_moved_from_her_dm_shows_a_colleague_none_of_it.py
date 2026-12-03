@@ -40,6 +40,9 @@ from personalclaw import channel_delivery
 from personalclaw import channel_inbound as ci
 from personalclaw.channel_transports.base import ChannelMessage
 
+pytestmark = pytest.mark.deep
+
+
 #: Her own DM with PersonalClaw on the channel, where the chat ran first.
 HER_DM = "D0OWNERDM1"
 #: The shared thread the chat moves to, as the channel opens it.

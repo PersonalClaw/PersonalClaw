@@ -10,9 +10,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 
 from personalclaw.packs import fingerprint as fp
+
+pytestmark = pytest.mark.deep
 
 
 def test_reading_a_project_does_not_scan():

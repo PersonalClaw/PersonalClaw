@@ -33,6 +33,8 @@ from personalclaw.knowledge.contradiction import (
 from personalclaw.knowledge.session_brief import BriefItem, compose, project_tag
 from personalclaw.workflows.bindings import BindingContext, resolve
 
+pytestmark = pytest.mark.deep
+
 
 def claim(statement: str, *, origin: str = "external", ref: str = "i1", cid: str = "") -> Claim:
     return Claim.from_dict({"statement": statement, "origin": origin, "source_ref": ref, "id": cid})

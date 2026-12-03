@@ -22,6 +22,9 @@ from personalclaw import cli_server, gateway_base
 from personalclaw.service.common import Platform
 from personalclaw.service.controller import InstalledService
 
+pytestmark = pytest.mark.quick
+
+
 _SERVICE = InstalledService(
     Platform.SYSTEMD, "the systemd unit personalclaw.service", Path("/x/unit"), "It comes back"
 )

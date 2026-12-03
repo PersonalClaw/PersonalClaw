@@ -7,6 +7,8 @@ import pytest
 
 from personalclaw.session_map import SessionMap
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def session_map(tmp_path):

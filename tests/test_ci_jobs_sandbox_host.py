@@ -28,6 +28,8 @@ from test_ci_jobs import (  # noqa: F401 - the job tests' autouse fixtures, by n
 
 from tools.ci import jobs, run, sandbox_host, verdict
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:

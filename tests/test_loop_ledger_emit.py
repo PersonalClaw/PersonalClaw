@@ -25,6 +25,8 @@ from personalclaw.loop import journal as loop_journal
 from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

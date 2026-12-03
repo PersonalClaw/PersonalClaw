@@ -17,7 +17,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.handlers.triggers import api_triggers_preview
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _app() -> web.Application:

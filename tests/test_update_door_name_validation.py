@@ -11,6 +11,8 @@ from personalclaw.artifacts.folders import ArtifactFolderStore
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 def _request(body, *, match_info, state):
     request = MagicMock()

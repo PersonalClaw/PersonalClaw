@@ -25,7 +25,7 @@ from personalclaw.dashboard.chat import run_chat
 from personalclaw.dashboard.chat_utils import _dequeue_next_message
 from personalclaw.turn_source import STEERED
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 HER = "Find the parser tests that fail on main."
 STEERS = ["Only look in the src folder.", "And skip the slow ones."]

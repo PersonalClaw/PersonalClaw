@@ -34,6 +34,9 @@ from personalclaw.apps.backend_runtime import BackendSupervisor
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.sdk.security import APP_SECRET_ENV
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential shape a name-pattern denylist would have caught.
 _PLANTED = "ACME_CLOUD_API_KEY"
 #: A shape no name-pattern denylist in the tree recognises — the false-negative class the

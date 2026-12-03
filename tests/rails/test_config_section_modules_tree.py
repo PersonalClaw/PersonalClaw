@@ -14,6 +14,9 @@ import pytest
 from config_section_modules_shared import _CONFIG_DIR, SECTION_MODULES
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 #: Extracted machinery that declares no config sections. Kept separate from SECTION_MODULES
 #: because the annotation trap only bites modules holding schema-visible dataclass fields.
 MACHINERY_MODULES = ("coercion", "validation")

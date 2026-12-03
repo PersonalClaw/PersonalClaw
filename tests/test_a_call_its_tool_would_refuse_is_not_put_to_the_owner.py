@@ -34,6 +34,9 @@ from personalclaw.llm.events import (
 from personalclaw.tool_providers.arguments import missing_arguments
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 _SEARCH = "mcp/notes/search_files"
 
 #: A notes server's search tool, declared as a typical MCP server declares it: both arguments

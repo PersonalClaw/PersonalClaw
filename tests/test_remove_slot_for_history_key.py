@@ -7,6 +7,8 @@ import pytest
 
 from personalclaw.dashboard.handlers import _remove_session_for_history_key
 
+pytestmark = pytest.mark.quick
+
 
 def _make_state(sessions: dict) -> MagicMock:
     state = MagicMock()

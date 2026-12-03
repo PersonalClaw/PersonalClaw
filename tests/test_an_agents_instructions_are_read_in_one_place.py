@@ -10,9 +10,14 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.agent import agents_dir
 from personalclaw.agents.instructions import AgentInstructions, agent_instructions
 from personalclaw.config import loader as config_loader
+
+pytestmark = pytest.mark.quick
+
 
 OWN = "You keep the neighbourhood map. Mark every place you name with its grid square."
 FILED = "You read the survey files and answer from them alone."

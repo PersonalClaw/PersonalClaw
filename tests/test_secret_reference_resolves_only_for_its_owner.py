@@ -26,6 +26,9 @@ from personalclaw.config.credentials import get_credential, save_credential
 from personalclaw.config.secret_refs import make_ref, ref_key
 from personalclaw.providers.settings import ProviderSettings
 
+pytestmark = pytest.mark.quick
+
+
 APP = "fixture-reader"
 OTHER = "fixture-holder"
 VAULT_KEY = "FIXTURE_VAULT_TOKEN"

@@ -56,6 +56,9 @@ from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.ocr.provider import OcrProvider, OcrResult
 from personalclaw.ocr.registry import register_provider, unregister_provider
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 #: Text-less scan. The token below is in it as pixels only.

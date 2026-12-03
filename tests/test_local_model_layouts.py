@@ -16,6 +16,9 @@ import pytest
 
 from personalclaw.local_models import layouts
 
+pytestmark = pytest.mark.quick
+
+
 # ── The HF hub name mangling ────────────────────────────────────────────
 
 

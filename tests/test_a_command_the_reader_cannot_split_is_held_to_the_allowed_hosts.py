@@ -24,6 +24,9 @@ from personalclaw.command_effects import command_effects
 from personalclaw.llm.events import EVENT_PERMISSION_REQUEST, TOOL_META_REFUSED_BY
 from personalclaw.shell_syntax import NO_OP, UNKNOWN_WORD, parts
 
+pytestmark = pytest.mark.deep
+
+
 UNLISTED = "pkgs.invalid"
 LISTED = "localhost"
 

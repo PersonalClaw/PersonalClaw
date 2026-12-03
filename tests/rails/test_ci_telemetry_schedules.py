@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from rails_repo import REPO
 
 from tools.ci import telemetry
+
+pytestmark = pytest.mark.quick
+
 
 _WORKFLOWS = REPO / ".github" / "workflows"
 

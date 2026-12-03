@@ -14,6 +14,8 @@ import pytest
 
 from personalclaw.tool_providers.prose_compress import compress_prose
 
+pytestmark = pytest.mark.quick
+
 
 def _isolate_store(tmp_path, monkeypatch):
     import personalclaw.config.loader as cfg

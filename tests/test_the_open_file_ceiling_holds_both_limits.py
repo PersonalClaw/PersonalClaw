@@ -28,7 +28,10 @@ from personalclaw import _spawn_exec_shim as shim
 from personalclaw import gateway_base
 from personalclaw.sandbox import PROFILE_TOOL, ResourceCeilings
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX rlimits")
+pytestmark = [
+    pytest.mark.skipif(sys.platform == "win32", reason="POSIX rlimits"),
+    pytest.mark.quick,
+]
 
 _TIMEOUT = 90
 #: Not any plausible host default, so a child reporting it can only have it from the ceiling.

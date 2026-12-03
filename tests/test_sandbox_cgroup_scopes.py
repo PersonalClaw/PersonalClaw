@@ -30,6 +30,9 @@ from personalclaw.sandbox import (
     spawn_shim_argv,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _SANDBOX_LOGGER = "personalclaw.sandbox"
 _WARN_MARKER = "sandbox ceilings NOT enforced"
 

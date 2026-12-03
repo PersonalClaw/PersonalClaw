@@ -43,7 +43,7 @@ from personalclaw.workflows.engine import dispatch_action
 from personalclaw.workflows.models import InstanceState, Node, RunStatus, WorkflowRun
 from personalclaw.workflows.validator import validate_spec
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 #: The workflow a `run-workflow` step starts.
 CHILD = "child-sweep"

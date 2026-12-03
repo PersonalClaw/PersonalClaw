@@ -50,6 +50,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 _SESSION = "dashboard:chat-preflight"
 
 

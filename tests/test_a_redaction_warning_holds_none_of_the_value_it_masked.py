@@ -23,7 +23,7 @@ from personalclaw.dashboard.state import DashboardState
 from personalclaw.history import ConversationLog
 from personalclaw.security import redact_credentials, redact_exfiltration_urls
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 BODY = "Tq7Wn3Lp9Xv2Ks5Rd8FgHj4MzC6bY1eQ0aUo"
 

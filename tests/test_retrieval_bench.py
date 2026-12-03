@@ -35,6 +35,9 @@ from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.memory_graph import MemoryGraph
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures: the real stores, seeded so no single arm can answer everything ───
 
 _ITEMS = {

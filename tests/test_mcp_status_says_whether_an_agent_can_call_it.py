@@ -41,6 +41,9 @@ from personalclaw.tool_providers import registry as tool_registry
 from personalclaw.tool_providers import tool_prefs
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 SERVER = "notes"
 
 _FIXTURE = textwrap.dedent("""

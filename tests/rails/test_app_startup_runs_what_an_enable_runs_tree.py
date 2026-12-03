@@ -9,10 +9,14 @@ from __future__ import annotations
 
 # Imported before any test patches `config_dir`: the probe imports the SDK, and a module first
 # imported under a patch keeps the mock bound.
+import pytest
+
 import personalclaw.sdk.channel  # noqa: F401
 import personalclaw.sdk.model  # noqa: F401
 import personalclaw.sdk.sandbox  # noqa: F401
 import personalclaw.sdk.tool  # noqa: F401
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_provider_has_no_switch_of_its_own():

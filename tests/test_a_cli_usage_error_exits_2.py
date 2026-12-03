@@ -24,6 +24,8 @@ import pytest
 from personalclaw import cli
 from personalclaw.cli import RUN_WITHOUT_A_SUBCOMMAND, build_parser
 
+pytestmark = pytest.mark.deep
+
 
 def _groups() -> dict[str, argparse.ArgumentParser]:
     """Every top-level command that has commands of its own, read from the real parser."""

@@ -41,6 +41,9 @@ from test_work_phase_classifier import CHAT, _World
 
 from personalclaw import waiting
 
+pytestmark = pytest.mark.deep
+
+
 APP = "probe-waiting"
 UNDECLARED_APP = "probe-silent"
 

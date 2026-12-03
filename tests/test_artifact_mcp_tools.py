@@ -17,6 +17,8 @@ import pytest
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.mcp_artifacts import _call_tool
 
+pytestmark = pytest.mark.deep
+
 
 def _base(reply: str) -> str:
     """The base a read or a write of an artifact names, to write its next version over."""

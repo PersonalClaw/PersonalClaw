@@ -14,6 +14,9 @@ import computer_use_unsupported_platforms_shared
 import pytest
 from computer_use_unsupported_platforms_shared import PENDING
 
+pytestmark = pytest.mark.quick
+
+
 _isolated = computer_use_unsupported_platforms_shared._isolated
 
 

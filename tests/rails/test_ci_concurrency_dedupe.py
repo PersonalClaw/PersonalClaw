@@ -49,6 +49,9 @@ from typing import Any
 import pytest
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 REPO_ROOT = REPO
 #: The workflows that run a pull request's checks.
 TIER = ("pr.yml", "merge.yml")

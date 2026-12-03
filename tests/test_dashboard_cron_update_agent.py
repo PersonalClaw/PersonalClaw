@@ -19,6 +19,8 @@ from personalclaw.dashboard.handlers.triggers import api_trigger_detail
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

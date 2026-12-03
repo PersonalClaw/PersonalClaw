@@ -28,6 +28,8 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.subagent import SubagentManager
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

@@ -9,10 +9,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
 from a_warning_prints_on_stderr_shared import _Site, _warnings_on_stdout, warning_constants
 
 import personalclaw
+
+pytestmark = pytest.mark.deep
+
 
 PACKAGE = Path(personalclaw.__file__).parent
 

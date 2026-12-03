@@ -22,7 +22,7 @@ from chat_test_helpers import _make_app, _make_state
 
 from personalclaw.dashboard import chat_handlers
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 MESSAGES = 450
 

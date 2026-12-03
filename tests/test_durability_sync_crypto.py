@@ -30,6 +30,9 @@ from personalclaw.sync_transports.base import (
     SyncTransportProvider,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # A value that must never appear in a ciphertext, a log, an exception or a pushed object.
 CANARY_ROW = b"CANARY-ROW-alice@example.com-salary-142000"
 CANARY_PASSPHRASE = "CANARY-PASSPHRASE-do-not-log-2f7a1c"

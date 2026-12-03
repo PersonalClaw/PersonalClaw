@@ -27,6 +27,9 @@ from personalclaw.learning import lesson_confidence as lc
 from personalclaw.learning.hygiene import MIN_EVIDENCE_DEFAULT
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 #: An agent-inferred source — the one that must corroborate before it is trusted.
 #: `after_turn_review` is a real caller (`after_turn_review.py`), not a fixture name.
 AGENT = "after_turn_review"

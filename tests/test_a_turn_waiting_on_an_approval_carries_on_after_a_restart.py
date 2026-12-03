@@ -33,7 +33,7 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.deep]
 
 ASKED = "Change the greeting in notes.txt."
 

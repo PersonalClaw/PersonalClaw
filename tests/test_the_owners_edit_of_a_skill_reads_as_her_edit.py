@@ -33,6 +33,9 @@ from personalclaw.skills.marketplace import (
     install_scanned,
 )
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "meeting-brief"
 SKILL = (
     "---\nname: meeting-brief\ndescription: Brief me before a meeting.\n---\n# Brief\n"

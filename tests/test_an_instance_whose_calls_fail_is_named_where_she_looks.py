@@ -38,6 +38,9 @@ from personalclaw.resilience.doctor import (
     _probe_model_providers,
 )
 
+pytestmark = pytest.mark.quick
+
+
 INSTANCE = "ollama-bg"
 LOCAL_TYPE = "fake-local-models"
 UNREACHABLE = "Could not reach http://127.0.0.1:1 — the connection was refused."

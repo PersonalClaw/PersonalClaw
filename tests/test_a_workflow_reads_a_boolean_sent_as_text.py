@@ -37,7 +37,7 @@ from test_safety_flags_reject_truthy_strings import WORD_NEITHER, WORD_NO, WORD_
 
 from personalclaw.workflows import mutations
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # ── an edit op: redo_effects and force ───────────────────────────────────────────────────────

@@ -37,7 +37,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import Node, RunStatus, WorkflowRun, spec_path, walk
 from personalclaw.workflows.tick import Limits
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 N = 8
 ITEMS = [f"I{i}" for i in range(N)]

@@ -30,6 +30,8 @@ from test_dashboard_approval import (  # reuse the file's harness
 
 from personalclaw.dashboard.chat import run_chat
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.asyncio
 async def test_cancelling_an_approval_wait_expires_it_everywhere_and_propagates(tmp_path):

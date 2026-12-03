@@ -19,6 +19,9 @@ import pytest
 from personalclaw.skills import loader as loader_mod
 from personalclaw.skills import proposals, refine
 
+pytestmark = pytest.mark.quick
+
+
 _RELEASE = "imported/example_agent/release-steps"
 _RELEASE_BODY = (
     "---\nname: release-steps\ndescription: Cut a release of the package\n---\n\n"

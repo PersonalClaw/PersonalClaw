@@ -59,6 +59,9 @@ from personalclaw.providers.use_cases import save_active_models
 from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 
 ENTRY = "recorder"

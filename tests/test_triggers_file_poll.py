@@ -18,6 +18,8 @@ from personalclaw.triggers import file_poll as P
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path):

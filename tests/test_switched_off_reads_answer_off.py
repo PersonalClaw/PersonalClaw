@@ -28,6 +28,9 @@ from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from personalclaw.dashboard.handlers import doctor as doctor_h
 from personalclaw.dashboard.handlers import learning as learning_h
 
+pytestmark = pytest.mark.quick
+
+
 OFF = {"enabled": False}
 
 

@@ -20,6 +20,9 @@ from pathlib import Path
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 ROOT = Path(__file__).resolve().parent.parent
 
 #: A test that points the loader at a folder of its own and imports the overlay store for the first

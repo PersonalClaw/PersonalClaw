@@ -24,6 +24,8 @@ import pytest
 from personalclaw import channel_transports
 from personalclaw.channel_transports.base import ChannelTransportProvider
 
+pytestmark = pytest.mark.quick
+
 
 class _Transport(ChannelTransportProvider):
     def __init__(self, name: str, state: str, *, raises: bool = False) -> None:

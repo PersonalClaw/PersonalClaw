@@ -7,6 +7,11 @@ that input validation must accept.
 
 from unittest.mock import patch
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 # ── MCP Core: simulate ACP agent calling tools via JSON-RPC ──
 
 

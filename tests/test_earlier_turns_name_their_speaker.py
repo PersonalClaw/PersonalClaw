@@ -38,6 +38,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "teamchat"
 CHANNEL = "C0EXAMPLE01"
 THREAD = "1790800000.000100"

@@ -14,7 +14,11 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 import personalclaw.providers.provider_bridge as pb
+
+pytestmark = pytest.mark.quick
 
 
 def test_acp_agent_entry_builds_via_registry():

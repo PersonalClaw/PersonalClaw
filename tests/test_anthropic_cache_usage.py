@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import types
 
+import pytest
+
 from personalclaw.llm.anthropic import _read_cache_usage
+
+pytestmark = pytest.mark.quick
 
 
 def test_cache_usage_fields_are_read_when_present():

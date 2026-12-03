@@ -8,6 +8,8 @@ import pytest
 
 from personalclaw.tool_providers import tool_prefs
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

@@ -17,6 +17,9 @@ import pytest
 from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 
+pytestmark = pytest.mark.quick
+
+
 LIVE = "fake-oai"
 LIVE_REF = f"{LIVE}:fake-model-1"
 OTHER_REF = "other-oai:other-1"

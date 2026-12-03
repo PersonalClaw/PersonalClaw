@@ -37,6 +37,9 @@ from personalclaw.memory_service import MemoryService, service_for
 from personalclaw.memory_vault import MemoryVault, split_page
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 # The record the whole sweep follows, and the entity it names. One fact, one entity, so
 # every leg below can be read as "what happened to THIS fact".
 KEY = "project.atlas.cadence"

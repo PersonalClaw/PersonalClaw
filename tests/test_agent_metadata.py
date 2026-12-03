@@ -6,6 +6,8 @@ import pytest
 
 from personalclaw import agent_metadata
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_metadata_dir(tmp_path):

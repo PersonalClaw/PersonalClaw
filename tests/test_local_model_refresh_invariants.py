@@ -30,6 +30,8 @@ import pytest
 from personalclaw.local_models import registry as lm_registry
 from personalclaw.local_models.provider import LocalModel
 
+pytestmark = pytest.mark.quick
+
 
 class _Bundled:
     """An app-contributed provider: registered once on enable, must outlive a refresh."""

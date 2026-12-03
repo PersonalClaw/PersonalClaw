@@ -14,6 +14,8 @@ import pytest
 
 from personalclaw import seed as seed_mod
 
+pytestmark = pytest.mark.deep
+
 
 def test_seed_empty_happy_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``personalclaw seed --fixture empty`` writes fixture.yaml into $PERSONALCLAW_HOME."""

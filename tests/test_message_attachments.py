@@ -30,6 +30,9 @@ from personalclaw.inbox import InboxItem, InboxState, InboxStore, redact_item
 from personalclaw.inbox_providers.base import IncomingMessage
 from personalclaw.inbox_service import InboxService, fence_message_for_prompt
 
+pytestmark = pytest.mark.quick
+
+
 QUOTE = _pdf("Subtotal 31080 plus HST", other_stream=b"(\x01 glyph run) (kern table)")
 
 

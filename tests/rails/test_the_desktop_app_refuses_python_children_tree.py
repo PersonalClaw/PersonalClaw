@@ -7,10 +7,13 @@ it is a rail: it runs once per CI run, in the rails job.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw import python_children
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_install_it_names_is_the_route_the_guides_give():

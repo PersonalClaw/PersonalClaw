@@ -616,6 +616,8 @@ testpaths = ["tests"]
 faulthandler_timeout = 120
 markers = [
     "security: proves a security or fail-closed boundary; never rerun, quarantined or selected out. tests/security_census.py names the modules that must carry it.",
+    "quick: hermetic and deterministic, at a module's public seam; runs on every change (tools/ci/tier.py).",
+    "deep: runs for the module a change touches, once before it is done, and at a release cut (tools/ci/tier.py).",
 ]
 
 # The per-test selection map (tools/ci/selection_map.py, #3946) reads which test ran each line, so

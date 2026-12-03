@@ -19,7 +19,7 @@ from personalclaw import genui
 from personalclaw.mcp_artifacts import _call_tool
 from personalclaw.visualize import visualize
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

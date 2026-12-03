@@ -27,7 +27,7 @@ from personalclaw.triggers import fire_facts
 from personalclaw.triggers.file_watch import Delta, fire_payload
 from personalclaw.triggers.models import Trigger
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 FACTS = "[WHAT STARTED THIS RUN]\nA file it watches changed.\n[END WHAT STARTED THIS RUN]"

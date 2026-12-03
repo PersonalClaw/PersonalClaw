@@ -22,6 +22,9 @@ from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.dashboard.step_notes import ABOUT_CALL, NOT_RUN, NOTE, note_on_call
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 # ── Session unit tests ──
 
 

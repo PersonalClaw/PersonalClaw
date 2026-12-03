@@ -23,6 +23,8 @@ from aiohttp import web
 
 from personalclaw.dashboard import connector_origin, device_scopes
 
+pytestmark = pytest.mark.quick
+
 
 def gateway_routes() -> web.Application:
     """An application holding every route the gateway serves, registered as ``server.py`` does."""

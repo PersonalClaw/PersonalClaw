@@ -20,6 +20,8 @@ import pytest
 
 from personalclaw.durability import shards
 
+pytestmark = pytest.mark.quick
+
 
 def _home(tmp_path):
     """A home with one of every entry kind the exporter handles."""

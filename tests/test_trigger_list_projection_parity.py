@@ -37,6 +37,9 @@ import pytest
 from personalclaw.triggers.models import Trigger, TriggerHealth, TriggerState
 from personalclaw.triggers.store import LoadedTrigger
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential-shaped canary. Every projection must strip it from the reason it renders.
 CANARY = "sk-ant-api03-PROJECTIONLEAKCANARY998877"
 

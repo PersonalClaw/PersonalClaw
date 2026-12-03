@@ -15,7 +15,10 @@ source-tree check keys on the catalogue's argv steps, which both of CI's shapes 
 
 from __future__ import annotations
 
+import pytest
 from gate_aggregate_runs_in_ci_shared import _REPO
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_gate_in_the_aggregate_is_named_by_the_script() -> None:

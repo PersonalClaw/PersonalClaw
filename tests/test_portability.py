@@ -20,6 +20,8 @@ from personalclaw.portability import (
     validate_import_zip,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def fake_personalclaw_home(tmp_path):

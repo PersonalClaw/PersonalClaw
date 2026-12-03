@@ -21,6 +21,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import channel_transports
 from personalclaw.channel_transports.base import ChannelTransportProvider
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "fakechat"
 
 

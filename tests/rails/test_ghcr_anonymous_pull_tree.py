@@ -7,8 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import yaml
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _REPO = REPO
 

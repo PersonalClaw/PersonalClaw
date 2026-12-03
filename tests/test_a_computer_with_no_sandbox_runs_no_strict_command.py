@@ -19,7 +19,7 @@ from personalclaw import cli_doctor, sandbox
 from personalclaw.dashboard import chat_boundary
 from personalclaw.net import policy
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 COMMANDS = "the commands it runs"
 

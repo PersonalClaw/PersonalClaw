@@ -28,6 +28,9 @@ from personalclaw.knowledge.pipeline import ensure_nodes_registered
 from personalclaw.knowledge.pipeline.runner import _run_insights
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 MEMO = "2026-09-29-dog-walk-talk.m4a"
 
 

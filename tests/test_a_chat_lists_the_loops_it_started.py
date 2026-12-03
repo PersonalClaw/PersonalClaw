@@ -34,6 +34,8 @@ from test_running_now import (
 
 from personalclaw import memory_writes
 
+pytestmark = pytest.mark.quick
+
 
 def _loop_in(scope: str | None, **over: Any):
     """A goal loop made by work done for *scope* (``None``: by no work, as a page's request)."""

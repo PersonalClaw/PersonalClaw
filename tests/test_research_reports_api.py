@@ -29,6 +29,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.handlers import research_reports as rr_api
 
+pytestmark = pytest.mark.quick
+
+
 _MODULE_PATH = "personalclaw.knowledge.research_reports"
 
 CITATION_POLICIES = ("cite-source-only", "allow-citing-context")

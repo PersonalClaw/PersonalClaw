@@ -21,6 +21,9 @@ from personalclaw.agents.native.tool_names import (
     name_census,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the pure function's contract ──────────────────────────────────────────────
 
 

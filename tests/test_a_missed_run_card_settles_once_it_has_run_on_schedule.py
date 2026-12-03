@@ -30,6 +30,9 @@ from personalclaw.triggers import review, run_source
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:morning-digest"
 DAY = 86_400.0
 

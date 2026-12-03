@@ -18,6 +18,8 @@ from personalclaw.durability.inventory import (
     MERGE_UNION_BY_ID,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestUnionById:
     def test_rows_only_one_side_are_all_kept(self):

@@ -27,6 +27,8 @@ from personalclaw.dashboard.handlers import model_registry as mr
 from personalclaw.image_gen.provider import ImageGenError
 from personalclaw.llm.registry import NO_MODEL_NAMED
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def vendor_default(monkeypatch: pytest.MonkeyPatch):

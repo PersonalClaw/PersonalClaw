@@ -38,6 +38,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "run_prepush.sh"
 

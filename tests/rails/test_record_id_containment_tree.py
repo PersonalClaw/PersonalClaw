@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from record_id_containment_shared import SRC
+
+pytestmark = pytest.mark.deep
+
 
 #
 # Matches `<something>_dir(...) / f"...{expr}..."` — the expression that IS the class.

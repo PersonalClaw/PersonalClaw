@@ -44,6 +44,9 @@ from test_an_mcp_server_card_says_how_it_stopped import (
 
 from personalclaw import mcp_client, mcp_discovery, mcp_stdio
 
+pytestmark = pytest.mark.deep
+
+
 # What a first start imports, imported before any test runs: on a busy machine the first import of
 # the SDK can take longer than the short deadlines below, and a start that runs out of time before
 # its program is even started is not what these tests are about.

@@ -19,6 +19,8 @@ from chat_test_helpers import _make_state
 
 from personalclaw.dashboard.chat import api_chat_session_edit_resend
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app(state) -> web.Application:
     app = web.Application()

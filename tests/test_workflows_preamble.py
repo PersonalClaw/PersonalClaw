@@ -7,6 +7,8 @@ The topic split is asserted separately because it feeds a different subsystem â€
 channels â€” and a merged assertion would hide which half broke.
 """
 
+import pytest
+
 from personalclaw.workflows.preamble import (
     IDENTITY_GUARD,
     NO_PATTERN_MATCH_PROHIBITION,
@@ -15,6 +17,8 @@ from personalclaw.workflows.preamble import (
     prepend_preamble,
     resolve_entities,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def test_topics_are_the_goals_content_nouns():

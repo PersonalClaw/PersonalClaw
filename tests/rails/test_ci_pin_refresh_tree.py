@@ -22,6 +22,9 @@ from rails_repo import REPO
 
 from tools.ci import pin_refresh
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOW = REPO / ".github" / "workflows" / "pin-refresh.yml"
 _ON_MAIN = (
     "${{ github.ref == 'refs/heads/main' && github.repository == 'PersonalClaw/PersonalClaw' }}"

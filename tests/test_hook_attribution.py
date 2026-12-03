@@ -20,6 +20,8 @@ from personalclaw.hooks import (
     fire_tool_hooks,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store_with_hook(tmp_path: Path) -> tuple[ScriptHookStore, str]:

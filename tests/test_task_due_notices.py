@@ -26,6 +26,8 @@ from personalclaw.providers import entity_routes
 from personalclaw.tasks import due_notices
 from personalclaw.tasks.models import Task, TaskStatus, coerce_task_field, task_reset_payload
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):

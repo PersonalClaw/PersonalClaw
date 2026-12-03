@@ -43,6 +43,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.dashboard.chat import api_chat_session_stop
 from personalclaw.dashboard.chat_runner import TURN_STOPPED
 
+pytestmark = pytest.mark.deep
+
+
 #: How long a prompt may take to reach the agent once the turn before it has ended. The fake and
 #: the scripted agent answer in milliseconds, so anything near this is a prompt that never went.
 _AT_ONCE = 5.0

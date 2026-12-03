@@ -29,6 +29,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.dashboard.approval_state import chat_approval_id
 from personalclaw.inbox import ItemKind, emit_attention_item
 
+pytestmark = pytest.mark.quick
+
+
 WAITING = "is waiting for your decision"
 
 

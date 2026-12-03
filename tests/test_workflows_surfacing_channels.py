@@ -69,6 +69,9 @@ from personalclaw.workflows.surfacing_channels import (
     sort_key,
 )
 
+pytestmark = pytest.mark.quick
+
+
 DAY = 86400.0
 NOW = 1_700_000_000.0
 

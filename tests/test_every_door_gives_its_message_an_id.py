@@ -23,6 +23,9 @@ from personalclaw import ids
 from personalclaw.agents.native.runtime import _MAX_STEERS_PER_TURN
 from personalclaw.dashboard.chat_runner import run_chat
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Write the loader for the garden config."
 EDITED = "Write the loader for the garden config, in YAML."
 REPORT = "The nightly check found two failures."

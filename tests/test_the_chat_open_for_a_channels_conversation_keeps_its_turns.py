@@ -31,6 +31,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.inbox_providers import native_source
 from personalclaw.llm_helpers import save_conversation_turn
 
+pytestmark = pytest.mark.quick
+
+
 THREAD = "1700000200.000200"
 
 

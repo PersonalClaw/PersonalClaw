@@ -16,6 +16,8 @@ import pytest
 from personalclaw.gateway_base import LiveGateway
 from personalclaw.snapshot import restore_main
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch) -> Path:

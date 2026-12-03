@@ -17,7 +17,7 @@ import pytest
 
 from personalclaw.loop import files as loop_files
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # Fake secret markers — shaped to match the real credential detectors but

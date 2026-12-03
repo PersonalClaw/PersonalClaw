@@ -34,6 +34,9 @@ import pytest
 
 from personalclaw.triggers.handoff import HANDOFF_HINT, detect, needs_prompt
 
+pytestmark = pytest.mark.quick
+
+
 # ── the read/write split, which is the whole predicate ──
 
 WRITES = [

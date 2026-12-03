@@ -37,7 +37,7 @@ from personalclaw.workflows.bundled_defs import read_template, template_names
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, Node, NodeKind, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

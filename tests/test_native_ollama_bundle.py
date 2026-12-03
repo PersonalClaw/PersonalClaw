@@ -42,6 +42,9 @@ from personalclaw.apps.native_contract import (
     native_bundle_dirs,
 )
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "ollama-models"
 PROVIDER_TYPE = "ollama"
 

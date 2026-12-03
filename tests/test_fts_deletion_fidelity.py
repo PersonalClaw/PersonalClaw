@@ -15,6 +15,8 @@ from personalclaw import session_search
 from personalclaw.history import ConversationLog
 from personalclaw.session_search import purge_orphans, search_sessions
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def env(tmp_path, monkeypatch):

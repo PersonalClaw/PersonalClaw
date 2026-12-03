@@ -30,7 +30,7 @@ from personalclaw.config.credentials import credential_names, get_credential
 from personalclaw.config.secret_refs import make_ref, migrate_plaintext_secrets, ref_key
 from personalclaw.mcp_client import McpClientRegistry, _personalclaw_mcp_specs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 TOKEN = "fake-github-token-1"

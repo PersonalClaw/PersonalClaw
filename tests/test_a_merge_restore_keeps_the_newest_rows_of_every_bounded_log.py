@@ -24,6 +24,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 #: A few minutes ago: a row the product stamps itself (a verdict, an event) is newer than every
 #: row a test writes.
 NOW = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)

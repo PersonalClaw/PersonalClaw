@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw.guardrails import loop_breaker as lb
 
+pytestmark = pytest.mark.quick
+
 
 def sig(tool: str, args: object, result: str) -> str:
     """A signature in exactly the shape the runtimes build (runtime.py:971)."""

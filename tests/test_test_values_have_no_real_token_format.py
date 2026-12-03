@@ -32,6 +32,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 #: Published formats (rule 1). Written with character classes so this file matches none of them.

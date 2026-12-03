@@ -44,6 +44,9 @@ from personalclaw.request_validation import (
     string_field,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _clear_store = write_door_scalar_typing_shared._clear_store
 
 

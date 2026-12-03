@@ -34,6 +34,9 @@ from personalclaw.inbound import openai_dialect as dialect
 from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import set_rate
 
+pytestmark = pytest.mark.quick
+
+
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 
 #: What the client asks to hear: 13 characters, so $1.30 at the price set for the voice below.

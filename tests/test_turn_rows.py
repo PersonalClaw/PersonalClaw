@@ -26,6 +26,9 @@ from personalclaw.history import model_view
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.turn_source import by_turn, starts_a_turn
 
+pytestmark = pytest.mark.quick
+
+
 CORPUS = Path(__file__).parent / "fixtures" / "transcripts"
 SESSION = "dashboard:corpus"
 FIXTURES = sorted(p.name for p in CORPUS.glob("*.jsonl"))

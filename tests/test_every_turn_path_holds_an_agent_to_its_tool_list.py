@@ -47,6 +47,9 @@ from personalclaw.skills import SkillsLoader
 from personalclaw.subagent import SubagentManager
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 
 ENTRY = "recorder"

@@ -40,6 +40,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.config import credentials as cred
 from personalclaw.config import loader
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "GARDEN_TOKEN"
 PROJECT = "p-0a1b2c3d"
 OTHER = "p-9f8e7d6c"

@@ -22,6 +22,8 @@ from personalclaw.prompt_providers.engine import (
     render,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _var(name, **kw):
     return PromptVariable(name=name, **kw)

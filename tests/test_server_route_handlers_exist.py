@@ -12,8 +12,13 @@ import ast
 import importlib
 from pathlib import Path
 
+import pytest
+
 import personalclaw.dashboard.routes as routes_mod
 import personalclaw.dashboard.server as server_mod
+
+pytestmark = pytest.mark.quick
+
 
 # Module aliases as imported at the top of server.py and routes.py.
 _ALIAS_TO_MODULE = {

@@ -50,6 +50,9 @@ from personalclaw.routing import rates as rates_mod
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 from personalclaw.usage_ledger import Attribution, recorder
 
+pytestmark = pytest.mark.deep
+
+
 OPUS = "global.anthropic.claude-opus-5-5"
 SONNET = "global.anthropic.claude-sonnet-5-5"
 PLANNING = Attribution(source="loop", session_key="dashboard:loop-plan-a1")

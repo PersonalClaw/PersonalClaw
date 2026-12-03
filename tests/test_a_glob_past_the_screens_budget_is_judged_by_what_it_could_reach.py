@@ -23,7 +23,7 @@ import pytest
 from personalclaw import command_paths
 from personalclaw.security import is_sensitive_bash_command
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture

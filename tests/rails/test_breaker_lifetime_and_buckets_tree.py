@@ -7,7 +7,10 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
 
 
 class TestTheCircuitCeilingIsConfigurable:

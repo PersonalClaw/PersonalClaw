@@ -21,6 +21,9 @@ from personalclaw.net import EgressBlocked, open_url
 from personalclaw.net.client import DOWNLOAD_AGAIN
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 #: The cloud metadata address: no setting allows it.
 METADATA = "http://169.254.169.254/latest/meta-data/"
 

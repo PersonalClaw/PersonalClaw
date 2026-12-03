@@ -24,6 +24,8 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.resilience import escalation_artifact
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

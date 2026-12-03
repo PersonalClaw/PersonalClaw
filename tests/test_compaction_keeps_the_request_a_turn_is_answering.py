@@ -37,6 +37,9 @@ from personalclaw.llm.events import (
 from personalclaw.llm.prompt_cache import turn_note_message
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 #: A long request with its instructions on later lines, the kind a first-line digest loses.
 REQUEST = "\n".join(
     [

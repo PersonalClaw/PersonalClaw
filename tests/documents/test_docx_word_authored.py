@@ -56,6 +56,9 @@ from personalclaw.documents.docx_parser import LOSS_KINDS, LossItem, parse_docx
 from personalclaw.documents.model import Block, Cell, DocumentModel, PageSetup
 from personalclaw.documents.writers.docx_writer import render_docx
 
+pytestmark = pytest.mark.quick
+
+
 FIXTURE = Path(__file__).parent / "fixtures" / "word_authored.docx"
 
 #: Markers that separate a file Word saved from one python-docx wrote. Every one was

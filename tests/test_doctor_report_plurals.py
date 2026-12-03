@@ -43,6 +43,9 @@ import pytest
 from personalclaw.resilience import doctor
 from personalclaw.resilience.doctor import DoctorContext, all_probes, run_doctor
 
+pytestmark = pytest.mark.quick
+
+
 DOCTOR_SRC = Path(doctor.__file__)
 
 # A parenthetical plural hedge. `http(s)` is a protocol name, not a hedge — see the module

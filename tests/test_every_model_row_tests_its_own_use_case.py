@@ -48,7 +48,7 @@ from personalclaw.tts.provider import TtsProvider
 from personalclaw.video_gen import registry as video_registry
 from personalclaw.video_gen.provider import VideoGenModel, VideoGenProvider
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

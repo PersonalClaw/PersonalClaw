@@ -19,6 +19,8 @@ from personalclaw.dashboard.chat_followups import (
     _parse_followups,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _mock_bg_stream(monkeypatch, text):
     """Answer the follow-up chore (``chores.run_chore``) with *text*."""

@@ -11,6 +11,7 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 import source_index
 from a_command_reaches_only_its_own_homes_gateway_shared import (
     SECRET_FILE_NAMED_BY,
@@ -22,6 +23,9 @@ from a_command_reaches_only_its_own_homes_gateway_shared import (
 
 import personalclaw
 from personalclaw import cli_server
+
+pytestmark = pytest.mark.deep
+
 
 SRC = Path(personalclaw.__file__).resolve().parent
 

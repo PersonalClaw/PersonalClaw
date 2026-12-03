@@ -74,6 +74,9 @@ from personalclaw.workflows.supervisor_policy import (
 from personalclaw.workflows.tick import loop_should_continue
 from personalclaw.workflows.validator import validate_spec
 
+pytestmark = pytest.mark.deep
+
+
 #: The kind this port carries the BEHAVIOUR of. Spelled once; every assertion below reads it.
 KIND = "research"
 

@@ -25,6 +25,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.run_record import record_run
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 #: What a payload's ``"\\ud800"`` decodes to, inside the words an action wrote from it.
 SAID = "hook said: caf\ud800 is open"
 

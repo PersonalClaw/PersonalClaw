@@ -27,7 +27,7 @@ import pytest
 
 from personalclaw import home_gateway
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 SECRET = "this-homes-local-secret"
 PORT = 47321

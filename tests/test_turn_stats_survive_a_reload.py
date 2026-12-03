@@ -22,6 +22,9 @@ from personalclaw.dashboard.chat_session_map import TURN_TELEMETRY_KEY
 from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 _COMPLETE = AgentEvent(
     kind=EVENT_COMPLETE,
     stop_reason="end_turn",

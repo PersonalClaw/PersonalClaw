@@ -33,6 +33,9 @@ from personalclaw.action_providers.base import ActionResult
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The action every automation here runs: one that says how it went, and what it was told.
 PROBE = "asked-run-probe"
 TID = "clock:standup-notes"

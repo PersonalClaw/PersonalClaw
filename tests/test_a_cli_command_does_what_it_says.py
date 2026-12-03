@@ -24,6 +24,8 @@ from fakes import gateway_stand_in
 
 from personalclaw import cli, cli_commands
 
+pytestmark = pytest.mark.quick
+
 
 def _args(*argv: str) -> argparse.Namespace:
     return cli.build_parser().parse_args(list(argv))

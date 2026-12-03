@@ -32,6 +32,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.loop import kinds, store
 from personalclaw.loop.loop import Loop
 
+pytestmark = pytest.mark.quick
+
+
 #: A task id as the code kind mints them (``loop.files.valid_task_guidance_id``).
 TASK = "t-1a2b3c4d"
 OTHER_TASK = "t-5e6f7a8b"

@@ -30,6 +30,9 @@ import personalclaw.workflows.agent_plans as ap
 from personalclaw.workflows import preflight as PF
 from personalclaw.workflows.revision import NO_UPDATE
 
+pytestmark = pytest.mark.quick
+
+
 # A tree that resolves a model tier AND names a literal action provider, so every check has
 # something real to say. `{{secret:...}}` is referenced but not declared — the union preflight
 # actually resolves.

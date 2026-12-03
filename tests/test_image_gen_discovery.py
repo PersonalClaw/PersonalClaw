@@ -12,6 +12,8 @@ import pytest
 
 from personalclaw.image_gen.provider import ImageGenModel, ImageGenProvider
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeImg(ImageGenProvider):
     @property

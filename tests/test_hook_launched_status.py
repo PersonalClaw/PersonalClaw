@@ -7,9 +7,13 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 import personalclaw.action_providers as action_providers_mod
 from personalclaw.action_providers.base import ActionResult
 from personalclaw.hooks import HOOK_EVENT_STOP, ScriptHook, run_script_hook
+
+pytestmark = pytest.mark.quick
 
 
 class _FakeProvider:

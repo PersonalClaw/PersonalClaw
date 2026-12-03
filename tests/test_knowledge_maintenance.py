@@ -33,6 +33,9 @@ from personalclaw.knowledge.consolidation import (
     token_similarity,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: Six human paraphrases of ONE fact — the actual consolidation target, and the input that
 #: exposed the threshold bug. Deliberately not near-identical strings: those are the pre-dedup
 #: tier's job, and testing clustering with them measures the wrong thing.

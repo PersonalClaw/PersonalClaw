@@ -34,6 +34,9 @@ from personalclaw.cancellation import settle
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The action every automation here runs: one that does nothing but say how it went.
 PROBE = "outcome-probe"
 SLUG = "build-finished"

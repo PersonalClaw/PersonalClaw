@@ -40,6 +40,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.durability.home_paths import LinkInTheWay
 
+pytestmark = pytest.mark.deep
+
+
 #: Why an item was left as it is, as the result says it.
 A_LINK = (
     "a symbolic link in this home, which nothing restored, imported or synced is written through"

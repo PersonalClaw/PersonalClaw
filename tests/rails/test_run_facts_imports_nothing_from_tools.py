@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
 
 
 def _import_roots(tree: ast.AST) -> set[str]:

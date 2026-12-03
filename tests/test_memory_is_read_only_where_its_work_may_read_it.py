@@ -40,6 +40,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.tool_providers.base import ToolResult
 from personalclaw.tool_providers.registry import create_memory_provider, create_native_provider
 
+pytestmark = pytest.mark.deep
+
+
 #: Every auth shortcut a test process might inherit; each would admit a call before the internal
 #: credential is looked at.
 _AUTH_SHORTCUTS = (

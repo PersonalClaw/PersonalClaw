@@ -29,6 +29,9 @@ from personalclaw.memory import MemoryStore
 # The driver the stores use: one copy of SQLite in the process, and the errors it raises.
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.deep
+
+
 PROJECT = "/srv/example/newsletter"
 FACT = ("project.release.cadence", "a release every six weeks")
 EPISODE = "Agreed with the editor that the newsletter goes out on Thursdays"

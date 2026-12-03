@@ -24,6 +24,8 @@ from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path):

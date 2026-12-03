@@ -41,6 +41,9 @@ from personalclaw.llm.prompt_cache import (
     system_note_text,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _EPHEMERAL = {"type": "ephemeral"}
 
 

@@ -37,7 +37,7 @@ from personalclaw.workflows import filedrop, service, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: The take-overs the screen refuses outright, from its own table.
 REFUSED_TEXTS = {name: text for name, (tier, text) in TAKE_OVER.items() if tier == REFUSED}

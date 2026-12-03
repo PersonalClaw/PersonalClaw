@@ -92,6 +92,9 @@ from licence_governance_shared import (
 )
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _TABLE = REPO / "docs" / "architecture" / "licence-identity.txt"
 
 

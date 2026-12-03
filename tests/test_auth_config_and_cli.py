@@ -18,6 +18,8 @@ from personalclaw.auth import credentials as creds
 from personalclaw.config import credentials as cred_store
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

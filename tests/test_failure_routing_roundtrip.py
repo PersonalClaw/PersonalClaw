@@ -27,6 +27,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.schedule_view import to_schedule_row
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── the vocabulary, in one place ──
 
 

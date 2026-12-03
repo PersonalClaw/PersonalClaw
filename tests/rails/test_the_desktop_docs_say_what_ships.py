@@ -14,10 +14,14 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import yaml
 from rails_repo import REPO
 
 from personalclaw.dashboard import handlers_inbox
+
+pytestmark = pytest.mark.quick
+
 
 _REPO = REPO
 

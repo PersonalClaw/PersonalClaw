@@ -20,6 +20,9 @@ import pytest
 from personalclaw import proposals_contract as pc
 from personalclaw.learning import proposals
 
+pytestmark = pytest.mark.quick
+
+
 TAKEN = (
     "A workflow named nightly-digest already exists, so nothing was saved and the proposal "
     "still waits."

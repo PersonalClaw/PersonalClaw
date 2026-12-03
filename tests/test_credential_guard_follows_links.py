@@ -19,7 +19,7 @@ import pytest
 
 from personalclaw.security import is_sensitive_path
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

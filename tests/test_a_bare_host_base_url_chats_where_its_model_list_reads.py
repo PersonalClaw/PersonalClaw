@@ -25,6 +25,9 @@ from personalclaw.llm.catalog import (  # noqa: E402
 from personalclaw.llm.credentials import Credential  # noqa: E402
 from personalclaw.llm.openai import OpenAIProvider  # noqa: E402
 
+pytestmark = pytest.mark.deep
+
+
 _KEY = Credential(name="t", kind="api_key", secret="placeholder", source="none")
 
 

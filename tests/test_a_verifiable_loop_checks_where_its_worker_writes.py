@@ -38,6 +38,9 @@ from personalclaw.loop import manager, store
 from personalclaw.loop import watchdog as W
 from personalclaw.loop.loop import Loop, LoopStatus, effective_dir
 
+pytestmark = pytest.mark.deep
+
+
 CHECK = "test -f RELEASE_NOTES.md && wc -l RELEASE_NOTES.md"
 
 

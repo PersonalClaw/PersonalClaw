@@ -31,6 +31,9 @@ from personalclaw.dashboard import session_export as se
 from personalclaw.dashboard import session_share as sh
 from personalclaw.dashboard import session_starters as ss
 
+pytestmark = pytest.mark.deep
+
+
 AWS_KEY = "AKIAIOSFODNN7EXAMPLE"
 FAKE_SK_TOKEN = "sk-notarealfixture0123456789abcdefghij"
 

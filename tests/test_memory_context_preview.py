@@ -17,6 +17,8 @@ import pytest
 
 from personalclaw.dashboard.handlers.memory import api_memory_context_preview
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeProvider:
     """Records the query_text the handler passes to each context getter."""

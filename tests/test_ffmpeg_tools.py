@@ -8,6 +8,8 @@ import inspect
 import ffmpeg_tools
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def a_test(tmp_path):
     return "ran"

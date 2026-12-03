@@ -47,7 +47,7 @@ from personalclaw.skills import marketplace as mk
 from personalclaw.skills.marketplace import SkillDetail, SkillInstallRefused, SkillsMarketplace
 from personalclaw.supply_chain import TrustTier, Verdict, default_scanner
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

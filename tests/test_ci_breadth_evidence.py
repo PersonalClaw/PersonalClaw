@@ -11,6 +11,9 @@ import pytest
 
 from tools.ci import breadth_evidence as be
 
+pytestmark = pytest.mark.deep
+
+
 INPUTS = {
     "tree": "d" * 40,
     "image": "ubuntu24",

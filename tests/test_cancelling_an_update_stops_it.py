@@ -43,6 +43,9 @@ from tests.test_a_failed_update_puts_the_checkout_back import (  # noqa: F401 (t
     release,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _CANCELLED = f"The update was cancelled. {_PUT_BACK}"
 
 

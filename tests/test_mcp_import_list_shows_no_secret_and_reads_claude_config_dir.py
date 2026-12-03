@@ -32,6 +32,9 @@ import pytest
 
 from personalclaw.apps.secret_fields import SECRET_MASK as MASK
 
+pytestmark = pytest.mark.deep
+
+
 S_KEY = "fake-key-1"
 S_TOKEN = "fixtureTokenFlagValue42"
 S_ENV = "fake-github-token-1"

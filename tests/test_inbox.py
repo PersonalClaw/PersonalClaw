@@ -4,6 +4,8 @@ import json
 import time
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.config.loader import InboxConfig
 from personalclaw.inbox import (
     InboxItem,
@@ -13,6 +15,9 @@ from personalclaw.inbox import (
     UserResolver,
     set_item_status,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── InboxConfig ──
 

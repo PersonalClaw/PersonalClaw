@@ -15,6 +15,10 @@ from __future__ import annotations
 
 import dataclasses
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_all_three_agent_shapes_carry_provider():
     from personalclaw.agents.marketplace import AgentDefinition

@@ -27,6 +27,9 @@ from release_pipeline_compares_versions_shared import REPO, SCRIPT, _classified_
 
 from personalclaw.versions import same_version
 
+pytestmark = pytest.mark.deep
+
+
 release_version = release_pipeline_compares_versions_shared.release_version
 
 

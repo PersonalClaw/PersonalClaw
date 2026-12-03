@@ -18,6 +18,9 @@ import pytest
 from personalclaw.knowledge import report_schedules as rs
 from personalclaw.knowledge import research_reports as rr
 
+pytestmark = pytest.mark.quick
+
+
 A_THURSDAY = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc).timestamp()
 
 

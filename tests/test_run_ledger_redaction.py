@@ -41,7 +41,7 @@ from table_rows import row
 
 from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore, _redact_stored
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 SECRET = "sk-ant-api03-REALTOKEN123456789"
 

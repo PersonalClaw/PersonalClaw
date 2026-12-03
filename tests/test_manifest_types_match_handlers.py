@@ -32,8 +32,13 @@ session — the shape that once made a "one def, from my fake provider" assertio
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.apps.manifest import PROVIDER_TYPES
 from personalclaw.providers.registry import get_provider_registry
+
+pytestmark = pytest.mark.quick
+
 
 #: A floor under both sets. Not a count to maintain — a guard that the comparison below is
 #: comparing two POPULATED sets. Two empty sets are equal, so a registry that failed to

@@ -32,6 +32,9 @@ from personalclaw.durability.shards import canonical_json
 from personalclaw.durability.sync_cycle import run_sync_cycle
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.quick
+
+
 PREFIX = shard_prefix("B", 1)
 
 #: Why each was refused, as the report says it (``pull_engine``'s constants, spelled out here so a

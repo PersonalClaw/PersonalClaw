@@ -27,6 +27,8 @@ from personalclaw.guardrails.project_trust import record_project_trust
 from personalclaw.history import ConversationLog
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch):

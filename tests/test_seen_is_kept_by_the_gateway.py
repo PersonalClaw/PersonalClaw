@@ -31,6 +31,9 @@ from test_chat_turn_outcome import _session, _streaming, _turn
 from personalclaw import chat_seen
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 APP = "probe-seen"
 
 

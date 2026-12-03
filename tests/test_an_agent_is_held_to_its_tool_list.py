@@ -40,6 +40,9 @@ from personalclaw.llm.events import (
 from personalclaw.providers import provider_bridge as pb
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 #: The platform's own tools, which every native session is built with.
 PLATFORM = {
     "read_file",

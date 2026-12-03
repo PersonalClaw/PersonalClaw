@@ -23,6 +23,8 @@ from personalclaw import memory_push as push
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store():

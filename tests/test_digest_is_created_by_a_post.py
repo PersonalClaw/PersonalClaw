@@ -27,8 +27,13 @@ import re
 import time
 from pathlib import Path
 
+import pytest
+
 from personalclaw.inbox import InboxItem, InboxStore
 from personalclaw.inbox_service import digest_item_id
+
+pytestmark = pytest.mark.quick
+
 
 REPO = Path(__file__).resolve().parents[1]
 

@@ -32,6 +32,9 @@ from a_wait_for_background_work_ends_when_the_work_has_shared import _waits_for_
 
 from personalclaw.cancellation import settle
 
+pytestmark = pytest.mark.quick
+
+
 #: Long enough for an idle wait on a loaded host; a spinning one never ends.
 _BOUND_SECS = 20.0
 

@@ -24,6 +24,8 @@ from personalclaw.learning.self_model import CAPS, KEY_PREFIX, Facet
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def svc():

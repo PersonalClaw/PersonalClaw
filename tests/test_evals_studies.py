@@ -34,6 +34,9 @@ from personalclaw.evals import store, studies
 from personalclaw.evals.judge_bench import JudgeCall
 from personalclaw.evals.matrix import FAILED, PASSED, VERIFIER_ABSENT
 
+pytestmark = pytest.mark.deep
+
+
 RUBRIC = "correctness (target 2)\nlegibility (target 2)\n"
 HYPOTHESIS = "adding the verify gate at step 3 reduces failed runs"
 SUBJECT = {

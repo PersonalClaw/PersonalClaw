@@ -24,6 +24,9 @@ import test_a_trigger_runs_only_what_it_was_granted as _granted
 
 from personalclaw.triggers import tools as Tools
 
+pytestmark = pytest.mark.quick
+
+
 # #3702's harness: a scratch home with its trigger store, re-exported by name for pytest.
 home = _granted.home
 _NOTIFY = _granted._NOTIFY

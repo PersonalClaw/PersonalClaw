@@ -12,6 +12,9 @@ import pytest
 
 from personalclaw.channel_history import ChannelHistory, HistoryEntry
 
+pytestmark = pytest.mark.deep
+
+
 # ── ChannelHistory thread-aware ──
 
 

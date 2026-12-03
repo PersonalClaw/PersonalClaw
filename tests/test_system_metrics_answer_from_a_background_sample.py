@@ -29,6 +29,9 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard import handlers_system
 
+pytestmark = pytest.mark.deep
+
+
 #: The slowest a request that has a sample may answer, with every collection held.
 _PROMPT = 0.1
 

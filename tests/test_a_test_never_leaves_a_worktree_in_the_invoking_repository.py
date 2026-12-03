@@ -24,6 +24,9 @@ import nested_pytest
 import pytest
 import worktree_guard
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS_DIR = Path(__file__).resolve().parent
 
 #: The nested session's plugin: the guard on WT_INVOKING, each of its reads of the worktrees

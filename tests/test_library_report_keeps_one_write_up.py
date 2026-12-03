@@ -19,6 +19,8 @@ from library_shared import (
 )
 from library_shared import write_up as old_write_up
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

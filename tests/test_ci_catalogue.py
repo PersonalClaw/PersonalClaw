@@ -16,6 +16,9 @@ import pytest
 from tools.ci import catalogue
 from tools.ci.__main__ import main
 
+pytestmark = pytest.mark.deep
+
+
 #: The smallest catalogue the rules accept: a merge tier holding the rails job, and the suite on
 #: each platform as its security evidence.
 _MINIMAL = """

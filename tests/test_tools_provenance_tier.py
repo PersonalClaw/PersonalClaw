@@ -29,6 +29,8 @@ import personalclaw.dashboard.handlers.tools as tools_mod
 from personalclaw.apps.manager import InstalledApp, app_dir
 from personalclaw.mcp_client import McpClientRegistry
 
+pytestmark = pytest.mark.quick
+
 
 class _DummyRequest:
     """Minimal stand-in — the handler reads nothing off the request."""

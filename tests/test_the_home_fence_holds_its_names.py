@@ -44,6 +44,9 @@ import pytest
 
 import personalclaw.config.loader as loader
 
+pytestmark = pytest.mark.deep
+
+
 _OWNER_ONLY = [
     "agents",
     "config.json",

@@ -35,6 +35,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.template_lint import lint_template
 
+pytestmark = pytest.mark.deep
+
+
 FINDING = {"title": "The parser drops a trailing comma", "severity": "medium", "where": "parse()"}
 LEAD = "the error path of parse() was never read"
 

@@ -27,6 +27,9 @@ from test_acp_permission_authority import _set_stream as _stream
 from personalclaw.audit_subject import LOG_TITLE_MAX_CHARS, log_title
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential shape the masker knows (the documented example access key).
 _KEY = "AKIAIOSFODNN7EXAMPLE"
 #: A shell call's title, as an agent CLI sends it: the command, with a key in a header.

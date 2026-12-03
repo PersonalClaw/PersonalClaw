@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.config.loader import AppConfig, ProjectionRuleConfig, SkillCatalogConfig
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture()
 def cfg_file(tmp_path):

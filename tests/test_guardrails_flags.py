@@ -13,6 +13,9 @@ import pytest
 
 from personalclaw.guardrails.flags import guard_flag
 
+pytestmark = pytest.mark.quick
+
+
 # ── guard_flag: fail-safe parsing ────────────────────────────────────────────
 
 

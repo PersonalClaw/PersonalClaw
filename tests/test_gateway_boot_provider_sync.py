@@ -61,6 +61,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "railed-oai"
 MODEL = "glm-5.1"
 PTYPE = "openai_compatible"

@@ -36,6 +36,9 @@ from personalclaw.llm.events import EVENT_TEXT_CHUNK, EVENT_THINKING_CHUNK
 from personalclaw.llm.registry import ProviderEntry
 from personalclaw.llm.stream_tags import KIND_OUTSIDE, make_think_splitter
 
+pytestmark = pytest.mark.quick
+
+
 THINKING = "thinking"
 
 

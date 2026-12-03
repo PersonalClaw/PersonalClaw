@@ -38,6 +38,9 @@ from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import ladder as ld
 from personalclaw.guardrails import rungs as rg
 
+pytestmark = pytest.mark.deep
+
+
 _clean_registries = guardrails_ladder_shared._clean_registries
 _isolated_home = guardrails_ladder_shared._isolated_home
 

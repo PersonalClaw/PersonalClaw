@@ -28,7 +28,7 @@ from personalclaw.apps.permissions import ROUTE_AUTHZ, OwnerOnly
 from personalclaw.dashboard import handlers_system
 from personalclaw.dashboard.handlers import updates as upd
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 class _StateStub:

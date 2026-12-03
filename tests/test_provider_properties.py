@@ -21,6 +21,9 @@ from personalclaw.llm.capabilities import (  # noqa: E402
 )
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry  # noqa: E402
 
+pytestmark = pytest.mark.deep
+
+
 # ── Shared helpers ────────────────────────────────────────────────────────────
 
 _ALL_CAPS = list(Capability)

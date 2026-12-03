@@ -28,6 +28,8 @@ from personalclaw.dashboard.chat_title import (
 )
 from personalclaw.dashboard.state import _ChatSession
 
+pytestmark = pytest.mark.deep
+
 
 def _state_with_tags(tmp_path, monkeypatch):
     monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)

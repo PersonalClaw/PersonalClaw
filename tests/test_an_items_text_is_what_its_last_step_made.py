@@ -32,6 +32,9 @@ from personalclaw.lexicon.service import LexiconService
 from personalclaw.lexicon.store import LexiconStore
 from personalclaw.stt.provider import TranscriptResult, TranscriptSegment, TranscriptWord
 
+pytestmark = pytest.mark.deep
+
+
 SLIDE_TEXT = "Step 0 of 9. Check that the main branch is green before you tag a release."
 
 

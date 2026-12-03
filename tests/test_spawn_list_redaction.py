@@ -2,7 +2,11 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.mcp_subagents import _call_tool_inner
+
+pytestmark = pytest.mark.quick
 
 
 class TestSpawnListRedactBeforeTruncate:

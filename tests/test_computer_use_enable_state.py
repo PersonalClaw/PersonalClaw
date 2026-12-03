@@ -35,7 +35,7 @@ import source_index
 
 from personalclaw.computer_use import enable_state as ES
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # ── the fixture tool ─────────────────────────────────────────────────────────

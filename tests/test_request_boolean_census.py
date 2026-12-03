@@ -41,7 +41,7 @@ import pytest
 from request_boolean_census_shared import BODY_BOOLEANS, _loader_misreads, _scan
 from table_rows import row
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Fields that grant a consent, publish, or widen what runs. An omitted one is never a yes.
 _WIDENING = {

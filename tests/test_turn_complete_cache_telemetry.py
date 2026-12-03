@@ -26,9 +26,13 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import turn_engine
 
 from personalclaw.dashboard.chat_runner import _turn_complete_line
+
+pytestmark = pytest.mark.quick
+
 
 # The pre-change rendering of a priced turn that touched no cache. Asserted as an
 # exact string (not a substring) so a stray " · " separator or a reordered fragment

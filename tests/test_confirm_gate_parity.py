@@ -35,7 +35,7 @@ from personalclaw.safety_flags import (
     confirm_granted_query,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 SRC = pathlib.Path(personalclaw.__file__).resolve().parent

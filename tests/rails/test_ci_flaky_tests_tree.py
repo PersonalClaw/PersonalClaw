@@ -23,6 +23,9 @@ from rails_repo import REPO
 
 from tools.ci import fetch, flaky_issues
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOWS = REPO / ".github" / "workflows"
 _FLAKY = "flaky-tests.yml"
 _TOKEN = re.compile(r"\$\{\{[^}]*\b(?:github\.token|secrets\.)")

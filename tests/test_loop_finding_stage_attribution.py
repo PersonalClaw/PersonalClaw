@@ -10,8 +10,13 @@ into the ledger, stamping the canonical stage (raw preserved as stage_label).
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop import files as F
 from personalclaw.loop import store as S
+
+pytestmark = pytest.mark.quick
+
 
 PLAN = [
     {"stage": "implementation", "title": "Write bell_times.py"},

@@ -34,6 +34,9 @@ from test_memory_is_read_only_where_its_work_may_read_it import (
 from personalclaw import memory_writes, session_restrictions
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What the subagent is told to remember.
 TAUGHT = "Keep the seed trays on the north bench, out of the wind."
 #: Her chat's agent, and the agent it started in turn.

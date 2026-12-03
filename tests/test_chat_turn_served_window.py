@@ -24,6 +24,9 @@ from personalclaw.dashboard import chat_runner
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.skills.allocation import SkillLoadState
 
+pytestmark = pytest.mark.quick
+
+
 _WINDOW = Window(
     tokens=4096,
     output_reserve_tokens=320,

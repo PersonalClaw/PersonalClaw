@@ -24,6 +24,8 @@ import pytest
 
 from personalclaw.dashboard.handlers.memory import api_memory_settings
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def _cfg(tmp_path, monkeypatch):

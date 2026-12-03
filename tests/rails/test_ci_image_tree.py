@@ -32,6 +32,9 @@ from rails_repo import REPO
 
 from tools.ci import catalogue
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOWS = ".github/workflows/"
 _DOCKERFILE = "deploy/docker/Dockerfile.backend"
 _CATALOGUE = catalogue.CATALOGUE

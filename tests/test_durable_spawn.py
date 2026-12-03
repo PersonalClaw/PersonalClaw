@@ -51,7 +51,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 #: Whether a REAL tmux binary exists on this machine's PATH — captured at import, BEFORE
 #: any fixture prepends the shim, so the skip decision is about the machine and can never

@@ -10,10 +10,14 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fakes import FAKE_MODEL_CAPABILITY, FAKE_MODEL_TYPE, ensure_fake_model_type
 
 import personalclaw.providers.provider_bridge as pb
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
+
+pytestmark = pytest.mark.quick
+
 
 # Model provider TYPES (openai/anthropic/ollama/bedrock) register from their
 # standalone apps now, so they aren't in the registry in a bare unit test. These

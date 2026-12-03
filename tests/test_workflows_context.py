@@ -42,7 +42,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.journal import CARRYOVER, DECISION, HANDOFF, LEDGER_KINDS, ledger
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

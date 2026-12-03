@@ -28,6 +28,9 @@ import pytest
 from personalclaw import seed as seed_mod
 from personalclaw import seed_local_model as slm
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURE_NAME = "demo-home"
 
 #: Every probe budget in these tests. The fake below answers in milliseconds, so only a hung one

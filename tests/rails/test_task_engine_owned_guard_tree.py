@@ -7,8 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 # Classified by relative path under src/personalclaw, counting non-definition lines that reach
 # `.update_task(`. A count changing here — including to zero, i.e. a file disappearing — means a

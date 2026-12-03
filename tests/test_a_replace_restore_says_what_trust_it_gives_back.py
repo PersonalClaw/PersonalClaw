@@ -29,7 +29,7 @@ import pytest
 from personalclaw import snapshot
 from personalclaw.config import loader as config_loader
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 FOLDER = "/srv/projects/garden"
 

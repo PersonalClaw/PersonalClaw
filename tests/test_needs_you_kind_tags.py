@@ -12,10 +12,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw import waiting
 from personalclaw.learning import cards
 from personalclaw.learning.proposals import Kind
 from personalclaw.skills import proposals as skill_proposals
+
+pytestmark = pytest.mark.quick
+
 
 FIXTURE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "test" / "fixtures" / "needsYouKinds.json"

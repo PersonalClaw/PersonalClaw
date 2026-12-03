@@ -38,7 +38,7 @@ from personalclaw.inbox_service import InboxService
 from personalclaw.security import UNTRUSTED_CLOSE, outside_fences
 from personalclaw.triggers.models import Trigger
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 APP = "fixture-bound-mail"

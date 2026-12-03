@@ -18,6 +18,9 @@ from hypothesis import strategies as st
 
 from personalclaw import command_patterns as P
 
+pytestmark = pytest.mark.deep
+
+
 #: The shell's reserved words, which begin what the reader declines (a case, a loop).
 RESERVED = frozenset(
     "if then else elif fi case esac for while until do done in function select time coproc".split()

@@ -29,6 +29,7 @@ pytestmark = [
         not hasattr(os, "symlink") or os.name == "nt", reason="POSIX links and pipes"
     ),
     pytest.mark.security,
+    pytest.mark.quick,
 ]
 
 SECRET = b"pclaw-outside-secret-7f3a91c2"

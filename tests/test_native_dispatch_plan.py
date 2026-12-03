@@ -32,6 +32,9 @@ from personalclaw.agents.native.dispatch_plan import (
     reservations_for,
 )
 
+pytestmark = pytest.mark.quick
+
+
 CWD = "/ws"
 
 

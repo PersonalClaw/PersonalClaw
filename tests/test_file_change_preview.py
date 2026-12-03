@@ -18,7 +18,7 @@ from personalclaw.dashboard import file_changes
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.security import is_sensitive_path
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _session(tmp: Path) -> _ChatSession:

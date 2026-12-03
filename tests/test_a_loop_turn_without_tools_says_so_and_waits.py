@@ -32,6 +32,8 @@ from personalclaw.loop import store as loop_store
 from personalclaw.loop import watchdog as W
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 class _Model:
     """A model provider that answers every call in text. ``refuses_on`` is the call (1-based) on

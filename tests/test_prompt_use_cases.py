@@ -9,6 +9,8 @@ import pytest
 
 from personalclaw.providers import prompt_use_cases as puc
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

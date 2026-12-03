@@ -37,6 +37,8 @@ from personalclaw import knowledge as knowledge_pkg
 from personalclaw.knowledge import maintenance, maintenance_passes, restructure
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 class _CharEmbedder:
     """A deterministic, CONTENT-SENSITIVE embedder — the same shape the chunking suite uses.

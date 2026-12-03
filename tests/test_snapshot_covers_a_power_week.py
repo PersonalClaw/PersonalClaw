@@ -26,6 +26,8 @@ import pytest
 from personalclaw.durability import inventory
 from personalclaw.snapshot import restore_main, snapshot_main
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _no_gateway(monkeypatch):

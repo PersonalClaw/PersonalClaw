@@ -16,6 +16,9 @@ from personalclaw.dashboard.chat import restore_recent_sessions
 from personalclaw.dashboard.state import DashboardState
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 # ── Helpers ──
 
 

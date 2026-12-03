@@ -35,6 +35,9 @@ from browser_gate_stays_out_of_pytest_shared import (
     spawns_the_browser_gate,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _MAKEFILE = _ROOT / "Makefile"
 
 #: The target a developer and CI both run for the unit suite.

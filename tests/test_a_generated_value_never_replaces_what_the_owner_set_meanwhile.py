@@ -25,6 +25,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
+
 # ── a bookmark's scrape ───────────────────────────────────────────────────────────────────────
 
 PAGE = "# Example Domain\n\nThis domain is for examples."

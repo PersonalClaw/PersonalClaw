@@ -26,7 +26,10 @@ from personalclaw.sdk.git import (
 )
 from personalclaw.sdk.security import mask_child_output
 
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="the planted programs are shell scripts")
+pytestmark = [
+    pytest.mark.skipif(os.name == "nt", reason="the planted programs are shell scripts"),
+    pytest.mark.quick,
+]
 
 #: The identity an app commits as, given on the command line as notes and git-sync give theirs.
 _IDENTITY = ["-c", "user.name=An App", "-c", "user.email=app@example.com"]

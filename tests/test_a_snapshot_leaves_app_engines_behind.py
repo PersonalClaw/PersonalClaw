@@ -31,6 +31,9 @@ from personalclaw.durability import inventory as inv
 from personalclaw.local_models import sidecar
 from personalclaw.snapshot import restore_main, snapshot_main
 
+pytestmark = pytest.mark.quick
+
+
 ENGINE = "pclaw-fixture-engine==1.0"
 SENTENCE = (
     "has no engine here: a snapshot leaves engines out, since each one is built for the machine "

@@ -60,6 +60,9 @@ import pytest
 
 from scripts import check_publication_hygiene as hygiene
 
+pytestmark = pytest.mark.quick
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 #: A home-directory owner name that is deliberately NOT on the placeholder allowlist, so the

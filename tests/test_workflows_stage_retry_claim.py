@@ -65,6 +65,9 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
+pytestmark = pytest.mark.deep
+
+
 STAGE_PATH = "root.children[0]"
 #: Bounded so a red costs seconds. Nothing here waits on wall-clock progress: the fake reports
 #: its verdict on the first lookup, so a passing run terminates on the next tick.

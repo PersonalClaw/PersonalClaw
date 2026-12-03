@@ -51,6 +51,9 @@ from personalclaw.providers.mcp_instances import MCP_TOOLS_EXTENSION
 from personalclaw.tool_providers import registry as tools
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 #: The catalog's bound when a turn does not give one (`ToolRetriever.catalog`).
 _ROOM = 6000
 

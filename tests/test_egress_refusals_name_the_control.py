@@ -25,6 +25,9 @@ import pytest
 from personalclaw.net.guard import EGRESS_SETTINGS, allow_host_step, evaluate
 from personalclaw.net.policy import EgressPolicy
 
+pytestmark = pytest.mark.quick
+
+
 _CONFIG_DIALECT = re.compile(r"security\.egress|allow_hosts|allow_private")
 _SECURITY_PANEL = Path(__file__).resolve().parents[1] / "web/src/pages/settings/SecurityPanel.tsx"
 

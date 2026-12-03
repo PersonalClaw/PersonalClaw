@@ -32,6 +32,7 @@ from personalclaw.dashboard.handlers import terminal
 pytestmark = [
     pytest.mark.asyncio,
     pytest.mark.skipif(shutil.which("tmux") is None, reason="needs the tmux binary"),
+    pytest.mark.quick,
 ]
 
 #: What the create route makes: every id names its tier, the host's (`none`) included.

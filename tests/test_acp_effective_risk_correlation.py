@@ -18,6 +18,8 @@ consumer could not execute. A test that asserts the decoder's output would have 
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.acp import translate
 from personalclaw.acp.adapter import acp_event_to_agent_event
 from personalclaw.acp.dialect import DefaultDialect
@@ -31,6 +33,9 @@ from personalclaw.task_modes import (
     resolve_effective_risk,
     task_mode_denies,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── the two production call shapes, replicated exactly ────────────────────────
 #

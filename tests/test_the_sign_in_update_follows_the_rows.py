@@ -29,6 +29,8 @@ from personalclaw.dashboard.session_store import (
     DeviceInfo,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:

@@ -49,6 +49,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 MODULE_REL = "src/personalclaw/workflows/gate_policy.py"
 #: Any file that can reach a name in the module contains this literal. See §2 above.
 IMPORT_TOKEN = "gate_policy"

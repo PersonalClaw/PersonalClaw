@@ -19,7 +19,7 @@ from personalclaw.triggers import nudge as N
 from personalclaw.triggers.nudge import DEFAULT_MAX_CYCLES, AutoNudgeService
 from personalclaw.triggers.store import TriggerStore
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

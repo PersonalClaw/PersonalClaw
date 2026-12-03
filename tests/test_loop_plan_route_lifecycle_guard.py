@@ -50,6 +50,9 @@ from personalclaw.loop import store
 from personalclaw.loop.loop import PRELAUNCH_STATUSES, LoopStatus
 from personalclaw.planning import session as PS
 
+pytestmark = pytest.mark.deep
+
+
 # ── the two derived buckets ───────────────────────────────────────────────────────────────
 #: Statuses the planning walkthrough may be driven FROM — the loop's spec is still being built.
 _ADMISSIBLE = sorted(s.value for s in PRELAUNCH_STATUSES)

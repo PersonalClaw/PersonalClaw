@@ -38,6 +38,8 @@ from personalclaw.llm.catalog import (
     openai_compatible_models_url,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.run(coro)

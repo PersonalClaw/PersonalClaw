@@ -27,7 +27,11 @@ A text scan alone would pass with every rendered element deleted.
 
 from __future__ import annotations
 
+import pytest
 from settings_control_coverage_shared import INERT_NO_CONTROL, REPO, _allowlist
+
+pytestmark = pytest.mark.quick
+
 
 WEB_SRC = REPO / "web/src"
 

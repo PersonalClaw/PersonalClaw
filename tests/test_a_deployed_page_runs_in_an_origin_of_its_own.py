@@ -42,6 +42,9 @@ from personalclaw.dashboard.token_auth import (
     token_auth_middleware,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _no_sessions = a_deployed_page_runs_in_an_origin_of_its_own_shared._no_sessions
 
 #: What a served page is allowed to do in its sandbox: run its own scripts. No same-origin, no

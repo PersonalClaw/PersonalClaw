@@ -55,6 +55,9 @@ from personalclaw.apps import worker_runtime
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.apps.worker_runtime import SupervisedWorker, WorkerState, WorkerSupervisor
 
+pytestmark = pytest.mark.deep
+
+
 _isolated_home = app_worker_runtime_shared._isolated_home
 _stub_background = app_worker_runtime_shared._stub_background
 

@@ -43,6 +43,9 @@ from personalclaw import memory_writes, session_restrictions
 from personalclaw.history import ConversationLog, HistoryConsolidator
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What the app's manifest needs to hold your memory.
 GRANTED = {**DECLARED, "memory": True}
 #: What an app's work writes as.

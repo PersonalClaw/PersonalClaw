@@ -31,6 +31,9 @@ from signed_in_gateway import Gateway, signed_in_gateway
 from personalclaw import mcp_core, mcp_subagents
 from personalclaw.dashboard.handlers import hooks as hooks_mod
 
+pytestmark = pytest.mark.deep
+
+
 #: A webhook token as the owner sets one: long, and nothing else's.
 TOKEN = "wh-" + "k7Qe2mZp9xR4" * 4
 #: What the outside system has to say when it calls back.

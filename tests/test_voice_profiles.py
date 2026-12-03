@@ -34,6 +34,9 @@ from personalclaw.uploads.store import UploadStore
 from personalclaw.voice import bindings as vb
 from personalclaw.voice import profiles as vp
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures ────────────────────────────────────────────────────────────────
 
 

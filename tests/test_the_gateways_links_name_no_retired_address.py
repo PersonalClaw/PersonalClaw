@@ -29,6 +29,9 @@ import pytest
 from personalclaw import investigate as inv
 from personalclaw.legibility import discover as dc
 
+pytestmark = pytest.mark.quick
+
+
 _REDIRECTS = Path("web/src/app/routeRedirects.ts")
 
 

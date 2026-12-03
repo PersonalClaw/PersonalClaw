@@ -21,10 +21,15 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw.gateway import GatewayOrchestrator
 from personalclaw.schedule_history import ScheduleRunStore
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
+
+pytestmark = pytest.mark.quick
+
 
 # The bare string the regressed seam produced, and must never produce again.
 _BARE = "RuntimeError: boom"

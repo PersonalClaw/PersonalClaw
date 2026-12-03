@@ -37,6 +37,8 @@ from personalclaw.workflows.models import (
     RunStatus,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _tmp_config(monkeypatch, tmp_path):

@@ -18,9 +18,13 @@ rather than one function under two names.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop import tasks_link
 from personalclaw.tasks.models import TERMINAL_STATUSES, TaskStatus
 from personalclaw.workflows import materialize
+
+pytestmark = pytest.mark.quick
 
 
 def test_loop_side_and_run_side_are_one_vocabulary() -> None:

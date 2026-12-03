@@ -34,6 +34,8 @@ from personalclaw.workflows import store as store_mod
 from personalclaw.workflows.models import Failure, FailureClass, RunStatus, WorkflowRun
 from personalclaw.workflows.step_usage import NOTHING_SENT
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def svc():

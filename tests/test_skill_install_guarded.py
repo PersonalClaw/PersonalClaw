@@ -14,6 +14,8 @@ from personalclaw.skills.marketplace import (
     SkillsRegistry,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeMarketplace(SkillsMarketplace):
     """A marketplace whose fetched files + trust tier the test controls."""

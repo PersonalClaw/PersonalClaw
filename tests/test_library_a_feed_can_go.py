@@ -9,6 +9,8 @@ import asyncio
 import pytest
 from library_shared import client, isolate, knowledge_store
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

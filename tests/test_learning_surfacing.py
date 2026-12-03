@@ -25,6 +25,8 @@ from personalclaw.learning.surfacing import (
     score_candidate,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def cand(kind: str, key: str, score: float, l0: str, l1: str = "", l2: str = "", **kw) -> Candidate:
     return Candidate(kind=kind, key=key, score=score, l0=l0, l1=l1, l2=l2, **kw)

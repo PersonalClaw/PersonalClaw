@@ -59,6 +59,9 @@ from personalclaw.tasks.hierarchy import HierarchyStore
 from personalclaw.workflows.failure_taxonomy import classify_exception
 from personalclaw.workflows.models import FailureClass
 
+pytestmark = pytest.mark.deep
+
+
 #: An Incognito chat and an ordinary one, live in the gateway, and the model each turn runs on.
 INCOGNITO_KEY = "dashboard:chat-records-incognito"
 ORDINARY_KEY = "dashboard:chat-records-ordinary"

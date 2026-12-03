@@ -8,6 +8,7 @@ import dataclasses
 import re
 import typing
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -26,6 +27,9 @@ from personalclaw.config.schema import (
     ConfigEntry,
     config_entry_to_dict,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -24,6 +24,9 @@ from personalclaw.loop import kinds
 from personalclaw.planning import runner as R
 from personalclaw.planning.session import PlanStep
 
+pytestmark = pytest.mark.deep
+
+
 # ── the briefs name the loop's own folder ─────────────────────────────────────
 
 

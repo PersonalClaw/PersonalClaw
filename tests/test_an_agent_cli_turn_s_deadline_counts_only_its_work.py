@@ -32,6 +32,9 @@ from personalclaw.acp.types import (
     JsonRpcMessage,
 )
 
+pytestmark = pytest.mark.deep
+
+
 HOUR = 3600.0
 WORK = 2 * HOUR
 _real = time.monotonic

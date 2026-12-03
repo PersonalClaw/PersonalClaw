@@ -28,6 +28,9 @@ import pytest
 
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
+pytestmark = pytest.mark.quick
+
+
 ENTRY = "rec"
 A, B, C = "model-a", "model-b", "model-c"
 

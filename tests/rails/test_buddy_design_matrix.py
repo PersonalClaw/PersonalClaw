@@ -66,9 +66,13 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import pytest
 import source_index
 import table_rows
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 FOLDER = REPO / "docs" / "design" / "buddy"
 MATRIX_DATA = FOLDER / "interruption-matrix.json"

@@ -38,6 +38,9 @@ from personalclaw.workflows import stage_settlement, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import FailureClass, InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 STAGE_PATH = "root.children[0]"
 
 #: Bounded so a red (the run never terminating) costs seconds, not a hung suite. Nothing

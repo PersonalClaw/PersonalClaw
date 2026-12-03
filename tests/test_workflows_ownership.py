@@ -51,6 +51,9 @@ from personalclaw.workflows.ownership import (
     skips_node,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── the key ──
 
 

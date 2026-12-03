@@ -27,6 +27,9 @@ import pytest
 
 from tools.ci import catalogue, jobs
 
+pytestmark = pytest.mark.deep
+
+
 REPO = Path(__file__).resolve().parents[1]
 _DECOY = 3
 

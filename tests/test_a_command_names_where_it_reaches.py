@@ -13,6 +13,9 @@ import pytest
 from personalclaw.command_effects import command_effects
 from personalclaw.task_modes import is_read_only_bash
 
+pytestmark = pytest.mark.quick
+
+
 PYPI = ["files.pythonhosted.org", "pypi.org"]
 NPM = ["registry.npmjs.org"]
 

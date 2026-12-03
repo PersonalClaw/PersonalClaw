@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import yaml
 from browse_live_legs_run_in_ci_shared import _ROOT
 from ci_catalogue_steps import read
+
+pytestmark = pytest.mark.quick
+
 
 _MERGE = _ROOT / ".github" / "workflows" / "merge.yml"
 

@@ -20,6 +20,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.config import loader
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 WEB = Path(__file__).resolve().parents[1] / "web" / "src"
 
 

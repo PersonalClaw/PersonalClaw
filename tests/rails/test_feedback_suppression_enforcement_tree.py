@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from feedback_suppression_enforcement_shared import SRC
 
 from personalclaw import feedback as fb
+
+pytestmark = pytest.mark.deep
 
 
 class TestTheConstantMatchesTheCode:

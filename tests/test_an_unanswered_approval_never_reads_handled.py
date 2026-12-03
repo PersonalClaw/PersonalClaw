@@ -25,6 +25,8 @@ from personalclaw import restart_request, shutdown_event
 from personalclaw.approval_answer import YOU
 from personalclaw.inbox import ItemKind, emit_attention_item
 
+pytestmark = pytest.mark.quick
+
 
 def _row(w, approval_id: str):
     (row,) = [i for i in w.inbox.items.values() if i.refs.get("approval") == approval_id]

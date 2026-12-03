@@ -26,6 +26,9 @@ from personalclaw.approval_brief import RISK_LABELS, compose_approval_brief, ent
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 from personalclaw.task_modes import resolve_effective_risk
 
+pytestmark = pytest.mark.deep
+
+
 #: The effective risk of a shell command the screen could not vouch for.
 UNCHECKED = "unchecked"
 

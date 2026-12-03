@@ -20,6 +20,8 @@ from rails_repo import REPO
 
 from tools.ci import capabilities as cap
 
+pytestmark = pytest.mark.deep
+
 
 def _constants(rel: str) -> dict[str, object]:
     """The module-level literals of ``REPO/rel``, by name."""

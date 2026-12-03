@@ -24,6 +24,8 @@ from harness.specs import (
     validate_spec,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _write(tmp_path: Path, subdir: str, name: str, text: str) -> Path:
     d = tmp_path / subdir

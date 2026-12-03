@@ -44,6 +44,8 @@ from personalclaw.hooks import (
     hook_enforcement,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

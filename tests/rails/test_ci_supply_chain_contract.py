@@ -47,6 +47,9 @@ from test_ci_contract import (
 
 from tools.ci import catalogue, supply_chain
 
+pytestmark = pytest.mark.deep
+
+
 # ── The supply chain (docs/maintainers/ci.md, "Supply chain") ─────────────────────────────────
 #
 # tools/ci/supply_chain.py holds the rules and tools/ci/supply-chain.toml the policy they read.

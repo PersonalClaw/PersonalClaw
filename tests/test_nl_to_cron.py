@@ -9,6 +9,9 @@ import pytest
 
 from personalclaw.nl_to_cron import Schedule, nl_to_cron, parse_cron_response
 
+pytestmark = pytest.mark.deep
+
+
 #: Sunday 27 September 2026, 14:03 in Los Angeles.
 ZONE = "America/Los_Angeles"
 NOW = 1_790_542_980.0

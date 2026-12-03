@@ -38,6 +38,9 @@ from scripts.generate_inert_surface_baseline import (
     build_inventory,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: The census reads the package's trees from the suite's shared index, which the runtest hook
 #: warms before this module's first test, outside every test's time (``tests/source_index.py``):
 #: the tests below walk the trees and parse none. A file the index does not hold, as a planted

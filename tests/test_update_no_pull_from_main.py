@@ -29,8 +29,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 import personalclaw.dashboard.handlers.updates as updates_mod
 import personalclaw.gateway as gateway_mod
+
+pytestmark = pytest.mark.quick
+
 
 # Every operational residue of pull-from-main, in the forms it can actually take.
 _BANNED = (

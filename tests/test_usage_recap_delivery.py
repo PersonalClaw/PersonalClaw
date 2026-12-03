@@ -33,6 +33,9 @@ from personalclaw.action_providers import usage_recap_provider as P
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.routing import usage as U
 
+pytestmark = pytest.mark.quick
+
+
 MONTH = "2026-07"
 DAY1 = "2026-07-02"
 DAY2 = "2026-07-19"

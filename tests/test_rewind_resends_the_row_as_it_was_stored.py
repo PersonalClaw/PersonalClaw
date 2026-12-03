@@ -22,7 +22,7 @@ from chat_test_helpers import _make_state
 from personalclaw.dashboard.chat import api_chat_session_edit_resend
 from personalclaw.dashboard.chat_runner import _turn_attachments
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 STORED = "Summarise the router manual I attached, with the notes on firmware."
 SHOWN = "Summarise the manual"  # what her bubble showed: the words before the optimize

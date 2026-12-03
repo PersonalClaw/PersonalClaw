@@ -38,7 +38,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from home_resolver_is_not_bound_at_import_shared import SRC, _aliasers, _binders
+
+pytestmark = pytest.mark.quick
 
 
 class TestTheScannerCanActuallySee:

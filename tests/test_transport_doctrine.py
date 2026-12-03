@@ -16,9 +16,12 @@ from __future__ import annotations
 import inspect
 import re
 
+import pytest
 from transport_doctrine_shared import _ROOT, _read
 
 from personalclaw.dashboard import state as state_mod
+
+pytestmark = pytest.mark.quick
 
 
 def test_state_has_no_global_sse_hub():

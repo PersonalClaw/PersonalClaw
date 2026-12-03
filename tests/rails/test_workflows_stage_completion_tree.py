@@ -10,7 +10,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
 from personalclaw.workflows import stage_settlement
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_poll_delay_and_the_reconciler_read_ONE_predicate():

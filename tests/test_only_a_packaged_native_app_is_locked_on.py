@@ -29,6 +29,9 @@ from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from personalclaw.apps import app_manager, backend_runtime, catalog, manager
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.deep
+
+
 STORE_APP = "self-locking-app"
 SHIPPED = "shipped-search"
 

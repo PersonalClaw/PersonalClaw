@@ -16,6 +16,9 @@ from wire_error_envelopes import EMITTER_SITE_FLOOR, scan, scan_source
 
 from personalclaw.http_errors import HTTP_ERROR_CODES
 
+pytestmark = pytest.mark.deep
+
+
 #: The emitter call sites whose code is an expression (``exc.reason``, an f-string, a local),
 #: one line each with the reason it is allowed, in the per-site format of
 #: ``tests/site_baseline.py``. An f-string is the one place a brand-new, unregistered wire code

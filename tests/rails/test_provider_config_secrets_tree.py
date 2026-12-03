@@ -7,10 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw.apps.secret_fields import SECRET_MASK
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_masking_policy_has_exactly_one_implementation():

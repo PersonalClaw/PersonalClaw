@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from personalclaw.skills.marketplace import _parse_description
 from personalclaw.skills.native import NativeSkillsMarketplace, _bundled_root
+
+pytestmark = pytest.mark.quick
 
 
 class TestVisualOutputSkill:

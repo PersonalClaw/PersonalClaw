@@ -21,6 +21,9 @@ from personalclaw.apps.manifest import (
 )
 from personalclaw.versions import order_key
 
+pytestmark = pytest.mark.deep
+
+
 # ---------------------------------------------------------------------------
 # App versions, as the Store orders them (the one comparison, ``personalclaw.versions``)
 # ---------------------------------------------------------------------------

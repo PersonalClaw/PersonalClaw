@@ -22,6 +22,9 @@ import pytest
 
 from personalclaw.durability import inventory as inv
 
+pytestmark = pytest.mark.quick
+
+
 #: Each counter, as this machine holds it and as another machine's archive does.
 COUNTERS: dict[str, tuple[dict, dict]] = {
     "spend": ({"2026-09-28": 1.5}, {"2026-09-01": 40.0, "2026-09-28": 99.0}),

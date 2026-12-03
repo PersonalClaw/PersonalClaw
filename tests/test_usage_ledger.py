@@ -15,6 +15,8 @@ import pytest
 from personalclaw import usage_ledger as ul
 from personalclaw.usage_ledger import TurnUsage
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

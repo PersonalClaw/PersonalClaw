@@ -46,6 +46,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 #: Modules whose import must not write the config. `mcp_core` is the one that regressed;
 #: `mcp_artifacts` is the importer that dragged it in during collection, so it pins the real
 #: entry path rather than only the module that happened to own the constant.

@@ -26,6 +26,9 @@ from coverage import sqldata
 
 from tools.ci import selection_map
 
+pytestmark = pytest.mark.deep
+
+
 REPO = Path(__file__).resolve().parents[1]
 COMMIT = "c" * 40
 

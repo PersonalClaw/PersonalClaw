@@ -25,6 +25,9 @@ import pytest
 
 from tools.ci import hung
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = Path(__file__).resolve().parent
 
 _CONFTEST = """

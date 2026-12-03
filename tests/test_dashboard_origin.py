@@ -14,6 +14,8 @@ from personalclaw.dashboard.origin import (
     parse_dashboard_url,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestBuildAllowedOrigins:
     def test_default_origins(self) -> None:

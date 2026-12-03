@@ -36,6 +36,8 @@ from personalclaw.guardrails import ceiling as C
 from personalclaw.guardrails.policy import SafetyProfile, tool_grant_denial
 from personalclaw.workflows.engine import WF_DEPTH_KEY
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

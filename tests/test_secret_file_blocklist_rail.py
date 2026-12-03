@@ -54,7 +54,7 @@ from personalclaw.security import (
     is_sensitive_path,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: Modules that own PersonalClaw's authentication state. Each exports zero-arg ``*_path()``

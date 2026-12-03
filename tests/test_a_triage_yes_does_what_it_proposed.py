@@ -43,7 +43,7 @@ from personalclaw.proactive.manifest import (
 )
 from personalclaw.proactive.pipeline import run_triage
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 NOW = datetime(2026, 9, 21, 8, 0, tzinfo=UTC)
 

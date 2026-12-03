@@ -20,6 +20,9 @@ from personalclaw.dashboard import session_store, token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 WRONG_PAIR = "W" * 43

@@ -33,6 +33,9 @@ from personalclaw.config.loader import config_dir
 from personalclaw.library_env import library_env
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 VERSION = grammars.pack_version()
 KEY = grammars.platform_key()
 #: What a grammar's shared library is called inside a bundle on this machine.

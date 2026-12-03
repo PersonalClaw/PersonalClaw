@@ -8,8 +8,12 @@ hold to.
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from seed_demo_home_shared import _FIXTURES_DIR, _REPO_ROOT, FIXTURE_NAME
+
+pytestmark = pytest.mark.quick
+
 
 _DEMO_DIR = _FIXTURES_DIR / FIXTURE_NAME
 

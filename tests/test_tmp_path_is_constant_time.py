@@ -24,6 +24,9 @@ import conftest
 import pytest
 from _pytest.pathlib import make_numbered_dir
 
+pytestmark = pytest.mark.quick
+
+
 #: The fixture's own function, called with what it reads from pytest's request and factory.
 TMP_PATH = conftest.tmp_path._get_wrapped_function()
 

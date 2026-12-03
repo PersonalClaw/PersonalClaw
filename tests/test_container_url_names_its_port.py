@@ -24,6 +24,9 @@ from fakes import gateway_stand_in
 from personalclaw import cli_server
 from personalclaw.dashboard.origin import format_dashboard_urls
 
+pytestmark = pytest.mark.quick
+
+
 _SYNTHETIC_TOKEN = "synthetic.placeholder.not-a-real-token"
 
 

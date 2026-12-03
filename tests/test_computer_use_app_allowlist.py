@@ -38,6 +38,8 @@ import pytest
 
 from personalclaw.computer_use import enable_state as ES
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def keystone(tmp_path, monkeypatch):

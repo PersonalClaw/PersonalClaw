@@ -21,6 +21,8 @@ import pytest
 
 from personalclaw.net.git import CONFIG_FILE_ENV, git_argv, git_env
 
+pytestmark = pytest.mark.quick
+
 
 def _helpers(argv: list[str]) -> list[str]:
     """The credential helpers *argv* signs in with: its ``credential.helper`` settings after the

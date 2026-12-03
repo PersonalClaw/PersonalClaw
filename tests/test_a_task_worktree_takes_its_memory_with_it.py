@@ -34,7 +34,10 @@ from personalclaw.loop import worktree
 PROJECT = "p-0a1b2c3d"
 RULE = "Run the formatter before every commit"
 
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+pytestmark = [
+    pytest.mark.skipif(shutil.which("git") is None, reason="git not installed"),
+    pytest.mark.deep,
+]
 
 
 @pytest.fixture(autouse=True)

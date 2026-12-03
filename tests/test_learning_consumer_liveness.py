@@ -52,6 +52,9 @@ from personalclaw.workflows import pinned, publish_seam
 from personalclaw.workflows import store as store_mod
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 #: A day in seconds, so the "matured" clock skips in units the horizon is expressed in.
 _DAY = 86400.0
 

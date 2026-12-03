@@ -29,6 +29,8 @@ from personalclaw import record_files
 from personalclaw.agents import routing
 from personalclaw.providers import entity_routes as er
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_settings(monkeypatch, tmp_path):

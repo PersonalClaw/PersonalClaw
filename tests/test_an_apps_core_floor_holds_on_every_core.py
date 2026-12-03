@@ -30,6 +30,9 @@ from personalclaw.apps.core_version import (
 )
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 CANDIDATE = "0.3.0rc1"  # what a release candidate reports once installed (its tag: v0.3.0-rc.1)
 
 

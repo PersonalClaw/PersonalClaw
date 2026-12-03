@@ -25,6 +25,9 @@ from personalclaw.knowledge.artifact_ingest import ArtifactIndexer, ensure_sourc
 from personalclaw.knowledge.connectors.base import without_raw_html
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What a page SHOWS as text about markup — entity-encoded, as any article about HTML writes it.
 SHOWN_MARKUP = (
     "<p>Paste this and a page gets a nested document: "

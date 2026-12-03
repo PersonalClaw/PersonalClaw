@@ -20,6 +20,8 @@ import pytest
 from personalclaw import notification_rules as nr
 from personalclaw.providers import entity_routes as er
 
+pytestmark = pytest.mark.quick
+
 
 def _window_over_now() -> tuple[str, str]:
     """A two-hour quiet window centred on LOCAL now — `notify()` reads the wall clock."""

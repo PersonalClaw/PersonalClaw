@@ -16,6 +16,9 @@ import pytest
 from tools.ci import catalogue
 from tools.ci.__main__ import main
 
+pytestmark = pytest.mark.quick
+
+
 #: A catalogue the rules accept: the merge tier's three security jobs, two security jobs and a
 #: live one in the breadth tier, and an ordinary one beside them.
 _MAIN = """

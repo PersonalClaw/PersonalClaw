@@ -16,7 +16,11 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 from personalclaw.loop import validation as V
+
+pytestmark = pytest.mark.quick
 
 
 def _ok(**over) -> dict:

@@ -44,6 +44,9 @@ from personalclaw.triggers.boot_migrate import migrate_and_arm
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 _BASH = {"inline": {"provider": "bash", "config": {"command": "touch /tmp/ran"}}}
 _NOTIFY = {"inline": {"provider": "notify", "config": {"title_template": "hi"}}}

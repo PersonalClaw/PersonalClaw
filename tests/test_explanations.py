@@ -16,6 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 TABLE = Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "explanations.json"
 
 #: The card's three answers, as it sent them (handlers_system.EXPLAIN_ANSWERS before this change).

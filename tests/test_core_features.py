@@ -48,7 +48,7 @@ from personalclaw.sdk.features import (
     core_has,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: Every name a core has offered. A name leaves this set only with a deliberate break of every app

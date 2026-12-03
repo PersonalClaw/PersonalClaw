@@ -30,6 +30,9 @@ from personalclaw.sdk.security import (
     sign_proxy_request,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _SECRET = "a" * 64
 
 

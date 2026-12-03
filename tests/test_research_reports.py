@@ -40,6 +40,9 @@ from personalclaw.knowledge.research_reports import (
 )
 from personalclaw.schedule import ScheduleDefinition
 
+pytestmark = pytest.mark.deep
+
+
 HOUR = 3600.0
 
 

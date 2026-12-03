@@ -18,11 +18,15 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers.hooks import api_action_providers
 from personalclaw.triggers.models import ZERO_TOKEN_PROVIDERS
+
+pytestmark = pytest.mark.quick
+
 
 SELF_QA = {"selfqa-triage", "selfqa-file-finding", "selfqa-evidence", "selfqa-commit-watch"}
 

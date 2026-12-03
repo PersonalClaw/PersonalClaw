@@ -15,6 +15,8 @@ from library_shared import client, isolate, knowledge_store, metadata, project
 
 from personalclaw.knowledge.session_brief import load_items, project_tag
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

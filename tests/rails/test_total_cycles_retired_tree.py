@@ -10,10 +10,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 import total_cycles_retired_shared
 from rails_repo import REPO
 from total_cycles_retired_shared import _RETIRED
+
+pytestmark = pytest.mark.deep
+
 
 _isolated_home = total_cycles_retired_shared._isolated_home
 

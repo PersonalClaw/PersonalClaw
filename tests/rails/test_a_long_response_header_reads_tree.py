@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_aiohttp_session_takes_the_header_limits():

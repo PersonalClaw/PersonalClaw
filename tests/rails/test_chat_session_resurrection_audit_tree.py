@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 
 import chat_session_resurrection_audit_shared
+import pytest
 import source_index
 from chat_session_resurrection_audit_shared import (
     _CLIENT_NAMED_MUST_GUARD,
@@ -19,6 +20,9 @@ from chat_session_resurrection_audit_shared import (
     SRC,
     scan_source,
 )
+
+pytestmark = pytest.mark.deep
+
 
 _isolate_home = chat_session_resurrection_audit_shared._isolate_home
 

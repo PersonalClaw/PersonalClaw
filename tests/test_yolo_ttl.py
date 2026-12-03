@@ -10,9 +10,12 @@ from __future__ import annotations
 import json
 import time
 
+import pytest
 from chat_test_helpers import _make_state
 
 import personalclaw.config.loader as loader
+
+pytestmark = pytest.mark.quick
 
 
 def test_yolo_active_then_expires(tmp_path, monkeypatch):

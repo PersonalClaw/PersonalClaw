@@ -41,6 +41,9 @@ from personalclaw.documents.limits import (
     assert_archive_within_limits,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _FIXTURES = Path(__file__).parent / "fixtures"
 
 

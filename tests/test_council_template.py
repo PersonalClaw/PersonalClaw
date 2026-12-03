@@ -36,6 +36,9 @@ from personalclaw.workflows.bundled_defs import bundled_root
 from personalclaw.workflows.models import CONTAINER_KINDS, Node, walk
 from personalclaw.workflows.validator import dep_edges_for_root
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = "council"
 SIBLING = "best-of-n"
 

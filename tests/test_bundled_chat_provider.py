@@ -69,6 +69,9 @@ from personalclaw.sdk.local_model import (
 from personalclaw.sdk.prompt import USER_REQUEST_MARKER
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 APP_NAME = "bundled-chat"
 _BUNDLE = NATIVE_DIR / APP_NAME
 

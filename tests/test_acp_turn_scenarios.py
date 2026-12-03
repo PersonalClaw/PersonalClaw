@@ -31,6 +31,8 @@ from personalclaw.acp.types import (
     METHOD_AGENT_SWITCHED,
 )
 
+pytestmark = pytest.mark.deep
+
 
 class _ScriptedStdout:
     """A fake asyncio StreamReader whose readline() returns pre-scripted JSON-RPC frames

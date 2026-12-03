@@ -32,6 +32,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 # A turn's requested calls, as (tool_name, json args).
 Call = tuple[str, str]
 

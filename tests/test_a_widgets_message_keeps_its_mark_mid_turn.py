@@ -19,6 +19,8 @@ from personalclaw.dashboard import chat_intake, running_turn
 from personalclaw.dashboard.chat_queue import shown
 from personalclaw.own_words import WIDGET_ACTION, came_from_a_widget
 
+pytestmark = pytest.mark.deep
+
 
 def test_a_queued_widget_message_keeps_its_mark_on_the_queue_and_on_its_row(tmp_path) -> None:
     """A queued widget's message is marked on the queue, so the page's Edit gives it back

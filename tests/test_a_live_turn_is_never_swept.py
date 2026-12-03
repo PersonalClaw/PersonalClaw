@@ -39,6 +39,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "fakechat"
 OWNER = "4242"
 

@@ -44,6 +44,9 @@ from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _BASH = {"inline": {"provider": "bash", "config": {"command": "touch /tmp/ran"}}}
 _NOTIFY = {"inline": {"provider": "notify", "config": {"title_template": "hi"}}}
 _AGENT = {"inline": {"provider": "invoke-agent", "config": {"task_template": "check the build"}}}

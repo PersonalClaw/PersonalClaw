@@ -30,6 +30,9 @@ from personalclaw import sandbox as sandbox_mod
 from personalclaw.resilience import doctor
 from personalclaw.resilience.doctor import DoctorContext, ProbeResult, Tier
 
+pytestmark = pytest.mark.quick
+
+
 PROBE_ID = "sandbox.cgroup_scopes"
 
 

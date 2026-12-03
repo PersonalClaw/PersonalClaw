@@ -19,6 +19,8 @@ from chat_test_helpers import _make_app, _make_state
 
 from personalclaw.agents import routing
 
+pytestmark = pytest.mark.quick
+
 
 def _profile(specialty="", route_hints=""):
     return SimpleNamespace(specialty=specialty, route_hints=route_hints)

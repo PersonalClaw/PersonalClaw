@@ -25,6 +25,9 @@ from fakes import gateway_stand_in
 
 from personalclaw import cli, cli_server
 
+pytestmark = pytest.mark.deep
+
+
 T = "synthetic.placeholder.not-a-real-token"
 NOW = time.time()
 REPLY = {"token": T, "expires_in": 72000, "expires_at": NOW + 72000, "open_within": 72000}

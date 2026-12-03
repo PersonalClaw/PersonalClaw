@@ -18,6 +18,9 @@ import pytest
 
 from personalclaw import process_facts
 
+pytestmark = pytest.mark.quick
+
+
 PROBE = "ps -Awwo pid=,ppid=,command="
 
 

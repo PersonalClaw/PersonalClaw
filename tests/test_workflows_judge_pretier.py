@@ -32,6 +32,9 @@ from personalclaw.workflows.judge_pretier import (
     run_pretier,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the free rules ──
 
 

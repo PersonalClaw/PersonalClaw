@@ -30,6 +30,8 @@ from typing import Any, Callable
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _home() -> Path:
     from personalclaw.config.loader import config_dir

@@ -15,6 +15,8 @@ import pytest
 import personalclaw.schedule_trigger as st
 from personalclaw import home_gateway
 
+pytestmark = pytest.mark.quick
+
 
 class _Gateway:
     """This home's gateway as ``trigger_schedule_job`` reaches it: what it was sent, and its

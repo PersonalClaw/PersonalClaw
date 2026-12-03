@@ -26,6 +26,8 @@ from personalclaw.loop import manager, store
 from personalclaw.loop import watchdog as W
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

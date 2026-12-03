@@ -8,9 +8,13 @@ hold to.
 from __future__ import annotations
 
 import hook_advisory_status_shared
+import pytest
 import source_index
 import turn_engine
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _isolated = hook_advisory_status_shared._isolated
 

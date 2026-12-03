@@ -39,6 +39,9 @@ import pytest
 
 from personalclaw.workflows import contracts, service
 
+pytestmark = pytest.mark.quick
+
+
 # ── the coercion table ───────────────────────────────────────────────────────────────────
 
 

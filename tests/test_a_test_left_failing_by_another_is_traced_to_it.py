@@ -22,6 +22,9 @@ import pytest
 
 from tools.ci import bisect_pollution as bp
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS_DIR = Path(__file__).resolve().parent
 
 VICTIM = "test_victim.py::test_needs_a_clean_flag"

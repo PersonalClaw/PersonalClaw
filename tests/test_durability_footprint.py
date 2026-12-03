@@ -36,6 +36,8 @@ from personalclaw.durability import footprint
 # code under test opens the file through the stores' has two copies on one database.
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

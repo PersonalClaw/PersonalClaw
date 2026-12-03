@@ -38,6 +38,9 @@ from pathlib import Path
 import pytest
 from licence_governance_shared import _walk, declaration_sites
 
+pytestmark = pytest.mark.quick
+
+
 #: Every spelling measured in the reporting checkout, plus the canonical one. The suffixed
 #: forms are the whole point: each was invisible to `git status` and walked by the census.
 _DEV_HOME_NAMES = (

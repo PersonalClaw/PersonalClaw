@@ -49,6 +49,9 @@ from personalclaw.dashboard.handlers import browse_connector as bc_h
 from personalclaw.dashboard.handlers import devices as devices_h
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 

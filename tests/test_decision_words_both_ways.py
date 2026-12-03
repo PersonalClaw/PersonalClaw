@@ -19,6 +19,8 @@ from personalclaw import approval_decision as D
 from personalclaw import approval_grants
 from personalclaw.llm import events
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.mark.parametrize("row", ROWS, ids=[_id(r) for r in ROWS])
 def test_every_word_decide_returns_is_in_its_set(row, tmp_path) -> None:

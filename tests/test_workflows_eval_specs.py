@@ -13,6 +13,7 @@ Two findings measured here, both encoded as regressions:
   eval exists to check.
 """
 
+import pytest
 from table_rows import row
 
 from personalclaw.workflows import bundled_defs
@@ -26,6 +27,9 @@ from personalclaw.workflows.eval_specs import (
     derive_library_suite,
     suite,
 )
+
+pytestmark = pytest.mark.quick
+
 
 TEMPLATES = sorted(bundled_defs.template_names())
 

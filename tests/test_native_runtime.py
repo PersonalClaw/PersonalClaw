@@ -31,6 +31,8 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 class _ScriptedModel:
     """A ModelProvider whose `complete()` replays a scripted list of turns."""

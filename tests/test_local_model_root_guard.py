@@ -25,6 +25,8 @@ import real_model_root_guard
 
 from personalclaw.local_models import layouts
 
+pytestmark = pytest.mark.deep
+
 
 def test_the_rail_names_a_non_empty_set_of_real_roots():
     roots = real_model_root_guard.forbidden_roots()

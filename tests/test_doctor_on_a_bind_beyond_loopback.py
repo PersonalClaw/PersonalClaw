@@ -26,6 +26,9 @@ from unittest.mock import patch
 import pytest
 from fakes import gateway_stand_in
 
+pytestmark = pytest.mark.deep
+
+
 _OWN_ADDRESS = "10.4.0.12"
 
 

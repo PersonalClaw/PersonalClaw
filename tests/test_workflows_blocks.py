@@ -30,6 +30,8 @@ from personalclaw.workflows.template_lint import (
     lint_template,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_def_registry():

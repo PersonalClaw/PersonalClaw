@@ -28,6 +28,9 @@ from personalclaw.artifacts.deploy import ArtifactDeployStore
 from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.quick
+
+
 PAGE = "<h1>Weekly plan</h1><p>Monday: groceries.</p>"
 LATER_PAGE = "<h1>Weekly plan</h1><p>Saved later, never deployed.</p>"
 

@@ -35,6 +35,9 @@ from personalclaw.evals.matrix import PASSED, MatrixSpec
 from personalclaw.evals.runner import run_matrix
 from personalclaw.evals.scenarios import ScenarioLibraryError
 
+pytestmark = pytest.mark.deep
+
+
 SCENARIO = {
     "name": "s",
     "version": 1,

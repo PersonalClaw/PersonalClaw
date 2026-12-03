@@ -67,7 +67,7 @@ from personalclaw.browse.safety_script import (
     safety_script,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # --------------------------------------------------------------------------------------------

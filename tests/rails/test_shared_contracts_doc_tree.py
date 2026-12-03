@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw import ids
+
+pytestmark = pytest.mark.quick
+
 
 DOC = REPO / "docs" / "architecture" / "shared-contracts.md"
 

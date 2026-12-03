@@ -46,6 +46,9 @@ from unittest import mock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "chat_runner_golden"
 
 

@@ -45,6 +45,9 @@ from personalclaw.dashboard.handlers.skills import (
 from personalclaw.providers import registry as registry_module
 from personalclaw.skills import marketplace
 
+pytestmark = pytest.mark.deep
+
+
 APP = "catalogue-probe"
 MARKET = "probe-catalogue"
 

@@ -24,6 +24,9 @@ import pytest
 from personalclaw.llm.events import EVENT_COMPLETE, AgentEvent
 from personalclaw.tool_providers.portable_schema import schema_issues
 
+pytestmark = pytest.mark.deep
+
+
 # ── the tool list a chat turn builds ─────────────────────────────────────────
 
 

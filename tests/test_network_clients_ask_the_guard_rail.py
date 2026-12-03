@@ -35,6 +35,8 @@ from network_clients_ask_the_guard_rail_shared import (
     unguarded_clients,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def test_every_core_provider_package_is_still_where_the_rail_reads():
     missing = [p for p in _CORE_PROVIDER_PACKAGES if not (_CORE / p).is_dir()]

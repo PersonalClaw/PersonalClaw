@@ -29,6 +29,9 @@ import pytest
 from personalclaw.triggers import claims, reaper
 from personalclaw.triggers.scheduling import CLAIM_MAX_DURATION_SECS, Claim, claim_fire
 
+pytestmark = pytest.mark.quick
+
+
 #: When the claim is taken: by the wall clock, by the awake clock, and by the clock that counts
 #: sleep. The boot began SINCE_BOOT0 before T0.
 T0 = 1_800_000_000.0

@@ -8,6 +8,8 @@ import pytest
 from personalclaw.dashboard.handlers.triggers import api_trigger_create, api_triggers
 from personalclaw.schedule import ScheduleDefinition, ScheduleJob, make_agent_action
 
+pytestmark = pytest.mark.quick
+
 
 def _action(task="m", approval_mode=""):
     config = {"task_template": task}

@@ -34,6 +34,8 @@ from chat_test_helpers import _make_state
 
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

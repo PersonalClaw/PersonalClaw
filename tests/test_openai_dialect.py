@@ -43,6 +43,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.inbound import auth
 from personalclaw.inbound import openai_dialect as dialect
 
+pytestmark = pytest.mark.deep
+
+
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 
 #: Names of BINDABLE providers/vendors — the ones a dialect is tempted to write when a

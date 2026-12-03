@@ -26,6 +26,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.durability import inventory as inv
 from personalclaw.durability.shards import default_shard_dir, export_shards, validate
 
+pytestmark = pytest.mark.deep
+
+
 TOKEN = "fixture-todo-token-0000aaaa1111bbbb2222"
 
 

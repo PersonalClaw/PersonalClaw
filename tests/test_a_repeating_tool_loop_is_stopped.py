@@ -34,6 +34,8 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
 
 def _sig(tool: str, args: dict, result: str) -> str:
     return f"{lb.params_key(tool, args)}\x1f{lb.result_digest(result)}"

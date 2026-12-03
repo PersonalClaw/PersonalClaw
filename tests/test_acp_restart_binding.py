@@ -35,6 +35,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.hooks import ToolHookResult
 from personalclaw.llm.base import EVENT_COMPLETE, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 SESSION = "chat-3-g5"
 HISTORY_KEY = "dashboard:" + SESSION
 

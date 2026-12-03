@@ -21,6 +21,9 @@ from personalclaw.dashboard.chat_handlers import (
     api_nav_resolve_links,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── pure helpers ──
 
 

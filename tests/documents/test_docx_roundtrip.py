@@ -47,6 +47,9 @@ from personalclaw.documents.model import (
 from personalclaw.documents.writers import docx_writer
 from personalclaw.documents.writers.docx_writer import render_docx
 
+pytestmark = pytest.mark.deep
+
+
 _URL = "https://example.invalid/spec"
 _OTHER_URL = "https://example.invalid/other"
 

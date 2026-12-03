@@ -42,6 +42,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLME
 from personalclaw.llm.events import EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 WRITE = '{"path": "notes.md", "content": "x"}'
 #: The agent every turn below runs as: the default agent, which a turn that names none runs as.
 AGENT = "keeper"

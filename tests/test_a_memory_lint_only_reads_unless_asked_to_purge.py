@@ -17,6 +17,9 @@ import pytest
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 OLD = "2020-01-01T00:00:00+00:00"
 
 

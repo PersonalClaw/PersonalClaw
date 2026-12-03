@@ -13,8 +13,13 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+import pytest
+
 from personalclaw.dashboard.handlers.knowledge import _serve_item_path
 from personalclaw.knowledge.store import KnowledgeStore
+
+pytestmark = pytest.mark.quick
+
 
 LIBRARY = "workspace/knowledge/knowledge.db"
 FILES = "workspace/knowledge/files"

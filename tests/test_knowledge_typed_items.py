@@ -18,6 +18,8 @@ from aiohttp.test_utils import make_mocked_request
 import personalclaw.knowledge as K
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.run(coro)

@@ -18,6 +18,8 @@ import pytest
 
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 def _bag(text: str) -> list[float]:
     vec = [0.0] * 64

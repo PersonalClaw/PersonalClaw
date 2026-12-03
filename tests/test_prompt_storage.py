@@ -13,6 +13,8 @@ from personalclaw.prompt_providers.native_provider import (
     _snippet_path,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

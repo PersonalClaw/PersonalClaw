@@ -19,6 +19,9 @@ import pytest
 from personalclaw import session_search as ss
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.quick
+
+
 #: Past the index's ceiling (``_MAX_SESSION_CHARS``) by a margin.
 _FILLER = "nothing to see here " * 11_000
 

@@ -33,6 +33,9 @@ from personalclaw.session import SessionManager
 from personalclaw.subagent import SubagentInfo, SubagentManager
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 WRITE = "write_note"
 READ = "read_note"
 WROTE = {"tool": WRITE, "names": ["notes/plan.md", "# Plan"]}

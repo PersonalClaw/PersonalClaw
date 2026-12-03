@@ -32,6 +32,9 @@ import pytest
 
 from personalclaw.apps import catalog
 
+pytestmark = pytest.mark.deep
+
+
 # The scanners that walk configured sources performing git operations. Both must honour
 # the deadline; historically only bounding one was the easy half-fix.
 _NETWORK_SCANNERS = ("_scan_registries", "_scan_git_sources")

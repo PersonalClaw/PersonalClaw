@@ -17,6 +17,8 @@ import pytest
 from personalclaw import memory_slots
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def _cfg(tmp_path, monkeypatch):

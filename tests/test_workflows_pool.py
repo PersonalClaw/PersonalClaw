@@ -47,6 +47,9 @@ from personalclaw.workflows.pool import (
     sweep_expired,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 
 

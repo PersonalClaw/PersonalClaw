@@ -43,6 +43,8 @@ from personalclaw.workflows.supervisor_policy import (
     policy_for_kind,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

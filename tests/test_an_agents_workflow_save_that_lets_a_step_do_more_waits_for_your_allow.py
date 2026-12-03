@@ -41,6 +41,9 @@ from personalclaw.inbox import OPEN_STATUSES, InboxStore, ItemKind
 from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows.handlers import register_workflow_routes
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "chat-lint"
 NAME = "lint-fixer"
 

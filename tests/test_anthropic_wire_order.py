@@ -41,6 +41,9 @@ from personalclaw.llm.prompt_cache import (
 )
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 # ── guardrail-2: byte-identical when no message is tagged volatile ──
 
 

@@ -12,8 +12,13 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
 from personalclaw import approval_grants
 from personalclaw.llm import events
+
+pytestmark = pytest.mark.deep
+
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "personalclaw"
 

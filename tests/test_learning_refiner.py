@@ -46,6 +46,8 @@ from personalclaw.learning.refiner import (
     top_cluster,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _score(value):
     return CriticScore(scores={name: value for name in CHECK_SCORES})

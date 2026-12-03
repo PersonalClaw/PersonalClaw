@@ -27,6 +27,8 @@ from personalclaw import approval_grants
 from personalclaw.config.editable import _EDITABLE_CONFIG
 from personalclaw.config.loader import AgentConfig
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_shipped_mode_is_the_strictest_the_control_has():
     control = _EDITABLE_CONFIG["agent.approval_mode"]["security"]

@@ -26,7 +26,7 @@ import pytest
 
 from personalclaw.security import ROLE_TOKENS, fence_untrusted, strip_role_tokens
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: One real injection per template family, with the token that must not survive.

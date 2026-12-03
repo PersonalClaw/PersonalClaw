@@ -33,11 +33,15 @@ import types
 from collections.abc import Callable, Iterable
 from typing import Any
 
+import pytest
 from aiohttp import web
 from rails_repo import REPO
 
 from personalclaw.planning.approval_seals import stale_refusal as approval_stale_refusal
 from personalclaw.stale_write import stale_write_refusal
+
+pytestmark = pytest.mark.deep
+
 
 API_TS = REPO / "web" / "src" / "lib" / "api.ts"
 

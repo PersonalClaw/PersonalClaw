@@ -33,7 +33,12 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from personalclaw.apps import catalog as C
+
+pytestmark = pytest.mark.quick
+
 
 _ROOT = Path(__file__).resolve().parents[1]
 

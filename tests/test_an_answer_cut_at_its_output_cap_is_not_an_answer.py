@@ -30,6 +30,9 @@ from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
+
 HERE, HERE_REF = "here", "here:tiny"
 RELAY, RELAY_REF = "relay", "relay:swift"
 #: The Background output limit a chore is held to (``background.max_output_tokens``).

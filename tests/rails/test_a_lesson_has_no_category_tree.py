@@ -9,10 +9,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 
 import personalclaw
 from personalclaw import mcp_memory
+
+pytestmark = pytest.mark.quick
+
 
 BUNDLED = Path(personalclaw.__file__).parent / "skills" / "bundled"
 

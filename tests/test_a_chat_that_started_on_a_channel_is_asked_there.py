@@ -35,6 +35,9 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 from personalclaw.dashboard import channel_messages
 
+pytestmark = pytest.mark.quick
+
+
 ORIGIN, OTHER = "achat", "zchat"  # name order: ORIGIN is also who the old default order asked
 
 

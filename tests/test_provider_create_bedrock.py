@@ -13,9 +13,12 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import providers as H
+
+pytestmark = pytest.mark.quick
 
 
 async def _coro(v):

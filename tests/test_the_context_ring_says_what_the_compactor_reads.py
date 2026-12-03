@@ -25,6 +25,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 SERVED = 32_768
 
 

@@ -16,7 +16,7 @@ from personalclaw.workflows.models import Node
 _isolated_home = workflows_controller_shared._isolated_home
 
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 class TestPerNodeStallWindow:

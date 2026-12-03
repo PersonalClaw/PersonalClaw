@@ -18,8 +18,11 @@ import json
 import re
 import shlex
 
+import pytest
 import yaml
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
 
 
 def _deployment_commands() -> list[tuple[str, list[str]]]:

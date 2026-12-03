@@ -33,6 +33,9 @@ from personalclaw.tool_providers.calendar_events import (
     create_calendar_tools_provider,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _ZONE = "America/Toronto"
 
 #: Her calendar's shape: a weekly event whose place is its LOCATION, an all-day trip whose DTEND

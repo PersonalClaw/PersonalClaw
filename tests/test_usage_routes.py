@@ -25,6 +25,9 @@ from personalclaw import usage_ledger as ul
 from personalclaw.dashboard.handlers.usage import register_usage_routes
 from personalclaw.usage_ledger import TurnUsage
 
+pytestmark = pytest.mark.deep
+
+
 ZONE = "America/Toronto"
 
 #: 20:01 on 1 October in Toronto: the UTC date is already the 2nd, her day is still the 1st.

@@ -28,6 +28,9 @@ from test_ci_jobs import (  # noqa: F401 - the job tests' autouse fixtures, by n
 
 from tools.ci import catalogue, jobs, run
 
+pytestmark = pytest.mark.quick
+
+
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "ci" / "allow_userns.sh"
 SETTING = "kernel.apparmor_restrict_unprivileged_userns"

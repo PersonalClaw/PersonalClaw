@@ -20,6 +20,8 @@ from test_subagent import _mock_ctx_builder, _mock_sessions
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TOOL_RESULT, LLMEvent
 from personalclaw.subagent import SubagentManager
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.asyncio
 async def test_the_manager_relays_a_declined_call_and_nothing_else() -> None:

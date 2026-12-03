@@ -48,6 +48,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "fakechat"
 OWNER = "4242"
 STRANGER = "5151"

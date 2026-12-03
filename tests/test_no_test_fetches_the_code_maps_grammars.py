@@ -24,6 +24,9 @@ import tool_homes
 from personalclaw import net
 from personalclaw.codegraph import grammars
 
+pytestmark = pytest.mark.quick
+
+
 THE_RELEASES = "https://github.com/xberg-io/tree-sitter-language-pack/releases/download"
 
 

@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import routing_policy_shared
 from routing_policy_shared import BRIDGE
+
+pytestmark = pytest.mark.quick
+
 
 _ollama_is_installed = routing_policy_shared._ollama_is_installed
 

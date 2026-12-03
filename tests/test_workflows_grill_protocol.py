@@ -33,6 +33,8 @@ from personalclaw.workflows.grill_protocol import (
 from personalclaw.workflows.human_input import AskKind
 from personalclaw.workflows.intent import Intent, Rigor
 
+pytestmark = pytest.mark.quick
+
 
 def q(key: str, text: str = "", **kw) -> Question:
     return Question(key=key, text=text or f"question {key}?", **kw)

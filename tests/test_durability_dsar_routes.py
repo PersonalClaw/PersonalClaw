@@ -20,6 +20,8 @@ from signed_in_sessions import without_sign_in
 
 from personalclaw.gateway_base import LiveGateway
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

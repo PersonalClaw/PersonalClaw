@@ -34,6 +34,9 @@ import pytest
 
 from personalclaw.evals import provenance
 
+pytestmark = pytest.mark.deep
+
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # ── the word ─────────────────────────────────────────────────────────────────

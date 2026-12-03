@@ -34,6 +34,8 @@ from personalclaw.workflows.macros import (
 )
 from personalclaw.workflows.validator import validate_spec
 
+pytestmark = pytest.mark.quick
+
 
 def _pipeline(spec: dict) -> dict:
     """Macros expanded THEN blocks resolved — the exact order `author_def` uses. The judge panel

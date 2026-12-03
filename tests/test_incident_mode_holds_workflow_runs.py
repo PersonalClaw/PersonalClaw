@@ -29,6 +29,9 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 TEMPLATE = "general-project"
 
 

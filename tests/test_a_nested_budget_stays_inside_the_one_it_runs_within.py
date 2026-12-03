@@ -35,6 +35,9 @@ from personalclaw.guardrails.budgets import (
 from personalclaw.guardrails.failure import BudgetExceededError
 from personalclaw.guardrails.model_call import admit_call
 
+pytestmark = pytest.mark.quick
+
+
 #: What one call costs, and the model it is a call to.
 PER_CALL = 0.20
 REF = "cloud-a:model-a"

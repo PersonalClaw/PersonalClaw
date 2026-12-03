@@ -16,6 +16,9 @@ import pytest
 
 from tools.ci import codeql_issues
 
+pytestmark = pytest.mark.quick
+
+
 REPO = "o/r"
 BOT = {"login": "github-actions[bot]", "type": "Bot"}
 LABELLED = [{"name": codeql_issues.LABEL}]

@@ -18,6 +18,8 @@ import pytest
 
 from personalclaw.mcp_core import _call_tool_inner
 
+pytestmark = pytest.mark.deep
+
 
 def _skill(
     library: Path,

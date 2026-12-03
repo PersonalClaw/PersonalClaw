@@ -35,6 +35,8 @@ from personalclaw.approval_answer import YOU
 from personalclaw.dashboard.chat import run_chat
 from personalclaw.inbox import OPEN_STATUSES
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _measured_context(world):  # noqa: F811 - the imported fixture, by name

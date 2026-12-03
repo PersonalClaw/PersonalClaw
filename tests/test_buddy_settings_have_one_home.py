@@ -28,7 +28,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.apps.permissions import app_request_denial, owner_only_api_reason
 from personalclaw.dashboard.ws_state import OWNER_FRAMES, DashboardWebSocketState, frame_subject
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: The v0.3.0 knobs, and nothing else (#3901's approved update).
 KNOBS = {"show", "window", "tray", "dock", "notifications", "away_after_secs"}

@@ -17,6 +17,8 @@ import pytest
 from personalclaw import snapshot
 from personalclaw.workflows import store, versions
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch) -> Path:

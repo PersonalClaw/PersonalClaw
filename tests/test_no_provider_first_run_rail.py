@@ -62,6 +62,9 @@ from personalclaw.providers.provider_bridge import (
 )
 from personalclaw.suggestions import _FALLBACK_SUGGESTIONS, generate_suggestions
 
+pytestmark = pytest.mark.quick
+
+
 # The surfaces this rail covers. A set, not prose, so it is greppable and a new surface
 # is a one-line addition here + a probe below. Anything model-dependent and first-run
 # NOT in this set is the rail's declared blind spot.

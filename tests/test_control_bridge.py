@@ -29,6 +29,8 @@ import pytest
 
 from personalclaw.inbound import bridge
 
+pytestmark = pytest.mark.deep
+
 
 class _State:
     """The DashboardState methods the bridge actually calls. ``focused`` is whether a dashboard

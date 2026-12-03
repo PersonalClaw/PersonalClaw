@@ -26,6 +26,9 @@ from personalclaw.service import linux as svc_linux
 from personalclaw.service import macos as svc_macos
 from personalclaw.service.common import COMMAND_SAID_CHARS
 
+pytestmark = pytest.mark.quick
+
+
 #: A login a child can print: a proxy URL with its password in it.
 PASSWORD = "hunter2-proxy-pass"
 LOGIN_URL = f"http://ada:{PASSWORD}@proxy.example.com:3128"

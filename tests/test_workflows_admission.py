@@ -30,6 +30,9 @@ from personalclaw.workflows.admission import (
 from personalclaw.workflows.models import Node
 from personalclaw.workflows.tick import frontier
 
+pytestmark = pytest.mark.quick
+
+
 LANE_REQ = AdmissionRequest(scope=Scope.LANE, key="llm")
 
 

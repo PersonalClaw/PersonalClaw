@@ -5,8 +5,12 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
 import source_index
 from workflows_judge_contract_shared import _repo_src
+
+pytestmark = pytest.mark.quick
+
 
 #: The ENFORCEMENT entry points production must reach DIRECTLY. The TYPES are deliberately
 #: absent: `judge_actors` imports `Isolation` and `judge_pretier` imports `FallbackCheck`, and

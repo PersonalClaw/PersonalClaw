@@ -8,6 +8,10 @@ hold to.
 from __future__ import annotations
 
 import onboarding_state_shared
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 _isolate_home = onboarding_state_shared._isolate_home
 

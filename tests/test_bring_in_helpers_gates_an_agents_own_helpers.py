@@ -35,6 +35,9 @@ from personalclaw.dashboard.server import INTERNAL_ROUTES, MIXED_INTERNAL_ROUTES
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.subagent import SubagentInfo
 
+pytestmark = pytest.mark.deep
+
+
 SECRET = "the-internal-credential-for-these-tests"
 PORT = 10000
 

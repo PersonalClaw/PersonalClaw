@@ -30,6 +30,9 @@ from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
+
 ENTRY, REF = "relay", "relay:swift"
 #: A model on this machine an Incognito chat can run on; no chain names it.
 HERE, HERE_REF = "here", "here:tiny"

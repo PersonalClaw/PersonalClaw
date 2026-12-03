@@ -45,7 +45,7 @@ from personalclaw.proactive.proposals import Proposal
 from personalclaw.sel import sel
 from personalclaw.testing.channel_conformance import CapturingState
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 RUN = "run-morning-digest"
 TRIGGER = "system:triage:digest"

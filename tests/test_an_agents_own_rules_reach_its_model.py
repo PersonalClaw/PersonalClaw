@@ -38,6 +38,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = "oncall-triage"
 LIMIT_RULE = "Keep the answer under 200 words unless I ask for more."
 RULES = (

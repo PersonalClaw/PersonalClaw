@@ -30,6 +30,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.ending_sentence import SPEND_CAP, step_cause
 from personalclaw.workflows.models import FailureClass, InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 TEMPLATE = loop_aliases.KIND_TO_TEMPLATE["general"]
 
 

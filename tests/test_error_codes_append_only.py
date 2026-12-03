@@ -25,7 +25,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from personalclaw.errors import ERROR_CODES
+
+pytestmark = pytest.mark.quick
+
 
 # The codes released as of the initial baseline. APPEND a row
 # here only when a code is actually released; never edit or delete an existing

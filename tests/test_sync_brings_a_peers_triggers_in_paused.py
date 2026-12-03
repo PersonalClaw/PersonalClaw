@@ -15,11 +15,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw.durability import inventory as inv
 from personalclaw.durability import reconcile
 from personalclaw.snapshot import _merge_triggers
 from personalclaw.triggers.models import Trigger, parse_trigger
 from personalclaw.triggers.store import RUNTIME_FIELDS, TriggerStore
+
+pytestmark = pytest.mark.quick
+
 
 #: A value for each runtime field that proves it came from the peer.
 PEER_RUNTIME = {

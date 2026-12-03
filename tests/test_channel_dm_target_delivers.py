@@ -29,6 +29,9 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID
 from personalclaw.dashboard import channel_messages
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "fakechat"
 OWNER = "4242"
 

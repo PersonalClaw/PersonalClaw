@@ -26,6 +26,9 @@ from personalclaw.subagent import SubagentInfo
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER_ID = "clock:nightly-digest"
 
 

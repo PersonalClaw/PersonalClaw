@@ -17,6 +17,9 @@ from running_a_turn_again_census_shared import _called, _functions, _send_again_
 
 import personalclaw
 
+pytestmark = pytest.mark.quick
+
+
 SRC = Path(personalclaw.__file__).resolve().parent
 
 

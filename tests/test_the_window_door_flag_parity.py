@@ -27,6 +27,9 @@ from personalclaw.dashboard.handlers_system import api_healthz
 from personalclaw.dashboard.session_store import ISSUER_READY
 from personalclaw.dashboard.sign_in_pair import WINDOW_DOOR
 
+pytestmark = pytest.mark.quick
+
+
 SECRET = "the-local-secret-of-this-start"
 DESKTOP = Path(__file__).resolve().parent.parent / "desktop"
 _HOME_GATEWAY = DESKTOP / "homeGateway.js"

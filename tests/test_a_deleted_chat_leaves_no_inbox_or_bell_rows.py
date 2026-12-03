@@ -34,7 +34,7 @@ from personalclaw.inbox import (
     set_item_status,
 )
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 PURPOSE = "Clear the build folder before the release"
 ARGUMENTS = "rm -rf build/orchard-release"

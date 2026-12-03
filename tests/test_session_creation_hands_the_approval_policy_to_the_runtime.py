@@ -28,6 +28,8 @@ from personalclaw.config import AppConfig
 from personalclaw.session import SessionManager
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 class _Model:
     supports_tools = True

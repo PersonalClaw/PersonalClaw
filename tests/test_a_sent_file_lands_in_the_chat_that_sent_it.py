@@ -23,7 +23,7 @@ from chat_test_helpers import _make_state
 from personalclaw.dashboard.handlers.files import api_outbox_notify
 from personalclaw.subagent import SubagentInfo, SubagentManager
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 #: The headers the tool server sends with each internal call (``mcp_core._internal_headers``).
 AS_A = {"X-Internal-Secret": "the-gateways-own", "X-Session-Key": "dashboard:chat-a"}

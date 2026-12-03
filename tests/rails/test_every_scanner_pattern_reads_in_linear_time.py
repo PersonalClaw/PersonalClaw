@@ -20,7 +20,11 @@ from re import _constants as k  # type: ignore[attr-defined]
 from re import _parser as parser  # type: ignore[attr-defined]
 from typing import Any
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 MODULES = (
     "personalclaw.supply_chain",

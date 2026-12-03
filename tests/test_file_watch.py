@@ -10,6 +10,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.handlers import api_file_watch
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app() -> web.Application:
     app = web.Application()

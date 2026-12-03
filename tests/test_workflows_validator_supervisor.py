@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from workflows_validator_supervisor_shared import _count_policy_callers
 
 from personalclaw.workflows import supervisor_policy as sp
@@ -26,6 +27,9 @@ from personalclaw.workflows.supervisor_policy import (
     parse_supervisor_policy,
 )
 from personalclaw.workflows.validator import validate_spec
+
+pytestmark = pytest.mark.quick
+
 
 # ── helpers ──
 

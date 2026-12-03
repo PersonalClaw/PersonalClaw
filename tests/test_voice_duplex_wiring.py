@@ -24,6 +24,9 @@ from personalclaw.voice.duplex import (
     VOICE_DISCLAIMER,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _SPOKEN = "The deployment finished and everything looks healthy."
 
 

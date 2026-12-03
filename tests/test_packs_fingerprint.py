@@ -35,6 +35,9 @@ from personalclaw.packs import bundled as pack_bundled
 from personalclaw.packs import fingerprint as fp
 from personalclaw.packs import update as pack_update
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures ──────────────────────────────────────────────────────────────────
 
 

@@ -39,6 +39,9 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 _REPO = Path(__file__).resolve().parents[1]
 _DOCKERFILES = sorted((_REPO / "deploy" / "docker").glob("Dockerfile*"))
 

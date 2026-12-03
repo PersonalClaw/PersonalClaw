@@ -21,6 +21,8 @@ from personalclaw.dashboard.handlers_inbox import api_inbox_send
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemStatus
 from personalclaw.inbox_service import InboxService
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_inbox_files(monkeypatch, tmp_path):

@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from python_children_in_the_desktop_app_shared import _REPO, _declared
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = _REPO / "src" / "personalclaw"
 

@@ -37,6 +37,9 @@ from personalclaw.acp.permission_authority import (
     sanitize_mode,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: codex-acp's declared ``configId="mode"`` option values, verbatim from a live
 #: ``session/new`` snapshot. The whole point of the fix is that the host may only
 #: ever put one of THESE on the wire for codex.

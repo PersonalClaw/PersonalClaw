@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import tomllib
 
+import pytest
 import source_index
 import yaml
 from dependency_bounds_shared import (
@@ -17,6 +18,8 @@ from dependency_bounds_shared import (
     _REPO_ROOT,
     _declarations,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_client_the_openai_bound_protects_is_still_handed_to_the_sdk() -> None:

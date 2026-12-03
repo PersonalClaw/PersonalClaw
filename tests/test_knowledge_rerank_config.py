@@ -25,6 +25,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.config.editable import _EDITABLE_CONFIG
 from personalclaw.config.loader import AppConfig, KnowledgeConfig
 
+pytestmark = pytest.mark.quick
+
+
 _FIELDS: tuple[tuple[str, object], ...] = (
     ("rerank_enabled", False),
     ("rerank_candidates", 20),

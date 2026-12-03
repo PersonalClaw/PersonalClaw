@@ -33,6 +33,8 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 class _Tools(ToolProvider):
     """A tool that declares it only reads, and one that declares a change; neither asks."""

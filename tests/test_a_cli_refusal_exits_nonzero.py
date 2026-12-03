@@ -27,6 +27,9 @@ import pytest
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 _BASH = {"inline": {"provider": "bash", "config": {"command": "touch /tmp/ran"}}}
 _AGENT = {
     "inline": {

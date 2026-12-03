@@ -44,6 +44,9 @@ from personalclaw.computer_use import driver_host, enable_state, gate, policy, s
 from personalclaw.computer_use import tools as ct
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.deep
+
+
 _isolated = computer_use_dispatch_shared._isolated
 
 ARMED_APP = "TextEdit"

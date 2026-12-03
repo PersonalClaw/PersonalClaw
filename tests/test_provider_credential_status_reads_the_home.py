@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @dataclass
 class _Entry:

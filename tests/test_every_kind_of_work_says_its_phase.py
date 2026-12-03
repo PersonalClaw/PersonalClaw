@@ -22,6 +22,8 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
+
 from personalclaw import work_phase, workref
 from personalclaw.loop.loop import ATTENTION_STATUSES, ENDED_STATUSES, LoopStatus
 from personalclaw.work_phase import (
@@ -36,6 +38,9 @@ from personalclaw.work_phase import (
 )
 from personalclaw.workflows.human_input import AskKind
 from personalclaw.workflows.models import ENDED_RUN_STATUSES, RunStatus
+
+pytestmark = pytest.mark.quick
+
 
 #: The two statuses a loop's views derive (``web/src/lib/loopStatus.ts``'s
 #: ``effectiveLoopStatus``): a running loop incident mode holds, and a finished loop that stopped at

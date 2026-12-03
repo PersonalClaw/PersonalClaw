@@ -31,6 +31,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.quick
+
+
 #: A command that can never resolve: nothing here is ever started.
 COMMAND = "/nonexistent/pc-fixture-mcp"
 CLAUDE_SERVER = "weather-fixture"

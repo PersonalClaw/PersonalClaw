@@ -7,7 +7,10 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 from spawn_ceiling_audit_shared import _CEILING_WRAPPED, _OPERATOR_EXEMPT, _census
+
+pytestmark = pytest.mark.deep
 
 
 def test_every_spawn_site_is_classified():

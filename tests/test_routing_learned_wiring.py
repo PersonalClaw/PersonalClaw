@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw.routing import policy, stats
 
+pytestmark = pytest.mark.quick
+
 
 def _fold(home: Path, rows: dict[str, tuple[int, float]]) -> None:
     """A real routing_stats.json, written through the producer's own shape."""

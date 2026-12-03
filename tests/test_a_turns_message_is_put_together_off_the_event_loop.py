@@ -22,6 +22,9 @@ from personalclaw.context_headroom import Headroom, HeadroomState, Window
 from personalclaw.dashboard import chat_runner
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: How long the stand-in assembly waits, as the embedding round trips of a slow model do.
 ASSEMBLY_SECS = 0.8
 

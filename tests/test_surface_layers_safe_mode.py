@@ -19,11 +19,15 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
 import surface_layers_safe_mode_shared
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw import surface_layers
+
+pytestmark = pytest.mark.deep
+
 
 _clean_latch = surface_layers_safe_mode_shared._clean_latch
 

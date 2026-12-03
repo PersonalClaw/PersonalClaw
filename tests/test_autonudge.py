@@ -25,6 +25,9 @@ from personalclaw.triggers import nudge as N
 from personalclaw.triggers.nudge import AutoNudgeService, NudgeLoop
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 
 

@@ -17,7 +17,7 @@ from personalclaw.proactive.manifest import SOURCE_RUN, build_manifest, render_m
 from personalclaw.workflows import ownership, store
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What each chat's run says, planted so the test can look for the words themselves.
 TEMPORARY = ("harbour-plan", "a Temporary chat's step read the harbour lease")

@@ -31,6 +31,9 @@ from personalclaw.dashboard.token_auth import (
 )
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 

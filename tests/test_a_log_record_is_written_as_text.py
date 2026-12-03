@@ -23,7 +23,7 @@ import pytest
 from personalclaw import cli
 from personalclaw.security import MaskingFormatter
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Characters a terminal acts on rather than shows, around a tab, which is ordinary text.
 ACTS = "ok\x1b\rdone\x07\tx\u202eend"

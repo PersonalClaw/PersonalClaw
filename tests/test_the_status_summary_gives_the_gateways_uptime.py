@@ -14,6 +14,7 @@ import json
 import time
 from unittest.mock import MagicMock
 
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 
@@ -21,6 +22,8 @@ from personalclaw.dashboard import handlers_system
 from personalclaw.dashboard.handlers import updates as _updates_mod
 from personalclaw.dashboard.state import DashboardState
 from personalclaw.stats import Stats
+
+pytestmark = pytest.mark.quick
 
 
 def _status(monkeypatch, *, started_ago: float) -> dict:

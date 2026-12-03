@@ -17,6 +17,8 @@ front depends on:
 
 from __future__ import annotations
 
+import pytest
+
 import personalclaw.documents as core_documents
 from personalclaw.documents.from_markup import deck_from_markdown as core_deck_from_markdown
 from personalclaw.documents.pptx_parser import parse_pptx
@@ -46,6 +48,9 @@ from personalclaw.sdk.documents import (
     sheet_from_dict,
     sheet_to_dict,
 )
+
+pytestmark = pytest.mark.quick
+
 
 BRIEF = """# Launch review
 

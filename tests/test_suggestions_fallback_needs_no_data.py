@@ -23,7 +23,12 @@ user state**. Copy can change freely; only a dead end coming back reds the gate.
 import re
 from pathlib import Path
 
+import pytest
+
 from personalclaw import suggestions
+
+pytestmark = pytest.mark.quick
+
 
 #: Words that make a suggestion depend on history the fallback state does not have. Each one is
 #: taken from an entry that actually shipped, so this is a measured list rather than a guessed one.

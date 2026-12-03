@@ -44,6 +44,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.handlers import legibility as handler
 from personalclaw.legibility import discover as dc
 
+pytestmark = pytest.mark.quick
+
+
 NOT_ENGAGED: dict[str, bool] = {}
 
 JUNK = (

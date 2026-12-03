@@ -25,6 +25,8 @@ import pytest
 from personalclaw.approval_grants import ToolDecision
 from personalclaw.llm_helpers import LLMEvent
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _the_channel_knows_its_owner(monkeypatch):

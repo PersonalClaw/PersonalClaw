@@ -28,6 +28,9 @@ from test_the_list_and_detail_serve_the_last_phase_frame import _served
 
 from personalclaw.dashboard import chat_phase
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "chat-queue-1"
 
 

@@ -22,6 +22,8 @@ from personalclaw.evals.matrix import (
 )
 from personalclaw.evals.pinning import RunPin
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def eval_home(tmp_path, monkeypatch):

@@ -20,6 +20,8 @@ from personalclaw.loop import plan_walkthrough as pw
 from personalclaw.loop import store
 from personalclaw.loop.loop import LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def planner(tmp_path) -> tuple[Path, Path, list[str]]:

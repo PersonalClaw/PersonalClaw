@@ -19,6 +19,9 @@ from personalclaw.dashboard.api_version_gate import (
     is_gated,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── The resolution rule, at the function ──────────────────────────────────────
 #
 # `negotiate` takes the window as call-time arguments precisely so these cases are

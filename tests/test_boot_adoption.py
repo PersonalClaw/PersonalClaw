@@ -41,7 +41,7 @@ from personalclaw.workflows import watchdog as run_watchdog
 
 _SRC = Path(__file__).resolve().parent.parent / "src" / "personalclaw"
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

@@ -14,7 +14,11 @@ import asyncio
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from personalclaw.dashboard.state import _ChatSession
+
+pytestmark = pytest.mark.quick
 
 
 class _Nudge:

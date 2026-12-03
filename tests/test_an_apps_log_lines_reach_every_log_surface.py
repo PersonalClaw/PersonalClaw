@@ -40,6 +40,9 @@ from personalclaw.config.loader import config_dir
 from personalclaw.dashboard.handlers import updates
 from personalclaw.providers import registry as registry_module
 
+pytestmark = pytest.mark.deep
+
+
 APP = "log-probe"
 
 _PROVIDER_PY = '''

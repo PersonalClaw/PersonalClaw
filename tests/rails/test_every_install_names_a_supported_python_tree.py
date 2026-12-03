@@ -8,6 +8,7 @@ hold to.
 from __future__ import annotations
 
 import every_install_names_a_supported_python_shared
+import pytest
 from every_install_names_a_supported_python_shared import (
     _ROOT,
     _files,
@@ -16,6 +17,9 @@ from every_install_names_a_supported_python_shared import (
     names_a_supported_python,
     requires_python,
 )
+
+pytestmark = pytest.mark.quick
+
 
 pc_python = every_install_names_a_supported_python_shared.pc_python
 

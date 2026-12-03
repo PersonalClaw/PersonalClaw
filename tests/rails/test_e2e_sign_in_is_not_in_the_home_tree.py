@@ -26,6 +26,9 @@ import pytest
 
 from tests.rails.rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 HARNESS = REPO / "web" / "e2e"
 RUN_PLACES = HARNESS / "runPlaces.ts"
 AUTH_SETUP = HARNESS / "auth.setup.ts"

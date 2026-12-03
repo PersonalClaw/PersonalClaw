@@ -60,6 +60,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.session import SessionManager
 from personalclaw.skills import ephemeral
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 KEY = f"dashboard:{CHAT}"
 #: How long a Stop waits for the agent to answer it before it ends the agent's process.

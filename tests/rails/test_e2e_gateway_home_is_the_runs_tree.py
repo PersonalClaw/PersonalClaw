@@ -49,6 +49,9 @@ from personalclaw.workflows.secrets import SECRET_KEY_HINTS, SECRET_KEY_WORD_HIN
 from personalclaw.workflows.workspace import looks_secret
 from tests.rails.rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 WEB = REPO / "web"
 RUN_PLACES = WEB / "e2e" / "runPlaces.ts"
 CONFIG = WEB / "playwright.config.ts"

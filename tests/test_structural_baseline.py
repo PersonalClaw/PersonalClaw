@@ -68,6 +68,9 @@ import pytest
 from scripts import gate_report
 from scripts import generate_structural_baseline as gen
 
+pytestmark = pytest.mark.deep
+
+
 # The forbidden-to-raise sentence, asserted present in both the generator and this test so the
 # forbidden-to-raise doc line cannot silently be dropped.
 _FORBIDDEN_TO_RAISE = "never to regenerate"

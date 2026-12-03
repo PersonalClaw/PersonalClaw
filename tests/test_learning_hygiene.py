@@ -12,7 +12,7 @@ from personalclaw.learning import hygiene
 from personalclaw.learning.hygiene import MIN_EVIDENCE_DEFAULT
 from personalclaw.security import fence_untrusted
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # ── untrusted content is invisible ──

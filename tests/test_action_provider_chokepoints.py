@@ -49,6 +49,9 @@ from action_provider_chokepoints_shared import (
     _source,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: Any one of these, present in the module, satisfies the invariant. A LIST rather than one name
 #: because the sites legitimately differ: an unattended fire is gated by the kill switch, a manual
 #: fire by `manual_refusal`, and a store-backed fire additionally walks the whole `firepath`.

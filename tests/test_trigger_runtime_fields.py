@@ -19,9 +19,14 @@ import dataclasses
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw.snapshot import _merge_triggers
 from personalclaw.triggers.models import Trigger, parse_trigger
 from personalclaw.triggers.store import RUNTIME_FIELDS
+
+pytestmark = pytest.mark.quick
+
 
 #: What a trigger IS — authored, or attributed where it was made — and so what a merge carries into
 #: another home. Everything else on the entity is one home's (`RUNTIME_FIELDS`): what has happened

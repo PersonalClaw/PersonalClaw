@@ -14,8 +14,12 @@ from __future__ import annotations
 
 import argparse
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _CLI_REFERENCE = REPO / "docs" / "reference" / "cli.md"
 

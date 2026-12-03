@@ -28,7 +28,7 @@ from personalclaw.hooks import HOOK_EVENTS, ScriptHook, ScriptHookStore
 from personalclaw.security import is_fenced
 from personalclaw.triggers import grants
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: What each event's context carries, as its fire site builds it.

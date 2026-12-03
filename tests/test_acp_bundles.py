@@ -32,6 +32,9 @@ from personalclaw.llm.acp_agent import ACP_AGENT_CAPABILITY
 from personalclaw.llm.acp_agent import _factory as acp_factory
 from personalclaw.llm.registry import get_default_registry, reset_default_registry
 
+pytestmark = pytest.mark.quick
+
+
 # The claude-code / codex ACP bundles are standalone APPS now (apps/<name>-agent/).
 # Load their provider modules the way the app loader does (from the app dir under a
 # namespaced module name) so this suite keeps exercising the real bundle wiring +

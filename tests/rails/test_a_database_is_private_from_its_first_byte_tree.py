@@ -11,8 +11,12 @@ import ast
 from pathlib import Path
 
 import a_database_is_private_from_its_first_byte_shared
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _the_usual_umask = a_database_is_private_from_its_first_byte_shared._the_usual_umask
 

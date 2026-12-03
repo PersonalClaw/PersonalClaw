@@ -41,6 +41,9 @@ from session_key_census_shared import (
 from personalclaw import session_keys
 from personalclaw.guardrails.policy import is_unattended_session
 
+pytestmark = pytest.mark.quick
+
+
 PACKAGE = SRC / "personalclaw"
 
 

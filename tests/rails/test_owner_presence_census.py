@@ -36,9 +36,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
 from aiohttp import web
 
 from personalclaw.dashboard import owner_presence
+
+pytestmark = pytest.mark.deep
+
 
 #: Routes that mint a session and are the sign-in the presence window counts from: each one
 #: redeems a credential of its own, so asking it for a recent sign-in would be circular.

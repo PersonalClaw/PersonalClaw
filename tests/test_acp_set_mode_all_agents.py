@@ -18,6 +18,8 @@ import pytest
 from personalclaw.acp.client import CLIENT_NAME, AcpClient
 from personalclaw.acp.types import METHOD_SET_MODE
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeSession:
     def __init__(self, sid="sess-123"):

@@ -20,6 +20,9 @@ import pytest
 from personalclaw.guardrails.failure import NO_ROOM, SPENT, BudgetExceededError, budget_refusal
 from personalclaw.llm_helpers import humanize_provider_error
 
+pytestmark = pytest.mark.quick
+
+
 #: The refusal as it was measured: 3.944 of a $4.00 daily cap spent, eleven calls unpriced, and a
 #: call to a paid model that may cost $0.299. The model is invented.
 _SAID = (

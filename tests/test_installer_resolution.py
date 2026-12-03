@@ -23,6 +23,9 @@ import pytest
 
 from personalclaw import _installer
 
+pytestmark = pytest.mark.quick
+
+
 env = installer_resolution_shared.env
 
 

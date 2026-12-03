@@ -27,6 +27,9 @@ from personalclaw.config import loader
 from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 
+pytestmark = pytest.mark.deep
+
+
 CURRENT = "correct-horse-battery-staple"
 NEW = "a-new-and-longer-passphrase"
 

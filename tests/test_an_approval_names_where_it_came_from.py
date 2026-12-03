@@ -32,6 +32,9 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 from personalclaw.llm_helpers import LLMEvent
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "achat"
 
 

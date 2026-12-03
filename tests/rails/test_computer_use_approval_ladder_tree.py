@@ -11,8 +11,12 @@ import ast
 from pathlib import Path
 
 import computer_use_approval_ladder_shared
+import pytest
 
 from personalclaw.computer_use import enable_state
+
+pytestmark = pytest.mark.quick
+
 
 _isolated = computer_use_approval_ladder_shared._isolated
 

@@ -42,7 +42,7 @@ from personalclaw.browse.loop import (
 )
 from personalclaw.security import is_fenced
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 INDEX_URL = "https://example.test/docs"

@@ -47,6 +47,9 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.deep
+
+
 #: The chat the agent CLI's tool server serves, as the gateway names it to that process.
 KEY = "dashboard:chat-cli-workflows"
 #: A Temporary chat on the agent CLI, and the model its turn runs on (an invented name).

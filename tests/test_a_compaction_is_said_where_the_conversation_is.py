@@ -34,6 +34,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.quick
+
+
 TELEGRAM_CHAT = "-1001234567890"
 SLACK_CHANNEL = "C0123ABC456"
 SLACK_THREAD = "1712793600.000100"

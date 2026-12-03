@@ -47,7 +47,7 @@ from personalclaw.config.credentials import (
 )
 from personalclaw.config.loader import AppConfig
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 _KEY = "SH1_TEST_TOKEN"

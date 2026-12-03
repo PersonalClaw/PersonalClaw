@@ -25,6 +25,8 @@ from personalclaw.knowledge.alias_prepass import (
     link_known_entities,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture()
 def store(tmp_path):

@@ -87,6 +87,66 @@ This is not a claim that any past "N mutations applied, N caught" result was
 wrong. It is that nothing enforced the invariant, so no past claim was
 self-certifying. From here the run enforces the bytecode half.
 
+## Quick and deep
+
+Every test module names one tier in its own top-level `pytestmark`:
+`pytest.mark.quick` or `pytest.mark.deep`, alone or in a list beside a mark it
+already has (`pytestmark = [pytest.mark.security, pytest.mark.quick]`).
+
+- **Quick** runs on every change. A quick test is hermetic (no network, no
+  shared state), deterministic (no fixed sleep, no assertion on how long
+  something took) and tests behaviour at a module's public seam. The whole tier
+  fits in 5 minutes of wall time on one 4-worker slot. `make quick`.
+- **Deep** is the rest: child-process gateways, timing and budget benches, long
+  censuses, large property runs. A change runs the deep tests of the modules it
+  touches once, before it is called done: `make deep-changed`, or
+  `make deep M=<module>`. A release cut runs `python -m tools.ci deep --since
+  <last tag>`: the deep tests of everything changed since that tag, and every
+  deep rail.
+
+Which deep tests a change runs:
+
+- the deep tests of each module it touches. A test module's module is the
+  `personalclaw` name it imports most (a test that imports `tools.ci` is `ci`),
+  a name its file name spells first and the hubs everything imports last;
+  `python -m tools.ci tier map` prints each module's tier and module;
+- every deep test the change touches, and every deep test that names a changed
+  path in a path literal;
+- every security-marked deep test whose import closure the change reaches
+  (`tools.ci select`'s graph, at any depth);
+- the deep rails `python -m tools.ci rails select` names for the changed paths;
+- every deep test, rails and all, for a change that reaches every test that uses
+  it: a manifest or lock file, a toolchain pin, the CI config and hooks, the
+  Makefile, the image inputs under `deploy/docker/`, a conftest
+  (`WHOLE_TREE` in `tools/ci/tier.py`).
+
+A changed path no half maps (a new top-level folder, say) makes a deep run exit 2
+and name it, and so does a named-only path no test reads (no test names it or a
+folder holding it, and `READ_BY` lists no reader), unless it is `INERT`: docs,
+Markdown outside the module trees, the licence, the issue and pull request
+templates. The quick tier rail holds every tracked path mapped; the closure rail
+(`tests/rails/test_every_security_closure_is_complete_tree.py`, deep, since it reads the
+import graph) holds every security closure, the spawner map and every named-only path read. `python -m
+tools.ci deep --changed --why` prints each file a deep run takes, and why.
+
+`tests/rails/test_every_test_module_names_its_tier_tree.py` fails a module that
+names no tier, or both, and a quick module that does what only a deep one may:
+a test listed in the contract's `SLEEPS_THAT_STAY` (it waits on a fixed sleep),
+a timeout past the suite's 30 s (`tests/timeout-marks.toml`), a quarantined
+test, an ordered assertion on a duration read off `time.monotonic()`,
+`time.perf_counter()` or `time.time()`, a property test of 100 or more
+examples, or a nested pytest. A security-marked deep module's closure follows a
+`src/` module's children through `tools/ci/security_gaps.py`'s `SRC_CHILDREN`,
+which says what each spawner's child runs. The module also fails when it, or a
+helper under `tests/` it imports, starts a child the import graph cannot follow
+(Python, pytest, a command built at run time): its closure could not be
+shown complete, so it is quick. One that also does what only a deep module may
+is listed in `tools/ci/security_gaps.py` with why, and runs on every pull
+request's and queue run in a job of its own, until it is rewritten to fit the
+quick tier or the list's `REACHES` names what its children run. `python -m tools.ci tier check` runs the same rule
+without pytest. Speed is not checked by the rail: a quick module that grows slow
+is moved to deep, or made fast, when the tier's run passes its budget.
+
 ## The `security` marker
 
 A test module that proves a security or fail-closed boundary declares

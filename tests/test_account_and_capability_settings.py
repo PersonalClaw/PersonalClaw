@@ -34,7 +34,7 @@ from personalclaw.providers import registry as registry_module
 from personalclaw.providers.capability_settings_move import move_capability_settings
 from personalclaw.providers.settings import ProviderSettings, load_stored, load_stored_capability
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 APP = "duo-mail"
 PLAIN = "plain-app"

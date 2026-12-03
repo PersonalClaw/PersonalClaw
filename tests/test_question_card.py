@@ -17,6 +17,9 @@ from personalclaw.validation import (
     validate_ask_user_question,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── validate_ask_user_question ──
 
 

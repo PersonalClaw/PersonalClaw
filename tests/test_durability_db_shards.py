@@ -11,7 +11,11 @@ from __future__ import annotations
 import json
 import sqlite3
 
+import pytest
+
 from personalclaw.durability import shards
+
+pytestmark = pytest.mark.quick
 
 
 def _home(tmp_path):

@@ -7,10 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw import surface_overlay as so
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_overlayable_surface_has_a_frontend_call_site():

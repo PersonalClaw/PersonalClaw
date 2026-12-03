@@ -27,6 +27,9 @@ from personalclaw.voice.duplex import (
     is_exit,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _PHRASE_TABLE = Path(duplex.__file__).with_name("phrases.json")
 _PHRASE_CASES = _REPO_ROOT / "web" / "src" / "ui" / "composer" / "duplexPhraseCases.json"

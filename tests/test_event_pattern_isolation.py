@@ -42,6 +42,8 @@ from personalclaw.event_triggers import (
 from personalclaw.event_triggers import matches as _matches
 from personalclaw.triggers.models import Trigger
 
+pytestmark = pytest.mark.quick
+
 
 def matches(t, **kw):
     """This file exercises the payload-is-data rule for MEMORY triggers; source scoping is

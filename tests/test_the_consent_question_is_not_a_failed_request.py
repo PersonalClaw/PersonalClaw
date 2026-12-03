@@ -22,6 +22,9 @@ from unittest.mock import MagicMock
 import aiohttp
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 TASK = "Water the plants"
 ASK = {"X-PersonalClaw-Consent": "ask"}
 

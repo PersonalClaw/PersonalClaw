@@ -34,6 +34,9 @@ from personalclaw.workflows.project_export import (
     verify_entry,
 )
 
+pytestmark = pytest.mark.quick
+
+
 SECRET_VALUE = "hunter2-do-not-export"
 
 

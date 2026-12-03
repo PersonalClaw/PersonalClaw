@@ -12,6 +12,9 @@ import pytest
 
 from personalclaw import sandbox
 
+pytestmark = pytest.mark.quick
+
+
 #: Each mode and the level its wrap hides at; ``None`` is no wrap at all. ``auto`` and ``standard``
 #: are ``standard``; ``cc`` and ``strict`` are themselves; anything else, a typo or a mode in the
 #: wrong case included, is ``standard`` and never ``off``.

@@ -20,7 +20,10 @@ _REGISTRY = _WEB / "lib" / "loopStatus.ts"
 
 
 # web is optional in some checkouts (backend-only installs); skip cleanly then.
-pytestmark = pytest.mark.skipif(not _WEB.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _WEB.exists(), reason="web sources not present"),
+    pytest.mark.deep,
+]
 
 
 #: The declaration this rail parses. Split on the name rather than pattern-matching the whole

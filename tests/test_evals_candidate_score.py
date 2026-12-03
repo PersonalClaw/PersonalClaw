@@ -26,6 +26,9 @@ from personalclaw.evals.candidate_score import CandidateScore, CannotScore
 from personalclaw.guardrails import calls as calls_mod
 from personalclaw.guardrails.failure import BudgetExceededError
 
+pytestmark = pytest.mark.deep
+
+
 TARGET = "code-project"
 
 #: The candidate's edit: the target's handoff prompt, bound to each recorded run's task.

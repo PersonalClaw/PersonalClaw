@@ -16,6 +16,9 @@ from test_native_runtime import _defn, _drain, _ManyTools, _ScriptedModel
 from personalclaw.agents.native.runtime import NativeAgentRuntime
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 _CATALOG = "[tool catalog]"
 
 

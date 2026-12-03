@@ -27,6 +27,9 @@ import pytest
 import personalclaw.manifest_reference as ref_mod
 from personalclaw.manifest_reference import reference_dir, render_reference
 
+pytestmark = pytest.mark.deep
+
+
 #: What to do when the drift guard fires. Spelled out here rather than as a bare
 #: `python -m …` because both ways of getting this wrong have really happened:
 #:

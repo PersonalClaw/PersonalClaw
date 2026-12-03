@@ -30,6 +30,9 @@ import pytest
 
 from personalclaw.workflows import defs as defs_mod
 
+pytestmark = pytest.mark.quick
+
+
 # ── the doors, driven ───────────────────────────────────────────────────────────────────────────
 
 #: One step whose agent approves its own tool calls.

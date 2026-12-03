@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from rails_repo import REPO
 from sel_log_calls_shared import the_call_it_runs
 from sel_subject_census_shared import _problem
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

@@ -16,6 +16,9 @@ import source_index
 
 import personalclaw
 
+pytestmark = pytest.mark.deep
+
+
 SRC = Path(personalclaw.__file__).resolve().parent
 
 

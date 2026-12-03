@@ -13,6 +13,8 @@ from personalclaw.llm.base import EVENT_COMPLETE, LLMEvent, ModelProvider
 from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry, ProviderResolutionError
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeProvider(ModelProvider):
     """Minimal ModelProvider implementation for registry tests."""

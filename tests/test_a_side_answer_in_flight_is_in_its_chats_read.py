@@ -22,6 +22,8 @@ from chat_test_helpers import _make_state
 from personalclaw.dashboard import side as side_mod
 from personalclaw.dashboard.side_state import SideState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.asyncio
 async def test_a_read_mid_answer_holds_exactly_the_deltas_stamped_up_to_it(tmp_path):

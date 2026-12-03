@@ -31,6 +31,9 @@ from fakes import gateway_stand_in
 
 from personalclaw import cli_commands
 
+pytestmark = pytest.mark.quick
+
+
 _SECRET = "test-local-secret"
 _TOKEN = "minted-test-token"
 

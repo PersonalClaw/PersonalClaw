@@ -29,6 +29,9 @@ from personalclaw import channel_trust as ct
 from personalclaw.channel_transports.base import ChannelCapabilities, ChannelTransportProvider
 from personalclaw.dashboard.handlers import channel_trust as h
 
+pytestmark = pytest.mark.quick
+
+
 BOT = "fakechat"
 MAILBOX = "fakemail"
 BROKEN = "fakebroken"

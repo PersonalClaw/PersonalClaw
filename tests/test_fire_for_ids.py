@@ -12,6 +12,8 @@ import pytest
 
 from personalclaw.hooks import HOOK_EVENT_USER_PROMPT_SUBMIT, ScriptHook, ScriptHookStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path: Path) -> ScriptHookStore:

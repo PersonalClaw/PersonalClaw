@@ -22,6 +22,10 @@ somehow resolved no driver at all would satisfy everything above.
 
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_the_shared_driver_is_the_same_object_every_caller_sees() -> None:
     """The semantic half. Passes trivially without pysqlite3 — see the module docstring."""

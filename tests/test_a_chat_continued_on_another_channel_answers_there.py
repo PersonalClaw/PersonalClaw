@@ -42,6 +42,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.session import SessionManager
 from personalclaw.session_map import SessionMap
 
+pytestmark = pytest.mark.deep
+
+
 #: The owner's Telegram DM: the chat id is the conversation, and the owner's own id.
 DM = "5550123"
 #: Someone else's Telegram DM with the bot.

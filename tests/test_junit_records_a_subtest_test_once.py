@@ -18,6 +18,9 @@ import junit_once  # pytest's private names it reads: a pytest that moves them f
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = Path(__file__).resolve().parent
 
 _CONFTEST = """\

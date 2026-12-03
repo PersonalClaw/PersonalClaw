@@ -9,6 +9,9 @@ import pytest
 from personalclaw.skills.curator import STATE_STALE, CuratorReport, is_archived, restore, run_aging
 from personalclaw.skills.loader import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 6, 15, tzinfo=timezone.utc)
 
 

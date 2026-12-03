@@ -25,6 +25,8 @@ from personalclaw.guardrails.model_call import wrap_model_call_guard
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 
+pytestmark = pytest.mark.quick
+
 
 class _Adapter:
     def __init__(self, *, usage: tuple[int, int] = (7, 3), fail: bool = False, hold=None):

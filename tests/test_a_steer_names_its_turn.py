@@ -22,6 +22,9 @@ from chat_send_world import World, new_id, rows_of, turn_starts
 
 from personalclaw.agents.native.runtime import NativeAgentRuntime
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Write the loader for the garden config."
 STEER = "Use tabs, not spaces."
 NEXT = "Now add a test for it."

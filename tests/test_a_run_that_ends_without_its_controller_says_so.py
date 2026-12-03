@@ -27,6 +27,9 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER = "clock:nightly-digest"
 
 

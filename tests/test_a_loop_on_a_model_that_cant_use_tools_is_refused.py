@@ -28,6 +28,9 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.loop import store
 from personalclaw.loop.loop import LoopStatus
 
+pytestmark = pytest.mark.quick
+
+
 TASK = "investigate the latency regression in checkout"
 #: The model that can't use tools, and the one that can, as Settings → Models names them.
 WITHOUT = "Pocket:tiny-1"

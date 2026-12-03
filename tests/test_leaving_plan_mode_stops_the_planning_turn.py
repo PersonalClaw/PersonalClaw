@@ -19,6 +19,8 @@ from chat_test_helpers import _make_state
 
 from personalclaw.dashboard import chat_plan
 
+pytestmark = pytest.mark.quick
+
 
 class _StopSeesTheMode:
     """``SessionManager.stop_turn`` recording the chat's task mode at the moment it is asked."""

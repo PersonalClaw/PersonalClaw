@@ -2,7 +2,11 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.mcp_subagents import _call_tool
+
+pytestmark = pytest.mark.quick
 
 
 def test_spawn_run_single_task():

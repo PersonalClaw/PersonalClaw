@@ -45,6 +45,9 @@ from routing_mute_reachable_shared import REPO, _api_ts_clients, _registered_rou
 
 from personalclaw.agents import routing
 
+pytestmark = pytest.mark.quick
+
+
 WEB_SRC = REPO / "web" / "src"
 
 

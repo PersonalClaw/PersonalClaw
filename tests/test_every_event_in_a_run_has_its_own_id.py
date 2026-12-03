@@ -27,6 +27,9 @@ from personalclaw.workflows import journal, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 RUN = "d1e2f3a4"
 STEP = "root.children[0]"
 

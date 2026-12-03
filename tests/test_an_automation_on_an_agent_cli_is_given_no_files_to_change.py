@@ -34,6 +34,9 @@ from personalclaw.action_providers.run_prompt_provider import RunPromptActionPro
 from personalclaw.triggers import grants
 from personalclaw.triggers.models import Trigger
 
+pytestmark = pytest.mark.deep
+
+
 TRIGGER = "file:kitchen-quote"
 NOTE = "~/Notes/kitchen.md"
 #: The agent CLI the owner's "helper" agent runs on, and the name a person reads for it: no

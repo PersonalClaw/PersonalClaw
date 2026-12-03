@@ -31,7 +31,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 GATE = "root.children[1]"
 SPEC = {

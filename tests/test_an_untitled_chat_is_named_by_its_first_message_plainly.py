@@ -15,11 +15,15 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from chat_test_helpers import _make_state
 
 from personalclaw import history
 from personalclaw.dashboard import chat_title, session_starters
 from personalclaw.textfmt import plain_snippet
+
+pytestmark = pytest.mark.quick
+
 
 ASK = "Plan **three** days in [Lisbon](https://example.invalid/lisbon), please."
 PLAIN = "Plan three days in Lisbon, please."

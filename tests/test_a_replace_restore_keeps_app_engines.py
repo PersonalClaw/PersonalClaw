@@ -34,6 +34,9 @@ from tests.test_a_snapshot_leaves_app_engines_behind import (
     _snapshot,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NEWER_ENGINE = "pclaw-fixture-engine==2.0"
 
 

@@ -48,6 +48,9 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
+pytestmark = pytest.mark.quick
+
+
 STOP = "personalclaw stop"
 UPDATE = "personalclaw update"
 ORDINARY = "echo nightly backup done"

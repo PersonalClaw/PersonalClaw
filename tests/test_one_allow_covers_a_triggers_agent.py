@@ -36,6 +36,9 @@ from personalclaw.triggers.history import schedule_run_to_record
 from personalclaw.triggers.models import Outcome, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER_ID = "clock:morning-brief"
 
 

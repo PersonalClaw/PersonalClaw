@@ -10,6 +10,8 @@ hook is dead.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.hooks import HOOK_EVENTS, LIFECYCLE_EVENT_CATALOG
 from personalclaw.triggers.events import (
     DORMANCY_NOTES,
@@ -26,6 +28,9 @@ from personalclaw.triggers.events import (
     unsupported_response,
     verify_dormancy,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── dormancy ──
 

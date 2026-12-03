@@ -28,7 +28,10 @@ from personalclaw.work_phase import PHASES, SYSTEM_STATES, Family, WorkPhase
 _REPO = Path(__file__).resolve().parent.parent
 _TS = _REPO / "web" / "src" / "lib" / "workPhase.ts"
 
-pytestmark = pytest.mark.skipif(not _TS.parent.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _TS.parent.exists(), reason="web sources not present"),
+    pytest.mark.quick,
+]
 
 #: The fifteen phases: the twelve of the contract, the two waits a turn can be held in, and a chat's
 #: own idle.

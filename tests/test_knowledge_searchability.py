@@ -59,6 +59,9 @@ from personalclaw.knowledge.searchability import (
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.resilience.doctor import DoctorContext, all_probes
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 IMAGE_ONLY_PDF = FIXTURES / "image_only_scan.pdf"
 UNINDEXED_DOC = FIXTURES / "unindexed_document.md"

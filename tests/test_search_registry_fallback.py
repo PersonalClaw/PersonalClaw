@@ -27,6 +27,8 @@ from personalclaw.search_providers.base import (
     SearchResult,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _Boom(SearchProvider):
     """A keyed provider whose key has expired — resolves fine, but search() raises."""

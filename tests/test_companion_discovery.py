@@ -25,6 +25,9 @@ from aiohttp import web
 
 from personalclaw.companion import discovery as disc
 
+pytestmark = pytest.mark.deep
+
+
 _isolate = companion_discovery_shared._isolate
 
 LAN_HOST = "192.168.1.37"

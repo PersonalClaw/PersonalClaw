@@ -28,6 +28,9 @@ from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 from personalclaw.triggers import tools as T
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _ZONE = "America/Toronto"
 
 #: Friday 2 October 2026 in her zone (EDT, UTC-4).

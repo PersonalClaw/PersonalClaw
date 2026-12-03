@@ -29,6 +29,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard import handlers_system
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _cold_cache(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 
 from personalclaw import notification_kinds as nk
+
+pytestmark = pytest.mark.deep
 
 
 def test_EVERY_EMITTER_IN_THE_TREE_IS_REGISTERED():

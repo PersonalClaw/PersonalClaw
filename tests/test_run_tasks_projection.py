@@ -30,6 +30,8 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.models import Task, WorkflowTaskBinding
 from personalclaw.workflows import loop_run_map, materialize
 
+pytestmark = pytest.mark.quick
+
 
 @contextmanager
 def _isolated_tasks(tmp_path):

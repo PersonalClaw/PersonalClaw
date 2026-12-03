@@ -4,6 +4,8 @@ Every branch is exercised with a hand-built (cfg, state, now) — no store, no I
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop.tick import (
     Action,
     Decision,
@@ -17,6 +19,8 @@ from personalclaw.loop.tick import (
     tick_state_from_snapshot,
     validate_step_phase,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _cfg(*steps: StepConfig, max_cycles: int = 0, rollback_cap: int = 3) -> TickConfig:

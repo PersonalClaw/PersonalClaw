@@ -25,6 +25,8 @@ from personalclaw.apps import app_manager, manager
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.apps.skill_seed import remove_app_skills, seed_app_skills
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

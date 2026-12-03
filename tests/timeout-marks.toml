@@ -865,6 +865,11 @@ cap = 100
 reason = "a child pytest of two rails with every read it makes recorded on the real tree, built by this test as its module fixture; 50 s on CI at worst (rails (1), 2026-10-24), and the child is held to 90 s"
 
 [[mark]]
+site = "tests/rails/test_every_security_closure_is_complete_tree.py::_GRAPH_CAP"
+cap = 120
+reason = "the select import graph over the whole tree, parsed once for the module (the graph fixture) and walked for every security-marked deep module's closure; 28.5 s here with a cold graph, 14.9 s of it the graph build (12-03), past 30 s on a cold CI leg (rails 3, run 47204155632)"
+
+[[mark]]
 site = "tests/rails/test_select_tree.py::_GRAPH_CAP"
 cap = 120
 reason = "the select import graph over the whole tree (about 4,700 modules), parsed once for the module by whichever of its tests runs first (_graph); another worker waits on its cache's lock; 13-15 s here, past 30 s on a loaded CI leg (rails 2, run 40142504131)"

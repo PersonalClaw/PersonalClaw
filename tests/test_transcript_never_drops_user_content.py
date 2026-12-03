@@ -50,6 +50,9 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # More chunks than the buffer cap that used to trim the transcript (10,000).
 _LONG_ANSWER_CHUNKS = 10_005
 _PROMPT = "Count from 1 to 10005 as digits separated by spaces. No other text."

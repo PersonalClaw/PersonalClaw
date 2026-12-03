@@ -23,6 +23,8 @@ import pytest
 from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import trust_record as tr
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

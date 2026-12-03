@@ -29,6 +29,9 @@ from personalclaw.triggers import delivery as D
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "numchat"
 TID = "clock:feed-digest"
 OUTPUT = "23 feeds: 217 new entries, 0 unchanged, 0 failed"

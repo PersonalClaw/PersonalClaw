@@ -34,7 +34,7 @@ from personalclaw.workflows.engine import dispatch_action
 from personalclaw.workflows.failure_taxonomy import classify_exception
 from personalclaw.workflows.models import FailureClass, InstanceState, Node, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

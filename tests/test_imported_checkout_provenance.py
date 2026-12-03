@@ -11,6 +11,9 @@ from pathlib import Path
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 _REPO = Path(__file__).resolve().parents[1]
 
 

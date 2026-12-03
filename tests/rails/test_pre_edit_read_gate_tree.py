@@ -10,9 +10,13 @@ from __future__ import annotations
 import ast
 
 import pre_edit_read_gate_shared
+import pytest
 from pre_edit_read_gate_shared import _BUILTIN_TOOLS_SRC, _UNGATEABLE_WRITE_PATHS
 
 from personalclaw.agents.native.builtin_tools import _READ_GATED_WRITE_TOOLS
+
+pytestmark = pytest.mark.quick
+
 
 _clean_ledger = pre_edit_read_gate_shared._clean_ledger
 

@@ -18,9 +18,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from stats_shared import _WRITERS
 
 from personalclaw.stats import Stats
+
+pytestmark = pytest.mark.quick
+
 
 _SRC = Path(__file__).resolve().parent.parent / "src" / "personalclaw"
 

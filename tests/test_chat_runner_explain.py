@@ -14,6 +14,8 @@ from reply_style_shared import Conversation
 from personalclaw import explanations
 from personalclaw.prompt_providers.runtime import safety_rules
 
+pytestmark = pytest.mark.deep
+
 
 def _part(text: str) -> str:
     """*text* as the model receives it: the assembler writes typographic punctuation as ASCII

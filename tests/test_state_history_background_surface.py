@@ -26,6 +26,9 @@ import pytest
 
 from personalclaw.durability import state_history as sh
 
+pytestmark = pytest.mark.quick
+
+
 # ── the census ─────────────────────────────────────────────────────────────
 
 

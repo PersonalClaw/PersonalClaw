@@ -23,6 +23,9 @@ import pytest
 from personalclaw import mcp_status, process_facts
 from personalclaw.mcp_stdio import CommandNotFound, StdioRun, stdio_streams
 
+pytestmark = pytest.mark.deep
+
+
 #: How long a process the stop's kill reached may take to be gone once leaving has returned.
 _ENDS_WITHIN = 5.0
 

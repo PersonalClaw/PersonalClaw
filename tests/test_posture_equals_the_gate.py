@@ -30,6 +30,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.hooks import HookManager, HooksConfig, ScriptHookResult
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 ALLOWED = "localhost"
 OFF_LIST = "example.org"
 

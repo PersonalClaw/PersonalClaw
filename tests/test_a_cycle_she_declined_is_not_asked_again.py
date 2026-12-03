@@ -51,6 +51,8 @@ from personalclaw.loop.manager import session_key
 from personalclaw.planning import runner as R
 from personalclaw.planning.session import PlanSession, PlanStep, StepStatus
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _tmp_home(monkeypatch, tmp_path):

@@ -22,7 +22,7 @@ import source_index
 
 from personalclaw.security import mask_child_output
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: A credential shape the display mask knows (the documented example access key).

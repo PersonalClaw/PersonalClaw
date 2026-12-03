@@ -37,7 +37,7 @@ from personalclaw.approval_brief import (
 )
 from personalclaw.llm_helpers import LLMEvent
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _TS_SOURCE = Path(__file__).resolve().parents[1] / "web/src/pages/chat/approvalMeta.ts"
 

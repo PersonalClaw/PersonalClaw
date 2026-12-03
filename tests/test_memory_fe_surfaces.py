@@ -27,6 +27,8 @@ from personalclaw.memory_graph_export import render_graph_html
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):

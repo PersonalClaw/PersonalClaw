@@ -24,6 +24,8 @@ from personalclaw.apps.native_contract import (
     native_bundle_dirs,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @functools.lru_cache(maxsize=1)
 def _core_sources() -> dict[str, str]:

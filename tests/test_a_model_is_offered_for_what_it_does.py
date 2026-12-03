@@ -36,6 +36,8 @@ from personalclaw.llm.catalog import (
     openai_compatible_discover_models,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

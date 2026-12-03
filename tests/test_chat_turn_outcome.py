@@ -35,6 +35,8 @@ from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.deep
+
 
 def _client(stream) -> AsyncMock:
     """A runtime whose turn streams from ``stream()`` (an async generator function)."""

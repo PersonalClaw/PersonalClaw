@@ -21,6 +21,8 @@ from personalclaw.triggers import tools
 from personalclaw.triggers.arm import semantic_spec_issues
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

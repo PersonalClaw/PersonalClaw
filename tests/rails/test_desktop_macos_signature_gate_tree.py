@@ -11,6 +11,9 @@ import pytest
 import yaml
 from desktop_macos_signature_gate_shared import GATE_SCRIPT_NAME, MAKEFILE, REPO_ROOT
 
+pytestmark = pytest.mark.quick
+
+
 #: Where the release builds its dmg: release.yml calls it as its `artifacts` job.
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release-artifacts.yml"
 

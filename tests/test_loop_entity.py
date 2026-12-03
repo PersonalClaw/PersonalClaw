@@ -21,6 +21,8 @@ from personalclaw.loop import (
 )
 from personalclaw.workflows.supervisor_policy import DONE_SIGNALS, policy_for_kind
 
+pytestmark = pytest.mark.deep
+
 
 class TestLoopEntity:
     def test_minimal_construction_defaults(self):

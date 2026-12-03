@@ -45,6 +45,9 @@ from personalclaw.cli_app_new import (
 )
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.quick
+
+
 local_archive_server = app_from_template_shared.local_archive_server
 
 # ---------------------------------------------------------------------------

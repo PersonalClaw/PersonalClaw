@@ -41,6 +41,9 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
+pytestmark = pytest.mark.quick
+
+
 RUN_NAME = "release-review"
 
 

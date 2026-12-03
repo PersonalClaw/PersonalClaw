@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 #: The modules the walk reads, by their path in the package.
 WALKED = {

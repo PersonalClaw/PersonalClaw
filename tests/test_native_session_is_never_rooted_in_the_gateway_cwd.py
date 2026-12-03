@@ -21,6 +21,8 @@ import pytest
 
 from personalclaw.providers import provider_bridge as pb
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

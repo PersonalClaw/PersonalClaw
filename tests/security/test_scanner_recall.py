@@ -56,7 +56,7 @@ from personalclaw.supply_chain import (
     default_scanner,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 _SKILL_MD = "---\nname: recall-fixture\ndescription: inert fixture\n---\n\nFixture body.\n"

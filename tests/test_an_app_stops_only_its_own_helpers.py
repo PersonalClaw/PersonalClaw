@@ -23,6 +23,9 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.subagent import SubagentInfo
 
+pytestmark = pytest.mark.quick
+
+
 APP = "garden-notes"
 CHAT = "dashboard:chat-1-1700000001"
 YOURS_RUNNING, YOURS_DONE, YOURS_SECOND = "a1000000", "a2000000", "a3000000"

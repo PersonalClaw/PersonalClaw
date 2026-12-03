@@ -39,7 +39,7 @@ from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 STORED = "c" * 32
 

@@ -64,7 +64,7 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

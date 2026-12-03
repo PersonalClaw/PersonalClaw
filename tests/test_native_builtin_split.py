@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 import personalclaw.agents.native.builtin_tools as BT
+
+pytestmark = pytest.mark.quick
 
 
 def _names(provider) -> set[str]:

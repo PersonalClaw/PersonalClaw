@@ -20,6 +20,9 @@ import pytest
 
 from personalclaw import self_update as su
 
+pytestmark = pytest.mark.quick
+
+
 #: The releases list after a back-patch, newest-created first, as GitHub orders it.
 _BACK_PATCHED = [
     {"tag_name": "v0.1.9", "name": "0.1.9", "body": "back-patch notes", "prerelease": False},

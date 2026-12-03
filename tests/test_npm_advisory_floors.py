@@ -46,6 +46,9 @@ from pathlib import Path
 import pytest
 from npm_advisory_floors_shared import _LOCKFILE, _REQUIRE_TREE
 
+pytestmark = pytest.mark.quick
+
+
 _NODE_MODULES = _LOCKFILE.parent / "node_modules"
 
 #: package -> (minimum non-vulnerable version, the advisories it closes). Raise a floor only when

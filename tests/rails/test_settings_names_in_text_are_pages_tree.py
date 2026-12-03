@@ -25,8 +25,12 @@ import ast
 import json
 import re
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 PAGES_TS = REPO / "web/src/pages/settings/settingsPages.ts"
 SECTIONS_TSX = REPO / "web/src/pages/settings/SettingsPage.tsx"

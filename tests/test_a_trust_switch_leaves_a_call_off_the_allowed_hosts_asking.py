@@ -28,6 +28,9 @@ from personalclaw import run_bounds, trust_mode
 from personalclaw.approval_answer import YOU
 from personalclaw.dashboard.approval_state import chat_approval_id
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "chat-1-1700000400"
 
 

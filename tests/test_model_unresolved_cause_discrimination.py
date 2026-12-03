@@ -39,6 +39,9 @@ from personalclaw.llm.registry import (
 )
 from personalclaw.providers.provider_bridge import _diagnose_unbuildable_ref
 
+pytestmark = pytest.mark.quick
+
+
 GHOST = "Ghost Provider"
 GHOST_TYPE = "vllm"
 MODEL = "ghost-7b"

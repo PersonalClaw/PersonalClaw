@@ -36,6 +36,9 @@ import pytest
 
 from personalclaw import cli_server, gateway_base, self_update, tmux_substrate
 
+pytestmark = pytest.mark.deep
+
+
 #: How long a start may take to say it serves, or to exit.
 _WAIT_SECS = 60.0
 

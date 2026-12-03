@@ -39,6 +39,9 @@ from personalclaw.action_providers.net_fetch_provider import (
 )
 from personalclaw.net.policy import FETCH_ACTION, fetch_action_egress_policy
 
+pytestmark = pytest.mark.quick
+
+
 #: A host that resolves to a PUBLIC address. Chosen so that under ``STRICT`` — or under any
 #: ``allow_only=False`` profile — it would be reachable: the only thing that can refuse it is the
 #: exclusive allow-list. That is what makes property 2 a real measurement rather than a restatement

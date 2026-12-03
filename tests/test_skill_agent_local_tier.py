@@ -13,6 +13,8 @@ import pytest
 from personalclaw.skills import loader as loader_mod
 from personalclaw.skills.loader import SkillsLoader, _agent_slug, agent_skills_dir
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

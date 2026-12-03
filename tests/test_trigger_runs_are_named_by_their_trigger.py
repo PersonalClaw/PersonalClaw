@@ -19,6 +19,8 @@ from personalclaw.action_providers.base import ActionContext
 from personalclaw.subagent import SubagentInfo, SubagentManager
 from personalclaw.triggers import store as trigger_store
 
+pytestmark = pytest.mark.quick
+
 
 class TestRunTitle:
     def test_the_triggers_name_wins(self) -> None:

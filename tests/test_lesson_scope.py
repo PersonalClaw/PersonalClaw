@@ -42,6 +42,9 @@ from personalclaw.memory_service import (
 )
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 

@@ -28,6 +28,9 @@ from personalclaw.learning.refiner import (
     top_cluster,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: Injection planted where a refiner actually reads. Each is a real ledger shape, not a synthetic
 #: string: an `error` from a failed step, a `user_comment` from a rejected gate, a `feedback` body.
 TRANSCRIPT_ATTACKS = [

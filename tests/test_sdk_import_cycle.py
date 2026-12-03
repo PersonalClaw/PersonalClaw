@@ -33,6 +33,9 @@ import pytest
 
 import personalclaw
 
+pytestmark = pytest.mark.deep
+
+
 #: Both SDK modules that were the two halves of the cycle. Each must load FIRST.
 _SDK_MODULES = ("personalclaw.sdk.model", "personalclaw.sdk.provider_helpers")
 

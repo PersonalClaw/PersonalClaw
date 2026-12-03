@@ -23,6 +23,9 @@ from personalclaw.artifacts import file_copy, registry
 from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.deep
+
+
 _PNG = b"\x89PNG\r\n\x1a\n" + b"a receipt" * 8
 _PDF = b"%PDF-1.7\n" + b"a slide deck" * 8
 

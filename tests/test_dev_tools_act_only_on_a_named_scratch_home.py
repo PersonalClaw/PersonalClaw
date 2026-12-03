@@ -44,7 +44,7 @@ from port_guard import GUARD
 from harness import named_home
 from personalclaw import home_gateway
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 REPO = Path(__file__).resolve().parents[1]

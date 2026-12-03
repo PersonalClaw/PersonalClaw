@@ -31,6 +31,8 @@ from personalclaw.browse import grant
 from personalclaw.browse.loop import PARK_TAB_CLOSED, run_browse_loop
 from personalclaw.dashboard.handlers import browse_mirror as bm
 
+pytestmark = pytest.mark.deep
+
 
 def _capture_sel(monkeypatch) -> list[dict]:
     """Capture every SEL row the grant module writes, without touching disk."""

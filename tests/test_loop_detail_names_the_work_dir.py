@@ -17,6 +17,8 @@ import pytest
 from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, effective_dir
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

@@ -17,8 +17,12 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 SRC = REPO / "src" / "personalclaw"
 MODULE = SRC / "workflows" / "judge_actors.py"

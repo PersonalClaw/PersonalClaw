@@ -12,8 +12,12 @@ import inspect
 import textwrap
 
 import a_deployed_page_runs_in_an_origin_of_its_own_shared
+import pytest
 
 from personalclaw.artifacts import handlers as artifact_handlers
+
+pytestmark = pytest.mark.quick
+
 
 _no_sessions = a_deployed_page_runs_in_an_origin_of_its_own_shared._no_sessions
 

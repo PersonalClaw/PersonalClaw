@@ -15,7 +15,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from scripts.generate_config_baseline import baseline_path, build_baseline
+
+pytestmark = pytest.mark.quick
 
 
 def test_committed_baseline_matches_a_fresh_render():

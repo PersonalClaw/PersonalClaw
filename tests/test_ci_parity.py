@@ -16,6 +16,9 @@ import pytest
 
 from tools.ci import parity, telemetry
 
+pytestmark = pytest.mark.quick
+
+
 RUN = 500
 
 

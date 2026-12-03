@@ -29,6 +29,9 @@ from personalclaw.dashboard.chat_persistence import resolve_session
 from personalclaw.history import import_conversation
 from personalclaw.planning import session as PS
 
+pytestmark = pytest.mark.quick
+
+
 KEY = "claude-code-83c14d7c-1d87-46d5-ae48-c8a43655fda7"
 
 

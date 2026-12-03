@@ -26,6 +26,8 @@ import pytest
 
 from personalclaw import mcp_client, mcp_discovery
 
+pytestmark = pytest.mark.quick
+
 
 def _tool(name: str) -> Any:
     return types.SimpleNamespace(

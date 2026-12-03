@@ -16,6 +16,9 @@ import pytest
 
 from tools.ci import image_pins as ip
 
+pytestmark = pytest.mark.quick
+
+
 INDEX = "sha256:" + "1" * 64
 AMD64 = "sha256:" + "2" * 64
 ARM64 = "sha256:" + "3" * 64

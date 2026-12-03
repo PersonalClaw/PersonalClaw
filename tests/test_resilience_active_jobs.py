@@ -16,6 +16,9 @@ from personalclaw.resilience.active_jobs import (
     is_cancellable_origin,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── origin classification (the eligibility guard's input) ────────────────────
 
 

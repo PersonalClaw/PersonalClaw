@@ -29,6 +29,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.llm import registry as llm_registry
 from personalclaw.llm.registry import ENDPOINT_OPTION, ProviderEntry, served_on_this_machine
 
+pytestmark = pytest.mark.quick
+
+
 APP = "ollama-models"
 
 

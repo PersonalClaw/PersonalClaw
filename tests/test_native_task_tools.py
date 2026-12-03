@@ -12,6 +12,8 @@ from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 from personalclaw.tasks import registry
 from personalclaw.tasks.models import coerce_task_field
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def provider(tmp_path):

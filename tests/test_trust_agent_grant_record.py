@@ -34,6 +34,9 @@ from chat_test_helpers import _make_app, _make_state
 from personalclaw.agents.defaults import LITE_AGENT_NAME
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.deep
+
+
 GRANTEE = "researcher"
 BYSTANDER = "archivist"
 

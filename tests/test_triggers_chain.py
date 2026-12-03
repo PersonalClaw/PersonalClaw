@@ -29,6 +29,8 @@ from personalclaw.triggers import chain
 from personalclaw.triggers.models import KINDS, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store(tmp_path):

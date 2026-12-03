@@ -24,7 +24,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 APP = "fixture-remote-app"
 # A fixture credential, not a real one: the password in the fixture logins. It is named LOGIN_WORD,

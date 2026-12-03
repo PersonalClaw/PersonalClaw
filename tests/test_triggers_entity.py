@@ -48,6 +48,8 @@ from personalclaw.triggers.models import (
     validate_spec,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _raw(**over) -> dict:
     base = {

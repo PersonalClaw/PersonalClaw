@@ -19,6 +19,9 @@ from aiohttp import web
 from personalclaw import appearance_start, self_update
 from personalclaw.config.loader import config_dir
 
+pytestmark = pytest.mark.quick
+
+
 _INDEX = "<!doctype html><html><head><title>PersonalClaw</title></head><body></body></html>"
 
 

@@ -7,7 +7,10 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.quick
 
 
 def test_no_module_binds_the_spawn_when_it_is_imported():

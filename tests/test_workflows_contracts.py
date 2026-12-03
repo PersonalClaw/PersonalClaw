@@ -32,6 +32,9 @@ from personalclaw.workflows.contracts import (
 from personalclaw.workflows.models import Node
 from personalclaw.workflows.validator import validate_node_tree
 
+pytestmark = pytest.mark.deep
+
+
 TEMPLATES = sorted(bundled_defs.template_names())
 
 

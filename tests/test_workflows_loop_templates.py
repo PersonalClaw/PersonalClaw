@@ -13,6 +13,7 @@ at runtime is a template that was authored wrong.
 import json
 import re
 
+import pytest
 from table_rows import row
 
 from personalclaw.workflows.bundled_defs import read_template, template_names
@@ -26,6 +27,9 @@ from personalclaw.workflows.judge_contract import (
 )
 from personalclaw.workflows.template_lint import lint_template
 from personalclaw.workflows.validator import validate_spec
+
+pytestmark = pytest.mark.quick
+
 
 #: The loop-kind families. Named explicitly rather than derived
 #: from a tag, so a template silently losing its tag cannot silently leave this suite.

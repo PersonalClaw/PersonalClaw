@@ -33,7 +33,7 @@ from personalclaw.workflows import journal as J
 from personalclaw.workflows import store
 from personalclaw.workflows.models import InstanceState, NodeInstance, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 # A real AWS access-key ID (the canonical AWS docs example) — matches the credential redactor's
 # `AKIA[A-Z0-9]{16}` pattern, so if it survives into a response the redaction genuinely failed.

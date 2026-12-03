@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.agents.marketplace import AgentDefinition
 from personalclaw.config.loader import _compose_voice
+
+pytestmark = pytest.mark.quick
+
 
 # ── compose: voice goes BEFORE the operating rules ──
 

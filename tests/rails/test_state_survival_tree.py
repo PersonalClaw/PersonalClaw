@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from state_survival_shared import _FIXTURE_DIR
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_committed_fixture_ships_no_sqlite_sidecar_and_no_machine_path() -> None:

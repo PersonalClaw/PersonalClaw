@@ -38,6 +38,9 @@ from personalclaw.dashboard.handlers import trigger_runs
 from personalclaw.hooks import ScriptHook, ScriptHookStore
 from personalclaw.triggers import parks
 
+pytestmark = pytest.mark.quick
+
+
 HOOK = "h-acme"
 TID = f"lifecycle:{HOOK}"
 _clean_provider_registry = guardrails_rung_routing_shared._clean_provider_registry

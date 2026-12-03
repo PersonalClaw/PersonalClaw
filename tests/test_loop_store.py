@@ -11,6 +11,8 @@ from personalclaw.loop import files as loop_files
 from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _tmp_config(monkeypatch, tmp_path):

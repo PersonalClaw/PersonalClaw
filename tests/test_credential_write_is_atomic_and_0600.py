@@ -24,7 +24,7 @@ import stat
 
 import pytest
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

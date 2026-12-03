@@ -35,6 +35,9 @@ from personalclaw.channel_transports.base import (
 from personalclaw.inbox import InboxState, InboxStore
 from personalclaw.testing.channel_conformance import CapturingState
 
+pytestmark = pytest.mark.quick
+
+
 STRANGER = "pat@example.org"
 THREAD = "<root-1@example.org>"
 ASKED = "Could I borrow your ladder on Saturday?"

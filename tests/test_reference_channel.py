@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw.channel_transports.base import ChannelMessage, OutboundMessage
 from personalclaw.channel_transports.reference_echo import ReferenceEchoTransport
+
+pytestmark = pytest.mark.quick
 
 
 def _run(coro):

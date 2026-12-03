@@ -25,6 +25,8 @@ from aiohttp import web
 from personalclaw.dashboard.handlers import model_registry as mr
 from personalclaw.providers import use_cases as uc
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):

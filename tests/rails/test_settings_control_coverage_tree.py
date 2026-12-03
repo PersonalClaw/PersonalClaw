@@ -13,6 +13,9 @@ import pytest
 import source_index
 from settings_control_coverage_shared import INERT_NO_CONTROL, REPO, _allowlist
 
+pytestmark = pytest.mark.deep
+
+
 #: The nine sections #2801 measured as having NO frontend writer of any form. Two of the nine turned
 #: out to be FALSE POSITIVES of that measurement, and they are kept in scope deliberately — a rail
 #: that dropped them would stop noticing if their controls were ever removed:

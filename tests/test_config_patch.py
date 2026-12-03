@@ -9,6 +9,8 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
 
 def _make_app() -> web.Application:
     from personalclaw.dashboard.handlers import api_personalclaw_config_patch

@@ -44,6 +44,8 @@ from python_children_in_the_desktop_app_shared import _REPO, _declared
 from personalclaw import self_update
 from personalclaw.cli import build_parser
 
+pytestmark = pytest.mark.deep
+
 
 def test_every_declared_module_is_a_module_of_the_package():
     missing = [module for module in _declared() if importlib.util.find_spec(module) is None]

@@ -47,8 +47,12 @@ import inspect
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _CORE = REPO / "src" / "personalclaw"
 _KEEPS_FILE = REPO / "docs" / "architecture" / "provider-boundary-keeps.txt"

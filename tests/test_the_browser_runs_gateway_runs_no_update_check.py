@@ -23,6 +23,9 @@ import pytest
 from personalclaw import self_update
 from personalclaw.dashboard.handlers import updates
 
+pytestmark = pytest.mark.quick
+
+
 SEED = Path(__file__).resolve().parents[1] / "web" / "e2e" / "fixtures" / "home"
 
 

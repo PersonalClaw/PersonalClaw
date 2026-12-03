@@ -31,6 +31,9 @@ from personalclaw.ledger import writer
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
+pytestmark = pytest.mark.quick
+
+
 _SPELLING = "%Y-%m-%dT%H:%M:%SZ"
 
 

@@ -33,6 +33,9 @@ from personalclaw import self_update as su
 from personalclaw.dashboard.handlers import updates as upd
 from personalclaw.gateway import GatewayOrchestrator
 
+pytestmark = pytest.mark.deep
+
+
 _RELEASES = [{"tag": "v0.0.2", "prerelease": False}, {"tag": "v0.0.1", "prerelease": False}]
 
 _UV_REFUSAL = (

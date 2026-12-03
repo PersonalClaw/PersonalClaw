@@ -18,7 +18,7 @@ import pytest_asyncio
 
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 ANSWER = "The notes are tidy."
 

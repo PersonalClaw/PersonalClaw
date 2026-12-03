@@ -33,6 +33,9 @@ from personalclaw.gateway import GatewayOrchestrator
 from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 # ── harness ──
 
 

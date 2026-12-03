@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw.durability import inventory
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch, unset_env):

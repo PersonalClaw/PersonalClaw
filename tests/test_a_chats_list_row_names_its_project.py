@@ -20,6 +20,8 @@ from chat_test_helpers import _make_app, _make_state
 from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_utils import _history_key_for
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

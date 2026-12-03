@@ -34,6 +34,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL
 from personalclaw.session import SessionManager
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 #: A tool that changes something and asks nobody first: only the tool grants stand between a
 #: webhook's turn and it.
 WRITES = "write_note"

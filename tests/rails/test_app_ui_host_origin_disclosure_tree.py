@@ -10,8 +10,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _LIMITATIONS = REPO / "docs" / "security" / "limitations.md"
 _THREAT_MODEL = REPO / "docs" / "security" / "threat-model.md"

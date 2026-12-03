@@ -21,6 +21,8 @@ from personalclaw.history import ConversationLog
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
+pytestmark = pytest.mark.quick
+
 
 class _LiveChat:
     def __init__(self, key: str, project_id: str, app: str = "") -> None:

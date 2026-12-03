@@ -28,7 +28,7 @@ from personalclaw.inbound import caps as caps_mod
 from personalclaw.inbound import clients as clients_mod
 from personalclaw.inbound import framing, gate, mcp_http
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 _SURFACES = ("openai", "mcp", "a2a", "capture", "bridge")

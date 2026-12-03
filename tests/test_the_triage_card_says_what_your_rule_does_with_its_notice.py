@@ -28,6 +28,9 @@ from personalclaw.proactive.pipeline import make_notify_deliver
 from personalclaw.proactive.rank import Digest
 from personalclaw.providers import entity_routes as er
 
+pytestmark = pytest.mark.quick
+
+
 _TITLE = "Morning triage"
 _BODY = "3 items since yesterday.\n  1. Invoice from Example Supplies"
 

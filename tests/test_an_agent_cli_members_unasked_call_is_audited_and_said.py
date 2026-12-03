@@ -34,6 +34,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.rooms import store, turn
 
+pytestmark = pytest.mark.deep
+
+
 MEMBER = "coder"
 COMMAND = "pcfixture-notes --list"
 

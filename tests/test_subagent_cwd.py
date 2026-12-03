@@ -20,6 +20,8 @@ import pytest
 
 from personalclaw.subagent import SubagentManager, validate_cwd
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _workspace_of_this_test(tmp_path_factory, monkeypatch):

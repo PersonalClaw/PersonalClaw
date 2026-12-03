@@ -15,6 +15,8 @@ from personalclaw.knowledge.intents import (
     run_intents,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.run(coro)

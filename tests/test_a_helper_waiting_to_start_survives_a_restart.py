@@ -34,7 +34,7 @@ from personalclaw.subagent_persistence import ASKING, QUEUED
 from personalclaw.subagent_waiting import ENDED, STARTED, TakenBack, cut_off, take_back
 from personalclaw.turn_source import arrived_on
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The chat the helpers work for, and another one.

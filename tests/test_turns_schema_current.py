@@ -17,6 +17,8 @@ import pytest
 from personalclaw import turns
 from scripts import generate_turn_types as gen
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_committed_schema_and_web_types_are_current() -> None:
     assert (

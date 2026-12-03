@@ -28,7 +28,7 @@ from personalclaw.event_triggers import BusEvent, fire_payload
 from personalclaw.outside_text import ends_inside_a_fence, is_whole_fence
 from personalclaw.security import UNTRUSTED_CLOSE, fence_untrusted
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _fired(source, store, monkeypatch, text: str):

@@ -19,6 +19,9 @@ import pytest
 from personalclaw.workflows import judge_checks
 from personalclaw.workflows.judge_checks import Check
 
+pytestmark = pytest.mark.quick
+
+
 #: A value the run fills in from its secrets: a placeholder, in no real token's format.
 FILLED = "placeholder-deploy-value-0000"
 

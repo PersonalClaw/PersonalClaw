@@ -31,6 +31,9 @@ from tests.test_a_failed_update_puts_the_checkout_back import (  # noqa: F401 (t
     release,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: What uv says when the index has no `personalclaw==0.0.2` yet (the release the check names).
 _NO_VERSION = (
     "  × No solution found when resolving dependencies:\n"

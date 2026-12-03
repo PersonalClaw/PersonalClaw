@@ -61,6 +61,9 @@ from personalclaw.packs.external_formats import (
     get_format,
 )
 
+pytestmark = pytest.mark.quick
+
+
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "external_formats_golden"
 
 #: Captured at IMPORT time, before any fixture repoints ``$HOME`` — so the real-home rail

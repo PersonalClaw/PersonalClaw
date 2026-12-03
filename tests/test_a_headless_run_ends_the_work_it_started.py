@@ -49,6 +49,9 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 #: Still running when the command stops.
 DRAFT = "draft_report"
 #: What the model asks for once the draft is done.

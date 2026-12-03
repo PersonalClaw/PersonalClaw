@@ -30,6 +30,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: `/compact`'s own sentence, which the automatic notice must match word for word.
 _SUMMARY = re.compile(r"^freed \d+% of the conversation \([\d,]+ → [\d,]+ characters\)$")
 

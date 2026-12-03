@@ -37,6 +37,9 @@ from personalclaw.llm.scripted import (
     resolve_script_path,
 )
 
+pytestmark = pytest.mark.deep
+
+
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
 
 # Networking + vendor-SDK modules that must never appear in this provider's import

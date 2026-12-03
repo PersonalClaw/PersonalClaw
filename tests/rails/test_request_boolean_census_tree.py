@@ -11,6 +11,9 @@ import pytest
 import source_index
 from request_boolean_census_shared import BODY_BOOLEANS, SRC, _loader_misreads, _scan
 
+pytestmark = pytest.mark.deep
+
+
 #: Names that are booleans at the doors above and text at others (a status word, a binding's or a
 #: secret's value, a workflow gate's answer), so a presence test of them is not a boolean read.
 _AMBIGUOUS = {"status", "value", "answer"}

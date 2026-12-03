@@ -16,6 +16,9 @@ from personalclaw.mcp_automation import _list_tools
 from personalclaw.triggers import tools as T
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 EVERY_MONDAY = {"kind": "cron", "expr": "0 18 * * 1"}
 
 

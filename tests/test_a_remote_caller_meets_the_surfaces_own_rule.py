@@ -29,6 +29,9 @@ from personalclaw.dashboard import server
 from personalclaw.dashboard.origin import check_origin, origin_refusal
 from personalclaw.inbound import a2a, auth, mcp_http
 
+pytestmark = pytest.mark.deep
+
+
 REMOTE = "192.0.2.10"
 PUBLIC = "claw.example"
 PORT = 10000

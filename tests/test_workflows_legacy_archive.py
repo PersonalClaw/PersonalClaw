@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.workflows.legacy import archive_legacy_sops
+
+pytestmark = pytest.mark.quick
 
 
 def _sop(root: Path, name: str, body: str = "1. do the thing\n") -> Path:

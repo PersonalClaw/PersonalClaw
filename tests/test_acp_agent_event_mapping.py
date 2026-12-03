@@ -7,8 +7,12 @@ broadcast — which drives the topbar token tickers — fires for ACP
 agents just as it does for the OpenAI / Anthropic / Ollama providers.
 """
 
+import pytest
+
 from personalclaw.acp.types import EVENT_COMPLETE, AcpEvent
 from personalclaw.llm.acp_agent import AcpAgentProvider
+
+pytestmark = pytest.mark.quick
 
 
 def test_to_llm_event_preserves_usage_fields() -> None:

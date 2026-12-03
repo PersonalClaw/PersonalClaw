@@ -10,6 +10,8 @@ from personalclaw.dashboard.file_index import (
     is_pkg_cache_dir,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestIsPkgCacheDir:
     def test_go_pkg_cache_matched(self):

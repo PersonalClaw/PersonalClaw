@@ -18,6 +18,8 @@ from personalclaw.dashboard.side_context import build_side_message, build_snapsh
 from personalclaw.dashboard.side_state import SideState
 from personalclaw.dashboard.state import _ChatSession
 
+pytestmark = pytest.mark.quick
+
 
 def _parent_with_history() -> _ChatSession:
     s = _ChatSession(key="parent", agent="default")

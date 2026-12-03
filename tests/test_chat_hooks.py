@@ -5,6 +5,8 @@ import pytest
 from personalclaw.dashboard.chat import _validate_tool_name
 from personalclaw.validation import MAX_TOOL_NAME_LEN
 
+pytestmark = pytest.mark.quick
+
 
 class TestToolNameValidation:
     """Test _validate_tool_name function for security controls."""

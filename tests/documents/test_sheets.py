@@ -25,6 +25,8 @@ from personalclaw.documents.sheet_json import sheet_from_dict, sheet_to_dict
 from personalclaw.documents.writers.xlsx_writer import render_xlsx
 from personalclaw.documents.xlsx_parser import parse_xlsx
 
+pytestmark = pytest.mark.quick
+
 
 def _lap(model: SheetModel) -> SheetModel:
     """One full trip through the real writer AND the real parser."""

@@ -31,6 +31,9 @@ import test_stale_write_settings_records as _settings_harness
 import test_the_agent_never_writes_over_a_version_it_did_not_read as _agent_harness
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
+
 # The two harnesses whose routes these tests drive, and their fixtures re-exported by name.
 config_file = _config_harness.config_file
 app_home = _settings_harness.app_home

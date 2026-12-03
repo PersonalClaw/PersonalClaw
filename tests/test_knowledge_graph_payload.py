@@ -45,6 +45,9 @@ from personalclaw.dashboard.handlers import knowledge as H
 from personalclaw.knowledge.embedder import floats_to_bytes
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The node cap this change deletes. Fixtures that must exceed it are sized from here rather
 #: than from a hardcoded 220, so the "above the old cap" claim stays true by construction.
 OLD_NODE_CAP = 200

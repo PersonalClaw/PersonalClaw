@@ -39,6 +39,9 @@ from personalclaw.session import SessionManager
 from personalclaw.subagent import SubagentInfo, SubagentManager
 from personalclaw.subagent_persistence import create_agent_folder
 
+pytestmark = pytest.mark.deep
+
+
 DOWN, DOWN_REF = "down-oai", "down-oai:down-1"
 UP, UP_REF = "up-oai", "up-oai:up-1"
 OVERLOADED = "Error code: 529 - {'type': 'error', 'error': {'type': 'overloaded_error'}}"

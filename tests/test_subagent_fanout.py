@@ -35,6 +35,9 @@ from personalclaw.subagent_admission import (
     note_child_outcome,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # Bounded stand-in hang: long enough to outlast the cap under test, short enough that a
 # cap which fails to bind costs one assertion failure rather than the 120s
 # pytest-timeout that took a whole CI shard down (#2996, #3143).

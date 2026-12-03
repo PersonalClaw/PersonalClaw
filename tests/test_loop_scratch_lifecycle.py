@@ -15,6 +15,8 @@ import personalclaw.loop.store as store_mod
 from personalclaw.loop import lifecycle
 from personalclaw.loop.loop import Loop
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def loop_home(tmp_path, monkeypatch):

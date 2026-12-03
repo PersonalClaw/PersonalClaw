@@ -23,6 +23,8 @@ from the_suite_never_reaches_the_machines_keychain_shared import _reaches_around
 
 from personalclaw.config import credentials
 
+pytestmark = pytest.mark.quick
+
 
 class _MachineKeychain:
     """A stand-in for the real ``keyring`` package: a backend that reads as a real OS store, and a

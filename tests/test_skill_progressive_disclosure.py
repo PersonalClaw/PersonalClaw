@@ -7,9 +7,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.mcp_core import _call_tool_inner, _list_tools
 from personalclaw.skills.loader import SkillsLoader
 from personalclaw.validation import MCP_CORE_SCHEMAS
+
+pytestmark = pytest.mark.quick
 
 
 def _create_skill(base: Path, name: str, body: str) -> None:

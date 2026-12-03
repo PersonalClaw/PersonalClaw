@@ -30,8 +30,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import pytest
 import yaml
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 REPO_ROOT = REPO
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "clean-machine-walkthroughs.yml"

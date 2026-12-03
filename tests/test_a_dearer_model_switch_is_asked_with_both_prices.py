@@ -23,7 +23,7 @@ from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import save_overlay
 from tests.chat_test_helpers import _api_app, _make_state
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.security]
+pytestmark = [pytest.mark.asyncio, pytest.mark.security, pytest.mark.quick]
 
 #: Per million input tokens: a small model, a large one five times dearer, one priced like the small
 #: one, one between them, and one the owner runs for free.

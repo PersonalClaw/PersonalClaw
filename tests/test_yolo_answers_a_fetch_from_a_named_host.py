@@ -34,7 +34,7 @@ from personalclaw.approval_grants import YOLO, stands_for_call
 from personalclaw.dashboard.approval_state import chat_approval_id
 from personalclaw.llm.base import EVENT_COMPLETE, LLMEvent
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 CHAT = "dashboard:overnight"
 PYPI = ["files.pythonhosted.org", "pypi.org"]

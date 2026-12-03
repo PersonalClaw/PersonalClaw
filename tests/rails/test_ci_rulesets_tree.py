@@ -29,6 +29,9 @@ from typing import Any
 import pytest
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 _DIR = REPO / ".github" / "rulesets"
 _PENDING = _DIR / "pending"
 _MAIN = "main-protect"

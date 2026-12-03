@@ -30,6 +30,9 @@ import pytest
 
 from personalclaw import run_bounds
 
+pytestmark = pytest.mark.deep
+
+
 _DAYS = 24 * 3600
 
 

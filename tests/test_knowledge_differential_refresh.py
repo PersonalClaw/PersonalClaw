@@ -21,6 +21,9 @@ from personalclaw.knowledge.chunking import chunk_text, section_key
 from personalclaw.knowledge.pipeline.runner import embed_item_chunks
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
+
 #: Six markdown sections. The document a differential refresh is FOR: editing one of them must
 #: cost one section's embedding, not six.
 SECTIONS = [

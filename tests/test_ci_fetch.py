@@ -25,6 +25,9 @@ import pytest
 
 from tools.ci import fetch, flaky_issues, report, telemetry, workflows
 
+pytestmark = pytest.mark.deep
+
+
 REPO = "owner/project"
 NOW = datetime.datetime(2026, 10, 26, 8, 13, tzinfo=datetime.UTC)
 

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from every_command_path_asks_the_denylist_shared import (
     _ASKS,
     _ASKS_THE_ACTION_DENYLIST,
@@ -41,6 +42,9 @@ from every_command_path_asks_the_denylist_shared import (
     _runs_a_handed_shell_command,
     _spawn_lines,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── the sites that run a command someone wrote ─────────────────────────────────────────────────
 

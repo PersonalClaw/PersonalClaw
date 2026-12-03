@@ -18,6 +18,9 @@ import pytest
 
 from personalclaw.knowledge.projection import ORIGIN, project_2d
 
+pytestmark = pytest.mark.quick
+
+
 DIM = 16
 
 

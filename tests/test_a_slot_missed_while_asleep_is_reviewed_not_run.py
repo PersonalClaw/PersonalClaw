@@ -30,6 +30,9 @@ from personalclaw.triggers.scheduling import (
 )
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 #: 08:00:00 UTC, so a daily `0 8 * * *` cron's slot is exactly here.
 NOW = 1_800_000_000.0
 DAY = 86_400.0

@@ -63,6 +63,9 @@ from personalclaw.knowledge_providers.web_source import (
     WebSourceProvider,
 )
 
+pytestmark = pytest.mark.deep
+
+
 PAGE_URL = "https://app.example.com/changelog"
 
 LISTING_HTML = """

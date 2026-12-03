@@ -20,6 +20,8 @@ from personalclaw.documents.model import Sheet, SheetCell, SheetModel
 from personalclaw.documents.writers.xlsx_writer import render_xlsx
 from personalclaw.documents.xlsx_parser import parse_xlsx
 
+pytestmark = pytest.mark.quick
+
 
 def _with_merges(*refs: str, utf16: bool = False, named: str = "") -> bytes:
     """A small workbook whose first sheet's XML declares *refs* as merged ranges, the way a file

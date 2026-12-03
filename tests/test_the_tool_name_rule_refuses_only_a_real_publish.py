@@ -29,7 +29,7 @@ from personalclaw import security
 from personalclaw.config.loader import config_dir
 from personalclaw.hooks import TOOL_DENY, HookManager, HooksConfig
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What a shell call's title is: the hook chain reads the rest as the command.
 RUNNING = "Running: "

@@ -18,7 +18,7 @@ import pytest
 from personalclaw import security, textfmt
 from personalclaw.learning import cards
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _by_pattern(text: str, end: int) -> int:

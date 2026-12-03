@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _plant_package(root: Path, name: str) -> Path:
     marker = root / f"{name}.imported"

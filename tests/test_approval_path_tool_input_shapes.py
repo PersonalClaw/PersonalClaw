@@ -46,7 +46,7 @@ import pytest
 
 from personalclaw.approval_answer import YOU
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _state():

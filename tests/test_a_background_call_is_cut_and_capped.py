@@ -23,6 +23,9 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.llm_helpers import json_object_problem
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
+
 HERE_REF, RELAY_REF = "here:tiny", "relay:swift"
 #: Every call a model was sent, in order.
 ASKED: list[str] = []

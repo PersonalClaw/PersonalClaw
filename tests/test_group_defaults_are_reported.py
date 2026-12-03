@@ -33,6 +33,9 @@ import pytest
 
 from personalclaw.tool_providers import groups as groups_mod
 
+pytestmark = pytest.mark.quick
+
+
 SURFACES = ("chat", "background", "loops", "orchestration")
 
 

@@ -17,6 +17,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _ACTION_PROVIDERS = (
     Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "action_providers"
 )

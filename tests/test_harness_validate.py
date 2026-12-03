@@ -21,6 +21,8 @@ from harness.validate_refs import (
     validate_refs,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def test_the_interpreter_is_absolute_and_launchable_from_any_cwd() -> None:
     """The test collection must launch from a worktree, not just the checkout.

@@ -33,7 +33,7 @@ from personalclaw.apps.disclosure import bundle_digest
 from personalclaw.skills import marketplace as mk
 from personalclaw.supply_chain import Verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 APP = "scan-app"

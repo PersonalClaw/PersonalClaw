@@ -23,7 +23,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.deep]
 
 TOOL = {"tool_call_id": "c1", "kind": "read", "input": "{}", "done": True, "output": "ok"}
 #: A credential as a reply or a tool's output may hold one (AWS's documented example key).

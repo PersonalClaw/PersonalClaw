@@ -39,6 +39,8 @@ import pytest
 
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.quick
+
 
 def _request() -> MagicMock:
     req = MagicMock()

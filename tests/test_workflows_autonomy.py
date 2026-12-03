@@ -42,6 +42,9 @@ from personalclaw.workflows.autonomy import (
     unattended_interrupts,
 )
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATES = sorted(bundled_defs.template_names())
 
 

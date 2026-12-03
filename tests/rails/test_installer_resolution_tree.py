@@ -10,7 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import installer_resolution_shared
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 env = installer_resolution_shared.env
 

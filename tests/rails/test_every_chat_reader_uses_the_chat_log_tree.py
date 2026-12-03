@@ -28,8 +28,12 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
+import pytest
 import site_baseline
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 BASELINE = "tests/rails/baselines/chat-readers.sites.jsonl"
 

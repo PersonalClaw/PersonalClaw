@@ -35,6 +35,9 @@ from personalclaw.cli import (
     build_parser,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: An argparse internal sentinel's SHAPE, not just today's one value. ``argparse.SUPPRESS``
 #: is ``"==SUPPRESS=="``; anything else the module ever ships under the same convention is
 #: caught by the same pattern. Calibrated: zero matches across the shipped tree's help

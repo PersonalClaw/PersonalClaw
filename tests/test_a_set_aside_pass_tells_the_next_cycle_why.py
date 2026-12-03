@@ -30,6 +30,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.judge_contract import JudgeHints, validate_verdict
 from personalclaw.workflows.models import WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 _isolated = general_kind_as_run_shared._isolated
 
 FORBIDDEN = "exit condition reinterpreted to fit"

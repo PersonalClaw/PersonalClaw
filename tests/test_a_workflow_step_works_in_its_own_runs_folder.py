@@ -55,7 +55,7 @@ STAGE_PATH = "root.children[0]"
 
 #: Every test runs in the offline provider's scratch home: the run store, the project store and
 #: the worktrees all live under it.
-pytestmark = pytest.mark.usefixtures("scripted_home")
+pytestmark = [pytest.mark.usefixtures("scripted_home"), pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

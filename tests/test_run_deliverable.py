@@ -39,6 +39,9 @@ from personalclaw.loop import store as loop_store
 from personalclaw.workflows import deliverable as D
 from personalclaw.workflows import loop_aliases
 
+pytestmark = pytest.mark.deep
+
+
 #: The three documents named above. Pinned here rather than read out
 #: of the derived table so the stated list and the code's answer are two independent statements — a
 #: kind that stopped declaring its document would otherwise shrink both at once and stay green.

@@ -23,6 +23,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.config.loader import config_dir
 from personalclaw.skills.loader import SkillsLoader, agent_skills_dir, skills_dir
 
+pytestmark = pytest.mark.quick
+
+
 NAME = "trip-planner"
 
 

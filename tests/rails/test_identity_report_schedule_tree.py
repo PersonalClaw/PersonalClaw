@@ -7,6 +7,10 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 class TestTheTriggerConverges:
     def test_the_reconciler_is_called_at_boot(self):

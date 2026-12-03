@@ -37,6 +37,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.guardrails.loop_breaker import (
     ANNOTATION_ARG_KEYS,
     BLOCK_THRESHOLD,
@@ -48,6 +50,9 @@ from personalclaw.guardrails.loop_breaker import (
     normalize_call_args,
     params_key,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # The exact shape measured on claude-code: identical command, enumerated description.
 _BOOM = "bash -c 'echo boom >&2; exit 3'"

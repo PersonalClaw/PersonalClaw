@@ -11,6 +11,8 @@ import pytest
 from personalclaw.learning import staging
 from personalclaw.learning.staging import FlushOutcome, StagingStore, input_hash
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path):

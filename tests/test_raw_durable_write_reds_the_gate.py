@@ -44,6 +44,9 @@ import pytest
 
 from scripts import generate_structural_baseline as gen
 
+pytestmark = pytest.mark.deep
+
+
 RATCHET = gen.RATCHET_DUPLICATION
 FAMILY = "durable-write"
 ENFORCED_HELPER = "src/personalclaw/atomic_write.py"

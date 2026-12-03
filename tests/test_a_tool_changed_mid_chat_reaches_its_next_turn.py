@@ -30,6 +30,8 @@ from personalclaw.tool_providers import registry as tool_registry
 from personalclaw.tool_providers import tool_prefs
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 class _AppTools(ToolProvider):
     """An installed app's tool provider: one read-only tool, and every call it received."""

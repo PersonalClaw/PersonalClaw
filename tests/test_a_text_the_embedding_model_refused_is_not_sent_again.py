@@ -20,6 +20,9 @@ import pytest
 from personalclaw.embedding_providers import registry
 from personalclaw.knowledge.embed_batch import embed_texts
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "fake-embed"
 MODEL = "fake-embed-small"
 #: The model's input limit, in characters: a text past it is refused for its size.

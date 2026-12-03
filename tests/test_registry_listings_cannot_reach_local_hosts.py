@@ -43,6 +43,9 @@ from personalclaw.apps import catalog, manager
 from personalclaw.apps import source as app_source
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.deep
+
+
 #: An address the guard classifies as public (a GitHub range). The fake DNS below maps names to
 #: it, and :func:`public_host` decides what a connection to it reaches; nothing dials it for real.
 PUBLIC_IP = "140.82.112.3"

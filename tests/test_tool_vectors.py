@@ -16,6 +16,8 @@ import pytest
 from personalclaw.agents.native import tool_vectors as tv
 from personalclaw.embedding_providers import registry as embedding_registry
 
+pytestmark = pytest.mark.quick
+
 
 class _Server:
     """An embedding server: the groups it was asked for, and whether it answers."""

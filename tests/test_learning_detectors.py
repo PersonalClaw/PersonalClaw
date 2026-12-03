@@ -42,6 +42,9 @@ from personalclaw.learning.detectors import (
     structural_score,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _STRONG = [
     "fetch {{report_url}}",
     "extract the tables from the above",

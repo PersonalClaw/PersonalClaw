@@ -31,6 +31,7 @@ from personalclaw.workflows import provisioning, worktrees
 pytestmark = [
     pytest.mark.asyncio,
     pytest.mark.skipif(shutil.which("tmux") is None, reason="needs the tmux binary"),
+    pytest.mark.deep,
 ]
 
 

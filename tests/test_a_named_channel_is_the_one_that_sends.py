@@ -29,6 +29,9 @@ from personalclaw.inbox import InboxStore
 from personalclaw.nl_to_cron import Schedule
 from personalclaw.tool_providers.base import ToolFailure
 
+pytestmark = pytest.mark.quick
+
+
 DISCORD_OWNER = "998877665544332211"
 TELEGRAM_OWNER = "4242"
 BINS = "Bins out tonight."

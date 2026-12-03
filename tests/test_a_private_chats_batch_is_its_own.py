@@ -56,6 +56,9 @@ from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import native_defs, ownership, store
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 #: An ordinary chat whose agent asks about the batches of the others, and the chats that start one.
 OTHER = "dashboard:chat-batch-other"
 ORDINARY = "dashboard:chat-batch-ordinary"

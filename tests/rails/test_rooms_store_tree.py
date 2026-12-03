@@ -8,9 +8,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 
 import personalclaw.rooms as rooms
+
+pytestmark = pytest.mark.quick
 
 
 def _imported(node: ast.Import | ast.ImportFrom, module: str) -> list[str]:

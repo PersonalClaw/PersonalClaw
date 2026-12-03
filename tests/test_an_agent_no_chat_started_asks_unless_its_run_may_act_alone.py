@@ -34,6 +34,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.config.loader import AgentConfig, AppConfig
 from personalclaw.subagent import SubagentInfo, SubagentManager
 
+pytestmark = pytest.mark.deep
+
+
 TRIGGER_ID = "clock:morning-brief"
 
 

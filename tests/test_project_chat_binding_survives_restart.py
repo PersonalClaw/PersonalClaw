@@ -33,6 +33,8 @@ import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from personalclaw.dashboard.chat_persistence import (
     _rehydrate_session_from_history,
     restore_recent_sessions,
@@ -40,6 +42,9 @@ from personalclaw.dashboard.chat_persistence import (
 )
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
+
+pytestmark = pytest.mark.quick
+
 
 SESSION = "chat-7-proj"
 HISTORY_KEY = "dashboard:" + SESSION

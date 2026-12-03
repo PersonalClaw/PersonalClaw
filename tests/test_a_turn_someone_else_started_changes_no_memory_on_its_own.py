@@ -46,6 +46,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: A chat channel this test sets up, by its provider key, and a channel there the bot is in.
 PROVIDER = "teamchat"
 CHANNEL = "C0EXAMPLE01"

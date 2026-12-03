@@ -29,6 +29,9 @@ from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 from personalclaw.http_errors import HTTP_ERROR_CODES
 
+pytestmark = pytest.mark.deep
+
+
 GOOD_PASSWORD = "correct-horse-battery-staple"
 PORT = 10000
 

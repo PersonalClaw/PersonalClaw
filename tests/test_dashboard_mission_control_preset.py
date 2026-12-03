@@ -23,6 +23,9 @@ import pytest
 
 from personalclaw.dashboard import views_store as store
 
+pytestmark = pytest.mark.quick
+
+
 #: The group ref, verbatim. Duplicated from the module ON PURPOSE: asserting against
 #: ``store._MISSION_CONTROL_CORE_REFS`` alone would pass through any rename, and the FE codes
 #: against this literal.

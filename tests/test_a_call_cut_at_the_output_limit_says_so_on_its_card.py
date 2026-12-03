@@ -34,6 +34,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: How long the cut answer streamed: 4 minutes 48 seconds, as in the owner's chat.
 STREAMED_MS = 288_000
 #: The output tokens it stopped at.

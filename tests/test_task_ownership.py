@@ -13,6 +13,8 @@ from fakes import FakeTaskProvider, only_task_provider
 
 from personalclaw.tasks.models import Task
 
+pytestmark = pytest.mark.quick
+
 
 def _task(**kw) -> Task:
     return Task(id=kw.pop("id", "t1"), title=kw.pop("title", "a task"), **kw)

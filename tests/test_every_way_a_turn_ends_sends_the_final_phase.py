@@ -38,6 +38,8 @@ from personalclaw.llm.events import (
 )
 from personalclaw.restart_request import RESTARTING
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

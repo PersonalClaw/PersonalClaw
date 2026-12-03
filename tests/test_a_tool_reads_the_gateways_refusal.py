@@ -19,6 +19,9 @@ from personalclaw import mcp_core, memory_writes
 from personalclaw.computer_use import tools as computer_tools
 from personalclaw.http_errors import json_error
 
+pytestmark = pytest.mark.deep
+
+
 _REFUSAL = json_error(
     "computer_use_refused",
     message="Terminal is not allowed.",

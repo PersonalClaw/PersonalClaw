@@ -12,8 +12,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _PACKAGE = REPO / "src" / "personalclaw"
 _WEB = REPO / "web" / "src"

@@ -98,6 +98,9 @@ from website_installer_shared import (
     jobs,
 )
 
+pytestmark = pytest.mark.deep
+
+
 installer_text = website_installer_shared.installer_text
 
 _PIN = _ROOT / "deploy" / "website" / "install.sh.sha256"

@@ -46,6 +46,9 @@ from personalclaw.config.loader import CRED_OWNER_ID
 from personalclaw.history import ConversationLog
 from personalclaw.turn_source import arrived_on
 
+pytestmark = pytest.mark.deep
+
+
 #: What the colleague's turn, and then hers, asks the agent to write.
 NOTES = "Offsite: the venue opens at nine, so the first session starts at half past.\n"
 #: How the card names the colleague, as the channel's trust list holds him.

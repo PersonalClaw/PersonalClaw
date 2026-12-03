@@ -17,8 +17,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import yaml
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _REPO_ROOT = REPO
 _WORKFLOWS = _REPO_ROOT / ".github" / "workflows"

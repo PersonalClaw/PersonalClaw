@@ -29,6 +29,9 @@ import pytest
 from personalclaw.apps import app_manager
 from personalclaw.apps.manifest import AppManifest
 
+pytestmark = pytest.mark.quick
+
+
 # A core-declared dependency, measured from the installed distribution's metadata
 # (not pyproject.toml, which a wheel does not ship). numpy is core: `numpy>=1.21,<3`.
 _CORE_NAME = "numpy"

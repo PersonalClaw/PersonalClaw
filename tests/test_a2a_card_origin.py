@@ -39,6 +39,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.inbound import a2a
 
+pytestmark = pytest.mark.quick
+
+
 # ── the served card names the socket this gateway bound ───────────────────────
 
 

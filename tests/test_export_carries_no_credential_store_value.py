@@ -36,7 +36,7 @@ from personalclaw.llm.registry import get_default_registry
 from personalclaw.providers.settings import ProviderSettings
 from personalclaw.sdk.provider_helpers import register_branded_app
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 PLANTED = {

@@ -22,6 +22,9 @@ from personalclaw.acp.dialect import CodexDialect
 from personalclaw.acp.errors import AcpProcessDied
 from personalclaw.llm.acp_agent import AcpAgentProvider
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 
 

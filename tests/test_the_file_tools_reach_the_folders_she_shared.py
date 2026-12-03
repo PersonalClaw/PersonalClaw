@@ -27,6 +27,9 @@ import pytest
 from personalclaw.agents.native.builtin_tools import PLATFORM_CATEGORIES, NativeBuiltinToolProvider
 from personalclaw.file_scope import FileScope, places_note, refusal
 
+pytestmark = pytest.mark.deep
+
+
 _NOTE = "School pickup at 15:30"
 
 

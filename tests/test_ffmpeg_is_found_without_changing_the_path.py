@@ -24,6 +24,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.stt.provider import SttError, TranscriptResult
 
+pytestmark = pytest.mark.quick
+
 
 def _ffmpeg(folder: Path) -> Path:
     """A stand-in ``ffmpeg`` that runs nothing."""

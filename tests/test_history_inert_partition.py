@@ -25,6 +25,8 @@ import pytest
 from personalclaw.triggers.history import feed_response, is_inert, outcome_counts, partition_inert
 from personalclaw.triggers.models import INERT_OUTCOMES, FireRecord, Outcome
 
+pytestmark = pytest.mark.quick
+
 
 def _rec(rid: str, outcome: str) -> FireRecord:
     return FireRecord(id=rid, trigger_id="clock:x", outcome=outcome)

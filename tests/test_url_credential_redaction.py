@@ -44,7 +44,7 @@ import pytest
 from personalclaw.address_logins import redact_url_userinfo
 from personalclaw.security import redact_credentials
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 _TAG = "[REDACTED: url credential]"

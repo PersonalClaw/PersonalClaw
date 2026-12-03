@@ -44,6 +44,9 @@ import pytest
 
 from personalclaw.computer_use import enable_state, service
 
+pytestmark = pytest.mark.quick
+
+
 ARMED_APP = "TextEdit"
 TEXT_AREA = {"index": 0, "role": "AXTextArea", "value": "", "title": "scratch"}
 

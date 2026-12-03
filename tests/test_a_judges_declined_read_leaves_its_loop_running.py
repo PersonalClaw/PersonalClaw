@@ -38,6 +38,9 @@ from personalclaw.workflows import declines, service, store
 from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.models import InstanceState, Node, RunStatus
 
+pytestmark = pytest.mark.quick
+
+
 #: Her Deny of a read the judge asked for, as the subagent keeps it.
 SEARCHED = declined_step("bash", {"command": "find / -name RESEARCH.md"})
 

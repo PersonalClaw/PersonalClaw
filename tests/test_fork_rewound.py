@@ -19,6 +19,8 @@ from personalclaw.dashboard.chat import (
     api_chat_session_fork_rewound,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app(state) -> web.Application:
     app = web.Application()

@@ -41,6 +41,9 @@ from personalclaw.workflows.admission import (
     ready,
 )
 
+pytestmark = pytest.mark.quick
+
+
 FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "pool_frontier_golden"
 
 

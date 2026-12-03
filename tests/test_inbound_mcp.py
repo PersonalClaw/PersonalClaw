@@ -19,6 +19,9 @@ from personalclaw.inbound import caps as caps_mod
 from personalclaw.inbound import mcp_http
 from personalclaw.inbound import tools as tools_mod
 
+pytestmark = pytest.mark.deep
+
+
 _isolate = inbound_mcp_shared._isolate
 
 

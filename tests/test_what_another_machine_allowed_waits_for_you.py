@@ -30,6 +30,9 @@ from personalclaw.durability import conflicts as conflicts_mod
 from personalclaw.durability.sync_cycle import run_sync_cycle
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.quick
+
+
 _DEF = Path("workflows") / "defs" / "nightly" / "workflow.json"
 
 

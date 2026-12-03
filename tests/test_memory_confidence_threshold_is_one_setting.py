@@ -33,6 +33,9 @@ import pytest
 import personalclaw
 from personalclaw.vector_memory import SemanticRejectCode, VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 _NATIVE = Path(personalclaw.__file__).resolve().parent / "apps" / "native"
 
 

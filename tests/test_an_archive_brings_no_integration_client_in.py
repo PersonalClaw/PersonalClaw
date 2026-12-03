@@ -17,9 +17,13 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.durability import inventory as inv
 from personalclaw.inbound import clients as clients_mod
 from personalclaw.portability import apply_import_zip, create_export_zip
+
+pytestmark = pytest.mark.quick
 
 
 def _home(path: Path):

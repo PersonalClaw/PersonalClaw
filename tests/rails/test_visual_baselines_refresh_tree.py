@@ -28,6 +28,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOW = ".github/workflows/visual-baselines.yml"
 _MATRIX = "node e2e/run-pinned.mjs --update -- e2e/surfaces.spec.ts"
 _VISUAL = "node e2e/run-pinned.mjs --update -- e2e/visual.spec.ts"

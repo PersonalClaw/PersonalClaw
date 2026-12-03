@@ -17,6 +17,9 @@ from typing import Any
 import pytest
 from readiness_rows import Board, display_mask, fresh_module, readiness
 
+pytestmark = pytest.mark.quick
+
+
 #: The contract's order (§7.3), first wins.
 CONTRACT_ORDER = (
     "withdrawn",

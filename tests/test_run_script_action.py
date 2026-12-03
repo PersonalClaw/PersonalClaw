@@ -15,6 +15,8 @@ import pytest
 from personalclaw.action_providers.base import ActionContext, ActionProvider
 from personalclaw.action_providers.run_script_provider import RunScriptActionProvider
 
+pytestmark = pytest.mark.quick
+
 
 def _ctx() -> ActionContext:
     return ActionContext(event="Stop", context="go", payload={})

@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw import frontend
 
+pytestmark = pytest.mark.quick
+
 
 def _fake_package(root: Path) -> Path:
     """Build the minimal directory shape the resolver walks.

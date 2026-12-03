@@ -32,6 +32,9 @@ import pytest
 from personalclaw.tasks import hierarchy as H
 from personalclaw.tasks.hierarchy import MAX_NAME_LEN, HierarchyStore, clean_name, require_text
 
+pytestmark = pytest.mark.quick
+
+
 #: Every non-string a JSON body can carry. Named so a new case cannot be added to one verb only.
 NON_STRINGS: tuple[object, ...] = (123, 1.5, True, None, {"a": 1}, ["a"], 0, False)
 

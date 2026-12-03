@@ -53,6 +53,9 @@ from rails_repo import REPO
 
 from tools.ci import workflows
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOW = REPO / ".github" / "workflows" / "merge-verdict.yml"
 _APP_ACTION = "actions/create-github-app-token@"
 #: The checkout and App-token pins as the poster has them today: the plants below find steps by

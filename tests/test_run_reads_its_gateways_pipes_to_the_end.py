@@ -20,6 +20,9 @@ import pytest
 
 from personalclaw import cli_run
 
+pytestmark = pytest.mark.deep
+
+
 _READY = 'print("PERSONALCLAW_READY:" + json.dumps({"port": 4242, "token": "t0k"}), flush=True)'
 _LOUD = (
     "sys.stdout.write('o' * 2_000_000); sys.stdout.flush(); "

@@ -42,6 +42,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: The file tools' refusal of a secret file, as it was before an ask could open one.
 REFUSED = "is a credential or secret file, which this tool does not reach"
 #: What the project's environment file holds: a setting, and a key the tools hand on masked.

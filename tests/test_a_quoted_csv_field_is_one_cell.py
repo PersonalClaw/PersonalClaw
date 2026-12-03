@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.knowledge.readers import FileReader
 
+pytestmark = pytest.mark.quick
+
 
 def _prov(tmp_path, monkeypatch):
     monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path))

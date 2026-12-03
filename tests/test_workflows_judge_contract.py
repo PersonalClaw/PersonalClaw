@@ -33,6 +33,9 @@ from personalclaw.workflows.judge_contract import (
     verdict_for_cycle,
 )
 
+pytestmark = pytest.mark.quick
+
+
 RUBRIC = [
     RubricCriterion("tests pass", 2),
     RubricCriterion("no stubs", 2),

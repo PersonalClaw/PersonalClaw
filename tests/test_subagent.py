@@ -14,6 +14,9 @@ import pytest
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 from personalclaw.subagent import _TURN_LIMIT, SubagentManager
 
+pytestmark = pytest.mark.deep
+
+
 # How long a stand-in coroutine hangs when a test needs a cap to fire. It only has to
 # OUTLAST the cap under test (0.01s–0.1s here), so it is bounded rather than the 999s
 # it used to be: if the cap ever fails to bind, the test fails on its own assertion in

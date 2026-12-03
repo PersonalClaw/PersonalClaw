@@ -6,6 +6,10 @@ hold to.
 """
 
 import companion_discovery_shared
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 _isolate = companion_discovery_shared._isolate
 

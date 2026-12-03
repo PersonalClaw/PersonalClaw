@@ -23,6 +23,8 @@ import pytest
 
 from personalclaw.inbox import InboxStore, ItemKind, ItemStatus
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

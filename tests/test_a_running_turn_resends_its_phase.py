@@ -20,6 +20,9 @@ from personalclaw.dashboard import chat_phase
 from personalclaw.instants import utc_iso
 from personalclaw.llm.events import EVENT_THINKING_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 #: Where the test's clock starts: an instant, in seconds.
 T0 = 1_800_000_000.0
 

@@ -63,6 +63,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 REPO_ROOT = REPO
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 BREADTH_YML = WORKFLOWS / "breadth.yml"

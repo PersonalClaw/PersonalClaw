@@ -19,6 +19,9 @@ from personalclaw.mcp_client import (
     with_mcp_session_eviction,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _POOLABLE = {"command": "x", "poolable": True}
 _STATEFUL = {"command": "y"}  # no poolable → isolated per session
 

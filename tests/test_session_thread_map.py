@@ -13,6 +13,8 @@ import pytest
 from personalclaw.config import AppConfig
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.quick
+
 
 def _mock_provider_factory():
     def factory(session_key=None, agent=None, channel_id=None, **kwargs):

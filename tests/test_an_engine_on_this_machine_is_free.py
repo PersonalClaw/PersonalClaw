@@ -37,6 +37,8 @@ from personalclaw.routing.rates import ModelRate, rate_for, rates_view
 from personalclaw.stt import registry as stt_registry
 from personalclaw.stt.provider import SttProvider
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

@@ -20,6 +20,8 @@ from library_shared import (
     scripted_model,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

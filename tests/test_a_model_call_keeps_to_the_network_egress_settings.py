@@ -28,6 +28,9 @@ from personalclaw.guardrails.ceiling import ceiling_path, reset_ceiling
 from personalclaw.llm.credentials import Credential
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 openai = pytest.importorskip("openai", reason="the `openai` extra is not installed")
 
 #: Where the refusal's sentence sends her, in the words the guard and the Test button use.

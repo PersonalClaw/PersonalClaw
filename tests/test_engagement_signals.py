@@ -9,6 +9,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.engagement_signals import (
     _NEUTRAL,
     _WEIGHT_FLOOR,
@@ -17,6 +19,9 @@ from personalclaw.engagement_signals import (
     rank_by_engagement,
 )
 from personalclaw.preference_facets import decay
+
+pytestmark = pytest.mark.quick
+
 
 _DAY = 86400.0
 

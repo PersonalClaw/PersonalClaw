@@ -42,6 +42,9 @@ from personalclaw.config import loader
 from personalclaw.dashboard.handlers.secrets import register_secrets_routes
 from personalclaw.http_errors import HTTP_ERROR_CODES
 
+pytestmark = pytest.mark.deep
+
+
 #: Sentinels chosen so a partial leak is still caught: each is long, unique, and shares no
 #: substring with a key NAME, so a match can only come from a VALUE.
 GLOBAL_VALUE = "gv-4f2a9c7e-GLOBALSECRETVALUE-do-not-leak"

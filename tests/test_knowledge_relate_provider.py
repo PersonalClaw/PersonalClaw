@@ -32,6 +32,8 @@ from personalclaw.action_providers.knowledge_relate_provider import (
 )
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

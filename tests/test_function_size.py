@@ -16,6 +16,8 @@ import function_size
 import pytest
 import site_baseline
 
+pytestmark = pytest.mark.quick
+
 
 def _one(source: str) -> function_size.Measure:
     (measure,) = function_size.measure("m.py", ast.parse(textwrap.dedent(source)))

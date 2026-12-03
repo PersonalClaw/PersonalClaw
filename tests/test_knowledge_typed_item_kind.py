@@ -34,6 +34,8 @@ from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.knowledge_providers.native import NATIVE_TYPES
 from personalclaw.learning import proposals
 
+pytestmark = pytest.mark.deep
+
 
 def run(coro):
     return asyncio.run(coro)

@@ -38,6 +38,8 @@ import ast
 import pytest
 from model_call_chokepoint_rail_shared import BRIDGE, RESOLVER, _find_func, _unguarded_returns
 
+pytestmark = pytest.mark.quick
+
 
 class TestTheRailItselfDetectsABypass:
     """The clause is that a DELIBERATELY raw call reds the gate. That is a property of the

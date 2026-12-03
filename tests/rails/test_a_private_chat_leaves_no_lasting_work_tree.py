@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import inspect
 
+import pytest
 from test_an_agent_clis_workflow_tools_reach_the_gateway import (  # noqa: F401 - a fixture
     CLI_MODEL,
     TEMPORARY_KEY,
@@ -18,6 +19,8 @@ from test_an_agent_clis_workflow_tools_reach_the_gateway import (  # noqa: F401 
 )
 
 from personalclaw import lasting_work, mcp_automation
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_automation_tool_that_makes_or_changes_one_says_so_before_it_is_allowed():

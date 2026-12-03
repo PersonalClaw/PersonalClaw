@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from verify_wheel_contract_shared import _VERIFY_WHEEL
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_gateway_is_booted_verbose_before_the_subcommand() -> None:

@@ -15,6 +15,8 @@ import pytest
 from personalclaw.agents import runtime_tests
 from personalclaw.dashboard.handlers.providers import _runtime_row
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def apps(monkeypatch):

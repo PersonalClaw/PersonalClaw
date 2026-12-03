@@ -3,7 +3,11 @@ briefs/parsers/projection, including the multi-modal intake block."""
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop import design_plan_briefs as pw
+
+pytestmark = pytest.mark.quick
 
 
 def test_design_brief_lists_multimodal_inputs():

@@ -26,6 +26,8 @@ from personalclaw import session_organize as so
 from personalclaw.chores import chore_usage
 from personalclaw.dashboard.chat_utils import _history_key_for
 
+pytestmark = pytest.mark.quick
+
 
 class FakeSession:
     """The subset of `_ChatSession` the heuristics read (state.py:232-234, 200)."""

@@ -23,6 +23,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw import doc_comments
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

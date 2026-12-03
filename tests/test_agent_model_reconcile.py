@@ -14,9 +14,13 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.providers import provider_bridge as pb
+
+pytestmark = pytest.mark.quick
+
 
 # ── The availability rule ──
 

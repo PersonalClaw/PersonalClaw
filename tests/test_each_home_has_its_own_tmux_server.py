@@ -24,6 +24,8 @@ import pytest
 
 from personalclaw import tmux_substrate
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def short_home():

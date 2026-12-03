@@ -3,7 +3,11 @@
 import json
 import time
 
+import pytest
+
 from personalclaw.channel_history import ChannelHistory
+
+pytestmark = pytest.mark.quick
 
 
 class TestChannelHistory:

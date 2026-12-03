@@ -29,6 +29,9 @@ from personalclaw.skills import loader as loader_mod
 from personalclaw.skills import overlays, proposals, refine
 from personalclaw.skills.loader import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 8, 25, 12, 0, tzinfo=timezone.utc)
 SKILL = "release-flow"
 BASE = "---\nname: release-flow\ndescription: Ship a release\n---\n\nRun `pip install`.\n"

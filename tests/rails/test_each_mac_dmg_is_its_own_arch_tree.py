@@ -31,8 +31,12 @@ import json
 import re
 from collections.abc import Callable
 
+import pytest
 import yaml
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 ARTIFACTS = REPO / ".github" / "workflows" / "release-artifacts.yml"
 RELEASE = REPO / ".github" / "workflows" / "release.yml"

@@ -19,6 +19,8 @@ from personalclaw.image_gen.provider import (
     ImageResult,
 )
 
+pytestmark = pytest.mark.quick
+
 
 # ── A fake provider that proves the async-internally (submit->poll) contract ──
 class _FakePollProvider(ImageGenProvider):

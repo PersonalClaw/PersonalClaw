@@ -24,6 +24,8 @@ from personalclaw.workflows import human_input as HI
 from personalclaw.workflows.bindings import BindingContext
 from personalclaw.workflows.models import InstanceState, Node
 
+pytestmark = pytest.mark.quick
+
 
 def _window(minutes: int) -> None:
     path = loader.config_dir() / "config.json"

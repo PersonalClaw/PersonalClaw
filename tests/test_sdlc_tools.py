@@ -18,6 +18,8 @@ import pytest
 from personalclaw.agents.native import sdlc_tools
 from personalclaw.loop import files as loop_files
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.run(coro)

@@ -48,6 +48,9 @@ from personalclaw.dashboard.state import _ChatSession
 from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # ── fixture: a transcript whose mark count deliberately differs from its length ──

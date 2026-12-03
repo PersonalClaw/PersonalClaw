@@ -18,6 +18,8 @@ from test_work_phase_classifier import CHAT, _call, _World
 
 from personalclaw.approval_answer import YOU
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

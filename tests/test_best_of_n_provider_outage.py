@@ -41,7 +41,7 @@ from personalclaw.workflows import journal as J
 from personalclaw.workflows import run_cockpit, service, store
 from personalclaw.workflows.models import InstanceState, RunStatus, now_stamp
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 PROMPT = "Name one primary color in one word."
 ENTRY = "flaky-ollama"

@@ -34,6 +34,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 SESSION = "dashboard:s1"
 _TS = "2026-11-25T10:00:0{}+00:00"
 

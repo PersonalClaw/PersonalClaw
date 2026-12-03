@@ -15,6 +15,9 @@ from typing import Any
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 ENTRY = "local"
 
 

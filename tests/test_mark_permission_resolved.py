@@ -2,7 +2,11 @@
 
 import json
 
+import pytest
+
 from personalclaw.dashboard.approval_state import _mark_permission_resolved
+
+pytestmark = pytest.mark.quick
 
 
 class TestMarkPermissionResolved:

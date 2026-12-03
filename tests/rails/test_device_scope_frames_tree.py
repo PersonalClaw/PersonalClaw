@@ -12,9 +12,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 
 from personalclaw.dashboard import device_scopes
+
+pytestmark = pytest.mark.quick
+
 
 _SENT = re.compile(r"""broadcast_ws(?:_subagent_subscribers)?\(\s*["']([a-z_.:-]+)["']""")
 

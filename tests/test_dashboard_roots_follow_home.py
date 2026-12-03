@@ -18,6 +18,8 @@ import os
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _under(path: str, root: str) -> bool:
     """True if ``path`` IS ``root`` or lives beneath it (both expected realpath'd)."""

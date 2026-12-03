@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_agents_dir_is_a_resolver_not_a_frozen_constant() -> None:
     """The shape, asserted first so nothing destructive runs on a tree that still freezes it."""

@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.config.loader import AppConfig, DashboardConfig
 
+pytestmark = pytest.mark.quick
+
 
 def _load_from_raw_string(content: str) -> AppConfig:
     """Write raw string content to a temp file and load."""

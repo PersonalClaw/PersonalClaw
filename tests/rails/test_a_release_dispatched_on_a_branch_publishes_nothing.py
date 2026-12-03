@@ -20,9 +20,13 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
 import signing_key
 import yaml
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _ROOT = REPO
 _WORKFLOWS = _ROOT / ".github" / "workflows"

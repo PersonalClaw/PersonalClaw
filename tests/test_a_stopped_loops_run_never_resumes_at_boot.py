@@ -37,6 +37,9 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.quick
+
+
 LOOP_NAME = "Release notes"
 
 

@@ -26,6 +26,8 @@ from personalclaw.dashboard.handlers import (
 )
 from personalclaw.skills.loader import DIRECT_SKILL_MAX_CONTENT_CHARS
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

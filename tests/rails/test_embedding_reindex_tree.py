@@ -7,6 +7,10 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_the_gateway_registers_the_chunk_backfill_maintenance_pass(monkeypatch):
     """The pass is only worth anything if something registers it — assert the CALL SITE, not

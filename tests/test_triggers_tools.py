@@ -19,6 +19,8 @@ from personalclaw.nl_to_cron import Schedule
 from personalclaw.triggers import tools as T
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store(tmp_path):

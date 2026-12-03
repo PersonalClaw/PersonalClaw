@@ -27,6 +27,8 @@ from personalclaw import checkout_update, cli_server, container_host
 from personalclaw import self_update as su
 from personalclaw import versions
 
+pytestmark = pytest.mark.quick
+
 
 def _view(tag: str, prerelease: bool = False) -> dict[str, object]:
     return {"tag": tag, "name": tag, "body": "", "prerelease": prerelease}

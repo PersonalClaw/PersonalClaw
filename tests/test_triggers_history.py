@@ -45,6 +45,9 @@ from personalclaw.triggers.history import (
 from personalclaw.triggers.models import FIRE_OUTCOMES, INERT_OUTCOMES, Outcome, RunWeight, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 NOW = time.time()
 
 

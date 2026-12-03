@@ -33,6 +33,9 @@ from personalclaw.durability.cursor import CONSUMED
 from personalclaw.durability.shards import export_shards, import_shards
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.deep
+
+
 FOLDER_STORES = sorted(e.id for e in inv.export_entries() if e.kind == inv.KIND_JSON_ENTITY_DIR)
 FILE_STORES = sorted(e.id for e in inv.export_entries() if e.kind == inv.KIND_JSON_FILE)
 

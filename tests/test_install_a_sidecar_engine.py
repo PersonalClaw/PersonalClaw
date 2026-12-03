@@ -37,6 +37,9 @@ from personalclaw.dashboard import model_downloads as M
 from personalclaw.local_models import sidecar
 from tests.test_app_python_packages import _wheel
 
+pytestmark = pytest.mark.deep
+
+
 APP = "clone-voice"
 
 

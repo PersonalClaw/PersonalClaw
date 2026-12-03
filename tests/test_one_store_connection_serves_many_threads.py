@@ -29,6 +29,9 @@ from personalclaw.memory_service import MemoryService
 from personalclaw.sqlite_compat import SharedConnection, connect_shared, sqlite3
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 _ENTITIES = 40
 
 

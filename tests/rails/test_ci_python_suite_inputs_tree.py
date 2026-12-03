@@ -43,6 +43,9 @@ from tools.ci import catalogue
 from tools.ci import plan as planner
 from tools.ci import select, shards
 
+pytestmark = pytest.mark.deep
+
+
 _CAT = catalogue.read(REPO)
 _INPUTS = _CAT.job("python-suite").inputs
 

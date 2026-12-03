@@ -27,6 +27,8 @@ import pytest
 
 from personalclaw.dashboard.handlers import terminal
 
+pytestmark = pytest.mark.quick
+
 
 def _request(body=None):
     """A minimal authenticated create request, mirroring `test_terminal_handler.py`."""

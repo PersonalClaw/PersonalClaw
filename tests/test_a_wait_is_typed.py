@@ -28,6 +28,8 @@ from personalclaw.owner_questions import normalize
 from personalclaw.subagent import tool_approval_id
 from personalclaw.work_wait import EVIDENCE, MODEL_TEXT, REASONS, RESUMES, Resume, Wait
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

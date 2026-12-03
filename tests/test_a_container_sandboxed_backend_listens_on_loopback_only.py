@@ -11,10 +11,14 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from personalclaw.apps.backend_runtime import RunningBackend, build_backend_sandbox_spec
 from personalclaw.sandbox import ResourceCeilings
 from personalclaw.sandbox_providers.base import SandboxSpec
 from personalclaw.sandbox_providers.docker import build_docker_argv
+
+pytestmark = pytest.mark.quick
 
 
 def _argv(spec: SandboxSpec) -> list[str]:

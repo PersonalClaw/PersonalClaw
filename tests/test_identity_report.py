@@ -42,6 +42,9 @@ from personalclaw.skills import loader as loader_mod
 from personalclaw.skills import proposals
 from personalclaw.skills.loader import AutoSkillProvenance, SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 NOW = datetime(2026, 8, 20, 12, 0, tzinfo=timezone.utc)
 
 

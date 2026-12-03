@@ -27,6 +27,8 @@ from rails_repo import REPO
 from tools.ci import merge_controller as mc
 from tools.ci import workflows
 
+pytestmark = pytest.mark.quick
+
 
 def _doc(gate: workflows.Gate) -> Any:
     return yaml.safe_load((REPO / ".github" / "workflows" / gate.file).read_text(encoding="utf-8"))

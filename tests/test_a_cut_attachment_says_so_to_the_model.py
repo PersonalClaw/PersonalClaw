@@ -18,7 +18,7 @@ from personalclaw.dashboard import attachment_extract
 from personalclaw.security import outside_fences
 from personalclaw.uploads import content_scan
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

@@ -40,7 +40,7 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.tick import Limits, frontier
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

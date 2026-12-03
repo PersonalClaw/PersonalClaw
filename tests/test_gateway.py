@@ -21,6 +21,8 @@ from personalclaw.triggers.delivery import (
     failure_hash,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _make_orchestrator(
     *,

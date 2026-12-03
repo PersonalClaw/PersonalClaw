@@ -11,8 +11,12 @@ import ast
 from pathlib import Path
 
 import private_home_file_modes_shared
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _umask = private_home_file_modes_shared._umask
 

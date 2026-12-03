@@ -28,6 +28,9 @@ from personalclaw.apps import app_manager, manager
 from personalclaw.apps.disclosure import describe
 from personalclaw.apps.manifest import PERMISSION_KEYS, AppManifest, Permissions, permission_key
 
+pytestmark = pytest.mark.deep
+
+
 _BASE = {
     "name": "flag-app",
     "version": "1.0.0",

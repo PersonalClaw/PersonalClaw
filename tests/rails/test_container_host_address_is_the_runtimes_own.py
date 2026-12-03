@@ -12,10 +12,14 @@ same thing. It reads the guide, so it is a rail: it runs once per CI run, in the
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw.providers.failure_copy import CONTAINER_HOST_ADDRESSES, CONTAINER_LOCALHOST_HINT
+
+pytestmark = pytest.mark.quick
+
 
 _GUIDE = REPO / "docs" / "guides" / "containers.md"
 

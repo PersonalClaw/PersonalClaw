@@ -15,6 +15,9 @@ import pytest
 
 from tools.ci import shell_installs, supply_chain
 
+pytestmark = pytest.mark.quick
+
+
 #: Lines that reach each way ``pipelines`` reads a nested script: a chain, a subshell, a
 #: substitution, ``sh -c``, ``xargs`` and a wrapper.
 LINES = (

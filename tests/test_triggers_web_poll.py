@@ -30,6 +30,9 @@ from personalclaw.triggers import web_poll
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _isolate_knowledge = triggers_web_poll_shared._isolate_knowledge
 
 NOW = 1_800_000_000.0

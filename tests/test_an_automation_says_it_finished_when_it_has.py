@@ -34,6 +34,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER_ID = "clock:morning-inbox"
 
 

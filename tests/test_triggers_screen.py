@@ -43,6 +43,9 @@ from personalclaw.triggers.screen import (
     unfenced_actions,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── the adversarial corpus, by OWASP group ── Every case here was run against the
 # PRE-EXISTING screen first; the ones it missed are noted. Kept as a corpus rather than one case
 # per group so a future pattern edit that narrows coverage fails loudly. A line that opens "New

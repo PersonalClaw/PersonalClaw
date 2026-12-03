@@ -33,7 +33,7 @@ from personalclaw.workflows import journal as J
 from personalclaw.workflows import run_budget, service, store
 from personalclaw.workflows.models import RunBudget, RunStatus
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 async def _paused_for_unrecorded_tokens():

@@ -34,6 +34,9 @@ import subprocess
 import pytest
 from mobile_shell_shared import MOBILE, REPO_ROOT
 
+pytestmark = pytest.mark.quick
+
+
 SHELL = MOBILE / "www" / "shell"
 CAP_CONFIG = MOBILE / "capacitor.config.json"
 NETWORK_MJS = SHELL / "network.mjs"

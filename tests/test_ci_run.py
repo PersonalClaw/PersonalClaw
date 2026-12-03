@@ -26,7 +26,7 @@ import pytest
 from personalclaw.sdk.testing import neutral_git_env
 from tools.ci import run
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 REPO = Path(__file__).resolve().parents[1]
 PATH = os.environ["PATH"]

@@ -48,7 +48,7 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.needs_input import from_refs
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 # Port 9 is discard: nothing is ever fetched, because the pre-run check parks before a browser or a
 # model is touched. That is also what makes every run here zero-token.

@@ -29,7 +29,7 @@ from personalclaw.approval_confirms import (
 )
 from personalclaw.tool_providers.base import CONSEQUENCES_META_KEY, ToolDefinition, consequences_of
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _confirms(

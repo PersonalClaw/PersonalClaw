@@ -27,6 +27,9 @@ from personalclaw.dashboard.chat_queue import NOTICE, NOTICE_CAP, RESTORED
 from personalclaw.dashboard.chat_utils import persisted_history_key, room_for_a_notice
 from personalclaw.restart_request import RESTARTING
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Write the loader for the garden config."
 LATER = "Now add a test for it."
 AND = "And a README."

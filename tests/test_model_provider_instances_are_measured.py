@@ -45,6 +45,9 @@ from personalclaw.llm.catalog import (
     openai_compatible_list_models,
 )
 
+pytestmark = pytest.mark.deep
+
+
 VENDOR_TYPE = "vendor-models"
 GOOD_KEY = "fake-key-1"
 

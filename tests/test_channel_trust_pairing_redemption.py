@@ -30,6 +30,9 @@ import pytest
 
 from personalclaw import channel_trust as ct
 
+pytestmark = pytest.mark.quick
+
+
 isolated = channel_trust_pairing_redemption_shared.isolated
 
 PROVIDER = "telegram"

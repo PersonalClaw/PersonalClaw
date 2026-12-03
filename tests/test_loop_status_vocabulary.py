@@ -41,7 +41,10 @@ from personalclaw.loop.loop import ACTIVE_STATUSES, LoopStatus
 _API = _WEB / "lib" / "api.ts"
 
 # web is optional in some checkouts (backend-only installs); skip cleanly then.
-pytestmark = pytest.mark.skipif(not _WEB.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _WEB.exists(), reason="web sources not present"),
+    pytest.mark.quick,
+]
 
 #: The statuses the frontend renders that the backend never sends, each derived by
 #: `effectiveLoopStatus`: `ended_early`, a `complete` loop whose `stop_reason` names a ceiling

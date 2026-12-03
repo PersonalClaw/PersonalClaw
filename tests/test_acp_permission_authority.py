@@ -40,7 +40,7 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # ── mode clamp: the module contract ──────────────────────────────────────────

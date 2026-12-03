@@ -10,10 +10,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 import update_checks_follow_the_setting_shared
 
 import personalclaw
+
+pytestmark = pytest.mark.quick
+
 
 _fresh_update_state = update_checks_follow_the_setting_shared._fresh_update_state
 

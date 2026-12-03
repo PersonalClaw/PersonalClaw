@@ -45,6 +45,9 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 TOOL = "write_note"
 ASKS = f"{TOOL} is waiting for your decision"
 

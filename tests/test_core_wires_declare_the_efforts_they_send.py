@@ -37,6 +37,9 @@ from personalclaw.llm.catalog import ModelCatalog, ModelInfo
 from personalclaw.llm.credentials import Credential
 from tests import anthropic_sdk_fake
 
+pytestmark = pytest.mark.deep
+
+
 #: The native effort ladder, lowest first: every level a chat can hold for a native model.
 LADDER = ("low", "medium", "high", "xhigh", "max")
 

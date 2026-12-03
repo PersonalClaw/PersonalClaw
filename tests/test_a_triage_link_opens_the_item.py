@@ -10,10 +10,14 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from personalclaw.knowledge.retrieval import _attach_locator
 from personalclaw.proactive import collect
 from personalclaw.triggers.delivery import status_url
 from personalclaw.workflows.models import OriginKind, RunOrigin
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_finished_run_in_the_digest_links_to_its_page(monkeypatch) -> None:

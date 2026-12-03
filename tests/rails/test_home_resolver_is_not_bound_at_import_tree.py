@@ -10,8 +10,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from home_resolver_is_not_bound_at_import_shared import SRC, _aliasers, _binders
+
+pytestmark = pytest.mark.quick
+
 
 #: The loader OWNS these names — it is where they are really defined.
 OWNER = SRC / "config" / "loader.py"

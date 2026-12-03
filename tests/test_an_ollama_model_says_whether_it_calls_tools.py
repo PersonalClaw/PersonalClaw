@@ -29,6 +29,9 @@ from personalclaw.apps.native_contract import (
 )
 from personalclaw.llm.registry import ProviderEntry
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "ollama-models"
 ENDPOINT = "http://127.0.0.1:9"
 #: What a stock Ollama answers a request that offers tools to a model that can't use them.

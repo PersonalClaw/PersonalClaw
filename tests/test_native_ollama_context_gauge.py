@@ -52,6 +52,9 @@ from personalclaw.apps.native_contract import (
 )
 from personalclaw.model_windows import LOCAL_SERVED_CONTEXT_WINDOW
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "ollama-models"
 _BUNDLE = NATIVE_DIR / APP_NAME
 

@@ -36,6 +36,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
+pytestmark = pytest.mark.quick
+
+
 OWNER = "keyur-golani"
 FORGED = "root@evil"
 REFUSAL = "author is server-derived and must not be supplied"

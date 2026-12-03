@@ -1,5 +1,7 @@
 """How the chat runner reads a completed turn that wrote nothing (`unanswered_turn`)."""
 
+import pytest
+
 from personalclaw.acp.types import STOP_REASON_CANCELLED, STOP_REASON_END_TURN
 from personalclaw.dashboard.turn_endings import (
     UNANSWERED_AFTER_STEPS,
@@ -7,6 +9,8 @@ from personalclaw.dashboard.turn_endings import (
     no_answer_notice,
     unanswered_turn,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _call(**over):

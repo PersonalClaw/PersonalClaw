@@ -61,6 +61,9 @@ from personalclaw.dashboard.handlers import knowledge as H
 from personalclaw.knowledge import retrieval as knowledge_retrieval
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 # A budget small enough to measure against work far larger than it — the gap is what makes
 # "did the budget actually bound the caller?" an answerable question. Same constants as
 # `test_embedding_sync_bridge.py`, which measures the identical property one bridge over, so

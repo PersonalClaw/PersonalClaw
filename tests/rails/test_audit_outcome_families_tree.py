@@ -17,6 +17,9 @@ from rails_repo import REPO
 
 from personalclaw.sel import AUDIT_OUTCOME_FAMILIES, _outcome_token_match, audit_outcome_tone
 
+pytestmark = pytest.mark.deep
+
+
 _SRC = REPO / "src" / "personalclaw"
 
 

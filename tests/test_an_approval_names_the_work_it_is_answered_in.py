@@ -23,6 +23,9 @@ from test_work_phase_classifier import CHAT, _scripted, _World
 
 from personalclaw.approval_answer import YOU
 
+pytestmark = pytest.mark.quick
+
+
 LOOP_ID = "0a1b2c3d"
 TASK = "t-2b9c41fe"
 

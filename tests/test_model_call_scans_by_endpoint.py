@@ -32,6 +32,9 @@ from personalclaw.llm.registry import (
     served_on_this_machine,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential the outbound scan recognises by its shape (the documented example key id).
 _KEY = "AKIAIOSFODNN7EXAMPLE"
 _PROMPT = f"deploy the release with {_KEY} tonight"

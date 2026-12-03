@@ -11,6 +11,8 @@ from personalclaw.loop.loop import Loop
 from personalclaw.planning.runner import WROTE, PlannerPass
 from personalclaw.planning.session import PlanSession, PlanStep, StepStatus
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _tmp_config(monkeypatch, tmp_path):

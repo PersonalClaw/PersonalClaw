@@ -27,7 +27,11 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+import pytest
 from fresh_interpreter import measure
+
+pytestmark = pytest.mark.quick
+
 
 _STAND_IN = """\
 import sqlite3 as _std

@@ -27,7 +27,7 @@ from personalclaw.workflows.supervisor_policy import (
     write_scope_allows,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 VAR = "PC_RULE_ROOT"
 

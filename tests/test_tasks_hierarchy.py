@@ -7,6 +7,8 @@ import pytest
 from personalclaw.tasks.hierarchy import HierarchyStore
 from personalclaw.tasks.models import BUILTIN_PROJECTS, Project, TaskList
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

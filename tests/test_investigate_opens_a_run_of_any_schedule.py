@@ -20,6 +20,8 @@ from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

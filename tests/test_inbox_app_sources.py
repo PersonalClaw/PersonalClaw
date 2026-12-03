@@ -22,6 +22,9 @@ import pytest
 
 from personalclaw.apps import app_manager, manager
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "fixture-inbox-app"
 # Deliberately NOT the app name: the registry keys by the provider's own source_name
 # (what an inbox item records and what a reply to it is routed by).

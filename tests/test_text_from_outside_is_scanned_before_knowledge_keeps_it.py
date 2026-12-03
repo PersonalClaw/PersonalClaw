@@ -39,6 +39,9 @@ from personalclaw.knowledge_providers.base import (
 from personalclaw.sel import sel
 from personalclaw.uploads import content_scan
 
+pytestmark = pytest.mark.deep
+
+
 #: The scanner's own example of content it refuses: a list with a right-to-left override in it.
 OVERRIDE_LIST = "Shopping list for Saturday: \u202eeggs\u202c, flour, apples."
 #: The same list without the override: ordinary content.

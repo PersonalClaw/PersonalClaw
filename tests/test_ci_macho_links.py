@@ -17,6 +17,9 @@ import pytest
 
 from tools.ci import macho_links as ml
 
+pytestmark = pytest.mark.quick
+
+
 MACHO_64 = b"\xcf\xfa\xed\xfe" + b"\x00" * 60
 FAT = b"\xca\xfe\xba\xbe\x00\x00\x00\x02" + b"\x00" * 56
 JAVA_CLASS = b"\xca\xfe\xba\xbe\x00\x00\x00\x41" + b"\x00" * 56

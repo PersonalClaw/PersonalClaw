@@ -29,6 +29,9 @@ from personalclaw.loop import tick
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.quick
+
+
 OLD = "Grow tomatoes on the south bed."
 SAVED = "Grow beans on the north bed, and keep the south bed fallow."
 

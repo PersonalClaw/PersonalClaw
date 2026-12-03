@@ -32,6 +32,9 @@ from personalclaw.inbound import bridge, caps
 from personalclaw.inbound.clients import InboundClient
 from tests.test_control_bridge import _payload, _request, _State
 
+pytestmark = pytest.mark.quick
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 #: The pages an agent may open, pinned: one more is a decision to make here, not a side effect of

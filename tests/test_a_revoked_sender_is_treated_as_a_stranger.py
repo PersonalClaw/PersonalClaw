@@ -31,6 +31,9 @@ from personalclaw.channel_transports.base import ChannelMessage
 from personalclaw.dashboard.handlers import channel_trust as h
 from personalclaw.testing.channel_conformance import CapturingState
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "telegram"
 ROBIN = "700100"
 ROBIN_NAME = "Robin Example"

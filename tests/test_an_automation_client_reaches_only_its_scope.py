@@ -27,6 +27,9 @@ from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 from personalclaw.dashboard.handlers import devices as devices_h
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 DAY = 86400

@@ -14,6 +14,8 @@ import pytest
 
 from personalclaw import feedback as fb
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

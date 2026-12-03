@@ -36,7 +36,7 @@ from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_runner import run_chat
 from personalclaw.dashboard.chat_utils import persisted_history_key
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 ASKED = "Never book seafood places for me, remember that."
 

@@ -35,6 +35,9 @@ from personalclaw.sandbox_providers.docker import (
     sandbox_image,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _MODELS_DIR = os.path.expanduser("~/.personalclaw/models")
 
 

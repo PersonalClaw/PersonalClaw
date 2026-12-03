@@ -18,6 +18,11 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.deep
+
+
 _CHILD = textwrap.dedent("""
     import asyncio
 

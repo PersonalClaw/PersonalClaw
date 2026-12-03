@@ -19,6 +19,9 @@ from personalclaw.action_providers.base import ActionResult
 from personalclaw.triggers import parks
 from personalclaw.workflows.human_input import DEFAULT_RESUME_TTL_SECS
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:balance"
 
 

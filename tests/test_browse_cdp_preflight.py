@@ -40,6 +40,9 @@ from personalclaw.config.loader import AppConfig
 from personalclaw.net import policy as net_policy
 from personalclaw.net.policy import egress_policy_for
 
+pytestmark = pytest.mark.deep
+
+
 # Public addresses, so the guard's public-only stance is never what denies a host here —
 # only the policy is.
 _DNS = {

@@ -40,6 +40,8 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.step_usage import NOTHING_SENT
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

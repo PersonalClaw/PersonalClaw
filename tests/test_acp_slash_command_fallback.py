@@ -41,6 +41,9 @@ from personalclaw.dashboard.chat_utils import (
 )
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
+pytestmark = pytest.mark.quick
+
+
 # The capability set adapter 0.60.0 really advertised (verbatim). Used as the
 # NEGATIVE fixture: none of these seven keys is a command capability, which is why the
 # gate closes for the provider the audit marked WIRED.

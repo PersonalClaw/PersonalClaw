@@ -23,6 +23,8 @@ from personalclaw.knowledge.ingest_queue import (
 )
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

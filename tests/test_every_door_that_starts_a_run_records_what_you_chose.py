@@ -38,6 +38,8 @@ from personalclaw.workflows import command_inputs, service, store
 from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.versions import OWNER
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch) -> Path:

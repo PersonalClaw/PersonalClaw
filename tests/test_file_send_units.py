@@ -7,7 +7,7 @@ import pytest
 from personalclaw.hooks import FileTooLargeError, safe_read_file_bytes
 from personalclaw.security import redact
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 class TestSafeReadFileBytes:

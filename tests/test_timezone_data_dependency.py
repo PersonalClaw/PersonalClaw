@@ -15,6 +15,9 @@ from packaging.requirements import Requirement
 from personalclaw import timezones as tzmod
 from personalclaw.timezones import TimeZoneDatabaseUnavailable, UnknownTimeZone, zone_or_raise
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 

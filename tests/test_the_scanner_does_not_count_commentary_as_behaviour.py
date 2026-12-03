@@ -16,7 +16,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.supply_chain import Verdict, scan_dir
+
+pytestmark = pytest.mark.quick
+
 
 _MANIFEST = '{"name": "demo-app", "version": "0.1.0", "provider": {"implementation": "provider:x"}}'
 

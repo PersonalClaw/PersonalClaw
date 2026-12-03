@@ -25,6 +25,8 @@ from personalclaw.workflows import store as st
 from personalclaw.workflows import supervisor_policy as sp
 from personalclaw.workflows.models import WorkflowRun
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path: Path, monkeypatch) -> Path:

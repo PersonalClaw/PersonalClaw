@@ -25,7 +25,7 @@ from personalclaw.knowledge.readers import FileReader
 
 openpyxl = pytest.importorskip("openpyxl")
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _workbook(path: Path, sheets: dict[str, list[list[str]]]) -> Path:

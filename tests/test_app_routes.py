@@ -21,6 +21,8 @@ from personalclaw.apps.manifest import RouteEntry
 from personalclaw.tool_providers import app_routes as ar
 from personalclaw.tool_providers.base import RiskLevel
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

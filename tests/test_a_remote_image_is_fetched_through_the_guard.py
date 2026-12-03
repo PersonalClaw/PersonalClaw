@@ -30,6 +30,9 @@ from personalclaw.dashboard.handlers import remote_image
 from personalclaw.net import guard
 from personalclaw.net.policy import REMOTE_IMAGE
 
+pytestmark = pytest.mark.deep
+
+
 ROUTE = "/api/images/remote"
 IMAGE = "https://images.example.com/chart.png?q=1"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64

@@ -30,6 +30,8 @@ from test_every_turn_path_holds_an_agent_to_its_tool_list import (  # noqa: F401
 
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.deep
+
 
 def _never_set() -> None:
     """The agent as a profile that never set its tool list or its approval mode holds it."""

@@ -12,6 +12,8 @@ import pytest
 
 from harness import fanout_measure, learning_verdict
 
+pytestmark = pytest.mark.quick
+
 
 def _trials(*scores, tokens=1000):
     return [learning_verdict.Trial(score=float(s), tokens=tokens) for s in scores]

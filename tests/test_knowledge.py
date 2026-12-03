@@ -12,6 +12,8 @@ from personalclaw.knowledge.readers import FileReader
 from personalclaw.knowledge.retrieval import HybridRetriever, _attach_locator, _bytes_to_floats
 from personalclaw.knowledge.store import KnowledgeStore, SimpleDiGraph, normalize_url
 
+pytestmark = pytest.mark.deep
+
 
 def test_compose_item_text_is_title_and_summary_only():
     """Clean break: the whole-item vector text is title + summary ONLY. The old

@@ -25,6 +25,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
 
 async def _boot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[object, int]:
     """Boot the real gateway on an ephemeral port against a minimal fake ``dist/``,

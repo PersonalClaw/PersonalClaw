@@ -37,6 +37,8 @@ from tests.test_durability_conflict_review import _app
 from tests.test_durability_convergence_e2e import FolderTransport
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.deep
+
 
 def _cycle(store, home: Path, name: str, now: str = "now"):
     report = run_sync_cycle(store, home, self_id=name, now=now)

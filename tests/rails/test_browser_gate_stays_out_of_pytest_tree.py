@@ -17,6 +17,8 @@ from browser_gate_stays_out_of_pytest_shared import (
     spawns_the_browser_gate,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _collectible_modules() -> list[pathlib.Path]:
     return sorted(_TESTS.rglob("test_*.py"))

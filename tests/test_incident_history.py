@@ -25,7 +25,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.guardrails import incident
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

@@ -43,6 +43,9 @@ import pytest
 import personalclaw
 from personalclaw.versions import parse_version, same_version
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _PYPROJECT = _REPO_ROOT / "pyproject.toml"
 _CHANGELOG = _REPO_ROOT / "CHANGELOG.md"

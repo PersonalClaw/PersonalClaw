@@ -26,6 +26,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.config.loader import config_dir
 from personalclaw.providers import entity_routes
 
+pytestmark = pytest.mark.quick
+
+
 QUIET_HOURS = {
     "quiet_hours_enabled": True,
     "quiet_hours_start": "22:00",

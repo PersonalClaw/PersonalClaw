@@ -31,6 +31,9 @@ from test_a_steer_reaches_its_worker_from_the_gateway import _history, _steers, 
 from personalclaw.loop import files as loop_files
 from personalclaw.loop import manager
 
+pytestmark = pytest.mark.quick
+
+
 FIRST = "Keep the old file names."
 SECOND = "Rename the files after all: use the new names."
 LOOP_WIDE = "Never delete the fixtures folder, whatever a task's cleanup says."

@@ -28,6 +28,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: A command carrying a script, over 10,000 characters long.
 SCRIPT = "set -e\n" + "".join(f"echo 'step {i:05d} of the migration'\n" for i in range(334))
 TOKEN = "ghp_" + "A1b2C3d4E5" * 4

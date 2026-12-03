@@ -14,6 +14,8 @@ import pytest
 from personalclaw.resilience import remediation as rem
 from personalclaw.resilience.remediation import Deficit, RemediationJob
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

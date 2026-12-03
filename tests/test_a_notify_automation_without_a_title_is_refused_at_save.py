@@ -31,6 +31,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 #: What the prototype's save took: the keys a person would guess, none of them the one it reads.
 GUESSED = {"title": "Memory changed", "message": "A memory was written"}
 

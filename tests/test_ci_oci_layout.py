@@ -18,6 +18,9 @@ import pytest
 
 from tools.ci import oci_layout
 
+pytestmark = pytest.mark.quick
+
+
 INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 

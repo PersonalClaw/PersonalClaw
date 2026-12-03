@@ -40,6 +40,9 @@ from personalclaw.triggers.models import (
     TriggerState,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the shipped behaviour a declared policy generalizes ──
 
 

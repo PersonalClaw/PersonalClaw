@@ -36,6 +36,8 @@ from gateway_routes_shared import handler_for
 from personalclaw.dashboard.handlers import legibility as handler
 from personalclaw.legibility import discover as dc
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

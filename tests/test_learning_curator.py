@@ -12,6 +12,9 @@ import pytest
 from personalclaw.learning import curator as C
 from personalclaw.learning.curator import Candidate, MutationLog
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 8, 1, tzinfo=timezone.utc)
 #: A user who worked every day for the last 120 — so active days == wall-clock days
 #: and the decay curve is exercised rather than the vacation guard.

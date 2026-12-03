@@ -17,6 +17,9 @@ from browser_sign_in import browser_token
 
 from personalclaw.dashboard import session_store, token_auth, worker_eviction
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 UPDATE_CHECK = {"Service-Worker": "script", "Sec-Fetch-Dest": "serviceworker"}

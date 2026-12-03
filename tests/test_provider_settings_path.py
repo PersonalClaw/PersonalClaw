@@ -13,6 +13,8 @@ import pytest
 
 from personalclaw.providers.settings import ProviderSettings
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

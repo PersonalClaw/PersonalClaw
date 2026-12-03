@@ -10,6 +10,8 @@ import pytest
 from personalclaw.acp.session import AcpSession
 from personalclaw.acp.types import JsonRpcMessage
 
+pytestmark = pytest.mark.deep
+
 
 def _mk(session_id="A", *, alive=True, dialect=None, session_files_dir=None):
     q: asyncio.Queue[JsonRpcMessage] = asyncio.Queue()

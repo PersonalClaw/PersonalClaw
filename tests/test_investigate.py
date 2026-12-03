@@ -11,6 +11,8 @@ from table_rows import row
 
 from personalclaw import investigate as inv
 
+pytestmark = pytest.mark.quick
+
 
 class TestRegistry:
     def test_reference_resolvers_registered(self):

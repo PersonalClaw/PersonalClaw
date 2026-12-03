@@ -14,6 +14,9 @@ import pytest
 
 from personalclaw.dashboard.handlers import hooks as hooks_mod
 
+pytestmark = pytest.mark.quick
+
+
 #: A token as the owner sets one: long, and nothing else's.
 TOKEN = "wh-" + "s3kr1tT0k3n-" * 4
 

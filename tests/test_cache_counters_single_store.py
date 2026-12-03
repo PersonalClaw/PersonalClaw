@@ -30,9 +30,13 @@ scanner is re-run over a source string that does accumulate, and MUST flag it.
 
 from __future__ import annotations
 
+import pytest
 from cache_counters_single_store_shared import _accumulators
 
 from personalclaw.stats import Stats
+
+pytestmark = pytest.mark.quick
+
 
 # A module that keeps its own running total. If the scanner cannot flag this, it
 # cannot flag the real thing either.

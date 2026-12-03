@@ -13,6 +13,9 @@ from personalclaw.durability import inventory as inv
 from personalclaw.gateway_base import LiveGateway
 from personalclaw.snapshot import restore_main, snapshot_main
 
+pytestmark = pytest.mark.deep
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 

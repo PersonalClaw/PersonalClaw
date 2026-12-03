@@ -22,6 +22,8 @@ from personalclaw import cli
 from personalclaw.cli_commands import _retrieval_eval
 from personalclaw.evals import retrieval_bench as rb
 
+pytestmark = pytest.mark.quick
+
 
 def card(store: str) -> dict:
     return {

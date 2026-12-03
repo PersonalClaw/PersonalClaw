@@ -25,6 +25,8 @@ from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.lexicon.service import LexiconService, current_lexicon, graph_weight
 from personalclaw.lexicon.store import LexiconStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def lexicon(tmp_path, monkeypatch) -> LexiconService:

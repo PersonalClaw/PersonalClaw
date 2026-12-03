@@ -26,7 +26,7 @@ from personalclaw.dashboard import chat_plan
 from personalclaw.planning import session as PS
 from personalclaw.planning.session import StepStatus
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.security]
+pytestmark = [pytest.mark.asyncio, pytest.mark.security, pytest.mark.quick]
 
 AWAITING = StepStatus.AWAITING_REVIEW.value
 APPROVED = StepStatus.APPROVED.value

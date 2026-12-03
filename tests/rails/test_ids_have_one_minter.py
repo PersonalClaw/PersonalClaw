@@ -19,9 +19,13 @@ import ast
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
 import source_index
 
 from personalclaw import ids
+
+pytestmark = pytest.mark.deep
+
 
 MINTER = "src/personalclaw/ids.py"
 ALPHABETS = ("0123456789abcdefghjkmnpqrstvwxyz", "0123456789ABCDEFGHJKMNPQRSTVWXYZ")

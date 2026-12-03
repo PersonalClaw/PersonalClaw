@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 #: The functions that start a run (``workflows.service``).
 SEAMS = frozenset({"start_run", "start_kind_run"})

@@ -44,6 +44,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 STORED = "c" * 32  # the upload route's collision prefix: `<uuid4-hex>_<name>`
 TYPE = "pasted-image-test"
 ENTRY = "Seer"

@@ -12,6 +12,8 @@ from aiohttp import web
 
 from personalclaw.dashboard.handlers.sessions import api_session_keepalive
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeSessions:
     def __init__(self, provider):

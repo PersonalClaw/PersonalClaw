@@ -9,6 +9,8 @@ as a parameter, never by sleeping.
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.workflows.brownfield import (
     DEFAULT_TTL_SECS,
     BrownfieldCache,
@@ -17,6 +19,8 @@ from personalclaw.workflows.brownfield import (
     depth_filtered_tree,
     tree_hash,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _project(root: Path) -> Path:

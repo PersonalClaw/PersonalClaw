@@ -35,6 +35,9 @@ from personalclaw.context import _MULTIBYTE_TABLE
 from personalclaw.dashboard.chat_utils import persona_block
 from personalclaw.prompt_providers.runtime import safety_rules
 
+pytestmark = pytest.mark.deep
+
+
 STYLED = tuple(s.id for s in rs.STYLES if s.id != rs.DEFAULT)
 OPEN = "[REPLY STYLE: "
 CLOSE = "[END REPLY STYLE]"

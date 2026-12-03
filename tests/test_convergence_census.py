@@ -41,6 +41,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _SRC = Path(__file__).resolve().parent.parent / "src" / "personalclaw"
 _WEB = Path(__file__).resolve().parent.parent / "web" / "src"
 

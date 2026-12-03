@@ -31,7 +31,7 @@ from personalclaw.dashboard.desktop_registry import (
 )
 from personalclaw.dashboard.handlers import desktop as desktop_handlers
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

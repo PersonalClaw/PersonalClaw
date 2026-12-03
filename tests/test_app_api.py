@@ -22,6 +22,8 @@ from personalclaw.apps import backend_runtime, manager
 from personalclaw.apps.secret_fields import SECRET_MASK
 from personalclaw.dashboard.handlers.apps import register_app_routes
 
+pytestmark = pytest.mark.deep
+
 
 @asynccontextmanager
 async def _client(tmp_path):

@@ -24,6 +24,9 @@ from personalclaw.dashboard import session_store, signed_urls, token_auth
 from personalclaw.dashboard.server import _security_headers_middleware
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 RAW = "/api/artifacts/cat/raw?version=2"

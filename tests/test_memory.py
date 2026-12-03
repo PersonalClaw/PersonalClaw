@@ -1,6 +1,10 @@
 """Tests for memory module."""
 
+import pytest
+
 from personalclaw.memory import MemoryStore
+
+pytestmark = pytest.mark.quick
 
 
 class TestMemoryStore:

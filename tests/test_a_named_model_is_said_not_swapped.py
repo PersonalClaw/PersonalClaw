@@ -32,6 +32,9 @@ from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.providers.provider_bridge import ProviderResolutionError
 
+pytestmark = pytest.mark.deep
+
+
 LIVE = "fake-oai"
 LIVE_MODEL = "fake-model-1"
 LIVE_REF = f"{LIVE}:{LIVE_MODEL}"

@@ -18,10 +18,14 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from scripts import generate_structural_baseline as gen
+
+pytestmark = pytest.mark.quick
+
 
 #: The units of the typed turn, each outside the cycle.
 KEPT_OUT = (

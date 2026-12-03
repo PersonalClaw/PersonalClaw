@@ -27,7 +27,7 @@ from table_rows import row
 from personalclaw.action_providers import bash_provider
 from personalclaw.action_providers.base import ActionContext
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _ctx() -> ActionContext:

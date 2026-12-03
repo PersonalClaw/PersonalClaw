@@ -52,6 +52,9 @@ from personalclaw.acp.mcp_servers import core_mcp_servers
 from personalclaw.artifacts import changes, registry
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.deep
+
+
 #: The chats the agent CLI's tool server serves, as the gateway names them to that process.
 CHAT = "dashboard:chat-cli-artifacts"
 INCOGNITO = "dashboard:chat-cli-incognito"

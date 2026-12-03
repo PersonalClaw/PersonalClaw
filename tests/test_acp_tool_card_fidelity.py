@@ -52,6 +52,9 @@ from personalclaw.llm.events import AgentEvent
 from personalclaw.task_modes import resolve_effective_risk
 from personalclaw.tool_providers.base import risk_from_annotations
 
+pytestmark = pytest.mark.deep
+
+
 # ── frames a real CLI puts on the wire ───────────────────────────────────────
 
 

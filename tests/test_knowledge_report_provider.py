@@ -38,6 +38,9 @@ from personalclaw.action_providers.knowledge_persist_provider import (
 )
 from personalclaw.knowledge import research_reports as real_reports
 
+pytestmark = pytest.mark.deep
+
+
 FINDING_KIND = "research-finding"
 CITE_SOURCE_ONLY = "cite-source-only"
 ALLOW_CITING_CONTEXT = "allow-citing-context"

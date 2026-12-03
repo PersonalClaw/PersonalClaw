@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from model_reach_census_shared import (
     ASKS,
@@ -25,6 +26,9 @@ from model_reach_census_shared import (
 )
 
 import personalclaw
+
+pytestmark = pytest.mark.deep
+
 
 SRC = Path(personalclaw.__file__).parent
 

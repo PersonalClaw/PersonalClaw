@@ -27,6 +27,9 @@ import pytest
 
 import personalclaw.mcp_core as core
 
+pytestmark = pytest.mark.quick
+
+
 # The category modules the aggregation root composes, and the providers they back.
 _CATEGORY_MODULES = [
     "personalclaw.mcp_artifacts",

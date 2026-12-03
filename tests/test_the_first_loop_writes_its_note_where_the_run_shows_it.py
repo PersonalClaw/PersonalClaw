@@ -30,6 +30,9 @@ from personalclaw.workflows import loop_view, run_cockpit, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus
 
+pytestmark = pytest.mark.quick
+
+
 RUN_TIMEOUT = 20.0
 JUDGE_PROMPT = "You are verifying work you did not do"
 FLOWS = (

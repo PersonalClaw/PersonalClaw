@@ -41,6 +41,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "SHOP_NAME=Lantern Goods"
 ENV = f"{NAME}\nSHOP_API_KEY=lantern4242\n"
 REFUSED = "is a credential or secret file, which this tool does not reach"

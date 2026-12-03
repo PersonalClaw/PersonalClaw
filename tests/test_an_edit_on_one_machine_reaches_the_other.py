@@ -40,6 +40,9 @@ from personalclaw.triggers.store import TriggerStore
 from tests.test_durability_conflict_review import _app
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.deep
+
+
 RID = "rec-1"
 
 

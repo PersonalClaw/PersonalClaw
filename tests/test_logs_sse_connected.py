@@ -17,6 +17,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 import personalclaw.dashboard.handlers.updates as updates
 
+pytestmark = pytest.mark.quick
+
 
 def _app() -> web.Application:
     app = web.Application()

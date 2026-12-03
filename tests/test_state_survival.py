@@ -58,6 +58,9 @@ from state_survival_shared import _FIXTURE_DIR, _FIXTURES_DIR, FIXTURE_NAME
 
 from personalclaw import seed as seed_mod
 
+pytestmark = pytest.mark.quick
+
+
 _MANIFEST_PATH = _FIXTURES_DIR / f"{FIXTURE_NAME}.manifest.json"
 
 # The six stores the change enumerates by name. ``memory_markdown`` is the seventh entry

@@ -13,6 +13,9 @@ import pytest
 from personalclaw import session_restrictions
 from personalclaw.learning import Cadence, GateReason, LearningGate
 
+pytestmark = pytest.mark.quick
+
+
 # ── the cases should_review used to own ──
 
 

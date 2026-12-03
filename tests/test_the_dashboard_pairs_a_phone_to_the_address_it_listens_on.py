@@ -18,6 +18,9 @@ from signed_in_gateway import AUTH_SHORTCUTS
 
 from personalclaw.dashboard import origin
 
+pytestmark = pytest.mark.deep
+
+
 LAN = "192.0.2.5"
 
 

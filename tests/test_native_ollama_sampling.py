@@ -23,6 +23,9 @@ from personalclaw.apps.native_contract import (
 )
 from personalclaw.llm.registry import ProviderEntry
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "ollama-models"
 
 

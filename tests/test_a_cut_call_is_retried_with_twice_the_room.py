@@ -22,6 +22,9 @@ from personalclaw.agents.native.runtime import NativeAgentRuntime
 from personalclaw.guardrails.model_call import ModelCallGuard
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 #: A call that reads whole and runs.
 READ = [
     AgentEvent(

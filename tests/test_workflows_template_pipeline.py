@@ -32,6 +32,8 @@ from personalclaw.workflows.template_pipeline import (
     should_nudge,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def tool(name: str, **meta) -> dict:
     return {"role": "tool", "content": name, "meta": meta}

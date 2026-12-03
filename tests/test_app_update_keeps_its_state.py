@@ -26,6 +26,9 @@ import pytest
 from personalclaw.apps import app_manager, manager
 from personalclaw.local_models import sidecar
 
+pytestmark = pytest.mark.deep
+
+
 APP = "demo-app"
 ENGINE = "pclaw_probe_engine"
 

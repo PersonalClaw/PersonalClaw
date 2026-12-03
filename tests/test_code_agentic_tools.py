@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

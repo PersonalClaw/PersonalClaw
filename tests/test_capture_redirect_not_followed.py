@@ -33,6 +33,8 @@ from tests.test_capture_proxy import (  # reuse the surface's own harness
     _token,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _the_minted_token_is_given_back(unset_env):

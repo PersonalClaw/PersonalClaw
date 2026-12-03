@@ -11,9 +11,13 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from personalclaw.durability import inventory as inv
 from personalclaw.durability.cursor import CONSUMED, PAYLOAD_BAD, PREREQ_ABSENT
 from personalclaw.durability.db_merge import make_db_merger
+
+pytestmark = pytest.mark.quick
 
 
 def _sqlite_entry(entry_id="learning_db", path="learning.db"):

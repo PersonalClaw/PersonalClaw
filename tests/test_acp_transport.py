@@ -13,6 +13,8 @@ import pytest
 from personalclaw.acp.errors import AcpError, AcpProcessDied
 from personalclaw.acp.transport import AcpProcess
 
+pytestmark = pytest.mark.deep
+
 
 def _mk(**kw) -> AcpProcess:
     return AcpProcess(

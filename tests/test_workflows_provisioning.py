@@ -37,7 +37,7 @@ from personalclaw.workflows import provisioning, store
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.workspace import Mode, WorkspaceSpec, parse_workspace
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

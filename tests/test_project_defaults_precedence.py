@@ -14,6 +14,9 @@ import pytest
 
 from personalclaw.tasks import project_defaults as pd
 
+pytestmark = pytest.mark.quick
+
+
 FULL = pd.Sources(
     thread={"agent": "chat-agent", "model": "chat:pick", "effort": "high", "folder": "/t"},
     project={

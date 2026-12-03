@@ -30,10 +30,14 @@ import ast
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+import pytest
 import site_baseline
 import source_index
 
 from personalclaw.turn_source import TURN_STARTS
+
+pytestmark = pytest.mark.deep
+
 
 #: Where a message is taken in, and what it is handed to.
 INTAKE = frozenset(

@@ -15,6 +15,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import updates as upd
 
+pytestmark = pytest.mark.quick
+
 
 class _StateStub:
     def __init__(self) -> None:

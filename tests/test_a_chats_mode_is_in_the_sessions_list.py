@@ -21,6 +21,8 @@ import pytest
 from personalclaw import trust_mode
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def state(tmp_path, monkeypatch):

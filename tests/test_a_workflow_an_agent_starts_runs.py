@@ -42,6 +42,9 @@ from personalclaw.workflows.models import TERMINAL_RUN_STATUSES, RunStatus, Work
 from personalclaw.workflows.ownership import MemoryMode, run_mode
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.deep
+
+
 #: The chat whose turn calls the tool.
 KEY = "dashboard:chat-agent-start"
 

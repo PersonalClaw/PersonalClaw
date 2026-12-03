@@ -35,6 +35,9 @@ from personalclaw.workflows.journal import (
     ledger,
 )
 
+pytestmark = pytest.mark.quick
+
+
 SPEC = {
     "name": "t",
     "root": {

@@ -1,6 +1,10 @@
 """Tests for the channel-agnostic per-session memory-restriction registry."""
 
+import pytest
+
 import personalclaw.session_restrictions as sr
+
+pytestmark = pytest.mark.quick
 
 
 class TestSessionRestrictions:

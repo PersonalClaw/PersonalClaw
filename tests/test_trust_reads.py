@@ -15,6 +15,9 @@ from personalclaw.dashboard.state import (
 )
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.quick
+
+
 # ── Helpers ──
 
 

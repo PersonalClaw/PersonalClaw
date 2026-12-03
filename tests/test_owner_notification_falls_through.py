@@ -33,6 +33,9 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 from personalclaw.inbox import InboxStore
 
+pytestmark = pytest.mark.quick
+
+
 SLACK_ID = "U0SLACKOWNER"
 _PROVIDERS = ("email", "telegram", "discord", "slack")
 

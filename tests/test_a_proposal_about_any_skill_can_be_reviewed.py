@@ -35,6 +35,9 @@ from personalclaw.skills import overlays, proposals, refine
 from personalclaw.skills.loader import SkillsLoader
 from personalclaw.skills.marketplace import verify_skill_integrity
 
+pytestmark = pytest.mark.quick
+
+
 SOURCE = "other-tool"
 NAME = "incident-writeup"
 IMPORTED = f"imported/{SOURCE}/{NAME}"

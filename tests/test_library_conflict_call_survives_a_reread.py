@@ -8,6 +8,8 @@ from __future__ import annotations
 import pytest
 from library_shared import client, conflict_id, conflict_pass, isolate, key_points, note
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

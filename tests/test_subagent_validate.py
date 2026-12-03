@@ -10,6 +10,10 @@ reads only ``AppConfig.load``, which each test patches.
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _config_with_agents(*names: str) -> MagicMock:
     """Return a stub AppConfig whose ``.agents`` is keyed by *names*."""

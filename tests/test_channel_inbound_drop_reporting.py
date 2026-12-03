@@ -29,6 +29,9 @@ from personalclaw import channel_trust as ct
 from personalclaw.channel_transports.base import ChannelMessage
 from personalclaw.testing.channel_conformance import CapturingState
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "discord"
 
 #: The two loggers that own inbound reporting. Filtering to them keeps an unrelated DEBUG

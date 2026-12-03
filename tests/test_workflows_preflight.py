@@ -21,7 +21,7 @@ import pytest
 
 from personalclaw.workflows import preflight as PF
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

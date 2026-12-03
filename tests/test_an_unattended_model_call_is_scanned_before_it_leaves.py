@@ -30,6 +30,9 @@ from personalclaw.guardrails.wire import capture_wire_prompt
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent, ModelProvider
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential the outbound scan recognises by its shape (the documented example key id).
 _KEY = "AKIAIOSFODNN7EXAMPLE"
 _READ = f"AWS_ACCESS_KEY_ID={_KEY}\nregion=us-east-1"

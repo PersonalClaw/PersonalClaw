@@ -41,6 +41,9 @@ from personalclaw.llm.stream_end import until_terminal
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 from tests.loopback_model_endpoint import MODEL, ModelEndpoint, chunk, text, tool_delta, usage
 
+pytestmark = pytest.mark.deep
+
+
 pytest.importorskip("openai", reason="the `openai` extra is not installed: the SDK drive is unrun")
 
 FIRST_HALF = "Here is the first half"

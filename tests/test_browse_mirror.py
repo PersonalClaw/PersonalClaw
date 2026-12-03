@@ -29,6 +29,9 @@ from personalclaw.browse import mirror as bmirror
 from personalclaw.browse.loop import PARK_KILLED, run_browse_loop
 from personalclaw.dashboard.handlers import browse_mirror as bm
 
+pytestmark = pytest.mark.quick
+
+
 # A distinctive credential literal so a sweep that finds it has found THAT value, not a substring.
 OAUTH_CODE = "AUTHZ-mirror-CODEVALUE"
 PLAIN_URL = "https://shop.test/catalog"

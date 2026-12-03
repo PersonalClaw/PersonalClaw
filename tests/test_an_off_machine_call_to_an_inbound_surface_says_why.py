@@ -27,6 +27,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.origin import origin_refusal
 from personalclaw.http_errors import HTTP_ERROR_CODES
 
+pytestmark = pytest.mark.quick
+
+
 ORIGIN_SENTENCE = HTTP_ERROR_CODES["auth_origin_not_allowed"]
 
 

@@ -42,6 +42,8 @@ from personalclaw.workflows.models import (
     InstanceState,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def node(node_id: str = "review", kind: str = "stage", **cfg) -> dict:
     return {"kind": kind, "id": node_id, "config": cfg}

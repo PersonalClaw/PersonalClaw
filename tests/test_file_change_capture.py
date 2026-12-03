@@ -11,8 +11,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.dashboard import file_changes
 from personalclaw.dashboard.state import _ChatSession
+
+pytestmark = pytest.mark.quick
 
 
 def _session(tmp: Path) -> _ChatSession:

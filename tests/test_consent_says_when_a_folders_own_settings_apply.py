@@ -20,6 +20,9 @@ from personalclaw.apps import app_manager, catalog, manager
 from personalclaw.apps.manifest import LAUNCH_INHERITS, AppManifest
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 OWN = ["sign-in", "settings", "auto-approve-rules"]
 PROGRAM = {
     "program": "example-cli",

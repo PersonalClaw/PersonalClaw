@@ -45,6 +45,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _PNG = b"\x89PNG\r\n\x1a\n"
 _ITERATE = "dashboard:chat-iterate"
 _MADE_IN = "dashboard:chat-made"

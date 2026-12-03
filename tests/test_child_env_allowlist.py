@@ -36,6 +36,9 @@ from personalclaw.action_providers.bash_provider import BashActionProvider
 from personalclaw.hooks import HOOK_EVENT_USER_PROMPT_SUBMIT, ScriptHook, run_script_hook
 from personalclaw.sandbox import CHILD_ENV_BASE_NAMES, build_child_env, env_name_is_sensitive
 
+pytestmark = pytest.mark.quick
+
+
 #: Two shapes of planted secret, both of which the OLD bash-provider pattern would have
 #: caught, and neither of which the OLD cron-script one-prefix denylist would.
 _PLANTED = "ACME_CLOUD_API_KEY"

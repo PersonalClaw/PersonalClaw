@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.quick
+
 
 _BRIDGE = source_index.REPO / "src" / "personalclaw" / "inbound" / "bridge.py"
 

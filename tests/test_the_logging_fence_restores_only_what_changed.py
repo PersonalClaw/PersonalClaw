@@ -18,6 +18,9 @@ import time
 import conftest
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 FENCE = conftest._restore_personalclaw_logging._get_wrapped_function()
 
 #: Loggers planted under one name, removed again after each test that plants them.

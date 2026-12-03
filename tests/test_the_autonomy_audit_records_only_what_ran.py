@@ -38,6 +38,9 @@ from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import rungs as rg
 from personalclaw.guardrails.policy import unattended_dispatch_key
 
+pytestmark = pytest.mark.quick
+
+
 EXECUTED = "guardrails.autonomy_executed"
 
 

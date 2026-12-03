@@ -25,6 +25,9 @@ from personalclaw.agents.native.builtin_tools import (
     NativeBuiltinToolProvider,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _clean_ledger = pre_edit_read_gate_shared._clean_ledger
 
 

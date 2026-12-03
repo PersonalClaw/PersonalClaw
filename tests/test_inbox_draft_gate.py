@@ -21,6 +21,8 @@ from personalclaw.inbox_service import DRAFT_INSTRUCTIONS_MAX_CHARS, DraftOutcom
 from personalclaw.reply_grounding import Grounding
 from personalclaw.request_validation import RequestValidationError
 
+pytestmark = pytest.mark.quick
+
 
 def _req(item, body: object = None) -> tuple[MagicMock, AsyncMock]:
     """A request whose inbox service holds exactly ``item`` (or nothing), carrying ``body``

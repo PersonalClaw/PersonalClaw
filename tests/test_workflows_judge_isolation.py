@@ -23,7 +23,7 @@ from personalclaw.workflows.bindings import BindingContext
 from personalclaw.workflows.engine import dispatch_gate
 from personalclaw.workflows.models import FailureClass, InstanceState, Node
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

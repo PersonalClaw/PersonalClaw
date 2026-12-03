@@ -40,7 +40,7 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.hooks import safe_read_file, validate_file_path
 from personalclaw.security import is_sensitive_path
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: Paths that are hostile but plausible as a query parameter. Every one must produce an ANSWER.

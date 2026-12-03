@@ -17,6 +17,9 @@ from rails_repo import REPO
 
 from personalclaw.apps.secret_fields import SECRET_MASK
 
+pytestmark = pytest.mark.deep
+
+
 SRC = REPO / "src" / "personalclaw"
 
 

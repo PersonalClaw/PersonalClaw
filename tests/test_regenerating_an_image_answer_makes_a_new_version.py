@@ -22,6 +22,9 @@ from chat_test_helpers import _make_app, _make_state
 from personalclaw.artifacts import retakes
 from personalclaw.image_gen.provider import ImageGenModel, ImageGenProvider, ImageResult
 
+pytestmark = pytest.mark.deep
+
+
 SESSION = "dashboard:s1"
 
 

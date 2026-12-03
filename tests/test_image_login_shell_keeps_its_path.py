@@ -20,6 +20,11 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 _REPO = Path(__file__).resolve().parents[1]
 _DOCKERFILE = _REPO / "deploy" / "docker" / "Dockerfile.backend"
 _SCRIPT = _REPO / "deploy" / "docker" / "personalclaw-profile.sh"

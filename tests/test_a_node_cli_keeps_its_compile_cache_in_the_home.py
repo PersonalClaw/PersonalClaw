@@ -23,6 +23,9 @@ import pytest
 from personalclaw.acp.transport import AcpProcess
 from personalclaw.mcp_discovery import stdio_spawn_env
 
+pytestmark = pytest.mark.deep
+
+
 NODE = shutil.which("node")
 
 

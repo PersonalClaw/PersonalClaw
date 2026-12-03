@@ -22,6 +22,8 @@ import pytest
 from personalclaw.resilience.doctor import DoctorContext
 from personalclaw.resilience.store_files import store_file_probes
 
+pytestmark = pytest.mark.quick
+
 
 def _said(probe, home: Path) -> str:
     result = asyncio.run(probe.run(DoctorContext(home=home)))

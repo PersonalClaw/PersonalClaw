@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def provider(tmp_path, monkeypatch):

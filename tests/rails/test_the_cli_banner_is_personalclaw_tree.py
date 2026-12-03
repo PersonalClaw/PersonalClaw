@@ -10,10 +10,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from the_cli_banner_is_personalclaw_shared import _drawn_rows
 
 from personalclaw import cli
+
+pytestmark = pytest.mark.deep
+
 
 PACKAGE = Path(cli.__file__).resolve().parent
 

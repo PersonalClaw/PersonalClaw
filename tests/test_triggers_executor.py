@@ -36,6 +36,9 @@ from personalclaw.triggers import executor as E
 from personalclaw.triggers import wakeup as W
 from personalclaw.triggers.models import FIRE_OUTCOMES, Outcome, Trigger
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 
 

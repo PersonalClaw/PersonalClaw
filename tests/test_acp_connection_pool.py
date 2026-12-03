@@ -13,6 +13,8 @@ import pytest
 
 from personalclaw.acp.connection_pool import AcpConnectionPool, init_acp_pool, set_acp_pool
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeConn:
     def __init__(self) -> None:

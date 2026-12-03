@@ -20,6 +20,9 @@ from personalclaw.apps.native_contract import load_bundle_module, namespaced_mod
 from personalclaw.llm import registry as registry_mod
 from personalclaw.llm.registry import ProviderResolutionError
 
+pytestmark = pytest.mark.quick
+
+
 APP = "registers-once"
 TYPE = "registers-once-type"
 

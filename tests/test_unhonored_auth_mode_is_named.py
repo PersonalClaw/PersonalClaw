@@ -37,6 +37,9 @@ from personalclaw.auth.modes import (
     effective_bind,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _MODES_LOGGER = "personalclaw.auth.modes"
 
 

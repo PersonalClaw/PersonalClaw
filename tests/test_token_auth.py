@@ -27,6 +27,8 @@ from personalclaw.dashboard.token_auth import (
     validate_token,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def clear_nonces():

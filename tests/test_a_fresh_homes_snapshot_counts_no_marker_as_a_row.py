@@ -25,6 +25,8 @@ from personalclaw.durability import archive as arch
 from personalclaw.durability import inventory as inv
 from personalclaw.workflows import store, versions
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

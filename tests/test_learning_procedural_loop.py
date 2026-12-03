@@ -41,7 +41,7 @@ from personalclaw.memory_service import (
 )
 from personalclaw.vector_memory import VectorMemoryStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: Reinforcements needed for `promote_by_heat`'s 1.0 threshold. Not a magic number:

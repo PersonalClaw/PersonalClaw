@@ -24,6 +24,9 @@ import pytest
 from personalclaw import onboarding as ob
 from personalclaw.dashboard import handlers_system as hs
 
+pytestmark = pytest.mark.quick
+
+
 _isolate_home = onboarding_state_shared._isolate_home
 
 

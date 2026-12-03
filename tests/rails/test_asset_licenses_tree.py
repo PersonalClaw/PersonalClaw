@@ -13,6 +13,8 @@ from ci_catalogue_steps import read
 
 from scripts import check_asset_licenses as assets
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_asset_census_is_not_vacuous():
     paths = assets.asset_paths()

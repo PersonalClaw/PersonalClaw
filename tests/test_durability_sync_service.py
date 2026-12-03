@@ -23,6 +23,8 @@ from personalclaw.sync_transports.base import (
     SyncTransportProvider,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def cfg_file(tmp_path):

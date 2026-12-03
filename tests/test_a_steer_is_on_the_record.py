@@ -47,6 +47,9 @@ from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Write the loader for the garden config."
 STEER = "Use tabs, not spaces."
 STEER_TS = "2026-10-04T09:30:05+00:00"

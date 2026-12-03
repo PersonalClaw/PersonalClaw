@@ -21,7 +21,7 @@ from test_a_command_an_agent_saves_waits_for_your_yes import _root, home  # noqa
 from personalclaw.workflows import command_inputs, service
 from personalclaw.workflows.versions import AGENT, APP, OWNER
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 ITS_OWN = "echo agent-written-check"
 

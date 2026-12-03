@@ -16,11 +16,14 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import triggers as trigger_handlers
 from personalclaw.triggers.calendar import project_occurrences
+
+pytestmark = pytest.mark.quick
 
 
 def _project(start: datetime, **kw):

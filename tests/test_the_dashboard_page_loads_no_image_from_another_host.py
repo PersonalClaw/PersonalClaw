@@ -18,6 +18,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.handlers import api_file_raw
 from personalclaw.dashboard.server import SECURITY_HEADERS, dashboard_csp
 
+pytestmark = pytest.mark.quick
+
 
 def _directive(policy: str, name: str) -> list[str]:
     for part in policy.split(";"):

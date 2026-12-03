@@ -41,6 +41,9 @@ from personalclaw.dashboard.handlers.apps import register_app_routes
 from personalclaw.dashboard.request_boundary import request_boundary_middleware
 from personalclaw.providers import registry as registry_module
 
+pytestmark = pytest.mark.deep
+
+
 LIBRARY = "pc_probe_lazy_lib"
 NAMESPACES = f"{LIBRARY}.classes"
 LOADS_IT = "lazy-probe"  # its code imports the library, as Sentence Transformers imports torch

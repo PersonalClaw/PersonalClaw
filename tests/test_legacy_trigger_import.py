@@ -43,6 +43,9 @@ from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.boot_migrate import migrate_and_arm
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 DAY = time.strftime("%Y-%m-%d", time.localtime(NOW))
 

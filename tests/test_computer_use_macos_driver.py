@@ -62,6 +62,9 @@ from personalclaw.computer_use import (
 from personalclaw.computer_use import tools as ct
 from personalclaw.computer_use.types import Element, WindowWalk, fingerprint_of
 
+pytestmark = pytest.mark.quick
+
+
 IS_DARWIN = platform.system() == "Darwin"
 
 _NEEDS_DARWIN = pytest.mark.skipif(not IS_DARWIN, reason="the macOS driver only runs on Darwin")

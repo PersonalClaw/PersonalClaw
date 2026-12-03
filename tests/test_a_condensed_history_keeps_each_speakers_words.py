@@ -27,7 +27,7 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID
 from personalclaw.turn_source import THEIRS_KEPT_CAP, THEIRS_KEPT_HEADING
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 PROVIDER = "teamchat"
 CHANNEL = "C0EXAMPLE01"

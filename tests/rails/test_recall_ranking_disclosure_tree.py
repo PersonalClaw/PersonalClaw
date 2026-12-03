@@ -7,11 +7,15 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
 from recall_ranking_disclosure_shared import _SRC
 
 from personalclaw.memory_ranking import FALLS_BACK_CLAUSE
+
+pytestmark = pytest.mark.quick
+
 
 _WEB = REPO / "web" / "src"
 

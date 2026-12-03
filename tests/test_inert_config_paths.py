@@ -48,6 +48,8 @@ from personalclaw.config.loader import AppConfig, KnowledgeConfig, WorkflowsConf
 from personalclaw.knowledge import semantics as sem
 from personalclaw.workflows import bindings, longrun
 
+pytestmark = pytest.mark.quick
+
 
 def _knowledge(monkeypatch, **kwargs) -> None:
     """Point `AppConfig.load()` at a KnowledgeConfig built from `kwargs`.

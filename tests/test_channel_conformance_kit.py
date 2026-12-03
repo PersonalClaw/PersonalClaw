@@ -33,6 +33,8 @@ from personalclaw.sdk.channel import (
     assert_channel_contract,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

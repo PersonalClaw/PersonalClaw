@@ -40,6 +40,9 @@ from session_acquisitions import (
     acquisitions,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: Sessions that keep their turns because the turns are one conversation, by (file under
 #: ``src/personalclaw``, function), with what the conversation is.
 CONVERSATIONS: dict[tuple[str, str], str] = {

@@ -34,6 +34,7 @@ the export reading inert, which is the opposite of the point.
 
 from __future__ import annotations
 
+import pytest
 from context_gauge_sdk_surface_shared import _CONTRACT
 
 from personalclaw.sdk.model import (
@@ -42,6 +43,8 @@ from personalclaw.sdk.model import (
     model_context_window,
     prompt_text_chars,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_contract_symbol_resolved_through_the_facade() -> None:

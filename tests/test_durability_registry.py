@@ -21,6 +21,8 @@ from personalclaw.durability.registry import (
     shard_prefix,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestShardPrefix:
     def test_zero_padded_to_four(self):

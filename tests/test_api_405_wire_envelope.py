@@ -15,6 +15,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.fallbacks import spa_fallback
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app() -> web.Application:
     app = web.Application(middlewares=[spa_fallback])

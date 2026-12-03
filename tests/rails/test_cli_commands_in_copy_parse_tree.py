@@ -10,9 +10,13 @@ from __future__ import annotations
 import ast
 import re
 
+import pytest
 import source_index
 from cli_commands_in_copy_parse_shared import _argv, _parse_error
 from table_rows import row
+
+pytestmark = pytest.mark.deep
+
 
 #: How many commands the copy holds today. The table test asserts it exactly, so a row the scan
 #: stops finding fails rather than quietly leaving the table. A new command in copy raises it.

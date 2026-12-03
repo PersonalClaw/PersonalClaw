@@ -25,6 +25,9 @@ from personalclaw.triggers.models import Trigger, TriggerHealth
 from personalclaw.triggers.scheduling import PROCESS_IMAGE, Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:nightly-backup"
 
 

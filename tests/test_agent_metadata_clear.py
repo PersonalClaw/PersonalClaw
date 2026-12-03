@@ -22,6 +22,8 @@ from personalclaw import agent_metadata
 from personalclaw.dashboard.handlers.agents import api_agent_metadata_delete, api_agent_metadata_put
 from personalclaw.stale_write import revision_of
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path):

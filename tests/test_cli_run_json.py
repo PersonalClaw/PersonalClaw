@@ -24,6 +24,9 @@ import pytest
 
 from personalclaw import cli_run, home_gateway, run_result, turns
 
+pytestmark = pytest.mark.quick
+
+
 #: The fields of a result, all of them always there (shared contracts §3.9).
 FIELDS = {
     "format_version",

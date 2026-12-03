@@ -25,9 +25,13 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
 from test_readiness_imports_no_dashboard_tree import imported
+
+pytestmark = pytest.mark.deep
+
 
 PACKAGE = REPO / "src" / "personalclaw"
 BASELINE = Path(__file__).with_name("place_readers_baseline.json")

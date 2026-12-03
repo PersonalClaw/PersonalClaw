@@ -13,7 +13,7 @@ import pytest
 
 from personalclaw.security import redact_credentials, redact_for_display
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 MASK = "[REDACTED: credential]"
 SECRET = "hunter2xyz99long"

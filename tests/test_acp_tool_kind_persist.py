@@ -45,6 +45,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.hooks import ToolHookResult
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TOOL_CALL, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 # ── the run_chat harness ──────────────────────────────────────────────────────
 
 

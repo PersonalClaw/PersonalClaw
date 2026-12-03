@@ -23,7 +23,7 @@ from personalclaw.triggers.store import TriggerStore
 
 NOW = 1_800_000_000.0
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

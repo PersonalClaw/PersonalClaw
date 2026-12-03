@@ -34,6 +34,9 @@ from personalclaw.loop import kinds, manager
 from personalclaw.loop.loop import Loop
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 LOOP_DIR = "/data/loop/0a1b2c3d"
 CHECKOUT = "/data/projects/p-1/worktrees/t-1a2b3c4d"
 

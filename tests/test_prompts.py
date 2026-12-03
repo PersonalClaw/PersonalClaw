@@ -20,6 +20,9 @@ from personalclaw.dashboard.handlers import (
 )
 from personalclaw.guardrails.loop_breaker import LoopBreaker
 
+pytestmark = pytest.mark.deep
+
+
 # ── Shared fixtures ──
 
 

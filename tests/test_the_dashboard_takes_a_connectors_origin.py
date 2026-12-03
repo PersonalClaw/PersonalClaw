@@ -15,6 +15,9 @@ from signed_in_gateway import signed_in_gateway
 from personalclaw.browse import target as bt
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.deep
+
+
 EXT = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
 
 

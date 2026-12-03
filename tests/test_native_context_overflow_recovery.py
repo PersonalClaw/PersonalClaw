@@ -41,7 +41,7 @@ from personalclaw.guardrails.failure import FailureMode
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.workflows.compaction import is_context_overflow
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.deep]
 
 # The wire shapes a real provider rejects a too-long prompt with. Asserted against the
 # shared reader rather than trusted: if the pattern set moves, these stop being overflows

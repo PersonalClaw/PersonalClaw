@@ -28,7 +28,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun, spec_path, walk
 from personalclaw.workflows.validator import validate_spec
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 REFUSED = "WF_UNSATISFIABLE_OUTPUT_REF"
 

@@ -53,6 +53,9 @@ from personalclaw.sdk.ocr import (
     partition_images,
 )
 
+pytestmark = pytest.mark.quick
+
+
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PDF_MAGIC = b"%PDF-1.7\n"
 

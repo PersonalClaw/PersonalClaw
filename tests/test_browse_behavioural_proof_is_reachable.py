@@ -37,6 +37,9 @@ import stat
 import browse_chrome
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _TESTS = pathlib.Path(__file__).resolve().parent
 
 #: The two modules whose whole behavioural value depends on the lookup this file rails.

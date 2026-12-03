@@ -11,7 +11,11 @@ profile. (The field was renamed hooks→triggers.)
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.config.loader import AgentProfile, AppConfig, resolve_agent_bindings
+
+pytestmark = pytest.mark.quick
 
 
 def _cfg_with_agent(name: str, triggers: list[str]) -> AppConfig:

@@ -32,6 +32,9 @@ from personalclaw.image_gen.provider import ImageGenModel, ImageGenProvider, Ima
 from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import rate_entry, rate_for, rates_view, set_rate, unit_rate_for
 
+pytestmark = pytest.mark.deep
+
+
 _PNG_B64 = base64.b64encode(b"\x89PNG\r\n\x1a\nGENERATED").decode()
 
 

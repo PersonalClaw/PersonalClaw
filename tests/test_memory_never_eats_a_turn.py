@@ -21,6 +21,8 @@ from __future__ import annotations
 import pytest
 from fakes import held_workers
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

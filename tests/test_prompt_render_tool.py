@@ -16,8 +16,12 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.mcp_prompts import _call_tool, _list_tools
 from personalclaw.validation import MCP_CORE_SCHEMAS
+
+pytestmark = pytest.mark.quick
 
 
 class TestPromptRenderRegistration:

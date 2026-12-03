@@ -35,6 +35,9 @@ from test_the_shell_denylist_binds_every_command_path import (
 
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: The WARNING line a control's refusal writes: "<tool>: refused by <control> before it ran: …".
 _REFUSED_LINE = "refused by {control} before it ran"
 

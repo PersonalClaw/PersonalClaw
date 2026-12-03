@@ -11,6 +11,8 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
+pytestmark = pytest.mark.quick
+
 
 def _seed(state, name: str, project_id: str = "") -> object:
     s = state.get_or_create_session(name)

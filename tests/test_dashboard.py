@@ -12,6 +12,8 @@ from personalclaw.dashboard.state import (
     _persist_notification,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestDashboard:
     def test_fmt_duration_minutes(self) -> None:

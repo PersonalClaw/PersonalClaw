@@ -24,6 +24,9 @@ from personalclaw import trust_mode
 from personalclaw.dashboard.chat import api_chat_mode
 from personalclaw.dashboard.handlers import api_status
 
+pytestmark = pytest.mark.quick
+
+
 DAY = 24 * 3600
 
 

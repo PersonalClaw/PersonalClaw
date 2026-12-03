@@ -33,7 +33,7 @@ from tests.test_usage_and_rooms_follow_the_model_that_answered import (  # noqa:
     world,
 )
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 def _rows() -> list[dict]:

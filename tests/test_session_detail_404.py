@@ -23,6 +23,8 @@ from chat_test_helpers import _make_state
 
 from personalclaw.dashboard.handlers.sessions import api_session_delete, api_session_detail
 
+pytestmark = pytest.mark.quick
+
 
 def _app(state) -> web.Application:
     app = web.Application()

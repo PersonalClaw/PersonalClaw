@@ -41,6 +41,9 @@ from tests.test_a_loop_that_ends_keeps_the_work_nobody_merged import (  # noqa: 
     _tmp_home,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: The cap of each test here that drives a loop over real git repositories: 10 to 21 s alone
 #: on a Mac under load (tests/timeout-marks.toml), past the suite's 30 s in a loaded set.
 _GIT_LOOP_CAP = pytest.mark.timeout(60)

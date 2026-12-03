@@ -29,7 +29,7 @@ import pytest
 
 from personalclaw.agents.native.builtin_tools import PLATFORM_CATEGORIES, NativeBuiltinToolProvider
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 _TOKEN = "planted-outside-token-7f3a"
 

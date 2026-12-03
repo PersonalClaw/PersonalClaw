@@ -27,6 +27,9 @@ from personalclaw.durability.sync_cycle import run_sync_cycle
 from personalclaw.sdk.sync import KeysRefused, is_path_in_store, is_safe_relative_path
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.quick
+
+
 #: The transport's own why for a key, as it would give it.
 WHY = "leads out of the folder through a link"
 #: The transport's own sentence, which a failed cycle's error carries.

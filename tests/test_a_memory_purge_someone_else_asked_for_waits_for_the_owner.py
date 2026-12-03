@@ -19,6 +19,8 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.memory_lint import lint_memory
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def vs():

@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw import pricing
 from personalclaw.pricing import _PRICING_FILE, price_row
+
+pytestmark = pytest.mark.quick
 
 
 def has_pricing(model: str) -> bool:

@@ -17,8 +17,13 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from personalclaw.triggers.models import _RESUME_TARGET_FIELDS, parse_trigger
 from personalclaw.triggers.wakeup import RESUME_TARGET_KEY, resume_target_of
+
+pytestmark = pytest.mark.quick
+
 
 #: The ratified authored field set. ``node_id`` from the original scope is NOT here.
 _RATIFIED_AUTHORED_FIELDS = ("run_id", "project_id", "resume_token", "answer")

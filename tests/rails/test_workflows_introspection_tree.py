@@ -5,7 +5,10 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.quick
 
 
 def test_GATE_REJECTED_is_still_emitted_NOWHERE():

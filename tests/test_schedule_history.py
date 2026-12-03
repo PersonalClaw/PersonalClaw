@@ -27,6 +27,9 @@ from personalclaw.schedule_history import (
     ScheduleRunStore,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── ScheduleRunStore ──────────────────────────────────────────────────
 
 

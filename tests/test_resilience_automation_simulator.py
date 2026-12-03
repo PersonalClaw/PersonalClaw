@@ -27,6 +27,9 @@ from personalclaw.dashboard.handlers import doctor as doctor_h
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 # ── harness ───────────────────────────────────────────────────────────────────
 
 

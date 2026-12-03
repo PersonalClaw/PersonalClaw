@@ -13,6 +13,9 @@ import pytest
 
 from personalclaw.image_gen.provider import ImageGenModel, ImageGenProvider, ImageResult
 
+pytestmark = pytest.mark.quick
+
+
 _PNG_B64 = base64.b64encode(b"\x89PNG\r\n\x1a\nGENERATED").decode()
 _EDIT_B64 = base64.b64encode(b"\x89PNG\r\n\x1a\nEDITED").decode()
 

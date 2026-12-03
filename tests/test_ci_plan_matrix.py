@@ -15,7 +15,7 @@ from tools.ci import catalogue, jobs
 from tools.ci import plan as planner
 from tools.ci import verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _TEXT = """
 [tier.merge]

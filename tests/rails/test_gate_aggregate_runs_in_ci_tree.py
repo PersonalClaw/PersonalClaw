@@ -13,9 +13,13 @@ from __future__ import annotations
 
 import dataclasses
 
+import pytest
 from ci_catalogue_steps import read, steps_naming
 
 from tools.ci.catalogue import Catalogue
+
+pytestmark = pytest.mark.quick
+
 
 #: The script the aggregate lives in. `make gates` is a thin wrapper over it, and CI
 #: invokes the script directly so a failure names the gate rather than "make: *** Error 1".

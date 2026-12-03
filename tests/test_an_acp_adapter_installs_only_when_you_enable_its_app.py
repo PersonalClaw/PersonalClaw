@@ -22,6 +22,9 @@ import pytest
 from personalclaw.acp import cli_resolve
 from personalclaw.apps import app_manager, app_runtime, manager
 
+pytestmark = pytest.mark.quick
+
+
 PKG = "@example/fake-acp-adapter"
 BIN = "fake-acp-adapter"
 _REGISTRY_PASSWORD = "planted-registry-password"

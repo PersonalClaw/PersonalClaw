@@ -19,6 +19,9 @@ import pytest
 from personalclaw.apps import app_manager, catalog, manager
 from personalclaw.apps import source as app_source
 
+pytestmark = pytest.mark.deep
+
+
 _isolate = app_catalog_shared._isolate
 
 

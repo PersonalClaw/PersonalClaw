@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from chat_craft_sel_shared import EMITTERS
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _GUIDE = REPO / "docs" / "guides" / "chat-surface.md"
 _WEB = REPO / "web" / "src"

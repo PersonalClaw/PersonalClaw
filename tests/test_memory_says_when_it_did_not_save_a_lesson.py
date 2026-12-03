@@ -24,6 +24,9 @@ from personalclaw import supply_chain, vector_memory
 from personalclaw.dashboard.handlers import schedule
 from personalclaw.dashboard.handlers.schedule import api_lessons, api_lessons_create
 
+pytestmark = pytest.mark.deep
+
+
 TAUGHT = "Keep the seed trays on the north bench"
 #: An update past the size memory keeps for one lesson.
 TOO_LONG = TAUGHT + ", " + "and check the soil along every row of the allotment, " * 90

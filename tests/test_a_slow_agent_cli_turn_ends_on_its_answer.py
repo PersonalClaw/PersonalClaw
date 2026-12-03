@@ -22,6 +22,9 @@ from personalclaw.acp.dialect import CodexDialect
 from personalclaw.acp.errors import AcpTimeoutError
 from personalclaw.acp.types import EVENT_COMPLETE, EVENT_TEXT_CHUNK
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 
 

@@ -11,6 +11,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.server import _register_mcp_routes
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 def _make_state(tmp_path, **kwargs):
     """DashboardState with mocked services."""

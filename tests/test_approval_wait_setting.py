@@ -19,6 +19,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.config.editable import _EDITABLE_CONFIG
 from personalclaw.config.loader import AgentConfig, AppConfig
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

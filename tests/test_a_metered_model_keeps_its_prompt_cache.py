@@ -27,6 +27,8 @@ from tests.test_prompt_cache_wire_translation import (  # noqa: F401 — the fix
     fake_anthropic_module,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _Recording(ModelProvider):
     """A model that declares a posture and keeps every message list it is handed."""

@@ -58,7 +58,7 @@ from personalclaw.trigger_sources.parking import (
 from personalclaw.triggers.models import Trigger, TriggerHealth, TriggerState
 from personalclaw.triggers.store import TriggerStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: The fixture app's name. GENERICALLY named on purpose — core contains no vendor names, and a

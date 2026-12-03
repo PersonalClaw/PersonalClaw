@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from durability_inventory_census_shared import (
     _DYN,
     _accounted,
@@ -63,6 +64,9 @@ from durability_inventory_census_shared import (
 )
 
 from personalclaw.durability import inventory as inv
+
+pytestmark = pytest.mark.quick
+
 
 # ── floors: the census sees each spelling (a scan that finds nothing passes everything) ──
 

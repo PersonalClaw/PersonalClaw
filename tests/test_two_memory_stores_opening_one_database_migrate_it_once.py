@@ -12,8 +12,12 @@ from __future__ import annotations
 
 import threading
 
+import pytest
+
 from personalclaw import vector_memory
 from personalclaw.vector_memory import VectorMemoryStore
+
+pytestmark = pytest.mark.deep
 
 
 def test_a_second_store_opening_while_the_first_migrates_applies_no_migration_again(

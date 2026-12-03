@@ -27,6 +27,9 @@ from personalclaw.durability import conflicts as conflicts_mod
 from personalclaw.durability import inventory as inv
 from personalclaw.durability import reconcile
 
+pytestmark = pytest.mark.quick
+
+
 _ENTRY_ID = "tasks"  # json_entity_dir + union_by_id + domain work → SURFACE_DURABILITY
 
 

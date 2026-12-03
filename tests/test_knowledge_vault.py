@@ -48,6 +48,8 @@ from personalclaw.memory_vault import (
     split_page,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _write_config(home: Path, mode: str) -> None:
     home.mkdir(parents=True, exist_ok=True)

@@ -36,7 +36,7 @@ from personalclaw.triggers import grants, tools
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.workflows import command_inputs, native_defs, versions
 
-pytestmark = [pytest.mark.security, pytest.mark.anyio]
+pytestmark = [pytest.mark.security, pytest.mark.anyio, pytest.mark.quick]
 
 ITS_OWN = "make deploy"
 

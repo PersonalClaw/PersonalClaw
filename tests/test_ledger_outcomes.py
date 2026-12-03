@@ -36,6 +36,8 @@ from personalclaw.workflows import journal as journal_mod
 from personalclaw.workflows import store as store_mod
 from personalclaw.workflows.models import InstanceState, Node, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

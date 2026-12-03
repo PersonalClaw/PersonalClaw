@@ -30,6 +30,8 @@ import pytest
 from personalclaw.knowledge import maintenance
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 class Clock:
     """A strictly-increasing fake clock for `maintenance`'s stamps: every read is distinct."""

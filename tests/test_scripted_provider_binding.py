@@ -49,6 +49,9 @@ from personalclaw.llm.registry import (
     sync_entries_from_config,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _isolated_registry_and_home = scripted_provider_binding_shared._isolated_registry_and_home
 
 # ── The sibling's provider, stubbed ───────────────────────────────────────────

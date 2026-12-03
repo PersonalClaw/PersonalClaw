@@ -15,9 +15,13 @@ subtest named by its command, and each test pins its row count, so a dropped row
 
 from __future__ import annotations
 
+import pytest
 from table_rows import row
 
 from personalclaw.task_modes import is_read_only_bash
+
+pytestmark = pytest.mark.quick
+
 
 # ── Ordinary reads ───────────────────────────────────────────────────────────────────────────────
 

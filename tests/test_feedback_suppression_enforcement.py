@@ -30,6 +30,8 @@ from feedback_suppression_enforcement_shared import SRC
 from personalclaw import feedback as fb
 from personalclaw.dashboard.handlers.feedback import api_feedback_producers
 
+pytestmark = pytest.mark.quick
+
 
 class TestTheConstantMatchesTheCode:
     def test_every_enforced_kind_is_a_real_producer_kind(self):

@@ -15,6 +15,8 @@ from ci_action_pins_shared import OTHER, REPO, SHA, FakeAPI, _commit, _ref, _wor
 
 from tools.ci import action_pins
 
+pytestmark = pytest.mark.quick
+
 
 def test_local_actions_and_container_actions_are_not_asked_about() -> None:
     api = FakeAPI({})

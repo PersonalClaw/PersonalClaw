@@ -16,6 +16,9 @@ from personalclaw.sandbox import (
     wrap_argv,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _MAC_VER_26_PLUS = ("26.4.1", ("", "", ""), "")
 
 

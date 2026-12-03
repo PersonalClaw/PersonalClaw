@@ -35,7 +35,7 @@ DESKTOP_DIR     := desktop
 DESKTOP_MAC_ARCH = $(if $(filter arm64,$(shell uname -m)),arm64,x64)
 PYI_BUNDLE_DIR  := dist/personalclaw-backend
 
-.PHONY: help format lock lint test selection-map check gate test-e2e test-visual build clean harness-validate gates \
+.PHONY: help format lock lint test quick deep deep-changed selection-map check gate test-e2e test-visual build clean harness-validate gates \
         asset-licenses asset-licenses-built \
         mutation-check bundled-model sdk-snapshot turns-schema apps-contract \
         serve serve-lan serve-fresh serve-web \
@@ -97,6 +97,22 @@ lint:
 # evidence of your own diff — see #684 before assuming it is.
 test:
 	$(PYTHON) -m pytest -n auto --dist worksteal
+
+## quick: run every quick test (python -m tools.ci quick): the tier every change runs, on 4
+## workers, inside 5 minutes on one slot; tools/ci/tier.py says what makes a test quick
+quick:
+	$(PYTHON) -m tools.ci quick
+
+## deep: run a module's deep tests once before its change is done, M=<module> (a src/personalclaw
+## name, or ci, scripts, harness); python -m tools.ci tier map lists each test's module
+deep:
+	@test -n "$(M)" || { echo "make deep: name the module, M=<module>" >&2; exit 2; }
+	$(PYTHON) -m tools.ci deep $(M)
+
+## deep-changed: run the deep tests of what the change against origin/main touches, once before it
+## is done (a lock file, toolchain pin, CI config or conftest change runs every deep test)
+deep-changed:
+	$(PYTHON) -m tools.ci deep --changed
 
 ## selection-map: run the suite under coverage with per-test contexts and write the selection map
 ## (tools/ci/selection_map.py) to selection-map/selection-map.json in the git common dir, which

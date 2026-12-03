@@ -30,7 +30,7 @@ from personalclaw.loop import store
 from personalclaw.loop.loop import LoopStatus
 from personalclaw.planning import session as PS
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: The loop routes' home and the advance they start, from the lifecycle rail's own fixtures.
 _tmp_home = lifecycle._tmp_home

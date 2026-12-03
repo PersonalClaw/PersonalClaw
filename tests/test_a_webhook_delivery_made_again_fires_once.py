@@ -37,6 +37,9 @@ from personalclaw.dashboard.handlers import hooks as hooks_mod
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The action the automation runs: one that records each run and succeeds.
 PROBE = "delivery-probe"
 AUTOMATION = "store:webhook:build-finished"

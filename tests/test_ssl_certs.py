@@ -8,6 +8,9 @@ import pytest
 
 from personalclaw._ssl_compat import _CA_CANDIDATES, _ensure_ssl_certs
 
+pytestmark = pytest.mark.quick
+
+
 _CA_ENV_KEYS = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 
 

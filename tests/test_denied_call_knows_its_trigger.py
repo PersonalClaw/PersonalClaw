@@ -41,6 +41,9 @@ from personalclaw.subagent import SubagentManager
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _AGENT = {"inline": {"provider": "invoke-agent", "config": {"task_template": "write the digest"}}}
 
 

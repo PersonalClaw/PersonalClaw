@@ -34,6 +34,8 @@ from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.planning import runner as R
 from personalclaw.planning.session import PlanSession, PlanStep, StepStatus
 
+pytestmark = pytest.mark.quick
+
 
 def _refusal() -> BudgetExceededError:
     return BudgetExceededError(

@@ -38,6 +38,9 @@ from personalclaw.guardrails.model_call import ModelCallGuard
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from tests.test_guardrails_model_call import FakeProvider as _BaseFake
 
+pytestmark = pytest.mark.quick
+
+
 _SRC = Path(__file__).resolve().parents[1] / "src" / "personalclaw"
 
 

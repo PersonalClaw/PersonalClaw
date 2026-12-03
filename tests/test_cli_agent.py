@@ -14,6 +14,9 @@ from personalclaw.cli import main
 from personalclaw.cli_commands import render_agent_table
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 _HEADERS = ("NAME", "PROVIDER_AGENT", "DEFAULT_DIR", "MEMORY_STORE")
 
 

@@ -36,6 +36,9 @@ from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import store
 from personalclaw.workflows.effects import START_DEDUPE
 
+pytestmark = pytest.mark.deep
+
+
 SURFACE_TOKEN = "t" * 48
 SPEC = {
     "name": "triage",

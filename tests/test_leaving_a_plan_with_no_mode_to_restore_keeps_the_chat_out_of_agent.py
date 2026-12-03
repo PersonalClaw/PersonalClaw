@@ -19,7 +19,7 @@ from test_native_runtime import _drain, _Tool
 
 from personalclaw.dashboard import chat_plan
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What a binding can hold where the mode to restore should be: nothing, plan mode itself (leaving
 #: plan mode for plan mode leaves nothing), and a mode no build of this one knows.

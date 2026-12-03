@@ -39,6 +39,9 @@ from personalclaw.triggers.models import (
     gate_failure_mode,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the namespace bug itself ──
 
 

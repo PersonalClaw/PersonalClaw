@@ -7,7 +7,11 @@ competing signals, and the cheapest-safe fallback — and that it is genuinely p
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.routing import classifier as c
+
+pytestmark = pytest.mark.quick
 
 
 class TestVocabulary:

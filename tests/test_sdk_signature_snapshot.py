@@ -27,6 +27,9 @@ import tree_under_test
 
 from scripts import sdk_signature_snapshot as snap
 
+pytestmark = pytest.mark.deep
+
+
 REPO = Path(__file__).resolve().parents[1]
 
 

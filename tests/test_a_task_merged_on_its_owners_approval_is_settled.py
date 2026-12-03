@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from test_an_attended_loop_merges_only_what_its_owner_approves import (  # noqa: F401
     OWNER,
     TASK,
@@ -37,6 +38,8 @@ from personalclaw.loop import files as loop_files
 from personalclaw.loop import store, worktree
 from personalclaw.loop.loop import LoopStatus
 from personalclaw.loop.manager import task_session_key
+
+pytestmark = pytest.mark.deep
 
 
 def _chat_still_in_memory(ctx: _Ctx, loop_id: str) -> None:

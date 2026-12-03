@@ -27,6 +27,9 @@ from test_loop_watchdog import _FakeSession, _run, _running, _wd, _write_finding
 from personalclaw.loop import gates, kinds, manager, store
 from personalclaw.loop.loop import LoopStatus, LoopStopReason
 
+pytestmark = pytest.mark.deep
+
+
 #: A program no machine running these tests has: the shell exits 127.
 NOT_INSTALLED = "pc-fixture-check-not-installed-81c4"
 

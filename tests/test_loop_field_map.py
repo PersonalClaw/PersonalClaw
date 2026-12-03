@@ -54,6 +54,9 @@ from personalclaw.workflows.loop_run_map import (
 from personalclaw.workflows.models import Node, RunStatus, WorkflowDef, WorkflowRun
 from personalclaw.workflows.supervisor_policy import SupervisorPolicy
 
+pytestmark = pytest.mark.quick
+
+
 _BUNDLED = Path(__file__).resolve().parent.parent / "src" / "personalclaw" / "workflows" / "bundled"
 
 #: The fields to decide about before `loop/store.py` can be retired. Pinned EXACTLY: this

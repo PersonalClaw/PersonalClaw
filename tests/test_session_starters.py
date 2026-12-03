@@ -18,6 +18,9 @@ from personalclaw import record_files
 from personalclaw.dashboard import session_export as se
 from personalclaw.dashboard import session_templates as st
 
+pytestmark = pytest.mark.quick
+
+
 FAKE_SK_TOKEN = "sk-notarealfixture0123456789abcdefghij"
 
 # ── templates ────────────────────────────────────────────────────────────────

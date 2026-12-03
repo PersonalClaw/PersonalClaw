@@ -20,6 +20,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 SIGNATURES = (
     Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "sdk" / "signatures.json"
 )

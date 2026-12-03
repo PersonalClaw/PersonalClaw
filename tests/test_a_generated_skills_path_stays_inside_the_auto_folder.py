@@ -17,6 +17,8 @@ import pytest
 from personalclaw.dashboard.handlers.knowledge import _auto_skill_path, _slugify_intent
 from personalclaw.skills.loader import AUTO_SKILL_NAMESPACE
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize(
     "intent_id",

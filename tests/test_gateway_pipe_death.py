@@ -12,6 +12,8 @@ import pytest
 
 from personalclaw.acp.client import AcpProcessDied
 
+pytestmark = pytest.mark.quick
+
 
 async def _simulate_inject_with_retry(
     stream_fn,

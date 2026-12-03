@@ -39,6 +39,9 @@ from personalclaw.workflows import store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 STAGE_PATH = "root.children[0]"
 
 #: What the PROVIDER reports, out of the script file below.

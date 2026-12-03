@@ -35,6 +35,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.service import to_iso
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 HOUR = 3600.0
 
 

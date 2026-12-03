@@ -23,6 +23,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.quick
+
+
 SECRET = "secret-internal-path-0451"
 
 

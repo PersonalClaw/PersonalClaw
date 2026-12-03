@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 
 from personalclaw.dashboard import signed_urls
+
+pytestmark = pytest.mark.quick
+
 
 _SIGNED_URL_TS = source_index.REPO / "web" / "src" / "lib" / "signedUrl.ts"
 _DECLARED = re.compile(r"^export const MAX_URLS_PER_REQUEST = (\d+)$", re.MULTILINE)

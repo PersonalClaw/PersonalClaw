@@ -18,6 +18,9 @@ import asyncio
 import pytest
 from chat_send_world import Model, World, configure, new_id, rows_of
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Write the loader for the garden config."
 LATER = "Then add a test for it."
 

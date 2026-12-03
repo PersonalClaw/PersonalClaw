@@ -31,6 +31,9 @@ from personalclaw.config.loader import (
 )
 from personalclaw.config.schema import SCHEMA_REGISTRY as _SCHEMA_REGISTRY
 
+pytestmark = pytest.mark.deep
+
+
 # Logger used by the loader module — needed for capturing warnings in tests
 logger = logging.getLogger("personalclaw.config.loader")
 

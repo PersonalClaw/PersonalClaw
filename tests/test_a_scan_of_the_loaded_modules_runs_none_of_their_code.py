@@ -30,6 +30,9 @@ from personalclaw import app_code
 from personalclaw.apps import app_python
 from personalclaw.apps.native_contract import load_bundle_module, namespaced_module_name
 
+pytestmark = pytest.mark.deep
+
+
 APP = "scan-probe"
 OTHER = "scan-other"
 

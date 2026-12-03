@@ -26,6 +26,8 @@ from test_automation_spend_is_metered import (  # noqa: F401 - calls is a fixtur
 
 from personalclaw.loop import posture
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def loops_bound(calls, monkeypatch):  # noqa: F811 - the imported fixture, extended

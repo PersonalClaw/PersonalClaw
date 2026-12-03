@@ -2,7 +2,11 @@
 
 import json
 
+import pytest
+
 from personalclaw.dashboard.chat import _build_stream_chunk, _redact_deep
+
+pytestmark = pytest.mark.quick
 
 
 def _build_streaming_chunk(msg: dict) -> dict:

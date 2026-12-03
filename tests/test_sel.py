@@ -9,6 +9,8 @@ import pytest
 
 from personalclaw.sel import SecurityEvent, SecurityEventLog, _infer_source, sel
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def reset_singleton():

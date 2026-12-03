@@ -47,6 +47,9 @@ from personalclaw.gateway import GatewayOrchestrator
 from personalclaw.workflows import ownership, store
 from personalclaw.workflows.models import OriginKind, RunOrigin, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "chat-a"
 KEY = f"dashboard:{CHAT}"
 OTHER = "dashboard:chat-b"

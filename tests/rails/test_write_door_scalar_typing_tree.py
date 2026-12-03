@@ -15,6 +15,9 @@ import write_door_scalar_typing_shared
 from rails_repo import REPO
 from write_door_scalar_typing_shared import _CoercionScan
 
+pytestmark = pytest.mark.deep
+
+
 _clear_store = write_door_scalar_typing_shared._clear_store
 
 

@@ -15,6 +15,9 @@ import pytest
 
 from personalclaw.onboarding_import import ImportCategory, WriteOutcome, run_import, scan_source
 
+pytestmark = pytest.mark.quick
+
+
 #: The end of a note, past the 220 characters the old record kept.
 _TAIL = "and the rotation handoff happens on Mondays at ten, local time."
 

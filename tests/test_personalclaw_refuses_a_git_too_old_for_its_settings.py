@@ -22,7 +22,10 @@ import pytest
 from personalclaw.net import git as core_git
 from personalclaw.net.git import GitTooOld, git_argv, git_problem, git_version
 
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="the stand-in git is a shell script")
+pytestmark = [
+    pytest.mark.skipif(os.name == "nt", reason="the stand-in git is a shell script"),
+    pytest.mark.quick,
+]
 
 
 class StandInGit:

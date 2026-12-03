@@ -40,6 +40,9 @@ from pathlib import Path
 import pytest
 from config_transactions_shared import _raw_config_writes
 
+pytestmark = pytest.mark.deep
+
+
 # ── helpers: real processes, started together ───────────────────────────────────────────────
 
 #: Each worker imports first, then says it is ready and waits for `go`, so the timed loops of

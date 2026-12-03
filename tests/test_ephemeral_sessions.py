@@ -18,6 +18,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 # ── Helpers ──
 
 

@@ -13,6 +13,8 @@ The forget now takes the write lock before it reads: another connection's write 
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.knowledge.artifact_ingest import (
     ARTIFACT_ITEM_TYPE,
     ARTIFACT_SOURCE_PROVIDER,
@@ -20,6 +22,8 @@ from personalclaw.knowledge.artifact_ingest import (
 )
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.sqlite_compat import sqlite3
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_write_from_another_connection_waits_for_the_forget_and_never_refuses_it(

@@ -20,6 +20,8 @@ from personalclaw.model_windows import (
     resolved_context_window,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestOllamaFamilyTag:
     # The tag is a size/quant label the table never lists; the FAMILY carries the window.

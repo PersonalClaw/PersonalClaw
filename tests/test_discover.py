@@ -17,6 +17,9 @@ import pytest
 
 from personalclaw.legibility import discover as dc
 
+pytestmark = pytest.mark.quick
+
+
 _APP_TSX = Path("web/src/app/App.tsx")
 
 # Top-level routes the SPA renders but immediately navigates away from, so a tip

@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
 
 
 def test_the_verifier_has_no_gateway_call_site():

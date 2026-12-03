@@ -19,6 +19,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 DOORS = ("/", "/api/healthz", "/assets/app-deadbeef12.js", "/definitely-not-a-route")
 
 

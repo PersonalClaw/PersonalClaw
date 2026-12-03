@@ -16,6 +16,8 @@ from chat_test_helpers import _make_state
 
 from personalclaw.dashboard import chat_plan
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize("pill", ["ask", "agent"])
 @pytest.mark.asyncio

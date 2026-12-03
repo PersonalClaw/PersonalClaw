@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.durability import inventory as inv
 from personalclaw.durability import reconcile
 from personalclaw.durability.cursor import CONSUMED, PAYLOAD_BAD
 from personalclaw.durability.shards import read_entity_dir
+
+pytestmark = pytest.mark.quick
 
 
 def _entity_entry(**kw) -> inv.StateEntry:

@@ -32,6 +32,9 @@ from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.knowledge_providers.dir_source import DirSourceProvider
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 #: The scanner's own example of content it refuses: a list with a right-to-left override in it.
 OVERRIDE_LIST = "Shopping list for Saturday: ‮eggs‬, flour, apples.\n"
 #: The same list without the override: ordinary content.

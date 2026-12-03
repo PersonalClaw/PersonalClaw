@@ -35,7 +35,7 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.dashboard.approval_state import chat_approval_id
 from personalclaw.llm.base import EVENT_PERMISSION_REQUEST, LLMEvent
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 class _Told(_Channel):

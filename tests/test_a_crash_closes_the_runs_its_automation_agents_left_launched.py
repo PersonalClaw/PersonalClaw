@@ -35,6 +35,9 @@ from personalclaw.triggers.models import Trigger, TriggerHealth
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.workref import work_ref
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:morning-brief"
 NAME = "Morning brief"
 AGENT = "5ca1ab1e"

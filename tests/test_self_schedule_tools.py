@@ -21,6 +21,8 @@ import pytest
 from personalclaw.nl_to_cron import Schedule
 from personalclaw.triggers import tools as T
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):

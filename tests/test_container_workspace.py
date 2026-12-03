@@ -33,7 +33,7 @@ from personalclaw.workflows.container_env import (
 from personalclaw.workflows.models import WorkflowRun
 from personalclaw.workflows.workspace import Mode, WorkspaceSpec, parse_workspace
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

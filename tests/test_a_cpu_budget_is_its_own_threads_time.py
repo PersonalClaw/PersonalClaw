@@ -14,6 +14,9 @@ import threading
 import time
 
 import cpu_budget
+import pytest
+
+pytestmark = pytest.mark.deep
 
 
 def test_another_thread_busy_beside_the_call_is_not_its_cost():

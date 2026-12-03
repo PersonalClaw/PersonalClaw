@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from every_model_call_writes_its_usage_row_shared import spent_unread, unrecorded_calls
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

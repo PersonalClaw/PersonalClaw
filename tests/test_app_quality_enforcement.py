@@ -50,6 +50,9 @@ from personalclaw.apps.quality import (
     verify_tree,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # --------------------------------------------------------------------------- #
 # Bundle builders
 # --------------------------------------------------------------------------- #

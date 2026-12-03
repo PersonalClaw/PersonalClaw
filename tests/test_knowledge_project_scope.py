@@ -39,6 +39,8 @@ from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

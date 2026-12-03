@@ -30,6 +30,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.judge_contract import FallbackCheck
 from personalclaw.workflows.models import Node, RunStatus, WorkflowRun, walk
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = "general-project"
 NOTES = "NOTES.md"
 TASK = "Write NOTES.md summarising the three options."

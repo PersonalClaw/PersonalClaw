@@ -25,6 +25,9 @@ import pytest
 
 from personalclaw.triggers.nl_kind import route
 
+pytestmark = pytest.mark.quick
+
+
 # ── 🔴 the per-minute-poll trap ──
 
 

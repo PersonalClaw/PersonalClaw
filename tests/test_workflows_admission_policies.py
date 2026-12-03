@@ -54,6 +54,9 @@ from personalclaw.workflows.admission import (
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, Node, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 
 

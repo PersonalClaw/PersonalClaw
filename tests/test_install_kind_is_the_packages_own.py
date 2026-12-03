@@ -21,6 +21,8 @@ import pytest
 
 from personalclaw import self_update
 
+pytestmark = pytest.mark.quick
+
 
 def _checkout(root: Path) -> Path:
     """A PersonalClaw source checkout at *root*: the two layout markers and a ``.git``."""

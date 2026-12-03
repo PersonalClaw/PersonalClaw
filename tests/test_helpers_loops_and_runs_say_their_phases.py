@@ -26,6 +26,8 @@ from test_work_phase_classifier import CHAT, _gateway_events, _scripted, _World
 from personalclaw.approval_answer import YOU
 from personalclaw.dashboard import chat_phase
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

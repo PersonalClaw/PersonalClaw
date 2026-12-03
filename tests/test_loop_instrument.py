@@ -14,6 +14,8 @@ from personalclaw.loop.granularity import (
 )
 from personalclaw.workflows.judge_contract import JudgeVerdict, adjudicate, verdict_for_cycle
 
+pytestmark = pytest.mark.quick
+
 
 def _v(**kw) -> JudgeVerdict:
     """A loop-cycle verdict built the way the loop judge builds one: the boolean

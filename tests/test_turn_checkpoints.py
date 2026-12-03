@@ -17,6 +17,9 @@ import pytest
 
 from personalclaw import turn_checkpoints as tc
 
+pytestmark = pytest.mark.deep
+
+
 SESSION = "dashboard:chat-ei8"
 
 # A planted secret (not a real one, and shaped like no provider's key): long and unique enough

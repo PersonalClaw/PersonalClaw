@@ -18,6 +18,8 @@ import pytest
 from personalclaw.durability import history_debounce
 from personalclaw.durability import state_history as sh
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _homes(tmp_path, monkeypatch):

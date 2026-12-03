@@ -31,7 +31,7 @@ from personalclaw.context_headroom import Component, count_tokens
 from personalclaw.context_parts import PART_ACTIONS, PART_KINDS, assembly_parts, parts_said
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 class _Model:

@@ -28,6 +28,9 @@ from personalclaw.triggers import grants
 from personalclaw.triggers import tools as T
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 EVERY_MONDAY = {"kind": "cron", "expr": "0 18 * * 1"}
 RELEASES = "https://releases.example.com/httpx"
 

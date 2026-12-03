@@ -22,6 +22,8 @@ import pytest
 
 from personalclaw.dashboard.handlers.messaging import api_notifications
 
+pytestmark = pytest.mark.quick
+
 
 def _req(state):
     """The owner's request: the token middleware stored no ``app`` on it.

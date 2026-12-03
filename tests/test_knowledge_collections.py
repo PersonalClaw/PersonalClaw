@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store(tmp_path):

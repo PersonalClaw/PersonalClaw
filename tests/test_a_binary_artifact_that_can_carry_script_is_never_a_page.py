@@ -22,6 +22,9 @@ from personalclaw.artifacts import handlers
 from personalclaw.artifacts.models import ArtifactKindMismatch
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.quick
+
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 PAGE = b"<!doctype html><script>fetch('/api/memory/export')</script>"
 SANDBOX = "default-src 'none'; sandbox"

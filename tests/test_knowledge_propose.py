@@ -27,6 +27,9 @@ from personalclaw.action_providers.knowledge_propose_provider import (
 )
 from personalclaw.learning import proposals
 
+pytestmark = pytest.mark.quick
+
+
 BUNDLED = Path(__file__).resolve().parents[1] / "src/personalclaw/workflows/bundled"
 
 

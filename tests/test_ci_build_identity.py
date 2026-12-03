@@ -16,6 +16,9 @@ import pytest
 
 from tools.ci import build_identity as bi
 
+pytestmark = pytest.mark.quick
+
+
 CHECKOUT = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 UV = "1c37ad07a6a961277cf70c0d37d6f313000f5884"
 #: A nested action: the composite one downloads it, and no workflow names it.

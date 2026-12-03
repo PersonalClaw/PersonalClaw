@@ -21,6 +21,9 @@ import personalclaw.skills.surfacing as surf
 from personalclaw.agents.native.tool_vectors import Embedder
 from personalclaw.skills.surfacing import surface_skills
 
+pytestmark = pytest.mark.quick
+
+
 #: The library, in the order of every score string below.
 _SKILLS = (
     "artifacts",

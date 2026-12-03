@@ -29,6 +29,9 @@ from personalclaw import home_gateway
 from personalclaw.config import loader as config_loader
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 
+pytestmark = pytest.mark.deep
+
+
 SECRET = "local-secret-for-this-test"
 TOKEN = "session-token-for-this-test"
 

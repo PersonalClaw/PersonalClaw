@@ -25,6 +25,9 @@ from personalclaw.tasks.models import (
     task_reset_payload,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the table is exhaustive over Task ──────────────────────────────────────────────────────
 
 

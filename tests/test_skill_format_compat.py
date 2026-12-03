@@ -13,7 +13,12 @@ anywhere — indistinguishable from "the author wrote no frontmatter".
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.skills.loader import SkillsLoader
+
+pytestmark = pytest.mark.quick
+
 
 # ── The compatibility promise ────────────────────────────────────────────────
 

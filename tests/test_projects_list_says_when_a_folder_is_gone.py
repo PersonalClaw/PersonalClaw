@@ -25,7 +25,7 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
 # It reads an app's view of the list (`apps.permissions`), so it carries the security mark.
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @asynccontextmanager

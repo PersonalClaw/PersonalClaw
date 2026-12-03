@@ -27,6 +27,9 @@ from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 _CALL = AgentEvent(
     kind=EVENT_TOOL_CALL,
     tool_call_id="c1",

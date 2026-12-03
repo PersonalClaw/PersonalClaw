@@ -45,6 +45,8 @@ from personalclaw.tasks.models import (
     TaskStatus,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _solo(status: TaskStatus) -> dict[str, Task]:
     return {"t1": Task(id="t1", title="solo", status=status)}

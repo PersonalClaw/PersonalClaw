@@ -17,6 +17,9 @@ from rails_repo import REPO
 
 from tools.ci import audit, supply_chain
 
+pytestmark = pytest.mark.quick
+
+
 _no_summary = ci_audit_shared._no_summary
 
 

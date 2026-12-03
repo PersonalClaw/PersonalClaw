@@ -24,6 +24,8 @@ from personalclaw.tts.registry import (
     route_synthesis,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _StubTts(TtsProvider):
     """A zero-cost TTS backend that records what it was asked to synthesize.

@@ -50,6 +50,9 @@ from personalclaw.workflows.introspection import (
     verdict_rail,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: The four kinds the seam description names, quoted above. Pinned here rather than read out
 #: of `RAIL_PRODUCERS` so the stated list and the code's table are two independent statements — a
 #: kind dropped from the table reds this instead of silently shrinking the rail's own scope.

@@ -8,6 +8,8 @@ import pytest
 
 from tools.ci import rehearsal_ref
 
+pytestmark = pytest.mark.quick
+
 
 def _pyproject(tmp_path: Path, version: str | None) -> Path:
     path = tmp_path / "pyproject.toml"

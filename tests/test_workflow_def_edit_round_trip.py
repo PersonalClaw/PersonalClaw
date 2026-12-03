@@ -32,6 +32,8 @@ from personalclaw.workflows import secrets, service
 from personalclaw.workflows.bundled_defs import BundledWorkflowDefProvider
 from personalclaw.workflows.native_defs import NativeWorkflowDefProvider, defs_root
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

@@ -53,6 +53,9 @@ from personalclaw.evals import gate as gate_mod
 from personalclaw.evals import provenance
 from personalclaw.evals import scenarios as scenario_lib
 
+pytestmark = pytest.mark.deep
+
+
 # ── homes ─────────────────────────────────────────────────────────────────────
 
 

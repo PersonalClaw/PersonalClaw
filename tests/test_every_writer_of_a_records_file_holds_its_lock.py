@@ -24,6 +24,9 @@ from typing import Any, Callable, Iterator
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 #: Long enough for an unlocked write to have landed; a locked one waits as long as it is held.
 _WAIT = 1.0
 

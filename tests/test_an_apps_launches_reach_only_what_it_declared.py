@@ -22,6 +22,9 @@ from personalclaw import app_code
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.apps.native_contract import load_bundle_module
 
+pytestmark = pytest.mark.deep
+
+
 APP = "launch-fixture"
 HOST = "code.invalid"
 GIT = "/nonexistent/pc-fixture/git"

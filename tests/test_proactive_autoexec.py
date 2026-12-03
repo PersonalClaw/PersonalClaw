@@ -59,7 +59,7 @@ from personalclaw.proactive.manifest import (
 )
 from personalclaw.proactive.proposals import Proposal, parse_proposals
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 NOW = datetime(2026, 8, 25, 9, 0, tzinfo=UTC)
 

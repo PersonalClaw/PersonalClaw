@@ -24,6 +24,8 @@ from personalclaw.action_providers import knowledge_retrieve_provider as P
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(monkeypatch):

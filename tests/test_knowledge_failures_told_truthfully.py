@@ -47,6 +47,9 @@ from personalclaw.knowledge.semantics import RESEARCH_FINDING_KIND
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.resilience.doctor import DoctorContext, all_probes
 
+pytestmark = pytest.mark.deep
+
+
 #: A rare token every fixture row carries, so keyword search has something certain to find.
 TOKEN = "zephyrquotient"
 PROBE_ID = "knowledge.searchability"

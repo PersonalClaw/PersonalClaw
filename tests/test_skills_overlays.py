@@ -20,6 +20,8 @@ from personalclaw.skills import overlays, proposals
 from personalclaw.skills.loader import SkillsLoader
 from personalclaw.skills.marketplace import verify_skill_integrity
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

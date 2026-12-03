@@ -23,6 +23,9 @@ import pytest
 
 from personalclaw.dashboard.origin import loopback_requires_token
 
+pytestmark = pytest.mark.deep
+
+
 _TOKEN_REQUIRED = "🔒 token required"
 _NO_TOKEN = "loopback trusted (no token required)"
 

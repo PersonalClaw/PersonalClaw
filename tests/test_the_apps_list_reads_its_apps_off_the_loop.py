@@ -26,6 +26,9 @@ from loop_held import LoopSteps
 from personalclaw.apps import manager
 from personalclaw.dashboard.handlers import apps as apps_handlers
 
+pytestmark = pytest.mark.deep
+
+
 #: How long the stand-in interface takes to hash.
 _HASH_S = 0.3
 

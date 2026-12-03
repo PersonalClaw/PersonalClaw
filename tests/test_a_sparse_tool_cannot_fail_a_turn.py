@@ -36,6 +36,8 @@ from personalclaw.agents.provider import AgentRuntimeDefinition
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TOOL_CALL, AgentEvent
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 def _tool(name: str, description: str, parameters: dict | None = None) -> ToolDefinition:
     """A tool that asks nobody before it runs, so a scripted call runs straight away."""

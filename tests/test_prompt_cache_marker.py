@@ -42,6 +42,9 @@ from personalclaw.llm.prompt_cache import (
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 # ── mark_cacheable_prefix: NONE / AUTOMATIC leave the list untouched ──────────
 
 

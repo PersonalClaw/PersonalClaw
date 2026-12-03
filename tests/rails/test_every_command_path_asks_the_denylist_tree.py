@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from every_command_path_asks_the_denylist_shared import (
     _ASKS,
@@ -28,6 +29,8 @@ from every_command_path_asks_the_denylist_shared import (
     _spawn_lines,
 )
 from spawn_ceiling_audit_shared import _census, _src_root
+
+pytestmark = pytest.mark.deep
 
 
 def test_every_site_that_runs_a_written_command_asks_the_denylist_before_it_spawns():

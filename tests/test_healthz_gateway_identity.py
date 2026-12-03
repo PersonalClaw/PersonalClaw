@@ -41,6 +41,8 @@ import personalclaw
 from personalclaw import home_gateway
 from personalclaw.dashboard import handlers_system
 
+pytestmark = pytest.mark.deep
+
 
 def _expected_home_id(home: Path) -> str:
     """The fingerprint recipe a caller reproduces, written out independently of the

@@ -43,7 +43,7 @@ from personalclaw.workflows.models import OverlapPolicy, RunStatus, WorkflowRun
 from personalclaw.workflows.overlap import MAX_QUEUE_DEPTH, OverlapAction, decide
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 NAME = "slow-sweep"
 

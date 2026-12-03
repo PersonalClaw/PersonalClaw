@@ -27,6 +27,9 @@ from test_ci_jobs import _git, _host, _job, _run
 
 from tools.ci import jobs, run
 
+pytestmark = pytest.mark.quick
+
+
 _UV_VARIABLES = ("UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")
 
 

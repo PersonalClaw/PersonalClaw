@@ -21,7 +21,7 @@ from personalclaw import sandbox
 from personalclaw.guardrails import policy
 from tests.chat_test_helpers import _api_app, _make_state
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 def _app(state) -> web.Application:

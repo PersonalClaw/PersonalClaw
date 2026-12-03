@@ -35,6 +35,9 @@ from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 #: An Invoke Agent automation's settings, the three the schedule editor never drew among them.
 _SETTINGS = {
     "task_template": "Tidy the kitchen note from the new receipts.",

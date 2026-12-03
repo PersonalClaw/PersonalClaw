@@ -29,6 +29,9 @@ import source_index
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 WORKFLOWS = REPO / ".github" / "workflows"
 PROOF = WORKFLOWS / "release-push-proof.yml"
 RELEASE = WORKFLOWS / "release.yml"

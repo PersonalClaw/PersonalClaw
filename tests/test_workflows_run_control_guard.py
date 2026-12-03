@@ -45,6 +45,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.workflows import service, store
 from personalclaw.workflows.models import RunStatus
 
+pytestmark = pytest.mark.quick
+
+
 MISSING = "no-such-run-zzz"
 
 

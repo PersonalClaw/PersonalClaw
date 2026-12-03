@@ -43,7 +43,7 @@ from personalclaw.signing import (
 )
 from personalclaw.supply_chain import TrustTier, Verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

@@ -25,6 +25,9 @@ from personalclaw.learning import proposals
 from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import native_defs, versions
 
+pytestmark = pytest.mark.quick
+
+
 ROOT = {
     "kind": "sequence",
     "id": "root",

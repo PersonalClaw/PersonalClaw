@@ -20,6 +20,8 @@ from personalclaw.mcp_discovery import (
     sync_to_agent_config,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _clear_cache() -> None:
     _probe_cache.clear()

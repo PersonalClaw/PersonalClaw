@@ -25,6 +25,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
 
 

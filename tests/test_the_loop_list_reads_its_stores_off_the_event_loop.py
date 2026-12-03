@@ -22,6 +22,8 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.handlers import loop_routes as H
 from personalclaw.workflows import loop_view
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_loop_list_reads_both_its_homes_in_a_worker_thread(monkeypatch: pytest.MonkeyPatch):
     """🔴 Red before: both were read on the event loop's thread."""

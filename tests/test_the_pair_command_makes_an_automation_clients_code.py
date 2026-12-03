@@ -17,6 +17,8 @@ import pytest
 
 from personalclaw import cli_commands, home_gateway
 
+pytestmark = pytest.mark.quick
+
 
 class _Gateway:
     """This home's gateway as the command meets it: a sign-in, then one POST."""

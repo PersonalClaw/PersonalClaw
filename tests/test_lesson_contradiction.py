@@ -16,6 +16,8 @@ import pytest
 
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def vs():

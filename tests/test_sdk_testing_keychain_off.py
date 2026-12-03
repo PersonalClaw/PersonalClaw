@@ -23,6 +23,9 @@ import pytest
 from personalclaw.config import credentials, loader
 from personalclaw.sdk.testing import keychain_off
 
+pytestmark = pytest.mark.quick
+
+
 _KEY = "SDK_TESTING_TOKEN"
 
 

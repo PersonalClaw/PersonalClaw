@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import surface_layers_safe_mode_shared
+
+pytestmark = pytest.mark.quick
+
 
 _clean_latch = surface_layers_safe_mode_shared._clean_latch
 

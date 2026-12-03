@@ -39,6 +39,9 @@ from personalclaw.dashboard.handlers.apps import register_app_routes
 from personalclaw.providers import registry as registry_module
 from personalclaw.providers import routes as provider_routes
 
+pytestmark = pytest.mark.quick
+
+
 _SCHEMA = {
     "type": "object",
     "properties": {"token": {"type": "string", "default": "", "x-meta": {"sensitive": True}}},

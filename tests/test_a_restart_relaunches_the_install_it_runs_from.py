@@ -31,6 +31,9 @@ from personalclaw.config.loader import AppConfig
 from personalclaw.dashboard.handlers import updates
 from personalclaw.gateway import GatewayOrchestrator
 
+pytestmark = pytest.mark.deep
+
+
 #: The command line the desktop shell starts the bundled gateway with (``desktop/main.js``).
 SHELL_ARGS = ("gateway", "--port", "auto", "--json-ready", "--no-open")
 

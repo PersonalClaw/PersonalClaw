@@ -20,10 +20,14 @@ import ast
 import typing
 from collections.abc import Iterable
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw import cli_run, run_result, turns
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 #: The ending constants, by name (``ANSWERED`` → ``answered``).

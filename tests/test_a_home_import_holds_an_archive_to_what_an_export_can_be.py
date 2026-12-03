@@ -31,6 +31,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw import portability, snapshot
 
+pytestmark = pytest.mark.quick
+
+
 ROOT = "personalclaw-export-20260101T000000Z"
 _MB = 1024 * 1024
 

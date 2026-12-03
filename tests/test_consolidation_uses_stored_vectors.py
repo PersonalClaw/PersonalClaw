@@ -25,6 +25,9 @@ from personalclaw.action_providers.base import ActionContext
 from personalclaw.embedding_providers import registry
 from personalclaw.knowledge.embedder import floats_to_bytes
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "fake-embed"
 MODEL = "fake-embed-small"
 

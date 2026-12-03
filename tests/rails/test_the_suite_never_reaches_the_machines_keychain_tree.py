@@ -14,6 +14,9 @@ import pytest
 from rails_repo import REPO
 from the_suite_never_reaches_the_machines_keychain_shared import _reaches_around
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = REPO / "tests"
 
 #: The stub, the one door, and this census's own module, which names the switch only to look

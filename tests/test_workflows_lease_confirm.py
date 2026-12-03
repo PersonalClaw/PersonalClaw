@@ -25,6 +25,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.workflows import pool, service
 from personalclaw.workflows.pool import DEFAULT_LEASE_SECS, LeaseError
 
+pytestmark = pytest.mark.deep
+
+
 NOW = 1_700_000_000.0
 
 

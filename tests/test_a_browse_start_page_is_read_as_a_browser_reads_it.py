@@ -27,7 +27,7 @@ from test_browse_is_never_handed_a_secrets_value import (
 
 from personalclaw.config import credentials as cred
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: The isolated home and the scripted browser the goal's pins use.
 home = never.home

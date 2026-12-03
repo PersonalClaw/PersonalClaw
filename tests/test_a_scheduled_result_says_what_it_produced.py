@@ -32,6 +32,9 @@ from personalclaw.triggers import delivery as D
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER_ID = "clock:feed-digest"
 CHAT = "numchat"
 #: An autonomous action on the rung ladder, so the fire is dispatched rather than held. The result

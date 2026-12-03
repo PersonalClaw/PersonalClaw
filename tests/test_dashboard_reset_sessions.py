@@ -14,6 +14,8 @@ from aiohttp import web
 
 from personalclaw.dashboard.handlers import _reset_all_sessions
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeSession:
     """Minimal stand-in for ``_Session`` — only carries a ``provider``."""

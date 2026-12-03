@@ -56,6 +56,9 @@ from personalclaw.tool_providers.base import RiskLevel, ToolDefinition
 from personalclaw.workflows import batch_start, store
 from personalclaw.workflows.models import InstanceState, Node, NodeKind, walk
 
+pytestmark = pytest.mark.deep
+
+
 APP = "probe-garden"
 NAMED = "Probe Garden"
 CRON = "water-rota"

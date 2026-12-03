@@ -18,6 +18,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOW = REPO / ".github" / "workflows" / "release-tag.yml"
 _CHECK, _TOKEN, _CREATE = (
     "check the commit and the tag",

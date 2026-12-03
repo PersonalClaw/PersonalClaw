@@ -28,6 +28,8 @@ from personalclaw.search_providers.base import (
     SearchResult,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _Provider(SearchProvider):
     """A search provider whose searches answer, or fail with the words a refused key gives."""

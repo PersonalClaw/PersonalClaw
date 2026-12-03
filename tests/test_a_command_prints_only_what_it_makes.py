@@ -26,6 +26,8 @@ import pytest
 from personalclaw import channel_trust
 from personalclaw import cli as cli_module
 
+pytestmark = pytest.mark.deep
+
 
 def _cli(tmp_path: Path, *argv: str) -> subprocess.CompletedProcess:
     """``python -m personalclaw ARGV`` as a script runs it: a home of its own, stdin closed."""

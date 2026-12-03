@@ -29,6 +29,9 @@ import pytest
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.apps.native_contract import NATIVE_DIR, load_bundle_module
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "mcp-tools"
 _BUNDLE = NATIVE_DIR / APP_NAME
 

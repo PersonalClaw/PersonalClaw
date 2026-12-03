@@ -32,6 +32,9 @@ import pytest
 
 import personalclaw.config.loader as loader
 
+pytestmark = pytest.mark.deep
+
+
 #: What an owner running Claude Code on Bedrock has in the gateway's environment.
 SELECTION = {
     "CLAUDE_CODE_USE_BEDROCK": "1",

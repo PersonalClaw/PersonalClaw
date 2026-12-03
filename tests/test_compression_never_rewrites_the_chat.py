@@ -51,6 +51,9 @@ from personalclaw.sdk.channel import save_conversation_turn
 from personalclaw.skills import SkillsLoader
 from personalclaw.turn_source import DASHBOARD_SOURCE
 
+pytestmark = pytest.mark.deep
+
+
 _SUMMARY_MARK = "EARLIER-TURNS-SUMMARY"
 _THIRTY_DAYS = 30 * 86400
 _ARCHIVE_BATCH = "dashboard_chat-2-1780000000__20260801-120000.jsonl"

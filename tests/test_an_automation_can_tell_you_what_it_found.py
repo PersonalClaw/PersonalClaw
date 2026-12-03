@@ -47,6 +47,9 @@ from personalclaw.tool_providers.base import (
     only_tells_the_owner,
 )
 
+pytestmark = pytest.mark.quick
+
+
 RESEARCH = SafetyProfile(name="spawn_research", tool_grants=TOOL_READ)
 
 

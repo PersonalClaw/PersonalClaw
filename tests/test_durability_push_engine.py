@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.durability.outbox import (
     OUTCOME_TRANSIENT,
     STATUS_DELIVERED,
@@ -26,6 +28,8 @@ from personalclaw.sync_transports.base import (
     SyncObject,
     SyncTransportProvider,
 )
+
+pytestmark = pytest.mark.quick
 
 
 class FakeTransport(SyncTransportProvider):

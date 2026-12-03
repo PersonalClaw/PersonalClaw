@@ -32,6 +32,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 # ── one route, driven: teaching a lesson while the model is slow ─────────────────────────────
 
 

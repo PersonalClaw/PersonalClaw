@@ -13,6 +13,8 @@ from fakes import gateway_stand_in, released_port
 from personalclaw.cli_commands import _cron, _security
 from personalclaw.cli_doctor import _doctor
 
+pytestmark = pytest.mark.deep
+
 
 def _set_up_agent_config(tmp_path):
     """An agent config whose PersonalClaw server starts a program that is there (never run)."""

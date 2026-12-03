@@ -40,6 +40,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.engine import stage_capability
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 TEMPLATE = "general-project"
 TASK = "write a three-item checklist for the weekly team update"
 RUN_TIMEOUT = 20.0

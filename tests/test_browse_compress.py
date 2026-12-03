@@ -18,6 +18,8 @@ from personalclaw.browse.compress import (
 from personalclaw.browse.extraction import extract_page
 from personalclaw.learning.surfacing import count_tokens
 
+pytestmark = pytest.mark.quick
+
 
 def _huge_dom() -> str:
     """A ~100K-token DOM: a big screenshot-bearing <img>, thousands of prose paragraphs, a

@@ -20,6 +20,8 @@ import pytest
 
 from personalclaw.inbox import InboxItem, InboxStore, ItemKind
 
+pytestmark = pytest.mark.quick
+
 
 def _row(item_id: str, kind: str, **over) -> InboxItem:
     base = dict(

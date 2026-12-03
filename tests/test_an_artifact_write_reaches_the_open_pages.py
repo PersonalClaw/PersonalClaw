@@ -22,6 +22,9 @@ from chat_test_helpers import _make_state
 from personalclaw.artifacts import changes
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.quick
+
+
 _PNG = b"\x89PNG\r\n\x1a\n" + b"a picture" * 4
 
 

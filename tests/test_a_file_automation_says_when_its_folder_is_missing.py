@@ -29,6 +29,9 @@ from test_a_replace_restore_pauses_what_runs_on_its_own import _listed, _page_on
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 SAID = "not on this machine"
 
 

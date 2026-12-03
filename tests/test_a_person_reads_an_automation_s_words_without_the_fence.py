@@ -25,7 +25,7 @@ from personalclaw.action_providers.base import ActionContext, ActionResult
 from personalclaw.action_providers.template import without_fence
 from personalclaw.security import fence_untrusted, is_fenced
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _fenced(text: str) -> str:

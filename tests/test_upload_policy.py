@@ -4,6 +4,9 @@ import pytest
 
 from personalclaw.uploads import policy as P
 
+pytestmark = pytest.mark.quick
+
+
 _MB = 1024 * 1024
 _GB = 1024 * _MB
 

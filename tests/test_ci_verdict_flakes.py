@@ -18,7 +18,7 @@ import pytest
 
 from tools.ci import verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 HEAD = "a" * 40
 CANDIDATE = verdict.Identity(HEAD, {})

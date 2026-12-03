@@ -20,6 +20,9 @@ import table_rows
 from tools.ci import __main__ as ci_main
 from tools.ci import variation_census as census
 
+pytestmark = pytest.mark.deep
+
+
 #: The suite's own ``addopts`` start with ``--verbose``, which is why ``--collect-only -qq`` prints
 #: one id per line here (with no ``--verbose`` it prints a count per file).
 _INI = (

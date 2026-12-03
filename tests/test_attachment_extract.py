@@ -10,6 +10,8 @@ import pytest
 from personalclaw.dashboard.attachment_extract import AttachmentExtractor, display_name
 from personalclaw.knowledge.extract import Extracted, extract_file
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

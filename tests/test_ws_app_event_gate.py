@@ -45,6 +45,9 @@ from personalclaw.dashboard.origin import build_allowed_origins
 from personalclaw.dashboard.state import DashboardState
 from personalclaw.frontend import spa_build_id
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 
 #: The probe app from the issue: it declares route access to the socket and exactly one

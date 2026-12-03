@@ -23,7 +23,7 @@ from personalclaw.security import (
     restore_masked_spans,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 MASK = "[REDACTED: credential]"
 

@@ -36,6 +36,9 @@ from personalclaw.dashboard import session_store as ss
 from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import core as core_h
 
+pytestmark = pytest.mark.deep
+
+
 LIMIT = 90 * 86400
 PORT = 10000
 SECRET = "synthetic-local-secret"

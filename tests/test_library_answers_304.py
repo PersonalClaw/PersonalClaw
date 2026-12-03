@@ -16,6 +16,8 @@ from library_shared import artifacts, client, isolate, knowledge_store, note
 
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

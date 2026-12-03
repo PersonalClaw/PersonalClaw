@@ -39,7 +39,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.gate_answers import parse_revise
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

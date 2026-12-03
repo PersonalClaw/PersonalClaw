@@ -33,6 +33,8 @@ from personalclaw.loop import manager, store
 from personalclaw.loop import watchdog as W
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

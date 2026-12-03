@@ -16,6 +16,8 @@ from personalclaw.knowledge.pipeline import ensure_nodes_registered
 from personalclaw.knowledge.pipeline.runner import ingest_item
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

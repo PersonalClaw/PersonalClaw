@@ -8,6 +8,10 @@ hold to.
 from __future__ import annotations
 
 import app_worker_runtime_shared
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 _isolated_home = app_worker_runtime_shared._isolated_home
 _stub_background = app_worker_runtime_shared._stub_background

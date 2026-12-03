@@ -17,6 +17,8 @@ import pytest
 from personalclaw.resilience import degraded
 from personalclaw.resilience.degraded import DegradedContract
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolate_registry():

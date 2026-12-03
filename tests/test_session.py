@@ -10,6 +10,8 @@ import pytest
 from personalclaw.config import AppConfig
 from personalclaw.session import SessionManager, _Session
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def cfg():

@@ -37,6 +37,9 @@ import pytest
 from personalclaw.approval_answer import YOU
 from personalclaw.mcp_client import McpClientRegistry
 
+pytestmark = pytest.mark.deep
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # A stdio MCP server that reports the client's handshake and issues elicitation/create.

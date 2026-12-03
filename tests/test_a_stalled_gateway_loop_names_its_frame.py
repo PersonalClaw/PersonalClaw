@@ -32,6 +32,9 @@ import pytest
 
 from personalclaw import cli_server, loop_watch
 
+pytestmark = pytest.mark.deep
+
+
 _MARK = "The event loop has not answered for"
 #: The harness's opt-in for faulthandler's watchdog, as web/playwright.config.ts spells it.
 _WATCHDOG = "PERSONALCLAW_LOOP_STALL_WATCHDOG"

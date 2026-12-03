@@ -19,7 +19,7 @@ import pytest
 
 from tools.ci import release_approval as ra
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "owner/project"

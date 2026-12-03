@@ -22,6 +22,9 @@ from personalclaw.history import import_conversation, session_path
 from personalclaw.onboarding_import.model import ImportCategory, ImportItem, ItemState
 from personalclaw.onboarding_import.writers import _plan_conversation, conversation_key
 
+pytestmark = pytest.mark.quick
+
+
 SOURCE = "claude_code"
 TARGET = "83c14d7c-1d87-46d5-ae48-c8a43655fda7"
 ORIGIN = {"source": SOURCE, "session": TARGET, "cwd": "/home/user/trips"}

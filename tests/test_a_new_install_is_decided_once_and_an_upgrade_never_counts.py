@@ -17,6 +17,8 @@ import pytest
 
 from personalclaw.durability import install_origin
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch) -> Path:

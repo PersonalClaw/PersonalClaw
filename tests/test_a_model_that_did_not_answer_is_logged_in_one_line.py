@@ -25,6 +25,9 @@ from personalclaw.dashboard.chat_runner import run_chat
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 _ENDPOINT = httpx.Request("POST", "http://127.0.0.1:11434/api/chat")
 
 

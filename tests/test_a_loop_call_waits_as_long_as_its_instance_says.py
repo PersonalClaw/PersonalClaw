@@ -30,6 +30,8 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent, Mo
 from personalclaw.llm.registry import ProviderEntry
 from personalclaw.llm_helpers import failure_clause, humanize_provider_error
 
+pytestmark = pytest.mark.deep
+
 
 class _Slow(ModelProvider):
     """Answers after *delay* seconds, or never."""

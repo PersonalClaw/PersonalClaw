@@ -11,6 +11,8 @@ import pytest
 
 from personalclaw.dashboard.chat_utils import task_mode_denies, task_mode_framing
 
+pytestmark = pytest.mark.quick
+
 
 class _S:
     def __init__(self, mode: str) -> None:

@@ -10,11 +10,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from browse_vision_grounding_shared import _REPO_ROOT
 
 from personalclaw.browse.loop import run_browse_loop
 from personalclaw.browse.page import CdpPageDriver
+
+pytestmark = pytest.mark.quick
 
 
 def test_there_is_no_coordinate_TYPE_anywhere_in_the_located_path() -> None:

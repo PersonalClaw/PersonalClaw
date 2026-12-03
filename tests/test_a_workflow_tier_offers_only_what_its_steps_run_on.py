@@ -30,6 +30,9 @@ from personalclaw.workflows.bindings import BindingContext
 from personalclaw.workflows.engine import dispatch_infer
 from personalclaw.workflows.models import Node
 
+pytestmark = pytest.mark.quick
+
+
 TIERS = ("model_tier_reasoning", "model_tier_standard", "model_tier_fast")
 
 

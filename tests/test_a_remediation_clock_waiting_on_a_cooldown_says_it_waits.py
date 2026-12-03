@@ -13,6 +13,7 @@ the test's own, and read back through the schedule's own sentence (`schedule_vie
 
 from __future__ import annotations
 
+import pytest
 from test_self_remediation_waits_for_a_fix_in_its_cooldown import (  # noqa: F401 - fixtures
     MIN,
     _a_deficit_fixed_by,
@@ -23,6 +24,9 @@ from test_self_remediation_waits_for_a_fix_in_its_cooldown import (  # noqa: F40
 )
 
 from personalclaw.triggers.schedule_view import describe_cadence
+
+pytestmark = pytest.mark.quick
+
 
 WAITS = "now: waiting for a fix in its cooldown"
 

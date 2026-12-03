@@ -28,7 +28,7 @@ from personalclaw.event_triggers import (
 )
 from personalclaw.triggers.models import Trigger, TriggerState
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _row(pattern: str, matcher: str = "", **fields) -> Trigger:

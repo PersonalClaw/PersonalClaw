@@ -74,6 +74,9 @@ from personalclaw.bundled_model import (
     weight_shaped_members,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _DRIVE = _REPO_ROOT / "scripts" / "zero_config_first_turn_drive.py"
 _FETCH = _REPO_ROOT / "scripts" / "fetch_bundled_model.py"
 

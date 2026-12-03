@@ -19,6 +19,9 @@ import pytest
 
 from tools.ci import settings_report as sr
 
+pytestmark = pytest.mark.quick
+
+
 REPO = "owner/project"
 APP_ID = 815
 ACTIONS_APP = 15368

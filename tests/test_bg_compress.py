@@ -17,6 +17,8 @@ import pytest
 from personalclaw import bg_compress
 from personalclaw.history import ConversationLog, model_view, span_digest
 
+pytestmark = pytest.mark.quick
+
 
 async def _fake_prose(text, *, cap=2000, raw_ref="", usage=None):
     """Deterministic stand-in for the LLM summarizer."""

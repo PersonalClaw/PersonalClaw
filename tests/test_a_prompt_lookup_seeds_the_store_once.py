@@ -15,6 +15,8 @@ from personalclaw.apps import prompt_registry
 from personalclaw.prompt_providers import native_provider
 from personalclaw.prompt_providers import registry as prompts
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _store(tmp_path, monkeypatch):

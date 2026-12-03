@@ -9,8 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
 from header_controls_doctrine_shared import _WEB
+
+pytestmark = pytest.mark.quick
 
 
 def _tsx_files() -> list[Path]:

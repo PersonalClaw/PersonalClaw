@@ -9,9 +9,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
 from process_environment_writes_census_shared import writes
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _AS_A_COMMAND_STARTS: dict[str, str] = {
     "_frozen_child.py::restore_environment": (

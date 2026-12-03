@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw.durability import inventory as inv
+
+pytestmark = pytest.mark.quick
+
 
 _SYNC_DOC = REPO / "docs" / "architecture" / "tasks-triggers.md"
 _LEADS = (

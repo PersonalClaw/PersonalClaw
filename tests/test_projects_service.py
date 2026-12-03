@@ -7,6 +7,8 @@ import pytest
 from personalclaw import projects as svc
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def cfg(tmp_path):

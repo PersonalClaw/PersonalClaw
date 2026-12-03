@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from aiohttp import web
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.mark.asyncio
 async def test_favicon_serves_through_symlinked_dist(tmp_path):

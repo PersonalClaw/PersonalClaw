@@ -26,6 +26,9 @@ import pytest
 
 from personalclaw.providers import availability
 
+pytestmark = pytest.mark.quick
+
+
 APP = "probe-guard-app"
 IMPL = "provider:create_provider"
 

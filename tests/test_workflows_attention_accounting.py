@@ -24,7 +24,7 @@ from personalclaw.workflows import human_input as HI
 from personalclaw.workflows import introspection as intro
 from personalclaw.workflows import journal as J
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 # ── 1. the dwell stamp rides the real resolution path ────────────────────────

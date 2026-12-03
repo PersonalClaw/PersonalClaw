@@ -20,6 +20,9 @@ import nested_pytest
 import pytest
 import random_order
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS_DIR = Path(__file__).resolve().parent
 
 IDS = [f"tests/test_{m}.py::test_{t}" for m in "abcd" for t in range(5)]

@@ -5,7 +5,12 @@ limit. These run without Docker (static config + module inspection)."""
 import re
 from pathlib import Path
 
+import pytest
+
 from personalclaw.uploads.policy import max_category_limit, single_post_threshold
+
+pytestmark = pytest.mark.quick
+
 
 _REPO = Path(__file__).resolve().parent.parent
 _NGINX = _REPO / "deploy" / "docker" / "nginx.conf.template"

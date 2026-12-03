@@ -17,6 +17,8 @@ from personalclaw.mcp_memory import _list_tools
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition
 from personalclaw.validation import offered_schema, tool_field_schema
 
+pytestmark = pytest.mark.quick
+
 
 def _chat_search() -> ToolDefinition:
     """The tool as the memory provider offers it, at its real size."""

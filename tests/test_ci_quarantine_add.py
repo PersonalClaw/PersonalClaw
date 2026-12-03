@@ -15,6 +15,9 @@ import pytest
 
 from tools.ci import quarantine
 
+pytestmark = pytest.mark.deep
+
+
 HEADER = '# The quarantine (planted).\n#\n# [[entry]]\n# nodeid = "tests/test_example.py::x"\n'
 TIMING = "tests/test_timing.py::test_it_answers_in_time"
 

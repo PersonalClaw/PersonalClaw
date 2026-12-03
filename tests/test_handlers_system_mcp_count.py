@@ -4,6 +4,10 @@ import os
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _run_collect() -> dict:
     """Run _collect_system_metrics and return the result dict.

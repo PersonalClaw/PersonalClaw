@@ -22,6 +22,9 @@ from personalclaw.vector_memory import (
     _owner_rank_bonus,
 )
 
+pytestmark = pytest.mark.deep
+
+
 OWNER = "keyur-golani"
 
 

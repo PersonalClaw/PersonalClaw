@@ -39,6 +39,8 @@ from personalclaw.knowledge.artifact_ingest import ARTIFACT_ITEM_TYPE
 from personalclaw.knowledge.semantics import DEFAULT_LIST_EXCLUDED_KINDS
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

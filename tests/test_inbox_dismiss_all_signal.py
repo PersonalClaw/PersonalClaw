@@ -26,6 +26,8 @@ import pytest
 from personalclaw.dashboard.handlers_inbox import api_inbox_dismiss_all
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemStatus
 
+pytestmark = pytest.mark.quick
+
 
 class _SpyStore:
     """Engagement-store spy: captures record() calls, counts save()s."""

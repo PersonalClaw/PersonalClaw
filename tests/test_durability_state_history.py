@@ -34,9 +34,10 @@ from personalclaw.durability import state_history as sh
 
 # `shutil.which`, not `sh.git_available()`: that probe builds git's child environment from the
 # owner's settings, and a module-level mark runs at collection, before any test chose a home.
-pytestmark = pytest.mark.skipif(
-    shutil.which("git") is None, reason="git is required for time-travel"
-)
+pytestmark = [
+    pytest.mark.skipif(shutil.which("git") is None, reason="git is required for time-travel"),
+    pytest.mark.deep,
+]
 
 
 # ── fixtures ───────────────────────────────────────────────────────────────

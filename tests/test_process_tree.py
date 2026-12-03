@@ -13,6 +13,9 @@ from personalclaw.acp.client import (
     _kill_escaped_children,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── 1. _get_child_pids: visited-set prevents infinite loops ──
 
 

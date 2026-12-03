@@ -8,6 +8,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.handlers.files import api_reveal_path
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app() -> web.Application:
     app = web.Application()

@@ -32,6 +32,9 @@ from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.workflows.judge_contract import JudgeVerdict, Verdict, adjudicate
 from personalclaw.workflows.supervisor_policy import policy_for_kind
 
+pytestmark = pytest.mark.quick
+
+
 PROMPTS = Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "config" / "prompts"
 WHY = "Only the first 4,000 characters of the 29,353-character report were shown"
 

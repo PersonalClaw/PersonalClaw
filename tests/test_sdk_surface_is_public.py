@@ -26,6 +26,9 @@ import pytest
 
 from scripts.sdk_surface_closure import surface_closure
 
+pytestmark = pytest.mark.quick
+
+
 SDK = pathlib.Path(__file__).resolve().parent.parent / "src/personalclaw/sdk"
 
 

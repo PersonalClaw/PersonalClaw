@@ -32,6 +32,9 @@ from test_work_phase_classifier import CHAT, _World
 
 from personalclaw import waiting
 
+pytestmark = pytest.mark.deep
+
+
 #: An answer as every item carries it, an empty one included (``waiting._answer``).
 ANSWER_KEYS = {"method", "path", "takes", "body"}
 #: An agent's credential, as its tools present it, for the test chat.

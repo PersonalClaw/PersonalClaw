@@ -36,7 +36,7 @@ from personalclaw.knowledge_providers.dir_source import (
     DirSourceProvider,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

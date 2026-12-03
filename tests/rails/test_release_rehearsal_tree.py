@@ -40,6 +40,9 @@ import source_index
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 WORKFLOWS = REPO / ".github" / "workflows"
 RELEASE = WORKFLOWS / "release.yml"
 ARTIFACTS = WORKFLOWS / "release-artifacts.yml"

@@ -20,8 +20,12 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from table_rows import row
+
+pytestmark = pytest.mark.deep
+
 
 MODULE = "personalclaw.tool_families"
 

@@ -30,6 +30,9 @@ from personalclaw.loop import store as loops
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.loop.manager import question_holds
 
+pytestmark = pytest.mark.quick
+
+
 WORDS_TIME = "2026-11-12T18:30:00"
 
 

@@ -34,6 +34,9 @@ from personalclaw.dashboard.handlers import devices as devices_h
 from personalclaw.dashboard.session_store import ISSUER_LOGIN
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 WRONG_PAIR = "W" * 43
 

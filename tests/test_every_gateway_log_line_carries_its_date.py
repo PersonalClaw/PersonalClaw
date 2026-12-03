@@ -18,7 +18,7 @@ import pytest
 
 from personalclaw import cli, loop_watch, security
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: 2026-10-30 19:03:24.512 local time, as a record's ``created``.
 MADE = datetime(2026, 10, 30, 19, 3, 24, 512000).astimezone()

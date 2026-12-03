@@ -7,6 +7,8 @@ import pytest
 
 from personalclaw.dashboard.sse import Periodic, SseHub, SseRegistry
 
+pytestmark = pytest.mark.quick
+
 
 class TestSseHub:
     def test_subscribe_returns_distinct_queues(self) -> None:

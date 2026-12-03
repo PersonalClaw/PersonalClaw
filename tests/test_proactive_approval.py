@@ -15,6 +15,9 @@ import pytest
 from personalclaw import relevance_decay as decay
 from personalclaw.memory_record import MemoryKind, _kind_from_key, decay_profile
 
+pytestmark = pytest.mark.quick
+
+
 # ── kind mapping ──
 
 

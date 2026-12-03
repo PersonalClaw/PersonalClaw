@@ -10,9 +10,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import guardrails_ladder_shared
+import pytest
 import source_index
 
 from personalclaw.guardrails import autonomy as au
+
+pytestmark = pytest.mark.deep
+
 
 _clean_registries = guardrails_ladder_shared._clean_registries
 _isolated_home = guardrails_ladder_shared._isolated_home

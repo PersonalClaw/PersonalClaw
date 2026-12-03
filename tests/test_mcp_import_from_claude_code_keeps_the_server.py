@@ -31,6 +31,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "cc-echo"
 REMOTE = "cc-remote"
 TOKEN = "fake-github-token-1"

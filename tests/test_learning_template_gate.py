@@ -24,6 +24,8 @@ from personalclaw.learning.template_gate import (
     skip_counts,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):

@@ -24,6 +24,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import save_overlay
 
+pytestmark = pytest.mark.quick
+
+
 #: gpt-4o-mini's listed price, $0.15 in and $0.60 out per 1M tokens: 10M in and 1M out is $2.10.
 _BILLED = (10_000_000, 1_000_000)
 _PER_CALL = 2.10

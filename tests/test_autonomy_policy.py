@@ -48,6 +48,8 @@ from personalclaw.workflows.supervisor_policy import (
     write_scope_allows,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _field_default(cls: type, name: str) -> Any:
     """Read a dataclass field's shipped default WITHOUT constructing the class (``Loop``

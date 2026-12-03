@@ -14,6 +14,9 @@ from personalclaw.apps.backend_runtime import BackendSupervisor, build_backend_s
 from personalclaw.apps.manifest import AppManifest, BackendConfig
 from personalclaw.sandbox import PROFILE_TOOL
 
+pytestmark = pytest.mark.quick
+
+
 # ── backend.sandbox manifest field ──────────────────────────────────────────────
 
 

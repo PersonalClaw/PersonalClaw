@@ -32,6 +32,9 @@ from personalclaw.inbox_providers import native_source
 from personalclaw.llm_helpers import save_conversation_turn
 from personalclaw.sdk.channel import answer_in_chat, chat_grant
 
+pytestmark = pytest.mark.quick
+
+
 #: A conversation the channel runs itself, keyed as it keys it (its thread), and the channel.
 THREAD = "1700000200.000100"
 CHANNEL = "chatapp"

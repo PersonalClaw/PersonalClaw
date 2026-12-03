@@ -27,6 +27,9 @@ from replay_harness_shared import (
 from personalclaw.learning import proposals as proposals_mod
 from personalclaw.learning import replay as replay_mod
 
+pytestmark = pytest.mark.deep
+
+
 # ── scripted halves of the real composition ─────────────────────────────────
 
 

@@ -15,6 +15,9 @@ import pytest
 
 from personalclaw.auth import totp
 
+pytestmark = pytest.mark.quick
+
+
 #: RFC 6238 Appendix B, the SHA-1 rows. Seed is the ASCII "12345678901234567890"; the RFC
 #: prints 8-digit codes, and a 6-digit code is its last six digits (same truncation, smaller
 #: modulus). Keys are the test times in seconds.

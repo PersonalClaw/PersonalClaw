@@ -36,6 +36,9 @@ from personalclaw.config.loader import AppConfig
 from personalclaw.dashboard import session_store
 from personalclaw.gateway import GatewayOrchestrator
 
+pytestmark = pytest.mark.quick
+
+
 #: What an older gateway printed into its log: the startup banner, its sign-in link included.
 _OLD_LINK_VALUE = "eyJzdWIiOiJsb2NhbC1zdGFydHVwIn0.c3ludGhldGljLXBsYWNlaG9sZGVy"
 _OLD_LOG = (

@@ -10,9 +10,13 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 
 import personalclaw
+
+pytestmark = pytest.mark.deep
+
 
 SRC = Path(personalclaw.__file__).resolve().parent
 

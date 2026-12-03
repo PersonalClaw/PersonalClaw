@@ -22,7 +22,7 @@ import pytest
 
 from personalclaw.security import is_denied
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 RUNNING = "Running: "
 GIT = "git"

@@ -23,6 +23,8 @@ from personalclaw.memory_linker import (
 )
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store():

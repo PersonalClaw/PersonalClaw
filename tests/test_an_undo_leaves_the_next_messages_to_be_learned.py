@@ -28,7 +28,7 @@ from personalclaw.dashboard.chat import api_chat_session_edit_resend
 from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_utils import _history_key_for
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 TURNS = 20  # 40 messages
 

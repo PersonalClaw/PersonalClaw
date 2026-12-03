@@ -29,6 +29,9 @@ from personalclaw import checkout_update, cli_server, container_host
 from personalclaw import self_update as su
 from personalclaw import versions
 
+pytestmark = pytest.mark.quick
+
+
 #: What git answers when the update reads where a checkout is (``self_update.git_position``):
 #: the commit HEAD names, and HEAD detached on it (the release tag the checkout is on).
 _ON_A_RELEASE = {"rev-parse": (0, "1" * 40 + "\n", ""), "symbolic-ref": (1, "", "")}

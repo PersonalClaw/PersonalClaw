@@ -22,7 +22,7 @@ from personalclaw import shell_denylist
 from personalclaw.config.edit_spec import SECURITY_SECTIONS, security_control
 from personalclaw.config.editable import _EDITABLE_CONFIG
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 CLI = "personalclaw"

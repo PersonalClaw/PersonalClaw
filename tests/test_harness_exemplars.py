@@ -21,6 +21,9 @@ import pytest
 
 from harness.exemplars import discover_exemplars, exemplars_root, incomplete_slices
 
+pytestmark = pytest.mark.deep
+
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 #: The slices that landed and are in scope for the backfill (slices

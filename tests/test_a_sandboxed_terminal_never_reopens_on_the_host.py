@@ -28,7 +28,7 @@ from personalclaw import tmux_substrate
 from personalclaw.dashboard.handlers import terminal
 from personalclaw.sandbox_providers import SandboxUnavailableError
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 TIER = "fake-tier"
 

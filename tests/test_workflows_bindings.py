@@ -19,6 +19,8 @@ from personalclaw.workflows.bindings import (
     resolve_expr,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def ctx() -> BindingContext:

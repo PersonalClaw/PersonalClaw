@@ -32,6 +32,9 @@ from personalclaw.workflows import journal as journal_mod
 from personalclaw.workflows import store as store_mod
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential shape `redact_credentials` actually matches. Checked by
 #: `test_the_planted_credential_is_one_redaction_recognizes` so this suite cannot pass by planting
 #: a string nothing was ever going to strip.

@@ -21,6 +21,8 @@ from personalclaw.dashboard.handlers.model_telemetry import register_model_telem
 from personalclaw.routing import stats
 from personalclaw.routing.telemetry import _dominates, _percentile, telemetry_rows
 
+pytestmark = pytest.mark.quick
+
 
 class TestPercentile:
     def test_nearest_rank(self):

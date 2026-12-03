@@ -26,6 +26,9 @@ from personalclaw.guardrails.failure import (
 from personalclaw.guardrails.model_call import ModelCallGuard, wrap_model_call_guard
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent, ModelProvider
 
+pytestmark = pytest.mark.quick
+
+
 # ── A minimal fake ModelProvider ────────────────────────────────────────────
 
 

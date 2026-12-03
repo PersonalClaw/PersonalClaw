@@ -37,7 +37,7 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

@@ -32,6 +32,9 @@ import container_runtime
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = Path(__file__).resolve().parent
 _OWN = {"container_runtime.py", Path(__file__).name}
 

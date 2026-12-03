@@ -24,6 +24,9 @@ from personalclaw import snapshot
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.deep
+
+
 PLAN = "# Plan\n\nThe beds by the south fence get tomatoes.\n"
 EDITED = "# Plan\n\nThe beds by the south fence get peppers this year.\n"
 SAVED = "# Plan\n\nThe beds by the south fence get beans.\n"

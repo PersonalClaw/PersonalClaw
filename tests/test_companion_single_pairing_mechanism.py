@@ -33,6 +33,11 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.deep
+
+
 _ROOT = Path(__file__).resolve().parents[1]
 
 #: The shared surfaces: the backend every platform talks to, and the one SPA every platform

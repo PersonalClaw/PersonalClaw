@@ -17,6 +17,8 @@ from table_rows import row
 
 from personalclaw import tool_families, turns
 
+pytestmark = pytest.mark.quick
+
 
 def _core_tools() -> set[str]:
     """Every tool PersonalClaw itself serves: the native built-ins, the native runtime's own

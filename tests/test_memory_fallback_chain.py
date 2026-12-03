@@ -9,12 +9,17 @@ inside one class.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.memory import MemoryStore
 from personalclaw.memory_providers.base import MemoryProvider
 from personalclaw.memory_providers.filesystem import FilesystemMemoryProvider
 from personalclaw.memory_record import MemoryKind
 from personalclaw.memory_service import MemoryService, service_for
 from personalclaw.vector_memory import VectorMemoryStore
+
+pytestmark = pytest.mark.quick
+
 
 # ── the filesystem fallback provider implements the contract ──
 

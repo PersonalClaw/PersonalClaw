@@ -4,8 +4,12 @@ import io
 import json
 from unittest.mock import patch
 
+import pytest
+
 import personalclaw.mcp_shared as mcp_shared
 from personalclaw.mcp_shared import _read_message, respond
+
+pytestmark = pytest.mark.quick
 
 
 def _make_stdin(data: bytes):

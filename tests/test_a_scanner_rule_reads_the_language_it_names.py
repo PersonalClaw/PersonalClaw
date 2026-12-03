@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.supply_chain import SkillScanner, rule_gloss, scan_dir
+
+pytestmark = pytest.mark.quick
+
 
 _REGEX_EXEC = "const m = /(\\d+)px/.exec(style);\nexport const width = m ? Number(m[1]) : 0;\n"
 _RUNS_A_PROGRAM = "This code runs an external program on your machine."

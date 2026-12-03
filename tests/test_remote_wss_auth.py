@@ -38,6 +38,9 @@ from personalclaw.dashboard import token_auth
 from personalclaw.dashboard import ws as ws_mod
 from personalclaw.dashboard.origin import build_allowed_origins
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 
 

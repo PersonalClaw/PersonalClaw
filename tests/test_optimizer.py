@@ -15,6 +15,9 @@ from personalclaw.dashboard.handlers.optimizer import (
     handle_optimize,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # Home isolation (PERSONALCLAW_HOME → throwaway tmp dir) is provided globally by the
 # autouse ``_isolate_personalclaw_home`` fixture in tests/conftest.py, so the optimizer
 # system prompt (bundled ``task-prompt-optimizer``) seeds into a throwaway home here.

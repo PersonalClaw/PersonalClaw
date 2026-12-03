@@ -13,6 +13,8 @@ import pytest
 
 from personalclaw.acp.reader import FrameRouter
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeStdout:
     """A scriptable async line source: feed() lines, then it blocks (like a live

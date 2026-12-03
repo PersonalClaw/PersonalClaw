@@ -36,6 +36,9 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 TEMPLATE = "deep-research"
 
 #: The path a prompt hands its step for the run's state document, on a line of its own.

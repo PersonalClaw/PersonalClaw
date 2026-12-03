@@ -28,6 +28,9 @@ from personalclaw.workflows.matcher import (
     match_template,
 )
 
+pytestmark = pytest.mark.quick
+
+
 FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "planner_routing.json"
 
 

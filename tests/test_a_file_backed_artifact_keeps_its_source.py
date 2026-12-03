@@ -41,6 +41,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
+
 ORIGINAL = "# Launch brief\n\nThe owner's own words, written before the artifact existed.\n"
 
 

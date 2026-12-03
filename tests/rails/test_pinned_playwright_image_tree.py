@@ -33,6 +33,9 @@ from typing import Any
 import pytest
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _PIN = "web/e2e/visual-image.json"
 _MANIFEST = "web/e2e/visual-environment.json"
 _LOCK = "package-lock.json"

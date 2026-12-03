@@ -41,7 +41,10 @@ filed as fetched.
 
 from __future__ import annotations
 
+import pytest
 from network_egress_hosts_shared import hosts_in
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_sweep_has_teeth(tmp_path):

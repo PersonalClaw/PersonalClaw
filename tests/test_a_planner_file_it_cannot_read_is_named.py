@@ -27,6 +27,9 @@ from personalclaw.planning import runner as R
 from personalclaw.planning import session as PS
 from personalclaw.planning.session import PlanSession, PlanStep, StepStatus
 
+pytestmark = pytest.mark.deep
+
+
 #: A step artifact whose markdown quotes code with bare double quotes: not valid JSON.
 _BROKEN = (
     '{\n  "markdown": "The template sets autoescape(["html"]) already, so the manual escape '

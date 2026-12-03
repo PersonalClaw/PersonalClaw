@@ -17,6 +17,8 @@ from personalclaw.sandbox import (
     wrap_argv,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestCcDirsList:
     def test_hides_aws(self):

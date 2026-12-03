@@ -19,7 +19,10 @@ test_url_navigation_doctrine.py / test_transport_doctrine.py.
 
 from __future__ import annotations
 
+import pytest
 from header_controls_doctrine_shared import _WEB
+
+pytestmark = pytest.mark.quick
 
 
 def test_headeractions_is_four_tier():

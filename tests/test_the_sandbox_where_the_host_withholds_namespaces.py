@@ -30,7 +30,7 @@ import pytest
 from personalclaw import sandbox
 from personalclaw.net import policy
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _withheld() -> bool:

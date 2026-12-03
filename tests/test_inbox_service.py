@@ -11,6 +11,8 @@ import pytest
 from personalclaw.inbox import InboxItem, InboxState, InboxStore
 from personalclaw.inbox_service import InboxService, fence_message_for_prompt, polled_item_id
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolate_inbox_files(monkeypatch, tmp_path):

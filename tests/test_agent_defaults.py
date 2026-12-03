@@ -17,6 +17,8 @@ from personalclaw.agents.defaults import (
     normalize_agent_name,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def test_default_native_profile_is_native():
     from personalclaw.config.loader import AgentProfile

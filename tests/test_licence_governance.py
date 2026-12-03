@@ -35,6 +35,9 @@ from licence_governance_shared import (
     declaration_sites,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the negative case, for all three disjuncts ──────────────────────────────────────────
 
 

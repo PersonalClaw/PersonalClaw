@@ -126,6 +126,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 # Poll budgets. Generous enough for a loaded CI box, bounded so a wedge fails the test
 # instead of hanging the suite.
 _APPEAR_TIMEOUT = 15.0

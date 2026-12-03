@@ -28,6 +28,9 @@ from personalclaw import suggestions
 from personalclaw.llm.registry import ProviderResolutionError as LLMResolveErr
 from personalclaw.providers.provider_bridge import ProviderResolutionError as BridgeResolveErr
 
+pytestmark = pytest.mark.quick
+
+
 _ERROR_CLASSES = [
     pytest.param(LLMResolveErr, id="llm-registry"),
     pytest.param(BridgeResolveErr, id="provider-bridge"),

@@ -21,6 +21,8 @@ from chat_test_helpers import _make_app, _make_state
 
 from personalclaw import ids
 
+pytestmark = pytest.mark.quick
+
 
 async def _stopped(tmp_path, **request):
     """Stop the running turn of a chat whose queue holds two messages: the answer's status and

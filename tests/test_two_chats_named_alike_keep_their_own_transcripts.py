@@ -29,6 +29,8 @@ from personalclaw.dashboard.chat_persistence import (
 from personalclaw.dashboard.state import DashboardState
 from personalclaw.history import RECORDED_KEY, ConversationLog
 
+pytestmark = pytest.mark.quick
+
 
 def _turn(chat, words: str) -> None:
     chat.append("user", words, "msg msg-u", broadcast=False)

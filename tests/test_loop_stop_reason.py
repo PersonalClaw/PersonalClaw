@@ -25,6 +25,8 @@ from personalclaw.loop.watchdog import (
     default_stop_reason,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def loop_row(tmp_path, monkeypatch):

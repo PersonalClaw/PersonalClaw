@@ -28,6 +28,9 @@ from chat_test_helpers import _make_state
 from personalclaw.dashboard import chat_plan
 from personalclaw.planning import session as PS
 
+pytestmark = pytest.mark.quick
+
+
 PLAN = "# Approved plan\n- rename the module\n- update its imports"
 TALK = "a long planning conversation about the rename"
 

@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from identity_shared import REPO
+
+pytestmark = pytest.mark.quick
 
 
 class TestOneSlugSuggester:

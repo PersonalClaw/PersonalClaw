@@ -16,6 +16,9 @@ from owner_only_census_shared import ROOT
 
 from personalclaw import owner_only
 
+pytestmark = pytest.mark.quick
+
+
 SRC = ROOT / "src" / "personalclaw"
 DOC = ROOT / "docs" / "architecture" / "security.md"
 

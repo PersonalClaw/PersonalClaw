@@ -30,7 +30,7 @@ from personalclaw.learning import staging as staging_mod
 from personalclaw.learning.gate import Cadence
 from personalclaw.security import UNTRUSTED_CLOSE, UNTRUSTED_OPEN, redact_credentials
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # A credential-shaped string the redactor genuinely recognises. Asserted absent below,

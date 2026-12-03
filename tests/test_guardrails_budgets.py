@@ -31,6 +31,8 @@ from personalclaw.guardrails.scan import (
 )
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent, ModelProvider
 
+pytestmark = pytest.mark.deep
+
 
 class FakeProvider(ModelProvider):
     def __init__(self, *, text="ok", tokens=(10, 20)):

@@ -32,6 +32,8 @@ from personalclaw.triggers.store import (
     TriggerStore,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path):

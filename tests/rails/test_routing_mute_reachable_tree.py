@@ -11,6 +11,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+import pytest
 import source_index
 from routing_mute_reachable_shared import (
     _ROUTE_PREFIX,
@@ -20,6 +21,8 @@ from routing_mute_reachable_shared import (
     _api_ts_clients,
     _registered_routes,
 )
+
+pytestmark = pytest.mark.deep
 
 
 @lru_cache(maxsize=1)

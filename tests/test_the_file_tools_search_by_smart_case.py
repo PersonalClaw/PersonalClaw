@@ -14,6 +14,9 @@ import pytest
 
 from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 
+pytestmark = pytest.mark.quick
+
+
 CALENDAR = "Home/school-fall-2026.md"
 DAILY = "Daily/2026-09-21.md"
 

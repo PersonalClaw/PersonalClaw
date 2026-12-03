@@ -43,6 +43,8 @@ import pytest
 
 from personalclaw.config.loader import AgentProfile
 
+pytestmark = pytest.mark.deep
+
 
 def _declared(kind: type) -> tuple[str, ...]:
     """Field names whose DECLARED type on `AgentProfile` is *kind*.

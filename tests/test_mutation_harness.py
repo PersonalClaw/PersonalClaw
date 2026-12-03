@@ -34,6 +34,9 @@ import pytest
 
 from scripts import mutation_harness as MH
 
+pytestmark = pytest.mark.quick
+
+
 _ORIGINAL = "VALUES = (\n    'alpha',\n    'beta',\n)\n"
 _MUTATED = "VALUES = (\n    'alpha',\n    'gamma',\n)\n"
 

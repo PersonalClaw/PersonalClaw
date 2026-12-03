@@ -32,7 +32,12 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from personalclaw.self_update import INSTALL_KINDS
+
+pytestmark = pytest.mark.quick
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DESKTOP = REPO_ROOT / "desktop"

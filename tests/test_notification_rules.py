@@ -24,6 +24,8 @@ from table_rows import row
 from personalclaw import notification_kinds as nk
 from personalclaw import notification_rules as nr
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture()
 def home(tmp_path):

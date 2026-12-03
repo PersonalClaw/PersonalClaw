@@ -11,6 +11,8 @@ import pytest
 from personalclaw.memory_record import MemoryKind, MemoryRecord, MemoryScope, MemoryTier
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path):

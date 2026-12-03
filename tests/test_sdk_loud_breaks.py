@@ -30,6 +30,8 @@ from personalclaw.apps import manager
 from personalclaw.context import compress_thread_history
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.quick
+
 
 def _call_from_an_app(tmp_path: Path, monkeypatch, body: str):
     """Run ``body`` from a module that lives in an installed app's directory, as a channel

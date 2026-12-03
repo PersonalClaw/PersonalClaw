@@ -30,6 +30,9 @@ import nested_pytest
 import pytest
 import state_leak_guard as slg
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS_DIR = Path(__file__).resolve().parent
 
 _LEAKS = """

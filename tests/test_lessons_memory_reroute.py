@@ -31,6 +31,9 @@ from personalclaw.dashboard.state import DashboardState
 from personalclaw.memory import MemoryStore
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 

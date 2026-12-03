@@ -12,6 +12,8 @@ from personalclaw import channel_transports
 from personalclaw.channel_transports.base import ChannelTransportProvider
 from personalclaw.dashboard.handlers import api_channel_profile, api_send_message  # noqa: E402
 
+pytestmark = pytest.mark.quick
+
 
 class _SlackTransport(ChannelTransportProvider):
     """Slack as it is set up here: it knows its own conversation ids, which is how an id sent

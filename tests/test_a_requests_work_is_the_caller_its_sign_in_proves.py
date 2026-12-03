@@ -35,6 +35,9 @@ from personalclaw.guardrails import budgets as budgets_mod
 from personalclaw.guardrails.policy import is_unattended_session
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 #: The gateway's internal credential, as ``.local_secret`` holds it on a real one.

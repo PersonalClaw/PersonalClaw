@@ -27,6 +27,9 @@ import pytest
 
 from personalclaw import record_files
 
+pytestmark = pytest.mark.deep
+
+
 #: A store cut off in the middle of a record, as a crash or a full disk leaves one.
 BROKEN = '{"cut off": [{"id": "keep", "name": "kept"'
 #: JSON that is no store's document.

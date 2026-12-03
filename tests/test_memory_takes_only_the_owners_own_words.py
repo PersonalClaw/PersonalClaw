@@ -58,6 +58,9 @@ from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolR
 from personalclaw.turn_source import DASHBOARD_SOURCE, arrived_on
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: A chat channel this test sets up, by its provider key.
 PROVIDER = "groupchat"
 #: A group the bot is in: one conversation everyone in it shares.

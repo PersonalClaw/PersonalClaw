@@ -37,6 +37,9 @@ from personalclaw.proactive.surface import (
     journal_rows,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: The literal size of the fixture window below, asserted directly by
 #: `test_the_fixture_is_the_size_the_rails_assume`. Every count rail reads THIS, never a length
 #: recomputed from the value under test — a floor derived from the thing it is meant to pin cannot

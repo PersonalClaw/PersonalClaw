@@ -9,6 +9,8 @@ from types import SimpleNamespace
 import pytest
 from library_shared import intent, isolate, knowledge_store
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

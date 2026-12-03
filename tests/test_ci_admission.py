@@ -12,7 +12,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from tools.ci import admission
+
+pytestmark = pytest.mark.quick
 
 
 class _Machine:

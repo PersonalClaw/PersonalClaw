@@ -19,6 +19,9 @@ from chat_test_helpers import _make_state
 from personalclaw.sdk.stt import SttError  # raised as an app's provider raises it
 from personalclaw.stt.provider import SttProvider
 
+pytestmark = pytest.mark.quick
+
+
 REASON = "No credentials were found for this account. Sign in, then try again."
 
 

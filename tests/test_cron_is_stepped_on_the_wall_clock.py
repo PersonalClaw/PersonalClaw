@@ -23,6 +23,9 @@ from personalclaw.triggers import arm
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.schedule_view import describe_cadence
 
+pytestmark = pytest.mark.quick
+
+
 TORONTO = ZoneInfo("America/Toronto")
 LONDON = ZoneInfo("Europe/London")
 LORD_HOWE = ZoneInfo("Australia/Lord_Howe")  # its clocks move by thirty minutes

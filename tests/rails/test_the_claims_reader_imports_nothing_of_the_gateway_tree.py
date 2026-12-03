@@ -11,10 +11,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from scripts import generate_structural_baseline as gen
+
+pytestmark = pytest.mark.deep
+
 
 READER = Path("src") / "personalclaw" / "turn_claims.py"
 

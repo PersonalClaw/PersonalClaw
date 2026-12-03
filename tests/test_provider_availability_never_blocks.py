@@ -31,6 +31,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.providers import routes as provider_routes
 from personalclaw.providers.registry import ProviderRegistry
 
+pytestmark = pytest.mark.deep
+
+
 APP = "slow-probe-app"
 
 

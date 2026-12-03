@@ -37,6 +37,9 @@ from personalclaw.triggers import tools as trigger_tools
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What the automation does when it fires: tell its owner, with what the program sent.
 NOTIFY = {
     "provider": "notify",

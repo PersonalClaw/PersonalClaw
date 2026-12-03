@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+
 from personalclaw.agents.native.tool_retrieval import ToolRetriever
+
+pytestmark = pytest.mark.quick
 
 
 @dataclass

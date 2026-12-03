@@ -33,6 +33,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.session_workspace import workspace_path
 from personalclaw.tool_providers import result_store
 
+pytestmark = pytest.mark.quick
+
+
 ASKED = "Am I on track with ai_tools this quarter?"
 KEPT = "What did the plumber quote for the kitchen?"
 

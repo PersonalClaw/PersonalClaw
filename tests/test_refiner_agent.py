@@ -27,6 +27,8 @@ from personalclaw.workflows.batch_compile import (
 )
 from personalclaw.workflows.bundled_defs import bundled_root
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

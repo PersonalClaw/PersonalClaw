@@ -19,6 +19,9 @@ import pytest
 
 from personalclaw.periodic_sweep import PeriodicSweep
 
+pytestmark = pytest.mark.deep
+
+
 _WATCHDOG_NAMES = ("app-backend-watchdog", "app-worker-watchdog", "model-sidecar-watchdog")
 
 

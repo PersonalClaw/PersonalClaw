@@ -47,11 +47,14 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from wf_error_codes_registry_shared import _CODE_RE, scan
 
 from personalclaw.errors import ERROR_CODES
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.workflows.error_codes import WF_ERROR_CODES
+
+pytestmark = pytest.mark.quick
 
 
 def test_all_codes_follow_the_wf_upper_snake_convention():

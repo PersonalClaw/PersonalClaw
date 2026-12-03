@@ -10,6 +10,8 @@ from __future__ import annotations
 import time
 from unittest.mock import MagicMock
 
+import pytest
+
 from personalclaw.dashboard.schedule_inject import (
     _HYDRATE_LIMIT,
     hydrate_session_from_history,
@@ -17,6 +19,8 @@ from personalclaw.dashboard.schedule_inject import (
 )
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.schedule import ScheduleJob, make_agent_action
+
+pytestmark = pytest.mark.quick
 
 
 def _make_state() -> DashboardState:

@@ -46,6 +46,9 @@ from personalclaw.memory_record import MemoryKind
 from personalclaw.memory_service import PROCEDURAL_OUTCOMES, MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── real ACP frames (what a CLI actually puts on the wire) ────────────────────
 
 

@@ -24,6 +24,9 @@ import personalclaw.config.loader as _loader
 import personalclaw.dashboard.handlers as _handlers
 import personalclaw.dashboard.handlers.agents as _agents_h
 
+pytestmark = pytest.mark.quick
+
+
 #: The field this rail exists to keep off the wire, plus the camelCase a client would coin for it.
 DEAD_FIELDS = ("model_editable", "modelEditable")
 

@@ -39,6 +39,9 @@ from personalclaw.inbox_providers.base import IncomingMessage
 from personalclaw.inbox_providers.filesystem_source import FilesystemSourceProvider
 from personalclaw.inbox_service import InboxService, _resolve_source_kind
 
+pytestmark = pytest.mark.quick
+
+
 _REPO = Path(__file__).resolve().parent.parent
 _INBOX_META = _REPO / "web" / "src" / "pages" / "inbox" / "inboxMeta.ts"
 

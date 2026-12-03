@@ -12,6 +12,9 @@ import ast
 import pytest
 from every_waited_for_one_shot_is_marked_shared import _SRC
 
+pytestmark = pytest.mark.quick
+
+
 #: (file, enclosing function) of each one-shot call a person waits for.
 WAITED_FOR = [
     ("nl_to_cron.py", "ask"),  # a chat's automation tool turning a phrase into a schedule

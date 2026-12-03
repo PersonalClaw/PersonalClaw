@@ -23,6 +23,9 @@ from personalclaw.resilience.doctor import DoctorContext, all_probes
 from personalclaw.stt import runs
 from personalclaw.stt.provider import SttProvider
 
+pytestmark = pytest.mark.quick
+
+
 WONT_START = (
     "In-process speech-to-text needs faster-whisper, which ships with this app, not with "
     "PersonalClaw itself. Reinstall Faster Whisper from the Store. The desktop app cannot install "

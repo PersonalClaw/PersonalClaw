@@ -23,6 +23,8 @@ from personalclaw.lexicon.service import LexiconService
 from personalclaw.lexicon.store import LexiconStore
 from personalclaw.stt.provider import TranscriptResult, TranscriptSegment, TranscriptWord
 
+pytestmark = pytest.mark.quick
+
 
 def _stt_app(state):
     from personalclaw.dashboard.handlers.core import api_stt_transcribe

@@ -33,6 +33,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _REPO_ROOT = REPO
 _SCRIPT = _REPO_ROOT / "scripts" / "check_commit_provenance.py"
 _WORKFLOWS = _REPO_ROOT / ".github" / "workflows"

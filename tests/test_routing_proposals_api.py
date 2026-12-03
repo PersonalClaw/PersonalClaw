@@ -25,6 +25,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.handlers.model_telemetry import register_model_telemetry_routes
 from personalclaw.routing import policy, proposals
 
+pytestmark = pytest.mark.quick
+
+
 UC = "chat"
 QC = "general"
 CURRENT = ["cloudy:big", "ollama:small"]

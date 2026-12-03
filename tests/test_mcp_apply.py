@@ -13,6 +13,8 @@ import pytest
 from aiohttp import web
 from mcp_owner_allowed import allow
 
+pytestmark = pytest.mark.quick
+
 
 def _make_request(body: dict) -> MagicMock:
     """Build a fake aiohttp request for the api_mcp_apply handler."""

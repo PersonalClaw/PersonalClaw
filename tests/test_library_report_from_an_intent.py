@@ -6,6 +6,8 @@ from __future__ import annotations
 import pytest
 from library_shared import isolate, knowledge_store, note, report, report_run, scripted_model
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

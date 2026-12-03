@@ -46,6 +46,9 @@ from table_rows import row
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.workflows.models import InstanceState, Node, walk
 
+pytestmark = pytest.mark.deep
+
+
 PROMPT = "write a two-line release note for the sparse-worktree change"
 CRITERIA = "specific, under 60 characters per line, no hype"
 

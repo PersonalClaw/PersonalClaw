@@ -48,6 +48,9 @@ from ci_catalogue_steps import read
 from tools.ci import catalogue
 from tools.ci.catalogue import Catalogue, Env, Job, Step
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS = _ROOT / "tests"
 
 #: The job id as it stands today. Used only in failure messages — the assertions locate the leg

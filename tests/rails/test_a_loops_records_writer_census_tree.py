@@ -13,9 +13,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 
 from personalclaw import owner_only
+
+pytestmark = pytest.mark.quick
+
 
 #: The loop's own code and the ledger: every module that writes in a loop's folder.
 _WRITERS = ("loop/", "ledger/")

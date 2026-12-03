@@ -28,6 +28,9 @@ from personalclaw.lexicon import handlers as lexicon_handlers
 from personalclaw.lexicon.service import LexiconService
 from personalclaw.lexicon.store import LexiconStore
 
+pytestmark = pytest.mark.quick
+
+
 APP = "probe-lexicon-app"
 
 

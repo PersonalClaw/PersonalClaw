@@ -45,6 +45,9 @@ from personalclaw.providers.provider_bridge import create_provider_factory
 from personalclaw.sel import sel
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 #: The agent CLI the loop and the chats run on: one whose not-gateable residual PersonalClaw
 #: declares (`acp.permission_authority.NOT_GATEABLE`).

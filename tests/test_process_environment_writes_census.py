@@ -26,7 +26,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from process_environment_writes_census_shared import writes
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_census_sees_every_form_of_write():

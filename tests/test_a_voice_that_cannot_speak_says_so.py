@@ -19,6 +19,9 @@ from chat_test_helpers import _make_state
 from personalclaw.tts.registry import TtsNotReady, can_speak, route_synthesis
 from personalclaw.voice_reply import streaming_voice_reply, synthesize_speech
 
+pytestmark = pytest.mark.quick
+
+
 VOICE = "en_US-fakevoice-medium"
 
 

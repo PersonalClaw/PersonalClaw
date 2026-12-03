@@ -23,6 +23,9 @@ from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 _NOTIFY = {"inline": {"provider": "notify", "config": {"title_template": "Stand up"}}}
 
 

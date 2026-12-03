@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 
+import pytest
 from app_manifest_secret_fields_shared import (
     _all_setting_names,
     _manifests,
@@ -22,6 +23,8 @@ from app_manifest_secret_fields_shared import (
 from app_roots import _app_roots, skip_unless_required
 
 from personalclaw.apps.secret_fields import is_credential_field_name
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_sibling_rails_verdicts_match_ours_over_the_live_catalog() -> None:

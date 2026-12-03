@@ -7,10 +7,14 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 import stored_times_carry_their_offset_shared
 from rails_repo import REPO
 from stored_times_carry_their_offset_shared import zone_less_writers
+
+pytestmark = pytest.mark.deep
+
 
 _isolated_home = stored_times_carry_their_offset_shared._isolated_home
 

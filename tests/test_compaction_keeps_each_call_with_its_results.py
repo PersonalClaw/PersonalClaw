@@ -26,6 +26,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL
 from personalclaw.resume_account import FENCE_START
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 RELEASES = "# Releases\n- svc@2026.10.02-1, created 2026-10-02T13:05:12Z"
 ISSUE = "# ISSUE-4F2\nReadTimeout\nRelease: svc@2026.10.02-1\nlog error giving_up attempts=5"
 #: Results long enough that folding the middle saves something (a pass that saves nothing is not

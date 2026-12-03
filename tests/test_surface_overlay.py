@@ -28,6 +28,9 @@ import pytest
 from personalclaw import surface_overlay as so
 from personalclaw.errors import ERROR_CODES
 
+pytestmark = pytest.mark.quick
+
+
 CODE_PATH = "ERR_SURFACE_OVERLAY_PATH"
 CODE_INVALID = "ERR_SURFACE_OVERLAY_INVALID"
 

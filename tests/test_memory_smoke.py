@@ -11,11 +11,15 @@ Verifies that memory (semantic, episodic, lessons) is truly useful:
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw.context import USER_REQUEST_MARKER, ContextBuilder
 from personalclaw.hooks import ContextRule, HookManager, HooksConfig, TransformHook
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
+
+pytestmark = pytest.mark.deep
 
 
 def _builder(tmp_path: Path, **kw: object) -> ContextBuilder:

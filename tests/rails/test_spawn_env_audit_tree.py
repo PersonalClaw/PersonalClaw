@@ -15,6 +15,8 @@ from rails_repo import REPO
 from spawn_ceiling_audit_shared import _SPAWN_CALLEES, _callee, _census, _normalize, _src_root
 from spawn_env_audit_shared import _BUILT, _GATEWAY_ENV, _PASS_THROUGH, _called_name, env_source
 
+pytestmark = pytest.mark.deep
+
 
 def _builders(trees: dict[str, ast.Module]) -> set[str]:
     """``build_child_env`` and every function named ``*env`` that reaches it (a fixpoint)."""

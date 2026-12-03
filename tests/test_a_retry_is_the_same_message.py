@@ -25,6 +25,9 @@ from personalclaw.dashboard.chat_utils import _dequeue_next_message
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 HER_WORDS = "Draft a reply to this email with my final abstract, 120 words at most."
 SNAPSHOT = "Subject: Your talk is accepted\n\nPlease send your abstract and a photo by Friday."
 REPLY = "Here is a draft that includes your abstract."

@@ -23,6 +23,8 @@ import pytest
 from personalclaw.guardrails import incident
 from personalclaw.history import _CONSOLIDATION_THRESHOLD, HistoryConsolidator
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

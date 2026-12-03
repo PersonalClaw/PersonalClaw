@@ -36,6 +36,8 @@ from personalclaw.workflows.tick import (
     tolerate_failures,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _node(d: dict) -> Node:
     return Node.from_dict(d)

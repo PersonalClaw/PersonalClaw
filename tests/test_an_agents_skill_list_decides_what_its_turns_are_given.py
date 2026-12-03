@@ -44,6 +44,9 @@ from personalclaw.llm.events import (
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 #: The library: two skills offered when a message fits their triggers, and one always-on.
 SKILLS = {
     "alpha": (

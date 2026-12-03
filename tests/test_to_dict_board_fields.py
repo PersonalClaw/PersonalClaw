@@ -2,8 +2,12 @@
 
 import asyncio
 
+import pytest
+
 from personalclaw.dashboard.chat_utils import _prepare_messages
 from personalclaw.dashboard.state import _ChatSession
+
+pytestmark = pytest.mark.quick
 
 
 def _session(*messages: dict) -> _ChatSession:

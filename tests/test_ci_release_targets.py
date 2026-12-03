@@ -19,7 +19,7 @@ import pytest
 from tools.ci import release_manifest as rm
 from tools.ci import release_targets as rt
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 ROOT = Path(__file__).resolve().parent.parent
 WHEEL = "personalclaw-0.3.0-py3-none-any.whl"

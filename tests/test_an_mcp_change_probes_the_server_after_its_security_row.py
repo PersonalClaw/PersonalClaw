@@ -30,6 +30,9 @@ from mcp_owner_allowed import confirmed
 
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
+
 NAME = "gh"
 
 

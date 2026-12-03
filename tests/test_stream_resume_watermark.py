@@ -30,6 +30,8 @@ from personalclaw.dashboard.state import DashboardState
 from personalclaw.history import ConversationLog
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.quick
+
 
 def _state(tmp_path, stream):
     """A DashboardState whose provider streams from ``stream()`` (an async generator)."""

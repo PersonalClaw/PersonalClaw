@@ -48,6 +48,9 @@ from personalclaw.selfqa.triage import (
 )
 from personalclaw.workflows.journal import Journal, ledger
 
+pytestmark = pytest.mark.deep
+
+
 watch_state = selfqa_companion_shared.watch_state
 
 BUNDLED = Path(__file__).resolve().parents[1] / "src/personalclaw/workflows/bundled/self-qa"

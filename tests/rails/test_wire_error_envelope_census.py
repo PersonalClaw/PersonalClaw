@@ -72,6 +72,9 @@ from wire_error_envelopes import (
     scan_source,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── The measured baseline (re-measured 2026-08-21 on this tree) ────────────────
 #
 # Re-measure with this suite, never by hand. The change that introduced this census

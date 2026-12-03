@@ -21,6 +21,8 @@ import pytest
 import personalclaw.sel as sel_mod
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _fresh_singleton():

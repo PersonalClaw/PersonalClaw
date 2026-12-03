@@ -28,6 +28,8 @@ import pytest
 from personalclaw.selfqa import evidence as ev
 from personalclaw.selfqa import fix_branch as fb
 
+pytestmark = pytest.mark.deep
+
 
 def _write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

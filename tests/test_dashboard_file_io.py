@@ -23,6 +23,8 @@ from personalclaw.dashboard.handlers import (
 )
 from personalclaw.dashboard.session_store import KEY_FILE, SESSIONS_FILE
 
+pytestmark = pytest.mark.deep
+
 
 def _make_app() -> web.Application:
     app = web.Application()

@@ -31,6 +31,9 @@ from personalclaw.request_validation import (
     string_field,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── the two handler shapes, old and new, over one identical route ────────────
 
 #: Everything the OLD-shape handler persisted, so a test can assert that a malformed body

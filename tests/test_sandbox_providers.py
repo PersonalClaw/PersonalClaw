@@ -24,6 +24,8 @@ from personalclaw.sandbox_providers import (
 from personalclaw.sandbox_providers.base import SandboxHandle, SandboxProvider, SandboxSpec
 from personalclaw.sandbox_providers.none import NONE_PROVIDER_NAME, NoneSandboxProvider
 
+pytestmark = pytest.mark.quick
+
 
 def test_none_provider_is_registered_and_available():
     """The ``none`` builtin self-registers on import and is always available."""

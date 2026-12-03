@@ -40,6 +40,9 @@ from signed_in_sessions import without_sign_in
 
 from personalclaw.providers.failure_copy import UNEXPECTED_FAILURE_COPY
 
+pytestmark = pytest.mark.quick
+
+
 #: The marker no response body may ever contain — what the raw text would leak.
 _SECRET = "secret traceback detail"
 

@@ -30,6 +30,8 @@ import pytest
 from personalclaw.loop import manager, store
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 def _a_running_loop(key: str) -> None:
     """The loop the worker *key* is the stage worker of, running: a worker whose loop is gone or

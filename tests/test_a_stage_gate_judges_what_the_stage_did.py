@@ -53,6 +53,9 @@ from personalclaw.loop.kinds.sdlc import _BASE_KEY, CodeKind
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.loop.manager import session_key, task_session_key
 
+pytestmark = pytest.mark.deep
+
+
 PYTHON = shlex.quote(sys.executable)
 #: The project's own test run, as a planner writes it.
 PYTEST = f"{PYTHON} -m pytest -q -p no:cacheprovider"

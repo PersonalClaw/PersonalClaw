@@ -28,6 +28,8 @@ from personalclaw.memory_service import MemoryService
 from personalclaw.relevance_decay import KIND_MULTIPLIERS, evaluate, strength
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

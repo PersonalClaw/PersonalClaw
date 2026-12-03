@@ -24,6 +24,9 @@ import rails_reads
 
 from tools.ci import rails_select
 
+pytestmark = pytest.mark.deep
+
+
 _HERE = Path(__file__).resolve().parent
 
 _FILES = {

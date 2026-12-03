@@ -23,6 +23,9 @@ from personalclaw.schedule import (
     make_script_action,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # The test scripts return instantly; the timeout is only a hung-script safety
 # net. It must clear worst-case latency, though: each run spawns a fresh
 # interpreter through the sandbox, and under full-suite xdist load (10 workers

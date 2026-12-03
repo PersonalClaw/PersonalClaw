@@ -18,6 +18,9 @@ import pytest
 
 from tools.ci import select
 
+pytestmark = pytest.mark.deep
+
+
 PYPROJECT = '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n'
 
 

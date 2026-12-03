@@ -38,6 +38,8 @@ from personalclaw.llm.events import (
 )
 from personalclaw.planning.session import StepStatus
 
+pytestmark = pytest.mark.deep
+
 
 class TestManualOnlyActivation:
     """Clause 3: activation is manual-only — a quick task is untouched."""

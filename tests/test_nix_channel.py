@@ -23,6 +23,9 @@ from types import ModuleType
 import pytest
 from nix_channel_shared import REPO_ROOT
 
+pytestmark = pytest.mark.quick
+
+
 RECIPE = REPO_ROOT / "nix" / "personalclaw.nix"
 PINS = REPO_ROOT / "nix" / "pins.toml"
 

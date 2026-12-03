@@ -17,6 +17,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import files as F
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def search_root(tmp_path, monkeypatch):

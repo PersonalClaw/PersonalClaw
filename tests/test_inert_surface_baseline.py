@@ -102,6 +102,9 @@ from scripts.generate_inert_surface_baseline import (
     unlisted,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # The forbidden-to-raise sentence, asserted present in both the generator and this test so
 # the "forbidden-to-raise doc line is present" requirement cannot silently be dropped.
 _FORBIDDEN_TO_RAISE = "add the missing writer or reader"

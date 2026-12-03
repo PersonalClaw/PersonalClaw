@@ -31,6 +31,8 @@ from test_acp_permission_authority import (
 from personalclaw import turn_checkpoints as tc
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
+pytestmark = pytest.mark.quick
+
 
 def _folder(tmp_path: Path, files: int = 400) -> Path:
     folder = tmp_path / "project"

@@ -30,6 +30,9 @@ from personalclaw.durability.shards import export_shards
 from personalclaw.durability.sync_cycle import run_sync_cycle
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.quick
+
+
 #: The one-row files of a machine's own account. What ran on a machine — its workflow runs and
 #: loops, databases and folders — stays on it by the same flag, and has its own file
 #: (``test_what_ran_on_a_machine_stays_on_it.py``).

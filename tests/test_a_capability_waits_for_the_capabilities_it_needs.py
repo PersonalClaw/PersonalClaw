@@ -29,7 +29,7 @@ from test_each_capability_has_its_own_switch import (  # noqa: F401 - the fixtur
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 INBOX = _provider("inbox", "inbox", "Mail in your Inbox", startsOn=False)
 SEARCH = _provider("search", "search", "Search your mail", needs=["inbox"])

@@ -54,7 +54,7 @@ from personalclaw.security import (
     strip_shell_quotes,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 _HOME = str(pathlib.Path.home())

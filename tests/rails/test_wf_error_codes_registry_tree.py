@@ -9,11 +9,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
 from wf_error_codes_registry_shared import scan
 
 from personalclaw.workflows.error_codes import WF_ERROR_CODES
+
+pytestmark = pytest.mark.deep
+
 
 _CORE = REPO / "src" / "personalclaw"
 

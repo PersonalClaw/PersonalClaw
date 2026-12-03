@@ -23,6 +23,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.apps import app_manager, manager
 from personalclaw.dashboard.handlers import apps as apps_handlers
 
+pytestmark = pytest.mark.quick
+
+
 NATIVE = "native-demo"
 SENTENCE = (
     "Native Demo is a native app: it ships with PersonalClaw and is always on, so it can't be "

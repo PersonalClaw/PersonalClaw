@@ -10,6 +10,8 @@ Pure over an HTML string — no network, no home touched.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.browse.extraction import (
     MAX_TEXT_CHARS,
     ElementRef,
@@ -17,6 +19,9 @@ from personalclaw.browse.extraction import (
     render_forms_dsl,
     render_links_dsl,
 )
+
+pytestmark = pytest.mark.quick
+
 
 _PAGE = """
 <!DOCTYPE html>

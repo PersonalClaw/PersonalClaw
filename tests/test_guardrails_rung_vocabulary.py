@@ -36,6 +36,8 @@ from personalclaw.guardrails import ladder as ld
 from personalclaw.guardrails import policy as pol
 from personalclaw.guardrails import rungs as rg
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

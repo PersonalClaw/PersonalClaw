@@ -37,6 +37,9 @@ from personalclaw.triggers.models import Trigger, TriggerHealth
 from personalclaw.triggers.scheduling import Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── helpers: real processes, real pids ──
 
 

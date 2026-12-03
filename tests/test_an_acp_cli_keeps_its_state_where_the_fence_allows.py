@@ -33,6 +33,9 @@ import pytest
 import personalclaw.config.loader as loader
 from personalclaw.sandbox import detect_backend
 
+pytestmark = pytest.mark.quick
+
+
 _CACHE = "Library/Caches" if sys.platform == "darwin" else ".cache"
 _DATA = "Library/Application Support" if sys.platform == "darwin" else ".local/share"
 

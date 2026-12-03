@@ -33,6 +33,8 @@ from personalclaw.local_models.provider import (
     host_platform_token,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _CatalogProvider(LocalModelProvider):
     """A minimal fixed-catalog provider in the shape a migrated app ACTUALLY takes.

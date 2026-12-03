@@ -16,6 +16,8 @@ import pytest
 from personalclaw.loop import store as loop_store
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
 
 class _Dashboard:
     def __init__(self) -> None:

@@ -22,6 +22,8 @@ from personalclaw import atomic_write as aw
 from personalclaw.atomic_write import atomic_json_write, atomic_write
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
 
 def _mode(path: Path) -> int:
     return stat.S_IMODE(path.stat().st_mode)

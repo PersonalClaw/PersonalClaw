@@ -26,6 +26,8 @@ from test_automation_spend_is_metered import (
 from personalclaw.guardrails.calls import ABANDONED, DONE, OPEN, capture_model_calls
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK
 
+pytestmark = pytest.mark.quick
+
 
 class _SilentCli(_CliClient):
     """A CLI that says nothing of what its turn used: no tokens, no cost (Gemini CLI's today)."""

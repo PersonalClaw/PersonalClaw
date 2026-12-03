@@ -17,6 +17,9 @@ import pytest
 import real_home_guard
 import tree_under_test
 
+pytestmark = pytest.mark.deep
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

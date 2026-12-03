@@ -20,6 +20,8 @@ from personalclaw.workflows import store
 from personalclaw.workflows.journal import MAX_INLINE_OUTPUT_BYTES, Journal
 from personalclaw.workflows.models import WorkflowRun
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

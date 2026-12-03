@@ -37,6 +37,9 @@ from chat_test_helpers import _make_state
 from test_apps_cannot_post_into_your_chats import _gateway, _pending
 from test_apps_cannot_run_code_or_bypass_approvals import APP, _home, _install
 
+pytestmark = pytest.mark.quick
+
+
 #: What an agent's tool presents: the gateway's internal secret, for the session it acts for.
 AGENT_TOOL = {"X-Internal-Secret": "s", "X-Session-Key": "dashboard:mine"}
 

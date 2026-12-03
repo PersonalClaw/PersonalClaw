@@ -35,6 +35,9 @@ from personalclaw.artifacts.models import (
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.mcp_artifacts import _call_tool, next_version_instruction
 
+pytestmark = pytest.mark.deep
+
+
 _PNG = b"\x89PNG\r\n\x1a\n" + b"a small picture" * 4
 _PDF = b"%PDF-1.4\n" + b"a document body" * 4
 _SVG = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4" fill="#00aaff"/></svg>'

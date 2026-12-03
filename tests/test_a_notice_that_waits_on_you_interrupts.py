@@ -22,6 +22,8 @@ import pytest
 
 from personalclaw import notification_kinds as nk
 
+pytestmark = pytest.mark.quick
+
 
 class _Told:
     """A dashboard state that keeps what it was told."""

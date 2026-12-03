@@ -39,6 +39,9 @@ from personalclaw.vector_stores.base import (
     VectorStoreProvider,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DIM = 4
 

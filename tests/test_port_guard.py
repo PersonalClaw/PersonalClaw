@@ -17,6 +17,8 @@ import pytest
 
 from personalclaw.sdk.testing import PortGuard
 
+pytestmark = pytest.mark.quick
+
 
 def _free_port() -> int:
     """A port nothing listens on: bound, read, and let go."""

@@ -13,6 +13,9 @@ import pytest
 import source_index
 from inert_settings_controls_shared import DELETED, REPO
 
+pytestmark = pytest.mark.quick
+
+
 WEB_SRC = REPO / "web/src"
 
 

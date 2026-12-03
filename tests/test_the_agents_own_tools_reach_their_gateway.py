@@ -33,6 +33,9 @@ import pytest
 from personalclaw import mcp_core
 from personalclaw.tool_providers.registry import create_memory_provider, create_native_provider
 
+pytestmark = pytest.mark.deep
+
+
 #: The browser's sign-in sentence (`token_auth.not_signed_in_notice`). No answer to a tool says it.
 SIGN_IN = "signed in to PersonalClaw"
 

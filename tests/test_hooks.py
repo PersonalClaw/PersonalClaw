@@ -19,6 +19,8 @@ from personalclaw.hooks import (
     safe_read_file,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestToolMatches:
     def test_exact(self):

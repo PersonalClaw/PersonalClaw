@@ -43,6 +43,9 @@ from computer_use_live_view_shared import SRC
 from personalclaw.computer_use import enable_state, overlay, render, service
 from personalclaw.computer_use import tools as ct
 
+pytestmark = pytest.mark.quick
+
+
 _isolated = computer_use_live_view_shared._isolated
 
 

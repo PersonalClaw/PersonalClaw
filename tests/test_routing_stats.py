@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.routing import stats
+
+pytestmark = pytest.mark.quick
 
 
 def _row(**kw):

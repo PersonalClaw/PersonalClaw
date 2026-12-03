@@ -25,6 +25,9 @@ import pytest
 from personalclaw.workflows import mutations as M
 from personalclaw.workflows.models import InstanceState, Node, NodeInstance
 
+pytestmark = pytest.mark.quick
+
+
 # A spec whose SIBLING binds an earlier node's output — the shape. `report` is not
 # a tree descendant of `gather`, but it consumes its output.
 SPEC = {

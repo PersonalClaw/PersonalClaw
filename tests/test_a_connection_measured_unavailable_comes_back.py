@@ -34,7 +34,7 @@ from personalclaw.providers.availability import (
     AvailabilityBoard,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 SOCKET_IMPL = "provider:start_socket"
 SOCKET = _provider("connection", "socket", "Keep the mail connection open") | {

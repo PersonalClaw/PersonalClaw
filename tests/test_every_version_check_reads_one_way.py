@@ -24,6 +24,9 @@ from personalclaw.apps import catalog, manager
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 # ── the reading ─────────────────────────────────────────────────────────────────────────────
 # Imported in each test, so every other test here reads its own failure where the module is absent.
 

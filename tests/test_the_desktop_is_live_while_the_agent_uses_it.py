@@ -15,10 +15,14 @@ import asyncio
 import json
 
 import computer_use_live_view_shared
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.computer_use import enable_state, overlay, render, service
+
+pytestmark = pytest.mark.quick
+
 
 _isolated = computer_use_live_view_shared._isolated
 

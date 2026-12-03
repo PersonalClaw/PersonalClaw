@@ -29,6 +29,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.inbound import auth
 from personalclaw.inbound import capture_proxy as proxy
 
+pytestmark = pytest.mark.quick
+
+
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 
 

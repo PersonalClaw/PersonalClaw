@@ -34,6 +34,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.handlers.security_audit import register_security_audit_routes
 from personalclaw.sel import _VERIFY_WINDOW, SecurityEvent, sel
 
+pytestmark = pytest.mark.deep
+
+
 SECRET = "sk-ant-api03-PLANTEDoTTERsecretVALUE0123456789abcdefXYZ"
 
 

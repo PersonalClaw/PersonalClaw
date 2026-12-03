@@ -34,6 +34,9 @@ from personalclaw.workflows import mutations
 from personalclaw.workflows import store as st
 from personalclaw.workflows.models import WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 OWNER = "keyur-golani"
 FOREIGN = "teammate-bob"
 

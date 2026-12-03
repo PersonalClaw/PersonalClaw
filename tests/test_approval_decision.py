@@ -22,6 +22,9 @@ from personalclaw import approval_decision as D
 from personalclaw import approval_grants
 from personalclaw.hooks import HooksConfig
 
+pytestmark = pytest.mark.quick
+
+
 SOMEONE = {"source_user": "U0SAM", "source_channel": ""}
 
 

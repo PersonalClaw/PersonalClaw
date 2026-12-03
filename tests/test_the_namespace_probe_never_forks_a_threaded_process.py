@@ -29,6 +29,9 @@ from personalclaw import _namespace_probe, sandbox
 from personalclaw.config import loader
 from personalclaw.self_update import python_child_argv
 
+pytestmark = pytest.mark.deep
+
+
 #: Run in a process of its own, so the at-fork hook it adds dies with it. The security log's writer
 #: thread holds the log's lock mid-write; a hook stands in for whatever a forked copy of this
 #: process would need that lock for. Then both probes are asked, on a host they treat as Linux,

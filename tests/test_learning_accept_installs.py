@@ -41,6 +41,9 @@ from personalclaw.learning import proposals as P
 from personalclaw.learning import skill_promotion as SP
 from personalclaw.skills.loader import skills_dir
 
+pytestmark = pytest.mark.quick
+
+
 _PROCEDURE = "1. Run make web-build.\n2. Restart the gateway.\n3. Reload the dashboard."
 
 #: The kinds with a live producer and no installer anywhere in the tree. Each one is a proposal a

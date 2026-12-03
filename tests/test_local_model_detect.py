@@ -34,6 +34,9 @@ from personalclaw import seed_local_model as slm
 from personalclaw.dashboard.handlers.local_model import register_local_model_routes
 from personalclaw.seed_local_model import ADDED, BOUND, SKIPPED_NO_SERVER, BindResult
 
+pytestmark = pytest.mark.deep
+
+
 #: Every probe budget in these tests. A loopback fake answers in milliseconds, so only a hung one
 #: reaches it, and a loaded machine can never make a slow answer read as "no server". The tests of
 #: what a budget DOES pass a budget of their own and hold the probe still rather than time it.

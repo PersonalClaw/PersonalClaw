@@ -25,6 +25,9 @@ from personalclaw.dashboard.pair_refusals import MIN_DESKTOP_VERSION
 from personalclaw.dashboard.session_store import ISSUER_WINDOW
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER, bound
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 SECRET = "the-local-secret-of-this-start"

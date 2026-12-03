@@ -16,6 +16,9 @@ from personalclaw.dashboard.state import (
     _ChatSession,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── Unit tests: _dequeue_next_message ──
 
 

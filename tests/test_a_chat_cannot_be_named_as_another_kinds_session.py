@@ -21,7 +21,7 @@ from chat_test_helpers import _make_app_with_agent_routes, _make_state
 from personalclaw import session_keys
 from personalclaw.cli_run import session_key_for
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 #: A name for each kind that is not a chat's, by its prefix.
 NOT_A_CHAT = [k.prefix + "1a2b3c4d" for k in session_keys.KINDS if k is not session_keys.CHAT]

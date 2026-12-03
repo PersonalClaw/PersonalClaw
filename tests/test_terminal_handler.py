@@ -15,6 +15,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import tmux_substrate
 from personalclaw.dashboard.handlers import terminal
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _clear_enabled_cache(monkeypatch):

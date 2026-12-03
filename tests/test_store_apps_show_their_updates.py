@@ -29,6 +29,8 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.apps import catalog, manager
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.deep
+
 
 def _caches() -> tuple[dict, ...]:
     """The Store's process-global discovery caches, which every test starts and ends without."""

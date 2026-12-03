@@ -28,7 +28,7 @@ from test_an_agent_changes_nothing_git_or_her_shell_runs_as_her import (  # noqa
 
 from personalclaw import owner_only
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

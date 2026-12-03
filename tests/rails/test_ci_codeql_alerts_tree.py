@@ -16,6 +16,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOWS = REPO / ".github" / "workflows"
 _ALERTS = "codeql-alerts.yml"
 _JOB = "codeql-alerts"

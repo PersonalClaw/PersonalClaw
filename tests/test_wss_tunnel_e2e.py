@@ -76,6 +76,9 @@ from personalclaw.dashboard.origin import build_allowed_origins
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER, bound
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 

@@ -36,7 +36,7 @@ from aiohttp.test_utils import make_mocked_request
 
 import personalclaw.config.loader as loader
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

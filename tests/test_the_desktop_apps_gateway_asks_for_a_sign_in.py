@@ -51,7 +51,10 @@ _INHERITED_SWITCHES = (
     "PERSONALCLAW_BIND_HOST",
 )
 
-pytestmark = pytest.mark.skipif(NODE is None, reason="executing the shell's builder needs node")
+pytestmark = [
+    pytest.mark.skipif(NODE is None, reason="executing the shell's builder needs node"),
+    pytest.mark.deep,
+]
 
 
 def _desktop_env(inherited: dict[str, str]) -> dict[str, str]:

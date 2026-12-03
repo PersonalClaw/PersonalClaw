@@ -23,7 +23,7 @@ from chat_send_world import World, new_id
 from personalclaw.config import loader as config_loader
 from personalclaw.dashboard import chat_intake
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.deep]
 
 ASKED = "Summarise the incident."
 TYPED = "also use this"

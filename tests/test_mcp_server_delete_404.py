@@ -20,6 +20,8 @@ from unittest.mock import MagicMock
 import pytest
 from aiohttp import web
 
+pytestmark = pytest.mark.quick
+
 
 class _NoLock:
     async def __aenter__(self):

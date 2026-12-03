@@ -35,6 +35,9 @@ from personalclaw.sandbox import (
     spawn_shim_argv,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _SRC = os.path.join(os.path.dirname(os.path.dirname(__file__)), "src")
 
 

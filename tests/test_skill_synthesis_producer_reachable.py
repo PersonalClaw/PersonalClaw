@@ -36,6 +36,8 @@ from personalclaw.skills import ephemeral
 from personalclaw.skills.loader import AUTO_SKILL_SOURCE_VALUE
 from personalclaw.skills.surfacing import surface_skills
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

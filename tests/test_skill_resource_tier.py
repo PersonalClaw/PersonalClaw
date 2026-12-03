@@ -36,7 +36,7 @@ from personalclaw.skills.loader import (
 )
 from personalclaw.validation import MCP_CORE_SCHEMAS
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 _SECRET = "SENTINEL-RESOURCE-BODY-DO-NOT-INLINE"

@@ -25,6 +25,9 @@ from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 # The published names — what a channel app imports.
 from personalclaw.sdk.channel import owner_id_credential, owner_id_for
 
+pytestmark = pytest.mark.quick
+
+
 _KEYS = ("SLACK", "TELEGRAM", "DISCORD", "GOOGLE_CHAT")
 
 

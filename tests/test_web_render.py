@@ -24,6 +24,8 @@ from personalclaw.web import render as rd
 from personalclaw.web.fetch import web_fetch
 from personalclaw.web.render import RenderResult, render_url
 
+pytestmark = pytest.mark.quick
+
 
 def _resolver(mapping):
     def _r(host):

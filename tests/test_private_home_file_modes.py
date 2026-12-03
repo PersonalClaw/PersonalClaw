@@ -27,6 +27,9 @@ import pytest
 from personalclaw.atomic_write import atomic_write, atomic_write_bytes
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
+
 _umask = private_home_file_modes_shared._umask
 
 

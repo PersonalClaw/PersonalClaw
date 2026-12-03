@@ -10,6 +10,8 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
+pytestmark = pytest.mark.quick
+
 
 async def _client(state) -> TestClient:
     client = TestClient(TestServer(_make_app(state)))

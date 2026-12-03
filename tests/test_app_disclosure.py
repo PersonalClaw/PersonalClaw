@@ -11,9 +11,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.apps.catalog import CatalogEntry
 from personalclaw.apps.disclosure import bundle_digest, changed, describe
 from personalclaw.apps.manifest import AppManifest
+
+pytestmark = pytest.mark.quick
 
 
 def _manifest(**over) -> AppManifest:

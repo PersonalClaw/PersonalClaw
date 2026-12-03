@@ -26,6 +26,9 @@ from test_work_phase_classifier import CHAT, _answer, _gateway_events, _World
 from personalclaw.dashboard import chat_phase
 from personalclaw.llm.events import EVENT_TEXT_CHUNK, EVENT_THINKING_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: A window short enough for a test, the same rule as the gateway's.
 WINDOW = 0.05
 

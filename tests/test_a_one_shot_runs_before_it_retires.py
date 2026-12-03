@@ -32,6 +32,9 @@ from personalclaw.gateway import GatewayOrchestrator
 from personalclaw.triggers import service as SVC
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 TITLE = "Pack the soccer bag."
 ZONE = "America/Toronto"
 

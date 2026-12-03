@@ -32,6 +32,9 @@ import pytest
 from personalclaw.action_providers import remediation_provider as P
 from personalclaw.action_providers.base import ActionContext
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures ────────────────────────────────────────────────────────────────────────────
 
 

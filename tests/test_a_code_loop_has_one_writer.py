@@ -32,6 +32,8 @@ from personalclaw.loop import kinds, manager, store, tasks_link, worktree
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.loop.manager import session_key, task_session_key
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)

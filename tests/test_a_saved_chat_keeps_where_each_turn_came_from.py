@@ -59,6 +59,9 @@ from personalclaw.schedule import ScheduleJob
 from personalclaw.session import SessionManager
 from personalclaw.turn_source import FROM_OUTSIDE
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "discord"
 #: A direct message: the DM channel is the conversation, and its sender is someone else's id.
 DM = "880000000000000001"

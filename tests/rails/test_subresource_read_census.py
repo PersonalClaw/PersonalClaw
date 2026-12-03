@@ -29,6 +29,9 @@ from rails_repo import REPO
 import personalclaw
 from personalclaw.manifest_meta import canonical_route
 
+pytestmark = pytest.mark.deep
+
+
 _ADD_VERBS = {
     "add_get",
     "add_post",

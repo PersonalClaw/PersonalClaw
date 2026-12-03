@@ -12,6 +12,8 @@ from personalclaw.skills import loader as loader_mod
 from personalclaw.skills import proposals
 from personalclaw.skills.loader import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

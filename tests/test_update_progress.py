@@ -13,6 +13,8 @@ from personalclaw import self_update as su
 from personalclaw.cancellation import settle
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.deep
+
 
 def _make_state(monkeypatch, tmp_path) -> DashboardState:
     """Create a minimal DashboardState for testing."""

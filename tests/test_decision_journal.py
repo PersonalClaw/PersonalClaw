@@ -51,6 +51,8 @@ from personalclaw.decisions import (
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store(tmp_path: Path) -> KnowledgeStore:

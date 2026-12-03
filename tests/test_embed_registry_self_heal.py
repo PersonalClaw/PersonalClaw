@@ -19,6 +19,8 @@ import pytest
 from personalclaw.embedding_providers import registry as reg
 from personalclaw.llm.registry import ProviderResolutionError
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeProvider:
     """Minimal stand-in for a built model provider that can embed."""

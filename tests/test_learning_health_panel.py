@@ -24,6 +24,8 @@ from personalclaw.learning.staging import FlushOutcome, StagingStore
 from personalclaw.learning.surfacing import ABLATABLE, Candidate, ablation_deltas
 from personalclaw.workflows import judge_calibration as jc
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

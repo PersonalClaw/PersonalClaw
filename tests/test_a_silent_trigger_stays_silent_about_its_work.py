@@ -39,6 +39,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 APP = "harbour-watch"
 NAMED = "Harbour Watch"
 #: The app's scheduled job, as its install registers it (`app_crons.job_id`).

@@ -27,6 +27,9 @@ from personalclaw.llm.credentials import Credential
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 from tests import anthropic_sdk_fake
 
+pytestmark = pytest.mark.quick
+
+
 PROMPT = "Name one primary color in one word."
 
 

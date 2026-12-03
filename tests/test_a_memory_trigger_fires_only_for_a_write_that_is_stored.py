@@ -30,6 +30,9 @@ from test_event_triggers_fire import (  # noqa: F401 - the fixtures are used by 
 
 from personalclaw import memory_writes
 
+pytestmark = pytest.mark.quick
+
+
 #: The notification the trigger's action raises, for each key it fires on.
 FIRED = "Acme changed: {}"
 

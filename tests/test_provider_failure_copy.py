@@ -24,12 +24,16 @@ import ssl
 from pathlib import Path
 
 import aiohttp
+import pytest
 
 from personalclaw.providers.failure_copy import (
     UNEXPECTED_FAILURE_COPY,
     connectivity_guidance,
     relayed_failure_copy,
 )
+
+pytestmark = pytest.mark.quick
+
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "personalclaw"
 

@@ -19,6 +19,9 @@ import asyncio
 import pytest
 from chat_send_world import World, configure, new_id
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Write the loader for the garden config."
 NEXT = "Now write the saver."
 

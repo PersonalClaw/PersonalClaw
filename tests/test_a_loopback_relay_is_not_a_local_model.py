@@ -33,6 +33,9 @@ from personalclaw.routing.policy import is_local_ref
 from personalclaw.routing.rates import ModelRate, rate_for, set_rate
 from personalclaw.sdk.provider_helpers import BrandedProviderSpec, register_branded_app
 
+pytestmark = pytest.mark.quick
+
+
 #: An OpenAI-compatible instance on this machine, in front of a cloud service.
 _RELAY_URL = "http://127.0.0.1:18907/v1"
 _KEY = "AKIAIOSFODNN7EXAMPLE"

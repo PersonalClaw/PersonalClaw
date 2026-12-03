@@ -16,6 +16,8 @@ import pytest
 
 from personalclaw._sdk_deps import MissingSDKError, require_sdk
 
+pytestmark = pytest.mark.quick
+
 
 def test_require_sdk_returns_module_when_present() -> None:
     # sys is always importable — require_sdk must hand back the real module.

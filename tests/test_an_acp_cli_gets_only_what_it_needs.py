@@ -27,6 +27,9 @@ import pytest
 
 import personalclaw.config.loader as loader
 
+pytestmark = pytest.mark.deep
+
+
 #: What the gateway's environment may hold that no agent CLI should see: provider API keys the
 #: credential store exports, a code host token, a channel's bot token, an AWS key pair, the
 #: session token of whatever launched the gateway, and a service password.

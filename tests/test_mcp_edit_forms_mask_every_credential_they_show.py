@@ -33,7 +33,7 @@ from mcp_owner_allowed import confirmed
 from personalclaw.apps.secret_fields import SECRET_MASK
 from personalclaw.config import loader as config_loader
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: A command that cannot resolve: nothing a fixture names is ever started.

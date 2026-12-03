@@ -35,7 +35,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, ItemErrorPolicy, RunStatus, WorkflowRun
 from personalclaw.workflows.tick import foreach_outcome, item_error_policy
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

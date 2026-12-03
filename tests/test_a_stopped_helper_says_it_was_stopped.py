@@ -20,6 +20,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.subagent import SubagentInfo, SubagentManager
 from personalclaw.subagent_endings import done_event
 
+pytestmark = pytest.mark.quick
+
+
 STOPPED = "aaaa1111"
 FAILED = "bbbb2222"
 

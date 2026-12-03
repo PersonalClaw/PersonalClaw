@@ -29,6 +29,9 @@ import pytest
 
 from personalclaw.action_providers import services
 
+pytestmark = pytest.mark.quick
+
+
 RESET = conftest._reset_action_services._get_wrapped_function()
 
 #: What a module that binds the accessor says it reads.

@@ -31,7 +31,7 @@ from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderResolutionError, get_default_registry
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 APP = "chat-kit"
 INSTANCE = "my-chat-kit"

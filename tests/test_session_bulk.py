@@ -16,6 +16,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard import session_bulk as sb
 
+pytestmark = pytest.mark.quick
+
 
 class _Session:
     def __init__(self, *, created_by_app: str = "") -> None:

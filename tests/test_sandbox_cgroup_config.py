@@ -19,6 +19,9 @@ import pytest
 from personalclaw.config.loader import AppConfig
 from personalclaw.config.safety import SandboxConfig
 
+pytestmark = pytest.mark.quick
+
+
 FIELD_NAME = "cgroup_scopes"
 
 

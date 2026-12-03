@@ -23,6 +23,9 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from signed_in_sessions import without_sign_in
 
+pytestmark = pytest.mark.deep
+
+
 CAP = "guardrails.budgets.max_dollars_per_day"
 CAP_SENTENCE = "The agent may spend more money per day — 0 removes the limit."
 

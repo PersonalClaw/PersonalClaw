@@ -23,6 +23,8 @@ from personalclaw.dashboard.chat_runner import run_chat
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.quick
+
 
 def _state_whose_turn_raises(tmp_path, exc: BaseException) -> DashboardState:
     sessions = MagicMock(count=0)

@@ -16,6 +16,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 import personalclaw.supply_chain
 from personalclaw.supply_chain import (
     _EVIDENCE_CAP,
@@ -25,6 +27,9 @@ from personalclaw.supply_chain import (
     Verdict,
     scan_dir,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # The real construct that made this defect visible: a first-party `gh` invocation whose
 # argv sits on the line AFTER the callee, with a lint pragma on the callee's own line.

@@ -13,6 +13,9 @@ from ci_action_pins_shared import OTHER, REPO, SHA, FakeAPI, _commit, _ref, _wor
 
 from tools.ci import action_pins
 
+pytestmark = pytest.mark.quick
+
+
 TAG_OBJECT = "c" * 40
 
 

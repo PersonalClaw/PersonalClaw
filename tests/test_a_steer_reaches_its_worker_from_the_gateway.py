@@ -18,12 +18,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
 from test_a_cycle_she_declined_is_not_asked_again import _tmp_home  # noqa: F401 — autouse
 from test_a_cycle_she_declined_is_not_asked_again import _poll, _says
 from test_a_loop_waiting_on_you_spends_nothing import FIRE, _found, _loop, _worker
 
 from personalclaw.loop import files as loop_files
 from personalclaw.loop import kinds, manager
+
+pytestmark = pytest.mark.deep
+
 
 STEER = "Use the archive folder too, and keep the old names."
 

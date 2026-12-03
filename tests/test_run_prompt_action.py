@@ -12,8 +12,12 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.action_providers.run_prompt_provider import RunPromptActionProvider
+
+pytestmark = pytest.mark.deep
 
 
 def _ctx() -> ActionContext:

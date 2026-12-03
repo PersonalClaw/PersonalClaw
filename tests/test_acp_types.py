@@ -1,6 +1,10 @@
 """Tests for ACP types."""
 
+import pytest
+
 from personalclaw.acp.types import AcpPromptStats, JsonRpcMessage, JsonRpcRequest
+
+pytestmark = pytest.mark.quick
 
 
 class TestJsonRpcRequest:

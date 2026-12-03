@@ -24,6 +24,9 @@ import personalclaw.action_providers as providers_package
 from personalclaw.action_providers.base import WORKFLOW_STEP_EVENT, ActionContext, run_identity
 from personalclaw.workflows.engine import RUN_IDENTITY_KEYS
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDERS = Path(providers_package.__file__).parent
 
 #: The dispatches that are not a step's, by the event each names: a clock's fire, a webhook's, a

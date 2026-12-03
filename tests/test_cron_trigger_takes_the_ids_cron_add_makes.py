@@ -41,6 +41,9 @@ from personalclaw.dashboard.handlers_system import api_healthz
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 _AGENT = {
     "inline": {
         "provider": "invoke-agent",

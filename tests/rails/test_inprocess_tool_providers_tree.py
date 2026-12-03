@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
 
 
 def test_get_mcp_registry_has_no_importers():

@@ -29,6 +29,9 @@ from chat_test_helpers import _make_state
 from personalclaw.dashboard.chat_followups import _maybe_followups
 from personalclaw.given_details import keep_given, ungiven
 
+pytestmark = pytest.mark.deep
+
+
 #: The last exchange of the measured chat: she will look the time up herself, and the reply asks
 #: her for it.
 USER = "Sorry, I meant Lina. I'll check the registration email myself."

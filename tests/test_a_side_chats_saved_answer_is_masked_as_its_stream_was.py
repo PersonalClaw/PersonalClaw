@@ -19,7 +19,7 @@ from personalclaw.dashboard import side as side_mod
 from personalclaw.dashboard.chat_persistence import resolve_session
 from personalclaw.dashboard.side_state import SideState
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.security]
+pytestmark = [pytest.mark.asyncio, pytest.mark.security, pytest.mark.quick]
 
 BODY = "Tq7Wn3Lp9Xv2Ks5Rd8FgHj4MzC6bY1eQ0aUo"
 #: A credential the masker knows by its shape, with no provider's key prefix: its parts joined at

@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _make_cfg(
     pool_size: int = 2, pool_agent: str = "personalclaw", pool_ttl_secs: int = 1800

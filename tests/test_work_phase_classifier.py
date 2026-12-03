@@ -40,6 +40,9 @@ from personalclaw.llm.events import (
 from personalclaw.owner_questions import normalize
 from personalclaw.work_phase import WorkPhase, classify_call
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "chat-phase-1"
 
 

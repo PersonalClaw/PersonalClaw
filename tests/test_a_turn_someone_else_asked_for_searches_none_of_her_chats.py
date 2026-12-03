@@ -36,6 +36,9 @@ from personalclaw import session_search as ss
 from personalclaw.tool_providers.registry import create_memory_provider
 from personalclaw.turn_source import arrived_on
 
+pytestmark = pytest.mark.deep
+
+
 #: Her private chat, as the dashboard saves one, and what was said in it.
 PRIVATE = "dashboard_chat-21-1790900001"
 SAID = "The board signed off on the reorg: the platform team moves under Priya in November."

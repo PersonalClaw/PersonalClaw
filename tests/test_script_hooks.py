@@ -15,6 +15,9 @@ from personalclaw.hooks import (
     run_script_hook,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _IS_MACOS = platform.system() == "Darwin"
 
 #: The owner's yes to a `bash` action (`triggers.grants`). These tests are about how a hook runs;

@@ -34,6 +34,9 @@ from personalclaw.approval_grants import ToolDecision
 from personalclaw.config.loader import AppConfig
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "chat-review"
 KEY = f"dashboard:{CHAT}"
 TASK = "Review the last commit and list its three riskiest changes"

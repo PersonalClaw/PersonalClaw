@@ -37,6 +37,9 @@ from personalclaw.action_providers.base import ActionResult
 from personalclaw.dashboard.handlers import trigger_runs
 from personalclaw.triggers.models import Trigger
 
+pytestmark = pytest.mark.deep
+
+
 #: The owner's secret: a folder among the home's SSH keys. The part of it no refusal may show is a
 #: word no credential mask catches by its shape, so a refusal that shows it is seen showing it.
 NAME = "DEPLOY_KEY_DIR"

@@ -7,11 +7,15 @@ it read, so no copy of the link can go stale.
 
 from unittest.mock import MagicMock
 
+import pytest
 from chat_test_helpers import links_kept_in_a_session_map
 
 from personalclaw.dashboard.chat import _history_key_for
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
+
+pytestmark = pytest.mark.quick
+
 
 # -- Helpers --
 

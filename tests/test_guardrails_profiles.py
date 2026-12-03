@@ -17,6 +17,9 @@ from personalclaw.guardrails.policy import (
 from personalclaw.llm_helpers import ToolApprovalPolicy
 from personalclaw.net.policy import REGISTRY, egress_policy_for_tier, get_policy
 
+pytestmark = pytest.mark.quick
+
+
 # ── SafetyProfile ────────────────────────────────────────────────────────────
 
 

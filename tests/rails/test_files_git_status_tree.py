@@ -7,9 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 from spawn_ceiling_audit_shared import _SPAWN_CALLEES, _callee, _normalize
 
 from personalclaw.dashboard.handlers import files as F
+
+pytestmark = pytest.mark.quick
 
 
 def _spawns_git(node) -> bool:

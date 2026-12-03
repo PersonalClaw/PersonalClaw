@@ -23,6 +23,8 @@ from personalclaw.memory_vault import (
 )
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def service(tmp_path):

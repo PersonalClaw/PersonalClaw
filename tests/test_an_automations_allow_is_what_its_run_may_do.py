@@ -47,7 +47,7 @@ from personalclaw.subagent import SubagentManager
 from personalclaw.triggers import grants
 from personalclaw.triggers.models import Trigger
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 TRIGGER = "file:kitchen-pdf-summary"

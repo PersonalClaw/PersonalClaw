@@ -47,6 +47,9 @@ from personalclaw.service import linux as svc_linux
 from personalclaw.service import macos as svc_macos
 from personalclaw.service.common import Platform
 
+pytestmark = pytest.mark.deep
+
+
 _BIN = "/home/user/.local/bin/personalclaw"
 
 #: What the plist and the unit an earlier release installed start, left as they are by an upgrade:

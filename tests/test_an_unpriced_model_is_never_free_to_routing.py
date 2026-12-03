@@ -26,6 +26,9 @@ from personalclaw.routing import stats
 from personalclaw.routing.rates import save_overlay
 from personalclaw.routing.telemetry import telemetry_rows
 
+pytestmark = pytest.mark.quick
+
+
 _MODEL = "acme-large"
 _TOKENS = (1_000_000, 100_000)
 

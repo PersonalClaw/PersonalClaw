@@ -50,6 +50,9 @@ from personalclaw.subagent import SubagentInfo
 from personalclaw.workflows import attention, batch_start, ownership, store
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 SECRET = "the-internal-credential-for-these-tests"
 PORT = 10000
 APP = "field-notes"

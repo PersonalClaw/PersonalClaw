@@ -39,6 +39,9 @@ from personalclaw.context import USER_REQUEST_MARKER, ContextBuilder
 from personalclaw.context_headroom import HeadroomState, Window, check, resolve_window
 from personalclaw.llm.registry import ProviderRegistry
 
+pytestmark = pytest.mark.deep
+
+
 _BUNDLED = "bundled-chat"
 _OLLAMA = "ollama-models"
 

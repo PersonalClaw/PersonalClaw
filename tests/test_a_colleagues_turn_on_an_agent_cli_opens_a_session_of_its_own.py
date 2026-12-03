@@ -48,6 +48,9 @@ from test_a_turn_someone_else_started_changes_no_memory_on_its_own import (
 
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 #: The agent CLI every chat of the gateway runs on.
 CLI = "acp:claude-code"

@@ -45,6 +45,9 @@ from personalclaw.workflows.surfacing import (
     veto_reasons,
 )
 
+pytestmark = pytest.mark.quick
+
+
 DIGEST = "1. Check CI is green\n2. Never deploy on Friday"
 
 

@@ -10,7 +10,11 @@ to the running loop on first use instead, and re-binds across fresh
 
 import asyncio
 
+import pytest
+
 import personalclaw
+
+pytestmark = pytest.mark.quick
 
 
 def test_shutdown_event_importable_without_running_loop() -> None:

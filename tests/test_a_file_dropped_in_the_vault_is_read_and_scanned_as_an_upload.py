@@ -29,6 +29,9 @@ from personalclaw.memory_service import MemoryService
 from personalclaw.sel import sel
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The scanner's own example of content it refuses: a list with a right-to-left override in it.
 OVERRIDE_LIST = "Shopping list for Saturday: ‮eggs‬, flour, apples.\n"
 #: The same list without the override: ordinary content.

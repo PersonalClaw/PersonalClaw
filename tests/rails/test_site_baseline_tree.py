@@ -15,11 +15,15 @@ import subprocess
 from pathlib import Path
 
 import git_helper_guard
+import pytest
 from rails_repo import REPO
 from site_baseline import DRIVER, SITES_ATTRIBUTE, attribute_problems, check_registry
 from table_rows import row
 
 from personalclaw.sdk.testing import neutral_git_env
+
+pytestmark = pytest.mark.quick
+
 
 #: Folders no baseline sits in, besides dot-folders (git's own, the environment, caches).
 _SKIPPED = {"node_modules", "__pycache__"}

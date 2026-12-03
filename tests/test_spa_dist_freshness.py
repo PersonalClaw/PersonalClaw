@@ -31,6 +31,8 @@ from personalclaw.frontend import (
     write_spa_build_stamp,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _fake_repo(root: Path, *, app_body: str = "export const App = () => null;\n") -> Path:
     """A repo-shaped tree: `src/personalclaw` beside `web/`, plus a root lockfile."""

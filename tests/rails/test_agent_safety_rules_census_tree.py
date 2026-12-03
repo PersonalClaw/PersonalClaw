@@ -25,6 +25,9 @@ from agent_safety_rules_census_shared import (
 from rails_repo import REPO
 from session_acquisitions import REACQUIRES, _census, _functions
 
+pytestmark = pytest.mark.deep
+
+
 SRC = REPO / "src" / "personalclaw"
 
 

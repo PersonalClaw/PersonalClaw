@@ -54,6 +54,9 @@ from personalclaw.workflows.supervisor_policy import (
 )
 from personalclaw.workflows.validator import validate_spec
 
+pytestmark = pytest.mark.deep
+
+
 _isolated = general_kind_as_run_shared._isolated
 
 #: The kind this session ported. Spelled once; every assertion below reads it, so porting the

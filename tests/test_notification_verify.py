@@ -43,6 +43,8 @@ from personalclaw.notification_verify import (
     verify_attention_item,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

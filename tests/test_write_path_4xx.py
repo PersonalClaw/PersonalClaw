@@ -29,6 +29,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _request(body, *, method="POST", match=None):
     req = MagicMock()

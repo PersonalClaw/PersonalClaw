@@ -22,6 +22,8 @@ from personalclaw.identity import (
     slugify_username,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestSlugify:
     @pytest.mark.parametrize(

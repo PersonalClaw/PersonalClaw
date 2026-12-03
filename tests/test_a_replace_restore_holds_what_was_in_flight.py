@@ -33,6 +33,9 @@ import pytest
 
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.deep
+
+
 SPEC = {"name": "digest", "version": 1, "root": {"kind": "sequence", "id": "main", "children": []}}
 
 

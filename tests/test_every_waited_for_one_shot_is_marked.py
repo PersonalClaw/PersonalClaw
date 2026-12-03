@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from every_waited_for_one_shot_is_marked_shared import _SRC
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_models_test_is_waited_for():

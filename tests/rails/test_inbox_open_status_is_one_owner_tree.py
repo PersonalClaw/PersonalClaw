@@ -10,8 +10,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from inbox_open_status_is_one_owner_shared import REPO
+
+pytestmark = pytest.mark.deep
+
 
 #: A two-element collection literal naming exactly PENDING and SEEN, in either order, as strings or
 #: as enum members. Deliberately anchored on the CLOSING bracket so a longer tuple that merely

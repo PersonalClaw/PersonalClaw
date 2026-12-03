@@ -14,6 +14,8 @@ import pytest
 from personalclaw.loop import kinds
 from personalclaw.loop.loop import Loop
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _loaded():

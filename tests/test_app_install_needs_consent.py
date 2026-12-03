@@ -25,6 +25,8 @@ from personalclaw.apps import app_manager, backend_runtime, manager
 from personalclaw.dashboard.handlers.apps import register_app_routes
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 @asynccontextmanager
 async def _client(tmp_path: Path):

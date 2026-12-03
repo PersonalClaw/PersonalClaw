@@ -19,6 +19,8 @@ from personalclaw.proposer.backends import RunnerProposerBackend
 from personalclaw.proposer.contract import PreparedInvocation
 from personalclaw.sandbox_providers import SandboxUnavailableError
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.asyncio
 async def test_an_agent_whose_tier_is_not_installed_is_not_started_on_the_host(tmp_path):

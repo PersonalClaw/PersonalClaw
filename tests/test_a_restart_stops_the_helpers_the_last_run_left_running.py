@@ -22,9 +22,12 @@ from personalclaw import process_facts
 from personalclaw import subagent_orphans as orphans
 from personalclaw.subagent_persistence import create_agent_folder, record_pid, update_state
 
-pytestmark = pytest.mark.skipif(
-    process_facts.process(os.getpid()) is None, reason="this host's process facts can't be read"
-)
+pytestmark = [
+    pytest.mark.skipif(
+        process_facts.process(os.getpid()) is None, reason="this host's process facts can't be read"
+    ),
+    pytest.mark.deep,
+]
 
 
 @pytest.fixture

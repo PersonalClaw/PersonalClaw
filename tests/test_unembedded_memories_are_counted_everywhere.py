@@ -32,7 +32,7 @@ from tests.test_an_embedding_rebind_reaches_every_store import (  # noqa: F401 (
     recorded,
 )
 
-pytestmark = pytest.mark.usefixtures("recorded")
+pytestmark = [pytest.mark.usefixtures("recorded"), pytest.mark.deep]
 
 DAWN = "An osprey dives at dawn"
 

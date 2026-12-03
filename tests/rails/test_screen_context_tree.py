@@ -5,9 +5,13 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
 import screen_context_shared
 
 from personalclaw.dashboard import screen_context
+
+pytestmark = pytest.mark.quick
+
 
 _clean_slots = screen_context_shared._clean_slots
 

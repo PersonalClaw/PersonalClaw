@@ -32,6 +32,9 @@ import pytest
 from personalclaw import vector_memory
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 ENTRY = "fake-widths"
 WIDTHS = {"narrow": 384, "wide": 1024}
 

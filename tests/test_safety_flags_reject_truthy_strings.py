@@ -48,7 +48,7 @@ from personalclaw.request_validation import (
 from personalclaw.safety_flags import BOOL_FALSE_WORDS, BOOL_TRUE_WORDS, strict_bool, yes_or_no
 from personalclaw.workflows.contracts import coerce_declared_inputs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 SRC = pathlib.Path(hooks.__file__).resolve().parent

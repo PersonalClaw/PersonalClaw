@@ -12,6 +12,10 @@ off by choice while no model is chosen for it. Transcription is; every other sur
 
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _rows() -> dict[str, dict]:
     from personalclaw.resilience import degraded

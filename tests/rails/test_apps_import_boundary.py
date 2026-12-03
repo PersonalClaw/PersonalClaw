@@ -27,6 +27,9 @@ import pytest
 import source_index
 from app_roots import _app_roots, _holds_app_bundles, _sibling_apps_root
 
+pytestmark = pytest.mark.quick
+
+
 #: Path segments that are never app source. ``.worktrees`` and ``.git`` are the two that
 #: matter and the two that were missing: the apps clone hosts other branches' linked worktrees
 #: under ``PersonalClawApps/.worktrees/<name>/``, and ``rglob`` walks straight into them.

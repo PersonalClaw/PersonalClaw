@@ -45,6 +45,8 @@ from personalclaw.dashboard.chat_utils import (
 )
 from personalclaw.llm.events import EVENT_COMPACTION_STATUS, AgentEvent
 
+pytestmark = pytest.mark.quick
+
 
 def _convo(n_tool_rounds: int, tool_size: int = 2000) -> list[dict]:
     """A history with `n_tool_rounds` verbose tool results — the same shape

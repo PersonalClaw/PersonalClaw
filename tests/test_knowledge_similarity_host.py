@@ -42,6 +42,8 @@ from personalclaw import knowledge as knowledge_pkg
 from personalclaw.knowledge import maintenance, maintenance_passes
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

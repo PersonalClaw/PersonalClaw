@@ -40,6 +40,9 @@ from personalclaw.mcp_client import McpToolSpec
 from personalclaw.tool_providers import registry as tool_registry
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 SERVER = "fixture"
 
 

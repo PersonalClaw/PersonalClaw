@@ -14,7 +14,11 @@ import tomllib
 from pathlib import Path
 
 import backend_bundle_manifest_shared
+import pytest
 from backend_bundle_manifest_shared import _REPO_ROOT
+
+pytestmark = pytest.mark.quick
+
 
 manifest = backend_bundle_manifest_shared.manifest
 

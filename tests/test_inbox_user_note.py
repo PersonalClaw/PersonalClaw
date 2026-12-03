@@ -33,6 +33,9 @@ from personalclaw.dashboard import handlers_inbox as h
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.inbox import NON_CHANNEL_KINDS, InboxState, InboxStore, ItemKind, ItemStatus
 
+pytestmark = pytest.mark.quick
+
+
 #: Every wire code `api_inbox_note_create` can answer with. Written out rather than scraped so
 #: a new refusal path has to be listed here deliberately (and then owes its registry row).
 NOTE_CODES = (

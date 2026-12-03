@@ -41,6 +41,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.tool_providers import registry as tool_registry
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 # An installed app's tool provider. Its name and its tools are read from files beside it, so a test
 # can hand one app the platform's name, or change what it offers after it was admitted.
 _APP_PROVIDER = textwrap.dedent("""

@@ -10,6 +10,7 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
+import pytest
 import source_index
 from every_install_path_installs_the_lock_shared import (
     _ROOT,
@@ -18,6 +19,9 @@ from every_install_path_installs_the_lock_shared import (
     _declared,
     _from_ranges,
 )
+
+pytestmark = pytest.mark.quick
+
 
 #: Where the release builds its desktop bundles: release.yml calls it as `artifacts`.
 _RELEASE = _ROOT / ".github" / "workflows" / "release-artifacts.yml"

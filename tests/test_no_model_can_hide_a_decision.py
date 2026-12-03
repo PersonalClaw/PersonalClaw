@@ -48,6 +48,9 @@ from personalclaw.inbox import OPEN_STATUSES, InboxStore, ItemKind, emit_attenti
 from personalclaw.llm.base import EVENT_PERMISSION_REQUEST, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.providers import entity_routes as er
 
+pytestmark = pytest.mark.quick
+
+
 #: Every registered kind that is a decision the user owes, and what parks on it. True: it carries
 #: a durable Inbox row. ``approval/requested`` is the phone ping of the same approval, and
 #: ``cron/run_review``'s record is the Triggers page's review card.

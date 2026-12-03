@@ -43,6 +43,9 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 from personalclaw.workflows import controller as controller_mod
 
+pytestmark = pytest.mark.deep
+
+
 #: The chat's own model, on this machine; the model bound for Orchestration (and Reasoning); the
 #: model bound for Background; an agent CLI a chat can run on. Invented names.
 HERE, HERE_REF = "here", "here:tiny"

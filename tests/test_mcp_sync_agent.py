@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def mcp_env(tmp_path: Path):

@@ -21,6 +21,8 @@ from personalclaw.artifacts import registry
 from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def prov(tmp_path, monkeypatch):

@@ -64,6 +64,9 @@ from unittest.mock import MagicMock
 import pytest
 from inert_settings_controls_shared import DELETED, REPO
 
+pytestmark = pytest.mark.quick
+
+
 #: The three leaves that got a reader instead. Kept beside the deletions on purpose: the two
 #: halves of the rule are one decision per key, and a rail that only checked one half would
 #: pass on "delete everything".

@@ -9,6 +9,9 @@ import pytest
 
 from personalclaw import relevance_decay as D
 
+pytestmark = pytest.mark.quick
+
+
 # ── the curve ──
 
 

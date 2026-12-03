@@ -20,6 +20,8 @@ from personalclaw.sync_bridge import (
     set_pending_resume,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestListRecentSessions:
     def test_returns_sessions_with_source(self, tmp_path):

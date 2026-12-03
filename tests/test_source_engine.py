@@ -25,6 +25,8 @@ from personalclaw.knowledge_providers.base import (
     SourcePollResult,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

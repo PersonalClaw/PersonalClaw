@@ -42,6 +42,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLME
 from personalclaw.llm.events import EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, AgentEvent
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 WRITE = '{"path": "notes.md", "content": "x"}'
 #: Each turn below is its own chat, with a history of its own: no turn reads another's.
 _CHATS = itertools.count(1)

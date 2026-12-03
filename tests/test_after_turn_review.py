@@ -11,6 +11,9 @@ import pytest
 from personalclaw import after_turn_review as atr
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── correction heuristic ──
 
 

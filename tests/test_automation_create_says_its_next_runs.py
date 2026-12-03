@@ -11,8 +11,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from personalclaw.triggers import tools
 from personalclaw.triggers.store import TriggerStore
+
+pytestmark = pytest.mark.quick
+
 
 NOTE = {"inline": {"provider": "notify", "config": {"title_template": "Morning"}}}
 

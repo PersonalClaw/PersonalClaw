@@ -7,6 +7,7 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import skill_allocation_shared
 import source_index
 from rails_repo import REPO
@@ -14,6 +15,9 @@ from rails_repo import REPO
 from personalclaw.learning.surfacing import count_tokens
 from personalclaw.skills.allocation import CONTEXT_TIERS, resolve_tier
 from personalclaw.skills.loader import SkillsLoader
+
+pytestmark = pytest.mark.quick
+
 
 _usage_store_stays_in_tmp = skill_allocation_shared._usage_store_stays_in_tmp
 

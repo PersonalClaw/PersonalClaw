@@ -47,6 +47,9 @@ from personalclaw.search_providers.base import (
 )
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 #: What a run with no network is told, in the words the agent's page fetch has always used.
 EGRESS_OFF_REASON = "egress is off for this run (safety profile egress tier 'off')"
 #: A chat's session, as the built-in agent binds it around each tool call it dispatches.

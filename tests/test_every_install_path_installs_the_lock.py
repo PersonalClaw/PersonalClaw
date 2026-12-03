@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 import tomllib
 
+import pytest
 from every_install_path_installs_the_lock_shared import (
     _ROOT,
     _commands,
@@ -29,6 +30,9 @@ from every_install_path_installs_the_lock_shared import (
     _from_ranges,
     _targets,
 )
+
+pytestmark = pytest.mark.quick
+
 
 _DOCKERFILE = _ROOT / "deploy" / "docker" / "Dockerfile.backend"
 

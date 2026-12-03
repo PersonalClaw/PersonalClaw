@@ -37,6 +37,8 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.llm.reasoning_record import REASONING_KEY, without_reasoning
 from tests import anthropic_sdk_fake
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def sdk(monkeypatch):

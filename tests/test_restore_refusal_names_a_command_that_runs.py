@@ -19,6 +19,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.cli import build_parser
 
+pytestmark = pytest.mark.quick
+
+
 _COMMAND = re.compile(r"`(personalclaw restore [^`]+)`")
 
 

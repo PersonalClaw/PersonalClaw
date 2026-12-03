@@ -20,6 +20,9 @@ from personalclaw.dashboard.origin import auth_is_off, tailnet_ip, tailscale_cli
 from personalclaw.resilience import doctor
 from personalclaw.resilience.doctor import DoctorContext
 
+pytestmark = pytest.mark.quick
+
+
 # ── helper: tailnet CGNAT membership (100.64.0.0/10) ─────────────────────────
 
 

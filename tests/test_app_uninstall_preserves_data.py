@@ -35,6 +35,9 @@ import pytest
 
 from personalclaw.apps import app_manager, manager
 
+pytestmark = pytest.mark.deep
+
+
 # Git's own directory inside the app's data — the app writes real history there, so it is
 # part of what must SURVIVE, but it is git's to write and never the product's. Named once
 # because the census oracles below exclude it and the two git-level oracles read it; see

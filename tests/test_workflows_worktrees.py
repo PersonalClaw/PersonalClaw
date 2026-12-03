@@ -41,6 +41,8 @@ from personalclaw.workflows.worktrees import (
     worktree_env,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def git(cwd, *args) -> str:
     return subprocess.run(

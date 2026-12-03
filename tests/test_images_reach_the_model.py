@@ -45,6 +45,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 SEER_TYPE = "seer-test"
 SEER_ENTRY = "Seer"
 

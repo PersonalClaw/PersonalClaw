@@ -20,6 +20,9 @@ from personalclaw.apps.disclosure import describe
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 COMFYUI = {
     "name": "ComfyUI",
     "why": "It generates the images; this app sends it the prompt.",

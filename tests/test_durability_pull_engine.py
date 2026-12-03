@@ -8,6 +8,8 @@ advance the cursor only on a consumed seq. A DB entry with no merger seam holds 
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.durability import inventory as inv
 from personalclaw.durability.cursor import CONSUMED, PREREQ_ABSENT, Cursor
 from personalclaw.durability.pull_engine import pull_from_peers
@@ -20,6 +22,8 @@ from personalclaw.sync_transports.base import (
     SyncObject,
     SyncTransportProvider,
 )
+
+pytestmark = pytest.mark.quick
 
 
 class FakeTransport(SyncTransportProvider):

@@ -30,6 +30,9 @@ from personalclaw.dashboard.handlers import devices as devices_h
 from personalclaw.dashboard.session_store import ISSUER_STARTUP
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER, bound
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 ORIGIN = f"http://localhost:{PORT}"

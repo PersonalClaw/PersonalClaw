@@ -39,6 +39,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from scripts.generate_docs_lint_baseline import (
     baseline_path,
     build_baseline,
@@ -46,6 +48,9 @@ from scripts.generate_docs_lint_baseline import (
     find_stale_header,
     regressions,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # The forbidden-to-raise phrase, asserted present in both the generator and this test so the
 # requirement that the doc line is present cannot silently be dropped.

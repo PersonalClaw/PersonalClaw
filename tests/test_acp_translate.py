@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.acp import translate
 from personalclaw.acp.types import (
     EVENT_PERMISSION_REQUEST,
@@ -17,6 +19,8 @@ from personalclaw.acp.types import (
     EVENT_TOOL_RESULT,
     JsonRpcMessage,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _update(update: dict) -> JsonRpcMessage:

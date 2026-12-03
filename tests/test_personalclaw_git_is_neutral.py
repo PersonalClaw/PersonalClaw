@@ -47,6 +47,7 @@ from personalclaw.net.git import (
 pytestmark = [
     pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
     pytest.mark.skipif(os.name == "nt", reason="the planted programs are POSIX shell scripts"),
+    pytest.mark.deep,
 ]
 
 _IDENTITY = ["-c", "user.name=Example Owner", "-c", "user.email=owner@example.com"]

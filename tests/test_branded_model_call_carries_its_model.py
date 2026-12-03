@@ -34,6 +34,9 @@ from personalclaw.llm.registry import ProviderEntry, get_default_registry
 from personalclaw.sdk.provider_helpers import register_branded_app
 from tests import anthropic_sdk_fake
 
+pytestmark = pytest.mark.deep
+
+
 PROMPT = "Name one primary color in one word."
 BOUND = "fixture-bound-model"
 ENTRY = "fixture-branded"

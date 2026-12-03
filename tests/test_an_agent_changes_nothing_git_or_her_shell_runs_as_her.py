@@ -50,6 +50,9 @@ from personalclaw.llm.events import (
     unasked_reason,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: What a refusal of a change to one of git's files says, as the home's refusal says it.
 GITS = "is where git keeps what it reads and runs as the owner, and an agent may not change it."
 #: And of one of the owner's shell startup files.

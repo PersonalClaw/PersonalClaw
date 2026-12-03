@@ -22,6 +22,8 @@ from personalclaw.browse.sentinels import (
     parse_sentinel,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def test_click_ref_parses():
     a = parse_sentinel("CLICK a1b2c3d4")

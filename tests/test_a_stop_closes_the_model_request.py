@@ -27,6 +27,9 @@ from personalclaw.apps.native_contract import NATIVE_DIR, load_bundle_module, na
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK
 from personalclaw.llm.events import AgentEvent as LLMEvent
 
+pytestmark = pytest.mark.quick
+
+
 APP = "ollama-models"
 #: Well past the test's own bound: a turn that ends only when the request returns fails loudly.
 _HELD_SECS = 30.0

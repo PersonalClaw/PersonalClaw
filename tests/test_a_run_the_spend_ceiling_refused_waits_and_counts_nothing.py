@@ -39,6 +39,9 @@ from personalclaw.triggers import autopause, settle
 from personalclaw.triggers.models import Trigger, TriggerHealth, TriggerState
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:morning-brief"
 #: Its own pause budget: the default the automation would pause itself at.
 BUDGET = autopause.FAILURE_BUDGET

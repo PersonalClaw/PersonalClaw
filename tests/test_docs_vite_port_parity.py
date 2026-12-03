@@ -28,6 +28,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 #: ``server: { port: NNNN, ... }`` in the Vite config — the authoritative value.

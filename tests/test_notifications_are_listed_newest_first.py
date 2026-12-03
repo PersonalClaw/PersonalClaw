@@ -17,6 +17,8 @@ import pytest
 from personalclaw import notification_kinds as nk
 from personalclaw.dashboard.handlers.messaging import api_notifications
 
+pytestmark = pytest.mark.quick
+
 
 class _Request:
     """A request to the handler: the owner's, or the app's named by *app* (the token middleware

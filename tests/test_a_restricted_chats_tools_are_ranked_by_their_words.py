@@ -36,6 +36,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.providers.provider_bridge import turn_model_ref
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 #: More tools than a turn carries in full (``tool_retrieval.DEFAULT_K`` is 48), so a turn ranks.
 _TOOLS = 60
 

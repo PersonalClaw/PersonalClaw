@@ -30,6 +30,9 @@ from personalclaw.knowledge import research_reports as rr
 from personalclaw.schedule import ScheduleDefinition
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 CRON = "0 9 * * 1"
 
 

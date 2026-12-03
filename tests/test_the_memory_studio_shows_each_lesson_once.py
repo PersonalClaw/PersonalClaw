@@ -26,6 +26,8 @@ from personalclaw.dashboard.state import DashboardState
 from personalclaw.memory import MemoryStore
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 def _state(tmp_path, monkeypatch):
     monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)

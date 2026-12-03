@@ -29,6 +29,9 @@ from personalclaw.workflows.project_export import (
     sha256_bytes,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures: a project on disk, with every portable shape and a planted credential ──
 
 BRIEF = '{"id": "p-round", "name": "Round Trip", "brief": "ship the archive"}'

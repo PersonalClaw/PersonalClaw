@@ -33,6 +33,9 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.llm_helpers import json_object_problem
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
+
 #: Each limit: its shipped value, the window Settings accepts, and a value inside it.
 LIMITS: dict[str, tuple[float, float, float, float]] = {
     "call_timeout_secs": (300.0, 30.0, 3600.0, 1200.0),

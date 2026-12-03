@@ -23,6 +23,8 @@ import personalclaw.config.loader as loader
 from personalclaw.approval_answer import YOU
 from personalclaw.subagent import SubagentInfo, SubagentManager
 
+pytestmark = pytest.mark.deep
+
 
 def _write_config(**agent) -> None:
     path = loader.config_dir() / "config.json"

@@ -24,6 +24,9 @@ from test_a_sign_in_link_never_reaches_a_log import _start_gateway, _startup_lin
 from personalclaw import gateway
 from personalclaw.dashboard import session_store, token_auth
 
+pytestmark = pytest.mark.quick
+
+
 _CHROME_ON_MAC = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"

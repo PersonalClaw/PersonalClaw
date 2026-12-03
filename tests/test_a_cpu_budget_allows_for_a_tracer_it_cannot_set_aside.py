@@ -16,6 +16,9 @@ from collections.abc import Iterator
 import cpu_budget
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 #: The smallest regression a budget read through ``cpu_budget.limit`` guards: the repeated-read
 #: command at 40 KB took 12.9 s before its fix, a lower bound for its 256 KB budget.
 _SMALLEST_LIMITED_REGRESSION = 12.9

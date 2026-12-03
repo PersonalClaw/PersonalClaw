@@ -25,7 +25,7 @@ from pathlib import Path
 import certifi
 import pytest
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What the child runs: the real entry point as `personalclaw --version` (which answers after the
 #: `.env` files are read), then a report of the environment it came to.

@@ -28,7 +28,7 @@ from personalclaw.workflows.models import WorkflowDef
 from personalclaw.workflows.validator import validate_spec
 from personalclaw.workflows.versions import AGENT
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 CHOICES = ["make test", "make lint"]
 

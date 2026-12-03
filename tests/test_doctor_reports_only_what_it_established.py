@@ -56,6 +56,9 @@ import pytest
 
 from personalclaw.config import loader
 
+pytestmark = pytest.mark.deep
+
+
 _GIT_ENV = {
     **os.environ,
     "GIT_AUTHOR_NAME": "t",

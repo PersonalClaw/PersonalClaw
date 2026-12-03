@@ -16,6 +16,8 @@ from harness_learning_verdict_shared import MODULE
 
 from harness import learning_verdict
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_sibling_defines_no_threshold_of_its_own():
     """The structural half: an AST census, so a future edit that re-derives a threshold reds here

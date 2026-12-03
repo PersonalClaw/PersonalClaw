@@ -29,6 +29,9 @@ import pytest
 from personalclaw.llm.credentials import Credential
 from tests import anthropic_sdk_fake
 
+pytestmark = pytest.mark.quick
+
+
 _HI = [{"role": "user", "content": "hi"}]
 
 

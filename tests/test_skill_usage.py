@@ -9,6 +9,9 @@ import pytest
 
 from personalclaw.skills.usage import SkillUsage, SkillUsageStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
 
 

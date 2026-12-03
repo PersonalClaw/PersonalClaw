@@ -22,6 +22,9 @@ import pytest
 from personalclaw.routing import usage as U
 from personalclaw.routing.rates import ModelRate
 
+pytestmark = pytest.mark.quick
+
+
 DAY1 = "2026-08-01"
 DAY2 = "2026-08-02"
 

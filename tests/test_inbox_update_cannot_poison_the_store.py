@@ -54,6 +54,9 @@ from personalclaw.inbox import (
     validate_updatable_fields,
 )
 
+pytestmark = pytest.mark.quick
+
+
 ITEM_ID = "c1_1700000000.1"
 
 

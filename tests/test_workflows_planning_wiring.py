@@ -17,8 +17,12 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 import personalclaw.workflows.agent_plans as ap
 from personalclaw.workflows.matcher import MATCH_THRESHOLD
+
+pytestmark = pytest.mark.quick
 
 
 class _FakeMemory:

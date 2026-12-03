@@ -20,6 +20,9 @@ from personalclaw.tasks.models import (
 )
 from personalclaw.tasks.native import NativeTaskProvider
 
+pytestmark = pytest.mark.quick
+
+
 #: The `created_at` spelling — a note's time must be comparable to its task's.
 _ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _NOTE_LANES = ("notes", "research_notes", "execution_notes")

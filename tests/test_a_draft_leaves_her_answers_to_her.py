@@ -31,6 +31,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemStatus
 from personalclaw.inbox_service import InboxService
 
+pytestmark = pytest.mark.deep
+
+
 OUTLINE = (
     "# Exactly-once is a lie: outline v2\n\n"
     "Thu 12 Nov 2026. 25 minutes + Q&A.\n\n"

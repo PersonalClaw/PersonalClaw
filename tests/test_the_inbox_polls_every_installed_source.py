@@ -32,6 +32,9 @@ from personalclaw.dashboard import handlers_inbox as H
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemStatus
 from personalclaw.inbox_providers.base import IncomingMessage, MessageSourceProvider
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "fixture-mailbox-app"
 SOURCE_NAME = "fixture-mailbox"
 

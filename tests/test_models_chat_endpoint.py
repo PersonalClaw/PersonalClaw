@@ -12,9 +12,12 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import model_registry as mr
+
+pytestmark = pytest.mark.quick
 
 
 def _call() -> list:

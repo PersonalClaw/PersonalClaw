@@ -46,6 +46,9 @@ from personalclaw.llm.events import EVENT_TOOL_CALL, AgentEvent
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 INCOGNITO = "dashboard:chat-7-1700000000"
 NORMAL = "dashboard:chat-8-1700000100"
 

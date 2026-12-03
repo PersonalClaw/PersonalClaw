@@ -62,7 +62,7 @@ from personalclaw import address_logins as A
 from personalclaw import private_key_blocks, quoted_credentials
 from personalclaw import security as S
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # ── the reference: the rule, said as plainly as it can be ──

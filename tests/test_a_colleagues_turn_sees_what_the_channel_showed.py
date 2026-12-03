@@ -38,6 +38,9 @@ from test_a_turn_someone_else_started_changes_no_memory_on_its_own import (
 
 from personalclaw import channel_delivery
 
+pytestmark = pytest.mark.deep
+
+
 #: What a file of hers holds, which her own turn's call read.
 NOTED = "the spare key is under the blue pot"
 #: What a helper's report to her held.

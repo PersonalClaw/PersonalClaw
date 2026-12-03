@@ -67,6 +67,9 @@ from tools.ci import catalogue, merge_decision
 from tools.ci import plan as planner
 from tools.ci import verdict
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOWS = REPO / ".github" / "workflows"
 #: Each tier workflow, its tier and the stage jobs it runs.
 _TIERS = {

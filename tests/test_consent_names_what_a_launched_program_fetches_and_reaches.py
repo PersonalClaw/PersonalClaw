@@ -24,6 +24,9 @@ from personalclaw.apps.disclosure import describe
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 NPX = {
     "program": "npx",
     "why": "Without an API key, each search runs the marketplace's own command line.",

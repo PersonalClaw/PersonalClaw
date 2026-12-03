@@ -30,6 +30,9 @@ import personalclaw
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 RULE = "Answer billing questions with the invoice number first."
 SRC = Path(personalclaw.__file__).parent
 

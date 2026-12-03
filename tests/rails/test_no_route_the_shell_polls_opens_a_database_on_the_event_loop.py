@@ -41,6 +41,9 @@ import source_index
 from rails_repo import REPO
 from test_event_loop_whole_file_census import _PACKAGE, _Census
 
+pytestmark = pytest.mark.deep
+
+
 #: The shell: what every page runs inside.
 _SHELL = REPO / "web" / "src" / "app"
 _API = REPO / "web" / "src" / "lib" / "api.ts"

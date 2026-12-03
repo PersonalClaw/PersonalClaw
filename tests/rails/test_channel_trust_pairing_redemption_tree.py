@@ -12,9 +12,13 @@ import inspect
 from pathlib import Path
 
 import channel_trust_pairing_redemption_shared
+import pytest
 import source_index
 
 from personalclaw import channel_trust as ct
+
+pytestmark = pytest.mark.deep
+
 
 isolated = channel_trust_pairing_redemption_shared.isolated
 

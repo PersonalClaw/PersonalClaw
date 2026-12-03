@@ -31,6 +31,9 @@ from personalclaw.providers import provider_bridge as pb
 from personalclaw.workflows.engine import leaf_spawn_env
 from personalclaw.workflows.models import Node
 
+pytestmark = pytest.mark.quick
+
+
 RUN = "run-native"
 
 

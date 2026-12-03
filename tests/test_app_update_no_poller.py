@@ -12,7 +12,10 @@ just quietly adds a background process. So it needs its own source-level guard.
 
 from __future__ import annotations
 
+import pytest
 from app_update_no_poller_shared import SRC
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_update_surfacing_call_sits_in_the_read_handler_not_a_loop() -> None:

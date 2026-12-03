@@ -18,6 +18,9 @@ import pytest
 
 from personalclaw.triggers.liveness import DEFAULT_RECENT_SECS, is_target_active
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 
 

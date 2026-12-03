@@ -14,6 +14,8 @@ import pytest
 
 from personalclaw import project_context as pctx
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def project(tmp_path, monkeypatch):

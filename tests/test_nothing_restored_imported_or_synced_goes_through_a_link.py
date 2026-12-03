@@ -41,6 +41,9 @@ from personalclaw.durability.sync_cycle import run_sync_cycle
 from personalclaw.snapshot import restore_main, restore_merge
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.deep
+
+
 #: Why an item was left as it is, as the result says it.
 A_LINK = (
     "a symbolic link in this home, which nothing restored, imported or synced is written through"

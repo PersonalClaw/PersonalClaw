@@ -44,7 +44,7 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.tick import frontier
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

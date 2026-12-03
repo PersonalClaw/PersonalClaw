@@ -80,7 +80,7 @@ from personalclaw.tasks.models import Project
 from personalclaw.workflows import project_archive
 from personalclaw.workflows.project_export import plan_export
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 APP = "probe-projects"

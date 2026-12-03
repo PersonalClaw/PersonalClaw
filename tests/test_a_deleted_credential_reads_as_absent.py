@@ -26,6 +26,9 @@ from test_app_api import _consented_install, _save_config
 from personalclaw.apps.secret_fields import SECRET_MASK
 from personalclaw.config import secret_refs
 
+pytestmark = pytest.mark.quick
+
+
 _SCHEMA = {
     "type": "object",
     "properties": {

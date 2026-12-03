@@ -17,6 +17,9 @@ from cache_counters_single_store_shared import _CACHE_NAMES, _accumulators, _tar
 
 import personalclaw
 
+pytestmark = pytest.mark.deep
+
+
 SRC = Path(personalclaw.__file__).parent
 
 

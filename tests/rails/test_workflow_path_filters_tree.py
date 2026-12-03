@@ -42,6 +42,9 @@ from rails_repo import REPO
 
 from tools.ci import workflows
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOWS = ".github/workflows"
 HELD = tuple(gate.file for gate in workflows.GATES)
 

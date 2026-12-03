@@ -13,6 +13,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "mobile" / "assets" / "android" / "res"
 DENSITIES = ("ldpi", "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")

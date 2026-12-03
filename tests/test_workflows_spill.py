@@ -31,6 +31,8 @@ from personalclaw.workflows.journal import (
 )
 from personalclaw.workflows.models import WorkflowRun
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

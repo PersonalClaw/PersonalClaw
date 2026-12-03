@@ -15,6 +15,8 @@ import pytest
 import personalclaw.llm  # noqa: F401
 from personalclaw.llm import registry as R
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def cfg_with_provider(tmp_path, monkeypatch):

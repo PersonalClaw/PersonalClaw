@@ -17,9 +17,13 @@ it. Two things are pinned:
 import ast
 from pathlib import Path
 
+import pytest
 from table_rows import row
 
 from personalclaw import cli_setup, env
+
+pytestmark = pytest.mark.quick
+
 
 # ── the predicate ────────────────────────────────────────────────────────────
 

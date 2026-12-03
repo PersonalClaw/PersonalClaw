@@ -54,7 +54,7 @@ from personalclaw.workflows import store
 from personalclaw.workflows.handlers import register_workflow_routes
 from personalclaw.workflows.models import OriginKind, RunOrigin, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 CHAT = "chat-a"

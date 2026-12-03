@@ -48,6 +48,9 @@ from personalclaw.agents.provider import AgentRuntimeDefinition
 from personalclaw.llm.events import EVENT_PERMISSION_REQUEST, EVENT_TOOL_RESULT
 from personalclaw.tool_providers.base import RiskLevel, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 #: Every module whose tools the in-process provider builds: core's own and the categories the
 #: `mcp-core` server aggregates.
 _MODULES = ("personalclaw.mcp_core", *mcp_core._AGGREGATED_CATEGORY_MODULES)

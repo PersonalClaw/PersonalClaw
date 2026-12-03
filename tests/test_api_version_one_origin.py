@@ -24,6 +24,8 @@ from api_version_one_origin_shared import ORIGIN_TS, SRC, WEB
 from personalclaw import api_version as av
 from personalclaw import manifest
 
+pytestmark = pytest.mark.quick
+
 
 class TestSingleOriginPython:
 

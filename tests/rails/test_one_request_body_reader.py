@@ -133,9 +133,13 @@ import ast
 import pathlib
 from collections.abc import Iterable
 
+import pytest
 import site_baseline
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src"
 PKG = SRC / "personalclaw"

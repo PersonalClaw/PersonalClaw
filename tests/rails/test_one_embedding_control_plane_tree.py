@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from one_embedding_control_plane_shared import REPO, RETIRED_PATHS
+
+pytestmark = pytest.mark.deep
 
 
 def test_no_frontend_reference_to_the_retired_plane_remains():

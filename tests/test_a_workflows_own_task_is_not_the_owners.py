@@ -25,6 +25,9 @@ import pytest
 
 from personalclaw.tasks.models import Task, TaskStatus, WorkflowTaskBinding
 
+pytestmark = pytest.mark.quick
+
+
 OWNER = "noor"
 
 

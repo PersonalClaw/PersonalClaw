@@ -46,6 +46,9 @@ from personalclaw.own_words import own_words
 from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Help me tidy the parser."
 TYPED = "Use this version instead:"
 BLOCK = (

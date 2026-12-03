@@ -55,6 +55,9 @@ from personalclaw.cli_app_new import (
     scaffold,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # Parametrization source: the same runtime derivation the CLI prints.
 ALL_TYPES = provider_types()
 

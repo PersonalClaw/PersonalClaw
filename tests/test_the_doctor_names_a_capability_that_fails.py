@@ -18,6 +18,9 @@ from personalclaw.apps import app_manager, capability_switches, manager
 from personalclaw.providers import registry as registry_module
 from personalclaw.resilience import doctor
 
+pytestmark = pytest.mark.quick
+
+
 APP = "mail-kit"
 
 

@@ -31,6 +31,9 @@ from personalclaw.workflows.loop_middleware import (
     structured_brief,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: A fixed clock. `evaluate` takes `now` as a parameter precisely so a test never needs a real
 #: one, and so the same inputs decide the same way forever.
 NOW = 1_000.0

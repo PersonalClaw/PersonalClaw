@@ -18,7 +18,10 @@ from personalclaw.loop import worktree as wt
 # `shutil.which`, not `wt.git_available()`: that probe reads git's version with git's child
 # environment, built from the owner's settings, and a module-level mark runs at collection,
 # before any test chose a home.
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+pytestmark = [
+    pytest.mark.skipif(shutil.which("git") is None, reason="git not installed"),
+    pytest.mark.deep,
+]
 
 
 @pytest.fixture(autouse=True)

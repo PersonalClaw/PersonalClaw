@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import personalclaw.config.loader as loader
 from personalclaw.providers import use_cases as uc
+
+pytestmark = pytest.mark.quick
 
 
 def _setup(monkeypatch, tmp_path, *, providers, active):

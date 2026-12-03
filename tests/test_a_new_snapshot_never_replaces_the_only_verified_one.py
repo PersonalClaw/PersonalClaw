@@ -19,6 +19,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.durability import retention, service
 
+pytestmark = pytest.mark.quick
+
+
 DAY = datetime(2026, 10, 2, tzinfo=timezone.utc)
 
 

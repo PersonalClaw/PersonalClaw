@@ -37,6 +37,9 @@ import backend_bundle_manifest_shared
 import pytest
 from backend_bundle_manifest_shared import _MANIFEST_FILE, _REPO_ROOT
 
+pytestmark = pytest.mark.deep
+
+
 manifest = backend_bundle_manifest_shared.manifest
 
 _SPEC_FILE = _REPO_ROOT / "personalclaw-backend.spec"

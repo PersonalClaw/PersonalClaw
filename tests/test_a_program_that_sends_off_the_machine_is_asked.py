@@ -22,6 +22,9 @@ import pytest
 
 from personalclaw import approval_grants, command_effects, command_senders, run_bounds
 
+pytestmark = pytest.mark.quick
+
+
 SESSION = "dashboard:senders"
 
 #: Each sending form, and the host it reads (``""``: only a host it does not name).

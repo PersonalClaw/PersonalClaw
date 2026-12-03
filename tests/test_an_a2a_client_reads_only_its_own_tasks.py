@@ -30,7 +30,7 @@ from personalclaw.inbound import a2a
 from personalclaw.workflows import store
 from personalclaw.workflows.models import OriginKind, RunOrigin, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What a run holds: no answer to anyone who did not start it may carry it.
 HELD = "what the run found"

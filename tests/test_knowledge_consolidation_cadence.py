@@ -28,6 +28,9 @@ from personalclaw.action_providers import knowledge_maintain_provider as kmp
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.knowledge import consolidation
 
+pytestmark = pytest.mark.quick
+
+
 # Six items the token metric (Jaccard, floor 0.30, no embedder) groups into ONE cluster of 6,
 # sized above the default `consolidate_min_cluster` of 5 so a raised floor has somewhere to bite.
 #

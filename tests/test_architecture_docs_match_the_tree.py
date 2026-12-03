@@ -16,7 +16,7 @@ import source_index
 from personalclaw.sandbox import _STANDARD_DIRS
 from personalclaw.shell_denylist import BUILTIN_DENIED_COMMAND_PATTERNS
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

@@ -34,6 +34,9 @@ from personalclaw.dashboard.handlers import loop_routes as H
 from personalclaw.loop import files as loop_files
 from personalclaw.planning import session as PS
 
+pytestmark = pytest.mark.quick
+
+
 #: The loop routes' home and the advance they start, from the lifecycle rail's own fixtures.
 _tmp_home = lifecycle._tmp_home
 advanced = lifecycle.advanced

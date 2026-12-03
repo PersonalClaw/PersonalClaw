@@ -33,6 +33,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 BOT = "Chlos Aide"
 OWNER = "Maya R. Chen"
 BOUND_MARKER = "BOUND-PROMPT-MARKER-7731"

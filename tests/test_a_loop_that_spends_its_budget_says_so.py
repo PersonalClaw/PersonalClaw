@@ -30,6 +30,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import Node, NodeKind, RunStatus, WorkflowRun
 from personalclaw.workflows.resilience import BUDGET_TRIPS
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = "general-project"
 TASK = "draft a short note describing what an agent could do this week"
 RUN_TIMEOUT = 20.0

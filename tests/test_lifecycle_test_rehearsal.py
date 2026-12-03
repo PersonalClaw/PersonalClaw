@@ -22,9 +22,13 @@ import pytest
 from personalclaw.hooks import HOOK_EVENT_USER_PROMPT_SUBMIT, ScriptHook, run_script_hook
 
 _IS_MACOS = platform.system() == "Darwin"
-pytestmark = pytest.mark.skipif(
-    not _IS_MACOS and platform.system() != "Linux", reason="bash provider tests need a POSIX shell"
-)
+pytestmark = [
+    pytest.mark.skipif(
+        not _IS_MACOS and platform.system() != "Linux",
+        reason="bash provider tests need a POSIX shell",
+    ),
+    pytest.mark.quick,
+]
 
 
 def _hook(**over) -> ScriptHook:

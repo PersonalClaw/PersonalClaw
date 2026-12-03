@@ -44,6 +44,9 @@ from personalclaw.manifest_reference import (
     _summary_for_method,
 )
 
+pytestmark = pytest.mark.deep
+
+
 REPO_ROOT = REPO
 OVERVIEW = REPO_ROOT / "docs" / "reference" / "api-overview.md"
 ROUTES_DOC = REPO_ROOT / PUBLISHED_ROUTE_REFERENCE

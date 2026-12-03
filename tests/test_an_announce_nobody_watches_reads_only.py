@@ -28,6 +28,9 @@ import pytest
 
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 #: What the turn stand-in asks the grants it finds: a write, and a read (``declared`` is the risk
 #: level a tool declares, which is all a read grant admits a call by).
 _WRITE = ("fs_write", "destructive")

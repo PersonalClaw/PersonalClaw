@@ -55,6 +55,8 @@ from personalclaw.action_providers.base import ActionContext
 from personalclaw.knowledge import consolidation, maintenance
 from personalclaw.knowledge.consolidation import Item, cluster_items, plan_consolidation
 
+pytestmark = pytest.mark.deep
+
 
 class _Reads:
     """What the planner hands the normalizing expression: one entry per step it reads."""

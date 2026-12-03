@@ -27,6 +27,9 @@ from personalclaw.triggers import grants
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 BRIEF = "Summarise my Inbox and my open tasks. Five bullets."
 
 

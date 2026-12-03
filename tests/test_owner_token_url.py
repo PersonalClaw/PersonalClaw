@@ -22,6 +22,9 @@ from aiohttp import web
 from personalclaw.dashboard import owner_token_url
 from personalclaw.dashboard.token_auth import generate_token, token_auth_middleware
 
+pytestmark = pytest.mark.quick
+
+
 _REPO = Path(__file__).resolve().parent.parent
 _INDEX = "<!doctype html><html><head><title>PersonalClaw</title></head><body></body></html>"
 

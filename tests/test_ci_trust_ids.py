@@ -19,7 +19,7 @@ import pytest
 
 from tools.ci import trust
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 SHA1 = "a" * 40
 SHA256 = "b" * 64

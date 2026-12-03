@@ -36,6 +36,9 @@ from personalclaw.local_models.sidecar import (
 )
 from tests.test_app_api import _app_src, _client, _consented_install
 
+pytestmark = pytest.mark.quick
+
+
 #: The documented example access key: a credential shape the log's mask knows.
 _KEY = "AKIAIOSFODNN7EXAMPLE"
 

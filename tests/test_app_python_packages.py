@@ -54,6 +54,9 @@ from packaging.utils import canonicalize_name
 from personalclaw.apps import app_manager, manager
 from personalclaw.apps.manifest import AppManifest
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures ──────────────────────────────────────────────────────────────────────
 
 

@@ -36,6 +36,9 @@ from personalclaw.packs.connectors import (
 from personalclaw.packs.import_ import import_pack
 from personalclaw.packs.installed import load_installed
 
+pytestmark = pytest.mark.quick
+
+
 # ── homes + fixtures ────────────────────────────────────────────────────────
 
 

@@ -23,7 +23,7 @@ import pytest
 from personalclaw import security
 from personalclaw.security import MaskConflict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: The AWS documentation's example access key, written twice with nothing between.
 KEY = "AKIAIOSFODNN7EXAMPLE"

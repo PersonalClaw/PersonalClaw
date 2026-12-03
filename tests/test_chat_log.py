@@ -23,6 +23,9 @@ from personalclaw.chat_log import ChatListing, ChatLog
 from personalclaw.history import TURN_ROLES, ConversationLog, summary_record
 from personalclaw.memory_writes import UNREADABLE
 
+pytestmark = pytest.mark.quick
+
+
 CORPUS = Path(__file__).parent / "fixtures" / "transcripts"
 FIXTURES = sorted(p.name for p in CORPUS.glob("*.jsonl"))
 DIFFERS = "switched_variant.jsonl"

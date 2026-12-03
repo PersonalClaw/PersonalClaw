@@ -29,6 +29,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 ROOT = REPO
 WORKFLOWS = ROOT / ".github" / "workflows"
 

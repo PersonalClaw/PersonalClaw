@@ -24,6 +24,9 @@ from personalclaw.llm.events import EVENT_COMPACTION_STATUS, EVENT_COMPLETE, Age
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 from personalclaw.model_windows import LOCAL_SERVED_CONTEXT_WINDOW
 
+pytestmark = pytest.mark.quick
+
+
 _SERVED = 32_768
 
 

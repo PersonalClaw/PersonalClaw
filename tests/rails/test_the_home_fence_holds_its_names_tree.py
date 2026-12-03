@@ -7,9 +7,13 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from rails_repo import REPO
 
 from personalclaw import owner_only
+
+pytestmark = pytest.mark.quick
+
 
 #: The modules that keep the security log's entries under a home.
 _KEEPERS = ("src/personalclaw/sel.py", "src/personalclaw/sel_intake.py")

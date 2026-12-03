@@ -39,6 +39,9 @@ from personalclaw.dashboard.handlers.skills import search_marketplaces_counted
 from personalclaw.skills.marketplace import SkillsRegistry
 from personalclaw.skills.native import NativeSkillsMarketplace
 
+pytestmark = pytest.mark.quick
+
+
 BUNDLED = ("grill", "artifacts", "presentations")
 
 

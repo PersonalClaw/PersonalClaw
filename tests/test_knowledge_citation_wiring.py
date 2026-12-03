@@ -41,6 +41,9 @@ from personalclaw.action_providers.knowledge_persist_provider import (
 from personalclaw.knowledge import semantics as sem
 from personalclaw.workflows.bindings import BindingContext, resolve
 
+pytestmark = pytest.mark.quick
+
+
 # ── the frozen contract, as a stand-in ──
 
 _MODULE_PATH = "personalclaw.knowledge.citations"

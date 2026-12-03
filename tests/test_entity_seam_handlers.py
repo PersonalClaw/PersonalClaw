@@ -23,6 +23,9 @@ from personalclaw.providers.registry import (
     reset_provider_registry,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # The types that are enable/disable + Settings seams only (no consumed registry
 # owned through this seam). Real-registry types are asserted separately.
 # ``channel`` graduated to a real handler (ChannelTypeHandler registers a

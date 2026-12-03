@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from ci_catalogue_steps import read
 from mobile_shell_shared import MOBILE, REPO_ROOT
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_mobile_tier_is_wired_the_way_the_ci_rail_requires():

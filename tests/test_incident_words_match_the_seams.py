@@ -35,6 +35,9 @@ from personalclaw.triggers import service as svc
 from personalclaw.triggers.models import Outcome, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 #: Due a minute before NOW: past it, but not so late that the slot is missed and reviewed.
 DUE = "2027-01-15T07:59:00+00:00"

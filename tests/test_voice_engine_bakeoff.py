@@ -15,6 +15,8 @@ import pytest
 from personalclaw.evals import voice_engine_bakeoff as vb
 from personalclaw.local_models import provider as lm_provider
 
+pytestmark = pytest.mark.quick
+
 
 def test_report_is_deterministic_and_omnivoice_wins() -> None:
     a = vb.run_bakeoff()

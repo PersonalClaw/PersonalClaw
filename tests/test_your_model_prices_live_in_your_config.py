@@ -33,6 +33,9 @@ from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import clear_rate, rate_for, rates_view, set_rate
 from personalclaw.usage_ledger import Attribution, recorder
 
+pytestmark = pytest.mark.quick
+
+
 SONNET = "global.anthropic.claude-sonnet-5-5"
 
 

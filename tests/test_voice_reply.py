@@ -16,6 +16,8 @@ from personalclaw.voice_reply import (
     voice_reply,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestStripMarkdown:
     def test_removes_code_blocks(self) -> None:

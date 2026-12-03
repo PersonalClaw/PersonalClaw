@@ -34,6 +34,9 @@ from personalclaw.llm.base import (
 )
 from personalclaw.llm.credentials import Credential
 
+pytestmark = pytest.mark.quick
+
+
 # ── Fakes for the openai SDK (mirror tests/test_provider_openai.py) ──────
 
 

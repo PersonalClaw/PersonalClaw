@@ -11,9 +11,13 @@ import ast
 from fnmatch import fnmatch
 from pathlib import Path
 
+import pytest
 import source_index
 from network_egress_hosts_shared import _CORE, _ROOT, _record_fetches, hosts_in
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _WEB = _ROOT / "web" / "src"
 

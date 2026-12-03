@@ -11,6 +11,9 @@ import pytest
 import personalclaw.preference_facets as pf
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 6, 15, tzinfo=timezone.utc)
 
 

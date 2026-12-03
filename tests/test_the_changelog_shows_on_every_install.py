@@ -25,7 +25,7 @@ import personalclaw
 from personalclaw import self_update
 from personalclaw.dashboard.handlers import updates
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 RELEASED = "# Changelog\n\n## [Unreleased]\n\n## [0.4.0] — 2026-12-01\n\n- **A fix.**\n"
 

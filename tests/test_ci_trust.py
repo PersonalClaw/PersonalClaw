@@ -6,9 +6,13 @@ is compared is real git objects, the way a trusted job reads them.
 
 from __future__ import annotations
 
+import pytest
 from ci_trust_shared import REPO
 
 from tools.ci import trust
+
+pytestmark = pytest.mark.quick
+
 
 # ── The definitions check ─────────────────────────────────────────────────────────────────────
 

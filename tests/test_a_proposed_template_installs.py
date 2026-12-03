@@ -23,6 +23,9 @@ import pytest
 from personalclaw.learning import installers, proposals, template_install
 from personalclaw.learning.detectors import Action, Candidate, GateDecision
 
+pytestmark = pytest.mark.quick
+
+
 STEPS = [
     "Fetch the changes merged in {{week}}",
     "Group the result by project",

@@ -43,6 +43,9 @@ from personalclaw.record_ids import (
     require_safe_record_id,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # Every id shape that must be refused. Each entry is (id, why) so a failure names the
 # evasion rather than just an index.
 UNSAFE_IDS: list[tuple[object, str]] = [

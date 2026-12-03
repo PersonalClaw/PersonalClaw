@@ -39,6 +39,8 @@ from personalclaw.knowledge.pipeline.runner import ingest_item
 from personalclaw.knowledge.readers import PdfLine, PdfStructure
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     return asyncio.run(coro)

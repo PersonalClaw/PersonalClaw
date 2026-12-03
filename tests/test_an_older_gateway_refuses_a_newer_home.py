@@ -40,6 +40,9 @@ import pytest
 from personalclaw import cli_server, gateway_base, restart_request, seed
 from personalclaw.env import forget_launch_variable
 
+pytestmark = pytest.mark.deep
+
+
 #: How long a start may take to say it serves, or to exit.
 _WAIT_SECS = 60.0
 

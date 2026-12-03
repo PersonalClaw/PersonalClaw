@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import inspect
 
+import pytest
 import source_index
 from action_provider_chokepoints_shared import (
     EXECUTION_SITES,
@@ -19,6 +20,9 @@ from action_provider_chokepoints_shared import (
     _reaches_the_registry,
     _source,
 )
+
+pytestmark = pytest.mark.deep
+
 
 #: The functions that call the hand dispatch, each after it has established that you asked: `/run`
 #: once `run_source.of_request` says the run is yours, your answer once `approval_answer` let it

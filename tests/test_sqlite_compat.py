@@ -9,7 +9,11 @@ from __future__ import annotations
 
 import sqlite3 as _stdlib_sqlite
 
+import pytest
+
 from personalclaw import sqlite_compat
+
+pytestmark = pytest.mark.quick
 
 
 def test_all_consumers_share_this_binding():

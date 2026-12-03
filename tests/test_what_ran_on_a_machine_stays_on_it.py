@@ -36,6 +36,9 @@ from personalclaw.durability.shards import export_shards
 from personalclaw.durability.sync_cycle import run_sync_cycle
 from tests.test_durability_sync_cycle import SharedStore
 
+pytestmark = pytest.mark.quick
+
+
 RAN_HERE = (
     "workflow_runs_db",
     "workflow_runs",

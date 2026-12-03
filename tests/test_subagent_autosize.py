@@ -1,5 +1,7 @@
 """Tests for host-aware subagent concurrency auto-sizing (max_subagents=0)."""
 
+import pytest
+
 from personalclaw import subagent_sizing
 from personalclaw.subagent_sizing import (
     _AUTO_CEILING,
@@ -7,6 +9,8 @@ from personalclaw.subagent_sizing import (
     _MAX_CONCURRENT,
     resolve_max_subagents,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def test_explicit_value_passes_through(monkeypatch):

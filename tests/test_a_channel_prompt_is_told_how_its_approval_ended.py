@@ -29,6 +29,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "achat"
 
 

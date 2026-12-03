@@ -19,6 +19,8 @@ from personalclaw.loop import watchdog as W
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.tasks import registry
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_stores(monkeypatch, tmp_path):

@@ -20,6 +20,9 @@ from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 _NOW = "The automation as it is now (it may have changed since this run):"
 
 

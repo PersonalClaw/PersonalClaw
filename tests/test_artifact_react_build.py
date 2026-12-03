@@ -63,6 +63,9 @@ from personalclaw.artifacts.deploy import ArtifactDeployStore
 from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.deep
+
+
 #: The soft NOFILE this file installs on ITSELF before probing a child. It is a literal
 #: chosen here, which is what makes it a floor rather than a restatement of the value it
 #: is meant to pin: a child that reports 4321 inherited our limit and therefore did NOT

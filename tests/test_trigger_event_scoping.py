@@ -8,6 +8,8 @@ server-sourced answer instead of inventing a second vocabulary.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.hooks import HOOK_EVENTS
 from personalclaw.triggers.events import (
     AGENT_SCOPED_EVENTS,
@@ -15,6 +17,8 @@ from personalclaw.triggers.events import (
     verify_agent_scoping,
 )
 from personalclaw.triggers.lifecycle_fire import BUILDERS
+
+pytestmark = pytest.mark.quick
 
 
 def test_every_declared_event_is_classified_exactly_once():

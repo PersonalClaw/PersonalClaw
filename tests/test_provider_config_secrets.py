@@ -25,6 +25,9 @@ from provider_config_secrets_shared import _client, _config_file, _save
 
 from personalclaw.apps.secret_fields import SECRET_MASK
 
+pytestmark = pytest.mark.quick
+
+
 _SECRET = "fake-bot-token-1"
 
 

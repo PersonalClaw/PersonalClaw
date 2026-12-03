@@ -25,6 +25,10 @@ import subprocess
 from pathlib import Path
 
 import nested_pytest
+import pytest
+
+pytestmark = pytest.mark.deep
+
 
 _TESTS_DIR = Path(__file__).resolve().parent
 

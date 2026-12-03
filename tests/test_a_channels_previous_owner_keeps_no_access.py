@@ -31,7 +31,7 @@ from personalclaw.config.credentials import owner_id_credential
 from personalclaw.config.loader import CRED_OWNER_ID
 from personalclaw.sdk.channel import CANNED_OWNER_PAIRED_REPLY, owner_id_for, paired_owner
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 PROVIDER = "achat"
 BEFORE = "U0BEFORE"

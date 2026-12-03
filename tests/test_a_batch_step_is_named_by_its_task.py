@@ -14,10 +14,15 @@ is FOR (its objective) — prose the author wrote for a reader — and never by 
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.dashboard.approval_state import _who_asked
 from personalclaw.workflows import store
 from personalclaw.workflows.batch_compile import compile_batch, leaf_from_item, leaf_item_schema
 from personalclaw.workflows.models import WorkflowRun
+
+pytestmark = pytest.mark.quick
+
 
 #: The task text the measured batch sent, with an invented home folder.
 TASK = (

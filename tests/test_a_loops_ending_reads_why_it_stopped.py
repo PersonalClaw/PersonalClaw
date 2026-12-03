@@ -36,6 +36,9 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 TEMPLATE = "general-project"
 RUN_TIMEOUT = 20.0
 JUDGE_PROMPT = "You are verifying work you did not do"

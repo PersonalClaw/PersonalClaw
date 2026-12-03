@@ -17,6 +17,9 @@ from ci_trust_shared import REPO
 
 from tools.ci import trust
 
+pytestmark = pytest.mark.deep
+
+
 _WORKFLOW = """\
 name: CI
 on:

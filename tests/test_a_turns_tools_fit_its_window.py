@@ -14,12 +14,17 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
+
 from personalclaw.agents.native.runtime import NativeAgentRuntime
 from personalclaw.agents.native.tool_retrieval import ToolRetriever
 from personalclaw.agents.provider import AgentRuntimeDefinition
 from personalclaw.context import USER_REQUEST_MARKER
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
+
+pytestmark = pytest.mark.quick
+
 
 #: The tools every turn keeps whatever it asks (``tool_retrieval._CORE_NAMES``).
 _CORE = ("bash", "read_file", "write_file", "edit_file", "grep", "glob", "list_dir")

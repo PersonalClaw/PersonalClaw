@@ -16,6 +16,9 @@ import pytest
 from tools.ci import catalogue, merge_controller, merge_verdict
 from tools.ci import plan as planner
 
+pytestmark = pytest.mark.quick
+
+
 _REPO = "PersonalClaw/PersonalClaw"
 _RULES = f"/repos/{_REPO}/rules/branches/main?per_page=100"
 

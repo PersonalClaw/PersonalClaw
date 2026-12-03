@@ -25,6 +25,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.config.edit_spec import LOOSEN_TITLE
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = "researcher"
 
 #: What the owner is asked to agree to, the sentence the consent dialog shows.

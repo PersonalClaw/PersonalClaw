@@ -45,6 +45,9 @@ import pytest
 from personalclaw.config.loader import AppConfig, config_path
 from personalclaw.config.migrations import apply_config_migrations, load_and_persist_migrations
 
+pytestmark = pytest.mark.deep
+
+
 #: A config.json that is genuinely PRE-migration, so the migration has a reason to write.
 #: ``default_agent`` naming an agent that does not exist is one of the conditions the
 #: migration repairs ("if not cfg.default_agent or cfg.default_agent not in cfg.agents"),

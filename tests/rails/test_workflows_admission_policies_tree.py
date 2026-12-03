@@ -11,7 +11,11 @@ import ast
 import inspect
 from pathlib import Path
 
+import pytest
+
 from personalclaw.workflows.admission import Lease
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_lease_policy_decides_with_the_pools_own_acquire():

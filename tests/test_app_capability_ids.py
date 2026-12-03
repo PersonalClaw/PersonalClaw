@@ -21,6 +21,8 @@ import pytest
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers.registry import ProviderRegistry
 
+pytestmark = pytest.mark.quick
+
 
 def _manifest(**fields: Any) -> AppManifest:
     base: dict[str, Any] = {

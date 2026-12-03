@@ -30,6 +30,9 @@ from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:nightly-check"
 
 

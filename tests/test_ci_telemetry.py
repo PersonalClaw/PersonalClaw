@@ -20,6 +20,9 @@ import pytest
 
 from tools.ci import telemetry, verdict
 
+pytestmark = pytest.mark.deep
+
+
 RUN = 500
 
 

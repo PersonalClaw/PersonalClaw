@@ -32,6 +32,9 @@ from personalclaw.sync_transports.base import (
     SyncTransportProvider,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: An invented passphrase: the tests assert it never appears in anything the gateway says.
 PASSPHRASE = "invented-sync-passphrase-for-a-test-7c41"
 

@@ -9,10 +9,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
 from workflows_validator_supervisor_shared import _count_policy_callers
 
 from personalclaw.workflows import supervisor_policy as sp
+
+pytestmark = pytest.mark.deep
 
 
 def _census() -> tuple[dict[str, int], int]:

@@ -24,6 +24,9 @@ import pytest
 
 from personalclaw.agents.native.builtin_tools import PLATFORM_CATEGORIES, NativeBuiltinToolProvider
 
+pytestmark = pytest.mark.quick
+
+
 _WEEK = "Notes/Garden/Weekly/2026-W40.md"
 
 

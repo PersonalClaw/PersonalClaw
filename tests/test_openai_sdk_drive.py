@@ -29,6 +29,9 @@ from aiohttp.test_utils import TestServer
 from personalclaw.inbound import auth
 from personalclaw.inbound import openai_dialect as dialect
 
+pytestmark = pytest.mark.deep
+
+
 openai_sdk = pytest.importorskip(
     "openai", reason="the `openai` extra is not installed — the SDK drive is UNVERIFIED here"
 )

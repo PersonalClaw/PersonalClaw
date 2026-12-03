@@ -40,6 +40,9 @@ from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 from personalclaw.llm.registry import ProviderEntry
 from personalclaw.llm_helpers import failure_clause, humanize_provider_error
 
+pytestmark = pytest.mark.deep
+
+
 APP_NAME = "ollama-models"
 ENDPOINT = "http://127.0.0.1:11434"
 

@@ -41,6 +41,8 @@ import pytest
 from personalclaw.action_providers import knowledge_retrieve_provider as P
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 class _NoEmbedder:
     """Stands in for `HybridRetriever` when no embedding model is available.

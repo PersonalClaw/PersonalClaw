@@ -26,6 +26,8 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class _Timeline:
     """The provider's approve/reject calls and the audit rows, in the order they happened."""

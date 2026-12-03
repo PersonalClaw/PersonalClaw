@@ -10,10 +10,13 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from session_share_shared import _share_call_sites
 
 import personalclaw
+
+pytestmark = pytest.mark.deep
 
 
 def _core_sources() -> dict[str, str | ast.Module]:

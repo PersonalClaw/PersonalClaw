@@ -31,6 +31,9 @@ from personalclaw.loop.manager import loop_spend, session_key, task_session_key,
 from personalclaw.loop.plan_walkthrough import planner_session_key
 from personalclaw.usage_ledger import TurnUsage
 
+pytestmark = pytest.mark.quick
+
+
 #: Two loop ids where one is a strict prefix of the other, as a STRING. `store._LOOP_ID_RE` mints
 #: 8 hex chars, so two real ids cannot collide today — but the ledger accepts whatever
 #: `session_key` a writer hands it, and the selection must be unambiguous on its own terms rather

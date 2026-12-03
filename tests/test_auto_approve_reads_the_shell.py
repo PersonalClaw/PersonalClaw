@@ -31,7 +31,7 @@ import pytest
 from personalclaw import shell_syntax
 from personalclaw.hooks import TOOL_AUTO_APPROVE, TOOL_DENY, HookManager, HooksConfig
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The characters every operator and redirect the reader emits is spelled with. None is longer than

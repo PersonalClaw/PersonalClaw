@@ -10,7 +10,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw import cli_run, home_gateway, run_result, turns
+
+pytestmark = pytest.mark.quick
+
 
 _AT = "2026-11-25T10:00:00+00:00"
 

@@ -29,6 +29,9 @@ from personalclaw.llm.registry import ProviderEntry, get_default_registry, reset
 from personalclaw.rooms import store, turn
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
+
 RUNTIME = "acp:scripted-cli"
 CHOSEN = "careful-coder"
 #: The binding the member picker saves for that agent (``ensureBindableAgentName``'s name).

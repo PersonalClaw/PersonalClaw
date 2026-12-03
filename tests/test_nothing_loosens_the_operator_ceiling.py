@@ -45,6 +45,8 @@ from test_a_tool_call_is_audited_as_it_was_decided import (
 from personalclaw.guardrails import ceiling as C
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def ceiling(tmp_path, monkeypatch):

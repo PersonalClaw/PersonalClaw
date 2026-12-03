@@ -41,6 +41,9 @@ from personalclaw.triggers import wakeup as WK
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 NOW = 1_800_000_000.0
 
 

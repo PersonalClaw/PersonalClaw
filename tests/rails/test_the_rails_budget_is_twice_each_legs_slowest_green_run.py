@@ -14,9 +14,13 @@ here, with the cap beside it.
 
 from __future__ import annotations
 
+import pytest
 from ci_catalogue_steps import read
 
 from tools.ci import catalogue, jobs, rails_census
+
+pytestmark = pytest.mark.quick
+
 
 #: Each rails leg's slowest run-job step on a green merge.yml run, in seconds, and that run: the
 #: slowest of merge.yml's last 40 runs on 2026-11-11, 24 to 26 green runs a leg.

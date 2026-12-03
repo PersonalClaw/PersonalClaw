@@ -29,7 +29,7 @@ from personalclaw.apps import capability_switches
 from personalclaw.apps.capability_switches import Repair, status_of
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 SOCKET = _provider("connection", "socket", "Keep the mail connection open")
 INBOX = _provider("inbox", "inbox", "Mail in your Inbox")

@@ -10,6 +10,8 @@ from personalclaw.browse import plans as bp
 from personalclaw.browse.target import TARGET_USER_BROWSER
 from personalclaw.guardrails.autonomy import RUNG_AUTONOMOUS, RUNG_DRAFT_ONLY, RUNG_ONE_TAP
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def plan_home(tmp_path, monkeypatch):

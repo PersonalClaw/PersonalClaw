@@ -21,6 +21,9 @@ from personalclaw.dashboard.chat import _flush_segment, _prepare_messages
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.deep
+
+
 # ── Helpers ──
 
 

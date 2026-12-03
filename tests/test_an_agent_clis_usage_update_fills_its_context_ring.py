@@ -19,6 +19,8 @@ from test_context_pct_honesty import _metadata, _mk_session, _run_turn
 from personalclaw.acp import translate
 from personalclaw.acp.types import METHOD_SESSION_UPDATE, JsonRpcMessage
 
+pytestmark = pytest.mark.quick
+
 
 def _usage(session_id: str, **update: object) -> JsonRpcMessage:
     return JsonRpcMessage(

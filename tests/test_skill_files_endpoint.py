@@ -25,6 +25,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import skills as skills_h
 
+pytestmark = pytest.mark.quick
+
 
 def _make_skill(root: Path, name: str, files: dict[str, str]) -> Path:
     skill_dir = root / name

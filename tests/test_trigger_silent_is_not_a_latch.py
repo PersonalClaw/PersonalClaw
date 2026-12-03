@@ -40,6 +40,9 @@ from personalclaw.triggers.models import Trigger, parse_trigger
 from personalclaw.triggers.schedule_view import channel_of, is_silent
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 CHANNEL = "channel:fakechat:C0123456789"
 
 

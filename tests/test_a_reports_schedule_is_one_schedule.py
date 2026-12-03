@@ -40,6 +40,9 @@ from personalclaw.triggers import tools as T
 from personalclaw.triggers.scheduling import Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 MONDAY_8 = "0 8 * * 1"
 FRIDAY_0328 = "28 3 * * 5"
 TORONTO = "America/Toronto"

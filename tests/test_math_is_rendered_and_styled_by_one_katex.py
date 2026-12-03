@@ -23,6 +23,11 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 _ROOT = Path(__file__).resolve().parents[1]
 _LOCKFILE = _ROOT / "package-lock.json"
 _WEB_MANIFEST = _ROOT / "web" / "package.json"

@@ -21,6 +21,9 @@ import pytest
 
 import personalclaw.config.loader as loader
 
+pytestmark = pytest.mark.deep
+
+
 #: What the stub app declares: an invented adapter key, as an app would name its own.
 META = {"stubAgent": {"options": {"configSources": ["own"]}}}
 

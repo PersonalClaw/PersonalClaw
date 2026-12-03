@@ -52,6 +52,9 @@ from tests.loopback_model_endpoint import (
     whole_answer,
 )
 
+pytestmark = pytest.mark.deep
+
+
 pytest.importorskip("openai", reason="the `openai` extra is not installed: the SDK drive is unrun")
 
 QUESTION = "Summarize the Q3 numbers."

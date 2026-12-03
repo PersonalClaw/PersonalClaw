@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw.dashboard import views_store as store
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

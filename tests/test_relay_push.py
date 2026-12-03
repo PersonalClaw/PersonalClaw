@@ -25,6 +25,9 @@ import pytest
 from personalclaw import push
 from personalclaw.config.loader import config_dir
 
+pytestmark = pytest.mark.quick
+
+
 # ── Fixtures (verbatim in shape) ─────────────────────────────────────────────
 
 

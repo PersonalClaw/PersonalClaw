@@ -35,7 +35,7 @@ from personalclaw.workflows.resilience import ESCALATION_OPTIONS
 
 _isolated_home = workflow_escalation_is_reported_shared._isolated_home
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

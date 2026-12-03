@@ -35,6 +35,9 @@ from personalclaw.workflows import store
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.quick
+
+
 NAME = "triage-inbox"
 
 

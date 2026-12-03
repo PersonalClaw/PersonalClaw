@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 
 from personalclaw import mcp_workflows
+
+pytestmark = pytest.mark.quick
+
 
 _HANDLERS = source_index.REPO / "src" / "personalclaw" / "workflows" / "handlers.py"
 

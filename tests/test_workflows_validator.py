@@ -23,6 +23,8 @@ from personalclaw.workflows.validator import (
     validate_spec,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _codes(spec: dict, *, strict: bool = False) -> set[str]:
     return {i.code for i in validate_spec(spec, strict=strict).issues}

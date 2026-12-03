@@ -26,6 +26,9 @@ from personalclaw.packs import import_ as pack_import
 from personalclaw.packs.build import build_pack
 from personalclaw.packs.import_ import PackImportRefused, import_pack, inspect_pack
 
+pytestmark = pytest.mark.quick
+
+
 # A bidirectional-override codepoint — the scanner classes this DANGEROUS on ANY surface
 # (SKILL.md included). Not a credential, so the export content-scan ships it unchanged.
 _BIDI = "‮"

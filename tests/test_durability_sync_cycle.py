@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import sqlite3
 
+import pytest
+
 from personalclaw.durability.registry import REGISTRY_KEY
 from personalclaw.durability.sync_cycle import read_registry, run_sync_cycle
 from personalclaw.sync_transports.base import (
@@ -20,6 +22,8 @@ from personalclaw.sync_transports.base import (
     SyncObject,
     SyncTransportProvider,
 )
+
+pytestmark = pytest.mark.quick
 
 
 class SharedStore(SyncTransportProvider):

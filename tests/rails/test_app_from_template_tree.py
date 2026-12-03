@@ -17,6 +17,9 @@ from app_from_template_shared import _args
 
 from personalclaw.cli_app_new import ScaffoldError, app_cmd, from_template, scaffold
 
+pytestmark = pytest.mark.quick
+
+
 local_archive_server = app_from_template_shared.local_archive_server
 
 

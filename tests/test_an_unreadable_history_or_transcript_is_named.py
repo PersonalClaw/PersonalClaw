@@ -28,6 +28,9 @@ from personalclaw.onboarding_import.model import ImportCategory, NotImported
 from personalclaw.onboarding_import.sources import claude_code, codex
 from personalclaw.onboarding_import.sources.common import SessionUnreadable
 
+pytestmark = pytest.mark.quick
+
+
 DENIED = "could not be read (Permission denied)"
 
 

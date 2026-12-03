@@ -10,8 +10,12 @@ from __future__ import annotations
 import ast
 
 import general_kind_as_run_shared
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _isolated = general_kind_as_run_shared._isolated
 

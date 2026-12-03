@@ -21,6 +21,9 @@ import pytest
 
 from personalclaw import manifest_reference
 
+pytestmark = pytest.mark.quick
+
+
 _ROUTES = '''
 from handlers import api_later
 

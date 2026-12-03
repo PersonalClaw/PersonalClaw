@@ -7,11 +7,15 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 # Imported before the test runs: the probe imports the SDK at install.
 import personalclaw.sdk.tool  # noqa: F401
+
+pytestmark = pytest.mark.deep
+
 
 #: The one module that attaches a sink, and the one process that is not the gateway and
 #: keeps its own console (the availability probe's child, which must not open gateway.log).

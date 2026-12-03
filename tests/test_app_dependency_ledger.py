@@ -18,6 +18,8 @@ from personalclaw.apps import app_manager, dependency_ledger, manager
 from personalclaw.apps.dependency_ledger import DepDisposition
 from personalclaw.apps.manifest import AppManifest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_apps(tmp_path, monkeypatch):

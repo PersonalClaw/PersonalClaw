@@ -16,8 +16,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.providers.instance_routes import _probe_failure
+
+pytestmark = pytest.mark.quick
 
 
 def _body(resp) -> dict:

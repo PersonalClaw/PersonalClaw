@@ -29,6 +29,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
+
 # The two entries a worker axis and a judge axis resolve to. They MUST differ — every
 # independence assertion below is meaningless if the fixture hands both axes one entry.
 WORKER_ENTRY = "worker-model-weak"

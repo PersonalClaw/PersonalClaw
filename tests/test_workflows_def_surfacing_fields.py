@@ -23,6 +23,8 @@ from personalclaw.workflows.pool import SurfaceRoute
 from personalclaw.workflows.surfacing import SurfaceMode
 from personalclaw.workflows.surfacing_channels import Escalation
 
+pytestmark = pytest.mark.quick
+
 
 def _meta(**kw) -> DefMetadata:
     return DefMetadata.from_dict(kw)

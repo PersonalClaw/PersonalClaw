@@ -67,6 +67,9 @@ from personalclaw.browse.loop import (
 from personalclaw.browse.page import DISPATCH_MOUSE_EVENT, CdpPageDriver, PageActionError
 from personalclaw.browse.sentinels import ClickAction, ClickVisionAction, parse_sentinel
 
+pytestmark = pytest.mark.deep
+
+
 #: The step's fixture: the sole interactive control is drawn on a canvas, plus an image-map for good
 #: measure. Neither yields an ``ElementRef`` — asserted, not assumed, in the first test.
 CANVAS_PAGE = """<!doctype html><html><head><title>Seat map</title></head><body>

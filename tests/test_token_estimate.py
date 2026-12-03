@@ -31,6 +31,9 @@ from personalclaw.token_estimate import (
     NOMINAL_CHARS_PER_TOKEN,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: The four modules that divided by a bare literal with no constant at all — the half of
 #: the clause a name-only census cannot see.
 _BARE_DIVISOR_FILES = (

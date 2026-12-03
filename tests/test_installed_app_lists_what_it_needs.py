@@ -17,6 +17,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
+
 COMFYUI = {
     "name": "ComfyUI",
     "why": "Every image is made by a ComfyUI server running on this machine.",

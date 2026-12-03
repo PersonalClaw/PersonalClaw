@@ -22,6 +22,8 @@ import pytest
 from personalclaw.hooks import HOOK_EVENTS, LIFECYCLE_EVENT_CATALOG
 from personalclaw.triggers import lifecycle_fire as L
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def spy_store(tmp_path, monkeypatch):

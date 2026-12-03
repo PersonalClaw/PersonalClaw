@@ -40,6 +40,9 @@ from personalclaw.documents.model import Block, DocumentModel, Run
 from personalclaw.documents.model_json import document_to_dict
 from personalclaw.documents.writers.docx_writer import render_docx
 
+pytestmark = pytest.mark.deep
+
+
 DOCX_MIME = mime_for_ext("docx")
 
 

@@ -37,6 +37,9 @@ from test_work_phase_classifier import CHAT, _answer, _call, _gateway_events, _W
 
 from personalclaw.dashboard import chat_phase
 
+pytestmark = pytest.mark.deep
+
+
 #: The app that reads the list, the chat it started, and an app that does not declare the route.
 APP = "probe-running"
 UNDECLARED_APP = "probe-silent"

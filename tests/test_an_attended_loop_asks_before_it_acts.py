@@ -30,6 +30,8 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLME
 from personalclaw.loop import manager, store
 from personalclaw.loop.loop import Loop
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _tmp_home(monkeypatch, tmp_path):

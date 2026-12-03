@@ -22,6 +22,9 @@ import pytest
 from personalclaw.task_modes import resolve_effective_risk
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, risk_from_annotations
 
+pytestmark = pytest.mark.quick
+
+
 # ── resolve_effective_risk: per-invocation risk ──
 # (declared, title, tool_kind, tool_input, expected)
 _RESOLVE_CASES = [

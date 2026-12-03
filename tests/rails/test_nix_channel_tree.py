@@ -7,8 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import yaml
 from nix_channel_shared import REPO_ROOT
+
+pytestmark = pytest.mark.quick
+
 
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "nix.yml"
 

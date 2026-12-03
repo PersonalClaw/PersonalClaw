@@ -37,6 +37,9 @@ from fresh_interpreter import measure
 
 from personalclaw import sqlite_compat
 
+pytestmark = pytest.mark.quick
+
+
 #: Ubuntu 22.04's SQLite, which has FTS5 and JSON1 and is older than the stores need.
 _OLDER = (3, 37, 2)
 

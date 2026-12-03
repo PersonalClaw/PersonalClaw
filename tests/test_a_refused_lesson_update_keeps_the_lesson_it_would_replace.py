@@ -32,6 +32,9 @@ from personalclaw.memory_lint import lint_memory
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 #: What she taught, and an update that says the same and more, so it would replace it.
 TAUGHT = "Keep the seed trays on the north bench"
 UPDATE = "Keep the seed trays on the north bench, out of the wind"

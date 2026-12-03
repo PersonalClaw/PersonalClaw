@@ -29,6 +29,8 @@ from personalclaw.loop import kinds, manager, store, tasks_link
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.loop.manager import session_key, task_session_key
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _tmp_home(monkeypatch, tmp_path):

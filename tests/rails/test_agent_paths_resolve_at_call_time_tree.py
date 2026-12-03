@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_dead_mcp_json_constant_is_gone() -> None:

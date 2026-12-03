@@ -27,6 +27,8 @@ from unittest.mock import patch
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def unreadable_ceiling(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

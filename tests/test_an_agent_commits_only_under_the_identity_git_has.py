@@ -40,6 +40,9 @@ from test_an_unattended_run_stays_inside_its_bounds import _run as _native_turn
 from personalclaw import run_bounds
 from personalclaw.command_effects import command_effects
 
+pytestmark = pytest.mark.deep
+
+
 #: The helper's own command, as it ran (its name and address stood in for).
 MADE_UP = (
     "git -c user.name='Ann Lee' -c user.email='ann@acme.example' commit -s -m 'docs: fix README'"

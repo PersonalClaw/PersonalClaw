@@ -11,6 +11,9 @@ from __future__ import annotations
 import pytest
 from library_shared import client, isolate, knowledge_store, metadata, project
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "dashboard:chat-garden"
 
 

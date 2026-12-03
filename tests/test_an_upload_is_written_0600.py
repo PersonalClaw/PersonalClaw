@@ -17,6 +17,9 @@ import pytest
 
 from personalclaw.uploads.store import UploadStore
 
+pytestmark = pytest.mark.quick
+
+
 _MB = 1024 * 1024
 
 

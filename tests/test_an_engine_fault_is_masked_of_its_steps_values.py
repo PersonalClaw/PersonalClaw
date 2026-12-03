@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 VALUE = "ev-8d1f02aa-ORCHARD-FAULT-VALUE"
 

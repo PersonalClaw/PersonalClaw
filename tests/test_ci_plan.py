@@ -19,6 +19,9 @@ from tools.ci import catalogue
 from tools.ci import plan as planner
 from tools.ci import workflows
 
+pytestmark = pytest.mark.deep
+
+
 _TEXT = """
 [tier.merge]
 jobs = [

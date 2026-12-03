@@ -16,6 +16,9 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOW = REPO / ".github" / "workflows" / "dependency-review.yml"
 _ACTION = "actions/dependency-review-action@"
 #: The one event it runs on: no workflow runs on ``pull_request_target`` (#3908).

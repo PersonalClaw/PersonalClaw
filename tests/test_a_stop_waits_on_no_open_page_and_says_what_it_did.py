@@ -29,6 +29,9 @@ from personalclaw import restart_request, shutdown_event
 from personalclaw.config.loader import AppConfig
 from personalclaw.gateway import GatewayOrchestrator
 
+pytestmark = pytest.mark.deep
+
+
 #: Well inside the stop's own time limit (10 s), and far from it: the stop that waited out a
 #: page's stream took all ten.
 _PROMPT_SECS = 5.0

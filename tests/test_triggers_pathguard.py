@@ -29,6 +29,8 @@ from personalclaw.triggers.pathguard import (
 )
 from personalclaw.triggers.screen import capability_allows
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def tree(tmp_path):

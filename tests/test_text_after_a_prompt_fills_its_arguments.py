@@ -25,6 +25,9 @@ from personalclaw.dashboard.chat import _expand_prompt_mention
 from personalclaw.onboarding_import.sources.claude_code import command_prompt
 from personalclaw.onboarding_import.sources.codex import prompt_template
 
+pytestmark = pytest.mark.quick
+
+
 STANDUP = (
     "Summarise what changed since yesterday.\n\n"
     "For each repo in $ARGUMENTS (default: the current directory):\n"

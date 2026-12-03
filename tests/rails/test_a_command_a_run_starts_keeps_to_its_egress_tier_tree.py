@@ -7,6 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 #: The sandbox's launch of a command a run starts, which reads the run's tier: every site that runs
 #: a command someone wrote calls one of these before it spawns.
 _THE_LAUNCH = ("wrap_argv", "egress_bound_argv")

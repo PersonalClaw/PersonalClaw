@@ -25,6 +25,8 @@ from personalclaw import cli_server, container_host, gateway_base
 from personalclaw.service import controller, linux, macos
 from personalclaw.service.common import Platform, current_platform
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def in_the_image(monkeypatch: pytest.MonkeyPatch) -> None:

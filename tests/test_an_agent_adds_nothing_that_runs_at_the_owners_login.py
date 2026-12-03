@@ -32,7 +32,7 @@ from test_an_agent_changes_nothing_git_or_her_shell_runs_as_her import (  # noqa
 
 from personalclaw import owner_only
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What a refusal of a change to one says.
 LOGINS = "is where the owner's system keeps what it runs as the owner at every login"

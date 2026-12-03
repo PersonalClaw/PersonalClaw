@@ -35,6 +35,9 @@ import pytest
 
 from personalclaw.local_models import fit
 
+pytestmark = pytest.mark.quick
+
+
 _MB = 1024 * 1024
 _GB = 1024 * 1024 * 1024
 

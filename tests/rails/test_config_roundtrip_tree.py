@@ -10,10 +10,14 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+import pytest
 import source_index
 from rails_repo import REPO
 
 from personalclaw.config.loader import AppConfig
+
+pytestmark = pytest.mark.quick
+
 
 _CONFIG_DOC = REPO / "docs" / "reference" / "configuration.md"
 

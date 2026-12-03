@@ -47,6 +47,9 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── door 1: AcpClient — the chokepoint every mode path crosses ────────────────
 
 

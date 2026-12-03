@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 from mcp_read_only_trust_has_one_read_shared import (
     _STANDING_READERS,
@@ -19,6 +20,8 @@ from mcp_read_only_trust_has_one_read_shared import (
     _record_reads,
     _standing_reads,
 )
+
+pytestmark = pytest.mark.deep
 
 
 def _tree() -> tuple[tuple[Path, str, ast.Module], ...]:

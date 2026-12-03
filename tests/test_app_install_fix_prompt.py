@@ -23,7 +23,7 @@ import pytest
 from personalclaw import security
 from personalclaw.apps import app_manager, manager
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

@@ -22,8 +22,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from ci_catalogue_steps import read
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 REPO_ROOT = REPO
 ROOT_PKG = REPO_ROOT / "package.json"

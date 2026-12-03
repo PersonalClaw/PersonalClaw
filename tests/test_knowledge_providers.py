@@ -23,6 +23,8 @@ from personalclaw.action_providers.knowledge_retrieve_provider import (
     _evidence_for,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

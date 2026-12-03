@@ -10,7 +10,11 @@ it names the file that holds them.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.memory import MemoryStore
+
+pytestmark = pytest.mark.quick
 
 
 def test_preferences_over_their_room_are_cut_between_lines_and_the_rest_is_counted(tmp_path):

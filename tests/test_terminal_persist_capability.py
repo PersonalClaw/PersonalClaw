@@ -21,6 +21,9 @@ from personalclaw import tmux_substrate
 from personalclaw.dashboard.handlers import terminal
 from tests.test_terminal_handler import _make_request  # noqa: F401  (shared request builder)
 
+pytestmark = pytest.mark.quick
+
+
 _enabled = terminal_persist_capability_shared._enabled
 
 

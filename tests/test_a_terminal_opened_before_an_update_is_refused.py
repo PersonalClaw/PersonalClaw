@@ -25,7 +25,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import tmux_substrate
 from personalclaw.dashboard.handlers import terminal
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 LEGACY = "0123456789ab"
 SENTENCE = "This terminal was opened before an update; open a new one."

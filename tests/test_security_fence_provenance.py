@@ -21,7 +21,7 @@ import pytest
 
 from personalclaw.security import fence_untrusted
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _tag(text: str) -> str:

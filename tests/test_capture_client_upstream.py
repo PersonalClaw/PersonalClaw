@@ -35,6 +35,9 @@ from signed_in_sessions import without_sign_in
 from personalclaw.inbound import auth
 from personalclaw.inbound import capture_proxy as proxy
 
+pytestmark = pytest.mark.quick
+
+
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 
 _PROVIDER_SECRET = "fake-key-provider-only-secret"

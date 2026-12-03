@@ -25,6 +25,9 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.models import Node, walk
 from personalclaw.workflows.tick import _resolve_items
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = "rich-ingest"
 
 #: Each persist fan-out and the lens it reads. Named rather than derived from an id prefix, so a

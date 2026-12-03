@@ -20,6 +20,9 @@ import pytest
 
 from tools.ci import tree_tested as tt
 
+pytestmark = pytest.mark.quick
+
+
 REPO = "example/project"
 SHA = "a" * 40
 BEFORE = "b" * 40

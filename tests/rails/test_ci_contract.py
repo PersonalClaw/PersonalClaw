@@ -60,6 +60,9 @@ from tools.ci import plan as ci_plan
 from tools.ci import rails_census, shards, shell_installs, supply_chain, verdict
 from tools.ci import workflows as ci_workflows
 
+pytestmark = pytest.mark.deep
+
+
 #: An exact release, ``X.Y.Z``.
 _EXACT = re.compile(r"\d+\.\d+\.\d+")
 
@@ -9418,6 +9421,11 @@ _CATALOGUE_JOBS: dict[str, _Mapped] = {
     # install lifts (#3918). Security posture: it runs fence tests, so it is never reused or rerun.
     # The row is on main before the entry, which a second change adds, as a toolchain word is.
     "namespace-sandbox": _Mapped((), ("merge",), security="security"),
+    # The security-marked deep tests on every pull request's and queue run: the ones whose import
+    # closure has a gap (tools/ci/security_gaps.py) every time, and the rest when the change
+    # reaches their closure (tools/ci/tier.py). Security posture: never reused or rerun. The row
+    # is on main before the entry, which a second change adds.
+    "security-deep": _Mapped((), ("merge",), security="security"),
     "audit": _Mapped((), ("merge",), live=True),
     # The gateway image's build and smoke (#3917), which merge.yml runs through run-job. Its
     # Dockerfile's apt installs are pinned by no lock, so it is never reused.

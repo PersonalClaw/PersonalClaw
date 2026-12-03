@@ -13,6 +13,8 @@ from personalclaw.agents import routing
 from personalclaw.agents.native.tool_vectors import Embedder, ToolVectors
 from personalclaw.providers import entity_routes
 
+pytestmark = pytest.mark.quick
+
 
 def _profile(specialty="", route_hints=""):
     return SimpleNamespace(specialty=specialty, route_hints=route_hints)

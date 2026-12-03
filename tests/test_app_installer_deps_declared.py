@@ -29,6 +29,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 REPO = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO / "pyproject.toml"
 APP_MANAGER = REPO / "src" / "personalclaw" / "apps" / "app_manager.py"

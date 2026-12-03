@@ -29,6 +29,9 @@ from personalclaw.stt.handlers import register_stt_routes
 from personalclaw.stt.provider import SttProvider
 from personalclaw.voice.duplex import VOICE_DISCLAIMER
 
+pytestmark = pytest.mark.deep
+
+
 #: How long a test clip may take: short, so a test that waits it out stays quick.
 DEADLINE = 0.4
 #: How long a health check may take while a model works (the event-loop rails' bound).

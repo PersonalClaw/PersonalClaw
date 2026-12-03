@@ -10,9 +10,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from no_frame_or_flag_is_left_without_a_reader_shared import _REPO
 from table_rows import row
+
+pytestmark = pytest.mark.deep
+
 
 #: A frame name sent through the dashboard's broadcast, as a literal first argument.
 _SENT = re.compile(r"""broadcast_ws(?:_subagent_subscribers)?\(\s*["']([a-z_.:-]+)["']""")

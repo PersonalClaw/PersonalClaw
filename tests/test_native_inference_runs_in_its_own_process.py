@@ -24,6 +24,9 @@ import pytest
 
 from personalclaw.local_models.sidecar import SidecarCrashed, SidecarWorkerError, run_once
 
+pytestmark = pytest.mark.deep
+
+
 #: How long the stand-in holds the lock.
 _HOLD_SECONDS = 1.5
 #: The longest the event loop may go without a tick while the child holds its own lock: half the

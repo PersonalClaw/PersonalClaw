@@ -4,9 +4,13 @@ import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 import personalclaw.config.loader as loader
 from personalclaw.dashboard.server import _apply_startup_yolo
 from personalclaw.dashboard.state import DashboardState
+
+pytestmark = pytest.mark.quick
 
 
 def _config_says_yolo() -> None:

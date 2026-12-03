@@ -4,6 +4,9 @@ import pytest
 
 from personalclaw.config.loader import _sanitize_bot_name
 
+pytestmark = pytest.mark.deep
+
+
 # Names that must survive exactly as typed. The old allowlist was ASCII (`[a-zA-Z0-9 _\-.]`), so it
 # turned `Zoë` into `Zo` and `Chloé's Aide` into `Chlos Aide`, and erased a name written wholly in
 # another script to `""` — which then read back as the default, `PersonalClaw`.

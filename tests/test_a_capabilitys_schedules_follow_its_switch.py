@@ -22,7 +22,7 @@ from personalclaw.apps.app_crons import reconcile_app_crons
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 APP = "mail-kit"
 DIGEST = f"app:{APP}:digest"

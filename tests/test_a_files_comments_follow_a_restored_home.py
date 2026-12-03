@@ -24,6 +24,8 @@ import pytest
 from personalclaw import doc_comments, snapshot
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _no_gateway(monkeypatch):

@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from a_wait_for_background_work_ends_when_the_work_has_shared import _waits_for_a_set_to_empty
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _REPO = REPO
 

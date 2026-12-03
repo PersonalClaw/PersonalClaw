@@ -66,6 +66,9 @@ import pytest
 from personalclaw.skills import proposals as P
 from personalclaw.skills.loader import AUTO_SKILL_NAMESPACE, AutoSkillProvenance, SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 _CREATED = "2026-01-01T00:00:00Z"
 
 

@@ -36,6 +36,9 @@ from personalclaw.subagent_persistence import create_agent_folder
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 from personalclaw.workflows import controller as controller_mod
 
+pytestmark = pytest.mark.deep
+
+
 #: What a subagent started on the scripted model that can't use tools ends with.
 REFUSED = (
     "Couldn't do its task: “fake-cloud:m-1” can't use tools, and it was started to work with "

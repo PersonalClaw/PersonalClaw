@@ -23,9 +23,13 @@ import json
 import re
 import textwrap
 
+import pytest
 import signing_key
 import source_index
 import yaml
+
+pytestmark = pytest.mark.quick
+
 
 #: The environment that holds the Android release key.
 SIGNING_ENVIRONMENT = "android-signing"

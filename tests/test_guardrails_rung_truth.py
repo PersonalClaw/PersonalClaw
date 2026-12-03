@@ -40,6 +40,9 @@ from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import ladder as ld
 from personalclaw.guardrails import rungs as rg
 
+pytestmark = pytest.mark.deep
+
+
 APP_KEY = "app:acme.acme-do-thing"
 EXECUTED = "guardrails.autonomy_executed"
 

@@ -42,6 +42,8 @@ from dependency_bounds_shared import (
     _declarations,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def test_import_sensitive_dependencies_declare_an_upper_bound() -> None:
     unbounded: list[str] = []

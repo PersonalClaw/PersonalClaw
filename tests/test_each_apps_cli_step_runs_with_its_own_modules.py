@@ -19,6 +19,9 @@ import pytest
 from personalclaw import app_cli, app_code
 from personalclaw.apps import manager
 
+pytestmark = pytest.mark.quick
+
+
 APPS = ("alpha-app", "beta-app")
 NAMES = ("provider", "helpers")
 

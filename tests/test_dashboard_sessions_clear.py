@@ -17,6 +17,8 @@ from aiohttp import web
 
 from personalclaw.dashboard.handlers import api_sessions_clear
 
+pytestmark = pytest.mark.quick
+
 
 def _history_key_for(key: str) -> str:
     from personalclaw.dashboard.chat import _history_key_for as _hkf

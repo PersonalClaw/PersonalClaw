@@ -17,6 +17,8 @@ from personalclaw.sdk import channel, util
 from personalclaw.sdk.model import output_cap, per_call_temperature
 from personalclaw.sdk.util import app_packages_env
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_title_parser_is_published_and_is_the_dashboards_own():
     from personalclaw.dashboard import chat_title

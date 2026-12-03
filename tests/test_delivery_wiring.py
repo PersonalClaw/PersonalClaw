@@ -23,12 +23,17 @@ import asyncio
 import types
 from unittest.mock import MagicMock
 
+import pytest
+
 import personalclaw.action_providers as AP
 from personalclaw.gateway import GatewayOrchestrator
 from personalclaw.schedule_history import ScheduleRunStore
 from personalclaw.triggers.delivery import build_delivery, deliver, is_duplicate
 from personalclaw.triggers.models import Trigger, TriggerState
 from personalclaw.triggers.store import TriggerStore
+
+pytestmark = pytest.mark.deep
+
 
 #: The action the fixtures below fire. NOT `notify`: a notify action's success already IS the
 #: user's notification, so the substrate deliberately sends no second "finished" report for it (the

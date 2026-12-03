@@ -19,6 +19,9 @@ import pytest
 
 from personalclaw.learning.staging import FlushOutcome, StagingStore
 
+pytestmark = pytest.mark.quick
+
+
 DAY = 86400.0
 
 

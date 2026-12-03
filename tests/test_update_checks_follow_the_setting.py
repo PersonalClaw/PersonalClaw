@@ -30,6 +30,9 @@ from personalclaw import self_update
 from personalclaw.dashboard.handlers import updates
 from personalclaw.net.git import talks_to_remote
 
+pytestmark = pytest.mark.quick
+
+
 _fresh_update_state = update_checks_follow_the_setting_shared._fresh_update_state
 
 _NEWER = [

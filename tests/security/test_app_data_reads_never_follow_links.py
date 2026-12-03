@@ -29,6 +29,7 @@ pytestmark = [
         not hasattr(os, "symlink") or os.name == "nt", reason="POSIX links and pipes"
     ),
     pytest.mark.security,
+    pytest.mark.quick,
 ]
 
 APP = "data-link-app"

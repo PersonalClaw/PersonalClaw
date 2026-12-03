@@ -32,6 +32,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.config.editable import _EDITABLE_CONFIG
 from personalclaw.config.loader import AppConfig, KnowledgeConfig
 
+pytestmark = pytest.mark.quick
+
+
 # The three fields, their documented defaults, and their PATCH-allowlist keys.
 _FIELDS: tuple[tuple[str, object], ...] = (
     ("similarity_min_score", 0.55),

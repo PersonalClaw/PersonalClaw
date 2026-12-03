@@ -19,7 +19,7 @@ from personalclaw.llm.capabilities import Capability
 from personalclaw.providers import provider_bridge
 from personalclaw.routing import policy
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

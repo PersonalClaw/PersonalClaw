@@ -2,12 +2,16 @@
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.vector_memory import (
     SemanticRejectCode,
     VectorMemoryStore,
     _contains_injection,
     _stem_words,
 )
+
+pytestmark = pytest.mark.deep
 
 
 class TestSemanticCRUD:

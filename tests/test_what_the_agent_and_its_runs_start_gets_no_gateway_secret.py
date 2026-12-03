@@ -26,6 +26,9 @@ import pytest
 
 import personalclaw.config.loader as loader
 
+pytestmark = pytest.mark.deep
+
+
 #: What the gateway's environment may hold that none of these children should see: provider
 #: API keys, a code host token, a channel's bot token, an AWS key pair and a service password.
 PLANTED = {

@@ -17,6 +17,8 @@ from personalclaw.heartbeat import (
     strip_keep_sentinel,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestShouldKeep:
     def test_none_returns_false(self) -> None:

@@ -31,6 +31,9 @@ from personalclaw.portability import (
     validate_import_zip,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # Distinctive byte markers. A substring search for these in the whole zip is the only
 # honest way to ask "did this leak?" — a filename check misses a value copied into a
 # database page or a nested tree file.

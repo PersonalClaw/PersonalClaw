@@ -35,6 +35,9 @@ import by_name_load_census_shared
 import pytest
 from by_name_load_census_shared import _LOST_IN_THE_DESKTOP_APP, _REPO, _SPEC, _texts
 
+pytestmark = pytest.mark.deep
+
+
 manifest = by_name_load_census_shared.manifest
 
 

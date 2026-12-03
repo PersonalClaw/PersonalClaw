@@ -45,6 +45,9 @@ import pytest
 
 from personalclaw import channel_delivery as cd
 
+pytestmark = pytest.mark.quick
+
+
 _clean_registry = channel_delivery_per_provider_shared._clean_registry
 
 

@@ -16,6 +16,8 @@ import pytest
 from personalclaw.apps import app_manager, manager
 from personalclaw.supply_chain import Verdict
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_apps(tmp_path, monkeypatch):

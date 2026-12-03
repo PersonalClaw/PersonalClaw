@@ -12,7 +12,7 @@ from personalclaw import security
 from personalclaw.agents.native.tools import format_tool_result
 from personalclaw.tool_providers.base import ToolResult
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # ── classify_denial taxonomy ──

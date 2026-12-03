@@ -33,6 +33,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import _COMMENT_MAX_LEN, register_task_routes
 
+pytestmark = pytest.mark.quick
+
+
 OWNER = "keyur-golani"
 
 

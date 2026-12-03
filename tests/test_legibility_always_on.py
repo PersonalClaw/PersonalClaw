@@ -33,6 +33,9 @@ from personalclaw.legibility.always_on import (
 from personalclaw.skills.loader import SkillsLoader
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.deep
+
+
 #: Planted always-on skill body. Long enough that a substring match is meaningful and unique
 #: enough that it cannot appear in the prompt by coincidence.
 ALWAYS_SKILL_BODY = (

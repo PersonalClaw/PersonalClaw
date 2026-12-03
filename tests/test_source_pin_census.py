@@ -16,6 +16,9 @@ import pytest
 import source_pin_census
 from table_rows import row
 
+pytestmark = pytest.mark.quick
+
+
 #: Where each row's module is planted.
 PLANTED = "tests/test_planted.py"
 

@@ -11,6 +11,9 @@ from chat_test_helpers import _make_state, _make_tags_app
 from personalclaw.dashboard.chat_tags import _normalize_column, _valid_color
 from personalclaw.dashboard.state import _ChatSession
 
+pytestmark = pytest.mark.deep
+
+
 # ── Pure helpers ──
 
 

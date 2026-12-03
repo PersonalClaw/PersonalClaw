@@ -41,6 +41,9 @@ from personalclaw.memory_ranking import (
 )
 from personalclaw.memory_record import MemoryCapabilities
 
+pytestmark = pytest.mark.quick
+
+
 _HANDLER = _SRC / "dashboard" / "handlers" / "memory.py"
 #: Why a blocked read recalled nothing, as the route answers it (`memory_reads.TEMPORARY`).
 _TEMPORARY = "This is a Temporary chat, which starts blank: nothing is read from your memory."

@@ -39,6 +39,8 @@ from personalclaw.tool_providers.base import (
     risk_from_annotations,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

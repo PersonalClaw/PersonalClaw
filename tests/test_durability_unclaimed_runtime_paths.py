@@ -43,9 +43,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw.durability import footprint, ignored, inventory
 from personalclaw.triggers import claims
 from personalclaw.triggers.scheduling import Claim
+
+pytestmark = pytest.mark.quick
 
 
 def _fresh_home(tmp_path: Path) -> Path:

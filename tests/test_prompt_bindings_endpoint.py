@@ -14,6 +14,8 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.handlers.prompts import api_prompt_bindings
 from personalclaw.providers import prompt_use_cases as puc
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

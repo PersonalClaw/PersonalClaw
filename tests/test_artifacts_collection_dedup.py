@@ -17,6 +17,8 @@ from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.models import Artifact
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def provider(tmp_path) -> NativeArtifactProvider:

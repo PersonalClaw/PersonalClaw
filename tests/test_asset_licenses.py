@@ -18,6 +18,9 @@ from asset_licenses_shared import REPO_ROOT, _asset_checks
 
 from scripts import check_asset_licenses as assets
 
+pytestmark = pytest.mark.deep
+
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
 FONT = b"wOF2\0\1font-bytes"
 UPSTREAM = "Copyright 2020 The Upstream Project Authors"

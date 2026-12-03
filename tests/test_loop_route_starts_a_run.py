@@ -44,6 +44,9 @@ from personalclaw.loop import store as loop_store
 from personalclaw.workflows import service
 from personalclaw.workflows import store as run_store
 
+pytestmark = pytest.mark.quick
+
+
 #: The one kind whose behaviour has arrived in its template, and the template it arrived in.
 #: Read from the declaring module so porting the next kind cannot leave this file asserting a
 #: frozenset that no longer matches.

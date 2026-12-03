@@ -41,6 +41,9 @@ from personalclaw.artifacts.deploy import (
 from personalclaw.artifacts.handlers import register_artifact_routes
 from personalclaw.artifacts.native import NativeArtifactProvider
 
+pytestmark = pytest.mark.deep
+
+
 SECRET_BODY = "TOP-SECRET-OUTSIDE-THE-ROOT"
 
 

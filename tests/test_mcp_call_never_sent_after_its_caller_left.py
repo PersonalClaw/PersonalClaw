@@ -46,6 +46,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.mcp_client import McpClientRegistry
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "recorder"
 
 #: The deadline a call waits for its answer in these tests, in place of the two minutes an agent's

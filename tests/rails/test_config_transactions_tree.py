@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from config_transactions_shared import _raw_config_writes
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 #: The one module allowed to replace ``config.json`` itself.
 _THE_WRITER = "config/transactions.py"

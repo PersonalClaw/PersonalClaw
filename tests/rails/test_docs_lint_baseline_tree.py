@@ -11,11 +11,15 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from scripts.generate_docs_lint_baseline import (
     baseline_path,
     build_baseline,
     build_inventory,
 )
+
+pytestmark = pytest.mark.deep
 
 
 def _committed_inventory() -> dict:

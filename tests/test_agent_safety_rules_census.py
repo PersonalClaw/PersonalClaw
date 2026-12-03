@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from agent_safety_rules_census_shared import (
     _calls,
     _names,
@@ -42,6 +43,9 @@ from agent_safety_rules_census_shared import (
     _tells_the_assembly,
 )
 from session_acquisitions import _functions
+
+pytestmark = pytest.mark.quick
+
 
 # ── the census ───────────────────────────────────────────────────────────────────────────────
 

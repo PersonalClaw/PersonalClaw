@@ -36,6 +36,8 @@ from personalclaw.dashboard.handlers import skills as skills_h
 from personalclaw.skills import ephemeral
 from personalclaw.skills.loader import AUTO_SKILL_SOURCE_VALUE
 
+pytestmark = pytest.mark.quick
+
 
 def _make_skill(root: Path, name: str, frontmatter: str) -> Path:
     skill_dir = root / name

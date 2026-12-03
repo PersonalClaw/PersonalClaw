@@ -29,6 +29,9 @@ from personalclaw.resilience import remediation as rem
 from personalclaw.resilience.remediation import Deficit, RemediationJob
 from personalclaw.triggers.service import to_epoch
 
+pytestmark = pytest.mark.quick
+
+
 MIN = 60.0
 
 #: The trigger tests' isolated home and its trigger store.

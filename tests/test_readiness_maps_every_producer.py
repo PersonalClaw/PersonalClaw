@@ -31,6 +31,9 @@ from readiness_rows import (
     register_every_kind,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: The fifteen states and twelve action kinds, as the shared contracts fix them (§7.2, §7.3).
 CONTRACT_STATES = (
     "ready",

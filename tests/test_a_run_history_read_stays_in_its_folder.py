@@ -16,6 +16,9 @@ import pytest
 
 from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 
+pytestmark = pytest.mark.quick
+
+
 #: A JSON-lines row that is no part of the history.
 OUTSIDE = b'{"run_id": "elsewhere", "job_id": "j", "summary": "not the history\'s"}\n'
 

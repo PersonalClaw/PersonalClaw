@@ -24,6 +24,8 @@ from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.history import ConversationLog, HistoryConsolidator
 
+pytestmark = pytest.mark.quick
+
 
 def _chat(state, name: str, turns: int):
     session = state.get_or_create_session(name)

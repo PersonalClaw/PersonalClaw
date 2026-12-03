@@ -31,6 +31,9 @@ from personalclaw.durability import reconcile, writeback
 from personalclaw.durability.cursor import CONSUMED
 from personalclaw.durability.shards import export_shards, import_shards
 
+pytestmark = pytest.mark.quick
+
+
 TASKS = inv.by_id("tasks")
 NOTIFICATIONS = inv.by_id("notifications")
 

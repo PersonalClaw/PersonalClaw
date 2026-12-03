@@ -33,10 +33,13 @@ from personalclaw.uploads import content_scan, scan_child
 
 _CLEAN = b"Shopping list for Saturday: eggs, flour, apples.\n"
 
-pytestmark = pytest.mark.skipif(
-    not getattr(subprocess, "_USE_POSIX_SPAWN", False),
-    reason="this platform's subprocess never uses posix_spawn, so every child is forked",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        not getattr(subprocess, "_USE_POSIX_SPAWN", False),
+        reason="this platform's subprocess never uses posix_spawn, so every child is forked",
+    ),
+    pytest.mark.deep,
+]
 
 #: A stand-in for the scan's child that takes the real child's first step, then answers as it
 #: does, with what it holds: its argv, environment, limits, folder, session and descriptors, all

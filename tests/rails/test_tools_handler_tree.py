@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
 
 
 def test_only_two_execution_paths_exist_and_both_are_gated():

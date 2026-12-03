@@ -37,6 +37,9 @@ from personalclaw.dashboard.handlers import devices as devices_h
 from personalclaw.dashboard.pair_refusals import MIN_DESKTOP_VERSION
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 SECRET = "synthetic-local-secret"
 COOKIE = f"pc_token_{PORT}"

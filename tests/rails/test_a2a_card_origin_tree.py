@@ -11,9 +11,13 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from a2a_card_origin_shared import _GUESSED_PORT
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

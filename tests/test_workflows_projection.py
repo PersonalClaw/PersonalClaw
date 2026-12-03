@@ -30,6 +30,8 @@ from personalclaw.workflows.projection import (
     validate_snapshot,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

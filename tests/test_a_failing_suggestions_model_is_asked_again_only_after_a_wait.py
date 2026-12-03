@@ -25,6 +25,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw import owed_chores, suggestions
 
+pytestmark = pytest.mark.quick
+
 
 class _State:
     """The few parts of the dashboard state a refresh uses."""

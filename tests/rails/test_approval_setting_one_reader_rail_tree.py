@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 import turn_engine
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

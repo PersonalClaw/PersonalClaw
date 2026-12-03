@@ -22,6 +22,9 @@ import pytest
 
 from tests.test_what_another_machine_allowed_waits_for_you import _definition
 
+pytestmark = pytest.mark.quick
+
+
 _DEF = Path("workflows") / "defs" / "nightly" / "workflow.json"
 _MINE = Path("workflows") / "defs" / "mine" / "workflow.json"
 _AGENT_CONFIG = {

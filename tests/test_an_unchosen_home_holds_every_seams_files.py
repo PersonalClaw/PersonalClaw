@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(_isolate_real_home_writers, monkeypatch) -> Path:

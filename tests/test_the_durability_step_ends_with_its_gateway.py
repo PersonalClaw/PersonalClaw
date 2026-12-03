@@ -22,6 +22,8 @@ import pytest
 
 from personalclaw.durability import service
 
+pytestmark = pytest.mark.deep
+
 
 class _Step:
     """A step that runs until the test lets it end, on the thread the loop hands it to."""

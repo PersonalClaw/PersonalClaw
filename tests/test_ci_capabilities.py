@@ -27,7 +27,7 @@ from table_rows import row
 from tools.ci import capabilities as cap
 from tools.ci import verdict_store as vs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _CONTAINER = 'PROGRAMS = frozenset({"docker", "limactl"})\n'
 _CONTAINER_ON_PATH = (

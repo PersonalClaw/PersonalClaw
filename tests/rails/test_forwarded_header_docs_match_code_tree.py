@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from forwarded_header_docs_match_code_shared import SRC
+
+pytestmark = pytest.mark.deep
+
 
 REPO = SRC.parent.parent
 

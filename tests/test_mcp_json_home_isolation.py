@@ -24,6 +24,8 @@ import json
 import pytest
 from mcp_owner_allowed import allow_configured
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def isolated_home(tmp_path, monkeypatch):

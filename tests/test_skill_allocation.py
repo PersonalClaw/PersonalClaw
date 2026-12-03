@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import skill_allocation_shared
 
 from personalclaw.context import ContextBuilder
@@ -27,6 +28,9 @@ from personalclaw.skills.allocation import (
     resolve_tier,
 )
 from personalclaw.skills.loader import SkillsLoader
+
+pytestmark = pytest.mark.deep
+
 
 _usage_store_stays_in_tmp = skill_allocation_shared._usage_store_stays_in_tmp
 

@@ -38,6 +38,9 @@ from personalclaw.dashboard import chat_runner, turn_learning
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.skills.allocation import SkillLoadState
 
+pytestmark = pytest.mark.deep
+
+
 # ── The turn harness: a real _ChatSession driven through run_chat ──────────────────
 #
 # Deliberately NOT a unit test of a private helper. The reset, the metadata read and the

@@ -9,6 +9,9 @@ import pytest
 from personalclaw.dashboard.handlers import api_memory_graph
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
+
 # ---------------------------------------------------------------------------
 # Unit tests — pure logic, no HTTP
 # ---------------------------------------------------------------------------

@@ -35,6 +35,9 @@ from personalclaw.triggers import tools, web_poll
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 WATCH_ID = "web_watch:release-watch"
 URL = "http://localhost:18999/releases"

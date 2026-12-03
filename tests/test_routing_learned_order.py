@@ -12,8 +12,13 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from personalclaw.routing import learned, stats
 from personalclaw.routing.learned import learned_order
+
+pytestmark = pytest.mark.quick
+
 
 _UC = "chat"
 _QC = "short_qa"

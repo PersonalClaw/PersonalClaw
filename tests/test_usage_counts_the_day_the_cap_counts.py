@@ -27,6 +27,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw import spend_day
 from personalclaw.routing import usage as U
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 9, 30, 8, 0, tzinfo=timezone.utc)
 EVENING_TURN = "2026-09-30T00:40:00+00:00"
 HER_DAY, HER_TODAY = "2026-09-29", "2026-09-30"

@@ -11,6 +11,8 @@ import pytest
 
 from tools import measure_scanner_scope
 
+pytestmark = pytest.mark.quick
+
 
 def _git(repo: Path, *args: str) -> str:
     result = subprocess.run(

@@ -31,6 +31,8 @@ import pytest
 from personalclaw.rooms import arbiter, store
 from tests.test_rooms_store import _StreamingSessions  # the shipped turn path, streamed
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

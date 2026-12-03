@@ -56,7 +56,7 @@ HOST = "ORCHARD_HOST_TOKEN"
 HOST_VALUE = "hv-3c9e1a77-ORCHARD-HOST-VALUE"
 HOST_REFERENCE = "{{secret:" + HOST + "}}"
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 def _project_key(project_id: str, name: str = NAME) -> str:

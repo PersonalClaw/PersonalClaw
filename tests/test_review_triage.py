@@ -33,6 +33,9 @@ from personalclaw.review_triage import (
     TriageOutcome,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures: one real unified diff, five findings over it ───────────────────
 
 #: A real `git diff HEAD` shape: two files, one hunk each, added + context + removed lines.

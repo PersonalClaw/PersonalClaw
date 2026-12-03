@@ -17,6 +17,9 @@ import pytest
 
 from personalclaw.evals import bakeoff, judge_bench
 
+pytestmark = pytest.mark.quick
+
+
 READERS = [judge_bench._audit_cost_since, bakeoff._audit_cost_since]
 
 

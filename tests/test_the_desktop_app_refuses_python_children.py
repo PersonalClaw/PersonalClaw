@@ -35,6 +35,9 @@ from personalclaw import python_children, sandbox
 from personalclaw.apps import app_manager, backend_runtime, catalog, manager
 from personalclaw.apps.manifest import AppManifest
 
+pytestmark = pytest.mark.deep
+
+
 _REPO = Path(__file__).resolve().parents[1]
 
 #: A requirement nothing on this machine provides, so an install would have to fetch it.

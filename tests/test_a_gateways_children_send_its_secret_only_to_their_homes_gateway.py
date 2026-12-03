@@ -35,7 +35,7 @@ import pytest
 
 from personalclaw import gateway_base, home_gateway, mcp_core
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 PORT = 47123
 SECRET = "s3cret-for-the-test"

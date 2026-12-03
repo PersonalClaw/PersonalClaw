@@ -44,6 +44,9 @@ from personalclaw.triggers.schedule_view import _last_run_ts
 from personalclaw.triggers.scheduling import PROCESS_IMAGE, Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:morning-brief"
 NAME = "Morning brief"
 AGENT = "5ca1ab1e"

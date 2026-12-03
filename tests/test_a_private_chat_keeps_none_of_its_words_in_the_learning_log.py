@@ -34,6 +34,9 @@ from personalclaw.learning.surfacing_events import SurfacingEvent, SurfacingEven
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK
 from personalclaw.llm.events import AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: What she writes. Invented content, in the shape of a garden plan.
 _ASKED = "Plan the courgette beds behind the shed for Saturday morning"
 #: The words of it no other text in the test holds.

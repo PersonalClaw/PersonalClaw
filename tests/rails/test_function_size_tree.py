@@ -8,8 +8,11 @@ They run once per CI run, in the rails job. The module named above says what the
 from __future__ import annotations
 
 import function_size
+import pytest
 import site_baseline
 import source_index
+
+pytestmark = pytest.mark.deep
 
 
 def _measures() -> list[function_size.Measure]:

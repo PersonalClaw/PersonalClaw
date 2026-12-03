@@ -33,6 +33,9 @@ from personalclaw.skills.marketplace import (
 )
 from personalclaw.supply_chain import TrustTier
 
+pytestmark = pytest.mark.deep
+
+
 # ── Fixtures / helpers ───────────────────────────────────────────────────────
 
 

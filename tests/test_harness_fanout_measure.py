@@ -18,6 +18,8 @@ import pytest
 from harness import fanout_measure as fm
 from harness.cli import main
 
+pytestmark = pytest.mark.quick
+
 
 def _arm(name: str, scores: list[float], tokens_each: int) -> fm.Arm:
     return fm.Arm(name=name, trials=[fm.Trial(score=s, tokens=tokens_each) for s in scores])

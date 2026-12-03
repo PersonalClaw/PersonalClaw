@@ -38,6 +38,9 @@ from personalclaw.acp.translate import (
 from personalclaw.acp.types import JsonRpcMessage
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TOOL_RESULT, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 ORIGINAL = "the plan, as it was\n"
 EDITED = "the plan, rewritten by the agent\n"
 

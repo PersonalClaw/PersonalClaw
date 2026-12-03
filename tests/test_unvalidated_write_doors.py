@@ -43,6 +43,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 # The bodies that must be refused. A dict is the #3001 repr case; the rest cover the scalar
 # family `str()` also swallows, including `True` (a `bool` IS an `int` in Python, which is how
 # an allowlist of `(str, int, float)` shipped a bug once already).

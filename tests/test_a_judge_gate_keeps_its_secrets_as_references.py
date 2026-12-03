@@ -17,7 +17,7 @@ import pytest
 from personalclaw.config import credentials as cred
 from personalclaw.config import loader
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 NAME = "ORCHARD_JUDGE_TOKEN"
 #: Long, unique, sharing no substring with a key name, so a match can only be the VALUE.

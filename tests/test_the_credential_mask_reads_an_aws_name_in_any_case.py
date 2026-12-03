@@ -23,7 +23,7 @@ from personalclaw.security import (
     redact_for_display,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 MASK = "[REDACTED: credential]"
 SECRET_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"

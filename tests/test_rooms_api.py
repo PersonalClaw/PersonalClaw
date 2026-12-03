@@ -24,7 +24,7 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.handlers import rooms as h
 from personalclaw.rooms import store
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

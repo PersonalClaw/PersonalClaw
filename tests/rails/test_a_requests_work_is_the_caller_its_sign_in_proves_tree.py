@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from a_requests_work_is_the_caller_its_sign_in_proves_shared import _header_reads
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 #: The one module that reads the session a request names, and judges it by who signed the
 #: request in (``approval_answer.work_of_request``, beside the principal it builds on).

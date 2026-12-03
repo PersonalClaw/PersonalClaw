@@ -20,6 +20,9 @@ from rails_repo import REPO
 
 from tools.ci import settings_report
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOW = REPO / ".github" / "workflows" / "settings-report.yml"
 _EXPECTED = REPO / settings_report.EXPECTED
 _REPOSITORIES = {

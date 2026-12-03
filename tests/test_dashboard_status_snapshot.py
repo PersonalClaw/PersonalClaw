@@ -7,6 +7,8 @@ import pytest
 
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def state(monkeypatch, tmp_path):

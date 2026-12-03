@@ -29,6 +29,9 @@ import pytest
 
 from personalclaw import suggestions
 
+pytestmark = pytest.mark.quick
+
+
 # (label, frozen date) — chosen by measuring the OLD context length these produced.
 # `Wednesday, September` is the longest weekday+month pair in the year; `Fri, May` the shortest.
 _STRADDLE_DATES = [

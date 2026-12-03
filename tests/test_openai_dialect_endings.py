@@ -27,6 +27,9 @@ from personalclaw import turns
 from personalclaw.inbound import auth
 from personalclaw.inbound import openai_dialect as dialect
 
+pytestmark = pytest.mark.deep
+
+
 _AT = "2026-11-25T10:00:00+00:00"
 
 

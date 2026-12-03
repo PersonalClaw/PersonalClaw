@@ -32,7 +32,10 @@ one.
 
 from __future__ import annotations
 
+import pytest
 from forwarded_header_docs_match_code_shared import SRC
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_header_reader_is_gated_on_trusted_proxies_when_exposed():

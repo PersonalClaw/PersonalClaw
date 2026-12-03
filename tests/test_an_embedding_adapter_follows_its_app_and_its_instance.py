@@ -31,6 +31,9 @@ from personalclaw import app_code
 from personalclaw.embedding_providers import registry as reg
 from personalclaw.providers import media_scanners
 
+pytestmark = pytest.mark.quick
+
+
 APP = "embed-probe"
 INSTANCE = "Probe"
 MODULE = "_embed_probe_provider"

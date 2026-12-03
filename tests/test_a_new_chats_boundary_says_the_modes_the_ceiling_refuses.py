@@ -18,7 +18,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import approval_grants
 from tests.chat_test_helpers import _api_app, _make_state
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.security]
+pytestmark = [pytest.mark.asyncio, pytest.mark.security, pytest.mark.quick]
 
 
 def _app(state) -> web.Application:

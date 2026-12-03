@@ -34,7 +34,7 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 #: The workflow a step starts, and the model a private chat's turn runs on (invented names).
 CHILD = "tidy-guest-list"

@@ -37,6 +37,9 @@ from personalclaw.knowledge.retrieval import HybridRetriever
 from personalclaw.knowledge.searchability import STALE_INDEX
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 
+pytestmark = pytest.mark.deep
+
+
 #: Two different models at one width: every width guard passes both, only the record differs.
 MODEL_A = ("all-minilm-l6-v2", "native")
 MODEL_B = ("bge-small-en", "native")

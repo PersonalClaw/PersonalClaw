@@ -38,6 +38,9 @@ from personalclaw.onboarding_import import (
 from personalclaw.sel import SecurityEventLog
 from personalclaw.supply_chain import SkillScanner, Verdict
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURE = Path(__file__).parent / "fixtures" / "agent_tool_homes" / "noor"
 SKILLS = Path(__file__).parent / "fixtures" / "agent_tool_skills"
 

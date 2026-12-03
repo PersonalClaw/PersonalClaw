@@ -29,6 +29,9 @@ from personalclaw.guardrails.policy import (
 )
 from personalclaw.restart_request import RESTARTING
 
+pytestmark = pytest.mark.deep
+
+
 # ── The command a user types actually reaches an executor ────────────────────────
 
 

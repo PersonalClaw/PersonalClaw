@@ -25,6 +25,8 @@ from personalclaw.dashboard.handlers.skills import (
 from personalclaw.skills import proposals as P
 from personalclaw.skills.loader import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

@@ -15,6 +15,9 @@ import subprocess
 import pytest
 from ci_pr_feedback_shared import REPO
 
+pytestmark = pytest.mark.deep
+
+
 SCRIPT_TESTS = REPO / "scripts" / "ci_pr_feedback.test.mjs"
 
 

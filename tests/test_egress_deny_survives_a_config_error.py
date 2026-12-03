@@ -24,6 +24,8 @@ import pytest
 
 from personalclaw.net import policy as pol
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _clean_cache(monkeypatch):

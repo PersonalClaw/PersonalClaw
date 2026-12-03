@@ -19,6 +19,9 @@ import pytest
 
 from tools.ci import cryptography_from_sdist as cs
 
+pytestmark = pytest.mark.quick
+
+
 SDIST = b"the sdist's bytes"
 URL = "https://files.example/cryptography-50.0.0.tar.gz"
 RUST = b"a statically linked extension"

@@ -28,6 +28,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.config.credentials import credential_names, get_credential
 from personalclaw.config.secret_refs import make_ref, mcp_server_prefix, ref_key
 
+pytestmark = pytest.mark.quick
+
+
 TOKEN = "fake-github-token-1"
 NEW_TOKEN = "fake-github-token-2"
 SETTING = "fixture-region-eu-west-9"

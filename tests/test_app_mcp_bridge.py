@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.apps import app_manager, manager, mcp_bridge
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

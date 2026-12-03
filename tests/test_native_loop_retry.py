@@ -38,7 +38,7 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 def _text(t: str) -> AgentEvent:

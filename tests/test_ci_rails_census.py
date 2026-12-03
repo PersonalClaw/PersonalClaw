@@ -15,6 +15,9 @@ import pytest
 
 from tools.ci import rails_census, shards
 
+pytestmark = pytest.mark.deep
+
+
 _HEAD = "from pathlib import Path\n\nREPO = Path(__file__).resolve().parents[1]\n\n\n"
 
 ROWS: list[tuple[str, str, str]] = [

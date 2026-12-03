@@ -23,6 +23,9 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _api_app, _make_state
 
+pytestmark = pytest.mark.quick
+
+
 #: How long a read may take while the model hangs. Generous for a loaded CI host, and far
 #: below the model's own time, which here is "until the test says so".
 READ_BOUND_SECS = 2.0

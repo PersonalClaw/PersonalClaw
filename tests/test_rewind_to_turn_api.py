@@ -22,6 +22,8 @@ from personalclaw.dashboard.chat import (
     api_chat_session_rewind_preview,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _app(state) -> web.Application:
     app = web.Application()

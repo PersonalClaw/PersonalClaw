@@ -29,6 +29,9 @@ from mcp_owner_allowed import allow
 
 from personalclaw import mcp_grants
 
+pytestmark = pytest.mark.quick
+
+
 # ── 1. ~/.claude.json and PersonalClaw's own mcp.json ────────────────────────────────────────────
 
 

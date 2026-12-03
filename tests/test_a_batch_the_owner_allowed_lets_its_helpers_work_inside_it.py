@@ -22,6 +22,9 @@ import pytest
 from personalclaw import approval_grants
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 RUN = "workflow:run-batch-1"
 
 

@@ -29,6 +29,8 @@ import pytest
 
 from personalclaw import self_update
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def frozen(monkeypatch):

@@ -35,6 +35,9 @@ import pytest
 
 from personalclaw.apps import catalog
 
+pytestmark = pytest.mark.deep
+
+
 _isolate = app_catalog_provenance_shared._isolate
 
 # The issue's own measured strings. Kept verbatim so the anchors in the bug report and the

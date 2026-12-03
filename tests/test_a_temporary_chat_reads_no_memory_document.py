@@ -68,6 +68,9 @@ from personalclaw.llm.events import (
 from personalclaw.memory import MemoryStore
 from personalclaw.tool_providers.base import ToolFailure
 
+pytestmark = pytest.mark.deep
+
+
 KEY = "dashboard:chat-orchard-1700000000"
 #: A working folder's memory partition, as ``config.loader.memory_dir_for_cwd`` names one.
 SLUG = "home_user_projects_orchard"

@@ -16,6 +16,9 @@ import source_index
 
 import personalclaw
 
+pytestmark = pytest.mark.deep
+
+
 _clear_rate_caches = every_dollar_is_priced_by_one_function_shared._clear_rate_caches
 
 

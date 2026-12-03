@@ -32,6 +32,8 @@ from personalclaw.config import loader as config_loader
 from personalclaw.guardrails.policy import is_unattended_session
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.deep
+
 
 def _recorded(seen: list[tuple[str, str, Any]]):
     """The extra routes, and a record of each request the gateway is sent: (method, path, body)."""

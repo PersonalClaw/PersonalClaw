@@ -21,6 +21,8 @@ import pytest
 
 from personalclaw import self_update
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize("kind", self_update.INSTALL_KINDS)
 def test_only_a_source_checkout_applies_updates_unattended(kind):

@@ -38,6 +38,9 @@ from personalclaw.config.credentials import owner_id_credential, save_credential
 from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 from personalclaw.dashboard import channel_messages
 
+pytestmark = pytest.mark.deep
+
+
 FIRST, LAST = "achat", "zchat"  # name order: FIRST is who asked before the setting existed
 
 

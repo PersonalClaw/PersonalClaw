@@ -18,9 +18,13 @@ import ast
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
 import source_index
 
 from personalclaw import turns
+
+pytestmark = pytest.mark.deep
+
 
 HOME = "src/personalclaw/turns.py"
 PART_CLASSES = frozenset(cls.__name__ for cls in turns.PART_KINDS.values())

@@ -6,6 +6,8 @@ import pytest
 
 from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def ws(tmp_path):

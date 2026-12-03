@@ -20,6 +20,9 @@ import pytest
 
 from tools.ci import breadth_evidence, merge_verdict, release_tag, trust
 
+pytestmark = pytest.mark.deep
+
+
 #: Shaped as the real parser is: postponed annotations and a frozen dataclass, which only load
 #: when the module is registered while it runs.
 PARSER = (

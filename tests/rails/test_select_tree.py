@@ -37,6 +37,9 @@ from security_census import carries_marker
 
 from tools.ci import select, shards
 
+pytestmark = pytest.mark.deep
+
+
 #: The graph over the whole tree is parsed once for the module, by whichever of its tests runs
 #: first (``_graph``); another process waits for that build and reads its cache. Listed in
 #: tests/timeout-marks.toml with its reason.

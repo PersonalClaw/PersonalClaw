@@ -17,9 +17,12 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.resilience import fixes
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_fix_endpoint_refuses_a_bare_apply_with_400(monkeypatch):

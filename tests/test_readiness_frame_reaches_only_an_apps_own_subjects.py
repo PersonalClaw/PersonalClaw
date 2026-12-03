@@ -29,7 +29,7 @@ from chat_test_helpers import _make_state
 from readiness_rows import Board, fresh_module, readiness, register_every_kind
 from test_apps_cannot_run_code_or_bypass_approvals import _home, _install
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: The app whose subjects are read, another app, and one that never declared the frame.
 READER = "readiness-reader"

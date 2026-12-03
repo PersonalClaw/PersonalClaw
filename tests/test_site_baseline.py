@@ -37,6 +37,9 @@ from table_rows import row
 
 from personalclaw.sdk.testing import neutral_git_env
 
+pytestmark = pytest.mark.deep
+
+
 BASELINE = "tests/rails/baselines/planted.sites.jsonl"
 #: A second baseline, registered on the line after the planted one.
 SECOND = "tests/rails/baselines/second.sites.jsonl"

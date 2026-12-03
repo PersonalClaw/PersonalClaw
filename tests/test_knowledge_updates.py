@@ -24,6 +24,8 @@ from personalclaw.knowledge import updates
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.learning import proposals
 
+pytestmark = pytest.mark.deep
+
 
 def run(coro):
     return asyncio.run(coro)

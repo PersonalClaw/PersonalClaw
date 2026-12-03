@@ -32,7 +32,7 @@ import pytest
 from personalclaw.net.client import FetchResponse
 from personalclaw.web import render
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 PAGE = "http://news.example/story"
 #: What a page would request while it loads: allowed, then each kind the guard refuses.

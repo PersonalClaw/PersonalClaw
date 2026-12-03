@@ -12,6 +12,9 @@ import pytest
 from personalclaw.web import extract as ex
 from personalclaw.web.extract import ExtractedDoc, extract_main_content, sanitize_html
 
+pytestmark = pytest.mark.quick
+
+
 _PAGE = """
 <!DOCTYPE html>
 <html><head><title>  Real  Title </title></head>

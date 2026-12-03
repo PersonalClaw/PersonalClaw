@@ -49,6 +49,9 @@ import pytest
 
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 #: What the operator STORED: the narrowest posture each field can express. The control column
 #: of the table above, and the thing a discarded read must never trade away.
 STORED_NARROW: dict[str, Any] = {

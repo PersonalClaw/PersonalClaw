@@ -16,6 +16,8 @@ import pytest
 from personalclaw.apps import app_manager
 from personalclaw.apps.manifest import AppManifest
 
+pytestmark = pytest.mark.quick
+
 
 def _manifest(deps: list[str]) -> AppManifest:
     return AppManifest.from_dict(

@@ -27,6 +27,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 from personalclaw.routing.rates import save_overlay
 
+pytestmark = pytest.mark.quick
+
+
 _clear_rate_caches = every_dollar_is_priced_by_one_function_shared._clear_rate_caches
 
 

@@ -16,7 +16,10 @@ below is what produced that.
 """
 
 import native_omp_guard
+import pytest
 from native_omp_guard import HAZARD_MODULES, explain, masked, resident
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_clean_worker_reports_nothing() -> None:

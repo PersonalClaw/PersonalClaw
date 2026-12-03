@@ -26,6 +26,9 @@ from personalclaw.packs.build import (
     preview_pack,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # A recognisable planted secret string used across the fixtures. AWS-key-shaped so BOTH
 # redaction layers fire on it.
 CANARY_AWS = "AKIAIOSFODNN7EXAMPLE"

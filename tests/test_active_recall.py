@@ -11,6 +11,8 @@ from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _reset_breaker():

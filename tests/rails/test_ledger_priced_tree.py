@@ -10,9 +10,13 @@ from __future__ import annotations
 import ast
 import pathlib
 
+import pytest
 import source_index
 from ledger_priced_shared import DISCLOSURE, MONEY_PRODUCERS, _consumer_reason, _reads_money
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = REPO / "src" / "personalclaw"
 

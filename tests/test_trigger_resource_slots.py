@@ -32,6 +32,9 @@ from personalclaw.triggers.models import Outcome, Trigger
 from personalclaw.triggers.scheduling import Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 
 

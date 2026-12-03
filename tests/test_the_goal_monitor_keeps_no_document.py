@@ -22,6 +22,9 @@ from personalclaw.workflows import deliverable as D
 from personalclaw.workflows import loop_aliases
 from personalclaw.workflows.bundled_defs import read_template
 
+pytestmark = pytest.mark.quick
+
+
 MONITOR = "goal-pursuit-monitor"
 
 

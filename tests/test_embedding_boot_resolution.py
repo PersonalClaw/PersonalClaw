@@ -29,6 +29,9 @@ from personalclaw.llm import registry as llm_reg
 from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry, ProviderResolutionError
 
+pytestmark = pytest.mark.quick
+
+
 _ENTRY = ProviderEntry(
     name="host-ollama",
     type="ollama",

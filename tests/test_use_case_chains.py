@@ -15,6 +15,8 @@ import pytest
 from personalclaw.providers import use_cases as uc
 from personalclaw.usage_ledger import Attribution
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def isolated_store(tmp_path, monkeypatch):

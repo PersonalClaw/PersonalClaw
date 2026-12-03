@@ -35,6 +35,8 @@ from personalclaw.trigger_sources.registry import NAMESPACE_PREFIX, unregister_s
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

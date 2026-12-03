@@ -15,8 +15,12 @@ import ast
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 WRITER = "set_project_defaults"
 #: Where the writer may be named: its definition, and its one caller.

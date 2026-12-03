@@ -19,6 +19,9 @@ from personalclaw.evals import retrieval_bench as rb
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 _ITEMS = {
     "RRF fusion notes": "Reciprocal rank fusion blends the keyword and vector lists.",
     "Postgres vacuum runbook": "Autovacuum thresholds and the manual VACUUM FULL hatch.",

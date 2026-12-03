@@ -41,6 +41,9 @@ from personalclaw.net.policy import egress_held_to
 from personalclaw.schedule_history import ScheduleRunStore
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 #: A chat's session, as the built-in agent binds it around each tool call it dispatches.
 CHAT = "dashboard:research-chat"
 #: A loop's stage worker, a run nobody watches.

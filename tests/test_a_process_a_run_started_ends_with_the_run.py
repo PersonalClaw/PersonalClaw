@@ -46,6 +46,9 @@ from personalclaw.loop import manager as loop_manager
 from personalclaw.loop import store as loop_store
 from personalclaw.loop.loop import LoopStatus
 
+pytestmark = pytest.mark.deep
+
+
 _TIMEOUT = 15.0
 _POLL = 0.02
 

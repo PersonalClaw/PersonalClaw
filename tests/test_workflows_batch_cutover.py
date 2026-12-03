@@ -26,6 +26,9 @@ import pytest
 from personalclaw.workflows import batch_compile, leases, roster
 from personalclaw.workflows.batch_compile import Capability, LeafTask
 
+pytestmark = pytest.mark.quick
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 

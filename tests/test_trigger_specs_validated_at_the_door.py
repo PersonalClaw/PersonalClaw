@@ -27,6 +27,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.triggers.arm import semantic_spec_issues
 
+pytestmark = pytest.mark.quick
+
 
 def _errors(kind, spec):
     return [i for i in semantic_spec_issues(kind, spec) if i.severity == "error"]

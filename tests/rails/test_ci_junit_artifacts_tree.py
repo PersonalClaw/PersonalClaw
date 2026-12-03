@@ -28,6 +28,9 @@ from ci_run_job import read_run_job
 from tools.ci import catalogue
 from tools.ci import jobs as run_jobs
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOWS = _REPO / ".github" / "workflows"
 
 

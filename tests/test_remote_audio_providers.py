@@ -10,6 +10,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _write_config(tmp_path, providers):
     cfg = tmp_path / "config.json"

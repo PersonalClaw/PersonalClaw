@@ -38,6 +38,9 @@ from personalclaw.config.loader import CRED_OWNER_ID, AppConfig
 from personalclaw.dashboard.approval_state import chat_approval_id
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 
+pytestmark = pytest.mark.quick
+
+
 CHANNEL, OTHER = "chatapp", "otherapp"
 CARD = Path(__file__).resolve().parents[1] / "web/src/pages/chat/ApprovalCard.tsx"
 

@@ -15,6 +15,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import feedback as fb
 from personalclaw.dashboard.handlers.feedback import register_feedback_routes
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

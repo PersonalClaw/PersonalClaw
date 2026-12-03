@@ -22,6 +22,9 @@ from personalclaw.durability import inventory as inv
 from personalclaw.durability import writeback
 from personalclaw.durability.shards import Read, read_entity_dir, read_json_file
 
+pytestmark = pytest.mark.quick
+
+
 TASKS = inv.by_id("tasks")
 PROMPTS = inv.by_id("prompts")
 WORKFLOWS = inv.by_id("workflows")

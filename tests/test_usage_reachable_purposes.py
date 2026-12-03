@@ -16,12 +16,16 @@ they import.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.routing.usage import (
     APP_PURPOSE,
     PURPOSE_BY_SOURCE,
     UNWRITTEN_PURPOSES,
     reachable_purposes,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def test_reachable_purposes_omits_the_unwritten_and_keeps_the_rest() -> None:

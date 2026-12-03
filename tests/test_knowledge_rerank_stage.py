@@ -31,6 +31,8 @@ from personalclaw.knowledge import retrieval as knowledge_retrieval
 from personalclaw.knowledge.retrieval import HybridRetriever
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

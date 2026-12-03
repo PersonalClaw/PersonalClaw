@@ -27,6 +27,8 @@ from personalclaw.guardrails.policy import TOOL_READ, SafetyProfile, declared_to
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemKind, ItemStatus
 from personalclaw.tool_providers.base import RiskLevel
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

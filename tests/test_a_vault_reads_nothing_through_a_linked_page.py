@@ -29,7 +29,7 @@ from personalclaw.memory_service import MemoryService
 from personalclaw.memory_vault import MemoryVault
 from personalclaw.vector_memory import VectorMemoryStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 OUTSIDE = "text kept outside the vault, never meant for it"
 INSIDE = "the owner's own edit"

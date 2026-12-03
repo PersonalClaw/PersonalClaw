@@ -30,6 +30,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.run_record import record_run
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:nightly-export"
 
 

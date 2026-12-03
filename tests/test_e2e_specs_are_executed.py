@@ -28,7 +28,10 @@ step in place). The target is a convenience wrapper, not an unrun gate.
 
 from __future__ import annotations
 
+import pytest
 from e2e_specs_are_executed_shared import LOCAL_ONLY, _specs
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_declared_exemptions_still_exist():

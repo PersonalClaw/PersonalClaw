@@ -11,8 +11,12 @@ import ast
 import inspect
 
 import computer_use_dispatch_shared
+import pytest
 
 from personalclaw.computer_use import service
+
+pytestmark = pytest.mark.quick
+
 
 _isolated = computer_use_dispatch_shared._isolated
 

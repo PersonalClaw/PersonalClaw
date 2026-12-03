@@ -23,6 +23,8 @@ from personalclaw import owed_chores
 from personalclaw.dashboard import chat_title
 from personalclaw.guardrails.failure import OutputContractError
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _ledger():

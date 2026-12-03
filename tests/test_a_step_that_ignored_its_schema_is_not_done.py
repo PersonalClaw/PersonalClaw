@@ -58,7 +58,7 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 #: What the fixture node asks the model for. Two keys, so "1 of 2" and "2 of 2" are distinguishable
 #: — a notice that cannot count is a notice an author cannot act on.

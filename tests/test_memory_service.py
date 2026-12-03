@@ -13,6 +13,8 @@ from personalclaw.memory import MemoryStore
 from personalclaw.memory_service import MemoryService, service_for
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store_with_vectors(tmp_path):

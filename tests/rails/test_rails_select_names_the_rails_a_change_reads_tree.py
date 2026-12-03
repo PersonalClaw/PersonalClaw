@@ -29,6 +29,9 @@ from rails_repo import REPO
 
 from tools.ci import rails_select
 
+pytestmark = pytest.mark.deep
+
+
 STDERR_RAIL = "tests/rails/test_a_cli_refusal_prints_on_stderr_tree.py"
 PATCHES_RAIL = "tests/rails/test_a_test_undoes_only_its_own_patches.py"
 

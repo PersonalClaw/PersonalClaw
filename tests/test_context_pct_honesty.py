@@ -32,6 +32,9 @@ from personalclaw.acp.types import METHOD_METADATA, AcpEvent, AcpPromptStats, Js
 from personalclaw.dashboard.chat_runner import _turn_complete_line
 from personalclaw.llm.events import AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 # ── the printed surface: dashboard/chat_runner._turn_complete_line ────────────────
 
 

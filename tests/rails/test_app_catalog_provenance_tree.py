@@ -11,8 +11,12 @@ import ast
 from pathlib import Path
 
 import app_catalog_provenance_shared
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _isolate = app_catalog_provenance_shared._isolate
 

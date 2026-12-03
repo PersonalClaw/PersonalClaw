@@ -8,6 +8,8 @@ import pytest
 
 from personalclaw.concurrency import boot_sweep, lock_path, single_flight
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _tmp_home(monkeypatch, tmp_path):

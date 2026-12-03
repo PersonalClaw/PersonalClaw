@@ -22,7 +22,7 @@ from personalclaw.web.fetch import (
     web_fetch,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _web_tool_provider_cls():

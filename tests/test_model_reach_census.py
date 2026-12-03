@@ -46,6 +46,9 @@ from model_reach_census_shared import (
 
 from personalclaw import memory_writes
 
+pytestmark = pytest.mark.quick
+
+
 # ── the detectors, each a function of one module's tree ─────────────────────────────────────
 
 

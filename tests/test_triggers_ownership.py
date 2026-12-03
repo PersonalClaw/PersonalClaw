@@ -25,6 +25,9 @@ from personalclaw.triggers import web_poll
 from personalclaw.triggers.models import Trigger, parse_trigger
 from personalclaw.triggers.store import LoadedTrigger, TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 OWNER = "keyur"
 

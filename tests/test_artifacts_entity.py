@@ -22,6 +22,8 @@ from personalclaw.artifacts.models import MAX_VERSIONS, slugify
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.artifacts.provider import ArtifactProvider
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def provider(tmp_path) -> NativeArtifactProvider:

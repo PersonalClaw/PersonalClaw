@@ -42,6 +42,9 @@ from personalclaw.triggers import screen
 from personalclaw.triggers.models import Trigger, parse_trigger
 from personalclaw.triggers.store import RUNTIME_FIELDS, TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 DIGEST = "clock:morning-digest"
 BACKUP = "clock:nightly-backup"
 

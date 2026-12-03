@@ -12,10 +12,14 @@ from __future__ import annotations
 
 from dataclasses import fields
 
+import pytest
+
 from personalclaw.acp.adapter import acp_event_to_agent_event
 from personalclaw.acp.types import AcpEvent
 from personalclaw.llm.base import LLMEvent
 from personalclaw.llm.events import EVENT_TOOL_CALL, AgentEvent
+
+pytestmark = pytest.mark.quick
 
 
 def test_llm_event_is_agent_event_not_acp():

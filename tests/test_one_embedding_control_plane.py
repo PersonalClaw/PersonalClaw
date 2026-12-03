@@ -42,6 +42,9 @@ from one_embedding_control_plane_shared import REPO, RETIRED_PATHS
 from personalclaw.dashboard import handlers
 from personalclaw.dashboard.handlers import memory as mem_mod
 
+pytestmark = pytest.mark.deep
+
+
 #: The six retired handler names, and the route paths they were registered under.
 RETIRED_HANDLERS = (
     "api_memory_embedding_status",

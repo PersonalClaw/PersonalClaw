@@ -37,6 +37,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.resilience import doctor, fixes
 from personalclaw.resilience.doctor import DoctorContext
 
+pytestmark = pytest.mark.deep
+
+
 CORE = "personalclaw-core"
 REF = "@personalclaw-core"
 #: The Fix's wire id, pinned as the string a client sends.

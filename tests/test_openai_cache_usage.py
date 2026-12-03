@@ -30,6 +30,9 @@ from personalclaw.llm.openai import _read_cache_usage, _uncached_prompt_tokens
 from personalclaw.routing.rates import cache_savings_usd, price_call
 from personalclaw.stats import cache_hit_pct
 
+pytestmark = pytest.mark.quick
+
+
 # The measured vendor pair this file is built on, recorded live against api.openai.com on
 # gpt-4o-mini with a byte-identical prefix sent twice and NO cache marker in either request:
 # turn 1 -> prompt_tokens=5218, cached_tokens=0; turn 2 -> prompt_tokens=5218,

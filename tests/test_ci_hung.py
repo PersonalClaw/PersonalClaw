@@ -25,6 +25,8 @@ import pytest
 
 from tools.ci import hung
 
+pytestmark = pytest.mark.deep
+
 
 def _stat(tid: int, name: str = "python3", state: str = "S", cpu: tuple[int, int] = (50, 2)) -> str:
     """A ``stat`` line: id, name, state, parent, then the fields up to user and system time."""

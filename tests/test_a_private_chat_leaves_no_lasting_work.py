@@ -45,6 +45,9 @@ from personalclaw.loop import store as loop_store
 from personalclaw.triggers import tools as trigger_tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: An Incognito chat and an ordinary one, live in the gateway, and the model each turn runs on.
 INCOGNITO_KEY = "dashboard:chat-lasting-incognito"
 ORDINARY_KEY = "dashboard:chat-lasting-ordinary"

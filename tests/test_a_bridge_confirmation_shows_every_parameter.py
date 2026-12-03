@@ -24,7 +24,7 @@ import pytest
 from personalclaw import textfmt, waiting
 from personalclaw.inbound import bridge
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 MASK = "[REDACTED: credential]"
 

@@ -23,6 +23,9 @@ from table_rows import row
 
 from personalclaw import notification_kinds as nk
 
+pytestmark = pytest.mark.quick
+
+
 SRC = pathlib.Path(nk.__file__).parent
 
 #: The pre-registry delivery gate's severity table, verbatim.

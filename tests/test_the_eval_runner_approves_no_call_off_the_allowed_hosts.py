@@ -17,6 +17,8 @@ import pytest
 from personalclaw import approval_grants
 from personalclaw.eval.runner import EvalRunner
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

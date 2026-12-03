@@ -18,6 +18,9 @@ import pytest
 
 from tools.ci import report, telemetry
 
+pytestmark = pytest.mark.deep
+
+
 DAY0 = datetime.datetime(2026, 9, 1, 9, 0, tzinfo=datetime.UTC)
 
 

@@ -31,6 +31,9 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.llm_helpers import json_object_problem
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
+
 HERE, HERE_REF = "here", "here:tiny"
 RELAY, RELAY_REF = "relay", "relay:swift"
 

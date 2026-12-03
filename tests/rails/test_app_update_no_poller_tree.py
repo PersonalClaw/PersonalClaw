@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import re
 
+import pytest
 import source_index
 from app_update_no_poller_shared import SRC
+
+pytestmark = pytest.mark.deep
 
 
 def _external_callers(symbol: str) -> dict[str, str]:

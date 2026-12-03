@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.dashboard import session_lifecycle as sl
 
+pytestmark = pytest.mark.deep
+
 
 class _Session:
     """Minimal stand-in carrying only what the rule reads."""

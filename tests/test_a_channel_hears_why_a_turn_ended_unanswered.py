@@ -43,6 +43,9 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from tests.chat_test_helpers import _api_app
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "fakechat"
 OWNER = "4242"
 

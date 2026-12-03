@@ -43,6 +43,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.config.secret_refs import write_mcp_document
 from personalclaw.dashboard.handlers import mcp as mcp_handlers
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "tracker"
 PAT = "fixture-static-token-5e6f7a8b9c0d1e2f"
 

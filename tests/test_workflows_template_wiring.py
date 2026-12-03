@@ -28,6 +28,8 @@ import pytest
 from personalclaw import mcp_core, mcp_workflows
 from personalclaw.workflows import agent_plans, template_pipeline, template_store
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

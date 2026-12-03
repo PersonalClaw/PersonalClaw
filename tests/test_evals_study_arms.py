@@ -31,6 +31,9 @@ import pytest
 
 from personalclaw.evals import scenarios, store, studies, study_arms
 
+pytestmark = pytest.mark.deep
+
+
 WORKFLOW = "es5-suite-demo"
 OLD_SPEC = {
     "name": WORKFLOW,

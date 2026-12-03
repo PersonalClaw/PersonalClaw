@@ -29,7 +29,7 @@ from personalclaw.config.loader import CRED_OWNER_ID
 # What a channel app declares — the published name.
 from personalclaw.sdk.channel import ChannelCapabilities
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

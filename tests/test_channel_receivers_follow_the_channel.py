@@ -44,6 +44,9 @@ from personalclaw.dashboard.handlers.secrets import register_secrets_routes
 from personalclaw.providers import registry as registry_module
 from personalclaw.providers import routes as provider_routes
 
+pytestmark = pytest.mark.deep
+
+
 TOKEN_ENV = "CHANLIFE_PROBE_TOKEN"
 
 # The probe channel app. Its receiver attaches to a test-owned wire (`_chanlife_wire`) and hands

@@ -16,6 +16,8 @@ from personalclaw.dashboard import handlers_inbox as H
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemStatus
 from personalclaw.request_validation import RequestValidationError
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

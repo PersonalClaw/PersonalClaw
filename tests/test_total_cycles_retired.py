@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 import total_cycles_retired_shared
 from total_cycles_retired_shared import _RETIRED
 
@@ -38,6 +39,9 @@ from personalclaw.loop import files as loop_files
 from personalclaw.loop import journal as loop_journal
 from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
+
+pytestmark = pytest.mark.quick
+
 
 _isolated_home = total_cycles_retired_shared._isolated_home
 

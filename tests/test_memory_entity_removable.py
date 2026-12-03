@@ -34,6 +34,8 @@ from personalclaw.memory_linker import seed_from_knowledge, seed_from_memory_fac
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):

@@ -28,6 +28,9 @@ import tool_homes
 from personalclaw import cli
 from personalclaw.net import libraries
 
+pytestmark = pytest.mark.deep
+
+
 #: The cloud metadata service, which no setting lets a request reach.
 _METADATA = "http://169.254.169.254/latest/meta-data/"
 

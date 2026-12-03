@@ -23,6 +23,8 @@ import textwrap
 import pytest
 from a_cli_refusal_prints_on_stderr_shared import _refusals_on_stdout
 
+pytestmark = pytest.mark.deep
+
 
 def test_the_detector_finds_a_refusal_and_nothing_else():
     """Calibrated both ways, or the rail below passes over a walk that detects nothing."""

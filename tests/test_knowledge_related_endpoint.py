@@ -29,6 +29,9 @@ from personalclaw.config.loader import KnowledgeConfig
 from personalclaw.dashboard.handlers import knowledge as H
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 # Read from the shipped config rather than hardcoded, so a taste change to the floor
 # (it moved 0.35 -> 0.55 during this change's assembly, when the pass author's measured
 # value won over the config author's estimate) retunes these fixtures instead of

@@ -28,6 +28,9 @@ from personalclaw.subagent import SubagentManager
 from personalclaw.subagent_ask import spawn_ask
 from personalclaw.textfmt import clip_words
 
+pytestmark = pytest.mark.quick
+
+
 TASK = (
     "Do the next meaningful step on this task, then stop and report. Task:\n"
     "Draft a short note describing three things an agent could take off your plate this week, "

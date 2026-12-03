@@ -38,6 +38,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.mcp_client import McpToolSpec
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "wiki"
 #: A command that names nothing: the server is the in-process one below, never a program.
 SPEC = {"command": "/nonexistent/pc-fixture-wiki-mcp"}

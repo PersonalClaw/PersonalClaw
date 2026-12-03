@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _MODELS_PAGE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "pages" / "settings" / "ModelsPanel.tsx"
 )

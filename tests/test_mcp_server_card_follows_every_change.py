@@ -41,6 +41,9 @@ from personalclaw.config.secret_refs import write_mcp_document
 from personalclaw.dashboard.handlers import mcp as mcp_handlers
 from personalclaw.tool_providers import registry as tool_registry
 
+pytestmark = pytest.mark.deep
+
+
 UNRESOLVABLE = "/nonexistent/pc-fixture-mcp"
 
 

@@ -27,7 +27,7 @@ from personalclaw.own_words import (
 )
 from personalclaw.security import fence_untrusted
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _row(content: str, *, role: str = "user", **meta) -> dict:

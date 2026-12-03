@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import dataclasses
 
+import pytest
+
 from personalclaw.workflows.judge_contract import (
     JudgeHints,
     JudgeVerdict,
@@ -26,6 +28,9 @@ from personalclaw.workflows.judge_contract import (
     validate_verdict,
     verdict_for_cycle,
 )
+
+pytestmark = pytest.mark.quick
+
 
 EVIDENCE = (
     "=== test output ===\n"

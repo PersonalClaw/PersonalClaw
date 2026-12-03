@@ -25,6 +25,9 @@ from personalclaw import mcp_subagents
 from personalclaw.workflows import batch_compile
 from personalclaw.workflows.batch_compile import Capability, compile_batch
 
+pytestmark = pytest.mark.quick
+
+
 CONTRACT = {
     "objective": "decide whether the regression test pins the fix",
     "output_format": "a numbered list of findings with file and line",

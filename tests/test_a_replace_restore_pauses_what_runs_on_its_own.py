@@ -34,6 +34,9 @@ from personalclaw.triggers import screen
 from personalclaw.triggers.models import Trigger, parse_trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _NOTIFY = {"inline": {"provider": "notify", "config": {"title_template": "Morning brief"}}}
 
 #: The automations that run on their own in the snapshot, by id.

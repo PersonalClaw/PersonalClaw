@@ -15,7 +15,10 @@ import source_index
 from loop_status_vocabulary_shared import _REGISTRY, _REPO, _WEB
 
 # web is optional in some checkouts (backend-only installs); skip cleanly then.
-pytestmark = pytest.mark.skipif(not _WEB.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _WEB.exists(), reason="web sources not present"),
+    pytest.mark.deep,
+]
 
 
 #: A loop-status registry declares a status key against a string or an object literal

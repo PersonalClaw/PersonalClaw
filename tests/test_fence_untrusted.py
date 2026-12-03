@@ -5,7 +5,7 @@ import pytest
 
 from personalclaw.security import UNTRUSTED_CLOSE, UNTRUSTED_OPEN, fence_untrusted
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def test_wraps_content():

@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw import mcp_automation as A
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

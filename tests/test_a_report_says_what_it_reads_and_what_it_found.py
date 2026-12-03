@@ -35,6 +35,8 @@ from personalclaw.action_providers.knowledge_persist_provider import (
 )
 from personalclaw.knowledge import research_reports as rr
 
+pytestmark = pytest.mark.deep
+
 
 class ScriptedModel:
     """The model a report run calls, scripted: it answers with one cited sentence and counts."""

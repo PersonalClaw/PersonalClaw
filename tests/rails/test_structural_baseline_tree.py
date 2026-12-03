@@ -19,6 +19,8 @@ from rails_repo import REPO
 
 from scripts import generate_structural_baseline as gen
 
+pytestmark = pytest.mark.deep
+
 
 def _committed() -> dict:
     path = gen.baseline_path()

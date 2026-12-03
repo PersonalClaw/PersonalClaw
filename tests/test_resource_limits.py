@@ -27,6 +27,9 @@ from personalclaw import resource_limits as rl
 from personalclaw.resilience import doctor
 from personalclaw.resilience.doctor import DoctorContext, Tier
 
+pytestmark = pytest.mark.quick
+
+
 PROBE_ID = "sandbox.resource_limits"
 
 

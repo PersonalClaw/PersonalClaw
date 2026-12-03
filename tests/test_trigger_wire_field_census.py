@@ -39,6 +39,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _HANDLERS = _REPO_ROOT / "src" / "personalclaw" / "dashboard" / "handlers" / "triggers.py"
 #: The one reader of a schedule's cadence part, for the create, the edit and the preview.

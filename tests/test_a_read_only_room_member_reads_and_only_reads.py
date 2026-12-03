@@ -38,6 +38,9 @@ from personalclaw.llm.events import (
 from personalclaw.rooms import posture, store, turn
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 MEMBER = "talk-editor"
 
 

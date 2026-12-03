@@ -16,7 +16,7 @@ from personalclaw.guardrails import wire
 from personalclaw.guardrails.model_call import ModelCallGuard
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Shapeless, so no credential or PII shape the outbound scan knows finds it.
 VALUE = "mv-41b7e0c2-orchard-gate-value"

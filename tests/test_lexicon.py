@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.lexicon.phonetics import double_metaphone, phonetic_keys, sounds_like
 from personalclaw.lexicon.service import LexiconService
 from personalclaw.lexicon.store import LexiconStore
 from personalclaw.stt.provider import TranscriptResult, TranscriptSegment, TranscriptWord
+
+pytestmark = pytest.mark.quick
 
 
 # ── phonetics ──────────────────────────────────────────────────────────────────

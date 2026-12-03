@@ -22,6 +22,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeWS:
     """Enough WebSocketResponse surface for the broadcast path, plus a sent-frame log."""

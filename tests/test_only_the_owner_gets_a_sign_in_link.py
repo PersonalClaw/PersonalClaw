@@ -27,6 +27,9 @@ from personalclaw.sdk.channel import (
     owner_sign_in_token,
 )
 
+pytestmark = pytest.mark.quick
+
+
 OWNER = "U0OWNER01"
 SOMEONE = "U0SOMEONE"
 

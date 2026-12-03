@@ -20,7 +20,7 @@ from personalclaw.triggers import calendar as trigger_calendar
 from personalclaw.triggers import duty_inbox
 from personalclaw.triggers import service as SVC
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Inside working hours, so only the ambiguity holds a fire.
 INSIDE = NOW + 2 * 3600

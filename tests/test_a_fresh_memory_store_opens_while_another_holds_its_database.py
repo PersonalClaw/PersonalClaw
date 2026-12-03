@@ -19,6 +19,9 @@ from personalclaw import sqlite_compat
 from personalclaw.sqlite_compat import sqlite3
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: Two stores opening one fresh database at once were refused in about one trial in fifteen before
 #: the fix, so 150 trials all opening is a pass the old switch fails with near certainty (~5 s).
 RACES = 150

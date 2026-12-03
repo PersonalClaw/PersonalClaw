@@ -42,6 +42,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 SRC = REPO / "src" / "personalclaw" / "apps" / "app_manager.py"
 SRC_ROOT = REPO / "src" / "personalclaw"
 

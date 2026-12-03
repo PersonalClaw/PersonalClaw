@@ -30,6 +30,8 @@ from personalclaw.llm.events import (
 from personalclaw.tool_providers import groups as g
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 class _ScriptedModel:
     """A ModelProvider replaying scripted turns, recording the tools kwarg per turn."""

@@ -36,6 +36,9 @@ from personalclaw.acp.mcp_servers import core_mcp_servers
 from personalclaw.acp.transport import AcpProcess
 from personalclaw.skills import ephemeral
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "dashboard:chat-1"
 
 

@@ -18,6 +18,9 @@ import pytest
 
 from tools.ci import fetch, flaky_issues, telemetry
 
+pytestmark = pytest.mark.quick
+
+
 REPO = "o/r"
 TODAY = datetime.date(2026, 10, 27)
 FLAKY = "tests/test_timing.py::test_it_answers_in_time"

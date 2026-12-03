@@ -30,7 +30,7 @@ from table_rows import row
 from tools.ci import __main__ as ci
 from tools.ci import release_manifest as rm
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 COMMIT = "c" * 40
 REF = "refs/tags/v0.3.0"

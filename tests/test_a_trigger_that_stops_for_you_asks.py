@@ -44,6 +44,9 @@ from personalclaw.schedule_history import ScheduleRunStore
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 TID = "balance"
 SIGN_IN_URL = "http://127.0.0.1:9/login"
 _BROWSE = {

@@ -25,6 +25,8 @@ from personalclaw.service.common import (
     service_path,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _launched_with_path(monkeypatch, value):
     """Make *value* the ``$PATH`` the installing command was launched with (``None``: none)."""

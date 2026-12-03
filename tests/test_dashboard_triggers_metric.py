@@ -24,6 +24,8 @@ import pytest
 from personalclaw.dashboard.handlers.triggers import api_triggers, unified_trigger_count
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

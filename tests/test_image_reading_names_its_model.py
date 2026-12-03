@@ -32,6 +32,9 @@ from typing import Any
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 ENTRY = "local"
 SEEING = "seeing:1b"
 TEXT_ONLY = "textonly:1b"

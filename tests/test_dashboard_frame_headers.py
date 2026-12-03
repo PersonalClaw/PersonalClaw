@@ -35,6 +35,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 #: Security headers that belong on EVERY response. The first three were promoted from ad-hoc
 #: per-response headers to a global default by #2735; before that they appeared only on
 #: specific artifact/file responses. X-DNS-Prefetch-Control joined them, all four together,

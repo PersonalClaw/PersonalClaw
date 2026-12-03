@@ -32,7 +32,7 @@ from personalclaw.apps.permissions import (
     checker_for,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _checker(**perms) -> PermissionChecker:

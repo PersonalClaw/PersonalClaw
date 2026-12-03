@@ -22,6 +22,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.skills.loader import SkillsLoader, agent_skills_dir, skills_dir
 
+pytestmark = pytest.mark.quick
+
+
 AGENT = "researcher"
 NAME = "source-check"
 LIBRARY = "---\nname: source-check\ndescription: Check sources.\n---\n# Check\nCite one source.\n"

@@ -51,6 +51,9 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
+pytestmark = pytest.mark.deep
+
+
 STAGE_PATH = "root.children[0]"
 
 #: Deliberate, distinct, and NOT round: the assertions below are equalities against

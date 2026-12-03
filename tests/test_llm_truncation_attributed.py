@@ -39,6 +39,8 @@ import pytest
 from personalclaw.agents.native.tools import ARGUMENTS_UNREADABLE, read_tool_arguments
 from personalclaw.guardrails.failure import FailureMode, correction_note
 
+pytestmark = pytest.mark.quick
+
 
 class TestReadingArguments:
     def test_a_plain_object_is_returned(self) -> None:

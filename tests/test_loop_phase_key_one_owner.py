@@ -37,6 +37,9 @@ from personalclaw.loop import kinds, store
 from personalclaw.loop.kinds import PHASE_KEY_FIELDS, LoopKindStrategy
 from personalclaw.loop.loop import Loop
 
+pytestmark = pytest.mark.quick
+
+
 #: The frontend's copy of the vocabulary. Read from source (not duplicated here) so the
 #: comparison is DERIVED from the file that actually drives the render.
 _FE_PHASE_KEYS = Path(__file__).resolve().parents[1] / "web/src/pages/loops/loopPhases.ts"

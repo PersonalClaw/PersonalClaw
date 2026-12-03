@@ -20,7 +20,7 @@ import route_census
 
 from personalclaw import manifest_reference
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 def _registers(*paths: str) -> str:

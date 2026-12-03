@@ -41,6 +41,9 @@ from personalclaw.llm.events import (
 from personalclaw.llm.registry import ProviderEntry
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 CAP = 8_192
 
 

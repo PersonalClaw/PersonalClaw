@@ -21,7 +21,7 @@ from personalclaw.dashboard import handlers_system as hs
 from personalclaw.preference_facets import load_facets
 from personalclaw.vector_memory import VectorMemoryStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _isolate_home = onboarding_state_shared._isolate_home
 

@@ -22,6 +22,9 @@ from personalclaw.knowledge.pipeline import ensure_nodes_registered
 from personalclaw.knowledge.pipeline.runner import ingest_item
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 #: How long the model takes to answer each request.
 _ANSWER_SECONDS = 1.5
 #: The longest the event loop may go without running while the model answers: half of one answer.

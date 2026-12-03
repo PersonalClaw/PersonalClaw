@@ -23,7 +23,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import nested_pytest
+import pytest
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 #: The suite's own conftest, the one ``import conftest`` means.
 SUITES = "tests/conftest.py"

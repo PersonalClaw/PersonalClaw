@@ -13,6 +13,9 @@ import pytest
 from personalclaw.learning import proposals as P
 from personalclaw.learning.proposals import ChangeManifest, Kind, Status, Verdict
 
+pytestmark = pytest.mark.quick
+
+
 BODY = "Always use uv instead of pip because lockfile resolution is deterministic"
 CONTRA = "Always avoid uv instead of pip because lockfile resolution is deterministic"
 

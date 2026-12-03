@@ -47,7 +47,7 @@ from personalclaw.supply_chain import (
     default_scanner,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # ── the two shapes that could not be installed at all ────────────────────────

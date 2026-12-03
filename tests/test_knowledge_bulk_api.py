@@ -22,6 +22,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def store(tmp_path):

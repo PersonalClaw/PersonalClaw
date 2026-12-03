@@ -26,6 +26,9 @@ from personalclaw.config.loader import CRED_OWNER_ID
 # The published names a channel app reads its owner with.
 from personalclaw.sdk.channel import owner_id_for
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "telegram"
 OWNER = "424242"
 STRANGER = "999"

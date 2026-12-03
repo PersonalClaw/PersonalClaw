@@ -42,6 +42,8 @@ from personalclaw.workflows.containers import (
 )
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
 
 def run(
     run_id: str = "r1",

@@ -30,6 +30,9 @@ from personalclaw.sdk.channel import (
     paired_owner,
 )
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "achat"
 OTHER = "bchat"
 OWNER = "U0NOOR"

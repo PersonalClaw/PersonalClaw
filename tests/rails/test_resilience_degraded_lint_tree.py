@@ -17,6 +17,9 @@ import source_index
 from rails_repo import REPO
 from resilience_degraded_lint_shared import _CALL_SITE_SURFACES
 
+pytestmark = pytest.mark.deep
+
+
 _SRC = REPO / "src" / "personalclaw"
 
 

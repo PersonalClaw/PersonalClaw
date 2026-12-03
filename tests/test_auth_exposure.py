@@ -27,6 +27,9 @@ from personalclaw.config.loader import AppConfig
 from personalclaw.dashboard import exposure, token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 
+pytestmark = pytest.mark.deep
+
+
 GOOD_PASSWORD = "correct-horse-battery-staple"
 PORT = 10000
 

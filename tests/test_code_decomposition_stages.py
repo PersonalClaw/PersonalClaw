@@ -8,8 +8,12 @@ implementation-2, … — distinct keys, recognizably the same stage, verificati
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop import kinds
 from personalclaw.loop.code_plan_briefs import decomposition_to_stage_plan
+
+pytestmark = pytest.mark.quick
 
 
 def test_repeated_stage_ids_get_distinct_keys():

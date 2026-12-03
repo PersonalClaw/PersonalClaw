@@ -32,6 +32,9 @@ from personalclaw.frontend import (
     spa_build_id,
 )
 
+pytestmark = pytest.mark.quick
+
+
 _INDEX = "<!doctype html><html><head><title>PersonalClaw</title></head><body></body></html>"
 _PACKAGED = Path(personalclaw.__file__).resolve().parent / "static" / "dist"
 

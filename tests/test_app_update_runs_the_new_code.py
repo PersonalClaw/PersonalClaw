@@ -57,6 +57,9 @@ from personalclaw.dashboard.handlers.channels import api_channels_list
 from personalclaw.providers import registry as registry_module
 from personalclaw.providers import routes as provider_routes
 
+pytestmark = pytest.mark.deep
+
+
 APP = "reload-probe"
 MODEL_TYPE = "reload-probe"
 WIRE = "_reload_probe_wire"

@@ -25,6 +25,9 @@ from pathlib import Path
 import pytest
 from test_spa_dist_freshness import _build, _fake_repo
 
+pytestmark = pytest.mark.quick
+
+
 REPO = Path(__file__).resolve().parents[1]
 CONFIG = REPO / "web" / "playwright.config.ts"
 

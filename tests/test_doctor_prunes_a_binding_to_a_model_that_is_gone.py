@@ -20,6 +20,9 @@ from personalclaw.providers.use_cases import active_models_path, load_active_mod
 from personalclaw.resilience.doctor import DoctorContext, _probe_local_models
 from personalclaw.resilience.fixes import apply_fix, get_fix
 
+pytestmark = pytest.mark.quick
+
+
 #: The fix's stable id, as a probe names it.
 PRUNE_BINDINGS_FIX = "model-providers.prune-bindings"
 

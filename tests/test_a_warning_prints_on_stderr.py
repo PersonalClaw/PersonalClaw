@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import textwrap
 
+import pytest
 from a_warning_prints_on_stderr_shared import _warnings_on_stdout
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_detector_finds_a_warning_on_stdout_and_nothing_else():

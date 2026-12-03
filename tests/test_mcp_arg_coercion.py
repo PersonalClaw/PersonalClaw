@@ -13,7 +13,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.mcp_client import _coerce_args_to_schema, _schema_kind
+
+pytestmark = pytest.mark.quick
+
 
 _SUM_SCHEMA = {
     "type": "object",

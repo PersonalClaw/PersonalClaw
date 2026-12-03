@@ -77,6 +77,9 @@ from personalclaw.knowledge_providers.pack_parse import (
 # tests drive rather than the core module behind it.
 from personalclaw.sdk.knowledge import connector_pack_provider
 
+pytestmark = pytest.mark.deep
+
+
 _isolated_home = connector_pack_shared._isolated_home
 
 FEED_URL = "https://api.example.com/repos/acme/widget/releases"

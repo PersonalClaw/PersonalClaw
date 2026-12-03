@@ -28,7 +28,7 @@ from personalclaw import channel_trust as ct
 from personalclaw.channel_transports.base import ChannelTransportProvider
 from personalclaw.dashboard.state import DashboardState
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 STRANGER = "4242"

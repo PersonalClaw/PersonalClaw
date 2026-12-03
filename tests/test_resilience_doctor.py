@@ -32,6 +32,9 @@ from personalclaw.resilience.doctor import (
     run_doctor,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── probe builders (tiny injected probes; the framework is tested in isolation) ──
 
 

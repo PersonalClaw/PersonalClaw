@@ -28,6 +28,9 @@ import pytest
 from personalclaw.config import validation
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 _UNKNOWN_KEY_MARKER = "unrecognized top-level keys"
 
 

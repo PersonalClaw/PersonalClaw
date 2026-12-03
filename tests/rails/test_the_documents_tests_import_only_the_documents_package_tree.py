@@ -12,7 +12,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 FOLDER = Path("tests") / "documents"
 

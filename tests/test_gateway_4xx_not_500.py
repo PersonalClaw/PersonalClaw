@@ -17,6 +17,8 @@ import pytest
 from personalclaw.skills.marketplace import SkillNotFoundError
 from personalclaw.skills.native import NativeSkillsMarketplace
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

@@ -44,6 +44,9 @@ from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 from tests.chat_test_helpers import _api_app
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "fakechat"
 OWNER = "4242"
 QUESTION = "Review the uncommitted diff."

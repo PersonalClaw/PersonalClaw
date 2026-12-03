@@ -27,6 +27,8 @@ from personalclaw.knowledge.pipeline.nodes.media_nodes import (
 )
 from personalclaw.knowledge.pipeline.types import NodeContext, NodeOutput
 
+pytestmark = pytest.mark.deep
+
 
 def _ffmpeg() -> str:
     found = shutil.which("ffmpeg")

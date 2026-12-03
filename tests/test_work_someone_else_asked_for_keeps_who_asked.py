@@ -49,6 +49,9 @@ from test_a_turn_someone_else_started_changes_no_memory_on_its_own import (  # n
 from personalclaw import lasting_work, memory_writes, session_restrictions
 from personalclaw.turn_source import arrived_on, asked_by
 
+pytestmark = pytest.mark.deep
+
+
 #: The shared thread's chat, as the door names it, and the owner's own source in it.
 CHAT_NAME = "chat-50-1790750000"
 CHAT = f"dashboard:{CHAT_NAME}"

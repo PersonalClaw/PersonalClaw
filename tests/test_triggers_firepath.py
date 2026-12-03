@@ -25,6 +25,9 @@ import pytest
 from personalclaw.triggers import firepath as F
 from personalclaw.triggers.models import FIRE_OUTCOMES, Outcome
 
+pytestmark = pytest.mark.quick
+
+
 MOMENT = datetime(2026, 8, 3, 14, 0)
 
 

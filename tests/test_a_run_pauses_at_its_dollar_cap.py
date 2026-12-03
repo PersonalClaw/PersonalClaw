@@ -27,7 +27,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, RunBudget, RunStatus, WorkflowRun
 from personalclaw.workflows.step_usage import subagent_usage
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

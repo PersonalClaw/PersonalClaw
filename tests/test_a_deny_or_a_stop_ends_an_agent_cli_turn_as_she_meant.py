@@ -42,6 +42,9 @@ from personalclaw.history import ConversationLog
 from personalclaw.llm.acp_agent import AcpAgentProvider
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
+
 AGENT = Path(__file__).with_name("scripted_acp_agent.py")
 CHAT = "chat-acp-1"
 #: The scripted agent's permission request id (``scripted_acp_agent.PERMISSION_ID``).

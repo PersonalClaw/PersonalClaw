@@ -17,6 +17,9 @@ from apps_sdk_contract_shared import REPO
 from tools.ci import catalogue
 from tools.ci import plan as planner
 
+pytestmark = pytest.mark.deep
+
+
 _CAT = catalogue.read(REPO)
 _AREAS = catalogue.read_areas(REPO, _CAT)
 

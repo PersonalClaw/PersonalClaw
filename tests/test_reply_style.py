@@ -22,6 +22,9 @@ from personalclaw.agents.marketplace import AgentDefinition
 from personalclaw.config.loader import AgentProfile, AppConfig, config_path
 from personalclaw.dashboard.chat_utils import persona_block
 
+pytestmark = pytest.mark.deep
+
+
 STYLED = tuple(s.id for s in rs.STYLES if s.id != rs.DEFAULT)
 
 

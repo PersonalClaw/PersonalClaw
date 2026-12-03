@@ -30,6 +30,8 @@ from personalclaw.workflows.revision import (
 )
 from personalclaw.workflows.validator import validate_node_tree
 
+pytestmark = pytest.mark.quick
+
 
 def spec() -> dict:
     return {

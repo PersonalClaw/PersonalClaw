@@ -31,6 +31,9 @@ from personalclaw.agents import runners
 from personalclaw.config import AppConfig
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.deep
+
+
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 _MISSING_BIN = "pclaw-no-such-runner-xyz"

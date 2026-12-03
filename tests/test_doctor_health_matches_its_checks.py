@@ -37,6 +37,9 @@ from personalclaw.resilience import doctor, fixes, remediation
 from personalclaw.resilience.doctor import DoctorContext
 from personalclaw.vector_memory import VectorMemoryStore, _Index
 
+pytestmark = pytest.mark.deep
+
+
 #: Every module a registered probe is defined in, read from the registry: a probe that lives beside
 #: what it reads is held to the same rules as the ones in the Doctor's own module.
 _PROBE_SRCS = tuple(

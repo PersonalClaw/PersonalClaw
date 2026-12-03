@@ -13,6 +13,9 @@ import inspect
 import guardrails_rung_routing_shared
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _clean_provider_registry = guardrails_rung_routing_shared._clean_provider_registry
 _isolated_home = guardrails_rung_routing_shared._isolated_home
 

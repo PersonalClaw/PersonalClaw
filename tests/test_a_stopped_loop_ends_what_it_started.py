@@ -47,6 +47,9 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
+pytestmark = pytest.mark.deep
+
+
 LOOP_NAME = "Release notes"
 
 

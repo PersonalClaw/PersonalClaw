@@ -29,6 +29,8 @@ from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 from personalclaw.rooms import turn as rooms_turn
 
+pytestmark = pytest.mark.quick
+
 
 def _state(tmp_path):
     sessions = MagicMock(count=0)

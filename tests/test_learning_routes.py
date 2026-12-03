@@ -32,6 +32,9 @@ from personalclaw.dashboard.handlers import learning as L
 # covered automatically rather than dropped by a stale literal.
 from personalclaw.learning.proposals import Kind as _Kind  # noqa: E402
 
+pytestmark = pytest.mark.quick
+
+
 ALL_KINDS = tuple(k.value for k in _Kind)
 
 

@@ -25,6 +25,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.triggers.system_singleton import converge_system_singleton, inline_provider
 
+pytestmark = pytest.mark.quick
+
+
 DIGEST = "system:notification-digest"
 PROVIDER = "notification-digest"
 

@@ -31,6 +31,9 @@ from personalclaw.knowledge.pipeline import ensure_nodes_registered
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.uploads.store import UploadError, UploadStore
 
+pytestmark = pytest.mark.deep
+
+
 _MB = 1024 * 1024
 
 

@@ -44,6 +44,9 @@ from personalclaw.sdk.knowledge import (
     resolve_source_spec,
 )
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER_NAME = "spec-aware-app"
 
 

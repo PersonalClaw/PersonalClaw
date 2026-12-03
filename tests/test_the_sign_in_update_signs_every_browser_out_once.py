@@ -34,6 +34,9 @@ from personalclaw.dashboard.session_store import (
     DeviceInfo,
 )
 
+pytestmark = pytest.mark.quick
+
+
 BROWSER = DeviceInfo(id="b", name="Chrome on Mac", kind="browser")
 
 

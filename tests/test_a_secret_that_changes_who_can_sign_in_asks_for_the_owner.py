@@ -32,6 +32,9 @@ from personalclaw.dashboard.handlers import secrets as secrets_h
 from personalclaw.packs import connectors
 from personalclaw.secrets_vault import project_secret_key
 
+pytestmark = pytest.mark.quick
+
+
 _clean_state = a_secret_that_changes_who_can_sign_in_asks_for_the_owner_shared._clean_state
 
 

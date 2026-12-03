@@ -23,6 +23,9 @@ from personalclaw.inbox_providers.base import IncomingMessage
 from personalclaw.inbox_service import InboxService, polled_item_id
 from personalclaw.inbox_sorting import BATCH_MAX, LEFT_OUT, UNREADABLE, InboxSorter
 
+pytestmark = pytest.mark.deep
+
+
 _MAIL = SimpleNamespace(source_name="mail-inbox")
 _PROMPT = "native:task-inbox-classify"
 

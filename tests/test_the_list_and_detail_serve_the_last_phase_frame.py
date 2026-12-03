@@ -27,6 +27,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.dashboard import chat_phase
 from personalclaw.llm.events import EVENT_PERMISSION_REQUEST, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 ROW_FLAGS = {
     "running",
     "stopping",

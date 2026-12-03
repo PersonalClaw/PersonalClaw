@@ -45,7 +45,7 @@ from personalclaw.workflows.failure_taxonomy import classify_exception
 from personalclaw.workflows.judge_contract import hints_from_dict
 from personalclaw.workflows.models import FailureClass, InstanceState, Node, NodeKind
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

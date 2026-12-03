@@ -15,6 +15,8 @@ from personalclaw.learning import self_model
 from personalclaw.memory_record import MemoryKind, _kind_from_key, decay_profile
 from personalclaw.vector_memory import SemanticRejectCode, VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):

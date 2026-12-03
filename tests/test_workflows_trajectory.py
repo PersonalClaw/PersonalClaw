@@ -32,6 +32,9 @@ import pytest
 from personalclaw.workflows import introspection as intro
 from personalclaw.workflows import journal as journal_mod
 
+pytestmark = pytest.mark.quick
+
+
 # ── the projection: ordered node/lane/verdict tuples ───────────────────────────
 
 

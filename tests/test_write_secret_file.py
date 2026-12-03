@@ -7,6 +7,8 @@ import pytest
 
 from personalclaw.dashboard.server import _write_secret_file
 
+pytestmark = pytest.mark.quick
+
 
 class TestWriteSecretFile:
     def test_happy_path(self, tmp_path):

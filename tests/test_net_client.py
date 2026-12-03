@@ -16,6 +16,8 @@ import pytest
 from personalclaw.net.client import EgressBlocked, fetch
 from personalclaw.net.policy import STRICT
 
+pytestmark = pytest.mark.quick
+
 
 def _resolver(mapping):
     def _r(host):

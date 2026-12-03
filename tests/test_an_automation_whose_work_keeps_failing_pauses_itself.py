@@ -34,6 +34,9 @@ from personalclaw.triggers.history import schedule_run_to_record
 from personalclaw.triggers.models import Outcome, Trigger, TriggerHealth, TriggerState
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 TRIGGER_ID = "clock:morning-brief"
 #: The trigger's own `failure_policy.autopause_after`, so a pause takes three failed runs.
 BUDGET = 3

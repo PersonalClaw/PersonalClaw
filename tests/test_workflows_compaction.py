@@ -40,7 +40,7 @@ from personalclaw.workflows.engine import dispatch_gate, dispatch_infer
 from personalclaw.workflows.macros import expand_spec
 from personalclaw.workflows.models import InstanceState, Node, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

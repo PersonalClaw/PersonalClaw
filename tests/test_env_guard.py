@@ -11,6 +11,9 @@ import os
 import env_guard
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _KEY = "PERSONALCLAW_ENV_GUARD_PROBE"
 _OUTSIDE = "ENV_GUARD_PROBE_OUTSIDE_THE_PRODUCT"
 

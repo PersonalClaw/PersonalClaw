@@ -30,6 +30,9 @@ from personalclaw.sync_transports.base import (
     SyncTransportProvider,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NOW = "2026-10-02T12:00:00+00:00"
 
 

@@ -18,6 +18,9 @@ from personalclaw.dashboard.chat import api_chat_session_queue_cancel
 from personalclaw.dashboard.sse import SseHub
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 
+pytestmark = pytest.mark.quick
+
+
 #: Where a message queued in the dashboard came from (``personalclaw.turn_source``).
 _FROM_THE_DASHBOARD = {"source_thread": "dashboard", "source_user": "dashboard"}
 

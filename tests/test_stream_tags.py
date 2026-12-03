@@ -1,6 +1,11 @@
 """Tests for the cross-chunk streaming tag splitter."""
 
+import pytest
+
 from personalclaw.llm.stream_tags import KIND_OUTSIDE, StreamingTagSplitter
+
+pytestmark = pytest.mark.quick
+
 
 _DEFAULT_TAGS = {"think": "thinking"}
 

@@ -17,6 +17,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.handlers.files import api_outbox_download, api_outbox_notify
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def mock_sel():

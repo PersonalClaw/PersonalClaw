@@ -42,6 +42,9 @@ from personalclaw.loop.loop import Loop
 from personalclaw.loop.plan_walkthrough import planner_session_key
 from personalclaw.session import SessionManager
 
+pytestmark = pytest.mark.quick
+
+
 #: The sentence the self-stop check refuses a command that would stop PersonalClaw with.
 STOPS_PERSONALCLAW = "it would stop the PersonalClaw gateway that is executing it"
 

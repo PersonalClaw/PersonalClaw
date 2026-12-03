@@ -25,7 +25,7 @@ from personalclaw.guardrails import project_trust
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @asynccontextmanager

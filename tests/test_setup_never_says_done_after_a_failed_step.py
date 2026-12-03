@@ -28,6 +28,8 @@ from personalclaw import cli_setup
 from personalclaw.config import loader as config_loader
 from personalclaw.config.loader import ConfigWriteError
 
+pytestmark = pytest.mark.deep
+
 
 class _Terminal:
     """A stdin that says it is a terminal, so ``_ask`` reads the patched ``input``."""

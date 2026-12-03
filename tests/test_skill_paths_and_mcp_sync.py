@@ -12,6 +12,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiohttp import web
 
+pytestmark = pytest.mark.quick
+
+
 # ---------------------------------------------------------------------------
 # api_sessions_restart: syncs MCP servers before restarting
 # ---------------------------------------------------------------------------

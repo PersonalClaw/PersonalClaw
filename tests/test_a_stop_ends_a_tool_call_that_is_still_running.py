@@ -37,7 +37,7 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 #: How long a stopped turn may take to end once its stop answered. Well under the grace a call
 #: that ignores its cancel is given, so only a stop that reached the call passes.

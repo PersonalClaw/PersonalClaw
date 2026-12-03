@@ -31,6 +31,11 @@ import posixpath
 import subprocess
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 #: git's mode for a symbolic link, file or directory alike.

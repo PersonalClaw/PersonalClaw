@@ -31,6 +31,9 @@ import pytest
 
 from personalclaw.routing import gap, policy, proposals, stats
 
+pytestmark = pytest.mark.quick
+
+
 UC = "chat"
 QC = "general"
 CLOUDY = "cloudy:big"

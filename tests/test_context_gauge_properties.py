@@ -69,6 +69,9 @@ from personalclaw.context_gauge import (  # noqa: E402
 )
 from personalclaw.model_windows import resolved_context_window  # noqa: E402
 
+pytestmark = pytest.mark.deep
+
+
 # ── the product's own thresholds, read from the product ───────────────────────────
 #
 # Imported, never restated: a property about "every configured threshold is reachable"

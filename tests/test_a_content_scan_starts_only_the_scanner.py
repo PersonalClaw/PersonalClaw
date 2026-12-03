@@ -24,6 +24,9 @@ import pytest
 from personalclaw.sandbox import build_child_env
 from personalclaw.uploads import content_scan
 
+pytestmark = pytest.mark.quick
+
+
 #: Every module of the package the child imports, and why: each one is paid for on every scan.
 #: The child's own module (``uploads.scan_child``) is not among them: ``-m`` runs it as
 #: ``__main__``.

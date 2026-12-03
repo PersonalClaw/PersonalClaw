@@ -27,6 +27,9 @@ from test_the_spool_reads_every_good_line_and_keeps_every_append import _drain, 
 from personalclaw import record_files
 from personalclaw.triggers import dispatch
 
+pytestmark = pytest.mark.quick
+
+
 MOST = dispatch.SPOOL_COPIES_KEPT
 
 

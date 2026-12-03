@@ -7,6 +7,9 @@ import pytest
 
 from personalclaw.knowledge.llm_pool import AcpWorker, LLMPool, Worker
 
+pytestmark = pytest.mark.quick
+
+
 # ---------------------------------------------------------------------------
 # Fixtures — mock workers that don't spawn real processes
 # ---------------------------------------------------------------------------

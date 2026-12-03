@@ -23,6 +23,9 @@ from personalclaw import app_code, media_catalogs
 from personalclaw.apps.native_contract import app_dir_on_path, load_bundle_module
 from personalclaw.media_catalogs import MediaCatalog, MediaModel
 
+pytestmark = pytest.mark.quick
+
+
 APP = "code-probe"
 
 

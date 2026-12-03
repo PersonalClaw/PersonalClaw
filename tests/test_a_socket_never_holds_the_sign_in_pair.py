@@ -27,6 +27,9 @@ from personalclaw.dashboard.origin import build_allowed_origins
 from personalclaw.dashboard.socket_protocols import without_pair_protocol
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
+
 PAIR = "Q" * 43
 OFFERED = f"personalclaw, pc-pair.{PAIR}"
 

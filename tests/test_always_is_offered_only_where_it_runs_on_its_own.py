@@ -35,7 +35,7 @@ from test_a_triage_yes_does_what_it_proposed import (  # noqa: F401 - fixtures, 
 
 from personalclaw.proactive import autoexec
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 #: What the reply says when no rule could answer a task proposal for you.
 TASK_ASKS = "filing a task always asks for your answer, so no rule could answer it for you"

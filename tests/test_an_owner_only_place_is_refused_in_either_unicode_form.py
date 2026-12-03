@@ -16,7 +16,7 @@ from names_matched_byte_for_byte import matched_byte_for_byte
 
 from personalclaw import owner_only
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _FORMS = ["NFC", "NFD"]
 

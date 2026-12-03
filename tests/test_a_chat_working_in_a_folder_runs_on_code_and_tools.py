@@ -32,6 +32,9 @@ import pytest_asyncio
 
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: The provider bound for Code & tools (her work account) and the one bound for Chat (a plan).
 WORK, WORK_MODEL = "work-models", "deep-coder"
 PLAN, PLAN_MODEL = "plan-models", "flat-chat"

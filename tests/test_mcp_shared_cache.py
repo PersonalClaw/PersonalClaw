@@ -23,6 +23,8 @@ from fakes import answers_as_this_home
 import personalclaw.mcp_shared as mcp_shared
 from personalclaw import gateway_base, home_gateway
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def reset_module_state(monkeypatch):

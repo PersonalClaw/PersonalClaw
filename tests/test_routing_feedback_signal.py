@@ -20,8 +20,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw.routing import feedback
 from personalclaw.routing.stats import _score, ref_of
+
+pytestmark = pytest.mark.quick
+
 
 _UC = "reasoning"
 _QC = "summarize"

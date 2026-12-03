@@ -28,6 +28,9 @@ from personalclaw.knowledge.source_engine import SourceEngine
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.knowledge_providers.dir_source import DirSourceProvider
 
+pytestmark = pytest.mark.quick
+
+
 _PRIVATE = "The spare key is under the blue pot"
 
 

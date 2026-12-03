@@ -70,6 +70,9 @@ from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.sel import SecurityEventLog, sel
 from personalclaw.uploads.store import UploadStore
 
+pytestmark = pytest.mark.deep
+
+
 _MB = 1024 * 1024
 #: The longest one step of the event loop may take, and a health check, while it lands.
 _BOUND = 0.1

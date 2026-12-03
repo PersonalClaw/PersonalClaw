@@ -31,6 +31,8 @@ from personalclaw.learning.gate import Cadence, GateDecision, GateReason
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def svc():

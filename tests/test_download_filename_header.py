@@ -39,7 +39,7 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 from personalclaw.workflows import project_archive as pa
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: The repo's own synthetic non-credential fixture (``test_session_starters``,

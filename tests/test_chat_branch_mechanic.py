@@ -23,6 +23,8 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
+pytestmark = pytest.mark.quick
+
 
 def _visible(session) -> list[str]:
     """The session's transcript as the fork endpoint sees it (chat_fork.py:119)."""

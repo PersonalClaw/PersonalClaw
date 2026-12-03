@@ -31,6 +31,9 @@ from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.arm import arm
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _NOTIFY = {"inline": {"provider": "notify", "config": {"title_template": "Stand up"}}}
 
 

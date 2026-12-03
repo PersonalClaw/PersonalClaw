@@ -30,6 +30,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 REGISTRY_URL = "https://github.com/PersonalClaw/registry.git"
 
 

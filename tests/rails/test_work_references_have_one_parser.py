@@ -21,9 +21,13 @@ import ast
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
 import source_index
 
 from personalclaw import workref
+
+pytestmark = pytest.mark.deep
+
 
 PARSER = "src/personalclaw/workref.py"
 WORK_NAMES = {"work", "work_id", "work_ref"}

@@ -32,6 +32,7 @@ SUBSTRING ``ok`` captures ``hook_blocked`` and ``hook_error``, and ``approved`` 
 for it — derived from the tree, not hand-listed.
 """
 
+import pytest
 from audit_outcome_families_shared import _claims, _no_family_words, _values
 
 from personalclaw.sel import (
@@ -41,6 +42,8 @@ from personalclaw.sel import (
     _audit_matches,
     audit_outcome_tone,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _family(key: str) -> dict:

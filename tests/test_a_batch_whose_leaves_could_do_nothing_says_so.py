@@ -24,6 +24,9 @@ from personalclaw.workflows.batch_compile import LeafTask, compile_batch
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import FailureClass, InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 REFUSED = refused_every_call(
     [
         ("bash", "its tools are read-only, and this command does more than read"),

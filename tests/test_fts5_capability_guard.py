@@ -30,6 +30,8 @@ from personalclaw import session_search as ss
 from personalclaw.knowledge import store as store_mod
 from personalclaw.sqlite_compat import FTS5_REMEDY, SqliteCapabilities
 
+pytestmark = pytest.mark.quick
+
 
 def _caps(*, fts5: bool) -> SqliteCapabilities:
     """A capability record for a build with/without FTS5 (JSON1 present either way)."""

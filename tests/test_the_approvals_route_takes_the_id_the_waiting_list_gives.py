@@ -20,6 +20,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.quick
+
+
 APPROVAL = "loop-7:tooluse_1"
 
 

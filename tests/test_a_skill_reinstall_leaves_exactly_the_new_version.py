@@ -25,6 +25,9 @@ from personalclaw.skills.marketplace import (
     verify_skill_integrity,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NAME = "invoice-check"
 V1 = {
     "SKILL.md": "---\nname: invoice-check\ndescription: Check an invoice.\n---\n# Check\n",

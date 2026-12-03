@@ -23,11 +23,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from personalclaw.durability import conflict_resolve as resolver
 from personalclaw.durability import conflicts as conflicts_mod
 from personalclaw.durability import inventory as inv
 from personalclaw.durability.sync_cycle import run_sync_cycle
 from tests.test_durability_sync_cycle import SharedStore
+
+pytestmark = pytest.mark.quick
+
 
 AGENTS = inv.by_id("agents")
 _AGENT = Path("agents") / "helper.json"

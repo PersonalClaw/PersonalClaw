@@ -23,6 +23,8 @@ from personalclaw.learning import proposals as P
 from personalclaw.learning.proposals import Kind, Status
 from personalclaw.tasks.hierarchy import HierarchyStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):

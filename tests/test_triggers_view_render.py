@@ -28,6 +28,9 @@ from personalclaw.dashboard.handlers import triggers as T
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 
 

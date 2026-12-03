@@ -14,6 +14,8 @@ from personalclaw.hooks import (
     set_global_hook_store,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _reset_global_store():

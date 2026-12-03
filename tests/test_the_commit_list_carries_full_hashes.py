@@ -14,10 +14,13 @@ import json
 from unittest.mock import MagicMock
 from urllib.parse import quote
 
+import pytest
 from aiohttp.test_utils import make_mocked_request
 from test_files_git_status import git_repo  # noqa: F401 (fixture)
 
 from personalclaw.dashboard.handlers import files as F
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_repository_that_abbreviates_to_four_lists_full_hashes(

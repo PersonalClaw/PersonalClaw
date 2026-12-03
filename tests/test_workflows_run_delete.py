@@ -25,7 +25,7 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import NodeInstance, RunStatus, WorkflowRun
 from personalclaw.workflows.models import foreach_item_label as _item_label
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

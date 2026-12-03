@@ -11,6 +11,9 @@ from personalclaw.evals import bakeoff as bo
 from personalclaw.evals import store
 from personalclaw.evals.matrix import FAILED, PASSED, VERIFIER_ABSENT, CellResult
 
+pytestmark = pytest.mark.quick
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 

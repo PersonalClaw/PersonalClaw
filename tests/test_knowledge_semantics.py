@@ -37,6 +37,9 @@ from personalclaw.knowledge.semantics import (
     validate_relation,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 8, 1, tzinfo=timezone.utc)
 
 

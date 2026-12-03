@@ -35,6 +35,8 @@ from personalclaw.triggers.file_watch import (
     vcs_patterns,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def notes(tmp_path):

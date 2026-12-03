@@ -33,6 +33,8 @@ from personalclaw.workflows import gate_answers
 from personalclaw.workflows.confirmation import ConfirmationType, request_id
 from personalclaw.workflows.journal import CONFIRMATION_PENDING, CONFIRMATION_RESOLVED, ledger
 
+pytestmark = pytest.mark.deep
+
 
 def _spec(gate_config: dict) -> dict:
     return {

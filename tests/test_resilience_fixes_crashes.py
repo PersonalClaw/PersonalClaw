@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.resilience import crashes, fixes
 from personalclaw.skills.surfacing import surface_skills
+
+pytestmark = pytest.mark.quick
+
 
 # ── confirm-gated fixes ───────────────────────────────────────────────────────
 

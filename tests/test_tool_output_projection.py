@@ -10,10 +10,15 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.tool_providers.projection import (
     infer_content_type,
     project_output,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── conservative pass-through + fallback ────────────────────────────────────
 

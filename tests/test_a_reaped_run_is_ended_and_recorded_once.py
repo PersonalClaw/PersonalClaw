@@ -40,6 +40,9 @@ from personalclaw.triggers import wakeup as wk
 from personalclaw.triggers.scheduling import Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = _stop.TID
 DEADLINE = reaper.RUN_DEADLINE_SECS
 home = _stop.home

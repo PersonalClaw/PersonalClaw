@@ -7,7 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw import session_organize as so
+
+pytestmark = pytest.mark.quick
 
 
 def test_no_module_function_but_apply_writes_folder_or_tags():

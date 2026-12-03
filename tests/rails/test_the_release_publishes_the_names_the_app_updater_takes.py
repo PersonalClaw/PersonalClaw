@@ -20,6 +20,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 REPO = Path(__file__).resolve().parents[2]
 ARTIFACTS_YML = REPO / ".github" / "workflows" / "release-artifacts.yml"
 APP_UPDATE_JS = REPO / "desktop" / "appUpdate.js"

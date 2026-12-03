@@ -27,6 +27,9 @@ import pytest
 
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 #: Far from any machine this runs on, so a reading in the machine's zone cannot pass by accident.
 ZONE = "Asia/Kolkata"
 TZ = ZoneInfo(ZONE)

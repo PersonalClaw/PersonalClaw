@@ -16,6 +16,8 @@ import pytest
 
 from personalclaw import process_facts
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

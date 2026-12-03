@@ -15,6 +15,9 @@ import pytest
 
 from personalclaw.mcp_client import McpClientRegistry, get_mcp_client_registry
 
+pytestmark = pytest.mark.quick
+
+
 # A minimal stdio MCP server: one tool that echoes its argument.
 _FIXTURE_SERVER = textwrap.dedent("""
     from mcp.server.fastmcp import FastMCP

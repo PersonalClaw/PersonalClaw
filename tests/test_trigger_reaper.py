@@ -28,6 +28,9 @@ from personalclaw.triggers.models import Trigger, TriggerHealth
 from personalclaw.triggers.scheduling import Claim
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 OVER = reaper.RUN_DEADLINE_SECS + 120  # comfortably past the deadline
 

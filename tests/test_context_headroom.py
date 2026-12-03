@@ -51,6 +51,8 @@ from personalclaw.memory import MemoryStore
 from personalclaw.model_windows import DEFAULT_CONTEXT_WINDOW, model_context_window
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
 
 class _FakeLocalProvider(LocalModelProvider):
     """A local provider whose catalog is whatever the test hands it."""

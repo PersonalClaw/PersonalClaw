@@ -32,6 +32,9 @@ from personalclaw.embedding_providers import registry as embedding_registry
 from personalclaw.llm.events import EVENT_COMPLETE, AgentEvent
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 #: More tools than a turn carries in full (``tool_retrieval.DEFAULT_K`` is 48), so a turn ranks.
 _TOOLS = 60
 #: How long the embedding server takes to answer one request, unless a test says otherwise.

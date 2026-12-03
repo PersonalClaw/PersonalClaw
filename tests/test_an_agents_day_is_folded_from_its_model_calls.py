@@ -23,7 +23,7 @@ from personalclaw import agent_day, spend_day
 from personalclaw import usage_ledger as ul
 
 #: It reads the route table that keeps every app off the route (``apps/permissions``).
-pytestmark = [pytest.mark.security]
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 UTC = timezone.utc
 NOW = datetime(2026, 11, 4, 2, 20, tzinfo=UTC)  # 18:20 in Noor's zone (UTC-8)

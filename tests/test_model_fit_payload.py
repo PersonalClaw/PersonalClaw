@@ -31,6 +31,9 @@ from personalclaw.local_models import fit
 from personalclaw.local_models import registry as LR
 from personalclaw.local_models.provider import LocalModel
 
+pytestmark = pytest.mark.quick
+
+
 _MB = 1024 * 1024
 _GB = 1024 * 1024 * 1024
 _UNIT_BYTES = {"B": 1, "KiB": 1024, "MiB": _MB, "GiB": _GB, "TiB": 1024 * _GB}

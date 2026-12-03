@@ -31,6 +31,9 @@ from personalclaw.dashboard.consent_ask import (
     consent_ask_middleware,
 )
 
+pytestmark = pytest.mark.quick
+
+
 QUESTION = "Save the plan to notes/plan.md and tell the team."
 CUT_OFF = "The gateway restarted before this reply finished. Send your message again to retry."
 URL = "/api/chat/sessions/s1/regenerate"

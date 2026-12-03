@@ -24,6 +24,9 @@ from personalclaw.validation import (
     validate_tool_args,
 )
 
+pytestmark = pytest.mark.quick
+
+
 # ── String Sanitization ──
 
 

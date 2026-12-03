@@ -64,6 +64,9 @@ from personalclaw.learning import proposals
 from personalclaw.tool_providers.base import ToolFailure
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: How long one call may take to be answered, inside the suite's limit for a test.
 ANSWER_SECS = 90
 

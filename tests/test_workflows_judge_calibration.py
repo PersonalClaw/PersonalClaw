@@ -29,6 +29,8 @@ from personalclaw.workflows.judge_calibration import (
     verdicts_from_journal,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def verdict(v: str, *, status: str = "kept", template: str = "t", node: str = "judge", overall=1.5):
     return VerdictRecord(

@@ -17,6 +17,9 @@ from personalclaw.pricing import _PRICING_FILE
 from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import cache_savings_usd, price_call, save_overlay
 
+pytestmark = pytest.mark.quick
+
+
 # A real row (every Anthropic row in the table carries both `cache_read` and `cache_write`).
 PRICED_MODEL = "claude-sonnet-4.6"
 # Deliberately not a prefix of any table key, so `_rates`' longest-prefix match misses too.

@@ -41,6 +41,9 @@ import personalclaw.action_providers as AP
 from personalclaw.guardrails.policy import unattended_dispatch_key
 from personalclaw.guardrails.self_destruct import classify_host_effect, unattended_host_effect
 
+pytestmark = pytest.mark.quick
+
+
 #: A sessionless unattended identity, exactly what `gateway._fire_store_trigger` threads.
 UNATTENDED = unattended_dispatch_key("trigger:clock:nightly")
 #: An ordinary chat session key: matches no unattended prefix, so a human is watching.

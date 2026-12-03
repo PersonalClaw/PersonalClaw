@@ -18,6 +18,8 @@ from personalclaw.dashboard.chat_utils import (
     tool_input_to_str,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestToolInputToStr:
     """tool_input is Any (ACP→str, native loop→dict); display code slices it."""

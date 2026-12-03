@@ -26,6 +26,9 @@ import pytest
 
 from personalclaw.apps import app_manager as AM
 
+pytestmark = pytest.mark.quick
+
+
 RETIRED = "personalclaw-schedule-tools"
 DECORED = "ollama-models"
 

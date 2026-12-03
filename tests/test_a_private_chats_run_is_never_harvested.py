@@ -30,6 +30,9 @@ from personalclaw.workflows import journal as journal_mod
 from personalclaw.workflows import store as store_mod
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 #: The word the report and the CLI give a private chat's run.
 PRIVATE = "private_run"
 WORKFLOW = "daily_digest"

@@ -71,6 +71,9 @@ from rails_repo import REPO
 from tools.ci import audit, catalogue
 from tools.ci import plan as planner
 
+pytestmark = pytest.mark.deep
+
+
 _CAT = catalogue.read(REPO)
 _JOBS = (
     "client",

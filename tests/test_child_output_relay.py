@@ -21,6 +21,9 @@ import pytest
 from personalclaw import child_output
 from personalclaw.child_output import STDERR, STDOUT, ChildOutput, LineSplitter, mask_line
 
+pytestmark = pytest.mark.deep
+
+
 #: The documented example access key: a credential shape the log's mask knows.
 _KEY = "AKIAIOSFODNN7EXAMPLE"
 

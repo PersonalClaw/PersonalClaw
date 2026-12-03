@@ -10,9 +10,13 @@ from __future__ import annotations
 import ast
 import re
 
+import pytest
 import source_index
 from bounded_log_rail_trims_by_time_shared import _PRUNE_BY_ID, HELPER, _parsed, position_trims
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

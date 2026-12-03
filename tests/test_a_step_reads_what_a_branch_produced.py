@@ -42,7 +42,7 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.mutations import binding_closure
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

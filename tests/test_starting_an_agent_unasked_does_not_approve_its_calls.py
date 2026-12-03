@@ -47,7 +47,7 @@ from personalclaw.subagent import SubagentInfo, SubagentManager
 from personalclaw.triggers import grants
 from personalclaw.triggers.models import Trigger
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 TASK = "Write this week's report into weekly-report.md."

@@ -28,6 +28,9 @@ from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import store
 from personalclaw.workflows.effects import START_DEDUPE
 
+pytestmark = pytest.mark.quick
+
+
 SPEC = {
     "name": "weekly-digest",
     "root": {

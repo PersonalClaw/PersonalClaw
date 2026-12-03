@@ -19,7 +19,7 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.deep]
 
 DOWN, DOWN_REF = "down-oai", "down-oai:claude-opus-4.8"
 UP, UP_REF = "up-oai", "up-oai:gpt-4o"

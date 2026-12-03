@@ -26,6 +26,9 @@ from pathlib import Path
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = Path(__file__).resolve().parent
 
 _PLANTED = 'LIMIT = 4127\nNAME = "planted constant"\n'

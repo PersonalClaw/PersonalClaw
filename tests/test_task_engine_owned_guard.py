@@ -46,6 +46,9 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 from personalclaw.workflows.materialize import ENGINE_OWNED_FIELDS
 
+pytestmark = pytest.mark.quick
+
+
 RUN_ID = "r-owned-1"
 
 

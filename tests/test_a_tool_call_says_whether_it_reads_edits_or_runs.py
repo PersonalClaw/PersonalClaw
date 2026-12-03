@@ -23,6 +23,9 @@ from personalclaw.approval_answer import YOU
 from personalclaw.llm.events import EVENT_PERMISSION_REQUEST, AgentEvent
 from personalclaw.work_phase import Act, WorkPhase, act_of_call, classify_call
 
+pytestmark = pytest.mark.quick
+
+
 #: A call's card title and its declared kind, and the act it names (``None``: it does not say).
 ACTS = [
     # An agent CLI declares a kind per call.

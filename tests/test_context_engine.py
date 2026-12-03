@@ -15,6 +15,8 @@ from personalclaw.context_engine import (
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def builder(tmp_path):

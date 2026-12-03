@@ -33,6 +33,9 @@ from personalclaw.inbound import a2a, auth
 from personalclaw.inbound import capture_proxy as capture
 from personalclaw.inbound import openai_dialect as openai
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 _SURFACES = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")
 

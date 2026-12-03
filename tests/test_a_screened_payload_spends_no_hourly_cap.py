@@ -26,6 +26,9 @@ from personalclaw.triggers import service as svc
 from personalclaw.triggers.models import Outcome, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TID = "clock:inbox-watch"
 
 

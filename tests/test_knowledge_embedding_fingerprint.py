@@ -65,6 +65,9 @@ from personalclaw.knowledge.searchability import (
 )
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 
+pytestmark = pytest.mark.deep
+
+
 #: Two DIFFERENT models at the SAME dimension — the whole point of the change. Both produce
 #: 4-component vectors below, so every dimension guard in the product is satisfied by both
 #: and only the fingerprint can tell them apart.

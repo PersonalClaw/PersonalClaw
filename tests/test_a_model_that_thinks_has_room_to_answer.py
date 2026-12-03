@@ -29,6 +29,9 @@ from personalclaw.llm.registry import ProviderEntry
 from personalclaw.sdk.provider_helpers import register_branded_app
 from tests import anthropic_sdk_fake
 
+pytestmark = pytest.mark.quick
+
+
 _HI = [{"role": "user", "content": "hi"}]
 _KEY = Credential(name="x", kind="api_key", secret="fake-key-test", source="env")
 

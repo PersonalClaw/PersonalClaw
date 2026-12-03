@@ -38,6 +38,9 @@ import source_index
 
 from personalclaw import learning
 
+pytestmark = pytest.mark.deep
+
+
 PKG = pathlib.Path(learning.__file__).resolve().parent.parent  # src/personalclaw
 
 #: Modules whose whole point is a call site elsewhere, with the behaviour each call site wires.

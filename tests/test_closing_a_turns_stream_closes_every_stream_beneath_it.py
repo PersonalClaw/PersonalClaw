@@ -42,6 +42,9 @@ from personalclaw.llm.scripted import ScriptedProvider
 from personalclaw.providers.provider_bridge import METERED_AXES
 from personalclaw.usage_ledger import Attribution, spent_rows
 
+pytestmark = pytest.mark.quick
+
+
 _ASKED = [{"role": "user", "content": "Summarise the incident report"}]
 _KEY = Credential(name="t", kind="api_key", secret="placeholder", source="none")
 

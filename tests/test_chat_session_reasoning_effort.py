@@ -14,6 +14,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.chat import api_chat_session_reasoning_effort
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app(state: DashboardState) -> web.Application:
     app = web.Application()

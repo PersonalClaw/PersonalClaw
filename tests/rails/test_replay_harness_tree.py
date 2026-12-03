@@ -14,6 +14,8 @@ from replay_harness_shared import a_case, a_proposal, completion_returning, judg
 
 from personalclaw.learning import replay as replay_mod
 
+pytestmark = pytest.mark.quick
+
 
 class TestNeverTheEvalRunner:
     """The explicit hazard: ``eval/runner.py`` spawns a child with an env override.

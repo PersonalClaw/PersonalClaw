@@ -11,8 +11,12 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from api_version_one_origin_shared import ORIGIN_TS, REPO, SRC
+
+pytestmark = pytest.mark.deep
+
 
 ORIGIN_PY = SRC / "api_version.py"
 

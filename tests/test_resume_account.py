@@ -45,7 +45,7 @@ from personalclaw.workflows.models import (
 )
 from personalclaw.workflows.step_usage import NOTHING_SENT
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # The five-step task every resume test interrupts. Steps 1-3 finished, step 4 FAILED, step 5 was

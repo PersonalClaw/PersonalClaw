@@ -28,6 +28,9 @@ from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.quick
+
+
 #: A day already past its cap: $10.50 spent against a $4.00 cap.
 _SPENT, _CAP = 10.50, 4.00
 

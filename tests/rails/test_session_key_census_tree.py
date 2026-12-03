@@ -22,6 +22,8 @@ from session_key_census_shared import (
     violations,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _tree_sources() -> dict[str, str | ast.Module]:
     """Every package module's tree by its dotted name, from the suite's one source index."""

@@ -33,6 +33,9 @@ import pytest
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 from personalclaw.llm_helpers import ToolApprovalPolicy, _resolve_permission, stream_and_collect
 
+pytestmark = pytest.mark.quick
+
+
 ADDED = "pcfixture-cloudctl"
 DENIED = f"{ADDED} status"
 ORDINARY = "echo hello"

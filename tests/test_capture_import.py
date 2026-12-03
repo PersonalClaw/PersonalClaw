@@ -48,7 +48,7 @@ from personalclaw.inbound.capture_import import (
     load_ledger,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # Every field the capture record declares. Asserted as a set on every record so a future

@@ -5,10 +5,15 @@ import os
 import tempfile
 import zipfile
 
+import pytest
+
 from personalclaw.doc_parser import (
     extract_text,
     is_parseable_document,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── Helpers ──
 

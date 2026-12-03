@@ -25,6 +25,9 @@ from personalclaw import session_search as ss
 from personalclaw.history import ConversationLog
 from personalclaw.search_snippets import match_snippet
 
+pytestmark = pytest.mark.quick
+
+
 _FILLER = "nothing much to report today " * 60
 
 

@@ -15,6 +15,9 @@ from table_rows import row
 
 from personalclaw import ids
 
+pytestmark = pytest.mark.quick
+
+
 SHAPE = re.compile(r"^msg_[0-9a-hjkmnp-tv-z]{26}$")
 CROCKFORD = "0123456789abcdefghjkmnpqrstvwxyz"
 

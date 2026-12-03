@@ -11,9 +11,13 @@ import ast
 import inspect
 
 import computer_use_live_view_shared
+import pytest
 from computer_use_live_view_shared import SRC
 
 from personalclaw.computer_use import service
+
+pytestmark = pytest.mark.quick
+
 
 _isolated = computer_use_live_view_shared._isolated
 

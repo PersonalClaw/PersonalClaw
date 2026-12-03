@@ -30,6 +30,9 @@ from personalclaw.apps import app_manager, manager
 from personalclaw.apps.manifest import AppManifest, Permissions, ProposalKind
 from personalclaw.dashboard import handlers_inbox
 
+pytestmark = pytest.mark.quick
+
+
 # ── the manifest field ──
 
 

@@ -23,6 +23,8 @@ from loop_held import LoopSteps
 from personalclaw.guardrails.audit import reset_current_caller, set_current_caller
 from personalclaw.sel import SecurityEventLog, sel, sel_log_async
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

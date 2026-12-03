@@ -23,6 +23,8 @@ import pytest
 from personalclaw.dashboard.handlers import memory as memory_handlers
 from personalclaw.history import ConversationLog, HistoryConsolidator
 
+pytestmark = pytest.mark.quick
+
 
 class _Consolidator:
     """The parts of the history consolidator the route uses: it records the keys it is run on."""

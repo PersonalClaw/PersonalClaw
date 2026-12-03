@@ -48,6 +48,9 @@ from personalclaw.proposer.service import (
 )
 from personalclaw.proposer.verify import rediff, snapshot_workspace
 
+pytestmark = pytest.mark.deep
+
+
 _ALL_RUNNERS = ("claude-code", "codex", "gemini-cli", "kiro-cli")
 
 

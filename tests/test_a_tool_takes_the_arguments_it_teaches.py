@@ -29,6 +29,9 @@ import personalclaw
 from personalclaw import mcp_memory, validation
 from personalclaw.manifest_meta import TOOL_META
 
+pytestmark = pytest.mark.quick
+
+
 #: Every validator map a dispatcher consults (``validation.validated_tool_names``).
 _VALIDATORS = {
     **validation.MCP_CORE_SCHEMAS,

@@ -41,6 +41,9 @@ import pytest
 import source_index
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 SRC = REPO / "src" / "personalclaw"
 
 #: The one reading: the only functions a model's JSON answer may be decoded in.

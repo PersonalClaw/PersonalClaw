@@ -28,6 +28,8 @@ from personalclaw.triggers import tools as T
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.triggers.wakeup import RESUME_TARGET_KEY, resume_target_of
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path):

@@ -31,6 +31,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 REPO = Path(__file__).resolve().parents[1]
 
 #: The trees held to the rule: directories, so a new tool in one is covered the day it lands.

@@ -34,6 +34,9 @@ from personalclaw.hooks import ScriptHook, run_script_hook
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What every handoff needs besides where it works.
 HANDOFF = {"goal": "green suite", "stuck_at": "one failing test", "origin_runner": "runner-a"}
 #: A folder something other than the automation's owner names.

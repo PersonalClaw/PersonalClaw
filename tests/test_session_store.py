@@ -23,6 +23,8 @@ import pytest
 
 from personalclaw.dashboard import session_store as ss
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

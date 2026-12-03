@@ -25,7 +25,7 @@ from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.quick]
 
 
 @asynccontextmanager

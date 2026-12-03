@@ -36,6 +36,9 @@ import personalclaw.schedule_script as ss
 from personalclaw import gateway_base
 from personalclaw.sandbox import PROFILE_TOOL, spawn_shim_argv
 
+pytestmark = pytest.mark.quick
+
+
 # A cron run spawns a fresh interpreter through the sandbox, twice over (shim then target).
 # Under full-suite xdist load that can take tens of seconds of wall time from pure CPU
 # contention, so give the same wide headroom the rest of the cron suite uses.

@@ -32,6 +32,8 @@ from personalclaw.providers import registry as registry_module
 from personalclaw.providers.settings import ProviderSettings
 from personalclaw.sdk import health
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home():

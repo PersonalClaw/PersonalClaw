@@ -23,6 +23,8 @@ import pytest
 from personalclaw.llm.capabilities import Capability
 from personalclaw.llm.registry import ProviderEntry
 
+pytestmark = pytest.mark.quick
+
 
 class _Registry:
     """Only what the list route reads: the entries, a type with no static descriptor, and the

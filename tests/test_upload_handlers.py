@@ -9,6 +9,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.handlers import uploads as up
 from personalclaw.uploads.store import UploadStore
 
+pytestmark = pytest.mark.quick
+
+
 _MB = 1024 * 1024
 
 

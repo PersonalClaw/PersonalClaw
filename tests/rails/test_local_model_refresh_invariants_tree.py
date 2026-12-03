@@ -10,9 +10,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 
 import personalclaw
+
+pytestmark = pytest.mark.quick
 
 
 def _modules_defining_refresh_providers() -> set[str]:

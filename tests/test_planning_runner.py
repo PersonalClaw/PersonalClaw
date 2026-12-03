@@ -14,6 +14,8 @@ import pytest
 
 from personalclaw.planning import runner as R
 
+pytestmark = pytest.mark.deep
+
 
 def test_read_sentinel_reads_the_loops_own_folder(tmp_path):
     fd = tmp_path / "fd"

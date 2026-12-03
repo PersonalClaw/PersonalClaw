@@ -11,8 +11,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from harness import baselines, replay
 from personalclaw import trace_recorder
+
+pytestmark = pytest.mark.quick
+
 
 # ── recorder (core side) ─────────────────────────────────────────────────────
 

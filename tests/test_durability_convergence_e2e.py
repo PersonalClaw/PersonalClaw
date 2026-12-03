@@ -21,6 +21,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from personalclaw.durability.sync_cycle import run_sync_cycle
 from personalclaw.sync_transports.base import (
     ConnectionResult,
@@ -29,6 +31,9 @@ from personalclaw.sync_transports.base import (
     SyncObject,
     SyncTransportProvider,
 )
+
+pytestmark = pytest.mark.quick
+
 
 _REGISTRY_KEY = "registry.json"
 _TMP_PREFIX = ".tmp-"

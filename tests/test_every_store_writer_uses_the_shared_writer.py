@@ -27,7 +27,11 @@ import ast
 import stat
 from pathlib import Path
 
+import pytest
 from every_store_writer_uses_the_shared_writer_shared import IN_PLACE, OWN_RENAME, findings
+
+pytestmark = pytest.mark.quick
+
 
 _GOES_AROUND = """
 import json

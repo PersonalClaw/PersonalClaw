@@ -31,7 +31,7 @@ from test_a_chat_linked_to_a_channel_continues_there import (  # noqa: F401 — 
 from personalclaw.subagent import SubagentInfo
 from personalclaw.turn_source import DASHBOARD_SOURCE, arrived_on
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: The shared channel the session's thread is in, and the thread (its session's key).
 SHARED = "C0SHAREDCH"

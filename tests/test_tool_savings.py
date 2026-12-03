@@ -6,6 +6,8 @@ import pytest
 
 from personalclaw.tool_providers import savings
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

@@ -39,6 +39,8 @@ from personalclaw.workflows.patterns import (
 )
 from personalclaw.workflows.validator import validate_node_tree
 
+pytestmark = pytest.mark.deep
+
 
 def stage(node_id: str) -> dict:
     return {"kind": "stage", "id": node_id, "config": {"prompt": "do the thing"}}

@@ -35,8 +35,12 @@ import ast
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

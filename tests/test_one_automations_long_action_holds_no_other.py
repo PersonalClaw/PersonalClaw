@@ -23,12 +23,15 @@ import asyncio
 import time
 from typing import Any
 
+import pytest
 from test_triggers_loop import NOW, _clock, _manager
 
 from personalclaw.triggers import claims
 from personalclaw.triggers import loop as L
 from personalclaw.triggers import service as SVC
 from personalclaw.triggers.store import TriggerStore
+
+pytestmark = pytest.mark.deep
 
 
 class _Actions:

@@ -27,9 +27,13 @@ from pathlib import Path
 import conftest
 import hypothesis.internal.entropy as entropy
 import numpy
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from hypothesis.core import threadlocal
+
+pytestmark = pytest.mark.quick
+
 
 LOCK = Path(__file__).resolve().parents[1] / "uv.lock"
 

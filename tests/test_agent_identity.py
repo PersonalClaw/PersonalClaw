@@ -8,7 +8,11 @@ disappearing with the feature that happened to need it first.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.agents.identity import resolve_agent_id
+
+pytestmark = pytest.mark.quick
 
 
 class TestResolveAgentId:

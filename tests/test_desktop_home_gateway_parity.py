@@ -18,9 +18,14 @@ import hashlib
 import re
 from pathlib import Path
 
+import pytest
+
 from personalclaw import gateway_base, home_gateway
 from personalclaw.auth.lifetimes import DEFAULT_BROWSER_SESSION_TTL_SECS
 from personalclaw.dashboard.token_auth import parse_duration
+
+pytestmark = pytest.mark.quick
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DESKTOP = REPO_ROOT / "desktop"

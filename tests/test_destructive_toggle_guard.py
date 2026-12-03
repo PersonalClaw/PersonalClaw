@@ -63,6 +63,9 @@ from signed_in_sessions import without_sign_in
 
 from personalclaw import seed as seed_mod
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURE_NAME = "six-month-home"
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _CORE_HANDLERS = _REPO_ROOT / "src" / "personalclaw" / "dashboard" / "handlers" / "core.py"

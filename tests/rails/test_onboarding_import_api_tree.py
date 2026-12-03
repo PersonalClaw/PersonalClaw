@@ -10,6 +10,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _registrars_called_by_the_gateway() -> set[str]:
     """Every ``register_*(app)`` call the gateway's app builder makes, from the AST.

@@ -5,7 +5,11 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
+
 from personalclaw.workflows.surfacing_channels import propose_packs
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_proposal_is_ONE_grouped_suggestion():

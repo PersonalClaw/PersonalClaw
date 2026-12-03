@@ -37,6 +37,9 @@ from release_tag_semantics_shared import REPO_ROOT
 
 from personalclaw.self_update import select_image
 
+pytestmark = pytest.mark.deep
+
+
 SCRIPT = REPO_ROOT / "scripts" / "release_tags.py"
 
 IMAGE = "ghcr.io/personalclaw/personalclaw-gateway"

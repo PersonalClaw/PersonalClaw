@@ -28,6 +28,8 @@ from personalclaw.dashboard.state import DashboardState, _ChatSession
 from personalclaw.history import ConversationLog
 from personalclaw.providers.provider_bridge import ProviderResolutionError
 
+pytestmark = pytest.mark.quick
+
 
 def _make_state(tmp_path) -> DashboardState:
     """A state whose runtime build fails exactly as it does with no provider bound."""

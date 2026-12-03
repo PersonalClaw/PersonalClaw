@@ -15,6 +15,9 @@ import pytest
 from personalclaw.triggers import nl_kind, tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 COMPARE = "Compare the three kitchen quotes against my must-haves and my payment rule."
 
 

@@ -32,6 +32,9 @@ from personalclaw.apps.native_contract import namespaced_module_name
 from personalclaw.providers import loader
 from personalclaw.providers.registry import get_provider_registry, reset_provider_registry
 
+pytestmark = pytest.mark.quick
+
+
 _APP = "bootstrap-probe-app"
 
 # A second probe app whose provider.py registers a REAL embedding scanner on import —

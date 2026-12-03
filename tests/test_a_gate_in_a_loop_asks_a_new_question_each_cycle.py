@@ -28,6 +28,9 @@ import pytest
 from personalclaw.approval_answer import YOU
 from personalclaw.workflows.journal import CONFIRMATION_PENDING, CONFIRMATION_RESOLVED, ledger
 
+pytestmark = pytest.mark.deep
+
+
 RUN = "r-loop"
 
 SPEC = {

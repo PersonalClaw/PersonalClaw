@@ -18,6 +18,9 @@ from table_rows import row
 
 from personalclaw import turns
 
+pytestmark = pytest.mark.quick
+
+
 T0 = "2026-10-04T15:17:09+00:00"
 T1 = "2026-10-04T15:17:10+00:00"
 TOOL_STATES = typing.get_args(turns.ToolState)

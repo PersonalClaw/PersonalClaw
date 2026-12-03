@@ -33,6 +33,9 @@ from personalclaw.preference_facets import (
 )
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 #: A message the shipped detector recognizes, and the facet text it distills out of it.
 #: Both come from the product, not from this test: `detect_facet_candidate` returns the
 #: matched style SPAN lowercased, with ``cue="explicit"`` — which is what makes a

@@ -18,6 +18,8 @@ from chat_test_helpers import _make_state
 
 from personalclaw.dashboard.chat import api_chat_session_interrupt, api_chat_session_stop
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeTask:
     """A task that looks running (not done) to session.running."""

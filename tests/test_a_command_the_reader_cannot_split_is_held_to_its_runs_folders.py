@@ -28,6 +28,9 @@ from personalclaw.command_effects import command_effects
 from personalclaw.llm.events import TOOL_META_REFUSED_BY
 from personalclaw.task_modes import UNCHECKED, read_call
 
+pytestmark = pytest.mark.deep
+
+
 UNNAMED = "a path its command does not name"
 
 #: The shapes a write to *path* takes in a line the reader can't split, and one it can.

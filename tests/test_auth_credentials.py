@@ -16,7 +16,7 @@ import pytest
 from personalclaw.auth import credentials as creds
 from personalclaw.config import credentials as cred_store
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 GOOD_PASSWORD = "correct-horse-battery-staple"

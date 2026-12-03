@@ -25,6 +25,9 @@ from personalclaw.durability.db_merge import make_db_merger
 from personalclaw.knowledge.chunking import Chunk
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 LIBRARY = "workspace/knowledge/knowledge.db"
 
 

@@ -28,6 +28,9 @@ from tools.ci import merge_controller as mc
 from tools.ci import merge_verdict, trust, verdict, workflows
 from tools.ci.jobs import INSTALL_ARGV
 
+pytestmark = pytest.mark.deep
+
+
 REPO = "owner/project"
 RUN = 77
 HEAD = "a" * 40

@@ -9,11 +9,16 @@ sentinel chunks and the exact off-by-one join the window must get right.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.action_providers.knowledge_retrieve_provider import (
     DETAIL_CAPS,
     _passage_window,
     _shape_hit,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # A document of three distinct sentinel regions, each well over the compact cap
 # so the head window can never accidentally contain a deep sentinel.

@@ -43,6 +43,9 @@ from personalclaw import channel_transports
 from personalclaw.apps import manager
 from personalclaw.providers import registry as registry_module
 
+pytestmark = pytest.mark.deep
+
+
 APP = "boot-probe"
 MODEL_TYPE = "boot-probe"
 TIER_APP = "zzz-tier"

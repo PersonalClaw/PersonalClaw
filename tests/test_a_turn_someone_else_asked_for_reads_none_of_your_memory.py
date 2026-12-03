@@ -31,6 +31,9 @@ from test_a_turn_someone_else_started_changes_no_memory_on_its_own import (
 from personalclaw import memory_reads, session_restrictions
 from personalclaw.tool_providers.registry import create_memory_provider
 
+pytestmark = pytest.mark.deep
+
+
 #: A fact of hers, as a saved fact and in her memory document.
 FACT = "Mira is interviewing with another company next week"
 #: What a memory read made for his turn is answered with, as the agent is told it.

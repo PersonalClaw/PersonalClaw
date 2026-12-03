@@ -17,6 +17,8 @@ from personalclaw import after_turn_review as atr
 from personalclaw.skills import loader as loader_mod
 from personalclaw.skills import proposals
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

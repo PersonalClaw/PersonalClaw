@@ -37,6 +37,9 @@ from personalclaw.acp.translate import build_permission_event
 from personalclaw.acp.types import JsonRpcMessage
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 _CORE = "personalclaw-core"
 
 

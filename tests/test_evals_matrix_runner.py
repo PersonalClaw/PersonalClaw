@@ -36,6 +36,8 @@ from personalclaw.evals.matrix import (
 )
 from personalclaw.evals.runner import run_matrix
 
+pytestmark = pytest.mark.quick
+
 
 def write_pinnable_home(home, *, subjects=("s", "wf-x"), model="Acme:m1"):
     """Make ``home`` a home ``run_matrix`` can PIN a run against.

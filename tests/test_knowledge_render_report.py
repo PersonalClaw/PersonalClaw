@@ -26,7 +26,7 @@ from personalclaw.action_providers.registry import (
 )
 from personalclaw.knowledge import reports
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

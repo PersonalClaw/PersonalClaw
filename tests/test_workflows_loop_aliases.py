@@ -25,6 +25,9 @@ from personalclaw.workflows.loop_aliases import (
     resolve_tool,
 )
 
+pytestmark = pytest.mark.quick
+
+
 FE_MODULE = Path(__file__).resolve().parents[1] / "web/src/pages/workflows/containerKey.ts"
 
 

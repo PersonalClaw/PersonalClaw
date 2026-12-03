@@ -19,6 +19,8 @@ from chat_test_helpers import _make_state
 import personalclaw.dashboard.approval_state as approval_state
 from personalclaw.approval_answer import YOU
 
+pytestmark = pytest.mark.quick
+
 
 def _capture_window(monkeypatch) -> list[float]:
     """Record the window `request_approval` waits, and expire it at once."""

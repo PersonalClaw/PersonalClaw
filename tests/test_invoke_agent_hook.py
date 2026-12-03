@@ -12,11 +12,15 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.action_providers.invoke_agent_provider import (
     _HOOK_INVOKE_MAX_DEPTH,
     InvokeAgentActionProvider,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _ctx(depth: int = 0, context: str = "diff") -> ActionContext:

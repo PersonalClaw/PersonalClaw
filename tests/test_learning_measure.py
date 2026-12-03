@@ -42,6 +42,8 @@ from personalclaw.learning.measure import (
     rank_by_trust,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _events(kind, arm, used, unused):
     return [{"kind": kind, "arm": arm, "used": True}] * used + [

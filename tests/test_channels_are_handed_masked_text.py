@@ -39,6 +39,9 @@ from personalclaw.config.loader import AppConfig
 from personalclaw.llm.events import AgentEvent
 from personalclaw.turn_source import arrived_on
 
+pytestmark = pytest.mark.quick
+
+
 SECRET = "sk-ant-api03-" + ("A" * 20) + ("B" * 20) + ("C" * 15)
 MASK = "[REDACTED: credential]"
 OWNER = "4242"

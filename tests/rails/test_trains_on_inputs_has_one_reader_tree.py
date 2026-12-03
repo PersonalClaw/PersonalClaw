@@ -17,7 +17,11 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 READER = "src/personalclaw/llm/model_facts.py"
 

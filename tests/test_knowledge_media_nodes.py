@@ -12,6 +12,8 @@ from personalclaw.knowledge.pipeline import ensure_nodes_registered, graph_for
 from personalclaw.knowledge.pipeline.executor import PipelineExecutor
 from personalclaw.knowledge.pipeline.types import NodeContext, NodeOutput
 
+pytestmark = pytest.mark.quick
+
 
 def _set_resolvable(monkeypatch, fn):
     """Control whether a model serves each use-case, for the executor. The executor binds

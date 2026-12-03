@@ -42,6 +42,9 @@ from personalclaw.dashboard.handlers import made_once
 from personalclaw.tool_providers.base import ToolFailure
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 BINS = {"name": "Bins reminder", "when": "in 3 hours", "say": "Bins out tonight."}
 
 

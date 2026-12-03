@@ -20,6 +20,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.inbound import auth, clients, tokens
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

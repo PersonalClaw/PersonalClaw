@@ -23,7 +23,7 @@ import pytest
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.action_providers.bash_provider import _payload_env
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Members of each family that no single-name list held.
 FAMILY_MEMBERS = (

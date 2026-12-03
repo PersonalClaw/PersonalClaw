@@ -53,6 +53,9 @@ from chat_session_resurrection_audit_shared import (
 )
 from chat_test_helpers import _make_app, _make_state
 
+pytestmark = pytest.mark.deep
+
+
 _isolate_home = chat_session_resurrection_audit_shared._isolate_home
 
 

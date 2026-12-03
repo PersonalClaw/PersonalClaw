@@ -33,7 +33,7 @@ from personalclaw.dashboard.handlers.updates import _QueueLogHandler, _RingLogHa
 from personalclaw.dashboard.state import DashboardState
 from personalclaw.security import MaskingFormatter
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _masked(text: str) -> str:

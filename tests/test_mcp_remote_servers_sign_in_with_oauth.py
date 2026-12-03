@@ -46,6 +46,9 @@ from personalclaw.config.secret_refs import (
 )
 from personalclaw.mcp_client import McpClientRegistry, _personalclaw_mcp_specs
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "oauth-fixture"
 #: The spec key a sign-in is stored under — a persisted shape, so pinned here as the literal.
 MCP_SIGN_IN = "signIn"

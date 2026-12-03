@@ -18,6 +18,9 @@ from personalclaw.triggers import arm
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.preview import ALL_SKIPPED, ELAPSED, next_runs
 
+pytestmark = pytest.mark.quick
+
+
 NEW_YORK = "America/New_York"
 LONDON = "Europe/London"
 

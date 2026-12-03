@@ -28,7 +28,7 @@ from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import service, store
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

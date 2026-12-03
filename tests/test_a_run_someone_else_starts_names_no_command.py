@@ -31,7 +31,7 @@ from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from personalclaw.workflows import command_inputs, service, store, versions
 from personalclaw.workflows.bundled_defs import read_template
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

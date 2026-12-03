@@ -27,6 +27,8 @@ from personalclaw.computer_use import gate
 from personalclaw.computer_use.enable_state import ERR_DISABLED
 from personalclaw.sel import SecurityEvent, redact_event
 
+pytestmark = pytest.mark.quick
+
 
 class _CapturingLog:
     """Stands in for the SEL singleton, recording the events handed to :meth:`log`."""

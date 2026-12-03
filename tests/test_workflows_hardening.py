@@ -40,7 +40,7 @@ from personalclaw.workflows.native_defs import register_native_provider
 from personalclaw.workflows.tick import Limits, frontier
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture

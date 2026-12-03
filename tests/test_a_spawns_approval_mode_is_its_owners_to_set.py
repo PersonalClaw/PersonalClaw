@@ -16,6 +16,8 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from test_api_server import _make_api_app, _make_state
 
+pytestmark = pytest.mark.quick
+
 
 def _manager() -> MagicMock:
     manager = MagicMock()

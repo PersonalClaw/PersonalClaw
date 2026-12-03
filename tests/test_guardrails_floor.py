@@ -9,6 +9,9 @@ from personalclaw.guardrails import incident as _incident
 from personalclaw.guardrails.denylist import DenyRule, check_action, enforce_action
 from personalclaw.guardrails.writes import LiveWriteDisabled, live_writes_disabled
 
+pytestmark = pytest.mark.quick
+
+
 # ── denylist ─────────────────────────────────────────────────────────────────
 
 

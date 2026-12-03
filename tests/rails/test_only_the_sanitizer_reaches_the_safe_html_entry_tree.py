@@ -13,7 +13,11 @@ import ast
 import os
 from pathlib import Path
 
+import pytest
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 ENTRY = "document_from_safe_html"
 SANITIZER = "src/personalclaw/html_documents.py"

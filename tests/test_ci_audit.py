@@ -17,6 +17,9 @@ import pytest
 
 from tools.ci import audit
 
+pytestmark = pytest.mark.quick
+
+
 _no_summary = ci_audit_shared._no_summary
 
 TODAY = datetime.date(2026, 10, 18)

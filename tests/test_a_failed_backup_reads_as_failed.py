@@ -31,6 +31,9 @@ from personalclaw.durability import service
 from personalclaw.resilience import doctor
 from personalclaw.resilience.doctor import DoctorContext, Tier
 
+pytestmark = pytest.mark.deep
+
+
 needs_permissions = pytest.mark.skipif(
     hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes into a read-only folder"
 )

@@ -46,6 +46,9 @@ from personalclaw.triggers.scheduling import (
     revalidate,
 )
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 
 

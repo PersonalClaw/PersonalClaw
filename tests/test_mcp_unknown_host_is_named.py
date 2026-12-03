@@ -29,6 +29,9 @@ import pytest
 from personalclaw.mcp_client import _failure_text
 from personalclaw.mcp_discovery import McpServerInfo, _probe_remote
 
+pytestmark = pytest.mark.deep
+
+
 URL = "http://paperless.invalid/mcp"
 
 #: What the card and an agent's failed call say, as written (`mcp_client.unresolved_host_text`).

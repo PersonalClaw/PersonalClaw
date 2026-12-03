@@ -35,6 +35,9 @@ from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.native_defs import NativeWorkflowDefProvider, defs_root
 from personalclaw.workflows.validator import validate_spec
 
+pytestmark = pytest.mark.quick
+
+
 JUDGE_PROMPT = "You are verifying work you did not do"
 WORK_PROMPT = "Do the next meaningful step"
 OLD = "my-old-loop"

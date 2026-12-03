@@ -26,6 +26,9 @@ from personalclaw.loop import kinds, store, tasks_link, worktree
 from personalclaw.loop.loop import Loop, LoopStatus
 from personalclaw.loop.manager import session_key, task_session_key
 
+pytestmark = pytest.mark.deep
+
+
 SECTION = "## Storage\n\nPostgres is set with FEEDSMITH_DB; see migrations/.\n"
 
 

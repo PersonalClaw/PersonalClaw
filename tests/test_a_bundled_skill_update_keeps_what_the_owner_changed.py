@@ -40,6 +40,9 @@ from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 
 from personalclaw.skills.loader import SkillsLoader, skills_dir
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "tidy-notes"
 V1 = {
     "SKILL.md": "---\nname: tidy-notes\ndescription: Tidy meeting notes.\n---\n# Tidy notes\n"

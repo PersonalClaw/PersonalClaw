@@ -17,6 +17,8 @@ from tools_handler_shared import _disable, _install_provider, _RecordingProvider
 import personalclaw.dashboard.handlers.tools as tools_mod
 from personalclaw.mcp_client import McpClientRegistry
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeTool:
     def __init__(self, name: str) -> None:

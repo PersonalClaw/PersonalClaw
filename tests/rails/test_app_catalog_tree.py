@@ -10,7 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import app_catalog_shared
+import pytest
 import source_index
+
+pytestmark = pytest.mark.quick
+
 
 _isolate = app_catalog_shared._isolate
 

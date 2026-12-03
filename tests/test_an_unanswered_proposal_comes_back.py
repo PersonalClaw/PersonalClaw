@@ -36,7 +36,7 @@ from personalclaw.inbox import InboxItem, InboxState, InboxStore, ItemStatus, se
 from personalclaw.inbox_service import InboxService
 from personalclaw.testing.channel_conformance import CapturingState
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 TRIGGER = "system:triage:digest"
 PROVIDER = "telegram"

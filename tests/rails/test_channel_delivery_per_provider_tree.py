@@ -11,9 +11,13 @@ import re
 from pathlib import Path
 
 import channel_delivery_per_provider_shared
+import pytest
 import source_index
 import turn_engine
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _clean_registry = channel_delivery_per_provider_shared._clean_registry
 

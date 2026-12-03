@@ -27,6 +27,8 @@ import pytest
 
 import personalclaw.dashboard.handlers.tools as tools_mod
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def sel_rows(tmp_path, monkeypatch):

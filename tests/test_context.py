@@ -11,6 +11,9 @@ from personalclaw.hooks import ContextRule, HookManager, HooksConfig
 from personalclaw.memory import MemoryStore
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 # ---------------------------------------------------------------------------
 # Strategies
 # ---------------------------------------------------------------------------

@@ -34,6 +34,9 @@ from personalclaw.triggers.service import to_iso
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.workflows import defs as defs_mod
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 HOUR = 3600.0
 NATIVE = Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "apps" / "native"

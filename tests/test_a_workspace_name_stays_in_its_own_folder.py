@@ -29,7 +29,7 @@ import pytest
 from personalclaw.workflows import provisioning, store
 from personalclaw.workflows.workspace import parse_workspace
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

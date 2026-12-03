@@ -54,6 +54,9 @@ from personalclaw.workflows.models import (
 from personalclaw.workflows.native_defs import register_native_provider
 from personalclaw.workflows.step_usage import StepUsage
 
+pytestmark = pytest.mark.quick
+
+
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "ledger_golden"
 
 #: Big enough to cross `MAX_INLINE_OUTPUT_BYTES` (64KB) so the middle node spills `oversize` and

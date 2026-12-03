@@ -29,6 +29,9 @@ from personalclaw.agents.native.tool_retrieval import ToolRetriever, schema_budg
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition
 from personalclaw.validation import MCP_AUTOMATION_SCHEMAS, ValidationError, validate_tool_args
 
+pytestmark = pytest.mark.quick
+
+
 _CORE = ("bash", "read_file", "write_file", "edit_file", "grep", "glob", "list_dir")
 
 #: A filesystem server scoped to a notes folder, as a user configures one.

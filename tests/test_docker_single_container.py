@@ -42,6 +42,9 @@ from table_rows import row
 from personalclaw.dashboard.handlers.core import _UNBUNDLED_PAGE
 from tools import docker_single_container_smoke as smoke
 
+pytestmark = pytest.mark.deep
+
+
 _README = _REPO / "README.md"
 _DOCKERFILE = _REPO / "deploy" / "docker" / "Dockerfile.backend"
 

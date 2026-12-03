@@ -35,7 +35,10 @@ from personalclaw.artifacts.models import ALLOWED_KINDS
 _REGISTER = _WEB / "ui" / "content" / "registerBuiltins.ts"
 
 # web is optional in some checkouts (backend-only installs); skip cleanly then.
-pytestmark = pytest.mark.skipif(not _WEB.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _WEB.exists(), reason="web sources not present"),
+    pytest.mark.quick,
+]
 
 
 def _declared_kinds() -> list[str]:

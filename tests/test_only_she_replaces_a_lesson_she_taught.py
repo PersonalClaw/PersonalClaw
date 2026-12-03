@@ -43,6 +43,9 @@ from personalclaw.memory_service import service_for
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: The rule she taught, and what consolidation learns that would replace it: the same rule, said
 #: wider.
 HERS = "Never deploy on Fridays"

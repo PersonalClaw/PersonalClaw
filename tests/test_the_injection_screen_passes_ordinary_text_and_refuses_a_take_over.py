@@ -50,7 +50,7 @@ from personalclaw.security import is_fenced
 from personalclaw.triggers import grants
 from personalclaw.triggers.screen import Verdict, normalize, screen, screen_ledger_row
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 #: The two answers a take-over gets: refused (kept as nothing) or fenced (run, marked as data).

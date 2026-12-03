@@ -12,7 +12,7 @@ from rails_repo import REPO
 
 from personalclaw.workflows.coalescer import COALESCING_EVENTS
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 def test_the_allowlist_is_a_subset_of_the_published_events() -> None:

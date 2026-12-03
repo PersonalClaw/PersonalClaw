@@ -10,6 +10,8 @@ import personalclaw.skills.surfacing as surf
 from personalclaw.agents.native.tool_vectors import Embedder, ToolVectors
 from personalclaw.skills.surfacing import surface_skills
 
+pytestmark = pytest.mark.quick
+
 
 def _skill(
     key: str, desc: str, triggers: str = "", *, always=False, use_count=0, path=None

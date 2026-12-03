@@ -56,6 +56,9 @@ from personalclaw.dashboard.chat_regenerate import api_chat_session_edit_resend
 from personalclaw.dashboard.handlers.files import api_upload_file
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 # The repo root, for the structural (client-only) assertions.
 _ROOT = Path(__file__).resolve().parents[1]
 _WEB = _ROOT / "web" / "src"

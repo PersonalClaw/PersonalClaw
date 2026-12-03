@@ -17,6 +17,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.browse import mirror
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _no_browse_yet(monkeypatch, tmp_path):

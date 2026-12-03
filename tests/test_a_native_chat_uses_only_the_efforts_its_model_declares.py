@@ -41,6 +41,9 @@ from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from personalclaw.llm.catalog import ModelCatalog, ModelInfo
 from personalclaw.llm.events import EVENT_COMPLETE, EVENT_TEXT_CHUNK, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: The instances a chat can be bound to: two on core's own wires, one whose app runs its own.
 ATLAS, ZENITH, OWN = "Atlas", "Zenith", "Own"
 #: The app on its own wire lists these, with the levels it declares for each.

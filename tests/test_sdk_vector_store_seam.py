@@ -38,6 +38,9 @@ from personalclaw.vector_stores.base import VectorRecord as core_vector_record
 from personalclaw.vector_stores.base import VectorStoreInfo as core_vector_store_info
 from personalclaw.vector_stores.base import VectorStoreProvider as core_vector_store_provider
 
+pytestmark = pytest.mark.quick
+
+
 #: The identity table. Nothing asserts a table like this covers ``__all__``, so the
 #: completeness check below is derived from ``__all__`` rather than from this list.
 _PROMOTED = (

@@ -9,8 +9,12 @@ round-trip (_redact_meta) with secrets stripped.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.dashboard.chat_persistence import _redact_meta
 from personalclaw.dashboard.chat_utils import tool_input_to_str
+
+pytestmark = pytest.mark.quick
 
 
 def test_tool_input_coerced_for_meta_dict_and_str():

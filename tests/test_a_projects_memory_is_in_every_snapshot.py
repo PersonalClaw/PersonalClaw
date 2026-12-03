@@ -27,6 +27,9 @@ import pytest
 from personalclaw.durability import inventory
 from personalclaw.snapshot import restore_main, snapshot_main
 
+pytestmark = pytest.mark.quick
+
+
 PROJECT = "/srv/example/newsletter"
 FACT = ("project.release.cadence", "a release every six weeks")
 

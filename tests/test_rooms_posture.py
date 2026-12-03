@@ -35,6 +35,8 @@ from personalclaw.guardrails.budgets import Budget, BudgetVerdict
 from personalclaw.guardrails.policy import HEADLESS, TOOL_READ, TOOL_READ_WRITE
 from personalclaw.rooms import posture, store
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

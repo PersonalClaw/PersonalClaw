@@ -35,6 +35,8 @@ import pytest
 from personalclaw.computer_use import macos_ffi
 from personalclaw.computer_use.types import MAX_DEPTH, MAX_ELEMENTS
 
+pytestmark = pytest.mark.quick
+
 
 class _Node:
     """One synthetic AX element. ``children`` is what the real ``AXChildren`` would return."""

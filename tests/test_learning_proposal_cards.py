@@ -19,6 +19,9 @@ import pytest
 
 from personalclaw.learning import cards, proposals, review
 
+pytestmark = pytest.mark.quick
+
+
 FIXTURE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "test" / "fixtures" / "needsYouKinds.json"
 )

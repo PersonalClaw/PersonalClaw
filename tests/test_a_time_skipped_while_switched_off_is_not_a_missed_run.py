@@ -30,6 +30,9 @@ from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.arm import arm, next_fire_after_edit
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _NOTIFY = {"inline": {"provider": "notify", "config": {"title_template": "Stand up"}}}
 _DAILY = {"kind": "cron", "expr": "0 9 * * *", "timezone": "UTC"}
 

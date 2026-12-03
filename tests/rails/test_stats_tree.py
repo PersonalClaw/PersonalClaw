@@ -8,8 +8,11 @@ hold to.
 import ast
 import unittest
 
+import pytest
 import source_index
 from stats_shared import _WRITERS
+
+pytestmark = pytest.mark.deep
 
 
 def _called_methods() -> set[str]:

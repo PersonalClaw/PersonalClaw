@@ -38,6 +38,9 @@ from personalclaw.workflows.models import (
     now_stamp,
 )
 
+pytestmark = pytest.mark.quick
+
+
 STAGE_PATH = "root.children[0]"
 
 

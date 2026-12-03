@@ -20,6 +20,8 @@ import pytest
 from personalclaw import usage_ledger as ul
 from personalclaw.atomic_write import atomic_write
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def ledger(tmp_path, monkeypatch):

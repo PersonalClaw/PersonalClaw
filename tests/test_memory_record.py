@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.memory_record import (
     MemoryCapabilities,
     MemoryKind,
@@ -15,6 +17,9 @@ from personalclaw.memory_record import (
     blob_to_embedding,
     embedding_to_blob,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── embedding blob encoding (must match vector_memory's on-disk format) ──
 

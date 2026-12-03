@@ -24,6 +24,8 @@ from personalclaw.dashboard.handlers import triggers as T
 from personalclaw.triggers import tools as Tools
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

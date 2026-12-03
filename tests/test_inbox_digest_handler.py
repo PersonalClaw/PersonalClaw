@@ -17,6 +17,8 @@ from aiohttp import web
 
 from personalclaw.dashboard.handlers_inbox import api_inbox_digest
 
+pytestmark = pytest.mark.quick
+
 
 def _req(query: dict) -> MagicMock:
     r = MagicMock()

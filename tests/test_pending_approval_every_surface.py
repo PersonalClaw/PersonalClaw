@@ -42,6 +42,9 @@ from personalclaw.inbox import OPEN_STATUSES, InboxStore, ItemKind, emit_attenti
 from personalclaw.llm.base import EVENT_PERMISSION_REQUEST, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.deep
+
+
 CHAT = "chat-a"
 
 

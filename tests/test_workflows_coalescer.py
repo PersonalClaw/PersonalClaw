@@ -23,7 +23,7 @@ import pytest
 
 from personalclaw.workflows.coalescer import BATCH_EVENT, EventCoalescer, is_coalescing
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

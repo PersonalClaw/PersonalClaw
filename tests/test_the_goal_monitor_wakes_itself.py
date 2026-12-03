@@ -52,6 +52,9 @@ from personalclaw.workflows.controller import EngineServices
 from personalclaw.workflows.models import InstanceState, RunStatus, WorkflowRun
 from personalclaw.workflows.watchdog import WorkflowWatchdog
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = "goal-pursuit-monitor"
 
 INTAKE = "root.children[0]"

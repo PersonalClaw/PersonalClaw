@@ -31,6 +31,9 @@ from personalclaw.loop import store
 from personalclaw.loop.loop import Loop
 from personalclaw.planning import runner
 
+pytestmark = pytest.mark.deep
+
+
 #: The command the planner's scripted turn asks to run: the test suite of the codebase it plans.
 _COMMAND = {"command": "uv run pytest -q"}
 

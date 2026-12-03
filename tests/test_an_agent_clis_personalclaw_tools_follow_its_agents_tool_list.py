@@ -30,6 +30,9 @@ from fakes import answers_as_this_home
 from personalclaw import gateway_base, home_gateway, mcp_shared
 from personalclaw.config.loader import AgentProfile, AppConfig
 
+pytestmark = pytest.mark.quick
+
+
 #: A gateway's answer for a session it does not know (404), as ``_server_reads_each`` takes it.
 NOT_KNOWN = "404"
 

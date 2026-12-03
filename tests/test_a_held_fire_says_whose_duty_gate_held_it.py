@@ -25,7 +25,7 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 from personalclaw.triggers.wakeup import wakeup_for
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Friday 15 Jan 2027, 08:00 UTC: before the gate's working hours.
 NOW = 1_800_000_000.0

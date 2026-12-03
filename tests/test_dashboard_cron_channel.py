@@ -15,6 +15,8 @@ from personalclaw.channel_transports.base import ChannelTransportProvider
 from personalclaw.dashboard.handlers.triggers import api_trigger_create
 from personalclaw.schedule import ScheduleDefinition, ScheduleJob, make_agent_action
 
+pytestmark = pytest.mark.quick
+
 
 def _real_job(**over):
     """A real ScheduleJob so the handler's full serialization doesn't choke on a mock."""

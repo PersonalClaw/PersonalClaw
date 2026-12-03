@@ -30,6 +30,9 @@ from personalclaw.dashboard.chat_persistence import (
 from personalclaw.dashboard.chat_utils import persisted_history_key
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
+
 #: A second on the stand-in clock.
 SECOND = 1_791_067_183
 

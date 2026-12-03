@@ -20,6 +20,8 @@ from personalclaw.hooks import ScriptHook, ScriptHookStore, run_script_hook
 from personalclaw.triggers import grants
 from personalclaw.triggers.store import trigger_name
 
+pytestmark = pytest.mark.quick
+
 
 class _Seen:
     def __init__(self) -> None:

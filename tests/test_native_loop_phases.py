@@ -42,6 +42,9 @@ from unittest import mock
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "native_loop_golden"
 
 

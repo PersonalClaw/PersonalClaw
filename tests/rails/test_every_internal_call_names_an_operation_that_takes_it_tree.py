@@ -13,11 +13,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
 import source_index
 from every_internal_call_names_an_operation_that_takes_it_shared import _routes
 
 import personalclaw
 from personalclaw import schedule_script
+
+pytestmark = pytest.mark.deep
+
 
 SRC = Path(personalclaw.__file__).resolve().parent
 

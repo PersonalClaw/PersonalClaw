@@ -26,6 +26,8 @@ import pytest
 import source_index
 import yaml
 
+pytestmark = pytest.mark.quick
+
 
 class Row(NamedTuple):
     #: The event that starts a timely workflow beside its cron, or None for a best-effort one.

@@ -8,7 +8,11 @@ unguarded. Now both go through net.fetch(policy=CONNECTOR).
 import asyncio
 import socket
 
+import pytest
+
 from personalclaw.knowledge.connectors.web_url import WebUrlConnector
+
+pytestmark = pytest.mark.quick
 
 
 def _run(coro):

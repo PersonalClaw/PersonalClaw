@@ -30,6 +30,9 @@ from typing import Any
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 ENTRY = "rec"
 A, B, C = "emb-a", "emb-b", "emb-c"  # A and C share a width and not a space; B is wider
 

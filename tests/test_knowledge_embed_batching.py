@@ -29,6 +29,9 @@ from personalclaw.knowledge.embedder import (
 from personalclaw.knowledge.pipeline.runner import embed_item_chunks
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.quick
+
+
 # Six markdown sections → six chunks. Six rather than five so a bisection of the failing
 # group is an even 3+3 split and the arithmetic in the failure test is readable.
 SIX_SECTIONS = "\n".join(

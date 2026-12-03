@@ -45,6 +45,9 @@ import source_index
 
 import personalclaw
 
+pytestmark = pytest.mark.deep
+
+
 SRC = Path(personalclaw.__file__).parent
 
 #: Functions that run model work chosen at run time, where no name in the source leads the walk to

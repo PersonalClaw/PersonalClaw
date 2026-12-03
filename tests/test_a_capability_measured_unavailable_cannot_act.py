@@ -46,7 +46,7 @@ from personalclaw.providers.availability import (
     AvailabilityBoard,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 TOOLS_IMPL = "provider:create_tools"
 SEND_IMPL = "provider:create_send"

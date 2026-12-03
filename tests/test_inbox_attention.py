@@ -31,6 +31,8 @@ from personalclaw.inbox import (
     make_item_id,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def store(tmp_path):

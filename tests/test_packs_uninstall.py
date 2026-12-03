@@ -28,6 +28,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.apps import manager
 from personalclaw.packs import bundled as pack_bundled
 
+pytestmark = pytest.mark.deep
+
+
 PACK = "personal-cfo"
 TRIGGER_ID = "pack-personal-cfo-spending-digest"
 

@@ -12,6 +12,7 @@ never the value. A clean template still offers Save template, and saves.
 
 from __future__ import annotations
 
+import pytest
 from test_a_refused_learning_accept_says_why_in_plain_words import (  # noqa: F401 (fixture)
     MARKER,
     _template_with_a_credential,
@@ -19,6 +20,9 @@ from test_a_refused_learning_accept_says_why_in_plain_words import (  # noqa: F4
 )
 
 from personalclaw.learning import cards, proposals, review
+
+pytestmark = pytest.mark.quick
+
 
 WONT_SAVE = (
     "One of its steps holds something shaped like a credential, so it won't be saved. Reject it, "

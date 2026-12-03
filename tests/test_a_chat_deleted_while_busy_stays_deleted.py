@@ -27,6 +27,8 @@ from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.llm.base import EVENT_COMPLETE, LLMEvent
 from personalclaw.llm.events import EVENT_TEXT_CHUNK
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(tmp_path, monkeypatch):

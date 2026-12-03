@@ -22,6 +22,8 @@ import pytest
 
 from personalclaw.knowledge import embed_batch as eb
 
+pytestmark = pytest.mark.quick
+
 
 class CeilingProvider:
     """A fake provider that rejects any batch larger than `ceiling` — the change's own fixture.

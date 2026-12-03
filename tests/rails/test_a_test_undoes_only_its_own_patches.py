@@ -30,6 +30,9 @@ import re
 import pytest
 from rails_repo import REPO
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS = REPO / "tests"
 
 #: The pytest fixture's name, which is what a test's parameter must be called to receive it.

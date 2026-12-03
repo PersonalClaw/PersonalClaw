@@ -8,6 +8,8 @@ from personalclaw.memory_record import MemoryKind, MemoryScope
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def svc(tmp_path):

@@ -41,6 +41,8 @@ from personalclaw import record_files
 from personalclaw.triggers import dispatch
 from personalclaw.triggers.dispatch import Envelope, Handling
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

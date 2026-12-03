@@ -17,6 +17,8 @@ from personalclaw.learning.usage import (
     promotion_ready,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def store(tmp_path):

@@ -4,6 +4,8 @@ import pytest
 
 from personalclaw.textfmt import _OPTIONS_PATTERN, extract_options, strip_thinking_tags
 
+pytestmark = pytest.mark.quick
+
 
 class TestExtractOptions:
     def test_extracts_choices(self):

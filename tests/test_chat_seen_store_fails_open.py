@@ -16,6 +16,8 @@ from test_seen_is_kept_by_the_gateway import _call, _reply, _rows
 
 from personalclaw import chat_seen
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path, monkeypatch):

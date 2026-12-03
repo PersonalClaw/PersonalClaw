@@ -31,7 +31,7 @@ from personalclaw.packs import bundled as pack_bundled
 from personalclaw.packs import onelink, prompt_cards, roster
 from personalclaw.packs.import_ import PackImportRefused, import_pack, inspect_pack
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # ── fixtures ──────────────────────────────────────────────────────────────────

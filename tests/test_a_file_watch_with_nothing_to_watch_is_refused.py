@@ -15,6 +15,9 @@ from personalclaw.triggers import tools as T
 from personalclaw.triggers.models import Trigger, parse_trigger, validate_spec
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOTIFY = {"provider": "notify", "config": {"kind": "info", "title_template": "A new file"}}
 
 

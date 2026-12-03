@@ -13,6 +13,8 @@ import pytest
 
 from personalclaw.supply_chain import Verdict, default_scanner
 
+pytestmark = pytest.mark.quick
+
 
 class TestScanTextSurfaces:
     def test_script_surface_catches_destructive(self):

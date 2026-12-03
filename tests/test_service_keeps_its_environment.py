@@ -28,6 +28,9 @@ from personalclaw.service import linux as svc_linux
 from personalclaw.service import macos as svc_macos
 from personalclaw.service.common import Platform
 
+pytestmark = pytest.mark.quick
+
+
 #: What this user's shell sets for the tools the gateway runs.
 SHELL = {
     "PERSONALCLAW_HOME": "/Users/ada/pc-home",

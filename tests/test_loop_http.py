@@ -13,6 +13,8 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.handlers import loop_routes as H
 from personalclaw.loop import files as loop_files
 
+pytestmark = pytest.mark.deep
+
 
 def _run(coro):
     """Run a handler as the gateway does: a refusal the shared request readers raise is answered

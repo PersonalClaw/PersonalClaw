@@ -40,6 +40,9 @@ from personalclaw.codegraph import parse
 from personalclaw.library_env import LIBRARY_ENV_NAMES, library_env
 from personalclaw.sandbox import build_child_env
 
+pytestmark = pytest.mark.deep
+
+
 #: The libraries' own names for the settings, spelled out rather than imported, so a constant that
 #: named anything else would fail here and not only in the library's silence.
 TOKEN_SWITCH = "HF_HUB_DISABLE_IMPLICIT_TOKEN"

@@ -28,6 +28,9 @@ from personalclaw.evals.matrix import FAILED, PASSED, VERIFIER_ABSENT, CellResul
 from personalclaw.skills import SkillsLoader
 from personalclaw.skills.suppression import SUPPRESSED_SKILLS_ENV, is_suppressed
 
+pytestmark = pytest.mark.quick
+
+
 NOW = datetime(2026, 8, 17, 12, 0, tzinfo=timezone.utc)
 
 SKILL_NAME = "release-flow"

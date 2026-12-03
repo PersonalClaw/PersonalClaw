@@ -41,6 +41,9 @@ from personalclaw.workflows.publish import (
     upsert_plan,
 )
 
+pytestmark = pytest.mark.deep
+
+
 LONG = "The ingest pipeline batches every thirty seconds. " * 20
 
 

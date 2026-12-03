@@ -49,6 +49,9 @@ from personalclaw.dashboard import origin, token_auth
 from personalclaw.resilience import doctor
 from personalclaw.resilience.doctor import DoctorContext
 
+pytestmark = pytest.mark.quick
+
+
 BYPASS = "PERSONALCLAW_BYPASS_LOCAL_NETWORKS"
 PORT = 10000
 PROXY_PEER = "127.0.0.1"  # a local cloudflared/nginx daemon — the realistic tunnel shape

@@ -17,9 +17,13 @@ import json
 import tomllib
 from pathlib import Path
 
+import pytest
 from table_rows import row
 
 from personalclaw.schedule import validate_cron_expr
+
+pytestmark = pytest.mark.quick
+
 
 CORPUS = Path(__file__).resolve().parents[1] / "web/src/pages/schedule/cronExprCorpus.json"
 PROJECT_ROOT = Path(__file__).resolve().parents[1]

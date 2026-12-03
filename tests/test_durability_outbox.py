@@ -8,6 +8,8 @@ another; and the pull cursor advances only on consumed rows.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.durability.cursor import (
     CONSUMED,
     PAYLOAD_BAD,
@@ -25,6 +27,8 @@ from personalclaw.durability.outbox import (
     OutboxEntry,
     entry_id,
 )
+
+pytestmark = pytest.mark.quick
 
 
 class TestOutboxEnqueue:

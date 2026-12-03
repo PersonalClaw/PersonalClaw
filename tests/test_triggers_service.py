@@ -32,6 +32,9 @@ from personalclaw.triggers import service as SVC
 from personalclaw.triggers.models import Outcome, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 _ALL_DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 NOW = 1_800_000_000.0

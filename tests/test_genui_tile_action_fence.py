@@ -29,7 +29,7 @@ from personalclaw.dashboard import tile_actions, tile_refresh, views_store
 SKELETON = "<div>items: {{nodes.health.output.item_count}}</div>"
 HEALTH_NODE = {"id": "health", "provider": "knowledge-health", "config": {}}
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

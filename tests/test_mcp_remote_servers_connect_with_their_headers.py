@@ -45,6 +45,9 @@ from personalclaw.config.secret_refs import mcp_server_prefix, ref_key, write_mc
 from personalclaw.mcp_client import McpClientRegistry, _personalclaw_mcp_specs
 from personalclaw.stale_write import revision_of
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "remote-fixture"
 AUTH = "Bearer fixture-remote-auth-0f1e2d3c4b5a69788796a5b4"
 NEW_AUTH = "Bearer fixture-rotated-auth-11223344556677889900aabb"

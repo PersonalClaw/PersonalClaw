@@ -11,6 +11,7 @@ import ast
 from collections import Counter
 from collections.abc import Callable
 
+import pytest
 import source_index
 import turn_engine
 from automation_spend_is_metered_shared import (
@@ -28,6 +29,9 @@ from automation_spend_is_metered_shared import (
     verdict,
 )
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 SRC = REPO / "src" / "personalclaw"
 

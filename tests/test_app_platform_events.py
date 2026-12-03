@@ -50,7 +50,7 @@ from personalclaw.apps.manifest import Permissions
 from personalclaw.apps.permissions import PermissionChecker
 from personalclaw.dashboard.handlers.apps import register_app_routes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 def _checker(**perms) -> PermissionChecker:

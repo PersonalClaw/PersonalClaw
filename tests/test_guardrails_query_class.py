@@ -19,6 +19,8 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 # extend it with the complete()/stream_command() paths this change classifies.
 from tests.test_guardrails_model_call import FakeProvider as _BaseFake
 
+pytestmark = pytest.mark.quick
+
 
 class FakeProvider(_BaseFake):
     async def stream_command(self, command):

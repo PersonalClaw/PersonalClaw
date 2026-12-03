@@ -54,7 +54,7 @@ from personalclaw.workflows.verify import (
     run_ladder,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 
 @pytest.fixture

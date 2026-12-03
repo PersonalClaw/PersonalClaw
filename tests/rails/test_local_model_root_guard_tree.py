@@ -10,9 +10,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import real_model_root_guard
 
 from personalclaw.local_models import layouts
+
+pytestmark = pytest.mark.quick
 
 
 def _cache_root_functions() -> set[str]:

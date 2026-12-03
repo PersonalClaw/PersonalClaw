@@ -25,6 +25,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.handlers import api_file_complete, api_file_list
 from personalclaw.dashboard.session_store import KEY_FILE
 
+pytestmark = pytest.mark.quick
+
 
 def _app() -> web.Application:
     app = web.Application()

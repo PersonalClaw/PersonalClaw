@@ -18,6 +18,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.config.loader import AppConfig
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):

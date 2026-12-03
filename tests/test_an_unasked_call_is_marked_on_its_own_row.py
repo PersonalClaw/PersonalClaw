@@ -37,6 +37,9 @@ from personalclaw.llm.base import (
 )
 from personalclaw.providers.image_input import agent_label
 
+pytestmark = pytest.mark.deep
+
+
 #: What the command reads. It is an argument, so it may never reach the log.
 _ARGS = '{"command": "git log --oneline -- notes-for-the-quarter.txt"}'
 

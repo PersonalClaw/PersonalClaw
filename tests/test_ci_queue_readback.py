@@ -17,6 +17,9 @@ import pytest
 
 from tools.ci import queue_readback as rb
 
+pytestmark = pytest.mark.quick
+
+
 REPO = "o/r"
 APP = 5444147
 NOW = datetime.datetime(2026, 11, 2, 12, 0, tzinfo=datetime.UTC)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from model_call_chokepoint_rail_shared import (
     ALLOWED_BUILDERS,
@@ -19,6 +20,9 @@ from model_call_chokepoint_rail_shared import (
     _find_func,
     _unguarded_returns,
 )
+
+pytestmark = pytest.mark.deep
+
 
 #: The enforced helper. Renaming it must break this rail loudly rather than silently widen it.
 CHOKEPOINT = "wrap_model_call_guard"

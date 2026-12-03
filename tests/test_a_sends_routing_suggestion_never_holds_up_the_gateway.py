@@ -30,6 +30,9 @@ from personalclaw.dashboard.handlers_system import api_healthz
 from tests import slow_embedding_model
 from tests.chat_test_helpers import _make_app, _make_state
 
+pytestmark = pytest.mark.deep
+
+
 DBA = ("database expert", "optimize slow sql query, fix db index")
 DEVOPS = ("devops", "deploy releases, ship pipelines")
 #: Matches the database expert's hint word for word, so a send routes by hints alone.

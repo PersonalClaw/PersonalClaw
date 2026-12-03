@@ -15,6 +15,9 @@ from rails_repo import REPO
 
 from tools.ci import image_pins
 
+pytestmark = pytest.mark.quick
+
+
 _WORKFLOW = REPO / ".github" / "workflows" / "image-pins.yml"
 _STEP = "check the pinned images, and on main write the refresh issue"
 _ON_MAIN = "${{ github.ref == 'refs/heads/main' && github.repository || '' }}"

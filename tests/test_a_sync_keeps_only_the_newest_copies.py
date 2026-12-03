@@ -31,6 +31,9 @@ from personalclaw.sync_transports.base import (
     SyncTransportProvider,
 )
 
+pytestmark = pytest.mark.deep
+
+
 T0 = datetime(2026, 10, 2, 12, 0, tzinfo=timezone.utc)
 
 

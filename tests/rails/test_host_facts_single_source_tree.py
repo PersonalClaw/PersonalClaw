@@ -7,8 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from host_facts_single_source_shared import _SRC
+
+pytestmark = pytest.mark.deep
+
 
 #: The two strings that constitute GPU capacity DETECTION: the nvidia-smi VRAM-total query
 #: and the macOS display probe. Utilisation/used-VRAM reads match neither.

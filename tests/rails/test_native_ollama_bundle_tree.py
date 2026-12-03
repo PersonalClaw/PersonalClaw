@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
 import source_index
 from native_ollama_bundle_shared import _SRC_DIR
 
 from personalclaw.apps.native_contract import NATIVE_DIR
+
+pytestmark = pytest.mark.quick
 
 
 def test_core_declares_no_ollama_provider_type():

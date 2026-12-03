@@ -37,6 +37,9 @@ from personalclaw.dashboard.fallbacks import spa_fallback
 from personalclaw.dashboard.request_boundary import request_boundary_middleware
 from personalclaw.http_errors import json_error
 
+pytestmark = pytest.mark.quick
+
+
 SRC = Path(__file__).resolve().parents[1] / "src" / "personalclaw"
 
 

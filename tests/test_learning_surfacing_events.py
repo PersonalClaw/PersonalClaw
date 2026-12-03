@@ -26,6 +26,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.skills.allocation import SkillRequest, allocate_skills
 from personalclaw.skills.loader import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
+
 # Over the 200-token budget the refusal test sets, and no larger. Sized to the assertion on
 # purpose: a 42,000-token fixture makes the same point and spends two minutes of tiktoken doing
 # it, and the oversized-skill stress case is already covered by `test_skill_allocation`.

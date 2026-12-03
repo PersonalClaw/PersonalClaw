@@ -42,6 +42,8 @@ from personalclaw.loop import store as loop_store
 from personalclaw.loop.loop import ATTENTION_STATUSES, LOOP_PHASES, Loop, LoopStatus
 from personalclaw.workflows import attention
 
+pytestmark = pytest.mark.deep
+
 
 class _Svc:
     def __init__(self, store: InboxStore) -> None:

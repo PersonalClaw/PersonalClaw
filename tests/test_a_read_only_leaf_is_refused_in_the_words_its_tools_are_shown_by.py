@@ -16,6 +16,8 @@ import pytest
 from personalclaw import mcp_shared
 from personalclaw.guardrails.policy import READ_ONLY_REASON
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def leaf():

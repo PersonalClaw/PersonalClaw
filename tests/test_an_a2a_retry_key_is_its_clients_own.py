@@ -30,7 +30,7 @@ from personalclaw.workflows import store
 from personalclaw.workflows.effects import START_DEDUPE
 from personalclaw.workflows.models import RunOrigin, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: What the first client's task produced: no answer to the second client may hold it.
 FIRST_OUTPUT = "the first client's findings"

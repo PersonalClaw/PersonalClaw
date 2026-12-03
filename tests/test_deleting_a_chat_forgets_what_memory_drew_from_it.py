@@ -43,6 +43,9 @@ from personalclaw.memory_service import MemoryService
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What the consolidation model keeps from a chat about a ski trip. Invented content.
 SKI = {
     "history_entry": "Booked the ski week at the lodge in the valley; the lift pass is six days.",

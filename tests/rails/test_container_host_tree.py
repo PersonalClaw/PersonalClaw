@@ -20,6 +20,9 @@ from rails_repo import REPO
 from personalclaw import container_host
 from tools import docker_single_container_smoke as smoke
 
+pytestmark = pytest.mark.quick
+
+
 _README = REPO / "README.md"
 _GUIDE = REPO / "docs" / "guides" / "containers.md"
 _COMPOSE = REPO / "deploy" / "compose" / "compose.yaml"

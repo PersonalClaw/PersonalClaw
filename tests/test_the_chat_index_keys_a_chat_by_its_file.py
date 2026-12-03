@@ -25,6 +25,8 @@ import pytest
 from personalclaw import session_search as ss
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

@@ -32,6 +32,9 @@ import pytest
 
 from personalclaw.acp.errors import AcpWorkspaceUnresolved
 
+pytestmark = pytest.mark.quick
+
+
 _RUNTIME = "acp:test-cli"
 _KIND = {"provider_kind": _RUNTIME}
 

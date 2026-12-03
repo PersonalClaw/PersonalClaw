@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw import grill
+
+pytestmark = pytest.mark.deep
 
 
 def _run(coro):

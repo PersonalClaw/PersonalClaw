@@ -50,6 +50,8 @@ from personalclaw.providers.provider_bridge import (
     resolve_provider_for_use_case,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_home(monkeypatch, tmp_path):

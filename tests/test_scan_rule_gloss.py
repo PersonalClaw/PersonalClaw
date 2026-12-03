@@ -42,6 +42,9 @@ from personalclaw.skills.marketplace import (
     SkillsRegistry,
 )
 
+pytestmark = pytest.mark.deep
+
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _GLOSS_JSON = Path(sc.__file__).with_name("scan_rule_gloss.json")
 _SCAN_FINDINGS_TS = _REPO_ROOT / "web" / "src" / "lib" / "scanFindings.ts"

@@ -11,6 +11,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
+
 _REPO = Path(__file__).resolve().parents[1]
 _NGINX = _REPO / "deploy" / "docker" / "nginx.conf.template"
 

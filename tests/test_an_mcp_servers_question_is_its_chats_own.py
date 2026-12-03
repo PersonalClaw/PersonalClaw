@@ -21,6 +21,9 @@ from test_ended_owner_ends_its_approvals import world  # noqa: F401 - a fixture
 
 from personalclaw import inbox_reach, mcp_elicitation
 
+pytestmark = pytest.mark.quick
+
+
 TEMP = "dashboard:temp-chat"
 
 

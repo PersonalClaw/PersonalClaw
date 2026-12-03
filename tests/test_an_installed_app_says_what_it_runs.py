@@ -23,6 +23,9 @@ from personalclaw.apps.disclosure import describe
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.config import loader as config_loader
 
+pytestmark = pytest.mark.quick
+
+
 MANIFEST = {
     "name": "fixture-search",
     "version": "0.1.0",

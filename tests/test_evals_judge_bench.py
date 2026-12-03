@@ -23,6 +23,9 @@ from personalclaw.evals import judge_bench as jb
 from personalclaw.evals import store
 from personalclaw.evals.matrix import FAILED, PASSED, VERIFIER_ABSENT, MatrixSpec, expand_cells
 
+pytestmark = pytest.mark.quick
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 

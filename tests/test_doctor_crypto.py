@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw import cli, cli_doctor
 
+pytestmark = pytest.mark.quick
+
 
 def test_it_round_trips_parses_and_names_what_it_carries(capsys) -> None:
     import cryptography

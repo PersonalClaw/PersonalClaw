@@ -53,7 +53,10 @@ from personalclaw.workflows.models import (
     now_stamp,
 )
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="process groups are POSIX")
+pytestmark = [
+    pytest.mark.skipif(sys.platform == "win32", reason="process groups are POSIX"),
+    pytest.mark.deep,
+]
 
 #: The stand-in agent CLI: it leads its own group (as `acp.transport` starts one), runs a tool
 #: command in a system shell inside its group, and, with ``detached``, one in a session of its own

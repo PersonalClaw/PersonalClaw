@@ -32,7 +32,7 @@ from personalclaw.search_providers import registry as search_reg
 from personalclaw.search_providers import use_cases as search_uses
 from personalclaw.search_providers.base import SearchCapabilities, SearchProvider, SearchResult
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 APP = "probe-search"
 FAMILY = "/api/search"

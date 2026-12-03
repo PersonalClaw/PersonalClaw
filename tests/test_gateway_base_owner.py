@@ -33,6 +33,9 @@ import pytest
 from personalclaw import gateway_base, home_gateway
 from personalclaw.gateway_base import GatewayBaseUnresolved
 
+pytestmark = pytest.mark.deep
+
+
 #: A pid that cannot be alive. 0 is special-cased by ``os.kill``; this is out of range for
 #: every platform's pid space and is refused by the liveness check.
 _DEAD_PID = 2**31 - 1

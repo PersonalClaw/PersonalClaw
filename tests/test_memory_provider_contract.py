@@ -13,6 +13,8 @@ from personalclaw.memory_providers.base import MemoryProvider
 from personalclaw.memory_record import MemoryKind, MemoryRecord
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def provider(tmp_path):

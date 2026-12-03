@@ -24,6 +24,9 @@ from personalclaw import trust_mode
 from personalclaw.config.loader import AppConfig
 from personalclaw.dashboard import yolo_switch
 
+pytestmark = pytest.mark.quick
+
+
 DAY = trust_mode.YOLO_DASHBOARD_TTL_SECS
 
 

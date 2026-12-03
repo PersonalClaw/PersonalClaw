@@ -26,6 +26,8 @@ from personalclaw.dashboard.handlers import model_registry as mr
 from personalclaw.llm import registry as llm_registry
 from personalclaw.llm.catalog import ModelCatalog, ModelInfo, openai_compatible_discover_models
 
+pytestmark = pytest.mark.quick
+
 
 def _run(coro):
     return asyncio.run(coro)

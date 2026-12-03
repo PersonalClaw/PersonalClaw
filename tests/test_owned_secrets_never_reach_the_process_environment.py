@@ -23,6 +23,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 _PROBE = textwrap.dedent("""
     import json, os, sys
     sys.argv = ["personalclaw", "--help"]

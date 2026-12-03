@@ -18,6 +18,8 @@ import pytest
 from personalclaw import app_cli
 from personalclaw.apps import manager
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

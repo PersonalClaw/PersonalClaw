@@ -23,6 +23,8 @@ import pytest
 
 from personalclaw.knowledge import maintenance as m
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

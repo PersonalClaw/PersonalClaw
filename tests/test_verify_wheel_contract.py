@@ -48,6 +48,9 @@ from pathlib import Path
 import pytest
 from verify_wheel_contract_shared import _REPO_ROOT, _VERIFY_WHEEL
 
+pytestmark = pytest.mark.deep
+
+
 _REGISTRY = _REPO_ROOT / "src" / "personalclaw" / "providers" / "registry.py"
 
 #: The exact line the issue observed, verbatim — a real sample beats an invented one.

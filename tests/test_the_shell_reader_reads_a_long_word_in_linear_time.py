@@ -26,6 +26,9 @@ import pytest
 
 from personalclaw.shell_syntax import lex
 
+pytestmark = pytest.mark.deep
+
+
 #: The long word's length, and the short one's is a quarter of it.
 LONG = 512 * 1024
 SHORT = LONG // 4

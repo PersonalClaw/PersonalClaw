@@ -47,6 +47,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.review import cards_from_boot
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_700_000_000.0
 HOUR = 3600.0
 

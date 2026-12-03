@@ -30,6 +30,9 @@ from personalclaw.triggers import secrets as S
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 TID = "clock:nightly-post"
 NAME = "Nightly post"
 

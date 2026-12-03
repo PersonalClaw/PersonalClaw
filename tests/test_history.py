@@ -12,6 +12,8 @@ from personalclaw.history import (
     HistoryConsolidator,
 )
 
+pytestmark = pytest.mark.deep
+
 
 class TestConversationLog:
     def test_append_creates_file(self, tmp_path):

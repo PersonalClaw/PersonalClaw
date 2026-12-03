@@ -34,6 +34,9 @@ from fakes import FakeTaskProvider, only_task_provider
 from personalclaw.tasks import handlers, registry
 from personalclaw.tasks.models import Task, TaskDependency, TaskStatus
 
+pytestmark = pytest.mark.quick
+
+
 _own_home = task_collection_completeness_shared._own_home
 
 

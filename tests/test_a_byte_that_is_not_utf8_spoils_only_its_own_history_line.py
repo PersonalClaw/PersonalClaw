@@ -29,6 +29,9 @@ from personalclaw import schedule_history
 from personalclaw.schedule_history import _MAX_RECORDS_PER_JOB, ScheduleRun, ScheduleRunStore
 from personalclaw.triggers import service
 
+pytestmark = pytest.mark.quick
+
+
 #: A row an append cut inside "é": ``\xc3`` then ``"`` is not UTF-8.
 DAMAGED = b'{"run_id": "cut", "job_id": "j", "summary": "caf\xc3'
 

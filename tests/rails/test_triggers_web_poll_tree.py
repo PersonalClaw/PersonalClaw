@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import triggers_web_poll_shared
 
 from personalclaw.triggers import web_poll
+
+pytestmark = pytest.mark.quick
+
 
 _isolate_knowledge = triggers_web_poll_shared._isolate_knowledge
 

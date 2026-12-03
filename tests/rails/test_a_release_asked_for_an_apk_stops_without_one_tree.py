@@ -20,8 +20,12 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
 import source_index
 import yaml
+
+pytestmark = pytest.mark.quick
+
 
 WORKFLOWS = source_index.REPO / ".github" / "workflows"
 VERSION = "0.4.4"

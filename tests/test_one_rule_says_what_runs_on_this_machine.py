@@ -32,6 +32,9 @@ from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.policy import is_local_ref
 from personalclaw.routing.rates import rate_for
 
+pytestmark = pytest.mark.quick
+
+
 #: A credential the outbound scan recognises by its shape (the documented example key id).
 _KEY = "AKIAIOSFODNN7EXAMPLE"
 _PROMPT = f"deploy the release with {_KEY} tonight"

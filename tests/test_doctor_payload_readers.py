@@ -39,6 +39,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 REPO = Path(__file__).resolve().parents[1]
 PANEL = REPO / "web" / "src" / "pages" / "settings" / "DoctorPanel.tsx"
 CLI = REPO / "src" / "personalclaw" / "cli_doctor.py"

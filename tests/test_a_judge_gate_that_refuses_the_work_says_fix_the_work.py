@@ -27,6 +27,9 @@ from personalclaw.workflows.engine import _judge_gate_outcome
 from personalclaw.workflows.judge_contract import JudgeHints, validate_verdict
 from personalclaw.workflows.models import JUDGE_REFUSED, Node, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 GATE = Node.from_dict({"kind": "gate", "id": "accept", "config": {"kind": "judge"}})
 
 

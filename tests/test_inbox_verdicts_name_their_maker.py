@@ -20,6 +20,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import feedback as fb
 from personalclaw.inbox import InboxItem, InboxState, InboxStore, emit_attention_item, redact_item
 
+pytestmark = pytest.mark.quick
+
+
 _PROMPT = "native:task-inbox-classify"
 
 

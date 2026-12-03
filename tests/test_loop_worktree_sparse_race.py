@@ -40,6 +40,8 @@ from loop_worktree_sparse_shared import _repo, _tree  # reuse the canonical fixt
 
 from personalclaw.loop import worktree as wt
 
+pytestmark = pytest.mark.deep
+
 
 class TestLockRetry:
     def test_retries_transient_config_lock_and_succeeds(self, tmp_path, monkeypatch):

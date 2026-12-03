@@ -21,6 +21,8 @@ from personalclaw.dashboard.handlers import channel_owner
 from personalclaw.dashboard.handlers import channel_trust as h
 from personalclaw.dashboard.handlers import channels
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):

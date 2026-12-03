@@ -27,6 +27,9 @@ import pytest
 
 from personalclaw.computer_use import enable_state, policy
 
+pytestmark = pytest.mark.quick
+
+
 TOOL = "computer_type"
 
 #: An ordinary, obviously-safe destination: the shape every refusal case is a mutation of.

@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 import task_collection_completeness_shared
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _own_home = task_collection_completeness_shared._own_home
 

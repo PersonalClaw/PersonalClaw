@@ -36,7 +36,7 @@ from personalclaw.apps import manager
 from personalclaw.apps.permissions import APP_SCOPED_PREFIXES, app_request_denial
 from personalclaw.dashboard.handlers.feedback import api_feedback_record
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 FIXTURE_APP = "feedback-fixture"

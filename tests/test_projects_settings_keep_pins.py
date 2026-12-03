@@ -33,6 +33,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
 
+pytestmark = pytest.mark.quick
+
 
 @asynccontextmanager
 async def _client(tmp_path):

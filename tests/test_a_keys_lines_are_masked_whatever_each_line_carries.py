@@ -28,7 +28,7 @@ from personalclaw.security import (
     restore_masked_spans,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 DASHES = "-" * 5
 MASK = "[REDACTED: private key]"

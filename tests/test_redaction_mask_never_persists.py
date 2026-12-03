@@ -29,7 +29,7 @@ from personalclaw.dashboard.handlers import (
 )
 from personalclaw.security import _mask_pairs, redact_for_display, restore_masked_spans
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 # A credential-shaped literal the redactor recognises. Not a real key.

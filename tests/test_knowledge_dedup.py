@@ -21,6 +21,8 @@ from personalclaw.knowledge.dedup import (
     resolve_duplicate,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _item(id, title, emb, **kw):
     return {"id": id, "title": title, "embedding": emb, **kw}

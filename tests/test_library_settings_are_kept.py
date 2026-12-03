@@ -8,6 +8,8 @@ import json
 import pytest
 from library_shared import client, isolate
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):

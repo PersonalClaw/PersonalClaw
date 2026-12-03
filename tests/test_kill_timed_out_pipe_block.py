@@ -61,6 +61,9 @@ from kill_timed_out_pipe_block_shared import (
 from personalclaw.config import AppConfig
 from personalclaw.loop import gates
 
+pytestmark = pytest.mark.deep
+
+
 # The grandchild outlives the bound by a wide margin so a slow CI host cannot flip the
 # comparison: the fixed path returns in ~1s, the unfixed one in ~GRANDCHILD_SECS.
 GRANDCHILD_SECS = 8

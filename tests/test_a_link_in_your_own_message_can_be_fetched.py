@@ -48,6 +48,9 @@ from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolR
 from personalclaw.web import fetch as web_fetch_module
 from personalclaw.web.fetch import web_fetch
 
+pytestmark = pytest.mark.deep
+
+
 #: The pages the loopback site serves. ``{base}`` is the site's own address.
 PAGES = {
     "/releases": (

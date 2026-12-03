@@ -37,7 +37,7 @@ from personalclaw.llm_helpers import LLMEvent
 from personalclaw.security import redact_field
 from personalclaw.task_modes import tool_input_to_str
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 PROVIDER = "achat"

@@ -25,6 +25,8 @@ from personalclaw import sel_intake
 from personalclaw.config.loader import config_dir
 from personalclaw.sel import SecurityEvent, SecurityEventLog, sel
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _nothing_taken_yet(monkeypatch):

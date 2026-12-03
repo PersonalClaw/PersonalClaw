@@ -26,6 +26,8 @@ from personalclaw.acp.types import METHOD_SESSION_UPDATE, JsonRpcMessage
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.llm.events import EVENT_COMPLETE, AgentEvent
 
+pytestmark = pytest.mark.deep
+
 
 def _usage(*, used: int = 40_000, size: int = 200_000, **more: object) -> JsonRpcMessage:
     return JsonRpcMessage(

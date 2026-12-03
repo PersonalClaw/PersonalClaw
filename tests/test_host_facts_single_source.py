@@ -28,6 +28,9 @@ from host_facts_single_source_shared import _SRC
 from personalclaw.dashboard import handlers_system
 from personalclaw.local_models import fit, residency
 
+pytestmark = pytest.mark.quick
+
+
 _GB = 1024**3
 
 

@@ -26,6 +26,9 @@ from rails_repo import REPO
 
 from tools.ci import contract
 
+pytestmark = pytest.mark.deep
+
+
 #: Each plant runs pytest over a whole tree laid out from git: listed in tests/timeout-marks.toml.
 _TREE = pytest.mark.timeout(300)
 

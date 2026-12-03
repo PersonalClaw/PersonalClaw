@@ -46,6 +46,9 @@ from personalclaw.net.policy import CONNECTOR, egress_policy_for
 from personalclaw.schedule_history import ScheduleRunStore
 from personalclaw.sel import sel
 
+pytestmark = pytest.mark.deep
+
+
 #: What a run with no network is told, in the words the guard has for it.
 EGRESS_OFF_REASON = "egress is off for this run (safety profile egress tier 'off')"
 #: A chat's session, as the built-in agent binds it around each tool call it dispatches.

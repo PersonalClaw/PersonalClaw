@@ -28,7 +28,7 @@ from tools.ci import __main__ as ci
 from tools.ci import verdict
 from tools.ci.verdict import Identity, JobResult, Refused, decide, from_needs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 HEAD = "a" * 40
 OLD_HEAD = "b" * 40

@@ -35,6 +35,9 @@ from personalclaw.triggers.firepath import GATE_ORDER, FireContext, evaluate
 from personalclaw.triggers.models import Outcome, Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_800_000_000.0
 #: Due at NOW, a minute before it: a slot past `scheduling.LATE_THRESHOLD_SECS` is missed
 #: and goes to the review instead of firing, which is not what these tests are about.

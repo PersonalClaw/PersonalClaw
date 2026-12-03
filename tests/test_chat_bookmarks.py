@@ -9,6 +9,9 @@ from chat_test_helpers import _api_app, _make_state
 from personalclaw.dashboard.chat_bookmarks import MAX_BOOKMARKS, api_chat_session_bookmarks
 from personalclaw.dashboard.state import _ChatSession
 
+pytestmark = pytest.mark.quick
+
+
 ASKED = "2026-10-22T07:00:00+00:00"
 ASKED_AGAIN = "2026-10-22T07:05:00+00:00"
 ANSWERED = "2026-10-22T07:00:09+00:00"

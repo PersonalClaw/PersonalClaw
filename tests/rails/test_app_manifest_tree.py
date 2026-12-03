@@ -5,11 +5,14 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
 import source_index
 from app_manifest_shared import _valid_manifest
 from rails_repo import REPO
 
 from personalclaw.apps.manifest import AppManifest
+
+pytestmark = pytest.mark.quick
 
 
 class TestIconValidation:

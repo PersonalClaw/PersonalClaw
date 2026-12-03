@@ -2,7 +2,11 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw.mcp_core import _call_tool
+
+pytestmark = pytest.mark.quick
 
 
 class TestSpawnRunSessionKeyRouting:

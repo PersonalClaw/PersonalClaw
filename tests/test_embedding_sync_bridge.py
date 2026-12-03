@@ -33,6 +33,9 @@ from personalclaw.embedding_providers import base
 from personalclaw.embedding_providers import registry as reg
 from personalclaw.embedding_providers.base import EmbeddingProvider, run_embed_sync
 
+pytestmark = pytest.mark.deep
+
+
 # A budget small enough to measure and a workload far larger than it. The gap is what
 # makes the "did the timeout actually bound the caller?" question answerable.
 BUDGET = 0.25

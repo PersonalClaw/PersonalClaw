@@ -33,7 +33,7 @@ from personalclaw.proactive.pipeline import run_triage
 from personalclaw.proactive.proposals import Proposal
 from personalclaw.proactive.surface import build_digest_view
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 NOW = datetime(2026, 8, 25, 9, 0, tzinfo=UTC)
 _TITLE = "Weekly newsletter from example.com"

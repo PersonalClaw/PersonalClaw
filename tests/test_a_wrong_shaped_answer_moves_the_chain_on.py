@@ -22,6 +22,8 @@ from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 from personalclaw.proactive.proposals import proposals_problem
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

@@ -34,6 +34,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.dashboard.handlers import apps as A
 
+pytestmark = pytest.mark.quick
+
+
 #: A2A Agent Call's manifest as the apps repository ships it: an action provider whose
 #: settingsSchema is each automation's form, and no settings of the app's own.
 A2A: dict[str, Any] = {

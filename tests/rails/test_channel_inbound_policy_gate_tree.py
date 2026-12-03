@@ -11,8 +11,12 @@ import ast
 import inspect
 
 import channel_inbound_policy_gate_shared
+import pytest
 
 from personalclaw import channel_inbound as ci
+
+pytestmark = pytest.mark.quick
+
 
 isolated = channel_inbound_policy_gate_shared.isolated
 

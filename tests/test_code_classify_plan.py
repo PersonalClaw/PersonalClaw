@@ -9,7 +9,11 @@ blanks the stage id (returning only a title); these tests pin the dedup that gua
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.loop.code_classify import _normalize_plan
+
+pytestmark = pytest.mark.quick
 
 
 def test_dedupes_known_stage_ids():

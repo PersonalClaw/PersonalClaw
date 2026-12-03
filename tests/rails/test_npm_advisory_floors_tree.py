@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 from ci_catalogue_steps import read, steps_naming
 from npm_advisory_floors_shared import _REQUIRE_TREE
+
+pytestmark = pytest.mark.quick
 
 
 def test_ci_runs_this_file_where_the_tree_is_installed_and_requires_it():

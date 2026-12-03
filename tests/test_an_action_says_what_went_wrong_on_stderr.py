@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw import cli
 
+pytestmark = pytest.mark.quick
+
 
 def _args(*argv: str) -> argparse.Namespace:
     return cli.build_parser().parse_args(list(argv))

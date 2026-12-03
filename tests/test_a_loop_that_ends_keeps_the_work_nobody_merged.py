@@ -45,6 +45,9 @@ from personalclaw.loop.loop import Loop, LoopStatus, LoopStopReason
 from personalclaw.loop.manager import session_key, task_session_key
 from personalclaw.loop.plan_walkthrough import planner_session_key
 
+pytestmark = pytest.mark.deep
+
+
 #: The cap of each test here that drives a loop over real git repositories: up to 15.8 s alone
 #: on a Mac under load (tests/timeout-marks.toml), past the suite's 30 s in a loaded set.
 _GIT_LOOP_CAP = pytest.mark.timeout(60)

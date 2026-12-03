@@ -53,6 +53,9 @@ import pytest
 import personalclaw.cli_doctor as cd
 from personalclaw import ffmpeg_binary
 
+pytestmark = pytest.mark.deep
+
+
 # ── The install hint is per-platform ─────────────────────────────────────────
 
 

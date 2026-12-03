@@ -7,9 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 
 from personalclaw.guardrails.audit import CALLERS
+
+pytestmark = pytest.mark.quick
 
 
 class TestTheVocabularyIsClosed:

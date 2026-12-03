@@ -35,6 +35,8 @@ from personalclaw.llm.base import (
 )
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def audit(monkeypatch) -> list:

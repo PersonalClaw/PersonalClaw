@@ -25,6 +25,9 @@ from test_an_unattended_run_stays_inside_its_bounds import _allow_hosts, _result
 from personalclaw.command_effects import command_effects
 from personalclaw.llm.events import TOOL_META_REFUSED_BY
 
+pytestmark = pytest.mark.quick
+
+
 #: The moves, each behind an assignment or a word that runs the command after it.
 MOVES = {
     "cd": "X=1 cd /srv",

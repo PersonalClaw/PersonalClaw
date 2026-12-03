@@ -19,6 +19,9 @@ from personalclaw.net import fetch
 from personalclaw.net.http_clients import http_session
 from personalclaw.net.policy import LOOPBACK_INTERNAL
 
+pytestmark = pytest.mark.quick
+
+
 #: GitHub's header, in size: one ``content-security-policy`` line of 9 KiB.
 GITHUBS = "default-src 'none'; " + "x" * (9 * 1024)
 #: Far past any header a server sends in good faith, and past the limit.

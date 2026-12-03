@@ -39,6 +39,9 @@ from personalclaw.dashboard.handlers import devices as devices_h
 from personalclaw.dashboard.handlers.push import register_push_routes
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER
 
+pytestmark = pytest.mark.quick
+
+
 PORT = 10000
 SECRET = "synthetic-local-secret"
 CHROME = (

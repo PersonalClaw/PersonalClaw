@@ -36,6 +36,9 @@ from personalclaw.apps.core_version import (
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.sdk.features import APPROVAL_ANSWERS
 
+pytestmark = pytest.mark.quick
+
+
 HOST = "1.4.2"  # the pretend running core for every path test below
 #: A well-formed name this core has never heard of: a feature of a newer core.
 NEWER = "a-feature-of-a-newer-core"

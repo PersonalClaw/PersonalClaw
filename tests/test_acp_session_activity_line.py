@@ -29,6 +29,9 @@ from personalclaw.llm.acp_agent import AcpAgentProvider, _factory
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.llm.registry import ProviderEntry
 
+pytestmark = pytest.mark.deep
+
+
 # The measured shape: the claude-code bundle registers the entry as
 # ``acp:claude-code`` but launches the ADAPTER, whose basename is
 # ``claude-agent-acp`` — and under the npx fallback, ``npx``.

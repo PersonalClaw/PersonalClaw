@@ -36,6 +36,9 @@ from personalclaw.triggers import tools as T
 from personalclaw.triggers.models import parse_trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TASK_ID_RE = re.compile(r"^t-[0-9a-f]{8}$")
 PROJECT_ID_RE = re.compile(r"^p-[0-9a-f]{8}$")
 

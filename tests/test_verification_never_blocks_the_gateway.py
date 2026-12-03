@@ -35,6 +35,9 @@ from test_dashboard_approval import _make_state
 from personalclaw import notification_rules
 from personalclaw.inbox import InboxItem, InboxStore, ItemKind, emit_attention_item, set_item_status
 
+pytestmark = pytest.mark.deep
+
+
 #: How long the fake model takes to answer, like the one-second model #3633 measured.
 SLOW = 1.0
 #: The loop may not stand still longer than this while a check runs. Generous on purpose: the

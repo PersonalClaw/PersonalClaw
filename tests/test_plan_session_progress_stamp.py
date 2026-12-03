@@ -20,6 +20,9 @@ import pytest
 from personalclaw.planning import session as PS
 from personalclaw.planning.session import PlanSession, PlanStep, StepStatus
 
+pytestmark = pytest.mark.quick
+
+
 #: Every mutator that changes session state. Named so a NEW one cannot be added without either
 #: stamping the clock or consciously appearing in this list — the "forgot one" failure is silent,
 #: because a missed stamp only shows up as a stall verdict that is quietly wrong.

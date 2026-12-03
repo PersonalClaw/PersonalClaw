@@ -36,6 +36,9 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.quick
+
+
 SLACK_CHANNEL = "C0123ABC456"
 SLACK_OWNER = "U0OWNER1"
 SLACK_DM = "D0OWNERDM"

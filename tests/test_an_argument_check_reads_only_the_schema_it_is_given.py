@@ -38,6 +38,9 @@ from personalclaw.sdk.mcp import argument_refusal
 from personalclaw.tool_providers.arguments import missing_arguments
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
+
 _TOOL = "mcp/notes/add_note"
 FORMS = ["file", "web"]
 

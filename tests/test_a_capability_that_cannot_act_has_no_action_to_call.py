@@ -23,7 +23,7 @@ from personalclaw.apps import app_manager, manager
 from personalclaw.apps.capability_switches import status_of
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 TOOL = "mailkit_count_unread"
 ACTION = "mailkit-send"

@@ -27,6 +27,9 @@ from chat_test_helpers import _make_state
 from personalclaw.dashboard import screen_context, screen_frames
 from personalclaw.usage_ledger import Attribution
 
+pytestmark = pytest.mark.deep
+
+
 _clean_slots = screen_context_shared._clean_slots
 
 

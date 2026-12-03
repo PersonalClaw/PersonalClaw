@@ -48,6 +48,9 @@ from personalclaw.durability import inventory
 from personalclaw.snapshot import restore_main, snapshot_main
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.deep
+
+
 APP = "field-notes"
 APP_DB = f"apps/{APP}/data/notes.db"
 SIDECARS = ("-wal", "-shm", "-journal")

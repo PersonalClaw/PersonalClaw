@@ -9,6 +9,8 @@ round-trip through a string column.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.knowledge.citations import (
     EXCERPT_MAX,
     MARKER_RE,
@@ -21,6 +23,9 @@ from personalclaw.knowledge.citations import (
     resolve,
     strip_markers,
 )
+
+pytestmark = pytest.mark.quick
+
 
 # ── the marker NUMBER is the key ──────────────────────────────────────────────
 

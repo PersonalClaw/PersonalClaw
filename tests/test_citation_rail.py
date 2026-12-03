@@ -54,8 +54,13 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
 import personalclaw
 from personalclaw.stats import cache_hit_pct
+
+pytestmark = pytest.mark.quick
+
 
 SRC = Path(personalclaw.__file__).parent
 

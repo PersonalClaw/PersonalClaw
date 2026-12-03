@@ -32,6 +32,9 @@ from mcp_owner_allowed import allow_configured
 from personalclaw.apps import manager
 from personalclaw.providers import registry as registry_module
 
+pytestmark = pytest.mark.deep
+
+
 APP = "agent-probe"
 
 _MCP_SERVER_PY = '''

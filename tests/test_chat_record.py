@@ -31,6 +31,9 @@ from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.history import ConversationLog, read_memory_mode
 from personalclaw.memory_writes import UNREADABLE
 
+pytestmark = pytest.mark.deep
+
+
 GARDEN = "dashboard_chat-garden"
 BUDGET = "dashboard_chat-budget"
 QUIET = "dashboard_chat-quiet"

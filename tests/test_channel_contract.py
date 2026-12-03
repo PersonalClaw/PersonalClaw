@@ -14,6 +14,9 @@ from personalclaw.channel_transports.base import (
 )
 from personalclaw.channel_transports.webui import WebUITransport
 
+pytestmark = pytest.mark.quick
+
+
 # NOTE: SlackTransport moved to the standalone slack-channel app (apps/slack-channel/);
 # its capability test lives there as apps/slack-channel/test_provider.py. This module
 # covers the generic channel contract + the core-built-in WebUI transport only.

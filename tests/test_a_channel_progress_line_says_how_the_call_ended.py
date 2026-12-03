@@ -37,6 +37,9 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 PROVIDER = "fakechat"
 TOOL = "write_note"
 

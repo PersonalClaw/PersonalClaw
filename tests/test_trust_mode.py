@@ -3,8 +3,12 @@
 import json
 from unittest.mock import patch
 
+import pytest
+
 import personalclaw.config.loader as loader
 import personalclaw.trust_mode as tm
+
+pytestmark = pytest.mark.quick
 
 
 def _config_yolo(on: bool) -> None:

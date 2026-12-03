@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 
 import hook_advisory_status_shared
+import pytest
 
 from personalclaw.hooks import (
     ENFORCEMENT_ADVISORY,
@@ -37,6 +38,9 @@ from personalclaw.hooks import (
 )
 from personalclaw.triggers.history import HOOK_STATUS_TO_OUTCOME, hook_to_record
 from personalclaw.triggers.models import Outcome
+
+pytestmark = pytest.mark.quick
+
 
 _isolated = hook_advisory_status_shared._isolated
 

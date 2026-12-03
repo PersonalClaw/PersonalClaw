@@ -12,6 +12,9 @@ import pytest
 from personalclaw.stt.provider import SttError
 from personalclaw.transcribe import is_available, transcribe_audio
 
+pytestmark = pytest.mark.quick
+
+
 #: The ffmpeg a segmenting call is handed (the segmenter itself is faked; nothing runs it).
 FFMPEG = "/usr/bin/ffmpeg"
 

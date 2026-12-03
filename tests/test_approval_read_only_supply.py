@@ -27,6 +27,9 @@ import pytest
 
 from personalclaw.approval_answer import YOU
 
+pytestmark = pytest.mark.quick
+
+
 # ── the one owner ─────────────────────────────────────────────────────────────
 
 

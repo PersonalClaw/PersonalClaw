@@ -35,6 +35,9 @@ import pytest
 from personalclaw.triggers.models import SPEC_KEYS, Trigger, validate_spec
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 BASE = {"source": "memory", "pattern": "MemoryUpdate"}
 
 

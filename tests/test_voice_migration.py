@@ -22,6 +22,8 @@ from personalclaw.voice import bindings as vb
 from personalclaw.voice import migration as vm
 from personalclaw.voice import profiles as vp
 
+pytestmark = pytest.mark.quick
+
 
 class _FakeState:
     def __init__(self):

@@ -43,6 +43,9 @@ from personalclaw.workflows import journal as journal_mod
 from personalclaw.workflows import store as store_mod
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 #: A metric key must be lowercase `lesson.*` (the semantic allowlist + key regex), and the
 #: writing source must be trusted / high-confidence to clear the 0.8 floor for a non-user source.
 _METRIC = "lesson.metric.plan_a_win"

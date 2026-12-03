@@ -36,6 +36,8 @@ import ast
 import pytest
 from ledger_priced_shared import DISCLOSURE, _consumer_reason, _reads_money
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def ledger_home(monkeypatch, tmp_path):

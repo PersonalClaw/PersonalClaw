@@ -26,6 +26,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.handlers import learning as L
 from personalclaw.learning import proposals
 
+pytestmark = pytest.mark.quick
+
+
 STEPS = ["Fetch the changes merged in {{week}}", "Group the result by project", "Draft the email"]
 
 

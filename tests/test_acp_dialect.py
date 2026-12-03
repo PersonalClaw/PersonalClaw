@@ -22,6 +22,8 @@ from personalclaw.acp.dialect import (
     get_dialect,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def test_default_dialect_shape():
     d = DefaultDialect()

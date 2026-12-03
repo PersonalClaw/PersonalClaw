@@ -136,6 +136,8 @@ from app_roots import _app_roots, skip_unless_required
 
 from personalclaw.apps.secret_fields import is_credential_field_name
 
+pytestmark = pytest.mark.quick
+
 
 def _credential_fields(props: dict[str, Any] | None, trail: str = "") -> list[tuple[str, bool]]:
     """Every credential-shaped field under *props*, as ``(dotted_name, is_marked_sensitive)``.

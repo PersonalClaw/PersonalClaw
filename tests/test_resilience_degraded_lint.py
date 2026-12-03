@@ -14,9 +14,12 @@ key — the owning file is.
 
 from __future__ import annotations
 
+import pytest
 from resilience_degraded_lint_shared import _CALL_SITE_SURFACES
 
 from personalclaw.resilience import degraded
+
+pytestmark = pytest.mark.quick
 
 
 def test_mapped_surfaces_are_all_registered():

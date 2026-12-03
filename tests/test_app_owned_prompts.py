@@ -26,6 +26,8 @@ from personalclaw.prompt_providers.runtime import render_use_case_prompt
 from personalclaw.providers import prompt_use_cases as puc
 from personalclaw.providers.loader import BUNDLED_DIR
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate(tmp_path, monkeypatch):

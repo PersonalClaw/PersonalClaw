@@ -21,6 +21,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.triggers import calendar
 
+pytestmark = pytest.mark.quick
+
+
 FIELD = "workflows.default_quiet_windows"
 
 

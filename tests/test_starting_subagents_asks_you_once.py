@@ -54,6 +54,9 @@ from personalclaw.tool_providers.base import RiskLevel
 from personalclaw.workflows import batch_start, store
 from personalclaw.workflows.models import valid_name
 
+pytestmark = pytest.mark.deep
+
+
 #: A second task that only reads, beside `FIND`.
 READ_TESTS = {
     "task": "List the tests that cover the retry helper in tests/",

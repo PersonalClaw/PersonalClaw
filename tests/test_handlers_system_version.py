@@ -5,7 +5,11 @@ reads the version straight from /api/system, so the static info block must
 expose it.
 """
 
+import pytest
+
 import personalclaw
+
+pytestmark = pytest.mark.quick
 
 
 def test_static_system_info_includes_gateway_version() -> None:

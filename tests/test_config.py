@@ -2,7 +2,11 @@
 
 import json
 
+import pytest
+
 from personalclaw.config.loader import AppConfig, config_dir
+
+pytestmark = pytest.mark.quick
 
 
 class TestAppConfig:

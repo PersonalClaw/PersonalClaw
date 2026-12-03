@@ -33,6 +33,9 @@ from personalclaw.learning.mining import RUN_SPEC_TAG
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import OCCURRENCE_TAG, VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 LESSON = "The user is left-handed, so the dishwasher is located to the left of the sink."
 RELATED = "She asked where the dishwasher should go in the kitchen plan."
 UNRELATED = (

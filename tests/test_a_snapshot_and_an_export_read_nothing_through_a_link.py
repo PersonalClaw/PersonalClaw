@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 OUTSIDE = "kept outside the home, never meant for its backups"
 INSIDE = "the owner's own workspace note"

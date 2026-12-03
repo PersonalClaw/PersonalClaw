@@ -25,6 +25,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.dashboard.state import DashboardState, _ChatSession
 
+pytestmark = pytest.mark.deep
+
+
 _SESSION = "s1"
 
 #: route suffix -> (method, a body that DOES carry the field, the session attribute it sets)

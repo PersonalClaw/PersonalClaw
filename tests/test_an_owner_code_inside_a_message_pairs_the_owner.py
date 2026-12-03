@@ -36,6 +36,9 @@ from personalclaw.sdk.channel import (
     redeem_owner_pairing_code,
 )
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "email"
 OWNER = "noor@example.test"
 

@@ -36,6 +36,9 @@ from personalclaw.knowledge.searchability import (
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.resilience.doctor import DoctorContext, all_probes
 
+pytestmark = pytest.mark.quick
+
+
 TITLE = "How PersonalClaw stores your data"
 
 

@@ -18,6 +18,8 @@ from personalclaw.net.client import FetchResponse
 from personalclaw.web import fetch as wf
 from personalclaw.web.fetch import web_extract
 
+pytestmark = pytest.mark.deep
+
 
 def _web_tool_provider_cls():
     """Load WebToolProvider from the web-tools APP (it moved out of core). Mirrors how

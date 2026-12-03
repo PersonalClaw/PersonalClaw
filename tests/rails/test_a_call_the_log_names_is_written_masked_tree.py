@@ -7,9 +7,13 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from a_call_the_log_names_is_written_masked_shared import _offenders
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = REPO / "src" / "personalclaw"
 

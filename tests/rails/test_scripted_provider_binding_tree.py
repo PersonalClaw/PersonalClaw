@@ -5,10 +5,14 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
 import scripted_provider_binding_shared
 import source_index
 from rails_repo import REPO
 from scripted_provider_binding_shared import RETIRED_ENV_NAMES
+
+pytestmark = pytest.mark.quick
+
 
 _isolated_registry_and_home = scripted_provider_binding_shared._isolated_registry_and_home
 

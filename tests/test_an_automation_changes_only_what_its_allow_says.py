@@ -20,6 +20,9 @@ from personalclaw.guardrails.policy import TOOL_READ, declared_tool_grant_denial
 from personalclaw.triggers import grants
 from personalclaw.triggers.models import Trigger
 
+pytestmark = pytest.mark.deep
+
+
 KITCHEN = "Summarise each new PDF in the kitchen folder into the kitchen note."
 
 

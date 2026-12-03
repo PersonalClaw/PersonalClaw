@@ -52,6 +52,9 @@ from personalclaw.skills import SkillsLoader
 from personalclaw.turn_source import arrived_on
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What someone else in the group asks the agent to keep about themselves, and the agent's answer.
 THEIRS = "I am vegetarian now, please remember that for our meal plans."
 TO_THEM = "I can't save that without the owner's word, but I'll plan our meals as vegetarian here."

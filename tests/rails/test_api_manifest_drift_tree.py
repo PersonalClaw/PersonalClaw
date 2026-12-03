@@ -10,10 +10,14 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import source_index
 
 import personalclaw.dashboard.server as server_mod
 from personalclaw.manifest_meta import MANIFEST_EXCLUDE, canonical_route
+
+pytestmark = pytest.mark.quick
+
 
 # aiohttp route-registration verbs whose FIRST string literal arg is the path
 # (``add_route`` is the exception: it's ``add_route(method, path, handler)``).

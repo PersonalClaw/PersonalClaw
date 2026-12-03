@@ -1,6 +1,10 @@
 """Design-system token resolution (Design loop kind)."""
 
+import pytest
+
 from personalclaw.loop import design_tokens as dt
+
+pytestmark = pytest.mark.quick
 
 
 def test_default_tokens_cover_every_axis():

@@ -28,6 +28,8 @@ from personalclaw.llm.acp_agent import _factory
 from personalclaw.llm.registry import ProviderEntry
 from personalclaw.sandbox_providers.none import _NoneHandle
 
+pytestmark = pytest.mark.quick
+
 
 class _SpawnReached(Exception):
     """Raised from the stubbed ``exec`` so no real process is ever created."""

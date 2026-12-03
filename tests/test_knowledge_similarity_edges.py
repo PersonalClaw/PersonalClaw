@@ -39,6 +39,9 @@ import pytest
 
 from personalclaw.knowledge import similarity_edges
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures ────────────────────────────────────────────────────────────────────
 
 

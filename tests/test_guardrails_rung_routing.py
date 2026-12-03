@@ -34,6 +34,9 @@ from personalclaw.apps.manifest import AppManifest, AutonomyConfig, ProviderConf
 from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import rungs as rg
 
+pytestmark = pytest.mark.quick
+
+
 _clean_provider_registry = guardrails_rung_routing_shared._clean_provider_registry
 _isolated_home = guardrails_rung_routing_shared._isolated_home
 

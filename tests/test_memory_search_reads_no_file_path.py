@@ -22,6 +22,9 @@ from personalclaw.memory import MemoryStore
 # The driver the stores use: one copy of SQLite in the process.
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.quick
+
+
 #: A word that is in the home's path and in no memory file.
 PATH_WORD = "zebrafinch"
 #: The schemas an earlier release made: 0.2.7's, which searched the absolute path, and the first

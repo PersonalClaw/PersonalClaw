@@ -20,6 +20,10 @@ import os
 from collections.abc import MutableMapping
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def src() -> str:
     """The folder this process imported ``personalclaw`` from: the tree under test's ``src``."""

@@ -59,6 +59,9 @@ from personalclaw.workflows.models import InstanceState, Node
 from personalclaw.workflows.tick import Limits, derive_state, frontier
 from personalclaw.workflows.validator import validate_node_tree
 
+pytestmark = pytest.mark.quick
+
+
 #: A satisfied leaf contract, spelled out once. Every field is REQUIRED at compile, so a test
 #: fixture that omitted one would be testing the refusal rather than the thing it meant to test —
 #: and a dataclass default would have hidden that, which is why the fields carry none.

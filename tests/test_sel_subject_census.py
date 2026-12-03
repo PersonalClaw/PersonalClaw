@@ -21,12 +21,15 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from sel_subject_census_shared import _problem
 
 from personalclaw.audit_subject import COMMAND, FILE_PATH, kind_of_subject
 from personalclaw.file_scope import PATH_TOOLS
 from personalclaw.run_bounds import FILE_WRITES
 from personalclaw.task_modes import PLATFORM_SHELL, SHELL_TOOL_NAMES
+
+pytestmark = pytest.mark.quick
 
 
 def _parsed(source: str) -> ast.Call:

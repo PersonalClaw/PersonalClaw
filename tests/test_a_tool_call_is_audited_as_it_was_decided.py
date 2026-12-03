@@ -48,6 +48,9 @@ from personalclaw.skills import SkillsLoader
 from personalclaw.subagent import SubagentInfo, SubagentManager
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.deep
+
+
 #: A tool the built-in deny-list refuses before anything asks (`security.is_denied`).
 REFUSED = "delete_stack"
 #: A tool that asks before it runs.

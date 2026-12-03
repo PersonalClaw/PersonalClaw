@@ -11,12 +11,16 @@ import inspect
 from pathlib import Path
 
 import a_secret_that_changes_who_can_sign_in_asks_for_the_owner_shared
+import pytest
 import source_index
 
 import personalclaw
 from personalclaw.config.credentials import owner_id_credential
 from personalclaw.inbound.auth import client_surfaces, token_env_key
 from personalclaw.secrets_vault import SIGN_IN_ENVIRONMENT, is_sign_in_key
+
+pytestmark = pytest.mark.quick
+
 
 _clean_state = a_secret_that_changes_who_can_sign_in_asks_for_the_owner_shared._clean_state
 

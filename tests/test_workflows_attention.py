@@ -21,9 +21,13 @@ What the tests pin:
 
 from __future__ import annotations
 
+import pytest
 import workflows_attention_shared
 
 from personalclaw.workflows import attention
+
+pytestmark = pytest.mark.quick
+
 
 _isolated_home = workflows_attention_shared._isolated_home
 

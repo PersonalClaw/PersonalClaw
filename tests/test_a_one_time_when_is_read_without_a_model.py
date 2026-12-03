@@ -18,6 +18,9 @@ import pytest
 
 from personalclaw.triggers import when as W
 
+pytestmark = pytest.mark.quick
+
+
 ZONE = "America/Los_Angeles"
 LA = ZoneInfo(ZONE)
 NOW = datetime(2026, 9, 27, 14, 3, tzinfo=LA)

@@ -29,6 +29,9 @@ from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.stt.provider import TranscriptResult
 from personalclaw.transcribe import NO_TRANSCRIPT_NO_REASON
 
+pytestmark = pytest.mark.deep
+
+
 SLIDE_TEXT = "Step 0 of 9. Check that the main branch is green before you tag a release."
 
 

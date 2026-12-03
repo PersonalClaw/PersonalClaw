@@ -20,6 +20,8 @@ import pytest
 from personalclaw import mcp_core, mcp_memory
 from personalclaw.tool_providers.base import ToolFailure
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def unanswered(monkeypatch):

@@ -29,6 +29,9 @@ from scripts import generate_inert_surface_baseline as inert_gen
 from scripts import generate_structural_baseline as structural_gen
 from scripts.gate_report import GateResult, main, render_report, run_all_gates
 
+pytestmark = pytest.mark.quick
+
+
 # The three drift/inert gates this module seeds failures for.
 _GATE_NAMES = ["config-baseline", "inert-surface", "docs-lint"]
 # Every gate the aggregate registers, in order. The four structural ratchets come last;

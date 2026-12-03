@@ -35,6 +35,9 @@ from personalclaw.dashboard.session_store import (
 )
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER, bound
 
+pytestmark = pytest.mark.deep
+
+
 PORT = 10000
 COOKIE = f"pc_token_{PORT}"
 CHROME = (

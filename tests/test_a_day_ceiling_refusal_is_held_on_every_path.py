@@ -54,6 +54,9 @@ from personalclaw.workflows.models import (
     run_work_id,
 )
 
+pytestmark = pytest.mark.quick
+
+
 TID = _held.TID
 BUDGET = _held.BUDGET
 SAID = _held.SAID

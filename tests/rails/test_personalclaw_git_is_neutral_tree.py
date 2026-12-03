@@ -18,6 +18,7 @@ from personalclaw_git_is_neutral_shared import _argv_kind, _bound_argvs
 pytestmark = [
     pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
     pytest.mark.skipif(os.name == "nt", reason="the planted programs are POSIX shell scripts"),
+    pytest.mark.deep,
 ]
 
 

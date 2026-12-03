@@ -20,6 +20,8 @@ import pytest
 from personalclaw.config import loader
 from personalclaw.dashboard import exposure
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

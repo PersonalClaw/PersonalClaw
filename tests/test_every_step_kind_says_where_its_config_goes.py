@@ -15,7 +15,7 @@ from personalclaw.workflows import engine_support, node_bindings
 from personalclaw.workflows.models import CONTAINER_KINDS, GateKind, Node, NodeKind
 from personalclaw.workflows.tick import ReadyNode
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 #: Step kinds whose config is the text of a model call.
 MODEL_TEXT = frozenset({NodeKind.STAGE, NodeKind.INFER, NodeKind.VISUALIZE})

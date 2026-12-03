@@ -31,6 +31,9 @@ from personalclaw.dashboard.origin import check_origin, origin_refusal
 from personalclaw.inbound import a2a, audit, auth, mcp_http, openai_dialect
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.deep
+
+
 PEER = "192.0.2.10"
 OTHER = "192.0.2.20"
 THIRD = "192.0.2.30"

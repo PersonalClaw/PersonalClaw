@@ -19,6 +19,9 @@ from personalclaw.auth.modes import (  # noqa: E402
     effective_bind,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── Loopback invariant ────────────────────────────────────────────────────────
 
 

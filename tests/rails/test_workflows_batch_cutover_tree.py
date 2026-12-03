@@ -5,7 +5,11 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
+
 from personalclaw.workflows import roster
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_roster_projects_over_the_SAME_source_validate_agent_consults():

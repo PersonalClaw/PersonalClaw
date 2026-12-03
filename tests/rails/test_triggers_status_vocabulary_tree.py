@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from triggers_status_vocabulary_shared import SRC
+
+pytestmark = pytest.mark.deep
 
 
 def test_the_writer_file_census_is_pinned() -> None:

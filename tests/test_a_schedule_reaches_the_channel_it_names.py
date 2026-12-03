@@ -35,6 +35,9 @@ from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.schedule_view import to_schedule_row
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 NUMBERS = "numchat"  # a channel whose chats are numbers, negative for groups
 CODES = "codechat"  # a channel whose channels are codes like C0123
 

@@ -73,6 +73,9 @@ from unittest.mock import patch
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 _ROW = re.compile(r"^ {2}([a-z][a-z ]*):", re.MULTILINE)
 
 # Stands in for `<repo>/.venv/bin/python3`. It is never opened — `_venv_interpreter()`

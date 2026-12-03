@@ -4,6 +4,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def dashboard_state():

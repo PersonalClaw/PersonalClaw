@@ -15,7 +15,10 @@ import source_index
 from rendering_registry_parity_shared import _WEB, _code_only, _sink_counts
 
 # web is optional in some checkouts (backend-only installs); skip cleanly then.
-pytestmark = pytest.mark.skipif(not _WEB.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _WEB.exists(), reason="web sources not present"),
+    pytest.mark.deep,
+]
 
 
 # The dead capability Sets the engine deleted — must never be re-declared anywhere.

@@ -24,6 +24,9 @@ from supply_chain_shared import _LOGIN_SHELL_RE, README, REPO_ROOT, _logical_lin
 
 from tools.ci import oci_layout
 
+pytestmark = pytest.mark.deep
+
+
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 
 

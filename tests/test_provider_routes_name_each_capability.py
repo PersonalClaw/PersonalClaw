@@ -27,7 +27,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _GIT = {"type": "object", "properties": {"remote": {"type": "string"}}}
 _FOLDER = {"type": "object", "properties": {"folder": {"type": "string"}}}

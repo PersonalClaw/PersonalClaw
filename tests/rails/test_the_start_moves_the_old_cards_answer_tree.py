@@ -11,6 +11,10 @@ from __future__ import annotations
 import ast
 import inspect
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def test_start_dashboard_schedules_the_move_with_its_state():
     from personalclaw.dashboard import server

@@ -12,6 +12,9 @@ import selfqa_companion_shared
 
 from personalclaw.selfqa.triage import IMPACT_NONE, IMPACT_TEST, IMPACT_USER, classify_paths
 
+pytestmark = pytest.mark.quick
+
+
 watch_state = selfqa_companion_shared.watch_state
 
 

@@ -3,7 +3,11 @@
 import datetime
 from pathlib import Path
 
+import pytest
+
 from personalclaw.dashboard import session_health
+
+pytestmark = pytest.mark.quick
 
 
 def _ts_from_file(path: Path) -> str:

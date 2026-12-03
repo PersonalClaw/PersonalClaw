@@ -35,6 +35,9 @@ from personalclaw.hooks import (
     run_script_hook,
 )
 
+pytestmark = pytest.mark.deep
+
+
 #: The owner's yes to what the hook runs (`triggers.grants`).
 _GRANTED = {"providers": ["bash", "run-script"]}
 #: The command every hook below runs: where it runs, then the event it was handed.

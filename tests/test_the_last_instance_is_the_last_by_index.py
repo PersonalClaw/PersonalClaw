@@ -24,7 +24,7 @@ from personalclaw.workflows import service, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.quick]
 
 #: Eleven iterations: the eleventh is the first whose index has two digits, where a character
 #: sort and a numeric one first disagree about which is last.

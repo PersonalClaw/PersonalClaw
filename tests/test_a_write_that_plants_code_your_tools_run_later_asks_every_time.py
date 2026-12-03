@@ -21,6 +21,9 @@ import pytest
 
 from personalclaw import run_bounds
 
+pytestmark = pytest.mark.quick
+
+
 SETTINGS = ".vscode/settings.json"
 
 

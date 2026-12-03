@@ -21,6 +21,8 @@ from typing import Any
 import pytest
 from readiness_rows import Board, display_mask, fresh_module, readiness, register_every_kind
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:

@@ -31,6 +31,9 @@ from personalclaw.action_providers.base import ActionContext
 from personalclaw.browse import target as bt
 from personalclaw.config.loader import AppConfig, BrowseConfig
 
+pytestmark = pytest.mark.quick
+
+
 GATEWAY_URL = "ws://127.0.0.1:9222/devtools/page/GATEWAYPROFILE"
 #: The page target of the tab the operator's browser opened for the run.
 USER_URL = "ws://127.0.0.1:9333/devtools/page/MYOWNBROWSER"

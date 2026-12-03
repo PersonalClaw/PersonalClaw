@@ -27,6 +27,9 @@ from personalclaw.apps.disclosure import describe
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import loader
 
+pytestmark = pytest.mark.quick
+
+
 PROGRAM = {
     "program": "example-cli",
     "why": "It does the work of each chat; the app talks to it over ACP.",

@@ -37,6 +37,9 @@ from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.loop_middleware import DEFAULT_LADDER, FailureClass, Rung
 from personalclaw.workflows.models import WorkflowRun
 
+pytestmark = pytest.mark.quick
+
+
 NOW = 1_000.0
 
 

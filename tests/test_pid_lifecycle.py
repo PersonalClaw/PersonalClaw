@@ -11,6 +11,8 @@ from unittest.mock import Mock, patch
 import pytest
 from table_rows import row
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def pid_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

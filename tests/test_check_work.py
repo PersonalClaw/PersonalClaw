@@ -24,6 +24,8 @@ from personalclaw.check_work import (
     run_checks,
 )
 
+pytestmark = pytest.mark.deep
+
 
 # ── The skill itself: discovered, triggerable, packaged ────────────────────────────
 class TestCheckWorkSkillDiscovery:

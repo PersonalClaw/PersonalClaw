@@ -23,6 +23,9 @@ from website_installer_shared import (
     jobs,
 )
 
+pytestmark = pytest.mark.quick
+
+
 installer_text = website_installer_shared.installer_text
 
 

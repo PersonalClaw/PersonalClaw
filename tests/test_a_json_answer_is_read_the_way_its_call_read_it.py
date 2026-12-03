@@ -29,6 +29,8 @@ from personalclaw.llm_helpers import parse_llm_json, parse_llm_json_list
 from personalclaw.proactive.manifest import SOURCE_INBOX, CollectedItem, build_manifest
 from personalclaw.routing import rates as rates_mod
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):

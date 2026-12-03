@@ -30,6 +30,9 @@ from personalclaw.dashboard.handlers.memory import (
 )
 from personalclaw.workflows import ownership
 
+pytestmark = pytest.mark.deep
+
+
 # The five shapes measured against a live gateway — all of them used to 500.
 NON_OBJECT_BODIES = [[], "a string", 42, None, True]
 

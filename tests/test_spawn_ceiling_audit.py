@@ -20,7 +20,11 @@ in either direction, so a stale allowlist entry is caught too.
 
 from __future__ import annotations
 
+import pytest
 from spawn_ceiling_audit_shared import _CEILING_WRAPPED, _OPERATOR_EXEMPT
+
+pytestmark = pytest.mark.quick
+
 
 # ── CEILING-WRAPPED: agent-influenced spawns routed through the post-exec shim ──
 

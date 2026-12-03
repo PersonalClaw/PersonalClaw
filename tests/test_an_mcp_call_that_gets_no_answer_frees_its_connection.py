@@ -33,6 +33,9 @@ from personalclaw import mcp_client
 from personalclaw.config.secret_refs import write_mcp_document
 from personalclaw.mcp_client import McpClientRegistry, _personalclaw_mcp_specs
 
+pytestmark = pytest.mark.deep
+
+
 NAME = "hangs-once"
 
 # A real MCP server at a URL: ``hang`` never answers, ``hello`` answers at once, ``slow`` answers

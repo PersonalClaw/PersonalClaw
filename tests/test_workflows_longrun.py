@@ -34,6 +34,8 @@ from personalclaw.workflows.models import InstanceState, JoinMode, LoopMode, Nod
 from personalclaw.workflows.tick import container_outcome, loop_should_continue, reap_watchers
 from personalclaw.workflows.validator import validate_node_tree
 
+pytestmark = pytest.mark.quick
+
 
 def codes(spec) -> list[str]:
     return [i.code for i in validate_node_tree(Node.from_dict(spec)).issues]

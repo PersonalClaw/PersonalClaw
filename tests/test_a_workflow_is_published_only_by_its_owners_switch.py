@@ -36,7 +36,7 @@ from personalclaw.packs.import_ import import_pack
 from personalclaw.workflows import handlers as H
 from personalclaw.workflows import service, versions
 
-pytestmark = [pytest.mark.anyio, pytest.mark.security]
+pytestmark = [pytest.mark.anyio, pytest.mark.security, pytest.mark.quick]
 
 NAME = "weekly-digest"
 ROOT = {

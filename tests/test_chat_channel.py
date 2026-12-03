@@ -7,6 +7,8 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_state
 
+pytestmark = pytest.mark.quick
+
 
 def _make_channel_app(state):
     from personalclaw.dashboard.chat_channel import (

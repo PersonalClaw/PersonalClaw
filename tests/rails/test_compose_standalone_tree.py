@@ -8,8 +8,12 @@ failure. It reads the guide, so it is a rail: it runs once per CI run, in the ra
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 _GUIDE = REPO / "docs" / "guides" / "platforms.md"
 

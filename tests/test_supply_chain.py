@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
 from supply_chain_shared import _LOGIN_SHELL_RE, README, REPO_ROOT, _logical_lines
+
+pytestmark = pytest.mark.quick
+
 
 MAKEFILE = REPO_ROOT / "Makefile"
 

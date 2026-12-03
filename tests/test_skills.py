@@ -4,6 +4,8 @@ import pytest
 
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_discovery_paths(monkeypatch):

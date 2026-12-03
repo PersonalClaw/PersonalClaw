@@ -18,6 +18,8 @@ import pytest
 from chat_test_helpers import _make_state
 from test_ws_broadcast_gate import _FakeWS
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def rings(tmp_path, monkeypatch):

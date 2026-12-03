@@ -14,6 +14,9 @@ from personalclaw.knowledge.embedding_fingerprint import EmbeddingFingerprint
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.quick
+
+
 # ── Knowledge store ──
 
 

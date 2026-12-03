@@ -17,8 +17,12 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 NOTE = REPO / "docs" / "architecture" / "sso-oidc-integration.md"
 

@@ -7,6 +7,9 @@ import pytest
 
 from personalclaw.session import SessionManager, _Session
 
+pytestmark = pytest.mark.quick
+
+
 # ── Unit tests for _Session queue fields ──
 
 

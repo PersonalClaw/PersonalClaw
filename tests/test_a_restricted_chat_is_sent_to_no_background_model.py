@@ -34,6 +34,9 @@ from personalclaw.dashboard.chat_title import _maybe_auto_title, api_chat_sessio
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.history import ConversationLog, session_path
 
+pytestmark = pytest.mark.quick
+
+
 _FIRST = "Here is this week's training log: Monday easy, Wednesday skipped, Friday hard."
 _REPLY = "Noted. Wednesday is the gap to make up."
 

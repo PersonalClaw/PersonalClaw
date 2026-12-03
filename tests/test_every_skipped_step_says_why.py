@@ -35,6 +35,9 @@ from personalclaw.knowledge.pipeline.types import NodeOutput
 from personalclaw.knowledge.store import KnowledgeStore, knowledge_db_path
 from personalclaw.providers.image_input import NO_IMAGE_MODEL, ImageReader
 
+pytestmark = pytest.mark.deep
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 MODELS = "#/settings/models"
 OCR_APPS = "#/apps?view=store&stag=ocr"

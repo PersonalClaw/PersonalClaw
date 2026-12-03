@@ -21,6 +21,8 @@ import wave
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
 
 def _snapshot() -> dict[str, tuple[str, ...]]:
     """The three provider-family collections as sorted tuples (order-independent equality)."""

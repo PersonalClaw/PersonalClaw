@@ -23,6 +23,8 @@ from fakes import BoundEmbedder
 from personalclaw.llm_helpers import json_object_problem
 from personalclaw.providers import use_cases as uc
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def isolated_store(tmp_path, monkeypatch):

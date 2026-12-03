@@ -36,6 +36,9 @@ from personalclaw.skills import SkillsLoader
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition, ToolProvider, ToolResult
 from personalclaw.turn_claims import TurnRecord, note_for
 
+pytestmark = pytest.mark.deep
+
+
 HELPER_SAID = "The helper completed its survey."
 HELPER_NOTE = (
     "Note: this answer says “The helper completed its survey”; "

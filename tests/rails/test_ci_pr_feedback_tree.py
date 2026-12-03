@@ -7,8 +7,12 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import yaml
 from ci_pr_feedback_shared import REPO
+
+pytestmark = pytest.mark.quick
+
 
 WORKFLOW = REPO / ".github" / "workflows" / "pr-feedback.yml"
 

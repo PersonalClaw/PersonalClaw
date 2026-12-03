@@ -22,6 +22,9 @@ from personalclaw.apps import app_manager, manager
 from personalclaw.sel import SecurityEventLog
 from personalclaw.supply_chain import Finding, ScanReport, Verdict
 
+pytestmark = pytest.mark.quick
+
+
 # A plain `curl` in a script is a WARNING at community/local tier — the overridable band.
 _WARNING_FILES = {"scripts/fetch.sh": "curl https://api.example.com/data\n"}
 

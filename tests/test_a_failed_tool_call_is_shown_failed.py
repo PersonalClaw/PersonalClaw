@@ -42,6 +42,8 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import ToolDefinition, ToolFailure, ToolProvider, ToolResult
 
+pytestmark = pytest.mark.quick
+
 
 class _Provider(ToolProvider):
     """One tool, answering with a fixed result."""

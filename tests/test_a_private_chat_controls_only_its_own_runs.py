@@ -60,6 +60,9 @@ from personalclaw.llm.events import (
 from personalclaw.workflows import ownership, service, store, template_store
 from personalclaw.workflows.models import RunStatus
 
+pytestmark = pytest.mark.deep
+
+
 #: The owner's fact, saved on her Memory page, and the words a call that reads it would find.
 FACT = "An oat flat white, no sugar."
 

@@ -30,6 +30,8 @@ import pytest
 from personalclaw import cli, cli_doctor
 from personalclaw.routing import stats
 
+pytestmark = pytest.mark.quick
+
 
 def _row(**over):
     """One classifiable attempt row, in the shape `AttemptRecord.to_json_line` writes."""

@@ -19,6 +19,9 @@ from the_cli_banner_is_personalclaw_shared import _drawn_rows
 from personalclaw import cli, cli_chat, home_gateway
 from personalclaw.constants import BANNER
 
+pytestmark = pytest.mark.quick
+
+
 #: The committed art: PersonalClaw in figlet's "small" font, two columns in, over the tagline.
 PERSONALCLAW_ART = r"""
    ___                           _  ___ _

@@ -33,6 +33,8 @@ from personalclaw.apps.manifest import AppManifest
 from personalclaw.manifest_meta import MANIFEST_EXCLUDE, TOOL_META, canonical_route
 from personalclaw.providers.loader import BUNDLED_DIR
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def registered_tools():

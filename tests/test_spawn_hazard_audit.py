@@ -37,6 +37,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 
 def _src_root() -> Path:
     return Path(__file__).resolve().parents[1] / "src" / "personalclaw"

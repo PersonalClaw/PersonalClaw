@@ -26,6 +26,8 @@ import pytest
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.sampling import _TEMPERATURE_LADDER, MAX_N, best_of_n
 
+pytestmark = pytest.mark.deep
+
 
 class _JudgeProvider:
     """Minimal ModelProvider stand-in that returns a scripted judge verdict per call.

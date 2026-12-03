@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.apps import catalog as C
+
+pytestmark = pytest.mark.quick
 
 
 def _write_app(root, name: str, manifest: dict) -> None:

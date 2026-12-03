@@ -5,8 +5,11 @@ They run once per CI run, in the rails job. The module named above says what the
 hold to.
 """
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
 
 
 def test_no_module_composes_the_knowledge_path_itself():

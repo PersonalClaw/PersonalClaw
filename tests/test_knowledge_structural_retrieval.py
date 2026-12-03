@@ -40,6 +40,9 @@ import pytest
 
 from personalclaw.knowledge import structural as S
 
+pytestmark = pytest.mark.quick
+
+
 # ── fixtures ────────────────────────────────────────────────────────────────────
 
 

@@ -55,6 +55,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 #: What only a new session's first request carries: the agent's instructions open it.
 OPENING = "[AGENT SYSTEM PROMPT]"
 #: The safety rule the untrusted-content fence relies on, by its own words.

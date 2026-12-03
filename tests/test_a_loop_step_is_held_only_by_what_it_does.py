@@ -26,6 +26,9 @@ from pathlib import Path
 import pytest
 from loop_held import LoopSteps, held
 
+pytestmark = pytest.mark.deep
+
+
 #: How long each plant holds the loop.
 _PLANTED = 0.2
 #: How much of a plant's hold a step may miss and still be counted as holding it: the CPU clock of

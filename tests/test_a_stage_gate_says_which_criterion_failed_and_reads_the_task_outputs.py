@@ -25,6 +25,9 @@ from personalclaw.loop import files as loop_files
 from personalclaw.loop import gates, kinds, store, tasks_link
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.deep
+
+
 CRITERIA = [
     "Every task of the stage is done",
     "The task output quotes the failing assertion the fix makes pass",

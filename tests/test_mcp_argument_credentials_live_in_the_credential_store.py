@@ -39,7 +39,7 @@ from personalclaw.config.secret_refs import (
 )
 from personalclaw.mcp_client import McpClientRegistry, _personalclaw_mcp_specs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: Invented fixture values: no real service issued any of them.

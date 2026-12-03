@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 import source_index
 from every_database_opens_through_one_sqlite_shared import _stdlib_driver_imports
 from rails_repo import REPO
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = REPO / "src"
 

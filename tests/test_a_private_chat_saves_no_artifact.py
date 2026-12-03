@@ -47,6 +47,9 @@ from personalclaw.llm.events import (
 )
 from personalclaw.tool_providers.base import ToolFailure
 
+pytestmark = pytest.mark.deep
+
+
 KEY = "dashboard:chat-orchard-1700000000"
 ELSEWHERE = "dashboard:chat-pantry-1700000001"
 #: The code a refused call carries, as the library's routes and the workflow rule name it.

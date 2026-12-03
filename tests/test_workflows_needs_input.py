@@ -41,6 +41,9 @@ from personalclaw.workflows.needs_input import (
     trim_evidence,
 )
 
+pytestmark = pytest.mark.quick
+
+
 HOUR = 3600.0
 NOW = 1_700_000_000.0
 

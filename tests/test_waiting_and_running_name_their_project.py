@@ -37,6 +37,8 @@ from test_work_phase_classifier import CHAT
 
 from personalclaw import running_now, waiting
 
+pytestmark = pytest.mark.deep
+
 
 def _garden() -> str:
     from personalclaw.tasks.hierarchy import HierarchyStore

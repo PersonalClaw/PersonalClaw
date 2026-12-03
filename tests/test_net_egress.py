@@ -22,6 +22,8 @@ from personalclaw.net.policy import (
     get_policy,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _resolver(mapping):
     """Build a fake resolver: host → [ips], or raise gaierror for unknown hosts."""

@@ -51,6 +51,9 @@ from personalclaw.inbox import (
     resolve_attention_items,
 )
 
+pytestmark = pytest.mark.quick
+
+
 #: The complement of :data:`OPEN_STATUSES`, owned HERE rather than beside it in `inbox.py`.
 #:
 #: Two reasons, and the second is the load-bearing one. (1) Nothing in production needs a "resolved"

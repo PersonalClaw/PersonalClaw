@@ -14,6 +14,9 @@ from personalclaw.session import SessionManager
 from personalclaw.subagent import SubagentManager
 from personalclaw.subagent_kill import sigkill_session
 
+pytestmark = pytest.mark.quick
+
+
 # ── Helpers ──
 
 

@@ -11,9 +11,13 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 import personalclaw.llm.openai  # noqa: F401 — registers the "openai" type
 import personalclaw.providers.provider_bridge as pb
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
+
+pytestmark = pytest.mark.quick
 
 
 def _ensure_registry_entry(name: str, *, type_: str = "ollama") -> None:

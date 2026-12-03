@@ -19,7 +19,7 @@ from personalclaw.llm import model_facts
 from personalclaw.llm.branded_specs import BrandedProviderSpec
 from personalclaw.llm.model_facts import TrainingFact, may_choose_unbound, trains_on_inputs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture

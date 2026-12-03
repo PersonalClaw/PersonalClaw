@@ -28,6 +28,8 @@ from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.schedule_view import to_schedule_row
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):

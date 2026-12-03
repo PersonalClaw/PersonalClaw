@@ -27,6 +27,8 @@ from personalclaw.providers.provider_bridge import (
     resolve_provider_for_use_case,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _the_refusal_an_empty_home_raises() -> ProviderResolutionError:
     with pytest.raises(ProviderResolutionError) as caught:

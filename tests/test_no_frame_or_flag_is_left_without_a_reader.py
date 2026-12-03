@@ -18,9 +18,13 @@ from __future__ import annotations
 
 import inspect
 
+import pytest
 from no_frame_or_flag_is_left_without_a_reader_shared import _REPO
 
 from personalclaw.acp.dialect import DefaultDialect
+
+pytestmark = pytest.mark.quick
+
 
 _SRC = _REPO / "src" / "personalclaw"
 

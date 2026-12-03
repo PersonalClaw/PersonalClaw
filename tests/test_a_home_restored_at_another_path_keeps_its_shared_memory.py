@@ -55,6 +55,9 @@ from personalclaw.memory_service import MemoryService
 from personalclaw.skills import SkillsLoader
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 #: What the chats kept, invented. Each chat's own episode, and the summary of its session.
 SEED_ORDER = "The seed order for the raised beds goes out in the first week of March."
 BIKE_SERVICE = "The bike's chain was replaced at the shop on Elm Street in September."

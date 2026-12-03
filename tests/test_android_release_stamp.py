@@ -8,6 +8,9 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 _SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "stamp_android.py"
 _spec = importlib.util.spec_from_file_location("stamp_android", _SCRIPT)
 assert _spec and _spec.loader

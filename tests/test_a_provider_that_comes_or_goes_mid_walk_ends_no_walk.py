@@ -27,6 +27,9 @@ from personalclaw.tasks import registry as tasks
 from personalclaw.tasks.models import Task
 from personalclaw.video_gen import registry as video_gen
 
+pytestmark = pytest.mark.quick
+
+
 T = TypeVar("T")
 
 

@@ -15,7 +15,7 @@ import pytest
 
 from personalclaw import channel_trust as ct
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 @pytest.fixture(autouse=True)

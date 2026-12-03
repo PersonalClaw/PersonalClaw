@@ -47,6 +47,9 @@ from triggers_status_vocabulary_shared import SRC
 from personalclaw.triggers import executor as E
 from personalclaw.triggers import history as H
 
+pytestmark = pytest.mark.quick
+
+
 # ── the writer census ──
 
 

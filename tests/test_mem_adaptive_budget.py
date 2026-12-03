@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.model_windows import (
     DEFAULT_CONTEXT_WINDOW,
     model_context_window,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def test_window_exact_match():

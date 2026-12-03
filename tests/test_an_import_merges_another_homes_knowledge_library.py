@@ -24,6 +24,9 @@ from personalclaw import snapshot
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.portability import apply_import_zip, create_export_zip, validate_import_zip
 
+pytestmark = pytest.mark.quick
+
+
 LIBRARY = "workspace/knowledge/knowledge.db"
 
 

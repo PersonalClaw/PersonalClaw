@@ -12,9 +12,12 @@ import ast
 from collections import Counter
 from pathlib import Path
 
+import pytest
 import source_index
 
 from personalclaw.dashboard import device_scope_routes
+
+pytestmark = pytest.mark.quick
 
 
 def test_the_table_names_each_route_once() -> None:

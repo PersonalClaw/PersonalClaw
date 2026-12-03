@@ -27,6 +27,9 @@ from stored_times_carry_their_offset_shared import zone_less_writers
 from personalclaw.knowledge.source_engine import SourceEngine
 from personalclaw.knowledge.store import KnowledgeStore
 
+pytestmark = pytest.mark.deep
+
+
 _isolated_home = stored_times_carry_their_offset_shared._isolated_home
 
 GATEWAY_ZONE = "America/Toronto"

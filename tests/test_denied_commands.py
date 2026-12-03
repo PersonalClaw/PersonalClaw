@@ -14,7 +14,7 @@ import pytest
 
 from personalclaw import shell_denylist
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 class TestBuiltinDenylist:

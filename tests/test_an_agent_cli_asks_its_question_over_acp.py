@@ -31,6 +31,9 @@ from personalclaw.acp.types import AcpPromptStats, JsonRpcMessage
 from personalclaw.constants import JSONRPC_METHOD_NOT_FOUND
 from personalclaw.owner_questions import ANSWERED, CANCELLED, SKIPPED, Answer, Outcome
 
+pytestmark = pytest.mark.quick
+
+
 #: The request Claude Code's adapter sends for one AskUserQuestion question with two options.
 ONE_QUESTION = {
     "sessionId": "A",

@@ -26,6 +26,9 @@ from personalclaw.tasks import registry
 from personalclaw.tasks.models import Task, coerce_task_field
 from personalclaw.tasks.native import NativeTaskProvider
 
+pytestmark = pytest.mark.quick
+
+
 CRITERION_HELP = "send each criterion as text, or as an object with its text in 'description'"
 STEP_HELP = "send each step as text, or as an object with its text in 'content'"
 GATE_HINT = "Complete the exit criteria before marking the task done."

@@ -26,6 +26,8 @@ from test_pending_approval_every_surface import _bash_request, _finish, _start, 
 from personalclaw.approval_answer import YOU
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def audit(monkeypatch) -> list:

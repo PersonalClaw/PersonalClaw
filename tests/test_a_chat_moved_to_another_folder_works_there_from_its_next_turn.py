@@ -35,6 +35,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, EVENT_TOOL_CALL, LLMEvent
 
+pytestmark = pytest.mark.deep
+
+
 ENTRY, MODEL = "work-models", "deep-coder"
 REF = f"{ENTRY}:{MODEL}"
 

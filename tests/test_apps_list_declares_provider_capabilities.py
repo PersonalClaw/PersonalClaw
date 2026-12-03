@@ -25,6 +25,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.apps import backend_runtime, manager
 from personalclaw.dashboard.handlers.apps import register_app_routes
 
+pytestmark = pytest.mark.quick
+
 
 @asynccontextmanager
 async def _client(tmp_path):

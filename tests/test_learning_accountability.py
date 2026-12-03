@@ -16,6 +16,8 @@ live callers, because a gate cannot suppress a path nobody routes through it.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.learning.accountability import (
     DELTA_EPS,
     MIN_RUNS,
@@ -29,6 +31,8 @@ from personalclaw.learning.accountability import (
     proposer_trust,
     revert_proposal,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _attr(predicted, before, after, runs=5):

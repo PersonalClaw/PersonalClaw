@@ -16,6 +16,9 @@ import env_guard
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 #: Invented values, one per kind of name the rail takes out.

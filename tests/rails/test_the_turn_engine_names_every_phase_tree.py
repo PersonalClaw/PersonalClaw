@@ -14,8 +14,12 @@ from __future__ import annotations
 import ast
 from collections import Counter
 
+import pytest
 import source_index
 import turn_engine
+
+pytestmark = pytest.mark.deep
+
 
 #: The record a phase runs over, as a module path.
 RECORD = "personalclaw.dashboard.turn_state"

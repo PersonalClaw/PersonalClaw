@@ -32,6 +32,9 @@ from personalclaw.triggers.models import FIRE_OUTCOMES, INERT_OUTCOMES, Outcome,
 from personalclaw.triggers.service import _budget_remaining
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.deep
+
+
 NOW = 1_800_000_000.0
 
 

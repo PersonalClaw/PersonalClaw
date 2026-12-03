@@ -32,6 +32,9 @@ import git_helper_guard
 import nested_pytest
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 _TESTS_DIR = Path(__file__).resolve().parent
 
 _STAND_INS = """

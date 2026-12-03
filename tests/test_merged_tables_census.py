@@ -18,9 +18,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.durability import inventory as inv
 from personalclaw.durability import numbered_rows
 from personalclaw.sqlite_compat import sqlite3
+
+pytestmark = pytest.mark.quick
 
 
 def _library(path: Path) -> None:

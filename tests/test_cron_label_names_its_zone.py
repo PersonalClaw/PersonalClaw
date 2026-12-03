@@ -29,6 +29,9 @@ import pytest
 
 from personalclaw.schedule import ScheduleDefinition, format_schedule
 
+pytestmark = pytest.mark.quick
+
+
 # The zone token that must FOLLOW the meridiem: `At 9:00 AM PDT` / `... AM UTC` / `... AM GMT+5`.
 #
 # 🪤 Anchored after AM/PM deliberately. The first draft searched the whole label for

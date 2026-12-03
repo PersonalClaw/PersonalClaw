@@ -13,6 +13,9 @@ import pytest
 from context_gauge_sdk_surface_shared import _CONTRACT
 from rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = REPO
 
 

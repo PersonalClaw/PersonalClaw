@@ -22,6 +22,9 @@ from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.llm.capabilities import Capability, ProviderCapability
 from personalclaw.llm.registry import ProviderEntry, ProviderRegistry
 
+pytestmark = pytest.mark.quick
+
+
 ENTRY = "groq"
 MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
 REF = f"{ENTRY}:{MODEL}"

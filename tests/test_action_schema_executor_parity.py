@@ -28,6 +28,9 @@ from pathlib import Path
 import pytest
 from app_roots import first_party_app
 
+pytestmark = pytest.mark.quick
+
+
 # apps/native/<provider>-action/app.json  ↔  action_providers/<module>.py
 _NATIVE_APPS = Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "apps" / "native"
 _ACTION_PKG = Path(__file__).resolve().parents[1] / "src" / "personalclaw" / "action_providers"

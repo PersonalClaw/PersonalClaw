@@ -37,6 +37,8 @@ from personalclaw.workflows.models import (
     WorkflowRun,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _spec() -> dict[str, Any]:
     return {

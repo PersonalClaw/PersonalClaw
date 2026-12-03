@@ -27,6 +27,9 @@ from personalclaw.documents.model import Sheet, SheetCell, SheetModel
 from personalclaw.documents.writers.xlsx_writer import render_xlsx
 from personalclaw.documents.xlsx_parser import parse_xlsx
 
+pytestmark = pytest.mark.quick
+
+
 CHAT = "dashboard:chat-1"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MONEY = "$#,##0.00"

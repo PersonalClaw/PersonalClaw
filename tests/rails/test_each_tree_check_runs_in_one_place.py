@@ -42,6 +42,9 @@ from rails_repo import REPO
 from tools.ci import catalogue, shards
 from tools.ci.tree_checks import CHECKS, module_copies
 
+pytestmark = pytest.mark.deep
+
+
 #: The calls that still run a check on the real tree in the suite. None is left: the gate
 #: aggregate's tests run every gate on stubs, the render tests render a small tree of their
 #: own, and each real-tree check is its owning job's (``scripts/gate_report.py`` in

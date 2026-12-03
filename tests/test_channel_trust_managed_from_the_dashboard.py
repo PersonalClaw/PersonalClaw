@@ -24,6 +24,9 @@ from personalclaw import channel_trust as ct
 from personalclaw.channel_transports.base import ChannelTransportProvider
 from personalclaw.dashboard.handlers import channel_trust as h
 
+pytestmark = pytest.mark.quick
+
+
 PROVIDER = "fakechat"
 
 

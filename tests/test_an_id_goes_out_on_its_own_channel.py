@@ -32,6 +32,9 @@ from personalclaw.config.credentials import owner_id_credential
 from personalclaw.config.loader import CRED_OWNER_ID
 from personalclaw.dashboard.handlers import api_send_message
 
+pytestmark = pytest.mark.quick
+
+
 SLACK_ID = "C0123ABC456"
 TELEGRAM_CHAT = "-1001234567890"
 SNOWFLAKE = "123456789012345678"  # a Discord channel, and a Telegram chat, alike

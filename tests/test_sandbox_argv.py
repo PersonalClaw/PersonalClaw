@@ -26,6 +26,8 @@ from personalclaw.sandbox import (
     wrap_argv,
 )
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def clean_backend():

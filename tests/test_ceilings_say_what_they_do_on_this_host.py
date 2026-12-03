@@ -20,6 +20,8 @@ import pytest
 from personalclaw import sandbox
 from personalclaw.sandbox import ResourceCeilings, probe_cgroup_scopes
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolate_module_state(monkeypatch):

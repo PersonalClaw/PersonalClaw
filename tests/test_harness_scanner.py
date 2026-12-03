@@ -24,6 +24,8 @@ from harness.diff import (
     touches_specs,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parent.parent

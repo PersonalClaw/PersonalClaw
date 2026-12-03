@@ -45,7 +45,7 @@ from personalclaw.workflows.tick import Limits
 
 _isolated_home = workflows_controller_shared._isolated_home
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

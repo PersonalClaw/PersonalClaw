@@ -23,6 +23,8 @@ from personalclaw.validation import (
     validated_tool_names,
 )
 
+pytestmark = pytest.mark.quick
+
 
 class TestValidatedToolNames:
     def test_union_of_the_three_dispatch_maps(self) -> None:

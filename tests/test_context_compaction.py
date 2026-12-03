@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.agents.native.runtime import NativeAgentRuntime
 from personalclaw.agents.provider import AgentRuntimeDefinition
 from personalclaw.context_compaction import (
@@ -12,6 +14,8 @@ from personalclaw.context_compaction import (
     should_compact,
     total_chars,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _convo(n_tool_rounds: int, tool_size: int = 2000) -> list[dict]:

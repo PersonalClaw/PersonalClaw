@@ -25,6 +25,8 @@ from __future__ import annotations
 import pytest
 from cli_commands_in_copy_parse_shared import _INVALID_SAMPLE, _argv, _parse_error
 
+pytestmark = pytest.mark.quick
+
 
 def test_the_parser_refuses_what_this_rail_exists_to_catch():
     """Control: the check sees the defect it was written for."""

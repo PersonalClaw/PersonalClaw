@@ -82,6 +82,9 @@ from rails_repo import REPO
 from personalclaw.apps.manifest import PROVIDER_TYPES
 from personalclaw.cli_app_new import provider_type_rows, provider_types
 
+pytestmark = pytest.mark.quick
+
+
 _REPO_ROOT = REPO
 _WANTS_LIST = _REPO_ROOT / "docs" / "maintainers" / "app-bounty-wants-list.md"
 

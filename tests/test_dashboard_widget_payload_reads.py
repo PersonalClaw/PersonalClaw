@@ -53,6 +53,9 @@ from personalclaw.schedule_history import ScheduleRun, ScheduleRunStore
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 WIDGET = REPO / "web" / "src" / "pages" / "dashboard" / "widgets" / "ScheduleWidget.tsx"
 #: The shared partition helper the widget hands its rows to. Its reads are the widget's reads.

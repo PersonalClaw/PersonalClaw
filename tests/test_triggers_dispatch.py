@@ -16,6 +16,8 @@ the monotonic cursor (enabling one trigger replaying a month of history).
 
 import time
 
+import pytest
+
 from personalclaw.triggers.dispatch import (
     COALESCE_WINDOW_SECS,
     DEDUP_WINDOW_SECS,
@@ -39,6 +41,9 @@ from personalclaw.triggers.dispatch import (
     spool_fire,
     spool_path,
 )
+
+pytestmark = pytest.mark.quick
+
 
 NOW = 1_700_000_000.0
 

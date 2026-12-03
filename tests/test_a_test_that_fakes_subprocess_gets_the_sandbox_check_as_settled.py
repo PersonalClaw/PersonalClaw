@@ -18,6 +18,9 @@ import sandbox_host_facts
 
 from personalclaw import sandbox
 
+pytestmark = pytest.mark.deep
+
+
 _ROOT = Path(__file__).resolve().parents[1]
 
 

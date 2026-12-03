@@ -22,6 +22,8 @@ from aiohttp.test_utils import make_mocked_request
 
 from personalclaw.dashboard.handlers import evals as E
 
+pytestmark = pytest.mark.quick
+
 
 def _req(method="GET", path="/api/evals/judge-bench", *, user="owner"):
     request = make_mocked_request(method, path, app=web.Application())

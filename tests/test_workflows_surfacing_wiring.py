@@ -26,6 +26,9 @@ import pytest
 from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import service, versions
 
+pytestmark = pytest.mark.quick
+
+
 ROOT = {
     "kind": "sequence",
     "id": "s",

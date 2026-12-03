@@ -31,6 +31,9 @@ from personalclaw.subagent import (
     resolve_capability_class,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── shared subagent harness ─────────────────────────────────────────────────
 
 

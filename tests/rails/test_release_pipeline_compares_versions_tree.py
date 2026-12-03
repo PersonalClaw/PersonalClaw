@@ -19,6 +19,9 @@ import release_pipeline_compares_versions_shared
 import yaml
 from release_pipeline_compares_versions_shared import REPO, SCRIPT, _classified_version, _pointer
 
+pytestmark = pytest.mark.deep
+
+
 release_version = release_pipeline_compares_versions_shared.release_version
 
 

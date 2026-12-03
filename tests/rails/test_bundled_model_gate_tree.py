@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import ast
 
+import pytest
 from bundled_model_gate_shared import _VERIFY_WHEEL
+
+pytestmark = pytest.mark.quick
 
 
 def _calls_in(function_name: str) -> list[tuple[int, str]]:

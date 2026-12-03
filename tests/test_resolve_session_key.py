@@ -3,8 +3,12 @@
 import os
 from unittest.mock import patch
 
+import pytest
+
 from personalclaw import mcp_core
 from personalclaw.mcp_core import _get_ppid, _resolve_session_key
+
+pytestmark = pytest.mark.quick
 
 
 class TestResolveSessionKey:

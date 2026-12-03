@@ -27,6 +27,9 @@ from personalclaw.config.editable import _EDITABLE_CONFIG
 from personalclaw.config.loader import AppConfig, WorkflowsConfig
 from personalclaw.workflows import settings as wf_settings
 
+pytestmark = pytest.mark.quick
+
+
 FIELDS = (
     "surface_mode_default",
     "max_materialized_per_foreach",

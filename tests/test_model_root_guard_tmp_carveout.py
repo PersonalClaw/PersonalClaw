@@ -27,6 +27,8 @@ from pathlib import Path
 import pytest
 import real_model_root_guard as G
 
+pytestmark = pytest.mark.quick
+
 
 class TestEveryRealRootIsStillRefused:
     """The carve-out must cost the rail nothing. This is the half that matters."""

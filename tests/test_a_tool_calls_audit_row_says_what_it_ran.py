@@ -43,7 +43,7 @@ from personalclaw.tool_providers.base import (
     ToolResult,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: An invented credential, in the shape a name-keyed assignment takes.

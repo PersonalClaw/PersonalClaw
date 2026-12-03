@@ -27,6 +27,9 @@ import pytest
 
 from personalclaw.llm.events import EVENT_TOOL_CALL, AgentEvent
 
+pytestmark = pytest.mark.quick
+
+
 APP = "fixture-channel"
 OTHER = "fixture-other-channel"
 COMMAND = "pcfixture-notes --list"

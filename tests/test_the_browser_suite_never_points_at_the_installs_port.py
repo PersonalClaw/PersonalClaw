@@ -12,7 +12,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from personalclaw.config import loader
+
+pytestmark = pytest.mark.quick
+
 
 _REPO = Path(__file__).resolve().parents[1]
 _WEB = _REPO / "web"

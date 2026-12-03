@@ -36,6 +36,8 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
 
 class _RecordingSel:
     """A SEL double that keeps the rows instead of writing them."""

@@ -11,6 +11,8 @@ import pytest
 
 from personalclaw.agent import rebuild_agent_config
 
+pytestmark = pytest.mark.deep
+
 
 def _bundled_defaults(tmp_path: Path) -> Path:
     """Write a minimal bundled defaults.json and return its parent dir."""

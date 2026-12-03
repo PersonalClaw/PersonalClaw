@@ -39,6 +39,9 @@ from personalclaw.agents.provider import AgentRuntimeDefinition
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition
 
+pytestmark = pytest.mark.quick
+
+
 APP = "probe-garden"
 NAMED = "Probe Garden"
 JOB = f"app:{APP}:water-rota"

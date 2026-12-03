@@ -15,6 +15,8 @@ import pytest
 
 from personalclaw.embedding_providers import registry as reg
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.mark.parametrize(
     "provider_name", ["sentence-transformers", "sentence_transformers", "native"]

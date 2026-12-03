@@ -13,6 +13,8 @@ import pytest
 
 from personalclaw.stats import Stats, cache_hit_pct
 
+pytestmark = pytest.mark.quick
+
 
 def test_zero_denominator_is_unmeasured_not_zero_percent() -> None:
     """No prompt tokens at all → ``None``. A ``0.0`` would fabricate "0% cached"."""

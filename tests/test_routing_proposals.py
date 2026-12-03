@@ -20,6 +20,9 @@ import pytest
 from personalclaw import record_files
 from personalclaw.routing import policy, proposals
 
+pytestmark = pytest.mark.quick
+
+
 USE_CASE = "chat"
 QCLASS = "short_answer"
 CURRENT = ["local:qwen3:8b", "openai:gpt-4o-mini"]

@@ -54,6 +54,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.apps.secret_fields import SECRET_MASK
 
+pytestmark = pytest.mark.quick
+
+
 _SECRET = "fake-openai-project-1"
 
 _SCHEMA = {

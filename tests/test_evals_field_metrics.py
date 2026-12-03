@@ -32,6 +32,8 @@ from personalclaw.evals import field_metrics as fm
 from personalclaw.guardrails import autonomy as au
 from personalclaw.guardrails import ladder, trust_record
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

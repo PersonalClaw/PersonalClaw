@@ -36,6 +36,8 @@ from every_database_opens_through_one_sqlite_shared import _stdlib_driver_import
 from personalclaw.durability import footprint, shards
 from personalclaw.sqlite_compat import sqlite3
 
+pytestmark = pytest.mark.quick
+
 
 @contextmanager
 def _live_store(path: Path) -> Iterator[sqlite3.Connection]:

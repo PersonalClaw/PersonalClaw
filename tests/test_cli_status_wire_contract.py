@@ -30,6 +30,8 @@ from fakes import gateway_stand_in
 from personalclaw.cli_server import _STATUS_LINES, _status
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def home(tmp_path, monkeypatch, unset_env):

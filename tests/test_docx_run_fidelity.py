@@ -35,6 +35,9 @@ from personalclaw.documents.writers import docx_writer
 from personalclaw.documents.writers.docx_writer import render_docx
 from personalclaw.knowledge.readers import FileReader
 
+pytestmark = pytest.mark.deep
+
+
 _MONOSPACE = "Courier New"
 _URL = "https://example.invalid/docs"
 

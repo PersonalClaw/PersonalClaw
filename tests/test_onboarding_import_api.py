@@ -50,6 +50,9 @@ from personalclaw.dashboard.handlers.onboarding_import import (
 )
 from personalclaw.onboarding_import import ImportCategory, fingerprint_of
 
+pytestmark = pytest.mark.deep
+
+
 #: The planted credential. If this string reaches the wire or any byte under the home,
 #: a test fails. Shaped like a real key so the redactors engage.
 SECRET = "sk-ant-api03-PEP5PLANTEDSECRET00000000000000000000000000000AA"

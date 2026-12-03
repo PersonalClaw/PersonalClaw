@@ -12,6 +12,9 @@ from hypothesis import strategies as st
 
 from personalclaw.apps.manifest import AppManifest, CronEntry
 
+pytestmark = pytest.mark.deep
+
+
 # ---------------------------------------------------------------------------
 # Strategies
 # ---------------------------------------------------------------------------

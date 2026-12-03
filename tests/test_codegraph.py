@@ -22,6 +22,9 @@ from personalclaw.codegraph.parse import (
 )
 from personalclaw.tool_providers.code_map import CodeMapToolProvider
 
+pytestmark = pytest.mark.deep
+
+
 # ── the grammar capability gate ─────────────────────────────────────────────
 #
 # 🔴 MEASURED, twice, on 2026-08-12: PRs #1144 and #1162 went red in CI with 2 and 21

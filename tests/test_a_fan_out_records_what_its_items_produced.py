@@ -36,7 +36,7 @@ from personalclaw.workflows.models import InstanceState, NodeInstance, RunStatus
 from personalclaw.workflows.tick import Limits
 from personalclaw.workflows.validator import validate_spec
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.deep]
 
 ITEMS = ["I0", "I1", "I2", "I3"]
 LANES = Limits(lanes={"llm": 8, "io": 2, "compute": 64})

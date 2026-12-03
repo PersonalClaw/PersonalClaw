@@ -13,7 +13,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from personalclaw.dashboard import chat_utils as CU
+
+pytestmark = pytest.mark.quick
 
 
 def _snippet_themes() -> set[str]:

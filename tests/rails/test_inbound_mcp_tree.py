@@ -6,9 +6,13 @@ hold to.
 """
 
 import inbound_mcp_shared
+import pytest
 import source_index
 
 from personalclaw.inbound import mcp_http
+
+pytestmark = pytest.mark.quick
+
 
 _isolate = inbound_mcp_shared._isolate
 

@@ -17,7 +17,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from tests.chat_test_helpers import _make_app, _make_state
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.security]
+pytestmark = [pytest.mark.asyncio, pytest.mark.security, pytest.mark.quick]
 
 
 async def _post(client: TestClient, path: str, body: dict) -> tuple[int, dict]:

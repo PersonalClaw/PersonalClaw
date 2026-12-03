@@ -19,11 +19,16 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw.action_providers.base import ActionContext
 from personalclaw.action_providers.registry import (
     _ensure_default_providers_registered,
     get_action_provider,
 )
+
+pytestmark = pytest.mark.quick
+
 
 _NAME = "second-opinion"
 _ABSENT = "second-opinion-not-a-real-provider"

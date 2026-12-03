@@ -26,6 +26,8 @@ import pytest
 from personalclaw.workflows import task_projection
 from personalclaw.workflows.journal import TASK_MATERIALIZED, ledger
 
+pytestmark = pytest.mark.deep
+
 
 def _spec(children: list) -> dict:
     return {"name": "t", "root": {"kind": "sequence", "id": "s", "children": children}}

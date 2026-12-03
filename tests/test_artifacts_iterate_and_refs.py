@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw import investigate as inv
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture
 def provider(tmp_path, monkeypatch):

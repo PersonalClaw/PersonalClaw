@@ -17,6 +17,8 @@ import pytest
 from personalclaw.net.guard import evaluate
 from personalclaw.net.policy import BROWSE, STRICT, EgressPolicy, get_policy
 
+pytestmark = pytest.mark.quick
+
 
 def _resolver(mapping):
     """Fake DNS: host → [ips], gaierror for anything unmapped."""

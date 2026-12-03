@@ -11,6 +11,9 @@ import pytest
 
 from personalclaw.cli import _resolve_gateway_args
 
+pytestmark = pytest.mark.quick
+
+
 # ─── Helpers ─────────────────────────────────────────────────────────────
 
 

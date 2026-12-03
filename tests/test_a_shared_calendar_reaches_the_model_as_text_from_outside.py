@@ -23,7 +23,7 @@ from test_the_injection_screen_passes_ordinary_text_and_refuses_a_take_over impo
 
 from personalclaw.security import outside_fences
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _WEEK = {"start": "2026-10-05", "end": "2026-10-06"}
 _FILES_FENCE = (

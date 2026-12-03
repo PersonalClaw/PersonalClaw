@@ -22,6 +22,9 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.legibility import context_router as cr
 
+pytestmark = pytest.mark.quick
+
+
 # ── pure assembler: tier ordering + boundary ─────────────────────────────────
 
 

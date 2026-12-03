@@ -25,6 +25,9 @@ from personalclaw.routing import rates as rates_mod
 from personalclaw.routing.rates import ModelRate, rate_for
 from personalclaw.sdk.provider_helpers import BrandedProviderSpec
 
+pytestmark = pytest.mark.quick
+
+
 _ACME = {"acme-large": {"in_per_mtok": 3.0, "out_per_mtok": 15.0}}
 
 

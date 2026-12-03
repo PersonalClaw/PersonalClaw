@@ -38,7 +38,7 @@ import personalclaw
 from personalclaw import validation
 from personalclaw.safety_flags import CONFIRM_FIELDS
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 SRC = Path(personalclaw.__file__).resolve().parent

@@ -45,6 +45,9 @@ from personalclaw.session import SessionManager
 from personalclaw.skills import SkillsLoader
 from personalclaw.web import fetch
 
+pytestmark = pytest.mark.deep
+
+
 ASKED = "Fix the off-by-one in predict.py."
 QUESTION = "Should I go ahead and apply the fix to predict.py?"
 GOING = "Applying it now."

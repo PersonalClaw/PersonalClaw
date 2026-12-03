@@ -40,6 +40,9 @@ from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import ownership, private_runs, store
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
+pytestmark = pytest.mark.deep
+
+
 #: An ordinary chat and an Incognito chat on the agent CLI, beside the Temporary one.
 ORDINARY_KEY = "dashboard:chat-runs-ordinary"
 INCOGNITO_KEY = "dashboard:chat-runs-incognito"

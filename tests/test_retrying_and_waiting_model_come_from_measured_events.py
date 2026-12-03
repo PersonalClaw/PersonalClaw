@@ -25,6 +25,9 @@ from personalclaw.guardrails import local_queue
 from personalclaw.guardrails.local_queue import Attended, attending
 from personalclaw.llm.events import EVENT_RETRYING, AgentEvent
 
+pytestmark = pytest.mark.deep
+
+
 #: A provider failure, as the native loop retries after it.
 _TIMEOUT = TimeoutError("the provider took too long")
 

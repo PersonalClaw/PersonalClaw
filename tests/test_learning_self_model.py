@@ -45,6 +45,8 @@ from personalclaw.learning.self_model import (
     trim_ring,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def _obs(reaction=Reaction.ACCEPTED.value, *, ok=True, pattern="p", route="direct"):
     return Observation(pattern=pattern, route=route, succeeded=ok, reaction=reaction)

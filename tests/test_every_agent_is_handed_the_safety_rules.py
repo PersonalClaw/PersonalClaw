@@ -44,6 +44,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.prompt_providers.engine import render
 from personalclaw.skills import SkillsLoader
 
+pytestmark = pytest.mark.deep
+
+
 #: The rules as the bundled snippet words them, rendered as they are while the owner's Git push
 #: switch is off (the default): what every agent must be handed.
 RULES = render(

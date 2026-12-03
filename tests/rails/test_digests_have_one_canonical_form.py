@@ -20,7 +20,11 @@ import ast
 from collections.abc import Iterable
 from pathlib import Path
 
+import pytest
 import source_index
+
+pytestmark = pytest.mark.deep
+
 
 HOME = "src/personalclaw/ledger/hashing.py"
 

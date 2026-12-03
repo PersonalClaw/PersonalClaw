@@ -27,6 +27,8 @@ from personalclaw.dashboard.state import DashboardState
 from personalclaw.net.git import talks_to_remote
 from personalclaw.self_update import detect_install_kind
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _clear_env(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -48,6 +48,9 @@ from personalclaw.dashboard.state import DashboardState
 from personalclaw.notification_providers import registry as delivery_registry
 from personalclaw.sdk.notification import NotificationDeliveryProvider
 
+pytestmark = pytest.mark.quick
+
+
 OWNER = "keyur"
 TEAMMATE = "dana"
 

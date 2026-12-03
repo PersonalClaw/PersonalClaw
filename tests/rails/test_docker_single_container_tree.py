@@ -17,6 +17,9 @@ from docker_single_container_shared import _REPO, get_handler
 
 from tools import docker_single_container_smoke as smoke
 
+pytestmark = pytest.mark.deep
+
+
 _RELEASE_WORKFLOW = _REPO / ".github" / "workflows" / "release.yml"
 #: Where the release builds and smokes its images: release.yml calls it as `artifacts`.
 _ARTIFACTS_WORKFLOW = _REPO / ".github" / "workflows" / "release-artifacts.yml"

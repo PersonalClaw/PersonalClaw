@@ -32,6 +32,7 @@ from personalclaw.net.git import TOKEN_ENV, TOKEN_USERNAME_ENV, git_argv, git_en
 pytestmark = [
     pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
     pytest.mark.skipif(os.name == "nt", reason="the stand-in helper is a POSIX shell script"),
+    pytest.mark.deep,
 ]
 
 USER = "sync-user"

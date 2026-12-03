@@ -26,6 +26,9 @@ from personalclaw.inbox import InboxStore
 from personalclaw.triggers.models import Trigger
 from personalclaw.triggers.store import TriggerStore
 
+pytestmark = pytest.mark.quick
+
+
 TRIGGER_ID = "clock:feed-digest"
 _ACTION = "create-task"
 FAILED = ActionResult(success=False, exit_code=2, stderr="feedsmith: error: feeds.opml not found")

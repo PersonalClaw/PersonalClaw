@@ -20,7 +20,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from personalclaw.history import ConversationLog, speaker_of
+
+pytestmark = pytest.mark.quick
 
 
 def test_a_caller_that_passes_no_speaker_writes_no_speaker_key(tmp_path):

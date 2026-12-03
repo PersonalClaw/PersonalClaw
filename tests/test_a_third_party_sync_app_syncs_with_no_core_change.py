@@ -27,6 +27,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.quick
+
+
 APP_NAME = "acme-box-sync"
 
 #: The app's whole implementation. Nothing in core imports or names it — the file is written

@@ -23,6 +23,8 @@ from personalclaw.learning import curator, proposals
 from personalclaw.learning.proposals import Kind
 from personalclaw.learning.usage import UsageStore
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path, monkeypatch):

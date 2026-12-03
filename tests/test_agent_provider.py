@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from personalclaw.agents.provider import AgentProvider, ReadinessStatus
 from personalclaw.agents.registry import (
     get_agent_provider_class,
@@ -22,6 +24,8 @@ from personalclaw.agents.registry import (
 )
 from personalclaw.llm.acp_agent import AcpAgentProvider
 from personalclaw.llm.base import ModelProvider
+
+pytestmark = pytest.mark.quick
 
 
 def test_acp_is_both_axes():

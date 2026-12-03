@@ -24,6 +24,9 @@ from types import ModuleType
 import pycache_guard
 import pytest
 
+pytestmark = pytest.mark.quick
+
+
 # Same-length bodies. The literal is three characters in every variant, so the
 # file's size is identical across edits — half of the collision the rail removes.
 _SOURCE = 'def probe():\n    return "{token}"\n'

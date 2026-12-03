@@ -39,6 +39,9 @@ from personalclaw.triggers.migrate import (
 )
 from personalclaw.triggers.models import LEGACY_FIELD_MAP
 
+pytestmark = pytest.mark.quick
+
+
 #: The EXACT key list `ScheduleService._save` wrote, copied from that method before its class went.
 #: This is the on-disk `crons.json` format the boot migration still reads, so it is pinned as
 #: data here rather than reconstructed from belief — the original fixture's whole point was that a

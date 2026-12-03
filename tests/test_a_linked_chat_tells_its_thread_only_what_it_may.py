@@ -39,6 +39,9 @@ from test_a_turn_someone_else_started_changes_no_memory_on_its_own import (
 from personalclaw import channel_delivery
 from personalclaw.turn_source import DASHBOARD_SOURCE, STARTED_ON, arrived_on
 
+pytestmark = pytest.mark.deep
+
+
 #: The owner's own DM with PersonalClaw on the channel, as the channel opens it for her.
 HER_DM = "D0OWNERDM1"
 #: What a helper's report to her held.

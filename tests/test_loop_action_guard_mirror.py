@@ -46,7 +46,10 @@ from loop_action_guard_mirror_shared import _WEB, _strip_comments
 from personalclaw.loop.loop import ACTION_SOURCE_STATES
 
 # web is optional in some checkouts (backend-only installs); skip cleanly then.
-pytestmark = pytest.mark.skipif(not _WEB.exists(), reason="web sources not present")
+pytestmark = [
+    pytest.mark.skipif(not _WEB.exists(), reason="web sources not present"),
+    pytest.mark.quick,
+]
 
 
 def test_no_non_terminal_status_is_actionless():

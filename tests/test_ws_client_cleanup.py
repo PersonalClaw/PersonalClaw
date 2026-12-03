@@ -14,6 +14,9 @@ import pytest
 
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
+
 # ── Fixtures ────────────────────────────────────────────────────────
 
 

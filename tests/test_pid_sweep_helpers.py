@@ -13,6 +13,8 @@ from personalclaw.session_pid import (
     _periodic_pid_sweep,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture()
 def session_pid_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

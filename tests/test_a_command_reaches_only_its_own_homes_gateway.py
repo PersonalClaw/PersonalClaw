@@ -49,6 +49,9 @@ from personalclaw.config import loader as config_loader
 from personalclaw.dashboard import origin, token_auth
 from personalclaw.dashboard.handlers.core import api_logout, api_token_local
 
+pytestmark = pytest.mark.deep
+
+
 THIS_HOMES_SECRET = "this-homes-local-secret-for-the-test"
 OTHER_HOMES_SECRET = "another-homes-local-secret-for-the-test"
 

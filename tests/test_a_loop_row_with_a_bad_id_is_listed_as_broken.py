@@ -27,6 +27,9 @@ from personalclaw.dashboard.handlers import loop_routes as H
 from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
 
+pytestmark = pytest.mark.quick
+
+
 BAD_ID = "c0ckp1t0"
 
 

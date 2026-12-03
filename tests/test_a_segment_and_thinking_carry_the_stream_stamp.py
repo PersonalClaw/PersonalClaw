@@ -25,6 +25,8 @@ from personalclaw.llm.events import (
     AgentEvent,
 )
 
+pytestmark = pytest.mark.quick
+
 
 def test_a_settled_segment_is_stamped_in_the_step_that_settles_it(tmp_path):
     """🔴 Red before: the frame carried no stamp."""

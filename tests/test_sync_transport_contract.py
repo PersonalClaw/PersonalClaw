@@ -9,6 +9,8 @@ this (pull→merge→push, CAS registry, outbox) lives in ``durability/sync_cycl
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.providers.registry import SyncTypeHandler, get_provider_registry
 from personalclaw.sync_transports import (
     get_transport,
@@ -23,6 +25,8 @@ from personalclaw.sync_transports.base import (
     SyncObject,
     SyncTransportProvider,
 )
+
+pytestmark = pytest.mark.quick
 
 
 class _FixtureTransport(SyncTransportProvider):

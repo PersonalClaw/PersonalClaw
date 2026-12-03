@@ -54,6 +54,9 @@ from personalclaw.documents.model import (
 )
 from personalclaw.documents.writers.docx_writer import render_docx
 
+pytestmark = pytest.mark.deep
+
+
 _MONOSPACE = "Courier New"
 _URL = "https://example.invalid/doc"
 

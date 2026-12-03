@@ -26,6 +26,9 @@ from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.dashboard import tile_refresh, views_store
 from personalclaw.ledger import TILE_REFRESHED
 
+pytestmark = pytest.mark.deep
+
+
 SKELETON = "<div>items: {{nodes.health.output.item_count}} ({{nodes.health.output.note}})</div>"
 #: `knowledge-health` on an empty store — a real, allowlisted, zero-token data source, so the
 #: happy path is driven through the shipped provider rather than a stand-in that could pass while

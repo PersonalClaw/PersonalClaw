@@ -11,6 +11,8 @@ what it cannot dispatch, so that raises.
 
 from __future__ import annotations
 
+import pytest
+
 from personalclaw.workflows.models import (
     FROZEN_STATES,
     LANE_COMPUTE,
@@ -35,6 +37,8 @@ from personalclaw.workflows.models import (
     valid_name,
     walk,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _spec() -> dict:

@@ -45,6 +45,9 @@ from personalclaw.dashboard.handlers import usage as U
 from personalclaw.image_gen.openai_provider import OpenAIImageProvider
 from personalclaw.routing import usage as usage_fold
 
+pytestmark = pytest.mark.deep
+
+
 #: How long a held read waits to be let go before it gives up. Only a read on the event loop ever
 #: does: it blocks the loop, so the test can't ask healthz, or let the read go, until it gives up.
 HOLD = 5.0

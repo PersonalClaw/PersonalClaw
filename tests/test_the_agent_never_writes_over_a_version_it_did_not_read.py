@@ -37,7 +37,7 @@ from personalclaw.apps.permissions import scoped_to_app
 from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.stale_write import revision_of
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 CHAT = "dashboard:chat-1"

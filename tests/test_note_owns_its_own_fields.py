@@ -37,6 +37,8 @@ import pytest
 
 from personalclaw.dashboard.state import DashboardState
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def _no_writes(monkeypatch):

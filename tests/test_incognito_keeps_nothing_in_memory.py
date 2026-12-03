@@ -39,6 +39,9 @@ from personalclaw.memory import MemoryStore
 from personalclaw.session import SessionManager
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 INCOGNITO = "dashboard:chat-7-1700000000"
 NORMAL = "dashboard:chat-8-1700000100"
 

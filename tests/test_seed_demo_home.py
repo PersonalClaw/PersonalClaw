@@ -32,6 +32,8 @@ from seed_demo_home_shared import _FIXTURES_DIR, FIXTURE_NAME
 from personalclaw import seed as seed_mod
 from personalclaw.loop import files as loop_files
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def seeded_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

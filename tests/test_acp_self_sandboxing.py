@@ -32,6 +32,8 @@ from personalclaw.acp_bundles._register import register_acp_cli_entry
 from personalclaw.llm.acp_agent import AcpAgentProvider
 from personalclaw.llm.registry import get_default_registry, reset_default_registry
 
+pytestmark = pytest.mark.deep
+
 
 @pytest.fixture(autouse=True)
 def _clean_registry():

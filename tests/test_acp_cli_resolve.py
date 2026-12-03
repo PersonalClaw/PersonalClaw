@@ -12,6 +12,8 @@ import os
 import stat
 from pathlib import Path
 
+import pytest
+
 from personalclaw.acp.cli_resolve import (
     is_npx_fallback,
     node_argv_for_script,
@@ -19,6 +21,8 @@ from personalclaw.acp.cli_resolve import (
     resolve_acp_cli,
     resolve_node_ge,
 )
+
+pytestmark = pytest.mark.quick
 
 
 def _make_exec(path: Path) -> None:

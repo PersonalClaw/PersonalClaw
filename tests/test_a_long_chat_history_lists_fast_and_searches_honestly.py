@@ -30,6 +30,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
+
 #: The CI-sized history: most chats record their count (the dashboard's save and the import do),
 #: a few were appended to by a channel app and record none.
 CHATS = 300

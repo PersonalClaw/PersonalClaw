@@ -26,6 +26,9 @@ from personalclaw import memory_formation as mf
 from personalclaw import memory_holder, memory_lint, memory_topology
 from personalclaw.vector_memory import VectorMemoryStore
 
+pytestmark = pytest.mark.deep
+
+
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 
 

@@ -20,6 +20,9 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard import model_downloads as M
 from personalclaw.dashboard.handlers import model_downloads as H
 
+pytestmark = pytest.mark.deep
+
+
 #: The real helper, read before this file's autouse stub replaces it.
 _REAL_EXPECTED_SIZE_BYTES = M._expected_size_bytes
 

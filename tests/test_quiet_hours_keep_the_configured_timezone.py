@@ -21,6 +21,9 @@ import pytest
 from personalclaw import timezones
 from personalclaw.providers import entity_routes
 
+pytestmark = pytest.mark.quick
+
+
 _QUIET = {"quiet_hours_enabled": True, "quiet_hours_start": "22:00", "quiet_hours_end": "07:00"}
 _HST = timezone(timedelta(hours=-10))
 

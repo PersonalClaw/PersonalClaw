@@ -22,6 +22,8 @@ from aiohttp import web
 
 from personalclaw.providers import instances, model_changes, use_cases
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def told():

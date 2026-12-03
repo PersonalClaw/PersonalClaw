@@ -7,8 +7,11 @@ hold to.
 
 from __future__ import annotations
 
+import pytest
 import source_index
 from token_estimate_shared import _CANONICAL, _LOCAL_DEFINITION, _SRC
+
+pytestmark = pytest.mark.deep
 
 
 class TestOneDefinition:

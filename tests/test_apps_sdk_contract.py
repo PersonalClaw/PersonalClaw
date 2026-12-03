@@ -23,10 +23,14 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
 from apps_sdk_contract_shared import REPO
 
 from scripts import apps_sdk_contract as job
 from scripts import sdk_signature_snapshot as snap
+
+pytestmark = pytest.mark.quick
+
 
 # ── the charge ────────────────────────────────────────────────────────────────────────────────
 

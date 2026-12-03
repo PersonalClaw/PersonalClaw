@@ -29,6 +29,9 @@ from personalclaw import subagent_endings
 from personalclaw.subagent import SubagentInfo
 from personalclaw.triggers import chain
 
+pytestmark = pytest.mark.quick
+
+
 #: Automation A, whose agent action B waits on.
 A = "clock:nightly-research"
 #: The chain A's fire carried: it was itself run after another automation.

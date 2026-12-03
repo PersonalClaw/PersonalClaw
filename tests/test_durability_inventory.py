@@ -17,7 +17,11 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from personalclaw.durability import inventory as inv
+
+pytestmark = pytest.mark.quick
 
 
 class TestManifestWellFormed:

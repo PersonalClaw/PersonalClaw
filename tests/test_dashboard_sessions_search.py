@@ -7,6 +7,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw.dashboard.handlers import api_sessions_search
 from personalclaw.history import ConversationLog
 
+pytestmark = pytest.mark.quick
+
 
 def _make_app(log: ConversationLog) -> web.Application:
     # SimpleNamespace documents exactly which DashboardState attributes the

@@ -19,6 +19,8 @@ import pytest
 
 from personalclaw.workflows import leases
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path: Path, monkeypatch) -> Path:

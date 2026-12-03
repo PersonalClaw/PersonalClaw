@@ -16,6 +16,9 @@ import pytest
 
 from personalclaw import versions
 
+pytestmark = pytest.mark.quick
+
+
 TABLE = json.loads((Path(__file__).parent / "fixtures" / "version_order.json").read_text("utf-8"))
 
 

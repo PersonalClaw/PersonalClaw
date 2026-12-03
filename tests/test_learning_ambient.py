@@ -23,6 +23,9 @@ import pytest
 from personalclaw.learning import ambient
 from personalclaw.learning.surfacing import AUTHORITY_PREAMBLE, count_tokens
 
+pytestmark = pytest.mark.deep
+
+
 # ── fixtures that mirror the REAL renderers' output shapes ──
 
 LESSON_HEADER = (

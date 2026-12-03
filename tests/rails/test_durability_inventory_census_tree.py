@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import functools
 
+import pytest
 import source_index
 from durability_inventory_census_shared import _census_of, _HomeCensus, _shown, _unaccounted
 from rails_repo import REPO
 
 from personalclaw.durability import inventory as inv
+
+pytestmark = pytest.mark.deep
+
 
 _SRC = REPO / "src" / "personalclaw"
 

@@ -20,6 +20,9 @@ import run_facts
 
 from tools.ci import telemetry
 
+pytestmark = pytest.mark.deep
+
+
 TESTS = Path(__file__).resolve().parent
 
 CONFTEST = f"""

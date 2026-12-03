@@ -26,7 +26,7 @@ import pytest
 from tools.ci import merge_verdict as mv
 from tools.ci import trust
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 REPO = "example/project"
 SHA = "c" * 40

@@ -36,6 +36,8 @@ from personalclaw.llm.registry import (
     reset_default_registry,
 )
 
+pytestmark = pytest.mark.deep
+
 
 def _fresh_registry():
     """A default registry of its own, knowing only the ``acp_agent`` type.

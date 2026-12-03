@@ -27,8 +27,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
+
 
 ROOT = REPO
 DESIGN = ROOT / "docs" / "design" / "buddy"

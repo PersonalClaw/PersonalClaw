@@ -29,6 +29,9 @@ from typing import Any
 
 import pytest
 
+pytestmark = pytest.mark.deep
+
+
 ENTRY = "local"
 FIRST = "alpha:1b"  # what /api/tags lists first — what a provider picking its own model took
 CHOSEN = "beta:1b"  # the instance's Default Model

@@ -21,6 +21,8 @@ import pytest
 from personalclaw import process_facts
 from personalclaw.workflows import web_preview as wp
 
+pytestmark = pytest.mark.deep
+
 
 def _free_port() -> int:
     with socket.socket() as s:

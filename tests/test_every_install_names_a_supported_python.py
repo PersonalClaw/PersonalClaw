@@ -45,6 +45,9 @@ from every_install_names_a_supported_python_shared import (
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
+pytestmark = pytest.mark.quick
+
+
 pc_python = every_install_names_a_supported_python_shared.pc_python
 
 

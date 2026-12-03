@@ -49,6 +49,9 @@ from personalclaw.dashboard.consent_ask import (
 )
 from personalclaw.sel import SecurityEventLog
 
+pytestmark = pytest.mark.deep
+
+
 # ── the census ─────────────────────────────────────────────────────────────────────────────
 
 

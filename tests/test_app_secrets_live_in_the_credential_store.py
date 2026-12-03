@@ -25,7 +25,7 @@ from personalclaw.config.credentials import credential_names
 from personalclaw.providers import instances
 from personalclaw.providers.settings import ProviderSettings
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 TOKEN = "fake-bot-token-fixture-4d3c2b1a-never-plaintext"

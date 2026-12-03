@@ -38,6 +38,9 @@ import pytest
 
 from tests.rails.rails_repo import REPO
 
+pytestmark = pytest.mark.quick
+
+
 SEED = REPO / "web" / "e2e" / "fixtures" / "home"
 
 #: What the seed keeps of each row: what the boot decides when it creates one. Run-time fields

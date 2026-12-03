@@ -55,7 +55,7 @@ from personalclaw.sdk.provider_helpers import (
     register_subscription_source,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 
 SECRET = "fake-key-1"

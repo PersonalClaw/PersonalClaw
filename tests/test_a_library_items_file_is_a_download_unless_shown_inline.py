@@ -21,7 +21,7 @@ from personalclaw.dashboard.handlers import knowledge as H
 from personalclaw.dashboard.server import _security_headers_middleware
 from personalclaw.knowledge.store import KnowledgeStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 SANDBOX = "default-src 'none'; sandbox"
 PAGE = b"<!doctype html><html><body><script>fetch('/api/sessions')</script></body></html>"

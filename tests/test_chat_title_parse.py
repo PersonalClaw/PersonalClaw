@@ -24,6 +24,8 @@ from personalclaw.dashboard.chat_title import _maybe_auto_title, _parse_tags_lin
 from personalclaw.dashboard.state import _ChatSession
 from personalclaw.sdk.channel import parse_title as _parse_title
 
+pytestmark = pytest.mark.quick
+
 
 class TestObservedLabelLeaks:
     """The exact strings the validators recorded, each of which used to be stored verbatim."""

@@ -23,6 +23,8 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+pytestmark = pytest.mark.deep
+
 
 def revision_of(document):
     """Imported per call, so this file collects on a tree that predates the module and each test

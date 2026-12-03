@@ -19,6 +19,8 @@ from personalclaw.tasks.models import (
     coerce_task_field,
 )
 
+pytestmark = pytest.mark.quick
+
 
 @pytest.fixture
 def provider(tmp_path):

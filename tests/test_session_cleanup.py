@@ -32,6 +32,9 @@ from personalclaw.subagent_persistence import (
     write_tombstone,
 )
 
+pytestmark = pytest.mark.deep
+
+
 # ── Fixtures ──────────────────────────────────────────────────────────
 
 
