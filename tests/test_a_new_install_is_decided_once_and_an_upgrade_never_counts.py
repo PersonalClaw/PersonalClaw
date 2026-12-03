@@ -284,6 +284,49 @@ def test_a_record_missing_after_the_stamp_said_one_is_a_problem_and_never_decide
     assert _doctor_install_origin(), "doctor said nothing of the missing record"
 
 
+@pytest.mark.parametrize(
+    "restamp", ["a rolled-back start", "a service's rollback", "an upgrade with the record gone"]
+)
+def test_every_later_stamp_still_says_the_home_held_a_decision(home, monkeypatch, restamp):
+    """Once a start stamped the home as holding its decision, every stamp after it says so:
+    a start rolled back on purpose, a service restart's rollback, and an upgrade's stamp written
+    after the record went missing. Else, from that stamp on, a deleted record would be decided
+    again, as an existing install's."""
+    import personalclaw
+    from personalclaw import gateway_base
+    from personalclaw.config import new_install
+
+    def stamp() -> dict:
+        return json.loads((home / gateway_base.VERSION_FILE).read_text(encoding="utf-8"))
+
+    def start(version: str) -> None:
+        monkeypatch.setattr(personalclaw, "__version__", version)
+        monkeypatch.setattr(gateway_base, "_held", {})
+        gateway_base.claim_home()
+        for _claim, handle in gateway_base._held.values():
+            handle.close()
+
+    start("0.3.7")
+    assert stamp().get(new_install.STAMP_KEY) == new_install.RECORDED
+    if restamp == "a rolled-back start":
+        monkeypatch.setenv(gateway_base.ROLL_BACK_ENV, "0.3.7")
+        start("0.3.6")
+    elif restamp == "a service's rollback":
+        monkeypatch.setattr(personalclaw, "__version__", "0.3.6")
+        assert gateway_base.roll_back_for_a_service("0.3.7") == "0.3.7"
+    else:
+        (home / install_origin.FILE).unlink()
+        install_origin.forget()
+        start("0.3.8")
+    assert stamp()["newest"] != "0.3.7", "the stamp was not written again"
+    assert stamp().get(new_install.STAMP_KEY) == new_install.RECORDED, stamp()
+    (home / install_origin.FILE).unlink(missing_ok=True)
+    install_origin.forget()
+    assert install_origin.status()["problem"] == new_install.MISSING
+    assert install_origin.decide() == install_origin.UPGRADE
+    assert not (home / install_origin.FILE).exists(), "the missing record was decided again"
+
+
 def test_a_home_with_no_stamp_note_is_decided_as_before(home):
     """Vacuity: a record missing from a home whose stamp says nothing of one (a home before this
     release) is decided as any home is."""

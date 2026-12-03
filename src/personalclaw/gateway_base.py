@@ -101,9 +101,11 @@ LOCK_FILE = "gateway.lock"
 HOME_SERVED_EXIT = 3
 
 #: The newest PersonalClaw that has served this home, kept by the claim (:func:`claim_home`):
-#: ``{"newest": "<version>", "at": <epoch seconds>}``, and ``"rolled_back_from"`` once a start
-#: rolled the home back on purpose. Carried by a snapshot and a replace restore, since it describes
-#: the data that comes back with it, and never by a sync or a merge.
+#: ``{"newest": "<version>", "at": <epoch seconds>}``, ``"rolled_back_from"`` once a start
+#: rolled the home back on purpose, and ``"install_origin"`` once the home holds its new-install
+#: decision (``durability.install_origin.stamp_note``), in every stamp after. Carried by a
+#: snapshot and a replace restore, since it describes the data that comes back with it, and never
+#: by a sync or a merge.
 VERSION_FILE = "gateway.version.json"
 
 #: The exit status of a start refused because a newer PersonalClaw has served its home: a status of
@@ -418,7 +420,16 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
         pair_sign_ins(home)
     now = int(time.time())
     if rolling_back:
-        _stamp(home, path, {"newest": __version__, "at": now, "rolled_back_from": newest})
+        _stamp(
+            home,
+            path,
+            {
+                "newest": __version__,
+                "at": now,
+                "rolled_back_from": newest,
+                **install_origin.stamp_note(home),
+            },
+        )
         return newest
     if stamped is None or running > stamped:
         _stamp(home, path, {"newest": __version__, "at": now, **install_origin.stamp_note(home)})
@@ -523,6 +534,7 @@ def roll_back_for_a_service(meant: str) -> str:
 
     from personalclaw import __version__, versions
     from personalclaw.config.loader import config_dir
+    from personalclaw.durability import install_origin
     from personalclaw.durability.home_paths import LinkInTheWay, home_path
 
     home = config_dir()
@@ -542,7 +554,16 @@ def roll_back_for_a_service(meant: str) -> str:
         return ""
     if not versions.same_version(meant, newest):
         raise HomeServedByNewer(home, __version__, newest)
-    _stamp(home, path, {"newest": __version__, "at": int(time.time()), "rolled_back_from": newest})
+    _stamp(
+        home,
+        path,
+        {
+            "newest": __version__,
+            "at": int(time.time()),
+            "rolled_back_from": newest,
+            **install_origin.stamp_note(home),
+        },
+    )
     return newest
 
 

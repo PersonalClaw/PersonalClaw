@@ -200,15 +200,18 @@ def _seed() -> None:
 
 
 def stamp_note(home: Path) -> dict[str, str]:
-    """What the version stamp a start writes says of the decision: that the home holds one
+    """What a version stamp says of the decision: that the home holds one
     (:data:`personalclaw.config.new_install.RECORDED`), so a record that goes missing after is
-    read as a problem and never decided again (``new_install.stored_origin``)."""
+    read as a problem and never decided again (``new_install.stored_origin``). Every stamp writes
+    it, a rollback's too, and once a stamp has said it every later one does, the record there or
+    not: a stamp written after the record went missing still says the home held one."""
     from personalclaw.durability.home_paths import LinkInTheWay, home_path
 
     try:
         held = home_path(home, FILE).is_file()
     except (LinkInTheWay, OSError, ValueError):
         held = False
+    held = held or new_install._stamp_says_recorded(home)
     return {new_install.STAMP_KEY: new_install.RECORDED} if held else {}
 
 
