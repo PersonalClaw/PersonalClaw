@@ -80,15 +80,15 @@ HOOKS_BLOCKED = "blocked"
 #: Who holds the conversation the call is made in.
 HOLDER_CHAT = "chat"
 
-#: Why a call is asked: the closed vocabulary, each with its sentence (:func:`ask_sentence`).
-ASKS_NO_GRANT = "no_grant"
-ASKS_PROTECTED = "put_to_a_person"
-ASKS_CEILING = "ceiling"
-ASKS_SOMEONE_ELSE = "someone_else"
-ASKS_APP_CONVERSATION = "app_conversation"
-ASKS_BECAUSE = frozenset(
-    {ASKS_NO_GRANT, ASKS_PROTECTED, ASKS_CEILING, ASKS_SOMEONE_ELSE, ASKS_APP_CONVERSATION}
-)
+#: Why a call is asked: the closed vocabulary, each with its sentence (:func:`ask_sentence`). They
+#: are ``approval_grants``', where the gate reads them too.
+ASKS_NO_GRANT = approval_grants.ASKS_NO_GRANT
+ASKS_PROTECTED = approval_grants.ASKS_PROTECTED
+ASKS_CEILING = approval_grants.ASKS_CEILING
+ASKS_SOMEONE_ELSE = approval_grants.ASKS_SOMEONE_ELSE
+ASKS_APP_CONVERSATION = approval_grants.ASKS_APP_CONVERSATION
+ASKS_BECAUSE = approval_grants.ASKS_BECAUSE
+ask_sentence = approval_grants.ask_sentence
 
 #: The audit words of the gate's own refusals (``decided_by``), beside the grant words.
 BY_TASK_MODE = "task_mode"
@@ -313,6 +313,9 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
     to_a_person = put_to_a_person(call.event, session_key=call.session, cwd=ctx.cwd)
     held: list[str] = []
     refused: list[str] = []
+    #: The grants YOLO's one fetch let reach a call put to a person: once one has, the call is
+    #: asked for why that grant did not stand, not as one no grant reaches.
+    reached: list[str] = []
 
     def fetch_answered(grant: str) -> bool:
         # The one exception to 10 and 11, the chat gate's own (`stands_for_call`): YOLO, in a
@@ -325,8 +328,10 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
         )
 
     def stands(grant: str, level: str = approval_grants.LEVEL_AUTO) -> bool:
-        if to_a_person and not fetch_answered(grant):
-            return False
+        if to_a_person:
+            if not fetch_answered(grant):
+                return False
+            reached.append(grant)
         if approval_grants.someone_else(grant, ctx.asked_by):
             held.append(grant)
             return False
@@ -376,23 +381,12 @@ def _answer(call: Call, ctx: Context, hooks: Any, screened: Any) -> Decision:
     # 20. Ask.
     return Decision(
         ASK,
-        asks_because=_asks(to_a_person, held, refused, ctx),
+        asks_because=approval_grants.asks_because(
+            to_a_person and not reached, held, refused, ctx.app_conversation
+        ),
         ceiling_refused=tuple(refused),
         held_for=tuple(held),
     )
-
-
-def _asks(to_a_person: bool, held: list[str], refused: list[str], ctx: Context) -> str:
-    """Why a call that nothing answered is asked (:data:`ASKS_BECAUSE`)."""
-    if to_a_person:
-        return ASKS_PROTECTED
-    if held:
-        return ASKS_SOMEONE_ELSE
-    if refused:
-        return ASKS_CEILING
-    if ctx.app_conversation:
-        return ASKS_APP_CONVERSATION
-    return ASKS_NO_GRANT
 
 
 def _standing(ctx: Context) -> str:
@@ -423,22 +417,6 @@ def _past_bounds(call: Call, ctx: Context) -> str:
         named=run_bounds.named_files(call.event),
     )
     return run_bounds.refusal(reach, within, scratch=scratch) if reach else ""
-
-
-def ask_sentence(word: str, *, app: str = "", asked_by: Mapping[str, str] | None = None) -> str:
-    """Why a call is asked, as the card says it: *word* is one of :data:`ASKS_BECAUSE`."""
-    if word == ASKS_SOMEONE_ELSE:
-        return approval_grants.asked_for_line(asked_by or {})
-    if word == ASKS_CEILING:
-        return approval_grants.refusal_sentence()
-    if word == ASKS_APP_CONVERSATION:
-        return (
-            f"This conversation belongs to {app or 'an app'}, so your switches do not approve "
-            "its calls."
-        )
-    if word == ASKS_PROTECTED:
-        return "No setting answers this call: it reaches past what any grant may approve."
-    return "Nothing set for this chat answers this call."
 
 
 def audit_fields(decision: Decision) -> dict[str, str]:

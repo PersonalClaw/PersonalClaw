@@ -16,7 +16,7 @@ from personalclaw import (
     secret_file_grants,
 )
 from personalclaw.acp import permission_authority as acp_permission_authority
-from personalclaw.approval_brief import call_blast_radius
+from personalclaw.approval_brief import call_blast_radius, compose_action, compose_why_asked
 from personalclaw.approval_confirms import call_confirms
 from personalclaw.audit_subject import log_title
 from personalclaw.dashboard import chat_refusals
@@ -107,6 +107,8 @@ async def screened(turn: TurnRecord, event: Any) -> Next:
     # The folder the call's command runs in, the chat's working folder: a delete of it,
     # of the home folder or of the filesystem root is put to a person past every grant.
     turn._call_folder = str(_file_change_base(turn.session))
+    # The grants tried on the way to an ask, for the card's word on why it asks (`_stands`).
+    turn._tried = []
     turn.tool_result = acp_permission_authority.screen_tool_call(
         turn.state.context_builder.hooks if turn.state.context_builder else None,
         event.title,
@@ -206,6 +208,18 @@ async def screened(turn: TurnRecord, event: Any) -> Next:
     return Next.NEXT
 
 
+def _stands(
+    turn: TurnRecord, event: Any, grant: str, level: str = approval_grants.LEVEL_AUTO
+) -> bool:
+    """Whether *grant* answers this call without asking (``approval_grants.stands_for_call``),
+    kept as tried: a call it does not answer says why it asks from what was tried
+    (``approval_grants.asks_because_of``)."""
+    turn._tried.append((grant, level))
+    return approval_grants.stands_for_call(
+        grant, session_key=turn.session_key, event=event, cwd=turn._call_folder, level=level
+    )
+
+
 async def unasked(turn: TurnRecord, event: Any) -> Next:
     """A call let through with nobody asked: a grant that covers it, a mode that does not ask."""
     # An operator's auto-approve pattern is a grant at the `hook_based` level: a
@@ -213,13 +227,7 @@ async def unasked(turn: TurnRecord, event: Any) -> Next:
     if (
         turn.state.context_builder
         and turn.tool_result.action == TOOL_AUTO_APPROVE
-        and approval_grants.stands_for_call(
-            approval_grants.HOOK_PATTERN,
-            session_key=turn.session_key,
-            event=event,
-            cwd=turn._call_folder,
-            level=approval_grants.LEVEL_HOOK,
-        )
+        and _stands(turn, event, approval_grants.HOOK_PATTERN, approval_grants.LEVEL_HOOK)
     ):
         await turn._let_through(event)
         _tool_title = _broadcast_auto_tool(turn.state, turn.session, event)
@@ -288,12 +296,7 @@ async def unasked(turn: TurnRecord, event: Any) -> Next:
         and not turn.session._trust
         and not yolo_active
         and turn.effective_risk == "safe"
-        and approval_grants.stands_for_call(
-            approval_grants.TRUST_READS,
-            session_key=turn.session_key,
-            event=event,
-            cwd=turn._call_folder,
-        )
+        and _stands(turn, event, approval_grants.TRUST_READS)
     ):
         _unasked_by = approval_grants.TRUST_READS
     if _unasked_by:
@@ -343,10 +346,13 @@ async def unasked(turn: TurnRecord, event: Any) -> Next:
     # call is in work you asked for (`approval_grants`, rule 4) and the operator ceiling
     # lets that grant stand. In a turn someone else asked for it is asked below.
     _standing = turn.state.standing_grant(turn.session)
-    _stands, _fetched = _standing_answers(
+    if _standing:
+        # Kept as tried, for the card's word on why it asks (`_stands`).
+        turn._tried.append((_standing, approval_grants.LEVEL_AUTO))
+    _answered, _fetched = _standing_answers(
         _standing, turn.session_key, event, turn._call_folder, watched=not turn._unattended_turn
     )
-    if _stands:
+    if _answered:
         await turn._let_through(event)
         _tool_title = _broadcast_auto_tool(turn.state, turn.session, event)
         await sel_log_async(
@@ -530,6 +536,30 @@ async def ask(turn: TurnRecord, event: Any) -> Next:
     turn._asked_by = {"asked_by": named(_someone)} if _someone else {}
     if _asked_for:
         turn.perm_meta["asked_for"] = _asked_for
+    # The call in words, with its facts and the change it makes, and why it is asked: composed
+    # once here, from the raw call, for every surface (`approval_brief.compose_action`).
+    turn.perm_meta["action"] = compose_action(
+        event.title,
+        event.tool_kind,
+        event.tool_input,
+        declared=getattr(event, "risk_level", "") or "",
+        cwd=turn._call_folder,
+        named_files=tuple(getattr(event, "named_files", ()) or ()),
+        declared_change=getattr(event, "file_change", None),
+    )
+    turn.perm_meta["why_asked"] = compose_why_asked(
+        approval_grants.asks_because_of(
+            event,
+            session_key=turn.session_key,
+            cwd=turn._call_folder,
+            tried=turn._tried,
+            asked_by=_someone,
+            app_conversation=turn._app_chat,
+            watched=not turn._unattended_turn,
+        ),
+        app=turn._app_chat,
+        asked_by=_someone,
+    )
     # Whether "Always for this agent" can actually persist, and onto WHICH
     # agent — the fact the card needs BEFORE the user picks that scope (#541).
     # Without it the card promised "in this chat and future ones"

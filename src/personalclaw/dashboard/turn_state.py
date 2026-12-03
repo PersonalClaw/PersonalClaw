@@ -180,6 +180,8 @@ class TurnRecord:
     _task_mode: Any = field(init=False)
     _refuse_call: Callable[..., Awaitable[None]] = field(init=False)
     _call_folder: str = field(init=False)
+    #: The grants tried on the way to an ask, each with its level (``turn_permission._stands``).
+    _tried: list[tuple[str, str]] = field(init=False)
     tool_result: Any = field(init=False)
     _let_through: Callable[..., Awaitable[None]] = field(init=False)
     effective_risk: str = field(init=False)

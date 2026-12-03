@@ -1392,6 +1392,8 @@ async def _await_her_answer(
             asked_for=asked_for,
             confirms=confirms,
             secret_file=secret_file_grants.asked_of(event),
+            action=perm_meta.get("action"),
+            why_asked=perm_meta.get("why_asked"),
         )
         # Kept on disk while it waits, so a restart carries the turn on from this call rather than
         # losing it: written in a task of its own, which the wait's end settles.

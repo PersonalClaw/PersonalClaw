@@ -595,6 +595,10 @@ class Reach:
     only_fetches: bool = False
     #: Each file it writes that your own tools run later (``persistence_paths``).
     plants: tuple[Planted, ...] = ()
+    #: Its hosts as the call's masked input shows them (:func:`shown_host`), what every line that
+    #: names them says (:func:`network_sentence`). Display only: :attr:`hosts` stays the parsed
+    #: host, which the allowed hosts are compared with and an audit row records.
+    shown_hosts: tuple[str, ...] = ()
 
     @property
     def network(self) -> bool:
@@ -691,11 +695,24 @@ def call_reach(
         written = [*effects.targets, *landed] if effects.writes else []
         plants = planted(written, cwd=cwd)
         plants += tuple(Planted(path, TOO_MANY_TO_READ) for path in dict.fromkeys(unread))
-        return replace(reach, deletes=deletes, identity=identity, plants=plants)
+        return replace(
+            reach,
+            deletes=deletes,
+            identity=identity,
+            plants=plants,
+            shown_hosts=_shown_hosts(reach.hosts, tool_input),
+        )
     hosts, unnamed = argument_network(title, tool_kind, tool_input, session_key=session_key)
     plants = planted(_written(title, tool_kind, tool_input, declared, named), cwd=cwd)
     if deletes or identity or hosts or unnamed:
-        return Reach(hosts, unnamed, deletes=deletes, identity=identity, plants=plants)
+        return Reach(
+            hosts,
+            unnamed,
+            deletes=deletes,
+            identity=identity,
+            plants=plants,
+            shown_hosts=_shown_hosts(hosts, tool_input),
+        )
     arg = FILE_WRITES.get(title)
     if within is None or arg is None or not declared_level(declared):
         return Reach(plants=plants) if plants else NOWHERE
@@ -891,8 +908,9 @@ def network_sentence(reach: Reach) -> str:
 
     parts = []
     if reach.hosts:
-        which = "which is" if len(reach.hosts) == 1 else "which are"
-        parts.append(f"it reaches {_listed(reach.hosts)}, {which} not on {ALLOWED_HOSTS}")
+        names = _named_hosts(reach)
+        which = "which is" if len(names) == 1 else "which are"
+        parts.append(f"it reaches {_listed(names)}, {which} not on {ALLOWED_HOSTS}")
     if reach.unnamed_host:
         parts.append(
             "it reaches the network at a host its command does not name, so that host cannot be "
@@ -1033,6 +1051,88 @@ def identity_sentence(reach: Reach) -> str:
     )
 
 
+#: What a line about a call says for a host it reaches that its masked input hides other than by
+#: the host's own mask (:func:`shown_host`): the line still says the call reaches past the list.
+HIDDEN_HOST = "a host its input hides"
+
+
+#: A run of JSON escapes (``\\u00fc``): how a call's input, written with ``ensure_ascii``, spells
+#: a letter outside ASCII.
+_ESCAPED = re.compile(r"(?:\\u[0-9a-fA-F]{4})+")
+
+
+def _unescaped(text: str) -> str:
+    """*text* with each run of JSON escapes read as the letters it writes, as a person reads the
+    card's input: a host the input spells ``b\\u00fccher.example`` is ``bücher.example``."""
+
+    def letters(run: re.Match[str]) -> str:
+        try:
+            return str(json.loads(f'"{run.group(0)}"'))
+        except ValueError:
+            return run.group(0)
+
+    return _ESCAPED.sub(letters, text)
+
+
+def _with_ascii(name: str) -> str:
+    """*name*, and for one with letters outside ASCII its ASCII form too (its IDNA ``xn--`` name,
+    else its escapes), so a look-alike host cannot pass as the ASCII one it resembles."""
+    if name.isascii():
+        return name
+    try:
+        ascii_name = name.encode("idna").decode("ascii")
+    except UnicodeError:
+        ascii_name = name.encode("ascii", "backslashreplace").decode("ascii")
+    return f"{name} ({ascii_name})"
+
+
+def shown_host(host: str, raw: str, shown: str) -> str:
+    """*host*, read from a call's raw input text *raw*, as the call's masked input *shown* shows
+    it, for a line about the call to name: its own spelling in *raw* (a parsed host is lowercased,
+    and the mask reads case), both texts read as their letters (:func:`_unescaped`), kept where
+    *shown* has it; else masked as the input is, where that changes it and *shown* has that; else
+    ``""``, for a host the mask hid some other way (with its key in view, or inside a URL it hid
+    whole and names no host for). A host with letters outside ASCII is named with its ASCII form
+    (:func:`_with_ascii`)."""
+    from personalclaw.security import redact_field
+
+    if not host:
+        return ""
+    raw, shown = _unescaped(raw), _unescaped(shown)
+    found = re.search(re.escape(host), raw, re.IGNORECASE)
+    spelled = found.group(0) if found else host
+    if spelled in shown:
+        return _with_ascii(spelled)
+    masked = redact_field(spelled)
+    return _with_ascii(masked) if masked != spelled and masked in shown else ""
+
+
+def _shown_hosts(hosts: Sequence[str], tool_input: object) -> tuple[str, ...]:
+    """*hosts*, read from a call's arguments *tool_input* (no reader takes a host from its
+    title), each as the arguments its card shows show it (:func:`shown_host`: ``security
+    .redact_field`` over ``task_modes.tool_input_to_str``). A host they hide is
+    :data:`HIDDEN_HOST`."""
+    if not hosts:
+        return ()
+    from personalclaw.security import redact_field
+    from personalclaw.task_modes import tool_input_to_str
+
+    raw = tool_input_to_str(tool_input)
+    shown = redact_field(raw)
+    return tuple(dict.fromkeys(shown_host(host, raw, shown) or HIDDEN_HOST for host in hosts))
+
+
+def _named_hosts(reach: Reach) -> tuple[str, ...]:
+    """The hosts a line about *reach* names: as its call's masked input shows them
+    (:attr:`Reach.shown_hosts`, read where the reach is read from its call). A reach made without
+    a call, which only a test makes, names each as the masker alone shows it."""
+    if reach.shown_hosts:
+        return reach.shown_hosts
+    from personalclaw.security import redact_field
+
+    return tuple(dict.fromkeys(redact_field(host) for host in reach.hosts))
+
+
 def reach_note(
     declared: object,
     title: str,
@@ -1045,7 +1145,8 @@ def reach_note(
 ) -> str:
     """The card's line (:func:`ask_note`) for a call put to a person, run in the folder *cwd*
     (*named*: the files an agent CLI's call names); ``""`` when nothing puts it past every grant.
-    A display line, so a reading that fails says nothing."""
+    A display line, so a reading that fails says nothing. Each host it names is named as the
+    call's masked input shows it (:attr:`Reach.shown_hosts`)."""
     try:
         reach = call_reach(
             declared, title, tool_kind, tool_input, session_key=session_key, cwd=cwd, named=named
@@ -1356,6 +1457,7 @@ def audit(
 __all__ = [
     "CURRENT_SCRATCH",
     "FILE_WRITES",
+    "HIDDEN_HOST",
     "asked_call_reach",
     "NOWHERE",
     "NativeCheck",
@@ -1381,6 +1483,7 @@ __all__ = [
     "scratch_dir",
     "screen",
     "shell_env",
+    "shown_host",
     "session_roots",
     "shell_egress_policy",
     "tool_call_reach",

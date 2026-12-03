@@ -194,6 +194,43 @@ def test_past_the_exception_a_fetch_off_the_list_still_asks(
     assert decision.decided_by == ""
 
 
+@pytest.mark.parametrize(
+    ("refusal", "word"),
+    [("ceiling", D.ASKS_CEILING), ("someone_else", D.ASKS_SOMEONE_ELSE)],
+    ids=["the ceiling refuses YOLO", "someone else's turn holds YOLO"],
+)
+def test_a_fetch_yolo_reached_is_asked_for_why_yolo_did_not_stand(
+    tmp_path, one_allowed_host, request, refusal, word
+):
+    """YOLO's one fetch reaches a call put to a person; when YOLO then does not stand, the call is
+    asked for why it did not (the operator ceiling, someone else's turn), not as one no grant
+    reaches. The gate's word (``approval_grants.asks_because_of``), from the same grant tried the
+    same way, is decide's; a grant the fetch does not reach leaves the call put to a person."""
+    if refusal == "ceiling":
+        request.getfixturevalue("ceiling_at_ask")
+    asked_by = SOMEONE if refusal == "someone_else" else {}
+    event = _event(A_FETCH)
+    decision = D.decide(_call(event), _ctx(tmp_path, yolo=True, watched=True, asked_by=asked_by))
+    assert (decision.verdict, decision.asks_because) == (D.ASK, word)
+    assert (decision.ceiling_refused, decision.held_for) == (
+        ((approval_grants.YOLO,), ()) if refusal == "ceiling" else ((), (approval_grants.YOLO,))
+    )
+
+    def gates_word(grant: str, *, watched: bool) -> str:
+        return approval_grants.asks_because_of(
+            event,
+            session_key=_call(event).session,
+            cwd=str(tmp_path.resolve()),
+            tried=[(grant, approval_grants.LEVEL_AUTO)],
+            asked_by=asked_by,
+            watched=watched,
+        )
+
+    assert gates_word(approval_grants.YOLO, watched=True) == word
+    assert gates_word(approval_grants.YOLO, watched=False) == D.ASKS_PROTECTED
+    assert gates_word(approval_grants.TRUST, watched=True) == D.ASKS_PROTECTED
+
+
 def test_a_declared_read_inside_the_bounds_still_runs_as_declared(tmp_path) -> None:
     decision = D.decide(_call(_event("ls", risk="safe")), _ctx(tmp_path))
     assert (decision.verdict, decision.decided_by) == (D.RUN, approval_grants.DECLARED_READ)

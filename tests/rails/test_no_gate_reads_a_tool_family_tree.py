@@ -27,6 +27,7 @@ MODULE = "personalclaw.tool_families"
 
 #: The modules that import ``tool_families``, each a surface that says a call in words.
 WORDS: dict[str, str] = {
+    "src/personalclaw/approval_brief.py": "an approval's action in words, its family picking them",
     "src/personalclaw/turn_rows.py": "each tool part of a typed turn carries its family",
 }
 
