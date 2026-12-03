@@ -456,9 +456,10 @@ class SandboxConfig:
     """Resource ceilings applied to agent-influenced child processes.
 
     These are the numeric inputs to the post-exec ceiling shim
-    (``personalclaw._spawn_exec_shim``): a soft NOFILE cap, a max-child-process count
-    (RLIMIT_NPROC), and a max resident-set size in MB (RLIMIT_AS). The ``ResourceCeilings``
-    profiles in ``sandbox.py`` translate these into the per-spawn policy — the ``tool``
+    (``personalclaw._spawn_exec_shim``): a NOFILE cap on the soft and hard limit, a
+    max-child-process count (RLIMIT_NPROC), and a max resident-set size in MB (RLIMIT_AS).
+    The ``ResourceCeilings`` profiles in ``sandbox.py`` translate these into the per-spawn
+    policy — the ``tool``
     profile applies them fully with an OOM bias, ``session_host`` deliberately raises NOFILE
     to the inherited hard limit (an ACP host multiplexes many MCP pipes; a low cap causes
     EMFILE), and ``none`` applies nothing. ``0`` disables an individual limit.
@@ -471,8 +472,9 @@ class SandboxConfig:
         default=4096,
         metadata=_meta(
             "Sandbox Max Open Files",
-            "Soft RLIMIT_NOFILE ceiling for agent-influenced child processes (bash tools, "
-            "app backends, MCP servers). 0 disables the NOFILE cap. ACP session hosts are "
+            "RLIMIT_NOFILE ceiling, on the soft and hard limit, for agent-influenced child "
+            "processes (bash tools, app backends, MCP servers), so nothing they run can raise "
+            "it. 0 disables the NOFILE cap. ACP session hosts are "
             "exempt — they raise NOFILE to the inherited hard limit to multiplex many MCP "
             "pipes without hitting EMFILE.",
         ),
