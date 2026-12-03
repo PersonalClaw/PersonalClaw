@@ -98,7 +98,16 @@ const chat = (over: Record<string, unknown> = {}) => ({
 })
 
 const sends = () => h.calls.filter(([name]) => name === 'sendChat').map(([, args]) => args)
-const settle = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+/** *ms* go by: on the virtual clock where a case runs on one (`virtualClock`), else on the wall. */
+const settle = (ms = 30) => act(async () => {
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms)
+  else await new Promise((r) => setTimeout(r, ms))
+})
+/** The case's clock is virtual from here, and still moves with the wall, so the page's own
+ *  findBy and waitFor keep polling: the composer's timers (the fill hold's 1 s, the owner's 2 s
+ *  gap, the frames' settle) then run out in a settle() rather than in real seconds. Not for the
+ *  cases that hold the clock themselves (`arriveAsItCloses`). */
+const virtualClock = () => { vi.useFakeTimers({ shouldAdvanceTime: true }) }
 let hostSeq = 900
 
 beforeEach(async () => {
@@ -211,6 +220,7 @@ describe('a widget\'s message in the chat composer', () => {
   })
 
   it('sends it, marked, once the hold has run out', async () => {
+    virtualClock()
     await open()
     offer()
     await landed('[UI] refresh')
@@ -325,6 +335,7 @@ describe('a widget\'s message in the chat composer', () => {
   })
 
   it('offers a frame\'s message as a chip when the owner didn\'t give the frame its focus, and sends nothing', async () => {
+    virtualClock()
     await open()
     offer('Sales', false)
     await chipped('Sales')
@@ -385,6 +396,7 @@ describe('a widget\'s message in the chat composer', () => {
   }
 
   it('🔴 offers the second frame\'s message as a chip when the owner presses one frame and then the other', async () => {
+    virtualClock()
     const { sales, notes } = await twoFrames()
     act(() => { pressIntoFrame(sales) })
     postFrom(sales, 'refresh')
@@ -407,6 +419,7 @@ describe('a widget\'s message in the chat composer', () => {
   })
 
   it('🔴 offers as a chip the message of a frame that took focus under a resting pointer, or after a Tab the page kept', async () => {
+    virtualClock()
     const { sales, notes } = await twoFrames()
     // A frame loads under the pointer where it rests, and takes focus itself.
     act(() => { sales.dispatchEvent(new Event('load')) })
@@ -435,6 +448,7 @@ describe('a widget\'s message in the chat composer', () => {
     ['fills the composer from a frame the pointer came to rest over a moment after it loaded', false],
     ['🔴 offers as a chip the message of a frame the transcript\'s growing just moved under the pointer', true],
   ])('%s', async (_name, grew) => {
+    virtualClock()
     // The transcript's column is watched for its size: what grows above a frame moves it.
     const watched: Array<{ target: Element; resized: ResizeObserverCallback; self: ResizeObserver }> = []
     vi.stubGlobal('ResizeObserver', class {
@@ -505,6 +519,7 @@ describe('a widget\'s message in the chat composer', () => {
   })
 
   it('🔴 offers as a chip the message of a frame the find bar just moved under the pointer', async () => {
+    virtualClock()
     // The transcript watches its content for its size, the find bar's as well as the column's.
     const watched: Array<{ target: Element; resized: ResizeObserverCallback; self: ResizeObserver }> = []
     vi.stubGlobal('ResizeObserver', class {
@@ -545,6 +560,7 @@ describe('a widget\'s message in the chat composer', () => {
   })
 
   it('fills the composer from a widget frame\'s own post in the transcript, and sends nothing', async () => {
+    virtualClock()
     registerBuiltinContentTypes()
     h.detail = chat({
       messages: [
@@ -616,6 +632,7 @@ describe('a widget\'s message in the chat composer', () => {
   })
 
   it('🔴 quotes as a widget\'s the turn a slash command writes from a widget\'s draft', async () => {
+    virtualClock()
     await open()
     offer()
     await landed('[UI] refresh')
