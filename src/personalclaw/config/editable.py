@@ -403,7 +403,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             first_run=False,
             first_run_because=(
                 "Opt-in and Linux-only: a no-op where no systemd user manager runs (macOS, "
-                "most containers), and with no process or memory ceiling set a scope carries "
+                "most containers), and with no process or memory limit set a scope carries "
                 "no limit."
             ),
         ),
@@ -526,8 +526,8 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             shows=counted("tokens"),
             first_run=0,
             first_run_because=(
-                "No ceiling until the owner sets one, so an existing home's unattended work "
-                "is never capped on upgrade; a ceiling is the owner's to choose."
+                "No limit until the owner sets one, so an existing home's unattended work "
+                "is never capped on upgrade; a limit is the owner's to choose."
             ),
         ),
     },
@@ -541,8 +541,8 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             shows=counted("tokens"),
             first_run=0,
             first_run_because=(
-                "No ceiling until the owner sets one, so an existing home's unattended work "
-                "is never capped on upgrade; a ceiling is the owner's to choose."
+                "No limit until the owner sets one, so an existing home's unattended work "
+                "is never capped on upgrade; a limit is the owner's to choose."
             ),
         ),
     },
