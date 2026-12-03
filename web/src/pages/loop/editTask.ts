@@ -1,5 +1,6 @@
 import { api, type Loop } from '../../lib/api'
 import { reportingWrite } from '../../app/reportingWrite'
+import { carryMode } from './carriedMode'
 
 /** The composer address that brings back what was typed for *loop*: its kind, task, project,
  *  Mode, what it runs on, and (for a Code loop on an existing codebase) the codebase — as the project's codebase
@@ -21,28 +22,6 @@ export function composerRouteFor(loop: Loop): string {
     q.set(loop.project_id ? 'ws' : 'codebase', loop.workspace_dir)
   }
   return `loop?${q.toString()}`
-}
-
-const CARRY_PREFIX = 'pc.loop-edit-mode:'
-
-/** Keep *attended*, the Mode of a loop being edited, for the composer this tab opens next, under
- *  a name of its own; the name goes in the composer's address. */
-function carryMode(attended: boolean): string {
-  const name = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
-  try { sessionStorage.setItem(CARRY_PREFIX + name, attended ? 'attended' : 'unattended') } catch { /* no storage: it opens Attended */ }
-  return name
-}
-
-/** The Mode this tab kept under *name* for the composer (`carryMode`), or `null` when it kept
- *  none: a name from anywhere else, or a tab without storage. */
-export function carriedMode(name: string | undefined): boolean | null {
-  if (!name) return null
-  try {
-    const kept = sessionStorage.getItem(CARRY_PREFIX + name)
-    return kept === 'attended' ? true : kept === 'unattended' ? false : null
-  } catch { return null }
 }
 
 /** "Cancel and edit the task" on a planning walkthrough: the draft goes — which stops its

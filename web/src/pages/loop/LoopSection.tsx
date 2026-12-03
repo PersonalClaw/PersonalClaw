@@ -5,7 +5,7 @@ import { invalidateKeys } from '../../lib/data'
 import type { RouteProps } from '../../app/useQueryState'
 import type { LoopCreateResult, LoopKind } from '../../lib/api'
 import { runtimeOf } from './loopRuntime'
-import { carriedMode } from './editTask'
+import { carriedMode } from './carriedMode'
 
 /** The unified Loop front door. Hosts the kind-sliding composer; on create
  *  it routes into the kind's existing planning/cockpit screens — which already resolve
