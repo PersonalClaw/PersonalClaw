@@ -85,7 +85,7 @@ function look(page: Page): Promise<Seen> {
       if (on && name) chosen[name] = (on.getAttribute('title') || on.textContent || '').trim()
     }
     // A strip with no room folds into one pill naming its option (`Segmented`'s collapse='menu'), whose
-    // name holds the value it shows: "Library: Library", the strip's name and then its option.
+    // name holds the value it shows: "Library: Artifacts", the strip's name and then its option.
     for (const pill of document.querySelectorAll('button[aria-haspopup="listbox"]')) {
       const label = pill.getAttribute('aria-label') ?? ''
       const at = label.indexOf(': ')
@@ -405,8 +405,9 @@ const FIXTURES: Fixture[] = [
       showing: showing(s, ['Garden plan', 'Viewing historical v2', 'Second draft', 'Third draft']),
     }),
     expected: (form) => ({
-      // Artifacts are the library's rows (#6101): an artifact's page is the Library tab's.
-      hash: `#/artifacts/${ARTIFACT}?v=2`, ...(form === 'wide' ? { lit: 'Library' } : {}), tab: 'Library',
+      // Artifacts are the library's rows (#6101), and the Library's first tab since it has five
+      // (#6490): an artifact's page is the Artifacts tab's.
+      hash: `#/artifacts/${ARTIFACT}?v=2`, ...(form === 'wide' ? { lit: 'Library' } : {}), tab: 'Artifacts',
       showing: ['Garden plan', 'Viewing historical v2', 'Second draft'],
     }),
     drawer: { lit: 'Library' },
