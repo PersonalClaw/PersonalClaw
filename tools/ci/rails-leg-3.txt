@@ -60,3 +60,4 @@ tests/rails/test_the_turn_engine_names_every_phase_tree.py
 tests/rails/test_trains_on_inputs_has_one_reader_tree.py
 tests/rails/test_wire_error_envelope_census.py
 tests/rails/test_workflow_definition_writer_census_tree.py
+tests/rails/test_every_security_control_is_walked_for_its_first_run_value_tree.py

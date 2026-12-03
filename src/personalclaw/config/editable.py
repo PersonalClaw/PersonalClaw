@@ -24,6 +24,7 @@ from personalclaw.config.edit_spec import (
     ConfigValueError,
     NotASecurityControl,
     SecurityControl,
+    Sized,
     counted,
     in_dollars,
     loosens_egress,
@@ -49,6 +50,7 @@ from personalclaw.config.loader import (
     YOLO_ASK_WAIT_MINUTES_MIN,
     _bot_name_disallowed,
 )
+from personalclaw.config.safety import EgressConfig
 
 
 # Allowed editable config paths and their validators
@@ -266,6 +268,7 @@ def _external_surface(label: str) -> dict:
             loosens_when(True),
             f"The external {label} surface turns on: a client holding one of its tokens can "
             "reach this gateway through it.",
+            first_run=False,
         ),
     }
 
@@ -291,6 +294,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             shows=named(
                 {"interactive": "Ask each time", "trust_reads": "Trust reads", "auto": "Auto"}
             ),
+            first_run="interactive",
         ),
     },
     "agent.yolo": {
@@ -299,6 +303,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(True),
             "Turning YOLO on skips every tool-approval confirmation, for every session, until "
             "it is turned off.",
+            first_run=False,
         ),
     },
     # Not a SecurityControl: a longer wait keeps asking and a shorter one denies sooner —
@@ -335,6 +340,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             "The agent's file tools may read files in the added folders without asking, and "
             "change them under the same approval as the workspace's files (a room member as "
             "its own tier allows). Subagents may be started in them.",
+            first_run=[],
         ),
     },
     # Resource ceilings for agent-influenced child
@@ -347,6 +353,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(unlimited=0),
             "A process the agent starts may hold more open files — 0 removes the limit.",
+            first_run=4096,
+            first_run_because=Sized(
+                4096,
+                "A sized soft cap: ordinary tools open many files, and 0 would turn the cap off.",
+            ),
         ),
     },
     "sandbox.max_pids": {
@@ -356,6 +367,12 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(unlimited=0),
             "A process the agent starts may start more processes — 0 removes the limit.",
+            first_run=0,
+            first_run_because=(
+                "No process cap: RLIMIT_NPROC counts every process the user runs, so a cap "
+                "breaks a busy host with 'cannot fork'; per-subtree containment is the cgroup "
+                "tier."
+            ),
         ),
     },
     "sandbox.max_rss_mb": {
@@ -366,6 +383,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_raised(unlimited=0),
             "A process the agent starts may use more memory — 0 removes the limit.",
             shows=counted("MB"),
+            first_run=0,
+            first_run_because=(
+                "No address-space cap: RLIMIT_AS is coarse and breaks memory-mapped "
+                "toolchains, so it is the owner's to opt into."
+            ),
         ),
     },
     # Opt into the Linux-only second enforcement tier (a transient systemd user
@@ -378,6 +400,12 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(False),
             "Processes the agent starts stop being wrapped in a cgroup scope, so their limits "
             "no longer cover the processes they start in turn.",
+            first_run=False,
+            first_run_because=(
+                "Opt-in and Linux-only: a no-op where no systemd user manager runs (macOS, "
+                "most containers), and with no process or memory ceiling set a scope carries "
+                "no limit."
+            ),
         ),
     },
     # The declared-needs seam for the child-env allowlist. Names only; the
@@ -390,6 +418,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_added(),
             "Processes the agent starts inherit the added environment variables (names on "
             "the credential floor are still withheld).",
+            first_run=[],
         ),
     },
     # Bounds on the turn-bound file checkpoint store. Only the
@@ -410,6 +439,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             "refused in a run nobody watches unless your own rules allow it. Force pushes "
             "without an explicit lease, mirrors, deletes, --all, --tags, --prune and "
             "--no-verify stay refused.",
+            first_run=False,
         ),
     },
     "security.denied_commands": {
@@ -420,6 +450,12 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_removed(),
             "The agent may run commands the removed pattern used to block (the built-in "
             "denylist still applies).",
+            first_run=[],
+            first_run_because=(
+                "None of the owner's own patterns until she adds one: the built-in shell "
+                "denylist always applies, and a denylist's narrowest value, everything, "
+                "cannot be written."
+            ),
         ),
     },
     "security.egress": {
@@ -429,6 +465,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             "The agent's outbound fetches, scrapes and webhooks can reach an address the egress "
             "guard blocked before — a private or LAN address, or a host you had denied — and its "
             "shell commands, and the programs apps start, reach a host you add without asking.",
+            first_run=EgressConfig(),
         ),
     },
     # Flipping this changes where NEW credentials are written; it deliberately does
@@ -443,6 +480,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             # .env, and turning the request off keeps them there once one does.
             "New credentials will be saved to the .env file (mode 0600), and not to the OS "
             "keychain even where one is available.",
+            first_run=False,
+            first_run_because=(
+                "Credentials are kept in the home's .env at mode 0600: the OS keychain "
+                "prompts and differs per system, and some hosts have no secret service."
+            ),
         ),
     },
     # The per-server elicitation grant. A `str_list` and not a bool, because the
@@ -457,6 +499,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_added(),
             "The added MCP server will be able to interrupt its own tool calls to ask you "
             "questions.",
+            first_run=[],
         ),
     },
     # Per place, like the elicitation grant: each id is one folder or sign-in outside the
@@ -467,6 +510,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_added(),
             "PersonalClaw will read the place you added, which is outside its own home.",
+            first_run=[],
         ),
     },
     # The runtime-editable guardrail subset. Incident is
@@ -480,6 +524,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_raised(unlimited=0),
             "A single run may spend more tokens — 0 removes the limit.",
             shows=counted("tokens"),
+            first_run=0,
+            first_run_because=(
+                "No ceiling until the owner sets one, so an existing home's unattended work "
+                "is never capped on upgrade; a ceiling is the owner's to choose."
+            ),
         ),
     },
     "guardrails.budgets.max_tokens_per_day": {
@@ -490,6 +539,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_raised(unlimited=0),
             "The agent may spend more tokens per day — 0 removes the limit.",
             shows=counted("tokens"),
+            first_run=0,
+            first_run_because=(
+                "No ceiling until the owner sets one, so an existing home's unattended work "
+                "is never capped on upgrade; a ceiling is the owner's to choose."
+            ),
         ),
     },
     "guardrails.budgets.max_dollars_per_day": {
@@ -500,6 +554,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_raised(unlimited=0),
             "The agent may spend more money per day — 0 removes the limit.",
             shows=in_dollars,
+            first_run=0.0,
+            first_run_because=(
+                "No ceiling until the owner sets one, so an existing home's unattended work "
+                "is never capped on upgrade; a ceiling is the owner's to choose."
+            ),
         ),
     },
     "guardrails.breaker.failure_threshold": {
@@ -528,6 +587,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(),
             "A run may fail more tool calls in a row before it is stopped.",
+            first_run=30,
+            first_run_because=Sized(
+                30,
+                (
+                    "A sized limit: a run is stopped after this many failed tool calls in a row, "
+                    "and a lower one stops ordinary retries."
+                ),
+            ),
         ),
     },
     "guardrails.scan_mode": {
@@ -538,6 +605,12 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             "Secrets or personal data found in a prompt bound for a remote model provider get "
             "less protection — 'redact' replaces them, 'warn' only logs them.",
             shows=named({"block": "Block", "redact": "Redact", "warn": "Warn"}),
+            first_run="redact",
+            first_run_because=(
+                "Secrets are substituted and the call goes on: 'block' would refuse every "
+                "remote model call that carries a secret-like string. It is never the leaky "
+                "'warn'."
+            ),
         ),
     },
     # Model routing — the runtime-editable
@@ -647,6 +720,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(True),
             "Your home starts syncing off this machine through the configured transport.",
             shows=_sync_switch,
+            first_run=False,
         ),
     },
     "durability.sync_transport": {
@@ -656,6 +730,8 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_changed(),
             "Sync will send your home through a different transport.",
             shows=_transport_named,
+            first_run="",
+            first_run_because=("No transport is chosen, so sync stays idle."),
         ),
     },
     "durability.sync_stale_after_secs": {"type": "int", "min": 30, "max": 86400},
@@ -677,6 +753,12 @@ _EDITABLE_CONFIG: dict[str, dict] = {
                     "auto": "Automatic (per transport)",
                     "off": "Never encrypt",
                 }
+            ),
+            first_run="auto",
+            first_run_because=(
+                "Sync is off until it is turned on; 'auto' then encrypts for cloud storage "
+                "and shared folders and not for a private git repo, and with no passphrase "
+                "sync stops rather than send plain data."
             ),
         ),
     },
@@ -711,6 +793,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(True),
             "The triage digest may act on items by itself, up to its per-run cap, without "
             "asking you first.",
+            first_run=False,
         ),
     },
     "proactive.max_auto_actions_per_run": {
@@ -720,6 +803,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(),
             "The triage digest may take more actions by itself in each run.",
+            first_run=5,
+            first_run_because=Sized(
+                5,
+                (
+                    "A sized cap on what one run carries out on its own, and carrying out is off "
+                    "until it is turned on."
+                ),
+            ),
         ),
     },
     "proactive.classifier_gate_enabled": {"type": "bool"},
@@ -751,6 +842,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(True),
             "External access turns on: every surface that is switched on accepts requests "
             "from clients holding one of its tokens.",
+            first_run=False,
         ),
     },
     "external_access.openai.enabled": _external_surface("OpenAI-compatible API"),
@@ -765,6 +857,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(),
             "External clients may send more requests per second before they are limited.",
+            first_run=1.0,
+            first_run_because=Sized(
+                1.0,
+                (
+                    "A sized rate for an inbound surface, and every surface is off until it is "
+                    "turned on."
+                ),
+            ),
         ),
     },
     "external_access.rate_burst": {
@@ -774,6 +874,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(),
             "External clients may send a larger burst of requests before they are limited.",
+            first_run=20,
+            first_run_because=Sized(
+                20,
+                (
+                    "A sized rate for an inbound surface, and every surface is off until it is "
+                    "turned on."
+                ),
+            ),
         ),
     },
     "external_access.rate_concurrent": {
@@ -783,6 +891,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(),
             "External clients may keep more requests running at once.",
+            first_run=4,
+            first_run_because=Sized(
+                4,
+                (
+                    "A sized rate for an inbound surface, and every surface is off until it is "
+                    "turned on."
+                ),
+            ),
         ),
     },
     "external_access.auto_disable_after_breaches": {
@@ -793,6 +909,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_raised(unlimited=0, unlimited_reads="Never"),
             "An external surface tolerates more breaches before it switches itself off — 0 "
             "means it never does.",
+            first_run=10,
+            first_run_because=Sized(
+                10,
+                (
+                    "A sized rate for an inbound surface, and every surface is off until it is "
+                    "turned on."
+                ),
+            ),
         ),
     },
     # The capture surface's two operator knobs. Both are
@@ -823,6 +947,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_added(),
             "The capture surface may forward requests to the added upstream hosts.",
+            first_run=[],
         ),
     },
     # Entity linking. Runtime-editable: turning it off
@@ -908,6 +1033,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(False),
             "Unattended runs may start on an external runner whose adapter has not been "
             "verified.",
+            first_run=False,
+            first_run_because=(
+                "Off so an upgrade does not start refusing existing unattended runs; a config "
+                "that cannot be read turns it on (config.loader.CONFIG_ON_DISCARDED_READ)."
+            ),
         ),
     },
     # How long a runner's measured health evidence counts as current. Bounded
@@ -944,6 +1074,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             "On every confirmed failure, the companion will open a pclaw/selfqa-<sha> branch "
             "in your watched repository carrying a proposed diff — with no further "
             "confirmation.",
+            first_run=False,
         ),
     },
     "agent.self_qa.max_scenarios_per_fire": {"type": "int", "min": 1, "max": 20},
@@ -1240,6 +1371,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(True),
             "Password sign-in becomes a way in: anyone who can reach this dashboard can try a "
             "username and password, up to the lockout limit.",
+            first_run=False,
         ),
     },
     "auth.require_totp": {
@@ -1248,6 +1380,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(False),
             "Signing in with just a username and password will be enough — the authenticator "
             "code will no longer be required.",
+            first_run=False,
+            first_run_because=(
+                "On before a TOTP secret is set up makes login impossible, and login is off "
+                "until it is turned on."
+            ),
         ),
     },
     "auth.session_ttl": {
@@ -1258,6 +1395,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_longer(),
             "A signed-in browser stays signed in longer before it must sign in again.",
+            first_run="30d",
+            first_run_because=Sized(
+                "30d",
+                (
+                    "A sign-in lasts a month, at most 90 days: login is off until it is turned "
+                    "on, and the local token link is the way in."
+                ),
+            ),
         ),
     },
     "auth.lockout_threshold": {
@@ -1267,6 +1412,11 @@ _EDITABLE_CONFIG: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_raised(),
             "More wrong passwords are allowed before sign-in is locked.",
+            first_run=5,
+            first_run_because=Sized(
+                5,
+                ("A sized limit: a lower one locks the owner out after ordinary typos."),
+            ),
         ),
     },
     "auth.lockout_window": {
@@ -1275,6 +1425,14 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_shorter(),
             "A lockout ends sooner and failed attempts are forgotten sooner, so more guesses "
             "fit into the same time.",
+            first_run="15m",
+            first_run_because=Sized(
+                "15m",
+                (
+                    "A sized window: a longer one keeps the owner locked out longer after "
+                    "ordinary typos."
+                ),
+            ),
         ),
     },
     # Platform-legibility toggles (Discover tips, context adapters).
@@ -1313,6 +1471,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(True),
             "The agent may drive your own browser through the connector, with the sites you "
             "are signed in to.",
+            first_run=False,
         ),
     },
     # Mobile push — which transport carries a CONTENT-FREE

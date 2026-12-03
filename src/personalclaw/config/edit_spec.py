@@ -188,6 +188,34 @@ def named(labels: Mapping[str, str]) -> Callable[[Any], str]:
     return reads
 
 
+class _Undeclared:
+    """A control that declares no first-run value: the walking test refuses it."""
+
+    def __repr__(self) -> str:
+        return "UNDECLARED"
+
+
+#: The :attr:`SecurityControl.first_run` of a control that declared none.
+UNDECLARED: Any = _Undeclared()
+
+
+@dataclass(frozen=True)
+class Sized:
+    """Why a first-run value is a size someone chose: the bound itself, and why it is that big.
+
+    A number such as a rate, a threshold or a lifetime is not the narrowest value its control
+    can hold, and no reason in prose says which number it was written for. Carrying the bound
+    means a change to the number does not pass until its reason is moved with it
+    (``tests/test_every_security_control_falls_back_to_its_declared_first_run_value.py``).
+    """
+
+    bound: Any
+    why: str
+
+    def __str__(self) -> str:
+        return f"{self.why} (sized at {self.bound!r})"
+
+
 @dataclass(frozen=True)
 class SecurityControl:
     """A field that is part of the owner's security posture.
@@ -209,6 +237,15 @@ class SecurityControl:
     loosens: Callable[[Any, Any], bool]
     consent: str
     shows: Callable[[Any], str] | None = None
+    #: What the control holds on a home where it was never set: the value the loader, the
+    #: gateway and the config API all fall back to. Declared beside the control, so a fallback
+    #: that drifts from it, or a control that declares none, is caught
+    #: (``tests/test_every_security_control_falls_back_to_its_declared_first_run_value.py``).
+    first_run: Any = UNDECLARED
+    #: Why :attr:`first_run` is not the narrowest value the control can hold, when it is not: a
+    #: tighter value locks the owner out, breaks ordinary work, or cannot be written. Empty when
+    #: it is the narrowest; a :class:`Sized` when the value is a size someone chose.
+    first_run_because: "str | Sized" = ""
 
     def loosening(self, current: Any, new: Any) -> LooseningAsk | None:
         """What the owner is asked when writing *new* over *current* loosens this control, or

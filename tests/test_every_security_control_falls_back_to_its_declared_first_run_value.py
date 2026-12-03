@@ -1,0 +1,296 @@
+"""Every security control falls back, on a home that never set it, to the value it declares.
+
+The owner's Approval mode had never been set, and Settings showed "Ask each time", the narrowest
+value it can hold: a home that never chose is held to its safe default. So every
+``SecurityControl`` declares that value beside itself (``first_run``), and, when it is not the
+narrowest value the control can hold, why (``first_run_because``): a tighter one locks the owner
+out, breaks ordinary work, or cannot be written. This walks every control, a new one included, and
+fails when one declares no first-run value, when a home that never set it reads anything else (the
+loaded config the gateway runs on, the config API Settings reads, an automation step's reading, an
+agent that never set the field, a run whose overlay never set the knob), or when a value that is
+not the narrowest says nothing of why, or one that is says something.
+
+``tests/rails/test_every_security_control_is_walked_for_its_first_run_value_tree.py`` holds the
+walk to every module that declares a control.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from typing import Any
+
+import pytest
+
+from personalclaw import automation_posture
+from personalclaw.config import editable
+from personalclaw.config.edit_spec import UNDECLARED, SecurityControl, Sized
+from personalclaw.dashboard.handlers import agents
+from personalclaw.workflows import supervisor_policy
+
+CONFIG = "config"
+STEP = "automation step"
+AGENT = "agent profile"
+AGENT_FILE = "agent runtime file"
+RUN = "run override"
+PROBE_AGENT = "first-run-probe"
+
+
+def _controls() -> list[tuple[str, str, dict, SecurityControl]]:
+    """Every security control, where it is declared: the editable config's fields, an
+    automation step's posture keys, an agent's fields in its profile and in the agent CLI's
+    runtime file, and a run's policy overlay."""
+    tables = (
+        (CONFIG, editable._EDITABLE_CONFIG),
+        (STEP, automation_posture.POSTURE_SPECS),
+        (AGENT, agents._AGENT_FIELD_SPECS),
+        (AGENT_FILE, agents._AGENT_DETAIL_PATCH_SPECS),
+    )
+    found = [
+        (where, key, spec, spec["security"])
+        for where, table in tables
+        for key, spec in table.items()
+        if isinstance(spec.get("security"), SecurityControl)
+    ]
+    found += [
+        (RUN, key, {"type": "int"}, control)
+        for key, control in supervisor_policy.POLICY_OVERRIDE_SECURITY.items()
+        if isinstance(control, SecurityControl)
+    ]
+    return found
+
+
+CONTROLS = _controls()
+IDS = [f"{where}:{key}" for where, key, _spec, _control in CONTROLS]
+
+
+def _plain(value: Any) -> Any:
+    """A value as the config API sends it: a nested config (the egress posture) as its fields."""
+    return dataclasses.asdict(value) if dataclasses.is_dataclass(value) else value
+
+
+def _at(tree: Any, dotted: str) -> Any:
+    for part in dotted.split("."):
+        tree = tree[part] if isinstance(tree, dict) else getattr(tree, part)
+    return tree
+
+
+@pytest.fixture
+def never_set(tmp_path, monkeypatch):
+    """A home whose config file sets nothing: what a first run reads."""
+    from personalclaw.config.loader import AppConfig, config_dir
+
+    home = config_dir()
+    # One agent, set to nothing: what an agent that never set a field holds.
+    (home / "config.json").write_text(json.dumps({"agents": {PROBE_AGENT: {}}}), encoding="utf-8")
+    loaded = AppConfig.load()
+    return loaded, loaded.to_dict()
+
+
+def _unset(where: str, key: str, never_set: tuple[Any, dict]) -> list[tuple[str, Any]]:
+    """What each reader of the control reads on a home that never set it."""
+    if where == STEP:
+        return [("the step's reading", automation_posture._posture_value({}, key))]
+    if where == RUN:
+        # The knob as the engine reads an overlay that never set it; a loop under that overlay
+        # stops at its template's own cap.
+        assert supervisor_policy.loop_cycle_cap({"max_iterations": 7}, {}) == 7
+        return [
+            ("the engine's reading", supervisor_policy.loop_iteration_cap({})),
+            ("a run with no overlay", supervisor_policy.loop_iteration_cap(None)),
+        ]
+    if where == AGENT_FILE:
+        # What the write path compares a runtime file that omits the key against.
+        return [("the runtime file's default", agents._PROFILE_DEFAULTS[key])]
+    loaded, payload = never_set
+    if where == AGENT:
+        return [
+            ("the profile's default", agents._PROFILE_DEFAULTS[key]),
+            ("the loaded agent", getattr(loaded.agents[PROBE_AGENT], key)),
+            ("the config API's payload", payload["agents"][PROBE_AGENT][key]),
+        ]
+    return [
+        ("the loaded config", _plain(_at(loaded, key))),
+        ("the config API's payload", _at(payload, key)),
+    ]
+
+
+def _candidates(spec: dict, control: SecurityControl, unset: Any) -> list[Any]:
+    """Values the control can hold, beside *unset*, to read which of them is tighter."""
+    order = getattr(control.loosens, "strict_to_loose", None)
+    if order is not None:
+        return list(order)
+    kind = spec.get("type")
+    if kind == "bool":
+        return [True, False]
+    if kind == "enum":
+        return list(spec.get("values", ()))
+    if kind == "str" and spec.get("values"):
+        return list(spec["values"])
+    if kind == "str":
+        return ["", "x", unset]
+    if kind in ("int", "float") and isinstance(unset, (int, float)):
+        return [0, 1, unset / 2 if kind == "float" else unset // 2, unset, unset * 2 + 1]
+    if kind == "str_list":
+        return [[], ["x"]]
+    if kind == "duration":
+        return ["1m", "15m", "1h", "1d", "30d", "90d"]
+    return []
+
+
+#: A loop template the overlay's cap is read against: the control judges the cycles a loop
+#: would stop at (``supervisor_policy._OVERRIDE_READERS``), not the knob's own number.
+TEMPLATE_LOOP = {"max_iterations": 6}
+
+
+def _tighter(where: str, spec: dict, control: SecurityControl, unset: Any) -> list[Any]:
+    """The values the control can hold that are tighter than *unset*: writing *unset* over one
+    of them would loosen the control."""
+    if where == RUN:
+        read = supervisor_policy._OVERRIDE_READERS["max_cycles"]
+        at = read(TEMPLATE_LOOP, {"max_cycles": unset} if unset else {})
+        return [
+            k for k in (1, 3, 6, 30) if control.loosens(read(TEMPLATE_LOOP, {"max_cycles": k}), at)
+        ]
+    return [
+        w for w in _candidates(spec, control, unset) if w != unset and control.loosens(w, unset)
+    ]
+
+
+def _sized(spec: dict, control: SecurityControl) -> bool:
+    """Whether the first-run value is a size: a number or a lifetime other than the zero that
+    means "none" or "no limit"."""
+    kind = spec.get("type")
+    return kind in ("int", "float", "duration") and control.first_run not in (0, 0.0, "")
+
+
+def test_the_walk_holds_every_control() -> None:
+    """Vacuity: the walk reads both places a control is declared, the owner's case among them."""
+    assert len(CONTROLS) >= 50, IDS
+    assert f"{CONFIG}:agent.approval_mode" in IDS and f"{STEP}:capability" in IDS
+    assert {f"{AGENT}:approval_mode", f"{AGENT}:tools", f"{AGENT_FILE}:tools"} <= set(IDS)
+    assert f"{RUN}:max_cycles" in IDS
+
+
+@pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
+def test_each_control_declares_its_first_run_value(where, key, spec, control) -> None:
+    assert control.first_run is not UNDECLARED, (
+        f"{where} {key} declares no first-run value: say what a home that never set it holds "
+        "(SecurityControl.first_run)"
+    )
+
+
+@pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
+def test_a_home_that_never_set_it_reads_its_declared_value(
+    where, key, spec, control, never_set
+) -> None:
+    for reader, value in _unset(where, key, never_set):
+        assert value == _plain(control.first_run), (
+            f"{where} {key}: {reader} falls back to {value!r}, not the declared first-run value "
+            f"{control.first_run!r}"
+        )
+
+
+@pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
+def test_a_first_run_value_that_is_not_the_narrowest_says_why(where, key, spec, control) -> None:
+    tighter = _tighter(where, spec, control, control.first_run)
+    if tighter:
+        assert str(control.first_run_because).strip(), (
+            f"{where} {key} starts at {control.first_run!r}, and {tighter!r} is tighter: say why "
+            "a home that never set it is not held to the narrowest value "
+            "(SecurityControl.first_run_because)"
+        )
+    else:
+        assert not control.first_run_because, (
+            f"{where} {key} starts at its narrowest value, {control.first_run!r}, so it gives no "
+            "reason: drop first_run_because"
+        )
+
+
+@pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
+def test_a_sized_first_run_value_names_its_size(where, key, spec, control) -> None:
+    """A number someone chose gives its reason as a :class:`Sized` that carries the number, so a
+    change to the number fails here until its reason is moved with it."""
+    because = control.first_run_because
+    if isinstance(because, Sized):
+        assert because.bound == control.first_run, (
+            f"{where} {key} starts at {control.first_run!r} but its reason was written for "
+            f"{because.bound!r}: say why the new size is right, and move the bound with it"
+        )
+        assert because.why.strip(), f"{where} {key}: a size with no reason"
+    elif _tighter(where, spec, control, control.first_run) and _sized(spec, control):
+        pytest.fail(
+            f"{where} {key} starts at the size {control.first_run!r}: give its reason as "
+            "Sized(bound, why), so a change to the size is seen in review"
+        )
+
+
+@pytest.fixture
+def discarded(tmp_path, monkeypatch):
+    """A home whose config file cannot be read: what the gateway holds until it is repaired."""
+    from personalclaw.config.loader import AppConfig, config_dir, config_discard
+
+    (config_dir() / "config.json").write_text("{not json", encoding="utf-8")
+    loaded = AppConfig.load()
+    assert config_discard() is not None, "the unreadable file was not discarded"
+    return loaded
+
+
+@pytest.mark.parametrize(
+    "where, key, spec, control",
+    [c for c in CONTROLS if c[0] == CONFIG],
+    ids=[i for i in IDS if i.startswith(f"{CONFIG}:")],
+)
+def test_a_discarded_read_holds_the_declared_value_and_never_a_looser_one(
+    where, key, spec, control, discarded
+) -> None:
+    """An unreadable config file holds each control at its first-run value, or at the value
+    ``CONFIG_ON_DISCARDED_READ`` declares for it, which is never looser."""
+    from personalclaw.config.loader import CONFIG_ON_DISCARDED_READ
+
+    held = _plain(_at(discarded, key))
+    declared = CONFIG_ON_DISCARDED_READ.get(key, control.first_run)
+    assert held == _plain(
+        declared
+    ), f"{key}: a discarded read holds {held!r}, not the declared {declared!r}"
+    assert not control.loosens(_plain(control.first_run), _plain(declared)), (
+        f"{key}: a discarded read holds {declared!r}, looser than its first-run value "
+        f"{control.first_run!r}"
+    )
+
+
+def test_the_discarded_read_declares_only_controls():
+    """Vacuity: every value the discarded read declares is a control the walk reads."""
+    from personalclaw.config.loader import CONFIG_ON_DISCARDED_READ
+
+    walked = {key for where, key, _spec, _control in CONTROLS if where == CONFIG}
+    assert CONFIG_ON_DISCARDED_READ and set(CONFIG_ON_DISCARDED_READ) <= walked
+
+
+def test_an_agent_that_never_set_its_tools_or_mode_still_asks_before_a_write() -> None:
+    """The reason the profile's tool list may start at every tool: a chat with an agent that never
+    set its tools or its approval mode, under the global mode's first-run value, is seeded with no
+    trust, so each call that needs approval asks."""
+    from personalclaw.dashboard.chat_runner import _apply_approval_floor
+    from personalclaw.dashboard.state import _ChatSession
+
+    assert (
+        agents._PROFILE_DEFAULTS["tools"] == [] and agents._PROFILE_DEFAULTS["approval_mode"] == ""
+    )
+    session = _ChatSession("chat-first-run-probe")
+    session.agent = PROBE_AGENT
+    _apply_approval_floor(
+        session,
+        session_key=session.key,
+        agent_approval_mode=agents._PROFILE_DEFAULTS["approval_mode"],
+        global_approval_mode=editable._EDITABLE_CONFIG["agent.approval_mode"]["security"].first_run,
+    )
+    assert not session._trust and not session._trust_reads, "a never-set agent was trusted"
+    assert session._trust_from_floor == ""
+
+
+def test_approval_mode_starts_by_asking() -> None:
+    """The owner's case, by name: a home that never set its Approval mode asks each time."""
+    approval = editable._EDITABLE_CONFIG["agent.approval_mode"]["security"]
+    assert approval.first_run == "interactive"
+    assert approval.first_run_because == ""
