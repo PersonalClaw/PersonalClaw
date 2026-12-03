@@ -212,6 +212,7 @@ async def test_switching_one_capability_changes_that_one_alone(tmp_path, built) 
             "on": False,
             "status": "off",
             "reason": "",
+            "repair": None,
         }
         assert built.log == [f"-{APP}/search"], "only that capability is torn down"
         assert _running() == {"inbox": True, "search": False, "sync": False}

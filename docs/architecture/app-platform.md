@@ -1058,19 +1058,66 @@ media kind among its `capabilities` is `running`, so switching off a model app's
 stops the image, video, embedding and speech adapters it served. A kind no capability declares
 is the app's own. A switch counts as a change of the scanners (`media_scanners.generation`), so
 a registry that keeps what it built rebuilds, and the speech registries drop an adapter its app
-no longer builds. A native app's capabilities are always on. A settings save retries a capability that failed only
+no longer builds. A model type, discovery catalog or media catalog a model app registers as it
+loads (`register_type`, `register_catalog`, `register_media_catalog`) belongs the same way to its
+model capabilities of that provider type (`model_provider_type`): the type and its catalog act
+while one declaring `chat` runs, a media catalog while one declaring its kind does. A held
+instance's build is refused with the sentence that says which capability holds it and why
+(`app_code.held`, answered by `capability_switches.registration_refusal`). The transcription,
+speech and image adapters core builds for each OpenAI-family account
+(`use_cases.openai_family_providers(kind=...)`) follow its type's app the same way: an account
+whose app does not serve that kind now is left out before its stored key is read, and the
+registries drop the adapter they built for it. A native app's capabilities are always on. A settings save retries a capability that failed only
 while it is switched on.
+
+A capability may name, in `needs`, other capabilities of its app it cannot act without (a channel
+app's trigger listens on its chat's connection); the manifest refuses an id that is not the app's,
+the capability itself, or a cycle. Switched on while a need is not running, it is not built and is
+`blocked`, naming the need ("It needs Mail in your Inbox, which is not running."); once the need
+runs it is built, and when the need stops it is torn down first and blocked again. A need is
+never switched on for the owner, and a blocked capability switched off is off. An account's
+connection is a `connection` provider: the shared runtime (a socket, receiver or poller) its
+capabilities `need`, so a trigger keeps listening with the chat off. It has no switch (install
+writes none, and the switch routes refuse it with 409); it starts before the first capability
+that needs it is built and stops after the last one is torn down, and one that fails to start
+leaves them blocked, naming it. The app's capabilities reach the runtime through the app's own
+code, and its health is the account's (`personalclaw.sdk.health`). `/api/apps` lists it with
+`switch: false`.
 
 What a capability is doing is read in one place, `capability_status`: its switch (`on`) beside
 its effective state, `off` (it or its app is switched off), `needs_setup` (an account field it
 requires is empty), `starting`, `running`, `failed` (with the sentence its build failed with) or
-`unavailable` (the availability check's reason, as last measured: a status read starts no check).
+`unavailable` (the availability check's reason, as last measured: a status read starts no check)
+or `blocked` (a capability it needs is not running).
 Each `/api/apps` row's `capabilities` carry `on`, `status` and `reason`, and the row's
 `capabilitySummary` is the app's one line about them ("2 of 3 capabilities running · Mail in your
 Inbox failed: the token was refused"); the switch routes answer with the same reading, and so
 does the Doctor's `apps.capabilities` check (`resilience/app_probes.py`): a line per enabled app,
 failing on a capability whose build failed or that cannot run here, or on switches that couldn't
 be read, while a capability switched off reads as off.
+
+A capability that is on but cannot act (`failed`, `unavailable`, `needs_setup` or `blocked`)
+names its repair: each row's capability carries `repair: {sentence, action: {kind, label,
+capability}}`, and `null` while it runs or is off. `failed` names Retry, `unavailable` Check again
+(the availability recheck, `POST /api/providers/{name}/availability`), `needs_setup` Open
+settings, and `blocked` the repair of what it waits on, followed to the first capability that is
+not itself waiting: "Switch on Mail in your Inbox" for one switched off, "Retry Mail in your
+Inbox" for one that failed, and Retry for a connection that is not running, through what needs it.
+`POST /api/apps/{name}/capabilities/{capability}/retry` (owner only) builds a failed capability
+again, or a failed connection for what is switched on and needs it; it refuses one that has not
+failed (409), so it never switches anything on. While a capability cannot act its own actions are
+refused: what its build registered is gone, and a scheduled job of it does not start
+(`app_crons.start_job`: "the scheduled job waits: Mail Kit's Mail in your Inbox failed: …").
+Its repair, its switch and its settings stay usable. `paused`, the app's Pause and spending cap
+(#3865), joins these states when it lands.
+
+The registry follows the availability board (`providers/availability_follow.py`, subscribed at
+boot): an `unavailable` answer for a built capability takes it down at once through the owner's
+switch-off path, keeping its switch, and one measured unavailable before it is built is not built,
+so nothing of it can be called while it reads `unavailable` with Check again. An `available`
+answer builds it again once the board has read available for a settling interval (60 s, doubled
+after each flip back, up to 30 min), so a check that flips rebuilds once; the owner's Check again
+builds at once. A check that failed or timed out (`unknown`) changes nothing.
 
 A capability may declare its own check of the settings a form saves for it (`settingsCheck`,
 `module.path:function`, resolved as `implementation` is; core feature `settings-check`). Every

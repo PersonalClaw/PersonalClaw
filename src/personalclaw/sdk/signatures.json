@@ -6690,7 +6690,8 @@
     {"annotation": "list[str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "renamedFrom"},
     {"annotation": "list[str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "requiresAccountFields"},
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "settingsCheck"},
-    {"annotation": "bool", "default": "True", "kind": "positional_or_keyword", "name": "startsOn"}
+    {"annotation": "bool", "default": "True", "kind": "positional_or_keyword", "name": "startsOn"},
+    {"annotation": "list[str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "needs"}
    ],
    "returns": "None"
   },
@@ -7852,6 +7853,14 @@
      {"annotation": "str", "kind": "positional_or_keyword", "name": "name"}
     ],
     "returns": "ProviderEntry"
+   },
+   "held": {
+    "kind": "method",
+    "params": [
+     {"annotation": "str", "kind": "positional_or_keyword", "name": "type_"},
+     {"annotation": "str", "kind": "keyword_only", "name": "kind"}
+    ],
+    "returns": "str"
    },
    "list_entries": {
     "kind": "method",

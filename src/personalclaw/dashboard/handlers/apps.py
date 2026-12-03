@@ -9,6 +9,7 @@ The lifecycle layer exposed over HTTP, plus the backend reverse-proxy:
     POST   /api/apps/{name}/enable        — enable (run onEnable, register)
     POST   /api/apps/{name}/disable       — disable
     POST   /api/apps/{name}/capabilities/{capability}/on|off — one capability's own switch
+    POST   /api/apps/{name}/capabilities/{capability}/retry — build a failed capability again
     POST   /api/apps/{name}/update        — atomic update from source
     DELETE /api/apps/{name}               — deactivate | ?remove=1 remove-keep-data
                                             | ?force=1 remove-everything (dep ledger)

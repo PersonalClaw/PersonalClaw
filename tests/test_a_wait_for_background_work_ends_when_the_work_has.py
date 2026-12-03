@@ -171,3 +171,18 @@ def test_the_rail_sees_a_wait_for_a_set_to_empty_and_passes_one_for_its_tasks() 
         "        await asyncio.gather(*pending, return_exceptions=True)\n"
     )
     assert _waits_for_a_set_to_empty(replacement) == []
+
+
+def test_the_availability_follower_idles_when_its_last_step_has_only_just_finished() -> None:
+    """The follower's wait for its teardowns and builds (``AvailabilityFollower.idle``) ends once
+    they have, even when the last has only just finished and its set still holds it."""
+    from personalclaw.providers.availability_follow import AvailabilityFollower
+
+    async def work() -> None:
+        follower = AvailabilityFollower()
+        task = _held(follower._tasks, _nothing())  # held as `_run` holds a step
+        await asyncio.sleep(0)  # it runs to its end in this pass; its callback waits for the next
+        assert task.done() and task in follower._tasks, "premise: finished, still held"
+        await follower.idle()
+
+    assert _ends(work), "the follower's idle spun on a finished step its set still held"

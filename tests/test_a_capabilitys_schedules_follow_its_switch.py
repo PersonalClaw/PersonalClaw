@@ -178,3 +178,87 @@ def test_consent_says_a_job_of_a_capability_that_starts_off_is_not_turned_on() -
     assert {c["name"]: c["scheduled"] for c in off["crons"]} == {"digest": False, "tidy": True}
     on = describe(AppManifest.from_dict(_with_impl(_manifest(crons))))
     assert {c["name"]: c["scheduled"] for c in on["crons"]} == {"digest": True, "tidy": True}
+
+
+class _Spawner:
+    """Stands in for the gateway's subagents: records each job that starts."""
+
+    def __init__(self) -> None:
+        self.started: list[str] = []
+
+    def spawn(self, task: str, **_: Any) -> object:
+        self.started.append(task)
+        return object()
+
+
+def _start(trigger_id: str = DIGEST) -> tuple[Any, str, _Spawner]:
+    from personalclaw.apps.app_crons import start_job
+
+    spawner = _Spawner()
+    info, why = start_job(
+        APP,
+        task="Sum up the new mail.",
+        agent="",
+        model=None,
+        max_turns=1,
+        trigger_id=trigger_id,
+        title="Digest",
+        subagents=spawner,
+    )
+    return info, why, spawner
+
+
+def _not_running(capability: str, **state: Any) -> None:
+    """The capability switched on but not running, as a failed build or a missing need leaves
+    it."""
+    reg = registry_module.get_provider_registry()
+    reg.disable(APP, capability)
+    rec = reg.get(APP, capability)
+    assert rec is not None
+    for field, value in state.items():
+        setattr(rec, field, value)
+
+
+def test_a_job_of_a_capability_that_failed_does_not_start_and_says_why(home) -> None:
+    _install(home)
+    info, _, spawner = _start()
+    assert info is not None and spawner.started, "running: its job starts"
+    _not_running("inbox", error="the token was refused")
+    info, why, spawner = _start()
+    assert info is None and not spawner.started, "switched on but failed: its job does not act"
+    assert why == (
+        "the scheduled job waits: Mail Kit's Mail in your Inbox failed: the token was refused."
+    )
+    info, _, spawner = _start(TIDY)
+    assert info is not None and spawner.started, "the app's own job belongs to no capability"
+
+
+def test_a_job_of_a_blocked_capability_does_not_start(home) -> None:
+    _install(home)
+    _not_running("inbox", blocked="It needs Keep the mail connection open, which is not running.")
+    info, why, spawner = _start()
+    assert info is None and not spawner.started
+    assert why.startswith("the scheduled job waits: Mail Kit's Mail in your Inbox is blocked"), why
+
+
+def test_a_job_of_a_capability_measured_unavailable_does_not_start(home, monkeypatch) -> None:
+    import time
+
+    from personalclaw.providers import availability
+
+    _install(home)
+    board = availability.AvailabilityBoard()
+    monkeypatch.setattr(availability, "_board", board)
+    board._record(
+        APP,
+        "provider:create",
+        availability.Availability(
+            availability.UNAVAILABLE, "ffmpeg is not installed.", time.time()
+        ),
+    )
+    info, why, spawner = _start()
+    assert info is None and not spawner.started
+    assert why == (
+        "the scheduled job waits: Mail Kit's Mail in your Inbox is unavailable: "
+        "ffmpeg is not installed."
+    )

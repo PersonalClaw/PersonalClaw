@@ -46,6 +46,9 @@ class RegisteredProvider:
     #: Whether its last enable was held because an account field it requires is empty (#3842):
     #: ``error`` then says which, and its status reads ``needs_setup``, not ``failed``.
     needs_setup: bool = False
+    #: Why this capability, switched on, is not built: a capability it ``needs`` is not running
+    #: (#3843). Built once its needs run; ``""`` while it runs or is off.
+    blocked: str = ""
 
     def __post_init__(self) -> None:
         if not self.capability:
@@ -155,7 +158,23 @@ class ProviderRegistry:
         """Enable a single capability's record."""
         if ext.enabled:
             return True
+        if _measured_unavailable(ext):
+            # The board measured it unable to run here: it is not built, so nothing of it can be
+            # called, and it reads `unavailable` with its repair until the board says otherwise
+            # (`availability_follow` builds it then).
+            ext.error, ext.blocked, ext.needs_setup = "", "", False
+            logger.info("Not enabling %s: measured unavailable on this machine", ext.key)
+            return False
         ext.needs_setup = False
+        ext.blocked = self._unmet_need(ext)
+        if ext.enabled:
+            # Its need was a connection that started just now, and building what waited for it
+            # built this one too (``_start_waiting``): built once, not over itself.
+            return True
+        if ext.blocked:
+            ext.error = ""
+            logger.info("Not enabling %s: %s", ext.key, ext.blocked)
+            return False
         handler = self._type_handlers.get(ext.provider_config.type)
         if not handler:
             ext.error = f"No type handler for provider type: {ext.provider_config.type}"
@@ -181,6 +200,7 @@ class ProviderRegistry:
             ext.enabled = True
             _changed()
             logger.info("Enabled extension %s (type=%s)", ext.key, ext.provider_config.type)
+            self._start_waiting(ext)
             return True
         except Exception as exc:
             ext.error = str(exc)
@@ -201,10 +221,59 @@ class ProviderRegistry:
         results = [self._enable_one(rec) for rec in records]
         return all(results)
 
+    def _unmet_need(self, ext: RegisteredProvider) -> str:
+        """Why *ext* cannot be built yet: the first capability it ``needs`` that is not running,
+        or ``""``."""
+        for need in ext.provider_config.needs:
+            rec = self._extensions.get(f"{ext.name}/{need}")
+            if rec is not None and not rec.enabled and _runs_on_demand(rec):
+                self._enable_one(rec)  # an account's connection starts for the first that needs it
+            if rec is None or not rec.enabled:
+                return _needs_sentence(rec, need)
+        return ""
+
+    def _block_dependents(self, ext: RegisteredProvider) -> None:
+        """Tear down the running capabilities of *ext*'s app that need it, and block them until
+        it runs again: whatever takes *ext* down (a teardown, or a tool provider refused after it
+        registered) takes them down first (#3843)."""
+        for rec in self.list_for_app(ext.name):
+            if rec.enabled and ext.capability and ext.capability in rec.provider_config.needs:
+                self._disable_one(rec)
+                rec.blocked = _needs_sentence(ext, ext.capability)
+
+    def withdrawn(self, ext: RegisteredProvider) -> None:
+        """*ext* stopped running without a teardown (its tool provider was refused after it
+        registered): what needs it goes down and is blocked, a connection nothing else needs
+        stops, and the state counts as changed."""
+        self._block_dependents(ext)
+        _changed()
+        self._stop_unneeded(ext)
+
+    def _stop_unneeded(self, ext: RegisteredProvider) -> None:
+        """Stop each connection *ext* needed that nothing running of its app needs any more: the
+        last one out stops it (#3843)."""
+        for need in ext.provider_config.needs:
+            rec = self._extensions.get(f"{ext.name}/{need}")
+            if rec is None or not rec.enabled or not _runs_on_demand(rec):
+                continue
+            if not any(
+                other.enabled and need in other.provider_config.needs
+                for other in self.list_for_app(ext.name)
+            ):
+                self._disable_one(rec)
+
+    def _start_waiting(self, ext: RegisteredProvider) -> None:
+        """Build the capabilities of *ext*'s app that were blocked waiting for it."""
+        for rec in self.list_for_app(ext.name):
+            if rec.blocked and ext.capability in rec.provider_config.needs:
+                self._enable_one(rec)
+
     def _disable_one(self, ext: RegisteredProvider) -> None:
-        """Tear down a single capability's live instance."""
+        """Tear down a single capability's live instance, after the capabilities of its app that
+        need it, which are then blocked until it runs again."""
         if not ext.enabled:
             return
+        self._block_dependents(ext)
         handler = self._type_handlers.get(ext.provider_config.type)
         if handler and ext.provider_instance:
             try:
@@ -216,12 +285,15 @@ class ProviderRegistry:
         ext.provider_instance = None
         ext.enabled = False
         _changed()
+        self._stop_unneeded(ext)
         logger.info("Disabled extension %s (type=%s)", ext.key, ext.provider_config.type)
 
     def disable(self, name: str, capability: str | None = None) -> bool:
-        """Disable one capability of app *name*, or every one when *capability* is ``None``."""
+        """Disable one capability of app *name*, or every one when *capability* is ``None``. A
+        capability disabled is off, not blocked: it is not built when its needs come back."""
         for rec in self._selected(name, capability):
             self._disable_one(rec)
+            rec.blocked = ""
         return True
 
     def rebuild(self, name: str, capability: str | None = None) -> None:
@@ -291,6 +363,28 @@ def state_changes() -> int:
 def _changed() -> None:
     global _state_changes  # noqa: PLW0603 — one counter for the process
     _state_changes += 1
+
+
+def _measured_unavailable(rec: RegisteredProvider) -> bool:
+    """Whether the availability board's last answer for *rec* is that it cannot run here. Read as
+    measured: this schedules no check."""
+    from personalclaw.providers.availability import UNAVAILABLE, get_availability_board
+
+    answer = get_availability_board().peek(rec.name, rec.provider_config.implementation)
+    return answer is not None and answer.state == UNAVAILABLE
+
+
+def _runs_on_demand(rec: RegisteredProvider) -> bool:
+    """Whether *rec* has no switch and runs for what needs it (an account's connection)."""
+    from personalclaw.apps.provider_config import NO_SWITCH_TYPES
+
+    return rec.provider_config.type in NO_SWITCH_TYPES
+
+
+def _needs_sentence(need: RegisteredProvider | None, capability: str) -> str:
+    """What a capability blocked on *need* (its record, or ``None`` when its app has none) says."""
+    label = (need.provider_config.label if need is not None else "") or capability
+    return f"It needs {label}, which is not running."
 
 
 def _needs_setup(ext: RegisteredProvider) -> str:
@@ -518,6 +612,7 @@ def _withdraw_tool_provider(ext: RegisteredProvider, provider: Any, sentence: st
     if not remaining:
         ext.provider_instance = None
         ext.enabled = False
+        get_provider_registry().withdrawn(ext)
     ext.error = sentence
 
 
@@ -645,6 +740,26 @@ class ActionTypeHandler(_TypeHandler):
         _providers.pop(name, None)
         if name:
             unregister_action_type(_app_action_type_key(ext.name, str(name)))
+
+
+class ConnectionTypeHandler(_TypeHandler):
+    """An account's connection (#3843): its factory starts the shared runtime (a socket, receiver
+    or poller) and returns it, and the app's capabilities that ``needs`` it reach it through the
+    app's own code, which core starts first and stops last. Nothing is registered anywhere. On
+    teardown its ``stop()`` (or ``close()``) is called when it has one."""
+
+    def create(self, ext: RegisteredProvider) -> Any:
+        from personalclaw.providers.loader import load_factory
+
+        return load_factory(ext)(_settings_of(ext))
+
+    def register(self, ext: RegisteredProvider, instance: Any) -> None:
+        return None
+
+    def deregister(self, ext: RegisteredProvider, instance: Any) -> None:
+        stop = getattr(instance, "stop", None) or getattr(instance, "close", None)
+        if callable(stop):
+            stop()
 
 
 class DutyGateTypeHandler(_TypeHandler):
@@ -1552,6 +1667,7 @@ def get_provider_registry() -> ProviderRegistry:
         _registry.register_type_handler("search", SearchTypeHandler())
         _registry.register_type_handler("action", ActionTypeHandler())
         _registry.register_type_handler("duty_gate", DutyGateTypeHandler())
+        _registry.register_type_handler("connection", ConnectionTypeHandler())
         _registry.register_type_handler("calendar", CalendarTypeHandler())
         _registry.register_type_handler("prompt", PromptTypeHandler())
         _registry.register_type_handler("ocr", OcrTypeHandler())

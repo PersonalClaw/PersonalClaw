@@ -89,7 +89,7 @@ def test_image_gen_refresh_keeps_a_manifest_bundle(monkeypatch):
     from personalclaw.providers import use_cases
 
     monkeypatch.setattr(ir, "_providers", {}, raising=False)
-    monkeypatch.setattr(use_cases, "openai_family_providers", lambda: [], raising=False)
+    monkeypatch.setattr(use_cases, "openai_family_providers", lambda **_: [], raising=False)
 
     bundled = _Bundled("fal")
     stub = _Transient("stub")

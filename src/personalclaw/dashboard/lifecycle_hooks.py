@@ -350,10 +350,15 @@ def register_lifecycle_hooks(app: web.Application) -> None:
         rather than on a page of "checking" cards."""
         try:
             from personalclaw.providers.availability import get_availability_board
+            from personalclaw.providers.availability_follow import get_follower
             from personalclaw.providers.registry import get_provider_registry
 
+            board = get_availability_board()
+            # The registry follows the board from its first answer: a capability measured
+            # unavailable is taken down, and built again once it settles available (#3843).
+            board.subscribe(get_follower().on_answer)
             names = sorted({ext.name for ext in get_provider_registry().list_extensions()})
-            get_availability_board().warm(names)
+            board.warm(names)
         except Exception:
             logger.debug("provider availability warm failed", exc_info=True)
 
@@ -363,7 +368,9 @@ def register_lifecycle_hooks(app: web.Application) -> None:
         """Kill a still-running availability child on gateway stop."""
         try:
             from personalclaw.providers.availability import get_availability_board
+            from personalclaw.providers.availability_follow import get_follower
 
+            get_follower().shutdown()
             await get_availability_board().shutdown()
         except Exception:
             logger.debug("provider availability shutdown failed", exc_info=True)

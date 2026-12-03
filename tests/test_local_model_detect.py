@@ -181,9 +181,16 @@ def served_endpoint():
 
 
 @pytest.fixture
-def ollama_app_loaded(registry):
-    """The Ollama app as the gateway loads it: its type and its catalog in this test's registry."""
+def ollama_app_loaded(registry, monkeypatch):
+    """The Ollama app as the gateway loads it: its type and its catalog in this test's registry.
+
+    With its own provider registry too: an app's type and catalog act only while its capability
+    runs (#3843), so another test's records of the Ollama app, left switched off in this worker,
+    must not decide it. In the gateway the native app's capability is always on."""
     from personalclaw.apps.native_contract import NATIVE_DIR
+    from personalclaw.providers import registry as provider_registry
+
+    monkeypatch.setattr(provider_registry, "_registry", provider_registry.ProviderRegistry())
 
     spec = importlib.util.spec_from_file_location(
         "pc_test_ollama_proposal", NATIVE_DIR / "ollama-models" / "provider.py"
