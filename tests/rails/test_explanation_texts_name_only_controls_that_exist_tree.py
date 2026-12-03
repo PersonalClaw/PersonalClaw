@@ -16,6 +16,7 @@ from dataclasses import fields
 import source_index
 from table_rows import row
 
+from personalclaw import changelog_fragments
 from personalclaw.config.loader import AgentConfig
 
 REPO = source_index.REPO
@@ -59,7 +60,10 @@ def _region(relative: str, start: str, end: str) -> str:
 
 
 def _texts() -> dict[str, str]:
-    changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    # With its files of one change each folded in, as the release prints it.
+    changelog = changelog_fragments.fold(
+        (REPO / "CHANGELOG.md").read_text(encoding="utf-8"), changelog_fragments.read(REPO)
+    )
     start = changelog.index("## [Unreleased]")
     headlines = [line for line in changelog[start:].splitlines() if "Explanations" in line]
     assert headlines, "the CHANGELOG names no Explanations setting, so this reads nothing"

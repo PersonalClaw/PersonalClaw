@@ -748,6 +748,22 @@ def _same_version(py: Path, actual: str, expected: str) -> bool:
     return proc.returncode == 0
 
 
+def _assert_changelog_folded(root: Path, release_version: str) -> None:
+    """The release's tree holds no change's own CHANGELOG file: ``changelog.d/`` is folded into
+    CHANGELOG.md by the release commit (``scripts/changelog.py release``), and a file left there
+    is a line every distribution of the release would leave out of its CHANGELOG."""
+    folder = root / "changelog.d"
+    left = sorted(
+        p.name for p in (folder.iterdir() if folder.is_dir() else []) if p.name != "README.md"
+    )
+    if left:
+        _fail(
+            f"changelog.d/ still holds {len(left)} file(s) the release did not fold into "
+            f"CHANGELOG.md ({', '.join(left[:5])}{' …' if len(left) > 5 else ''}): run "
+            f"`python scripts/changelog.py release {release_version}` before tagging"
+        )
+
+
 def _assert_versions(
     py: Path, artifacts: dict[str, str], *, root: Path, release_version: str = ""
 ) -> None:
@@ -1119,6 +1135,9 @@ def main() -> int:
         help="the version being released (the tag's): every artifact must be that version",
     )
     args = ap.parse_args()
+    if args.release_version:
+        # First, before a build or an install: a release's tree has its CHANGELOG folded.
+        _assert_changelog_folded(_repo_root(), args.release_version)
 
     if args.build:
         if args.wheel:

@@ -17,6 +17,7 @@ from aiohttp.client_exceptions import ClientConnectionResetError
 
 from personalclaw import __version__ as _local_version
 from personalclaw import (
+    changelog_fragments,
     checkout_update,
     gateway_base,
     log_sinks,
@@ -401,7 +402,16 @@ async def _do_update_check(*, asked: bool) -> bool:
             diff_base = next((t for t in listed if versions.same_version(t, _local_version)), "")
         if available and diff_base:
             diff = await asyncio.create_subprocess_exec(
-                *git_argv(["diff", f"{diff_base}..{target_sha}", "--", "CHANGELOG.md"]),
+                *git_argv(
+                    [
+                        "diff",
+                        *changelog_fragments.UPDATE_DIFF,
+                        f"{diff_base}..{target_sha}",
+                        "--",
+                        CHANGELOG,
+                        changelog_fragments.FOLDER,
+                    ]
+                ),
                 cwd=proj,
                 env=git_env(site="update-check-git"),
                 stdout=asyncio.subprocess.PIPE,
@@ -416,12 +426,9 @@ async def _do_update_check(*, asked: bool) -> bool:
                     pass
                 await diff.communicate()
                 return False
-            # Extract added lines from changelog diff
-            lines: list[str] = []
-            for line in diff_out.decode(errors="replace").splitlines():
-                if line.startswith("+") and not line.startswith("+++"):
-                    lines.append(line[1:])
-            changes = "\n".join(lines).strip()
+            # The lines the changelog gains, its files of one change each among them, less the
+            # ones the release only moved from those files into CHANGELOG.md.
+            changes = changelog_fragments.update_lines(diff_out.decode(errors="replace"))
 
         _update_info["available"] = available
         _update_info["changes"] = changes
@@ -448,9 +455,10 @@ def _packaged_changelog() -> Traversable:
 
 
 def _changelog_text() -> str:
-    """The changelog this install shows: a source checkout's working copy, so its unreleased lines
-    show as they are written, else the copy the package carries, the one of the release it runs.
-    ``""`` when neither can be read.
+    """The changelog this install shows: a source checkout's working copy with its files of one
+    change each folded in (:mod:`personalclaw.changelog_fragments`), so its unreleased lines show
+    as the release will print them, else the copy the package carries, the one of the release it
+    runs. ``""`` when neither can be read.
 
     It used to read only the folder ``PERSONALCLAW_PROJECT_DIR`` names. The CLI sets that only for
     a checkout, and the desktop app sets it to its bundle's resources, so every other install
@@ -458,9 +466,18 @@ def _changelog_text() -> str:
     checkout = self_update.source_checkout()
     if checkout:
         try:
-            return (Path(checkout) / CHANGELOG).read_text(encoding="utf-8")
+            text = (Path(checkout) / CHANGELOG).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             pass
+        else:
+            # Its unreleased lines are files of one change each until the release folds them in:
+            # folded here as the release will, so a checkout shows what the release will print.
+            try:
+                return changelog_fragments.fold(
+                    text, changelog_fragments.read(Path(checkout)), strict=False
+                )
+            except (OSError, UnicodeDecodeError):
+                return text
     try:
         # Inside the try too: a loader with no resource reader (a frozen bundle's, say) raises
         # from `resources.files` itself, and the card then shows its empty state, not a 500.

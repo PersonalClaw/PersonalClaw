@@ -350,6 +350,7 @@ NAMED_ONLY: tuple[str, ...] = (
     "packages/",
     "README.md",
     "CHANGELOG.md",
+    "changelog.d/",
     "AGENTS.md",
     "CLAUDE.md",
     "CONTRIBUTING.md",

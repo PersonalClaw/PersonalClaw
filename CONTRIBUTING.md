@@ -522,17 +522,28 @@ is outstanding. `restore` refuses to overwrite a file you edited after the mutat
 
 ### <a name="changelog"></a>The CHANGELOG: one headline per change
 
-Every entry is ONE line under `## [Unreleased]`, in its section (`### Added`, `### Changed`,
-`### Removed`, `### Fixed` or `### Security`):
+Every entry is ONE line in its section (`### Added`, `### Changed`, `### Removed`, `### Fixed`
+or `### Security`), written in a file of your change's own, `changelog.d/<branch-name>.md`:
 
 ```markdown
+### Added
+
 - **Settings → Security sets how long a sign-in lasts.**
 ```
+
+- **Your line goes in `changelog.d/`, not in `CHANGELOG.md`.** Two changes then never edit
+  the same lines, so merging one never makes yours conflict. The release folds every file
+  into `CHANGELOG.md`'s `## [Unreleased]` and deletes them; until then Settings → Updates on a
+  checkout and the CHANGELOG checks read them folded in. CI refuses a change that adds an
+  entry to `CHANGELOG.md`'s `## [Unreleased]`: `python scripts/changelog.py move --base
+  origin/main` moves a branch's entries into its file.
+  [changelog.d/README.md](changelog.d/README.md) has the rest.
 
 - **The headline is the whole entry.** No body, no continuation line, no text after the
   closing `**` and no prose between entries. Say what changed as a user meets it; how it
   was built belongs in the commit message. `tests/test_changelog_headline_only.py`
-  enforces the form, and the in-app Updates panel renders the file as it is.
+  enforces the form, in `changelog.d/` too, and the in-app Updates panel renders the
+  CHANGELOG as it is.
 - **A release's introduction is the one place for prose.** When a release is cut, a
   short paragraph right under its `## [X.Y.Z]` heading, before its first `###` section,
   says what the release is about. The website's release summary and the release notes

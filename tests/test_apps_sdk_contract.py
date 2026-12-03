@@ -128,12 +128,20 @@ def test_no_sdk_change_needs_no_entry():
     assert job.changelog_violations([], {"slack-channel": ["x"]}, [], _APPS) == []
 
 
-def test_added_headlines_are_the_entries_the_tree_has_over_the_base():
-    head = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert job.added_headlines(head) == []
-    entry = next(line for line in head.splitlines() if line.startswith("- **"))
-    base = "\n".join(line for line in head.splitlines() if line != entry)
-    assert job.added_headlines(base) == [entry[len("- **") : -len("**")]]
+def test_added_headlines_are_the_entries_the_tree_has_over_the_base(monkeypatch):
+    """An entry is new when the tree has it over the base, in CHANGELOG.md or in a change's own
+    file under changelog.d/: the rule reads the files folded in as the release folds them, and an
+    entry the base's own files already hold is not new."""
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    files = job.changelog_fragments.read(REPO)
+    assert job.added_headlines(text, files) == []
+    entry = next(line for line in text.splitlines() if line.startswith("- **"))
+    base = "\n".join(line for line in text.splitlines() if line != entry)
+    assert job.added_headlines(base, files) == [entry[len("- **") : -len("**")]]
+    planted = [("planted.md", "### Fixed\n\n- **A planted headline.**\n")]
+    monkeypatch.setattr(job.changelog_fragments, "read", lambda root: planted)
+    assert job.added_headlines(text, []) == ["A planted headline."]
+    assert job.added_headlines(text, planted) == []
 
 
 def test_only_the_headline_is_read(tmp_path, monkeypatch):
@@ -202,6 +210,8 @@ def _run(monkeypatch, tmp_path, base: dict | None, changelog_base: str | None) -
         "CHANGELOG.md": changelog_base,
     }
     monkeypatch.setattr(job, "git_show", lambda ref, rel: shown[rel])
+    # The base's change files are the tree's: only *changelog_base* differs from it.
+    monkeypatch.setattr(job, "git_fragments", lambda ref: job.changelog_fragments.read(job.REPO))
     monkeypatch.delitem(sys.modules, "apps_testkit", raising=False)
     monkeypatch.delitem(sys.modules, "apps_testkit.sdk_contract", raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)

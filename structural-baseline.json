@@ -216,6 +216,7 @@
       "app_code",
       "approval_decision",
       "calendar_providers",
+      "changelog_fragments",
       "chat_log",
       "chat_text",
       "check_work",

@@ -262,7 +262,11 @@ class _Git:
             out = "\n".join(self.tags).encode()
         elif sub == "diff":
             self.diff_ranges.append(next(a for a in args if ".." in a))
-            out = b"+++ b/CHANGELOG.md\n+## [0.3.0]\n+- **A change since the candidate**\n"
+            out = (
+                b"diff --git a/CHANGELOG.md b/CHANGELOG.md\n--- a/CHANGELOG.md\n"
+                b"+++ b/CHANGELOG.md\n@@ -1 +1,3 @@\n+## [0.3.0]\n"
+                b"+- **A change since the candidate**\n"
+            )
         return _Proc(out)
 
 

@@ -48,7 +48,7 @@ _UPDATES_LEAF = {
     "remote",  # git rev-parse @{u}
     "show",  # git show <sha>:./pyproject.toml
     "tags",  # git tag --list v*
-    "diff",  # git diff <range> -- CHANGELOG.md
+    "diff",  # git diff <range> -- CHANGELOG.md changelog.d
 }
 
 

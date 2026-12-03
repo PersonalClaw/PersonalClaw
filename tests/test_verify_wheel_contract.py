@@ -488,6 +488,65 @@ def test_the_inspection_passes_a_real_distribution_and_fails_a_broken_one(
     pyproject.write_text(declared, encoding="utf-8")
 
 
+def test_a_release_with_a_change_file_left_unfolded_is_refused(
+    verify_wheel, tmp_path, capsys
+) -> None:
+    """A release's CHANGELOG is folded by its release commit. A change's file left in
+    changelog.d/ is a line no distribution of the release would show, so the tag's check refuses
+    it before anything is published; the folder's README is not a change's.
+
+    The closest test, the one below that every distribution carries the changelog, builds an sdist
+    and a wheel to read them; this check reads the tree before any build, so it stands apart rather
+    than build both archives for a refusal that needs neither."""
+    folder = tmp_path / "changelog.d"
+    folder.mkdir()
+    (folder / "README.md").write_text("what the folder holds\n", encoding="utf-8")
+    verify_wheel._assert_changelog_folded(tmp_path, "1.2.3")
+    verify_wheel._assert_changelog_folded(tmp_path / "no-folder", "1.2.3")
+    (folder / "a-change.md").write_text("### Fixed\n\n- **A fix.**\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        verify_wheel._assert_changelog_folded(tmp_path, "1.2.3")
+    err = capsys.readouterr().err
+    assert "a-change.md" in err and "scripts/changelog.py release 1.2.3" in err
+
+
+@pytest.mark.parametrize("mode", [["--build"], ["--wheel", "dist/any.whl"]])
+def test_a_release_run_refuses_an_unfolded_tree_before_any_build_or_install(
+    verify_wheel, tmp_path, monkeypatch, capsys, mode
+) -> None:
+    """``main()`` with ``--release-version`` reads the tree first: a change file left in
+    ``changelog.d/`` stops the run, naming the file, before the build, or the wheel's lookup,
+    inspection and install, starts. With the folder folded, the same run goes on to them.
+
+    The row above calls the check itself, so it would pass with the call gone from ``main()``;
+    this one drives ``main()``, with every step after the check stubbed to record that it ran."""
+    folder = tmp_path / "changelog.d"
+    folder.mkdir()
+    (folder / "README.md").write_text("what the folder holds\n", encoding="utf-8")
+    (folder / "a-change.md").write_text("### Fixed\n\n- **A fix.**\n", encoding="utf-8")
+    ran: list[str] = []
+    monkeypatch.setattr(verify_wheel, "_repo_root", lambda: tmp_path)
+    for step in (
+        "_canonical_distribution_build",
+        "_find_wheel",
+        "inspect_wheel",
+        "_verify_wheel_runtime",
+    ):
+        # Each stub returns a path, which is all the next one reads of what it was handed.
+        monkeypatch.setattr(
+            verify_wheel, step, lambda *a, _step=step, **k: ran.append(_step) or tmp_path / "w.whl"
+        )
+    monkeypatch.setattr(sys, "argv", ["verify_wheel.py", *mode, "--release-version", "1.2.3"])
+    with pytest.raises(SystemExit) as exited:
+        verify_wheel.main()
+    assert exited.value.code == 1 and ran == [], ran
+    assert "a-change.md" in capsys.readouterr().err
+
+    (folder / "a-change.md").unlink()
+    assert verify_wheel.main() == 0
+    assert ran[0] == ("_canonical_distribution_build" if mode == ["--build"] else "_find_wheel")
+
+
 def test_every_distribution_carries_the_changelog_the_updates_panel_reads(
     verify_wheel, tmp_path, capsys
 ) -> None:
