@@ -350,7 +350,7 @@ From `AGENTS.md` ("Shared conventions", "Storage") and the code, binding on ever
   any default that performs something irreversible or more permissive). Every store this document adds
   states its choice in §1.4.
 - What an agent may not write is `owner_only`'s (landed): in the home, the files
-  `OWNER_ONLY_FILES` (`config.json`, `mcp.json`) and the folders `OWNER_ONLY_DIRS` (`hooks`, `agents`,
+  `OWNER_ONLY_FILES` (`config.json`, `mcp.json`, `install-origin.json`, `install-origin.lock`) and the folders `OWNER_ONLY_DIRS` (`hooks`, `agents`,
   `grants`, the mini apps' `miniapps`, and `kept-agents`, since a kept agent's record holds what enters its
   prompts and its memory switch); git's own settings and hook scripts (kind `git`: a repository's
   `config`, `config.worktree`, `commondir`, `hooks/`, `.gitmodules`, a rebase's steps, a linked worktree's

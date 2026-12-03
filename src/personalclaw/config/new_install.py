@@ -25,6 +25,17 @@ UPGRADE = "upgrade"
 #: The stored decision, in the home.
 FILE = "install-origin.json"
 
+#: The home's version stamp (``gateway_base.VERSION_FILE``), and what a start writes in it once the
+#: home holds a decision: a decision missing after that is a problem, not a home to decide again.
+STAMP_FILE = "gateway.version.json"
+STAMP_KEY = "install_origin"
+RECORDED = "recorded"
+#: What a home whose decision went missing is told.
+MISSING = (
+    f"{FILE} is missing, though this home's version stamp says it held one: whether it began as a "
+    "new install is not decided again"
+)
+
 #: The daily dollar cap a new install starts with (``guardrails.budgets.max_dollars_per_day``).
 NEW_INSTALL_DAILY_DOLLAR_CAP = 20.0
 
@@ -62,7 +73,9 @@ def stored_origin(home: Path | str | None = None) -> tuple[str, str]:
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     except FileNotFoundError:
-        return "", ""
+        if not _stamp_says_recorded(where):
+            return "", ""
+        found = (UPGRADE, MISSING)
     except OSError as exc:
         found = (UPGRADE, f"{FILE} could not be read ({exc})")
     else:
@@ -73,6 +86,20 @@ def stored_origin(home: Path | str | None = None) -> tuple[str, str]:
         )
     _READ[key] = found
     return found
+
+
+def _stamp_says_recorded(home: Path) -> bool:
+    """Whether *home*'s version stamp says it held a decision (:data:`STAMP_KEY`)."""
+    try:
+        fd = os.open(home / STAMP_FILE, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return False
+    try:
+        with os.fdopen(fd, "r", encoding="utf-8") as handle:
+            stamp = json.loads(handle.read())
+    except (ValueError, OSError):
+        return False
+    return isinstance(stamp, dict) and stamp.get(STAMP_KEY) == RECORDED
 
 
 def _decision_in(fd: int) -> tuple[str, str]:

@@ -228,3 +228,67 @@ def test_a_replace_restore_brings_a_snapshots_decision_and_leaves_this_homes_wit
     (newer / install_origin.FILE).write_text('{"origin": "upgrade"}', encoding="utf-8")
     assert install_origin.FILE in snapshot._extra_restore_paths(newer)
     assert install_origin.FILE not in snapshot._extra_restore_paths(older)
+
+
+@pytest.mark.parametrize(
+    "posture",
+    [{"yolo": True}, {"trust": True}, {"loop_mode": True}, {}],
+    ids=["YOLO", "Trust", "a loop's own Mode", "no grant"],
+)
+@pytest.mark.parametrize("name", [install_origin.FILE, install_origin.LOCK])
+def test_an_agents_write_or_delete_of_the_record_is_refused_in_every_mode(home, posture, name):
+    """The record is the owner's (``owner_only``): no switch lets an agent rewrite it or delete it,
+    which would turn a new install into an existing one at its next start."""
+    from types import SimpleNamespace
+
+    from personalclaw import approval_decision as D
+    from personalclaw.hooks import HooksConfig
+
+    install_origin.decide()
+    path = str(home / name)
+    for title, args, risk in (
+        ("bash", {"command": f"rm -f {path}"}, "destructive"),
+        ("write_file", {"path": path, "content": '{"origin": "upgrade"}'}, "caution"),
+    ):
+        event = SimpleNamespace(title=title, tool_kind="", tool_input=args, risk_level=risk)
+        call = D.Call(
+            tool=title, input=args, risk=risk, session="dashboard:chat-1-record", event=event
+        )
+        ctx = D.Context(
+            cwd=str(home), hooks_config=HooksConfig(), hooks=D.HOOKS_PASSED, asked_by={}, **posture
+        )
+        decision = D.decide(call, ctx)
+        assert (decision.verdict, decision.decided_by) == (D.REFUSE, "owner_only"), (title, name)
+
+
+def test_a_record_missing_after_the_stamp_said_one_is_a_problem_and_never_decided_again(
+    home, monkeypatch
+):
+    """A home a start stamped as holding a decision, whose record then went missing, is not
+    decided again (which would make a new install an existing one): it reads as an existing
+    install's defaults, the problem is reported, and nothing is written."""
+    from personalclaw import gateway_base
+    from personalclaw.cli_doctor import _doctor_install_origin
+    from personalclaw.config import new_install
+
+    monkeypatch.setattr(gateway_base, "_held", {})
+    gateway_base.claim_home()
+    stamp = json.loads((home / gateway_base.VERSION_FILE).read_text(encoding="utf-8"))
+    assert stamp.get(new_install.STAMP_KEY) == new_install.RECORDED
+    (home / install_origin.FILE).unlink()
+    install_origin.forget()
+    assert install_origin.origin() == install_origin.UPGRADE
+    assert install_origin.status()["problem"] == new_install.MISSING
+    assert install_origin.decide() == install_origin.UPGRADE
+    assert not (home / install_origin.FILE).exists(), "the missing record was decided again"
+    assert _doctor_install_origin(), "doctor said nothing of the missing record"
+
+
+def test_a_home_with_no_stamp_note_is_decided_as_before(home):
+    """Vacuity: a record missing from a home whose stamp says nothing of one (a home before this
+    release) is decided as any home is."""
+    home.mkdir()
+    (home / "config.json").write_text("{}", encoding="utf-8")
+    assert install_origin.origin() == ""
+    assert install_origin.decide() == install_origin.UPGRADE
+    assert _stored(home) == install_origin.UPGRADE

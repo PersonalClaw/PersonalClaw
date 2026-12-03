@@ -23,7 +23,7 @@ import personalclaw.config.loader as loader
 from personalclaw import owner_only
 
 #: PersonalClaw's own, by name in its home: the files, then the folders.
-HOME_FILES = ("config.json", "mcp.json")
+HOME_FILES = ("config.json", "mcp.json", "install-origin.json", "install-origin.lock")
 HOME_FOLDERS = ("hooks", "agents", "grants")
 
 #: Git's, as the rule declares them.

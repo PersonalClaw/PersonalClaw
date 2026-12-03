@@ -421,7 +421,7 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
         _stamp(home, path, {"newest": __version__, "at": now, "rolled_back_from": newest})
         return newest
     if stamped is None or running > stamped:
-        _stamp(home, path, {"newest": __version__, "at": now})
+        _stamp(home, path, {"newest": __version__, "at": now, **install_origin.stamp_note(home)})
     return ""
 
 

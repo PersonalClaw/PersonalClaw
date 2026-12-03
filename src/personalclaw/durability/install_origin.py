@@ -199,6 +199,19 @@ def _seed() -> None:
         logger.exception("install origin: a new install's defaults could not be stored")
 
 
+def stamp_note(home: Path) -> dict[str, str]:
+    """What the version stamp a start writes says of the decision: that the home holds one
+    (:data:`personalclaw.config.new_install.RECORDED`), so a record that goes missing after is
+    read as a problem and never decided again (``new_install.stored_origin``)."""
+    from personalclaw.durability.home_paths import LinkInTheWay, home_path
+
+    try:
+        held = home_path(home, FILE).is_file()
+    except (LinkInTheWay, OSError, ValueError):
+        held = False
+    return {new_install.STAMP_KEY: new_install.RECORDED} if held else {}
+
+
 def forget() -> None:
     """Forget what this process read, so the next read is from the home: for a test that changes
     the home under one process."""
