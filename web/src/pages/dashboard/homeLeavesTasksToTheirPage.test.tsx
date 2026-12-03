@@ -7,8 +7,8 @@ import type { BrowseStatus, ComputerUseLiveView } from '../../lib/api'
 //
 // Tasks are what agents keep their goals in and track them by. The owner works with the agents, not
 // with their tasks, so Home's Overview has no Tasks band: tasks keep their own page (`#/tasks`, and
-// each project's). The Overview's bands run, top to bottom: Your agents today, Your widgets,
-// the live views while something is live, Discover, and Recent activity last.
+// each project's). The Overview's bands run, top to bottom: Your agents today, Pinned,
+// the live views while something is live, Discover, and Recent trigger runs last.
 //
 // The bands' contents are stubs: what is pinned is which bands the Overview draws, and in what order.
 
@@ -55,16 +55,16 @@ beforeEach(() => {
 })
 
 describe("Home's Overview", () => {
-  it('🔴 runs Your agents today, Your widgets, Discover, then Recent activity, with no Tasks band', async () => {
+  it('🔴 runs Your agents today, Pinned, Discover, then Recent trigger runs, with no Tasks band', async () => {
     render(<HomeOverview {...route} />)
     await waitFor(() => expect(browseStatus).toHaveBeenCalled())
 
-    expect(bands()).toEqual(['Your agents today', 'Your widgets', 'Discover', 'Recent activity'])
+    expect(bands()).toEqual(['Your agents today', 'Pinned', 'Discover', 'Recent trigger runs'])
     expect(screen.queryByRole('button', { name: /new task/i })).toBeNull()
     expect(document.querySelector('a[href^="#/tasks"]')).toBeNull()
   })
 
-  it('🔴 keeps Discover last but for Recent activity while a live view shows', async () => {
+  it('🔴 keeps Discover last but for Recent trigger runs while a live view shows', async () => {
     liveView.mockResolvedValue({ ...QUIET_DESKTOP, live: true })
     browseStatus.mockResolvedValue({ ...IDLE_BROWSER, live: true })
     render(<HomeOverview {...route} />)
@@ -72,7 +72,7 @@ describe("Home's Overview", () => {
     await screen.findByRole('heading', { name: 'Desktop live view' })
 
     expect(bands()).toEqual([
-      'Your agents today', 'Your widgets', 'Desktop live view', 'Browse live view', 'Discover', 'Recent activity',
+      'Your agents today', 'Pinned', 'Desktop live view', 'Browse live view', 'Discover', 'Recent trigger runs',
     ])
   })
 })

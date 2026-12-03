@@ -96,7 +96,7 @@ describe('the notice above the Triggers list', () => {
   it('says how many came back paused, why, and when resuming them is safe', async () => {
     await mountTriggers()
     const notice = await screen.findByTestId('restore-hold')
-    expect(within(notice).getByRole('heading', { name: 'Paused by the restore' })).toBeInTheDocument()
+    expect(within(notice).getByRole('heading', { name: 'Paused after a restore' })).toBeInTheDocument()
     expect(notice).toHaveTextContent(
       '3 automations came back paused when this home was restored from a snapshot of another PersonalClaw home. '
       + 'If that home is still running, the same automations run there too: resume them here once it is retired.',
@@ -172,16 +172,16 @@ describe('the notice above the Triggers list', () => {
 })
 
 describe('each held automation', () => {
-  it('is badged in the list as paused by the restore, and the owner-paused one as disabled', async () => {
+  it('is badged in the list as paused after a restore, and the owner-paused one as disabled', async () => {
     await mountTriggers()
     await waitFor(() => expect(screen.getByText('Weekly review')).toBeInTheDocument())
-    expect(screen.getAllByText('· paused by the restore')).toHaveLength(3)
+    expect(screen.getAllByText('· paused after a restore')).toHaveLength(3)
     expect(screen.getAllByText('· disabled')).toHaveLength(1)
   })
 
   it("opens saying why it waits, and its Resume sends its switch on", async () => {
     await mountTriggers({ open: 'store:event:new-mail' })
-    await waitFor(() => expect(screen.getByText('Paused by the restore — it does not run until you resume it')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Paused after a restore — it does not run until you resume it')).toBeInTheDocument())
     expect(screen.getByRole('note')).toHaveTextContent(
       'This home was restored from a snapshot of another PersonalClaw home. If that home is still running, this automation runs there too: resume it here once that home is retired.',
     )
@@ -195,7 +195,7 @@ describe('each held automation', () => {
       <ScheduleDetail job={job()} onSaved={vi.fn()} onDeleted={vi.fn()} onChanged={vi.fn()}
         editing={false} onEditingChange={vi.fn()} />,
     )
-    expect(await screen.findByText('Paused by the restore')).toBeInTheDocument()
+    expect(await screen.findByText('Paused after a restore')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
     await waitFor(() => expect(API.enableSchedule).toHaveBeenCalledWith('clock:morning-brief', true))
   })
@@ -208,7 +208,7 @@ describe('with nothing held', () => {
     await mountTriggers()
     await waitFor(() => expect(screen.getByText('Morning brief')).toBeInTheDocument())
     expect(screen.queryByTestId('restore-hold')).not.toBeInTheDocument()
-    expect(screen.queryByText('· paused by the restore')).not.toBeInTheDocument()
+    expect(screen.queryByText('· paused after a restore')).not.toBeInTheDocument()
   })
 
   it('a row the server sends switched on never reads as held', async () => {

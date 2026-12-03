@@ -71,7 +71,7 @@ export function TriageRulesCard() {
       title="Triage rules"
       icon={ShieldCheck}
       iconTone="muted"
-      hint="What you taught the digest by answering “always” — one row per pattern. Deny beats approve, and the most specific pattern wins."
+      hint="Patterns you taught by answering Always or Never. Never beats Always, and the most specific wins."
     >
       {error && data === undefined ? (
         // NOT an empty state. "You haven't taught any rules" and "we couldn't read your rules"
@@ -92,8 +92,7 @@ export function TriageRulesCard() {
           )}
           {data.rules.length === 0 ? (
             <p data-type="body-s" className="text-on-surface-low">
-              You haven't taught the digest any rules yet. Answer “Always” or “Never” on a digest proposal and the
-              pattern shows up here, where you can revoke it.
+              No rules yet. Answer Always or Never on a digest proposal to add one.
             </p>
           ) : (
             <ul className="flex flex-col gap-s">
@@ -154,7 +153,7 @@ function VerdictBadge({ verdict }: { verdict: ApprovalRuleRow['verdict'] }) {
   const meta = verdict === 'deny'
     ? { label: 'never', cls: 'bg-danger/15 text-on-danger-tint' }
     : verdict === 'suppressed'
-      ? { label: 'cooling off', cls: 'bg-surface-highest text-on-surface-low' }
+      ? { label: 'cooling off', cls: 'bg-surface-highest text-on-surface-var' }
       : { label: 'always', cls: 'bg-primary/15 text-on-primary-tint' }
   return <span data-type="caption" className={`shrink-0 rounded-full px-2 py-0.5 ${meta.cls}`} style={fvs(500)}>{meta.label}</span>
 }

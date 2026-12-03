@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { AlertTriangle, ChevronDown } from 'lucide-react'
 import { api } from '../../lib/api'
 import type { ScheduleJob, ScheduleKind, ScheduleExecMode } from '../../lib/api'
 import { useQuery } from '../../lib/data'
 import { useAgentCatalog, useModelCatalog } from '../../lib/agents'
 import { Combobox, type ComboOption } from '../../ui/Combobox'
 import { Toggle } from '../../ui/Toggle'
+import { TextLink } from '../../ui/TextLink'
 import { Field, TextInput, TextArea, Segmented, ChipInput, FieldError, useFieldHintId } from '../../ui/forms'
 import { NextRuns, previewBody } from './NextRuns'
 import { SoonTag } from '../tasks/taskMeta'
@@ -107,23 +108,18 @@ export const FAILURE_ROUTES: Array<{ value: string; label: string }> = [
  *  asleep (`scheduling.slot_missed`); a run only a little late still runs as usual. Each hint says
  *  what its choice does, and is true of both ways a time is missed. */
 export const MISSED_RUN_CHOICES: Array<{ value: 'review' | 'catch_up'; label: string; hint: string }> = [
-  {
-    value: 'review',
-    label: 'Wait for me to decide',
-    hint: "If PersonalClaw was stopped or the computer was asleep when this was due, it doesn't run late by itself. It waits on the Triggers page for you to run it or dismiss it.",
-  },
-  {
-    value: 'catch_up',
-    label: 'Run it once, late',
-    hint: 'If PersonalClaw was stopped or the computer was asleep when this was due, it runs once by itself within a few minutes of PersonalClaw being back, however many times it was missed. Its history says how late it ran.',
-  },
+  { value: 'review', label: 'Wait for me', hint: 'It waits on the Triggers page for you to run or dismiss.' },
+  { value: 'catch_up', label: 'Run once, late', hint: 'It runs once soon after PersonalClaw is back, however many times it was missed.' },
 ]
+
+/** When a time counts as missed, said once above whichever choice is shown. */
+export const MISSED_TIME = 'A time is missed when PersonalClaw was stopped or the computer was asleep.'
 
 /** What the Invoke Agent action's `capability` can be, labelled in the words its consent dialog
  *  says them (`automation_posture.POSTURE_SPECS`). Each hint is what that choice lets its agent do
  *  (`subagent.resolve_capability_class`), shown under the select for the choice it holds. */
 export const CAPABILITY_CHOICES: Array<{ value: string; label: string; hint: string }> = [
-  { value: '', label: 'Not set', hint: 'Read only when it approves its own tool calls (Auto-approve tools); otherwise it may change things, each change waiting for an approval.' },
+  { value: '', label: 'Not set', hint: 'Read-only when it runs tools without asking; otherwise each change waits for your approval.' },
   { value: 'research', label: 'Read only', hint: 'Its agent reads, and changes only the files it may change. It runs no commands.' },
   { value: 'mutating', label: 'Write access', hint: 'Its agent may also change files and run commands. In a working folder, only once you trust that folder.' },
 ]
@@ -327,7 +323,7 @@ export function ScheduleForm({ draft, onChange, compact, triggerOnly, invokesMod
   return (
     <div className={`flex flex-col ${compact ? 'gap-l' : 'gap-xl'}`}>
       {!triggerOnly && (
-        <Field label="Name" hint="A short label for this scheduled job.">
+        <Field label="Name">
           <TextInput value={draft.name} onChange={(v) => set('name', v)} placeholder="Morning briefing" autoFocus />
         </Field>
       )}
@@ -372,34 +368,35 @@ export function ScheduleForm({ draft, onChange, compact, triggerOnly, invokesMod
                 <TextArea value={draft.message} onChange={(v) => set('message', v)} placeholder="Summarize my unread messages and surface anything urgent." rows={compact ? 3 : 4} />
               </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-l">
-                <Field label="Agent" hint="Which agent runs it. Defaults to the system default.">
+                <Field label="Agent" hint="Empty: your default agent.">
                   <Combobox options={agentOptions} value={draft.agent} onChange={(v) => set('agent', v)} placeholder="Default agent" emptyText="No agents found" />
                 </Field>
-                <Field label="Model override" hint="Optional — leave on Auto to use the agent's model.">
-                  <Combobox options={modelOptions} value={draft.model} onChange={(v) => set('model', v)} placeholder="Auto — agent's model" emptyText="No models found" />
+                <Field label="Model">
+                  <Combobox options={modelOptions} value={draft.model} onChange={(v) => set('model', v)} placeholder="Auto: the agent's model" emptyText="No models found" />
                   {modelErr ? <FieldError className="mt-1">Couldn't load your models — {(modelErr as Error)?.message || 'the server did not respond'}. Leave this on Auto, or reload to try again.</FieldError> : null}
                 </Field>
               </div>
-              {/* The same field, and the same words, as the Invoke Agent action's form on the create
-                  page (`invoke-agent-action/app.json`). */}
-              <Field label="Working folder" hint="The folder the agent works in, so its file tools reach the files there. The workspace, or a folder listed in Settings → Agent defaults → Allowed working directories. Empty uses the workspace.">
+              {/* The same field, in the same words, as the Invoke Agent action's form on the create
+                  page (`invoke-agent-action/app.json`), which also says what an untrusted folder does. */}
+              <Field label="Working folder" hint={<>Empty: the workspace. Any other folder must be listed in{' '}
+                <TextLink href="#/settings/agent">Agent defaults › Allowed working directories</TextLink>.</>}>
                 <TextInput value={draft.cwd} onChange={(v) => set('cwd', v)} placeholder="~/Documents" name="working-folder" mono />
               </Field>
               {/* What its agent may do, as saved: the save sends every field shown here, and the
                   automation runs with what it stores. The same settings, in the same words, as the
                   Invoke Agent action's form on the create page. */}
-              <Field label="Files it may change" hint="The files or folders this automation's job changes, each a full path (from / or ~/): its agent may write to these and to nothing else, and every other change and every command stay refused. Allowing the automation says so. Leave it empty for an automation that only reads. Not for an agent that runs on an agent CLI: PersonalClaw can't limit a CLI's own file edits to them.">
+              <Field label="Files it may change" hint="Full paths its agent may write to. Every other change, and every command, is refused. Empty: it only reads. An agent CLI can't be held to this.">
                 <ChipInput values={draft.writes} onChange={(v) => set('writes', v)} max={MAX_FILES_IT_MAY_CHANGE}
                   placeholder="A full path, e.g. ~/Notes/kitchen.md" ariaLabel="Add a file it may change" />
               </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-l">
                 {/* The hint follows the choice, as "If a time is missed" does: it says what the
                     selected capability lets its agent do. */}
-                <Field label="Capability" hint={capabilityChoices(draft.capability).find((c) => c.value === draft.capability)?.hint}>
+                <Field label="Access" hint={capabilityChoices(draft.capability).find((c) => c.value === draft.capability)?.hint}>
                   <NativeSelect value={draft.capability} onChange={(v) => set('capability', v)}
-                    options={capabilityChoices(draft.capability)} label="Capability" name="capability" wide />
+                    options={capabilityChoices(draft.capability)} label="Access" name="capability" wide />
                 </Field>
-                <Field label="Max turns" hint="The most turns its agent takes on a run. Empty uses the default.">
+                <Field label="Max turns" hint="Empty: the default.">
                   <TextInput type="number" min={1} step={1} value={draft.max_turns} onChange={(v) => set('max_turns', v.replace(/[^0-9]/g, ''))}
                     placeholder="Default" name="max-turns" />
                 </Field>
@@ -407,12 +404,12 @@ export function ScheduleForm({ draft, onChange, compact, triggerOnly, invokesMod
             </>
           )}
           {draft.mode === 'script' && (
-            <Field label="Script entrypoint" hint="path/to/file.py:func under ~/.personalclaw/crons/ — runs with zero tokens.">
+            <Field label="Python function" hint="file.py:function in ~/.personalclaw/crons/. Uses no model calls.">
               <TextInput value={draft.script} onChange={(v) => set('script', v)} placeholder="reports/daily.py:run" />
             </Field>
           )}
           {draft.mode === 'command' && (
-            <Field label="Shell command" hint="Runs in the sandbox with zero tokens.">
+            <Field label="Shell command" hint="Runs in the sandbox. Uses no model calls.">
               <TextArea value={draft.command} onChange={(v) => set('command', v)} placeholder="rsync -a ~/data /backup" rows={2} mono />
             </Field>
           )}
@@ -437,23 +434,23 @@ function Advanced({ draft, set, triggerOnly }: { draft: ScheduleDraft; set: <K e
     <div className="rounded-lg bg-surface-container/60">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-s px-m h-11 text-on-surface-var text-[0.8125rem]">
         <ChevronDown size={15} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
-        Advanced — delivery, timezone, skip dates, missed runs
+        Delivery, time zone, skip dates and missed runs
       </button>
       {open && (
         <div className="flex flex-col gap-l px-m pb-l pt-1">
-          <Field label="Timezone" hint="Used for cron/skip-date evaluation. Defaults to the server zone.">
+          <Field label="Time zone">
             {tzOptions.length > 0
-              ? <Combobox options={tzOptions} value={draft.timezone} onChange={(v) => set('timezone', v)} placeholder="Server default" emptyText="No match" />
+              ? <Combobox options={tzOptions} value={draft.timezone} onChange={(v) => set('timezone', v)} placeholder="This computer's" emptyText="No match" />
               : <TextInput value={draft.timezone} onChange={(v) => set('timezone', v)} placeholder="America/Los_Angeles" />}
           </Field>
           <NotifyChannelField value={draft.channel} onChange={(v) => set('channel', v)} />
-          <Field label="Skip dates" hint="ISO dates (YYYY-MM-DD) to skip — holidays, blackout days.">
+          <Field label="Skip dates" hint="Days it doesn't run, as YYYY-MM-DD.">
             <ChipInput values={draft.skip_dates} onChange={(v) => set('skip_dates', v)} placeholder="2026-12-25, Enter" />
           </Field>
           {/* 🔴 FAILURE ROUTING. The whole contract was built and wired on the backend —
               `Trigger.failure_delivery`, the PATCH allowlist, `delivery.route_for` picking the route
               per OUTCOME, and the opt-in repeat-failure dedup — and had no control anywhere, so a
-              user could not reach any of it. It belongs HERE, beside Notify channel and Silent,
+              user could not reach any of it. It belongs HERE, beside Send results to and the agent's own send,
               because it answers the same question those do: where does this automation talk to me.
               The hint states the contract rather than the field name: the reason a separate route
               exists is that a silent automation still has to be able to say it broke. */}
@@ -464,18 +461,18 @@ function Advanced({ draft, set, triggerOnly }: { draft: ScheduleDraft; set: <K e
           {/* `catch_up`. Beside the delivery rows because it answers the question they do — what
               this automation does when you were not there — and its hint changes with the choice,
               so the sentence under the control is always what the selected setting does. */}
-          <Field label="If a time is missed" hint={MISSED_RUN_CHOICES[draft.catch_up ? 1 : 0].hint}>
+          <Field label="If a time is missed" hint={`${MISSED_TIME} ${MISSED_RUN_CHOICES[draft.catch_up ? 1 : 0].hint}`}>
             <NativeSelect value={draft.catch_up ? 'catch_up' : 'review'} onChange={(v) => set('catch_up', v === 'catch_up')}
-              options={MISSED_RUN_CHOICES} label="What a missed time does" name="missed-time" />
+              options={MISSED_RUN_CHOICES} label="If a time is missed" name="missed-time" />
           </Field>
           <div className="flex flex-col gap-s">
             {/* `failure_policy.dedupe_hash`. Opt-in, matching the declared schema: coalescing alerts
                 for a user who did not ask is the opposite failure — a broken automation going
                 quieter than they expect. The hint names the 1h re-alert window because "collapse
                 repeats" and "stop telling me" must not read alike. */}
-            <CheckRow label="Collapse repeat failures" hint="Only alert once an hour while the same error keeps happening." checked={draft.failure_dedupe} onChange={(v) => set('failure_dedupe', v)} />
-            <CheckRow label="Silent" hint="Suppress auto-delivery; the agent decides when to send." checked={draft.silent} onChange={(v) => set('silent', v)} />
-            <CheckRow label="Strict schedule" hint="Fire exactly on schedule with no jitter." checked={draft.strict_schedule} onChange={(v) => set('strict_schedule', v)} />
+            <CheckRow label="Alert once an hour for a repeating error" checked={draft.failure_dedupe} onChange={(v) => set('failure_dedupe', v)} />
+            <CheckRow label="Let the agent decide when to send results" checked={draft.silent} onChange={(v) => set('silent', v)} />
+            <CheckRow label="Run exactly on time" hint="Off adds a small random delay so runs don't all start at once." checked={draft.strict_schedule} onChange={(v) => set('strict_schedule', v)} />
             {/* Shown only where it can actually persist. `approval_mode` is `invoke-agent` action
                 config, so on the create page the Action block's own "Approval" field owns it
                 (`triggerOnly` exists to omit exactly the action fields), and for a non-agent
@@ -483,7 +480,7 @@ function Advanced({ draft, set, triggerOnly }: { draft: ScheduleDraft; set: <K e
                 whatever the switch said. A switch that cannot hold its value is worse than an
                 absent one: it reports a setting the run will not honor (issue 268). */}
             {!triggerOnly && draft.mode === 'agent' && (
-              <CheckRow label="Auto-approve tools" hint="Run tools without asking for approval each time." checked={draft.approval_mode === 'auto'} onChange={(v) => set('approval_mode', v ? 'auto' : '')} />
+              <CheckRow label="Run tools without asking" warn checked={draft.approval_mode === 'auto'} onChange={(v) => set('approval_mode', v ? 'auto' : '')} />
             )}
           </div>
         </div>
@@ -509,7 +506,7 @@ function NotifyChannelField({ value, onChange }: { value: string; onChange: (v: 
   const [toChat, setToChat] = useState(!!target)
   const known = channels.some((c) => c.name === name)
   const options = [
-    { value: '', label: "Don't send results to a chat channel" },
+    { value: '', label: 'Inbox only' },
     ...channels.map((c) => ({
       value: c.name,
       label: c.health?.state === 'ready' ? c.display_name : `${c.display_name} (not connected)`,
@@ -520,12 +517,12 @@ function NotifyChannelField({ value, onChange }: { value: string; onChange: (v: 
     ...(name && !known ? [{ value: name, label: error && !data ? name : `${name} (not set up here)` }] : []),
   ]
   return (
-    <Field label="Notify channel" hint="Also send each result to a chat channel. It still reaches the dashboard.">
+    <Field label="Send results to">
       <div className="flex flex-col gap-s">
         <NativeSelect value={name} onChange={(v) => { setToChat(false); onChange(joinChannel(v, '')) }}
-          options={options} label="Chat channel for results" name="notify-channel" />
+          options={options} label="Send results to" name="notify-channel" />
         {name && (
-          <Segmented ariaLabel="Send results to" size="sm" value={toChat ? 'chat' : 'dm'}
+          <Segmented ariaLabel="Who on that channel" size="sm" value={toChat ? 'chat' : 'dm'}
             onChange={(k) => {
               const chat = k === 'chat'
               setToChat(chat)
@@ -545,15 +542,20 @@ function NotifyChannelField({ value, onChange }: { value: string; onChange: (v: 
   )
 }
 
-function CheckRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+/** A switch with its label, and a hint only where the label can't say it all. `warn` marks one that
+ *  relaxes a safety default while it is on, with the same mark Agent defaults' Auto wears. */
+function CheckRow({ label, hint, warn = false, checked, onChange }: { label: string; hint?: string; warn?: boolean; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-start gap-s cursor-pointer py-1">
       <span className="mt-0.5">
         <Toggle on={checked} onChange={onChange} label={label} size="sm" />
       </span>
       <span>
-        <span className="block text-on-surface text-[0.8125rem]">{label}</span>
-        <span className="block text-on-surface-low text-[0.75rem]">{hint}</span>
+        <span className="flex items-center gap-1 text-on-surface text-[0.8125rem]">
+          {label}
+          {warn && checked && <AlertTriangle size={14} className="text-warn" role="img" aria-label="Relaxes a safety default" />}
+        </span>
+        {hint && <span className="block text-on-surface-low text-[0.75rem]">{hint}</span>}
       </span>
     </label>
   )

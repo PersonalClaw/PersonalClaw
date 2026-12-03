@@ -4,15 +4,7 @@
       "320": [],
       "390": [],
       "412": [],
-      "768": [
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
-      ]
+      "768": []
     },
     "known": {
       "200% text zoom": [
@@ -25,15 +17,7 @@
       "320": [],
       "390": [],
       "412": [],
-      "768": [
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
-      ]
+      "768": []
     },
     "known": {
       "200% text zoom": [

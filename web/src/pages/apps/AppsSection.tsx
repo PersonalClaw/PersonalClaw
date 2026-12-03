@@ -1094,7 +1094,7 @@ export function SourcesPanel({ catalog, catalogError, reloadCatalog, onInstalled
                   </span>
                 )}
                 {isDefault && (
-                  <span className="shrink-0 rounded-pill bg-surface-highest px-2 py-0.5 text-on-surface-low text-[0.75rem]">Default</span>
+                  <span className="shrink-0 rounded-pill bg-surface-highest px-2 py-0.5 text-on-surface-var text-[0.75rem]">Default</span>
                 )}
                 <Button variant="ghost" size="sm" onClick={() => install.begin({ source: url, label: labelForSource(url) })}><Download size={14} /> Install
                 </Button>
@@ -1148,7 +1148,7 @@ export function SourcesPanel({ catalog, catalogError, reloadCatalog, onInstalled
                 <FolderOpen size={15} className="shrink-0 text-on-surface-low" />
                 <span className="min-w-0 flex-1 truncate font-mono text-on-surface text-[0.75rem]">{path}</span>
                 {isFirstParty ? (
-                  <span className="shrink-0 rounded-pill bg-surface-highest px-2 py-0.5 text-on-surface-low text-[0.75rem]">First-party</span>
+                  <span className="shrink-0 rounded-pill bg-surface-highest px-2 py-0.5 text-on-surface-var text-[0.75rem]">First-party</span>
                 ) : (
                   <SquareIconButton icon={Trash2} tone="danger" label="Remove local source" className="shrink-0"
                     onClick={async () => { await api.removeLocalAppSource(path); reloadCatalog() }} />

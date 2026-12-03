@@ -329,7 +329,7 @@ export function ScheduleDetail({ job, providers = [], onSaved, onDeleted, onChan
             replay that no longer exists. */}
         {!readOnly && (
           <Button size="sm" variant="ghost" onClick={dryRun} disabled={busy || running}
-            title="Preview what a run would do — nothing is executed and nothing is recorded"
+            title="See what a run would do. Nothing runs or is saved."
             disabledReason={BUSY_REASON}>
             <FlaskConical size={14} /> Dry run
           </Button>
@@ -344,7 +344,7 @@ export function ScheduleDetail({ job, providers = [], onSaved, onDeleted, onChan
         ) : (
           <label className="ml-auto inline-flex items-center gap-2 text-[0.8125rem] cursor-pointer">
             <span className="text-on-surface-var">{job.enabled ? 'Enabled' : 'Disabled'}</span>
-            <Toggle on={job.enabled} onChange={toggle} disabled={busy} label="Toggle enabled" size="sm" />
+            <Toggle on={job.enabled} onChange={toggle} disabled={busy} label="Runs on its schedule" size="sm" />
           </label>
         )}
       </div>
@@ -430,7 +430,7 @@ export function ScheduleDetail({ job, providers = [], onSaved, onDeleted, onChan
           {/* What the provider runs, in its order: the saved Prompt, else the action's own message
               (an automation made in chat carries its instruction there), else loop.md. */}
           <div className="rounded-md bg-surface-container px-m py-2 text-on-surface-var text-[0.8125rem] font-mono break-words whitespace-pre-wrap">
-            {String(cfg.prompt_id || '') || String(cfg.message || '') || <span className="text-on-surface-low">loop.md (default recurring prompt)</span>}
+            {String(cfg.prompt_id || '') || String(cfg.message || '') || <span className="text-on-surface-low">The default prompt (loop.md)</span>}
           </div>
         </Section>
       ) : provider === 'run-workflow' ? (

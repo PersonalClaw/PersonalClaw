@@ -20,11 +20,21 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 ### Changed
 
 - **The Nix flake installs 0.4.3.**
+- **Home's sections and empty states say more in fewer words: Your widgets is Pinned, Recent activity is Recent trigger runs (it only ever held those), an agent's spend line reads Unattended today, and an agents' day that couldn't load offers Retry.**
+- **An automation's form says more in fewer words: Capability is Access, Model override is Model, Script entrypoint is Python function, its switches say what they do (Run exactly on time, Run tools without asking, which wears the same warning mark as Agent defaults' Auto), If a time is missed offers Wait for me or Run once, late, and Send results to offers Inbox only or a chat channel.**
+- **Settings › Notifications & Inbox say more in fewer words, about a third of what they said: hints that repeated their label are gone, Quiet hours, Minimum severity's Warnings and up, Clean up old items and Keep items for say what they do, and Let the digest tidy up on its own names what the trivial tier was. The Inbox page's settings point to keyword alerts under Per-kind delivery.**
+- **Per-kind delivery names each group and kind in people's words: Schedules, Triggers, Safety, Health checks, Goal loops and Tool servers instead of CRON, HOOK, GUARDRAILS, HEARTBEAT, LOOP and MCP, and kinds such as Agents waiting for you in a room, Autonomy taken back and Skipped: no one answered. Each kind's settings open from Options, with a dot when it has conditions.**
+- **A new install opens on Auto, following your system's light or dark. An install that ran before keeps opening on Dark in a browser with no theme saved, and a theme you chose stays yours.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
 
 ### Fixed
 
 - **An approval's line about where a call reaches names each host the way the call's input shows it.**
+- **An off switch shows where its knob is, in both themes: the knob and a thin ring round the track are drawn in the muted text colour, where the knob used to vanish into the track.**
+- **In dark mode, the small grey chips (Apps' Default and First-party, the prompt palette's variables count, the triage digest's chip and a rule's "cooling off") read at AA contrast.**
+- **No text you read is smaller than 12 px: a library card's chip and details, a rewind's labels, the Learning and identity report counts, an agent's warnings and the terminal's hint were 11 px.**
+- **On a phone or tablet, the controls that show on hover are shown: a message's actions (Copy, Edit & resend, Rewind, Regenerate, Branch, Speak), the chat header's, and row actions across chats, tasks, loops, files and notifications. They were invisible there but still took a tap.**
+- **On a phone or tablet, every icon button, a header's segmented switch, a destination's tabs and Appearance's backdrop choices are 44 px targets: the space you can tap grows, and the button is drawn the same size it was. On a desktop nothing changes size.**
 - **An agent CLI's turn has its 2 hours for its own work: the time it waits on your answer to one of its asks or questions no longer counts, up to one approval wait in all. One unanswered ask used to end the whole turn the moment it lapsed, instead of the agent hearing "declined" and carrying on.**
 - **The chat's composer keeps its room beside a detail tile and the session inspector. The tile narrows first, then sits above the composer, instead of pushing the composer's controls over each other.**
 - **A command an agent runs, a scheduled script and an app's backend can no longer lift their open-file limit past Settings › Security › Child process ceilings › Max open files: the setting now holds the hard limit as well as the soft one. A tool that needs more than 4096 open files gets them by raising that setting.**

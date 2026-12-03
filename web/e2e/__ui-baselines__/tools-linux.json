@@ -538,14 +538,7 @@
         "button \"Look in Codex\"",
         "button \"Reconnect personalclaw-core\"",
         "button \"Remove personalclaw-core\"",
-        "button \"project_listList projects (with their task lists). No args.\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
+        "button \"project_listList projects (with their task lists). No args.\""
       ]
     },
     "known": {
@@ -1093,14 +1086,7 @@
         "button \"Look in Codex\"",
         "button \"Reconnect personalclaw-core\"",
         "button \"Remove personalclaw-core\"",
-        "button \"project_listList projects (with their task lists). No args.\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
+        "button \"project_listList projects (with their task lists). No args.\""
       ]
     },
     "known": {

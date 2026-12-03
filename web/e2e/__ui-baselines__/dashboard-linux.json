@@ -2,25 +2,21 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
       ],
       "390": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
       ],
       "412": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
       ],
       "768": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
@@ -36,25 +32,21 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
       ],
       "390": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
       ],
       "412": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""
       ],
       "768": [
-        "button \"Dismiss — don't suggest this again\"",
         "button \"New trigger\"",
         "button \"Open Chat\"",
         "button \"See all # in Discover\""

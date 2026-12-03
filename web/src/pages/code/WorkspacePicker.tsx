@@ -266,7 +266,7 @@ export function WorkspacePicker({ mode, allowCreate, onPick, onClose }: {
                       action from touch users entirely (no hover, no easy focus), leaving
                       the footer "Use this folder" as their only path. */}
                   <QuietButton onClick={() => onPick(d.path)}
-                    className="-my-1 shrink-0 opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 group-hover/row:opacity-100"
+                    className="-my-1 shrink-0 opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 group-hover/row:opacity-100 hover-none:opacity-100"
                     title={mode === 'brownfield' ? `Use ${d.name} as the codebase` : `Use ${d.name} as the project home`}>
                     Use
                   </QuietButton>

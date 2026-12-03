@@ -878,7 +878,7 @@ function TaskRow({ t, onOpen, onProject, onTag, selected, selecting, onToggleSel
       <button type="button" aria-label={`${selected ? 'Deselect' : 'Select'}: ${previewLine(t.title)}`}
         onClick={(e) => { e.stopPropagation(); onToggleSelect?.() }}
         className="shrink-0 grid size-6 -m-0.5 place-items-center">
-        <span className={`grid size-5 place-items-center rounded-md border transition-all ${selected ? 'border-primary bg-primary text-on-primary' : `border-outline-variant text-transparent ${selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}`}>
+        <span className={`grid size-5 place-items-center rounded-md border transition-all ${selected ? 'border-primary bg-primary text-on-primary' : `border-outline-variant text-transparent ${selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover-none:opacity-100'}`}`}>
           <Check size={13} />
         </span>
       </button>

@@ -4,7 +4,7 @@ import { ScheduleForm, emptyDraft, toDraft, draftToPayload, type ScheduleDraft }
 import { channelLabel, splitChannel } from './notifyChannel'
 import type { ScheduleJob } from '../../lib/api'
 
-// ── A schedule's "Notify channel" names a chat channel, and a chat on it ────────────────────────
+// ── A schedule's "Send results to" names a chat channel, and a chat on it ────────────────────────
 //
 // The field was a free-text "Optional Slack channel ID", and the server refused any id not shaped
 // like one, so no other channel's chats could be named. It is a picker over your chat channels now,
@@ -43,18 +43,18 @@ function mount(over: Partial<ScheduleDraft> = {}) {
   const onChange = vi.fn()
   const draft: ScheduleDraft = { ...emptyDraft(), ...over }
   const view = render(<ScheduleForm draft={draft} onChange={onChange} />)
-  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Delivery, time zone, skip dates and missed runs/ }))
   return { onChange, view, draft }
 }
 
-const picker = () => screen.getByRole('combobox', { name: 'Chat channel for results' }) as HTMLSelectElement
+const picker = () => screen.getByRole('combobox', { name: 'Send results to' }) as HTMLSelectElement
 
-describe('the Notify channel picker', () => {
+describe('the Send results to picker', () => {
   it('lists your chat channels by name, and not the dashboard', async () => {
     mount()
     await waitFor(() => expect(within(picker()).getByRole('option', { name: 'NumChat' })).toBeTruthy())
     const names = within(picker()).getAllByRole('option').map((o) => o.textContent)
-    expect(names).toEqual(["Don't send results to a chat channel", 'NumChat', 'CodeChat (not connected)'])
+    expect(names).toEqual(['Inbox only', 'NumChat', 'CodeChat (not connected)'])
     expect(screen.queryByPlaceholderText('C0123456789')).toBeNull()
   })
 
@@ -99,7 +99,7 @@ describe('the Notify channel picker', () => {
     expect(await screen.findByText(/Couldn't load your chat channels/)).toBeTruthy()
     // And it doesn't claim the saved channel isn't set up: it couldn't check.
     expect(within(picker()).getAllByRole('option').map((o) => o.textContent))
-      .toEqual(["Don't send results to a chat channel", 'numchat'])
+      .toEqual(['Inbox only', 'numchat'])
   })
 })
 

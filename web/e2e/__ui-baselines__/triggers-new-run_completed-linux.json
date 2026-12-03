@@ -2,7 +2,6 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -16,12 +15,9 @@
         "button[role=radio] \"Data event\"",
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "390": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -36,12 +32,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "412": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -56,12 +49,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "768": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -76,8 +66,6 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ]
     },
@@ -93,7 +81,6 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -107,12 +94,9 @@
         "button[role=radio] \"Data event\"",
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "390": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -127,12 +111,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "412": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -147,12 +128,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "768": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Create trigger\"",
         "button \"Every Monday · #:# AM — A once-a-week summary of what moved\"",
@@ -167,8 +145,6 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ]
     },

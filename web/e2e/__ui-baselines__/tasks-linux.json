@@ -2,32 +2,16 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ],
       "390": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ],
       "412": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ],
       "768": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ]
     },
     "known": {
@@ -39,32 +23,16 @@
   "light": {
     "targets": {
       "320": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ],
       "390": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ],
       "412": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ],
       "768": [
-        "button \"New task\"",
-        "button[role=radio] \"Cards view\"",
-        "button[role=radio] \"Dependency graph\"",
-        "button[role=radio] \"Kanban board\"",
-        "button[role=radio] \"List view\""
+        "button \"New task\""
       ]
     },
     "known": {

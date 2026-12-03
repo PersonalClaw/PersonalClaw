@@ -1,4 +1,9 @@
 @import "tailwindcss";
+
+/* A screen that can't hover (a phone, a tablet): `hover-none:` answers each hover reveal, so a control
+   that waits for the pointer is shown there instead of sitting invisible but tappable. Declared once;
+   `design/revealsShowOnTouch.test.ts` holds every reveal to it. */
+@custom-variant hover-none (@media (hover: none));
 @import "./fonts.css";
 
 /* ════════════════════════════════════════════════════════════════════════

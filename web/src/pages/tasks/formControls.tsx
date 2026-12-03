@@ -64,7 +64,7 @@ export function DependencyEditor({ selfId, allTasks, value, onChange }: {
               <div key={id} className="group flex items-center gap-s rounded-md bg-surface-container px-2 py-1.5">
                 <sm.icon size={14} className="shrink-0" style={{ color: sm.tone }} />
                 <span data-type="body-s" className="flex-1 truncate text-on-surface" title={t ? previewLine(t.title) : undefined}>{t ? <MarkdownLine text={t.title} /> : id}</span>
-                <SquareIconButton icon={X} tone="danger" label="Remove prerequisite" onClick={() => onChange(value.filter((x) => x !== id))} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />
+                <SquareIconButton icon={X} tone="danger" label="Remove prerequisite" onClick={() => onChange(value.filter((x) => x !== id))} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-visible:opacity-100" />
               </div>
             )
           })}
@@ -194,7 +194,7 @@ export function ChecklistEditor<T extends { description?: string }>({ items, onC
           Remove?
         </Button>
       ) : (
-        <SquareIconButton icon={X} tone="danger" label="Remove" onClick={() => setArmed(i)} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />
+        <SquareIconButton icon={X} tone="danger" label="Remove" onClick={() => setArmed(i)} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-visible:opacity-100" />
       )}
     </>
   )
@@ -288,7 +288,7 @@ export function NotesEditor({ items, onChange, placeholder }: {
           exit={{ opacity: 0, scaleY: 0.4 }} transition={spring.spatialDefault} style={{ originY: 0 }}
           className="group flex items-start gap-s rounded-md bg-surface-container px-2 py-1.5">
           <div data-type="body-s" className="min-w-0 flex-1"><Markdown breaks>{n.content}</Markdown></div>
-          <SquareIconButton icon={X} tone="danger" label="Remove note" onClick={() => remove(i)} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />
+          <SquareIconButton icon={X} tone="danger" label="Remove note" onClick={() => remove(i)} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-visible:opacity-100" />
         </motion.div>
       ))}
       </AnimatePresence>

@@ -2,7 +2,6 @@
   "dark": {
     "targets": {
       "320": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -15,12 +14,9 @@
         "button[role=radio] \"Data event\"",
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "390": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -34,12 +30,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "412": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -53,12 +46,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "768": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -72,8 +62,6 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ]
     },
@@ -89,7 +77,6 @@
   "light": {
     "targets": {
       "320": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -102,12 +89,9 @@
         "button[role=radio] \"Data event\"",
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "390": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -121,12 +105,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "412": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -140,12 +121,9 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ],
       "768": [
-        "button \"Back\"",
         "button \"Cancel\"",
         "button \"Clear selection\"",
         "button \"Create trigger\"",
@@ -159,8 +137,6 @@
         "button[role=radio] \"Lifecycle event\"",
         "button[role=radio] \"Run finishes\"",
         "button[role=radio] \"Schedule\"",
-        "button[role=radio] \"Triggers\"",
-        "button[role=radio] \"Workflows\"",
         "input"
       ]
     },

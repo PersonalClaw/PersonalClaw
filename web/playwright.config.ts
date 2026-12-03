@@ -441,6 +441,10 @@ export default defineConfig({
     storageState: STORAGE_STATE,
     // The run's one timezone, which the gateway reads too (RUN_TIMEZONE, e2e/runPlaces.ts).
     timezoneId: RUN_TIMEZONE,
+    // A dark system. A browser with no theme saved opens on Auto on a new install
+    // (`appearance_start.py`), which follows the system; this keeps a spec that seeds no theme on
+    // the dark page it was written against. `seedTheme` sets its own.
+    colorScheme: 'dark',
   },
   projects: [
     // A full run's outermost project: it holds no test, and owns the last pass (see above).

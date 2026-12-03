@@ -1,5 +1,5 @@
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
-import { gotoRoute } from './helpers'
+import { boxAtRest, gotoRoute } from './helpers'
 import { idleRunState } from '../src/lib/workPhase'
 
 // ── A running turn's activity line sits bare at the end of the conversation ────────────────────
@@ -150,8 +150,8 @@ test.describe("a running turn's activity line sits bare at the end of the conver
     await expect(statusRow(page).getByRole('button'), 'the line has no button of its own').toHaveCount(0)
 
     const stop = composerStop(page)
-    const target = await stop.boundingBox()
-    expect(target && target.height >= 44 && target.width >= 44, `Stop is ${target?.width}×${target?.height}`).toBe(true)
+    const target = await boxAtRest(stop, 'Stop')
+    expect(target.height >= 44 && target.width >= 44, `Stop is ${target.width}×${target.height}`).toBe(true)
     await stop.click()
     await expect.poll(turn.stops, "the composer's Stop sent the stop").toBe(1)
     await expect(statusRow(page), "the stopped turn's line goes").toHaveCount(0)
@@ -169,8 +169,8 @@ test.describe("a running turn's activity line sits bare at the end of the conver
 
     const stop = composerStop(page)
     await expect(stop, 'the turn keeps one Stop beside it').toHaveCount(1)
-    const target = await stop.boundingBox()
-    expect(target && target.height >= 44 && target.width >= 44, `Stop is ${target?.width}×${target?.height}`).toBe(true)
+    const target = await boxAtRest(stop, 'Stop')
+    expect(target.height >= 44 && target.width >= 44, `Stop is ${target.width}×${target.height}`).toBe(true)
     await stop.click()
     await expect.poll(turn.stops, 'the Stop beside the draft sent the stop').toBe(1)
     await expect(statusRow(page), "the stopped turn's line goes").toHaveCount(0)

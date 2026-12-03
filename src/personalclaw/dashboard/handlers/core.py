@@ -171,6 +171,11 @@ async def index(request: web.Request) -> web.Response:
     # The build this document is, so the page can tell when the gateway serves a newer one. Off the
     # loop: a new build is a whole file read and hashed.
     html = inject_spa_build_meta(html, await asyncio.to_thread(served_build))
+    # The look a browser with none saved opens on, for the inline theme script in <head>: Auto on a
+    # new install, Dark on one that ran before (`appearance_start`). Settled at start, read once.
+    from personalclaw import appearance_start
+
+    html = appearance_start.inject_meta(html, appearance_start.current())
     # A `?token=` link: the token middleware sets the session cookie on THIS response, so by
     # the time the document runs the URL copy of the credential is only something to leak.
     # The scrub is inlined first in <head> — ahead of every resource declaration, and

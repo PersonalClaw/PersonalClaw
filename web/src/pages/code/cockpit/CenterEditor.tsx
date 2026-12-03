@@ -67,7 +67,7 @@ export function CenterEditor({ ws, isProjectDir = false, showTerm, onCloseTerm, 
               ) : (
                 <IconButton icon={X} label={`Close ${t.name}`} onClick={() => requestClose(t.path, t.name)}
                   size={18} iconSize={12}
-                  className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" />
+                  className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
               )}
             </div>
           ))}

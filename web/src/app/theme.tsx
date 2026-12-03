@@ -13,10 +13,21 @@ interface Ctx {
 const ThemeCtx = createContext<Ctx>({ mode: 'dark', preference: 'dark', toggle: () => {}, setPreference: () => {} })
 
 const KEY = 'mode'
-/** The out-of-the-box preference. Named so "Reset everything" (DesignPanel) resets
- *  mode to the SAME default the first-load fallback uses — the two were separate
- *  literals, and the reset skipped mode entirely (#675). */
-export const DEFAULT_PREFERENCE: Preference = 'dark'
+/** A new install's preference: Auto, the system's light or dark. */
+export const DEFAULT_PREFERENCE: Preference = 'auto'
+/** The meta tag the gateway stamps into index.html with this install's start mode
+ *  (`personalclaw/appearance_start.py`): Dark on an install that ran a release from before Auto
+ *  was the default, so a browser with none saved opens the way that install always did. */
+const START_META = 'pclaw-start-mode'
+
+/** The preference a browser with none saved opens on: the install's start mode, else
+ *  {@link DEFAULT_PREFERENCE}. One function, so "Reset everything" (DesignPanel) resets mode to
+ *  the SAME default the first-load fallback uses — the two were separate literals, and the reset
+ *  skipped mode entirely (#675). index.html's inline script reads the same tag. */
+export function startPreference(): Preference {
+  const v = typeof document === 'undefined' ? null : document.querySelector(`meta[name="${START_META}"]`)?.getAttribute('content')
+  return v === 'auto' || v === 'dark' ? v : DEFAULT_PREFERENCE
+}
 
 function systemMode(): Mode {
   return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
@@ -28,7 +39,7 @@ function systemMode(): Mode {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPref] = useState<Preference>(() => {
     const v = localStorage.getItem(KEY)
-    return v === 'light' || v === 'dark' || v === 'auto' ? v : DEFAULT_PREFERENCE
+    return v === 'light' || v === 'dark' || v === 'auto' ? v : startPreference()
   })
   const [sysMode, setSysMode] = useState<Mode>(systemMode)
 

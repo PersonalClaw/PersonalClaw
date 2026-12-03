@@ -14,7 +14,7 @@ const doc: UiDoc = {
     { name: 'panelKey', description: "The page whose panel width this is (`needs-you`, `agents`). Each page keeps its own width, in this device's storage under `list-panel-<panelKey>-w`." },
     { name: 'children', description: 'The list. Its pane is a `@container`, so a grid in it asks its own width, not the window.' },
     { name: 'headingScrolls', description: "The detail's heading is the first thing in the panel's scroller, wrapping in full, rather than a line of the fixed header." },
-    { name: 'compactTargets', description: 'Back, Expand and Close are 44 px targets below 1024 px, each with its themed tip.' },
+    { name: 'compactTargets', description: 'Back, Expand and Close each show their themed tip, not a native title. (Below 1024 px every icon button is a 44 px target.)' },
     { name: 'focusOnOpen', description: "An open takes the focus to the heading at every width; a detail that follows the list's selection does not." },
     { name: 'edgeFade', description: 'Both scrollers fade at a cut edge (`ScrollFade`).' },
     { name: 'decideBar', description: "The panel's scroller is a size container, so a body's decide bar sticks to its foot only while the panel is tall enough." },

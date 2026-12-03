@@ -72,12 +72,12 @@ const read = (rel: string) => readSource(join(SRC, rel))
 // `fontSize` off the rendered node.
 
 describe('the canvas-painted accent texts use the emphasis shade', () => {
-  it('the inbox-settings link uses the emphasis ink, in both copies of the panel', () => {
+  it('the inbox-settings link uses the emphasis ink', () => {
     // The sites now speak `ui/TextLink` (the adoption rail converged the idiom), so the emphasis
     // guarantee lives in two halves: the call site asks for the emphasis ink…
-    for (const rel of ['pages/inbox/InboxSettingsPanel.tsx', 'pages/settings/InboxSettingsPanel.tsx']) {
-      expect(read(rel), `${rel} link ink`).toMatch(/<TextLink[^>]*ink="emphasis"[^>]*>Open notification rules/)
-    }
+    // Settings' copy points nowhere now: Per-kind delivery is on its own page, above it.
+    expect(read('pages/inbox/InboxSettingsPanel.tsx'), 'the Inbox page panel link ink')
+      .toMatch(/<TextLink[^>]*ink="emphasis"[^>]*>Open Per-kind delivery/)
     // …and the primitive maps that ink to the measured class. Both halves pinned, so neither a
     // call-site downgrade to `ink="primary"` nor a primitive remap can silently reopen the 4.37:1 gap.
     expect(read('ui/TextLink.tsx'), 'TextLink emphasis ink mapping')
@@ -86,7 +86,7 @@ describe('the canvas-painted accent texts use the emphasis shade', () => {
 
   it('neither site carries the old failing ink any more', () => {
     expect(read('pages/inbox/InboxSettingsPanel.tsx'))
-      .not.toMatch(/className="text-primary text-\[0\.8125rem\] hover:underline">Open notification rules/)
+      .not.toMatch(/className="text-primary text-\[0\.8125rem\] hover:underline">Open (notification rules|Per-kind delivery)/)
   })
 
   it('the scheme rail now measures the canvas, which is what makes this rule enforceable', () => {

@@ -137,7 +137,7 @@ export function ChatActivityPanel({ activity, onOpenFile, subagents = [], onKill
                     <span data-type="body-s" className="block truncate text-on-surface">{l.title}</span>
                     <span data-type="caption" className="block truncate text-on-surface-low">{l.url}</span>
                   </span>
-                  <ExternalLink size={12} className="shrink-0 text-on-surface-low opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" />
+                  <ExternalLink size={12} className="shrink-0 text-on-surface-low opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100" />
                 </WebLink>
               </motion.div>
             ))}

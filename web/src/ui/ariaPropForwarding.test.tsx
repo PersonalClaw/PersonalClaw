@@ -127,7 +127,7 @@ describe('a hyphenated aria prop on one of our components is dropped, so nobody 
   it('the two fixed call sites use the camelCase props', () => {
     const matrix = readSource(join(SRC, 'pages/settings/NotificationRulesMatrix.tsx'))
     expect(matrix).toMatch(/ariaExpanded=\{isOpen\}/)
-    expect(matrix).toMatch(/ariaLabel=\{`\$\{isOpen \? 'Hide' : 'Show'\} delivery detail for \$\{r\.label\}`\}/)
+    expect(matrix).toMatch(/ariaLabel=\{`\$\{isOpen \? 'Hide' : 'Show'\} delivery detail for \$\{r\.label\}\$\{hasConditions \? ', conditions set' : ''\}`\}/)
     const audit = readSource(join(SRC, 'pages/settings/AuditPanel.tsx'))
     expect(audit).toMatch(/ariaExpanded=\{showMore\}/)
   })

@@ -38,7 +38,7 @@ describe('the quiet-hours window', () => {
     expect([start.type, start.value, end.type, end.value]).toEqual(['time', '23:00', 'time', '06:00'])
     for (const field of [start, end]) {
       const described = document.getElementById(field.getAttribute('aria-describedby') ?? '')
-      expect(described?.textContent).toBe('Start and end (24-hour, in Europe/Lisbon).')
+      expect(described?.textContent).toBe('In Europe/Lisbon, 24-hour.')
     }
   })
 })

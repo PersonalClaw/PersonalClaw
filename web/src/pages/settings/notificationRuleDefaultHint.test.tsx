@@ -31,7 +31,7 @@ describe('the Per-kind delivery hint', () => {
   it('says that only approvals, questions and errors notify by default', () => {
     mount([row(), row({ key: 'cron/failed', kind: 'failed', label: 'Scheduled job failed', severity: 3, mode: 'immediate', default_mode: 'immediate' })])
     expect(
-      screen.getByText(/By default only approvals, questions and errors notify; everything else is a badge\./),
+      screen.getByText(/Approvals, questions and errors notify by default\./),
     ).toBeTruthy()
   })
 })

@@ -13,7 +13,7 @@ import type { ThemeWrite } from '../../lib/api'
 import { HELD_CHANGE_REASON, rebaseRecord } from '../../lib/staleWrite'
 import { useStaleWriteGuard } from '../../lib/useStaleWriteGuard'
 import { HeldChange, StaleWriteNotice } from '../../ui/StaleWriteNotice'
-import { useMode, DEFAULT_PREFERENCE, type Preference } from '../../app/theme'
+import { useMode, startPreference, type Preference } from '../../app/theme'
 import { PersonalityPicker } from './PersonalityPicker'
 import { AgentOrbStates } from './AgentOrbStates'
 import { usePersonality } from '../../app/personality'
@@ -44,7 +44,7 @@ export function DesignPanel() {
     // Mode lives in its own store (localStorage 'mode', not 'appearance'), so the
     // appearance reset never touched it: "Reset everything" left a Light UI light —
     // and mode is exactly the control an unusable-contrast recovery needs (#675).
-    setPreference(DEFAULT_PREFERENCE)
+    setPreference(startPreference())
   }
 
   /** Ask before deleting a saved theme, and say what that costs.
@@ -217,7 +217,7 @@ function SchemeTile({ scheme, dark, active, custom, onPick, onDelete }: { scheme
           screen reader heard the same name once per theme with nothing saying which one it removes. */}
       {onDelete && (
         <button type="button" onClick={onDelete} aria-label={`Delete saved theme ${scheme.label}`} title={`Delete saved theme ${scheme.label}`}
-          className="absolute top-1 right-1 size-6 grid place-items-center rounded-pill bg-surface-high text-on-surface-low opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity hover:text-danger"><Trash2 size={12} /></button>
+          className="absolute top-1 right-1 size-6 grid place-items-center rounded-pill bg-surface-high text-on-surface-low opacity-0 group-hover:opacity-100 hover-none:opacity-100 focus-within:opacity-100 transition-opacity hover:text-danger"><Trash2 size={12} /></button>
       )}
     </div>
   )

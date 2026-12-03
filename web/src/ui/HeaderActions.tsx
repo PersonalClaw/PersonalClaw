@@ -294,7 +294,13 @@ export function titleReserveFor(
   // which fits by taking the title, and at 390 px the switch unfolded and left the title 12 px.
   const room = inner - GAP_TO_TITLE - keptFloor
   const kept = room >= minWidth ? minWidth : Math.max(hardWidth, room)
-  return Math.max(Math.min(owed, inner - GAP_TO_TITLE - floor), Math.min(naturalWidth, kept))
+  const split = Math.max(Math.min(owed, inner - GAP_TO_TITLE - floor), Math.min(naturalWidth, kept))
+  // A whole title before an unfolded view switch: where the whole title fits beside the row at its
+  // narrowest (the switch folded to its pill) but not beside its floor, it is reserved whole and the
+  // switch folds. With 44 px targets on a phone the Projects list's Show drew three 44 px icons
+  // and left "Projects" 58 px of its 77 at 390 px; folded to its pill it leaves the title whole.
+  // A title that would not be whole either way yields as above.
+  return naturalWidth <= room && naturalWidth <= owed ? Math.max(split, naturalWidth) : split
 }
 
 /** The richest tier whose row fits in `avail`. A down-step fires as soon as the current tier no
@@ -1184,7 +1190,7 @@ export function HeaderSegmented({ options, value, onChange, ariaLabel, disabled,
   // Folded to its pill, it takes the compact widths' 44 px hit box, as the header's search and
   // filter do, with the width marked important as `DestinationTabs`' pill has it.
   return mark(<Segmented options={options} value={value} onChange={onChange} ariaLabel={ariaLabel} disabled={disabled} iconOnly={iconOnly} collapse="menu"
-    collapsedClassName={`${TOUCH_TARGET} max-lg:min-w-11!`} markCurrent={markCurrent} />)
+    collapsedClassName={`${TOUCH_TARGET} max-lg:min-w-11!`} optionClassName={TOUCH_TARGET} markCurrent={markCurrent} />)
 }
 
 /** A header mode control that shows ONLY the current selection, and expands on

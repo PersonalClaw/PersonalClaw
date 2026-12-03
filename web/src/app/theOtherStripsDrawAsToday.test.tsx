@@ -9,10 +9,11 @@ import { TOUCH_TARGET } from '../ui/Toggle'
 
 // ── A destination strip keeps its words on a phone only where the page asks ───────────────────
 //
-// The Library's strip keeps its words on a phone, its tabs 44 px targets, and outlines its current
-// tab under forced colours (`DestinationTabs`' `keepLabels` and `markCurrent`). The Capabilities and
-// Automations strips are the same component and pass neither, so they draw as before: icons alone
-// at 768 px and below, no outline, and none of their goldens or trees move.
+// The Library's strip keeps its words on a phone and outlines its current tab under forced colours
+// (`DestinationTabs`' `keepLabels` and `markCurrent`). The Capabilities and Automations strips are
+// the same component and pass neither, so they draw their icons alone at 768 px and below, with no
+// outline. Every strip's tabs are 44 px targets below 1024 px, opt-in or not: a tab a finger taps
+// where the strip fits (412, 768) is never smaller than the pill it folds to.
 
 const SRC = join(import.meta.dirname, '..')
 const TABS = [
@@ -43,12 +44,13 @@ describe('the destination strips', () => {
     }
   })
 
-  it('🔑 without the opt-ins a strip draws icons alone at 768 px and no outline', () => {
+  it('🔑 without the opt-ins a strip draws icons alone at 768 px and no outline, each tab a 44 px target', () => {
     windowOf(768)
     strip({})
     for (const tab of screen.getAllByRole('radio')) {
       expect(tab.textContent?.trim(), 'no words on a phone').toBe('')
-      expect([...tab.classList].some((c) => c.startsWith('forced-colors:') || c.includes('min-h-11'))).toBe(false)
+      expect([...tab.classList].some((c) => c.startsWith('forced-colors:')), 'no outline').toBe(false)
+      for (const c of TOUCH_TARGET.split(' ')) expect(tab.classList.contains(c), c).toBe(true)
     }
   })
 

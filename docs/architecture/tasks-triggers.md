@@ -1062,7 +1062,7 @@ the files there, and only as they reach any session's folder
 (`docs/architecture/security.md`, "Where the file tools reach"). It
 must be the workspace or a folder in Settings → Agent defaults → Allowed working
 directories (`agent.subagent_cwd_allowed_roots`), the rule a Run prompt action's
-Working Directory already met: the trigger's save refuses any other with why
+Working folder already met: the trigger's save refuses any other with why
 (`_action_problem`, through `action_providers.services.validate_spawn_cwd`, for both
 actions), the fire asks again, since the list can change after the save, and the
 spawn asks last (`subagent.validate_cwd`). Empty is the workspace. An Invoke Agent

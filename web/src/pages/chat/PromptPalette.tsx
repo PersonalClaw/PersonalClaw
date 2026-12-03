@@ -127,7 +127,7 @@ export function PromptPalette({ onInsert, onSend, onClose }: {
                       <span data-type="body-s" className="block truncate text-on-surface">{p.title || p.name}</span>
                       {p.description && <span data-type="caption" className="block truncate text-on-surface-low">{p.description}</span>}
                     </span>
-                    {(p.variables?.length ?? 0) > 0 && <span data-type="caption" className="shrink-0 rounded-pill bg-surface-highest px-1.5 py-0.5 text-on-surface-low">{p.variables!.length} var{p.variables!.length > 1 ? 's' : ''}</span>}
+                    {(p.variables?.length ?? 0) > 0 && <span data-type="caption" className="shrink-0 rounded-pill bg-surface-highest px-1.5 py-0.5 text-on-surface-var">{p.variables!.length} var{p.variables!.length > 1 ? 's' : ''}</span>}
                   </button>
                 ))}
               </div>

@@ -37,7 +37,7 @@ export function InspectorSection({ title, summary, open, onToggle, onMove, first
         </button>
         {/* Moving a section is a choice about the column, so it stays out of the way until the
             header is hovered or focused, and is always there for the keyboard. */}
-        {onMove && <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        {onMove && <span className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 hover-none:opacity-100 group-focus-within:opacity-100">
           <IconButton icon={ChevronUp} label={`Move ${title} up`} size={28} iconSize={14} onClick={() => onMove(-1)}
             disabled={first} disabledReason={`${title} is already first`} />
           <IconButton icon={ChevronDown} label={`Move ${title} down`} size={28} iconSize={14} onClick={() => onMove(1)}

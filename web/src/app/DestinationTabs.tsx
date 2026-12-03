@@ -35,14 +35,15 @@ const PILL_TARGET = `${TOUCH_TARGET} max-lg:min-w-11!`
  *  destination for where you were before it.
  *
  *  Below the width the labels need, the strip folds into one pill naming the tab, which opens the
- *  others (`Segmented`'s `collapse="menu"`), icon-only on a phone. Below 1024 px that pill is a
- *  44 px target (`TOUCH_TARGET`), as the shell's corner controls are.
+ *  others (`Segmented`'s `collapse="menu"`), icon-only on a phone. Below 1024 px that pill, and each
+ *  tab where the strip fits, is a 44 px target (`TOUCH_TARGET`), as the shell's corner controls
+ *  are: on every strip, so a tab a finger taps at 412 or 768 is never smaller than the pill.
  *
  *  Two opt-ins, off by default so a strip that passes neither draws as before (Capabilities',
  *  Automations'), and passed by the Library's alone:
- *   · `keepLabels`: on a phone the strip keeps its words where they fit, its options 44 px targets,
- *     folding to the one pill naming the tab where they don't; only below 360 px does the pill draw
- *     its icon alone (named by the tab).
+ *   · `keepLabels`: on a phone the strip keeps its words where they fit, folding to the one pill
+ *     naming the tab where they don't; only below 360 px does the pill draw its icon alone (named
+ *     by the tab).
  *   · `markCurrent`: the current tab draws the forced-colours outline (`Segmented`'s `markCurrent`),
  *     where the strip's fill and weight are dropped. */
 export function DestinationTabs({ name, tabs, tab, navigate, fallback, children, keepLabels = false, markCurrent = false }: Pick<RouteProps, 'navigate'> & {
@@ -56,7 +57,7 @@ export function DestinationTabs({ name, tabs, tab, navigate, fallback, children,
   fallback: ReactNode
   /** The tab's page. */
   children: ReactNode
-  /** Keep the tabs' words on a phone, as 44 px targets (above). */
+  /** Keep the tabs' words on a phone (above). */
   keepLabels?: boolean
   /** Outline the current tab under forced colours (above). */
   markCurrent?: boolean
@@ -72,7 +73,7 @@ export function DestinationTabs({ name, tabs, tab, navigate, fallback, children,
     <div className="flex h-full flex-col">
       <TopBar keepCornerPadding left={
         <Segmented ariaLabel={name} collapse="menu" collapsedClassName={PILL_TARGET} iconOnly={iconOnly} value={tab} onChange={choose}
-          optionClassName={keepLabels ? TOUCH_TARGET : undefined} markCurrent={markCurrent}
+          optionClassName={TOUCH_TARGET} markCurrent={markCurrent}
           options={tabs.map(({ id, label, icon }) => ({ key: id, label, icon }))} />
       } />
       <div className="min-h-0 flex-1">

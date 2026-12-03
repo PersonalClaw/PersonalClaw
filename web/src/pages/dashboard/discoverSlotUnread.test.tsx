@@ -18,7 +18,7 @@ import { join } from 'node:path'
 //                   `#/discover`  : "Couldn't load your tips" · "Failed to fetch" · Retry  ← correct
 //   read delayed  → dashboard slot at 1.6 s: "Discover tips are off."
 //   genuinely off → dashboard slot: "Discover tips are off." and NO way to turn them on;
-//                   `#/discover`  : "Discover is off" + what tips are + "Open Settings"    ← correct
+//                   `#/discover`  : "Tips are off" + what tips are + "Turn on in Settings"    ← correct
 //
 // Same endpoint, same condition, two surfaces, and the page had already been fixed for exactly this
 // reason — its loader carries the comment *"Swallowing the rejection made `data` falsy, which this
@@ -27,8 +27,9 @@ import { join } from 'node:path'
 // borrows three shipped forms rather than inventing any: `doctorErr`'s split in `DashboardLive`,
 // `PinnedArtifacts`'s honest read-error slot, and `#/discover`'s own on-ramp.
 //
-// 🪤 The off-branch keeps the LABEL the page uses ("Open Settings"), not "Turn them on": the control
-// navigates, it does not toggle. Naming it for the toggle would be the copy defect one layer down.
+// 🪤 The off-branch's action says what it is for AND where it goes, "Turn on in Settings", not "Turn
+// tips on": the control navigates, it does not toggle. Naming it for the toggle alone would be the copy
+// defect one layer down. (It read "Open Settings", the page's label, before Home's wording pass.)
 
 const SRC = join(process.cwd(), 'src')
 const read = (rel: string) => readFileSync(join(SRC, rel), 'utf8')
@@ -83,7 +84,7 @@ async function mount(navigate = vi.fn()) {
   return { navigate }
 }
 
-const OFF = /Discover tips are off/i
+const OFF = /^Tips are off\.$/
 const FAILED = /Couldn’t load your tips/i
 
 beforeEach(() => { vi.resetModules(); sessionStorage.clear() })
@@ -113,7 +114,7 @@ describe('the dashboard Discover slot distinguishes failed, unread and off', () 
     const { navigate } = await mount()
     await waitFor(() => expect(screen.getByText(OFF)).toBeInTheDocument())
     // Keyboard-reachable, and it goes where the setting actually lives.
-    const cta = screen.getByRole('button', { name: /Open Settings/i })
+    const cta = screen.getByRole('button', { name: /Turn on in Settings/i })
     await userEvent.click(cta)
     expect(navigate).toHaveBeenCalledWith('settings/agent?section=legibility')
     expect(screen.queryByText(FAILED)).toBeNull()

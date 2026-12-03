@@ -119,8 +119,12 @@ def register_lifecycle_hooks(app: web.Application) -> None:
         single cheap file read.
         """
         from personalclaw import __version__ as _running_version
+        from personalclaw import appearance_start as _appearance_start
         from personalclaw import self_update as _self_update
 
+        # First, while the run state still says whether this install ran before: the look a
+        # browser with none saved opens on (`appearance_start`), settled once and kept.
+        _appearance_start.settle()
         try:
             _self_update.record_running_version(_running_version)
         except Exception:

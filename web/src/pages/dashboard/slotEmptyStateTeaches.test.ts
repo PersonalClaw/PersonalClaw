@@ -140,7 +140,7 @@ describe('dashboard slot-empty states teach a mechanism or offer a step', () => 
 
   it('no empty state is a bare fact', () => {
     const failing = empties.filter((s) => !teaches(s))
-    // Written as a ceiling of one, for Discover's "Discover tips are off." — a fact with no way to
+    // Written as a ceiling of one, for Discover's "Tips are off." (then "Discover tips are off.") — a fact with no way to
     // turn the feature back on, being fixed on its own branch at the time. That branch landed
     // (51b9905, "stop the Discover slot claiming a setting it never read") and gave the off-branch
     // an on-ramp, so the exemption is spent and the ceiling closes to zero. Left at one it would be
@@ -153,11 +153,11 @@ describe('dashboard slot-empty states teach a mechanism or offer a step', () => 
   })
 
   it('the Schedule slot names its mechanism AND offers the on-ramp', () => {
-    const s = slots().find((x) => x.file === 'ScheduleWidget.tsx' && /No recent scheduled runs/.test(x.text))
-    expect(s, 'ScheduleWidget no longer has a "no recent scheduled runs" empty state').toBeTruthy()
-    // The mechanism sentence, in the same shape as ActiveWork's, using the product's own verb for a
-    // trigger run ("fire" — cf. WeekGridView's "No fires this week").
-    expect(s!.text).toMatch(/appear here as they fire/)
+    const s = slots().find((x) => x.file === 'ScheduleWidget.tsx' && /No runs yet/.test(x.text))
+    expect(s, 'ScheduleWidget no longer has a "no runs yet" empty state').toBeTruthy()
+    // The mechanism sentence, in the same shape as ActiveWork's, in people's words: a trigger runs
+    // (the wording list's rule: no internal verbs like "fire").
+    expect(s!.text).toMatch(/show here when they run/)
     expect(clauses(s!.text).length).toBeGreaterThanOrEqual(2)
     expect(s!.hasAction).toBe(true)
     expect(s!.usesSlotAction).toBe(true)

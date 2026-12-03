@@ -95,7 +95,9 @@ function branch(file: string, re: RegExp, what: string): string {
 const SITES: { site: string; cls: () => string }[] = [
   { site: 'Button primary', cls: () => tier(BUTTON(), 'primary') },
   { site: 'Button danger', cls: () => tier(BUTTON(), 'danger') },
-  { site: 'IconButton filled', cls: () => branch(ICON_BUTTON(), /:\s*filled\s*\?\s*'([^']*)'/, "IconButton's filled branch") },
+  // The ring is drawn on the button's box and the fill on its face, the declared size inside a box
+  // that is a 44 px target below the large breakpoint (F5): both branches, read together.
+  { site: 'IconButton filled', cls: () => `${branch(ICON_BUTTON(), /:\s*filled\s*\?\s*'([^']*)'/, "IconButton's filled branch")} ${branch(ICON_BUTTON(), /\(filled\s*\?\s*'([^']*)'/, "IconButton's filled face")}` },
   { site: 'HeaderActions primary', cls: () => tier(HEADER_ACTIONS(), 'primary') },
   { site: 'HeaderActions danger', cls: () => tier(HEADER_ACTIONS(), 'danger') },
   { site: "the app frame's primary header action", cls: () => branch(APP_FRAME(), /variant === 'primary'\s*\?\s*'([^']*)'/, "the app frame's primary header action") },

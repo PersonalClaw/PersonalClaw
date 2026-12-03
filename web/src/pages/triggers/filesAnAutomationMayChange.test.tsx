@@ -38,7 +38,7 @@ describe('the files an automation may change', () => {
 
     // On the form itself, not behind Advanced: it is what lets the job be done.
     expect(screen.getByText('Files it may change')).toBeInTheDocument()
-    expect(screen.getByText(/its agent may write to these and to nothing else/)).toBeInTheDocument()
+    expect(screen.getByText(/Full paths its agent may write to/)).toBeInTheDocument()
 
     const field = screen.getByRole('textbox', { name: 'Add a file it may change' })
     fireEvent.change(field, { target: { value: '~/Notes/kitchen.md' } })

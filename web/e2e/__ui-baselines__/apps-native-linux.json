@@ -38,9 +38,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Actions for Workflow Tools\""
       ],
       "390": [
         "button \"Actions for Artifacts Tools\"",
@@ -79,9 +77,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Actions for Workflow Tools\""
       ],
       "412": [
         "button \"Actions for Artifacts Tools\"",
@@ -120,9 +116,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Actions for Workflow Tools\""
       ],
       "768": [
         "button \"Actions for Artifacts Tools\"",
@@ -161,16 +155,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
+        "button \"Actions for Workflow Tools\""
       ]
     },
     "known": {
@@ -218,9 +203,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Actions for Workflow Tools\""
       ],
       "390": [
         "button \"Actions for Artifacts Tools\"",
@@ -259,9 +242,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Actions for Workflow Tools\""
       ],
       "412": [
         "button \"Actions for Artifacts Tools\"",
@@ -300,9 +281,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\""
+        "button \"Actions for Workflow Tools\""
       ],
       "768": [
         "button \"Actions for Artifacts Tools\"",
@@ -341,16 +320,7 @@
         "button \"Actions for Tasks Tools\"",
         "button \"Actions for UI Docs Tools\"",
         "button \"Actions for Vector Memory\"",
-        "button \"Actions for Workflow Tools\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
-        "button[role=radio] \"Library\"",
-        "button[role=radio] \"Native\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\""
+        "button \"Actions for Workflow Tools\""
       ]
     },
     "known": {

@@ -48,7 +48,7 @@ function mockApi(saveInboxSettings: () => Promise<unknown>) {
 }
 
 async function driveRetentionTo(value: string) {
-  const field = await screen.findByLabelText('Retention (days)')
+  const field = await screen.findByLabelText('Days to keep items')
   fireEvent.change(field, { target: { value } })
   fireEvent.blur(field)
   return field as HTMLInputElement

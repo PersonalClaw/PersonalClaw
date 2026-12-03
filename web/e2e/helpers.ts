@@ -1,4 +1,4 @@
-import { type ConsoleMessage, type Page, expect } from '@playwright/test'
+import { type ConsoleMessage, type Locator, type Page, expect } from '@playwright/test'
 import { FULL_SCREEN_ROUTES, type Theme } from './routes'
 import { STREAM_HEAL_WARNING } from '../src/pages/chat/streamStall'
 import { idleRunState } from '../src/lib/workPhase'
@@ -6,6 +6,31 @@ import { askTheGatewayWhereItWaits } from './runPlaces'
 import { apiGet } from './pairedApi'
 
 // ── Harness helpers ─────────────────────────────────────────────────────────
+
+/** A box read at rest: `target`'s getBoundingClientRect(), taken in a frame in which nothing from it up to the root is
+ *  scaled, by `transform` (a, d) or the `scale` property. A layout spring (a motion `layout` or `layoutId` parent: the
+ *  composer stage, a queue stack, a board card, onboarding's steps) scales its subtree for a few frames after each
+ *  re-layout, and a box read then is the animation's, not the element's. Read with `boundingBox()` a step after a rest
+ *  check, a 44 px Stop came out 44 x 43.99 on CI: a new spring had started between the two calls. Target-size and
+ *  geometry reads under such a parent take their box from here. It never measures anyway: when no such frame comes
+ *  within `timeout`, it fails, naming `what`. */
+export async function boxAtRest(target: Locator, what: string, timeout = 5_000): Promise<{ x: number; y: number; width: number; height: number }> {
+  let box = { x: 0, y: 0, width: 0, height: 0 }
+  await expect.poll(async () => {
+    const read = await target.evaluate((el) => {
+      for (let p: Element | null = el; p; p = p.parentElement) {
+        const cs = getComputedStyle(p)
+        const m = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform)
+        if (m.a !== 1 || m.d !== 1 || (cs.scale !== 'none' && cs.scale !== '1')) return null
+      }
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    })
+    if (read) box = read
+    return read !== null
+  }, { message: `${what}: no frame came in which nothing above it is scaled, so its box was not read`, timeout }).toBe(true)
+  return box
+}
 
 /** Set the color theme deterministically BEFORE the app boots by seeding
  *  localStorage['mode'] (the key theme.tsx reads) + prefers-color-scheme. */

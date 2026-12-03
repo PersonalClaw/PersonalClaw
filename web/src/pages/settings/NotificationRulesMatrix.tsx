@@ -8,6 +8,19 @@ import { Button } from '../../ui/Button'
 import { CUES, type CueName } from '../../design/soundCues'
 import { BUSY_REASON } from '../../ui/unavailable'
 
+/** Each group of kinds by the product's own name for it (its `source` is the wire's word). */
+const SOURCE_LABELS: Record<string, string> = {
+  agent: 'Agents', approval: 'Approvals', apps: 'Apps', channel: 'Channels', cron: 'Schedules',
+  guardrails: 'Safety', heartbeat: 'Health checks', hook: 'Triggers', inbox: 'Inbox',
+  knowledge: 'Knowledge', learning: 'Learning', loop: 'Goal loops', mcp: 'Tool servers',
+  planning: 'Plans', skills: 'Skills', system: 'System', tasks: 'Tasks', user: 'You',
+}
+
+/** A group's heading: its name, or a source this map doesn't know yet, capitalised. */
+export function sourceLabel(source: string): string {
+  return SOURCE_LABELS[source] ?? (source.charAt(0).toUpperCase() + source.slice(1))
+}
+
 const MODES: { key: NotificationMode; label: string }[] = [
   { key: 'never', label: 'Never' },
   { key: 'badge', label: 'Badge' },
@@ -104,12 +117,12 @@ export function NotificationRulesMatrix({ doc, onSaved }: { doc: NotificationRul
 
   return (
     <Section title="Per-kind delivery"
-      hint="What happens to each kind of notification once it passes the settings above. Never = dropped; Badge = kept in the list without interrupting; Notify = a toast; Digest = batched into the daily summary. By default only approvals, questions and errors notify; everything else is a badge.">
+      hint="Badge lists it quietly. Notify shows it. Digest saves it for the daily summary. Approvals, questions and errors notify by default.">
       {err && <FieldError className="mb-m">{err}</FieldError>}
       <div className="flex flex-col gap-l">
         {bySource.map(([source, rows]) => (
           <div key={source}>
-            <div data-type="caption" className="mb-s text-on-surface-low uppercase tracking-wide">{source}</div>
+            <div data-type="caption" className="mb-s text-on-surface-low">{sourceLabel(source)}</div>
             <div className="flex flex-col gap-s">
               {rows.map((r) => {
                 const isOpen = expanded === r.key
@@ -147,8 +160,9 @@ export function NotificationRulesMatrix({ doc, onSaved }: { doc: NotificationRul
                           time and never reached the DOM. */}
                       <Button size="xs" variant="ghost" onClick={() => setExpanded(isOpen ? null : r.key)}
                         ariaExpanded={isOpen}
-                        ariaLabel={`${isOpen ? 'Hide' : 'Show'} delivery detail for ${r.label}`}>
-                        {hasConditions ? 'conditions' : 'detail'}
+                        ariaLabel={`${isOpen ? 'Hide' : 'Show'} delivery detail for ${r.label}${hasConditions ? ', conditions set' : ''}`}>
+                        Options
+                        {hasConditions && <span aria-hidden data-conditions-dot className="size-1.5 rounded-full bg-primary" />}
                         <ChevronDown size={12} style={{ transform: isOpen ? 'rotate(180deg)' : undefined, transition: 'transform var(--duration-short)' }} />
                       </Button>
                     </div>
@@ -240,8 +254,8 @@ export function DigestSchedule({ schedule, onSaved }: { schedule: string; onSave
   }
 
   return (
-    <Section title="Daily digest" hint="When batched notifications are collected into one summary.">
-      <Field label="Schedule" hint="A 5-field cron expression in server-local time. Default 0 8 * * * (08:00 daily).">
+    <Section title="Daily digest">
+      <Field label="Schedule" hint="Cron, in this computer's time. Default: 08:00 daily.">
         <div className="flex flex-wrap items-center gap-s">
           <div className="w-44">
             <TextInput value={value} onChange={setValue} size="sm" mono ariaLabel="Digest schedule" />

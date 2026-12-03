@@ -21,15 +21,8 @@
       ],
       "768": [
         "button \"Write it up\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
         "button[role=radio] \"Monthly\"",
         "button[role=radio] \"Off\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\"",
         "button[role=radio] \"Weekly\""
       ]
     },
@@ -61,15 +54,8 @@
       ],
       "768": [
         "button \"Write it up\"",
-        "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
-        "button[role=radio] \"Learning\"",
         "button[role=radio] \"Monthly\"",
         "button[role=radio] \"Off\"",
-        "button[role=radio] \"Prompts\"",
-        "button[role=radio] \"Skills\"",
-        "button[role=radio] \"Store\"",
-        "button[role=radio] \"Tools\"",
         "button[role=radio] \"Weekly\""
       ]
     },

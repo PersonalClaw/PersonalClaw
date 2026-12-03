@@ -56,6 +56,6 @@ describe('the Prompt box names what the Run Prompt action runs', () => {
 
   it('with neither, it is loop.md', () => {
     mount(job({}))
-    expect(screen.getByText(/loop\.md \(default recurring prompt\)/)).toBeTruthy()
+    expect(screen.getByText(/The default prompt \(loop\.md\)/)).toBeTruthy()
   })
 })

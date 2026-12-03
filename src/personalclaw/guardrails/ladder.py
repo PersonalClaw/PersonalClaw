@@ -796,11 +796,11 @@ def _file_revocation_notice(keys: list[str], *, cause: str, evidence_id: str, so
             source="guardrails",
             kind="autonomy_revocation",
             item_kind="autonomy_revocation",
-            title=f"Earned autonomy revoked for {count} action type(s)",
+            title=f"Autonomy taken back for {count} action type(s)",
             body=(
-                f"{cause} Revoked: {', '.join(keys)}. Evidence: {evidence_id}. "
-                "Nothing runs above its floor until you re-grant it in "
-                "Settings → Security → Guardrails — revocation is automatic, re-granting never is."
+                f"{cause} Taken back: {', '.join(keys)}. Evidence: {evidence_id}. "
+                "Nothing runs above its floor until you give it back in "
+                "Settings → Security → Guardrails. Taken back automatically."
             ),
             refs={"evidence_id": evidence_id, "trigger": source, "action_types": keys},
             dedup_key=f"autonomy_revocation:{evidence_id}",

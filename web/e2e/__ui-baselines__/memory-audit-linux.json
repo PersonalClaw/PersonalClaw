@@ -1,38 +1,10 @@
 {
   "dark": {
     "targets": {
-      "320": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ],
-      "390": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ],
-      "412": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ],
-      "768": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ]
+      "320": [],
+      "390": [],
+      "412": [],
+      "768": []
     },
     "known": {
       "200% text zoom": [
@@ -42,38 +14,10 @@
   },
   "light": {
     "targets": {
-      "320": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ],
-      "390": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ],
-      "412": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ],
-      "768": [
-        "button[role=radio] \"Audit\"",
-        "button[role=radio] \"Health\"",
-        "button[role=radio] \"Inspect\"",
-        "button[role=radio] \"Recall\"",
-        "button[role=radio] \"Settings\"",
-        "button[role=radio] \"Studio\""
-      ]
+      "320": [],
+      "390": [],
+      "412": [],
+      "768": []
     },
     "known": {
       "200% text zoom": [

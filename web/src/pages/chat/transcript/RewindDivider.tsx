@@ -36,7 +36,7 @@ export function RewindDivider({ snapshots, canFork, onFork }: {
             transition={spring.spatialFast}
             className="w-full overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container/60">
             <div className="flex items-center justify-between border-b border-outline-variant/40 px-3 py-2">
-              <span className="text-on-surface-low text-[0.6875rem] uppercase tracking-wide">Retained history (read-only)</span>
+              <span className="text-on-surface-low text-[0.75rem] uppercase tracking-wide">Retained history (read-only)</span>
               {canFork && (
                 <Button size="sm" variant="ghost" onClick={() => onFork()} className="h-6 px-2 text-[0.75rem]">
                   <GitBranch size={12} /> Restore as fork
@@ -50,7 +50,7 @@ export function RewindDivider({ snapshots, canFork, onFork }: {
                 return (
                 <div key={mi} className={`text-[0.8125rem] leading-relaxed ${m.role === 'user' ? 'text-on-surface-var' : 'text-on-surface-low'}`}
                   data-from-widget={fromWidget ? '' : undefined}>
-                  <span className="mr-1.5 text-on-surface-low text-[0.6875rem] uppercase tracking-wide">{fromWidget ? 'A widget' : m.role === 'user' ? 'You' : 'Assistant'}</span>
+                  <span className="mr-1.5 text-on-surface-low text-[0.75rem] uppercase tracking-wide">{fromWidget ? 'A widget' : m.role === 'user' ? 'You' : 'Assistant'}</span>
                   <span className="whitespace-pre-wrap">{m.content.length > 400 ? m.content.slice(0, 400) + '…' : m.content}</span>
                 </div>
                 )
