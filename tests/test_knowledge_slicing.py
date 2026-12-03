@@ -715,12 +715,22 @@ def test_an_arxiv_pdf_ingests_into_slice_rows_on_the_one_item(store, paper_pdf_b
     sections = (store.get_item(item_id).get("file_metadata") or {}).get("sections") or []
     assert {s["role"] for s in sections} >= {sl.ROLE_ABSTRACT, sl.ROLE_METHOD, sl.ROLE_REFERENCES}
     assert fetcher.urls == ["https://arxiv.org/pdf/2103.00020"]
+    # The ingest left the paper in the sha256 cache under the reference its URL sniffs to:
+    # the cache the next test's second save starts from.
+    cached = sl.cached_source(sl.sniff_source("https://arxiv.org/abs/2103.00020"))
+    assert cached is not None and cached.path.read_bytes() == paper_pdf_bytes
 
 
 def test_saving_the_same_paper_twice_opens_no_socket_the_second_time(store, paper_pdf_bytes):
-    """The re-ingest half of fetch-once through the real pipeline: a SECOND item pointing at the
-    same paper reaches the fetch path with an empty content column, so it can only reach
-    `done` from the sha256 cache — and the seam it would otherwise use raises.
+    """The re-ingest half of fetch-once through the real pipeline: a SECOND item pointing at a
+    paper already saved reaches the fetch path with an empty content column, so it can only
+    reach `done` from the sha256 cache — and the seam it would otherwise use raises.
+
+    The first save is the cache it leaves, written by the call the scrape node itself makes
+    (`fetch_source(sniff_source(url))`, `pipeline/nodes/text_nodes.py`), rather than a second
+    full ingest of the paper: one ingest is this test's whole cost, and two in one test ran
+    past the suite's 30 s timeout on a loaded macOS runner. The test above shows a real ingest
+    leaves exactly that pointer and original behind.
 
     Deliberately a second ITEM rather than a second ingest of the same one: re-ingesting
     one item short-circuits on its stored content (see the test below) and would prove
@@ -728,10 +738,10 @@ def test_saving_the_same_paper_twice_opens_no_socket_the_second_time(store, pape
     """
     ensure_nodes_registered()
     url = "https://arxiv.org/abs/2103.00020"
-    first = store.create_typed_item(item_type="bookmark", title="", url=url)
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr("personalclaw.knowledge.slicing._default_fetch", _Fetcher(paper_pdf_bytes))
-        assert _run(ingest_item(store, first, embedder=BoundEmbedder())) == "done"
+    ref = sl.sniff_source(url)
+    assert ref is not None
+    first = _run(sl.fetch_source(ref, fetch_fn=_Fetcher(paper_pdf_bytes)))
+    assert first.from_cache is False
 
     second = store.create_typed_item(item_type="bookmark", title="", url=url)
     with pytest.MonkeyPatch.context() as mp:
