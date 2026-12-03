@@ -576,10 +576,56 @@ def test_run_past_eight_hundred_files_runs_the_whole_suite(tmp_path: Path) -> No
     assert listed[0] == "tests/test_0000.py" and listed[-1] == "tests/test_unrelated.py"
 
 
-def test_run_with_nothing_to_run_runs_nothing_and_passes(tmp_path: Path) -> None:
+def test_run_with_nothing_to_run_runs_nothing_and_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     root = _clone(tmp_path, {**BASE, "docs/x.md": ""})
     ran: list[list[str]] = []
     code = select.main(
         ["--root", str(root), "--paths", "docs/x.md", "--run"], runner=_runner(_Memory(1), ran)
     )
     assert code == 0 and ran == []
+    # The run takes the quick files alone: a deep one, by its own mark or its tests/tiers.txt
+    # line, is make deep-changed's, and a file that names no tier stays for the tier rail to
+    # refuse. Only deep files left: nothing runs.
+    deep = "import pytest\nimport personalclaw.a\npytestmark = [pytest.mark.deep]\n"
+    quick = "import pytest\nimport personalclaw.a\npytestmark = pytest.mark.quick\n"
+    untiered = "import personalclaw.a\n"
+    for name, files, runs, left in (
+        ("deep-only", {"tests/test_deep.py": deep}, [], "tests/test_deep.py"),
+        (
+            "mixed",
+            {
+                "tests/test_deep.py": deep,
+                "tests/test_quick.py": quick,
+                "tests/test_none.py": untiered,
+            },
+            ["tests/test_none.py", "tests/test_quick.py"],
+            "tests/test_deep.py",
+        ),
+        (
+            "listed",
+            {
+                "tests/tiers.txt": "deep tests/test_a.py\nquick tests/test_b.py\n",
+                "tests/test_a.py": untiered,
+                "tests/test_b.py": untiered,
+            },
+            ["tests/test_b.py"],
+            "tests/test_a.py",
+        ),
+    ):
+        root = _clone(tmp_path / name, {**BASE, **files})
+        ran = []
+        capsys.readouterr()
+        code = select.main(
+            ["--root", str(root), "--paths", "src/personalclaw/a.py", "--run"],
+            runner=_runner(_Memory(free=32_000), ran),
+        )
+        err = capsys.readouterr().err
+        assert code == 0, err
+        assert f"1 deep file(s) left out ({left})" in err
+        listed = root / ".local/select/tests.txt"
+        if not runs:
+            assert ran == [] and not listed.exists() and "no quick one to run" in err
+        else:
+            assert len(ran) == 1 and sorted(listed.read_text(encoding="utf-8").split()) == runs

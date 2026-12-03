@@ -66,7 +66,7 @@ TIERS: tuple[str, ...] = ("change", "entry", "merge", "breadth", "weekly", "rele
 TIER_TEXT: dict[str, tuple[str, str]] = {
     "change": (
         "the check to run before a commit: the fast jobs, on this machine",
-        "anything the merge tier adds: the full suite on both platforms, the browser specs, "
+        "anything the merge tier adds: the quick suite on both platforms, the browser specs, "
         "the dependency audit",
     ),
     "entry": (
@@ -76,12 +76,15 @@ TIER_TEXT: dict[str, tuple[str, str]] = {
         "the list leaves out",
     ),
     "merge": (
-        "what a pull request into main must pass: the tree lints, every rail holds, the suite "
-        "(its security-marked modules included) passes on Linux and macOS, the security corpus "
-        "passes on Linux, the dashboard builds and its tests pass, the wheel installs and serves, "
-        "the browser specs pass when the frontend changed, and the dependency audit is clean",
-        "the nightly breadth (other platforms, Pythons and coverage, and the security corpus on "
-        "macOS), and anything an outside feed publishes after the run",
+        "what a pull request into main must pass: the tree lints, every rail holds, the suite's "
+        "quick tier (its quick security-marked modules included) passes on Linux and macOS, the "
+        "deep security-marked modules the change reaches, and those no import graph follows, pass "
+        "on Linux and macOS, the security corpus passes on Linux, the dashboard builds and its "
+        "tests pass, the wheel installs and serves, the browser specs pass when the frontend "
+        "changed, and the dependency audit is clean",
+        "the suite's deep tests but the security ones the change reaches, the nightly breadth "
+        "(other platforms, Pythons and coverage, and the security corpus on macOS), and anything "
+        "an outside feed publishes after the run",
     ),
     "breadth": (
         "the checks too slow or too wide for every pull request, run on main",
@@ -266,11 +269,12 @@ MERGE_NEEDS_JOB = "rails"
 #: without it is refused, and every plan holds it, so no rail can sit in no leg unseen.
 RAILS_CHECKS_JOB = "rails-checks"
 
-#: The merge tier's security evidence: the suite's own run of its security-marked modules, on
-#: each platform, and ``security``, the one run of the security corpus (``tests/security`` and the
-#: supply-chain scanner's tests), which no suite shard collects. Each job with the runner family it
-#: runs on. A merge tier without one, with one not security posture, or with one on another
-#: platform, is refused, so no run is reused or lost and no other security job stands in for it.
+#: The merge tier's security evidence: the suite's own run of its quick security-marked modules,
+#: on each platform, and ``security``, the one run of the security corpus (``tests/security`` and
+#: the supply-chain scanner's tests), which no suite shard collects. Each job with the runner
+#: family it runs on. A merge tier without one, with one not security posture, or with one on
+#: another platform, is refused, so no run is reused or lost and no other security job stands in
+#: for it.
 MERGE_SECURITY_JOBS: dict[str, str] = {
     "python-suite": "ubuntu-",
     "python-suite-macos": "macos-",

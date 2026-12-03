@@ -90,8 +90,11 @@ jobs = [
 # contract's 14-job row holds every suite shard within that cap). A run here (`make gate`) still
 # runs the change tier's jobs first (tools/ci/jobs.py's run_tier).
 #
-# The suite, its security-marked modules included: the merge tier's security evidence is this
-# run of them, so the job is security posture and never reused, and every plan holds it.
+# The suite's quick tier (`-m quick`: tools/ci/tier.py), its quick security-marked modules
+# included: the merge tier's security evidence is this run of them, so the job is security
+# posture and never reused, and every plan holds it. The deep security-marked modules run in
+# security-deep: those no import closure reaches on every run, the rest when the change reaches
+# them. The whole deep tier runs in the nightly breadth, whose legs select no tier.
 #
 # So its inputs do not decide whether it runs; they decide which paths are known. They are what
 # the suite reads, held to a census by tests/rails/test_ci_python_suite_inputs_tree.py: every
@@ -173,7 +176,7 @@ env = { PERSONALCLAW_SKIP_APP_BACKENDS = "1", PERSONALCLAW_TEST_CONTAINER_RUNTIM
 junit = ["reports/junit-test-shard-{shard}.xml"]
 command = [
   { argv = ["uv", "run", "python", "-m", "tools.ci", "shards", "list", "--plan", "{runner_temp}/shard-plan/plan.json", "--leg", "test-shard", "--shard", "{shard}/3", "--out", "{runner_temp}/shard.txt"] },
-  { argv = ["uv", "run", "pytest", "-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/shard.txt", "--junitxml=reports/junit-test-shard-{shard}.xml"] },
+  { argv = ["uv", "run", "pytest", "-n", "auto", "--dist", "worksteal", "-q", "-m", "quick", "tests", "--shard-list", "{runner_temp}/shard.txt", "--junitxml=reports/junit-test-shard-{shard}.xml"] },
 ]
 
 # The suite on macOS in three shards: a queue run holds three of the account's 5 macOS runners, so
@@ -184,6 +187,14 @@ command = [
 # limit. Breadth's macOS jobs hold at most 3. Each shard runs two workers, held there by a macOS
 # runner's memory: at three, its 7 GiB with no swap ran under real pressure (#3923). The contract
 # holds it to at most as many shards as the account has macOS runners, of at most two workers.
+# It runs the quick tier, as python-suite does: the contract holds the two to one selection.
+# Then each shard runs its part of security-deep's pick, the security-marked deep modules,
+# because some branch on macOS (the keychain, the credential store, the sandbox):
+# `tier list security --shard K/3` deals the pick for the diff from {base} across the three
+# shards, every one of them, as tools/ci/tier.py's security_shard says. Its reports are
+# junit-security-macos-*, outside the junit-test-macos- prefix the shard plan and parity
+# read the suite's leg by. At the fail-safe, all 148 modules, a shard's part ran about
+# 9 to 10 serial minutes on CI macOS (main-push run 47218016023, 12-03).
 [[job]]
 id = "python-suite-macos"
 tiers = ["merge"]
@@ -198,10 +209,12 @@ timeout_min = 50
 workers = 2
 shards = 3
 env = { PERSONALCLAW_SKIP_APP_BACKENDS = "1", PERSONALCLAW_TEST_CONTAINER_RUNTIME = "1" }
-junit = ["reports/junit-test-macos-{shard}.xml"]
+junit = ["reports/junit-test-macos-{shard}.xml", "reports/junit-security-macos-{shard}.xml"]
 command = [
   { argv = ["uv", "run", "python", "-m", "tools.ci", "shards", "list", "--plan", "{runner_temp}/shard-plan/plan.json", "--leg", "test-macos", "--shard", "{shard}/3", "--out", "{runner_temp}/shard.txt"] },
-  { argv = ["uv", "run", "pytest", "-n", "2", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/shard.txt", "--junitxml=reports/junit-test-macos-{shard}.xml"] },
+  { argv = ["uv", "run", "pytest", "-n", "2", "--dist", "worksteal", "-q", "-m", "quick", "tests", "--shard-list", "{runner_temp}/shard.txt", "--junitxml=reports/junit-test-macos-{shard}.xml"] },
+  { argv = ["uv", "run", "python", "-m", "tools.ci", "tier", "list", "security", "--base", "{base}", "--shard", "{shard}/3", "--out", "{runner_temp}/security-deep.txt"] },
+  { argv = ["uv", "run", "pytest", "-n", "2", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/security-deep.txt", "--junitxml=reports/junit-security-macos-{shard}.xml"] },
 ]
 
 # A failed static step's output is a pull request's lint remediation (lint_feedback): run-job

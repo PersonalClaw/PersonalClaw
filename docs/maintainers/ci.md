@@ -883,11 +883,12 @@ the `breadth.yml` jobs it maps to, in both directions, and every entry to the re
   out. random-order's own rows hold it in either form: its two orders written out, or its entry
   run through run-job, where a plant edits the entry or the run-job step.
 - The harness's `replay` and `exemplars` profiles are local shortcuts, not catalogue
-  entries: the merge tier already runs what they gate. `python-suite` collects
-  `tests/test_harness_replay.py` (every replay scenario against its baseline),
-  `tests/test_harness_replay_scenarios.py` (the two required scenarios and their fold) and
-  `tests/test_harness_exemplars.py` (each exemplar's smoke script, over a pinned set of
-  slices), and `web-unit`'s `npm run test:web` includes `web/src/harness/replayFold.test.ts`.
+  entries: CI already runs what they gate. `python-suite` runs
+  `tests/test_harness_replay.py` (every replay scenario against its baseline) and
+  `tests/test_harness_replay_scenarios.py` (the two required scenarios and their fold), both
+  quick; `tests/test_harness_exemplars.py` (each exemplar's smoke script, over a pinned set of
+  slices) is deep, so the nightly breadth runs it; and `web-unit`'s `npm run test:web` includes
+  `web/src/harness/replayFold.test.ts`.
   The row "the-harness-replay-and-exemplar-gates-run-in-the-merge-tier" holds each link: a
   gate file out of the suite's universe, a gate test renamed, a slice the pinned set does not
   name, or a change to `web-unit`'s command, the two test scripts or the vitest file set
@@ -1083,10 +1084,15 @@ A local run's reuse of a recorded pass is under [Verdict reuse](#verdict-reuse).
 
 ### The tiers
 
-- **merge:** what a pull request into `main` must pass. Its security evidence is the suite's own
-  run of the security-marked modules, `python-suite` and `python-suite-macos`, and `security`,
-  the one run of the security corpus (`tests/security` and the supply-chain scanner's tests),
-  which no suite shard collects. The catalogue is refused if this tier lacks the `rails` job,
+- **merge:** what a pull request into `main` must pass. Both suite jobs run the quick tier
+  (`pytest -m quick`, the tiers of `tools/ci/tier.py`). The deep security-marked modules run in
+  `security-deep` on Linux: those no import closure reaches on every run, the rest when the change
+  reaches them. Each `python-suite-macos` shard then runs its part of the same pick on macOS, since
+  some branch there (the keychain, the credential store, the sandbox). The whole deep tier runs in the nightly breadth, whose legs select no tier. Its security
+  evidence is the suite's own run of the quick security-marked modules, `python-suite` and
+  `python-suite-macos`, and `security`, the one run of the security corpus (`tests/security` and
+  the supply-chain scanner's tests), which no suite shard collects. The catalogue is refused if
+  this tier lacks the `rails` job,
   lacks any of the three, holds one as anything but `security`, or runs one off its own
   platform: `python-suite` and `security` run on an `ubuntu-` runner and `python-suite-macos` on
   a `macos-` one. So no other security job stands in for one of them, and no platform's run is

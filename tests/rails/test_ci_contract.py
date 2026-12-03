@@ -3100,6 +3100,87 @@ def macos_leg_violations(tree: Tree) -> list[str]:
     return bad
 
 
+def macos_security_violations(tree: Tree) -> list[str]:
+    """``python-suite-macos`` runs, after its quick suite and on every one of its shards, its
+    part of ``security-deep``'s pick: some security-marked deep modules branch on macOS (the
+    keychain, the credential store, the sandbox), and the quick suite leaves every deep one out.
+
+    A ``tier list security`` step picks for the diff from the run's ``{base}``, one commit for
+    the whole run, and deals the pick across the job's own shard count, each shard its own part
+    (``--shard {shard}/N``), so the parts add up to the one pick (tools/ci/tier.py's
+    security_shard). A pytest then runs exactly that list, with nothing that narrows it (the
+    catalogue's loader holds its workers to the job's), and its report is one the job uploads.
+    merge.yml's stage jobs, which run each shard's entry, let no run-job step pass on red:
+    neither it nor its job is ``continue-on-error``."""
+    try:
+        cat = catalogue.load(tree.get(catalogue.CATALOGUE, ""), catalogue.CATALOGUE)
+    except catalogue.CatalogueError as exc:
+        return [f"the catalogue does not load: {problem}" for problem in exc.problems]
+    try:
+        job = cat.job(_SUITE_MACOS)
+    except KeyError:
+        return [f"the catalogue has no {_SUITE_MACOS}"]
+    bad: list[str] = []
+    jobs = (_workflow(tree, "merge.yml") or {}).get("jobs") or {}
+    for name, stage in jobs.items():
+        for step in (stage or {}).get("steps") or []:
+            if "tools.ci run-job" not in " ".join(str(step.get("run", "")).split()):
+                continue
+            if any(
+                part.get("continue-on-error") not in (None, False, "false")
+                for part in (step, stage)
+            ):
+                bad.append(f"merge.yml:{name} lets an entry pass on red (continue-on-error)")
+    steps = [list(s.argv) for s in job.command]
+    quick = next(
+        (
+            i
+            for i, w in enumerate(steps)
+            if _root_pytest(w) and _after(w, "--shard-list") == _ENTRY_LIST_OUT[1]
+        ),
+        None,
+    )
+    pick = next((i for i, w in enumerate(steps) if _contains(w, _SECURITY_PICK)), None)
+    if quick is None or pick is None or pick < quick:
+        return [*bad, f"{_SUITE_MACOS} runs no part of security-deep's pick after its quick suite"]
+    words = steps[pick]
+    base = _after(words, "--base")
+    if base != "{base}":
+        bad.append(f"{_SUITE_MACOS} picks from {base or 'no base'}, not the run's {{base}}")
+    for k in range(1, job.shards + 1):
+        part = _after([w.replace("{shard}", str(k)) for w in words], "--shard")
+        if part != f"{k}/{job.shards}":
+            bad.append(
+                f"{_SUITE_MACOS}'s shard {k} of {job.shards} does not list its own part of the"
+                f" pick (--shard {part or 'none'})"
+            )
+            break
+    listed = _after(words, "--out")
+    runs = [
+        s
+        for i, s in enumerate(job.command)
+        if i > pick and _root_pytest(list(s.argv)) and _after(s.argv, "--shard-list") == listed
+    ]
+    if not listed or len(runs) != 1:
+        return [*bad, f"{_SUITE_MACOS} runs no one pytest over the list its pick writes"]
+    run = list(runs[0].argv)
+    args = _pytest_args(run)
+    narrows = [
+        w
+        for w in args
+        if w in ("-m", "-k", "--lf", "--last-failed", "--sw", "--stepwise")
+        or w.startswith(("-m=", "-k=", "--deselect", "--ignore"))
+        or (not w.startswith("-") and _TEST_PATH.search(w) and w.rstrip("/") != "tests")
+    ]
+    if "PYTEST_ADDOPTS" in runs[0].env:
+        narrows.append("PYTEST_ADDOPTS")
+    if narrows:
+        bad.append(f"{_SUITE_MACOS}'s security pytest narrows its pick: {' '.join(narrows)}")
+    if _after(run, "--junitxml") not in job.junit:
+        bad.append(f"{_SUITE_MACOS} does not upload its security pytest's report")
+    return bad
+
+
 def _contains(words: list[str], run: list[str]) -> bool:
     """Whether ``run`` is a contiguous run of ``words``."""
     return any(words[i : i + len(run)] == run for i in range(len(words) - len(run) + 1))
@@ -4707,6 +4788,29 @@ _SUITE_MACOS_PYTEST = _spelled_in_tree(
 )
 
 
+#: python-suite-macos's part of security-deep's pick, and the pytest that runs it.
+_MACOS_PICK = (
+    f'"--base", "{{base}}", "--shard", "{{shard}}/{_MACOS_SHARDS}",'
+    ' "--out", "{runner_temp}/security-deep.txt"'
+)
+_MACOS_PICK_PYTEST = (
+    '"-n", "2", "--dist", "worksteal", "-q", "tests", "--shard-list",'
+    ' "{runner_temp}/security-deep.txt", "--junitxml=reports/junit-security-macos-{shard}.xml"'
+)
+
+
+_MACOS_PICK_LINE = (
+    '  { argv = ["uv", "run", "python", "-m", "tools.ci", "tier", "list", "security", '
+    + _MACOS_PICK
+    + "] },\n"
+)
+_MACOS_PICK_PYTEST_LINE = '  { argv = ["uv", "run", "pytest", ' + _MACOS_PICK_PYTEST + "] },\n"
+_MACOS_QUICK_LINE = '  { argv = ["uv", "run", "pytest", ' + _SUITE_MACOS_PYTEST + "] },\n"
+_MACOS_JUNIT = (
+    'junit = ["reports/junit-test-macos-{shard}.xml", "reports/junit-security-macos-{shard}.xml"]'
+)
+
+
 #: python-suite's pytest step, and breadth.yml's macOS suite leg's head, as the tree spells them.
 _SUITE_PYTEST = _spelled_in_tree(
     '"-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list",'
@@ -5692,6 +5796,109 @@ ROWS: tuple[Row, ...] = (
             ),
         ),
         scaffold=_catalogue_alone,
+    ),
+    _toolchain_row(
+        "test-macos-runs-its-part-of-the-security-pick",
+        macos_security_violations,
+        (
+            _plants(
+                "the macOS suite with no security pick",
+                catalogue.CATALOGUE,
+                ((_MACOS_PICK_LINE, ""), (_MACOS_PICK_PYTEST_LINE, "")),
+                expect="python-suite-macos runs no part of security-deep's pick after its quick",
+            ),
+            _plants(
+                "the pick before the quick suite",
+                catalogue.CATALOGUE,
+                (
+                    (_MACOS_PICK_LINE, ""),
+                    (_MACOS_QUICK_LINE, _MACOS_PICK_LINE + _MACOS_QUICK_LINE),
+                ),
+                expect="python-suite-macos runs no part of security-deep's pick after its quick",
+            ),
+            _plant(
+                "every shard dealing shard 1's part",
+                catalogue.CATALOGUE,
+                _MACOS_PICK,
+                _MACOS_PICK.replace('"{shard}/', '"1/'),
+                expect=f"python-suite-macos's shard 2 of {_MACOS_SHARDS} does not list its own",
+            ),
+            _plant(
+                "the pick dealt across one shard fewer than the job runs",
+                catalogue.CATALOGUE,
+                _MACOS_PICK,
+                _MACOS_PICK.replace(f"/{_MACOS_SHARDS}", f"/{_MACOS_SHARDS - 1}"),
+                expect=f"python-suite-macos's shard 1 of {_MACOS_SHARDS} does not list its own",
+            ),
+            _plant(
+                "a base of the shard's own rather than the run's",
+                catalogue.CATALOGUE,
+                _MACOS_PICK,
+                _MACOS_PICK.replace('"{base}"', '"origin/main"'),
+                expect="python-suite-macos picks from origin/main, not the run's {base}",
+            ),
+            _plant(
+                "the security pytest over a list the pick did not write",
+                catalogue.CATALOGUE,
+                _MACOS_PICK_PYTEST,
+                _MACOS_PICK_PYTEST.replace("security-deep.txt", "other.txt"),
+                expect="python-suite-macos runs no one pytest over the list its pick writes",
+            ),
+            _plant(
+                "the quick marker on the security pytest",
+                catalogue.CATALOGUE,
+                _MACOS_PICK_PYTEST,
+                _MACOS_PICK_PYTEST.replace('"-q", "tests",', '"-q", "-m", "quick", "tests",'),
+                expect="python-suite-macos's security pytest narrows its pick: -m",
+            ),
+            _plant(
+                "a deselect on the security pytest",
+                catalogue.CATALOGUE,
+                _MACOS_PICK_PYTEST,
+                _MACOS_PICK_PYTEST.replace('"-q",', '"-q", "--deselect", "tests/test_x.py",'),
+                expect="python-suite-macos's security pytest narrows its pick: --deselect",
+            ),
+            _plant(
+                "a narrower path on the security pytest",
+                catalogue.CATALOGUE,
+                _MACOS_PICK_PYTEST,
+                _MACOS_PICK_PYTEST.replace('"tests",', '"tests/security",'),
+                expect="python-suite-macos's security pytest narrows its pick: tests/security",
+            ),
+            _plant(
+                "PYTEST_ADDOPTS on the security pytest",
+                catalogue.CATALOGUE,
+                _MACOS_PICK_PYTEST + "] },",
+                _MACOS_PICK_PYTEST + '], env = { PYTEST_ADDOPTS = "-k keychain" } },',
+                expect="python-suite-macos's security pytest narrows its pick: PYTEST_ADDOPTS",
+            ),
+            _plant(
+                "the security report left out of the job's uploads",
+                catalogue.CATALOGUE,
+                _MACOS_JUNIT,
+                'junit = ["reports/junit-test-macos-{shard}.xml"]',
+                expect="python-suite-macos does not upload its security pytest's report",
+            ),
+            _plant(
+                "an entry's run-job step that passes on red",
+                _MERGE_YML,
+                "      - name: the entry's catalogue job, through run-job\n",
+                "      - name: the entry's catalogue job, through run-job\n"
+                "        continue-on-error: true\n",
+                expect="merge.yml:build lets an entry pass on red (continue-on-error)",
+            ),
+            _plant(
+                "a stage job that passes on red",
+                _MERGE_YML,
+                "    timeout-minutes: ${{ matrix.timeout }}\n",
+                "    timeout-minutes: ${{ matrix.timeout }}\n    continue-on-error: true\n",
+                expect="merge.yml:build lets an entry pass on red (continue-on-error)",
+            ),
+            Control(
+                "the macOS suite's security pick, as the tree has it, passes", _nothing, fails=False
+            ),
+        ),
+        scaffold=_merge_alone,
     ),
     _toolchain_row(
         "tree-check-runs-the-previous-commits-copy",
@@ -6979,6 +7186,45 @@ ROWS: tuple[Row, ...] = (
                 "--leg test-shard:main-push:junit-test-shard-:3",
                 "--leg test-shard:main-push:junit-test-shards-:3",
                 expect="its reports are not named junit-test-shards-*",
+            ),
+            _plants(
+                "a security pick's report under the macOS leg's prefix",
+                catalogue.CATALOGUE,
+                (
+                    (
+                        _MACOS_PICK_PYTEST,
+                        _MACOS_PICK_PYTEST.replace("-security-macos-", "-test-macos-security-"),
+                    ),
+                    (
+                        '"reports/junit-security-macos-{shard}.xml"]',
+                        '"reports/junit-test-macos-security-{shard}.xml"]',
+                    ),
+                ),
+                expect="python-suite-macos: its reports are not named junit-test-macos-*",
+            ),
+            _plant(
+                "a pytest over a list no pick wrote is a suite run",
+                catalogue.CATALOGUE,
+                _MACOS_PICK_PYTEST,
+                _MACOS_PICK_PYTEST.replace("security-deep.txt", "other.txt"),
+                expect="the catalogue's python-suite-macos runs the suite without its shard's list",
+            ),
+            _plants(
+                "a pick written to the shard's own list stands in for no suite shard",
+                catalogue.CATALOGUE,
+                (
+                    (_MACOS_PICK_LINE, ""),
+                    (
+                        _MACOS_QUICK_LINE,
+                        _MACOS_PICK_LINE.replace("security-deep.txt", "shard.txt")
+                        + _MACOS_QUICK_LINE,
+                    ),
+                    (
+                        _MACOS_PICK_PYTEST,
+                        _MACOS_PICK_PYTEST.replace("security-deep.txt", "shard.txt"),
+                    ),
+                ),
+                expect="python-suite-macos: its reports are not named junit-test-macos-*",
             ),
             _plant(
                 "a suite entry that does not read the plan",

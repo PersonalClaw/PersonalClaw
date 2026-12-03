@@ -17,8 +17,9 @@ a module's own mark, and :func:`census` reads both (:func:`listed_tiers`).
 - **deep** is the rest: child-process gateways, timing and budget benches, long censuses, large
   property runs. A change runs the deep tests of the modules it touches once, before it is
   called done (``tier deep --changed``), and a release cut runs them for every module changed
-  since the last release. Once the CI plan runs the quick tier, the routine pull-request and queue
-  runs leave them out; until then CI runs every test.
+  since the last release. The routine pull-request and queue runs leave them out: the
+  catalogue's ``python-suite`` jobs run ``-m quick``, and ``security-deep`` runs the deep
+  security-marked modules (below) on Linux, each ``python-suite-macos`` shard its part of them.
 
 :func:`violations` is the rule, and ``tests/rails/test_every_test_module_names_its_tier_tree.py``
 (quick: it reads each module's text, never the import graph) holds the tree to it;

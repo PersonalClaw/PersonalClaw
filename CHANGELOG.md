@@ -40,6 +40,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **YOLO says how long it lasts. The corner's chip says "On until you turn it off" when it's on from Settings, or the time a chat's day ends; Settings' YOLO mode says when a chat has it on for a day; a chat's YOLO says it lasts a day. The first start with YOLO on from Settings leaves one Inbox note saying where to turn it off.**
 - **The CI catalogue refuses a merge tier, entry tier or every-push list that leaves out the `security-deep` job, as it does one that leaves out the security corpus.**
+- **A pull request's checks and the merge queue run the quick tier of the Python suite on Linux and macOS (`pytest -m quick`), plus the deep security tests a change reaches, on both, and the nightly breadth still runs every test. So a change waits on the tests every change needs, and the slow and wide ones still run every night.**
 
 ### Fixed
 

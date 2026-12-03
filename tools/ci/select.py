@@ -1,8 +1,9 @@
 """``python -m tools.ci select``: the suite's test files a change can break, nearest first (#3945).
 
-``make check`` runs the change tier, which holds no Python suite, then ``select --run``: the test
-files this names, through the run's memory admission. A pull request's ``python-suite`` still
-runs every file: the selection is local alone.
+``make check`` runs the change tier, which holds no Python suite, then ``select --run``: the quick
+test files this names (:func:`quick_only`), through the run's memory admission. Its deep ones are
+``make deep-changed``'s, run once before the change is done. A pull request's ``python-suite`` runs
+the whole quick tier: the selection is local alone.
 
 **The graph.** Every ``.py`` under :data:`ROOTS` is a node, named as ``pythonpath = ["src", "."]``
 and pytest's rootdir insertion import it: ``src/personalclaw/a/b.py`` is ``personalclaw.a.b``, a
@@ -1065,6 +1066,33 @@ def _record_time(root: Path, files: int, workers: int, seconds: float) -> None:
         pass  # untimed: the next estimate reads CI's figure or the older runs
 
 
+def quick_only(
+    root: Path, files: Sequence[tuple[int, str, str]]
+) -> tuple[list[tuple[int, str, str]], list[str]]:
+    """*files* as ``select --run`` takes them: those whose one tier is deep, by the module's own
+    ``pytestmark`` or its line in ``tests/tiers.txt`` (``tools/ci/tier.py``), left out for
+    ``tier deep --changed`` to run, and the paths it left out. A file that names no tier, or two,
+    or cannot be read, stays: the tier rail refuses it, and this run is no place to drop a test
+    unseen."""
+    from . import tier  # it imports this module: read at call time
+
+    listed, _problems = tier.listed_tiers(root)  # the tier rail reports the list's problems
+    kept: list[tuple[int, str, str]] = []
+    deep: list[str] = []
+    for entry in files:
+        try:
+            text = (root / entry[1]).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            kept.append(entry)
+            continue
+        line = {listed[entry[1]]} if entry[1] in listed else set()
+        if tier.tiers_of(text) | line == frozenset({"deep"}):
+            deep.append(entry[1])
+        else:
+            kept.append(entry)
+    return kept, deep
+
+
 def run_tests(
     root: Path,
     listed: Path,
@@ -1196,6 +1224,18 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
         )
         reached = {p for _, p, _ in files}
         files = files + [(-1, f, f"past {OVER}") for f in sorted(universe) if f not in reached]
+    if args.run:
+        files, deep = quick_only(root, files)
+        if deep:
+            say(
+                f"select: {len(deep)} deep file(s) left out ({', '.join(deep[:3])}"
+                f"{', …' if len(deep) > 3 else ''}): `make deep-changed` runs them"
+            )
+        if not files:
+            if out is not None and out.exists():
+                out.unlink()
+            say("select: every test file that reaches the change is deep: no quick one to run")
+            return 0
     lines = [f"{p}\t{d}\t{why}" if args.why else p for d, p, why in files]
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
