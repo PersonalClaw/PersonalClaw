@@ -1,5 +1,6 @@
 import { api, type Loop } from '../../lib/api'
 import { reportingWrite } from '../../app/reportingWrite'
+import { carryMode } from './carriedMode'
 
 /** The composer address that brings back what was typed for *loop*: its kind, task, project,
  *  Mode, what it runs on, and (for a Code loop on an existing codebase) the codebase — as the project's codebase
@@ -9,7 +10,9 @@ import { reportingWrite } from '../../app/reportingWrite'
 export function composerRouteFor(loop: Loop): string {
   const q = new URLSearchParams({ kind: loop.kind, task: loop.task })
   if (loop.project_id) q.set('project', loop.project_id)
-  if (loop.attended) q.set('mode', 'attended')
+  // The loop's Mode comes back by this tab's own hand, never by a word in the address: a link
+  // anyone can write must not pick a standing grant for her (`carriedMode`).
+  q.set('carry', carryMode(loop.attended !== false))
   if (loop.provider) {
     q.set('runtime', loop.provider)
     if (loop.provider_agent) q.set('runtime_agent', loop.provider_agent)

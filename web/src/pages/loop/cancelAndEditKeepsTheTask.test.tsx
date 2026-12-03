@@ -122,3 +122,34 @@ it('a fresh-start Code loop does not hand its own workspace back as an existing 
   expect(query.codebase).toBeUndefined()
   expect(query.task).toBe(LOOP.task)
 })
+
+it("an edit brings back the loop's own Mode by this tab's hand, and a link's word only suggests one", async () => {
+  const { composerRouteFor } = await import('./editTask')
+  const { LoopSection } = await import('./LoopSection')
+  const { AppearanceProvider } = await import('../../app/appearance')
+  const pill = async () => (await screen.findByRole('button', { name: /^Execution boundary:/ })).getAttribute('aria-label')
+  const open = (query: Record<string, string>) => render(
+    <AppearanceProvider>
+      <LoopSection sub="" navigate={() => {}} navEpoch={0} query={query} setQuery={() => {}} />
+    </AppearanceProvider>,
+  )
+  // A new loop starts Attended.
+  let view = open({})
+  expect(await pill()).toBe('Execution boundary: Attended')
+  view.unmount()
+  // The edit of an Unattended loop reopens it Unattended: its Mode is carried by this tab, not
+  // spelled in the address.
+  const query = queryOf(composerRouteFor({ ...LOOP, attended: false } as unknown as import('../../lib/api').Loop))
+  expect(query.mode, 'no Mode word in the address').toBeUndefined()
+  view = open(query)
+  expect(await pill()).toBe('Execution boundary: Unattended')
+  view.unmount()
+  // A link that only says Unattended opens Attended, and says what it suggests.
+  view = open({ task: 'watch the release notes every hour', mode: 'unattended' })
+  expect(await pill()).toBe('Execution boundary: Attended')
+  expect(screen.getByText(/This link suggests Unattended/)).toBeTruthy()
+  view.unmount()
+  // So does a carried name this tab never kept.
+  view = open({ task: 'watch the release notes every hour', carry: 'not-kept-here' })
+  expect(await pill()).toBe('Execution boundary: Attended')
+})

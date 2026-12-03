@@ -51,10 +51,15 @@ CREDENTIALS = frozenset({"inbound_clients", "inbound_tokens"})
 #: ``test_a_merge_and_an_import_leave_the_version_stamp_out``.
 VERSION_STAMP = frozenset({"gateway_version"})
 
+#: And for a fourth: the record of how this home began (``install-origin.json``) is this home's
+#: own decision, made once by its first start; an archive's says how another home began. Driven
+#: by ``test_a_merge_and_an_import_leave_the_record_of_how_the_home_began_out``.
+HOME_ORIGIN = frozenset({"install_origin"})
+
 
 def test_every_counter_is_left_out_of_a_merge():
     left_out = {e.id for e in inv.INVENTORY if not e.merged_in and e.kind == inv.KIND_JSON_FILE}
-    assert left_out == set(COUNTERS) | CREDENTIALS | VERSION_STAMP
+    assert left_out == set(COUNTERS) | CREDENTIALS | VERSION_STAMP | HOME_ORIGIN
 
 
 def _archive_and_home(tmp_path: Path, *, here: bool) -> tuple[Path, Path]:
@@ -146,6 +151,45 @@ def test_a_merge_and_an_import_leave_the_version_stamp_out(tmp_path, monkeypatch
     with zipfile.ZipFile(archive, "w") as zf:
         zf.writestr(f"{root}/MANIFEST.json", json.dumps({"version": 2, "contents": {}}))
         zf.writestr(f"{root}/{stamp}", theirs)
+    monkeypatch.setenv("PERSONALCLAW_HOME", str(home))
+    monkeypatch.setattr("personalclaw.portability.config_dir", lambda: home)
+    apply_import_zip(archive, mode="merge")
+    left_as_it_was("an import")
+
+
+@pytest.mark.parametrize("here", [True, False], ids=["this home has its own", "it has none"])
+def test_a_merge_and_an_import_leave_the_record_of_how_the_home_began_out(
+    tmp_path, monkeypatch, here
+):
+    """An archive from a home that began as a new install would make this one read as new, and
+    hand it a new install's defaults on its next start, so neither a merge restore nor an import
+    takes its record in."""
+    from personalclaw.portability import apply_import_zip
+    from personalclaw.snapshot import _do_merge
+
+    record = inv.by_id("install_origin").path
+    snap, home = _archive_and_home(tmp_path, here=here)
+    theirs = json.dumps({"origin": "new", "decided_at": 1})
+    (snap / record).write_text(theirs, encoding="utf-8")
+    mine = json.dumps({"origin": "upgrade", "decided_at": 1})
+    if here:
+        (home / record).write_text(mine, encoding="utf-8")
+
+    def left_as_it_was(how: str) -> None:
+        if here:
+            assert (home / record).read_text(
+                encoding="utf-8"
+            ) == mine, f"{how} took the archive's in"
+        else:
+            assert not (home / record).exists(), f"{how} copied the archive's in"
+
+    _do_merge(snap, home, None)
+    left_as_it_was("a merge restore")
+    archive = tmp_path / "export.zip"
+    root = "personalclaw-export-20260901T000000Z"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr(f"{root}/MANIFEST.json", json.dumps({"version": 2, "contents": {}}))
+        zf.writestr(f"{root}/{record}", theirs)
     monkeypatch.setenv("PERSONALCLAW_HOME", str(home))
     monkeypatch.setattr("personalclaw.portability.config_dir", lambda: home)
     apply_import_zip(archive, mode="merge")

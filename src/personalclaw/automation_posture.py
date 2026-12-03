@@ -70,6 +70,7 @@ POSTURE_SPECS: dict[str, dict[str, Any]] = {
             "This automation's agent will approve its own tool calls instead of asking you "
             "first.",
             shows=named({"": "Asks you", "auto": "Approves its own calls"}),
+            first_run="",
         ),
     },
     "capability": {
@@ -77,6 +78,12 @@ POSTURE_SPECS: dict[str, dict[str, Any]] = {
             loosens_toward("research", "", "mutating"),
             _WRITE_ACCESS,
             shows=named({"research": "Read only", "": "Not set", "mutating": "Write access"}),
+            first_run="",
+            first_run_because=(
+                "Not set resolves per run: read-only on a run nobody watches (its approval is "
+                "auto) unless the step says write access, a write grant on a watched one, and "
+                "read-only in a working folder the owner has not trusted."
+            ),
         ),
     },
 }

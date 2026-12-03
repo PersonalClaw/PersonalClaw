@@ -537,7 +537,7 @@ def _doctor_config_readable() -> list[str]:
     marker left by the caller's own ``AppConfig.load()``; it never re-reads the file, so the two
     cannot disagree.
     """
-    from personalclaw.config.loader import CONFIG_ON_DISCARDED_READ, config_discard
+    from personalclaw.config.loader import config_discard, held_on_a_discarded_read
 
     state = config_discard()
     if state is None:
@@ -546,11 +546,31 @@ def _doctor_config_readable() -> list[str]:
     print(f"               {terminal_text(str(state.reason))}")
     print("               Your stored settings are NOT in effect. These are held at their")
     print("               most restrictive value until the file is repaired or removed:")
-    for key, value in CONFIG_ON_DISCARDED_READ.items():
+    for key, value in held_on_a_discarded_read().items():
         print(f"                 {key} = {value!r}")
     print("               Fix: repair the JSON, or move it aside to start from defaults.")
     print("               The original bytes have not been overwritten.")
     return ["config.json unreadable — running on a fail-closed posture"]
+
+
+def _doctor_install_origin() -> list[str]:
+    """Print whether this home was a new install, and an issue when that cannot be read: a home
+    whose stored decision is unreadable is held to an existing install's defaults, which turns
+    off the defaults a new install starts with, so it is said here and not only in the log."""
+    from personalclaw.durability import install_origin
+
+    state = install_origin.status()
+    shown = {
+        install_origin.NEW: "a new install",
+        install_origin.UPGRADE: "an existing install",
+        "": "not decided yet (no start has served this home)",
+    }
+    if state["problem"]:
+        print(f"  install origin: ⚠️  {terminal_text(state['problem'])}")
+        print("               This home is held to an existing install's defaults.")
+        return ["install origin unreadable — held to an existing install's defaults"]
+    print(f"  install origin: {shown.get(state['origin'], state['origin'])}")
+    return []
 
 
 def _doctor_timezone() -> list[str]:
@@ -1141,6 +1161,7 @@ def _doctor(*, start_agent_clis: bool = False) -> None:
     # "auto" said nothing of what it lets an agent no chat started do.
     print(f"  approval:    {approval_grants.setting_sentence()}")
     issues.extend(_doctor_config_readable())
+    issues.extend(_doctor_install_origin())
 
     issues.extend(_doctor_timezone() + _doctor_sandbox())
     issues.extend(_doctor_credentials())

@@ -201,15 +201,17 @@ def seed(fixture_name: str, *, replace: bool = False) -> None:
        atomic — documented in this docstring — but that's acceptable for a
        dev tool. The caller can re-run with ``--seed-replace`` to clean up.
 
-    The home's claim (``gateway_base.LOCK_FILE``, and the version stamp the
-    claim keeps beside it, ``gateway_base.VERSION_FILE``) is never part of
-    what it holds. A gateway's start takes the claim before it seeds
-    (``cli.main``), so a home another gateway serves is refused before
-    anything here runs, and the home this seeds holds the starting gateway's
-    lock and stamp: a home holding only those is empty, and a replace leaves
-    them where they are, since a new file of the lock's name would be a second
-    lock while the gateway still holds the old one, and the stamp says which
-    PersonalClaw serves the home.
+    The home's claim (``gateway_base.LOCK_FILE``, the version stamp the
+    claim keeps beside it, ``gateway_base.VERSION_FILE``, and the record of
+    how the home began that the claim decides, ``install_origin.FILE`` with
+    its ``install_origin.LOCK``) is never part of what it holds. A gateway's
+    start takes the claim before it seeds (``cli.main``), so a home another
+    gateway serves is refused before anything here runs, and the home this
+    seeds holds the starting gateway's lock, stamp and record: a home holding
+    only those is empty, and a replace leaves them where they are, since a new
+    file of the lock's name would be a second lock while the gateway still
+    holds the old one, the stamp says which PersonalClaw serves the home, and
+    the record is decided once.
 
     ``symlinks`` is left at the ``shutil.copytree`` default (``False``) so
     symlinks inside fixtures are followed. No shipped fixtures contain
@@ -269,17 +271,24 @@ def seed(fixture_name: str, *, replace: bool = False) -> None:
     # Into the folder as it is: an empty home, the home just emptied, or none yet. Either of the
     # first two may hold the claim's lock, which stays.
     shutil.copytree(src, dst, dirs_exist_ok=True)
+    # The fixture is in: the claim's decision for it, an existing install's, is final. A seed that
+    # stopped before here leaves it unfinished, and the next start decides the home as it was.
+    from personalclaw.durability import install_origin
+
+    install_origin.seeded(dst)
 
 
 def _held(dst: Path) -> list[Path]:
     """What *dst* holds that a seed would copy over: everything in it but the home's claim
-    (``gateway_base.LOCK_FILE`` and ``gateway_base.VERSION_FILE``). Nothing when *dst* is not
-    there."""
+    (``gateway_base.LOCK_FILE``, ``gateway_base.VERSION_FILE``, ``install_origin.FILE`` and
+    ``install_origin.LOCK``). Nothing when *dst* is not there."""
+    from personalclaw.durability import install_origin
     from personalclaw.gateway_base import LOCK_FILE, VERSION_FILE
 
+    claim = (LOCK_FILE, VERSION_FILE, install_origin.FILE, install_origin.LOCK)
     if not dst.is_dir():
         return []
-    return sorted(entry for entry in dst.iterdir() if entry.name not in (LOCK_FILE, VERSION_FILE))
+    return sorted(entry for entry in dst.iterdir() if entry.name not in claim)
 
 
 def seed_cmd(args) -> int:  # noqa: ANN001 — argparse.Namespace at call site

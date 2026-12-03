@@ -3797,6 +3797,20 @@ CONFIG_ON_DISCARDED_READ: dict[str, Any] = {
 }
 
 
+def held_on_a_discarded_read() -> dict[str, Any]:
+    """What a discarded read holds over the defaults: :data:`CONFIG_ON_DISCARDED_READ`, and on a
+    new install the defaults it started with too (``config.new_install``), so a file that
+    cannot be read never loosens past them: an existing install's defaults are its fallbacks, and a
+    new install's include its stored ones."""
+    from personalclaw.config import new_install
+
+    held: dict[str, Any] = {}
+    if new_install.is_new():
+        held.update(new_install.NEW_INSTALL_SETTINGS)
+    held.update(CONFIG_ON_DISCARDED_READ)
+    return held
+
+
 @dataclass(frozen=True)
 class ConfigDiscard:
     """A ``config.json`` that exists, could not be used, and was replaced in memory.
@@ -3846,7 +3860,7 @@ def _record_config_discard(path: Path, reason: str) -> None:
         "written over the file; the original bytes are still there.",
         path,
         reason,
-        ", ".join(f"{key}={value!r}" for key, value in CONFIG_ON_DISCARDED_READ.items()),
+        ", ".join(f"{key}={value!r}" for key, value in held_on_a_discarded_read().items()),
     )
 
 
@@ -4144,7 +4158,7 @@ class AppConfig:
         """
         cfg = cls._defaults()
         _record_config_discard(path, reason)
-        for dotted, value in CONFIG_ON_DISCARDED_READ.items():
+        for dotted, value in held_on_a_discarded_read().items():
             *sections, leaf = dotted.split(".")
             target: Any = cfg
             for section in sections:

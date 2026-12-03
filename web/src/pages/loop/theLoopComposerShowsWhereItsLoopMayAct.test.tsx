@@ -80,7 +80,8 @@ async function composer(props: Record<string, unknown> = {}) {
 describe('the loop’s Mode', () => {
   it('sits beside the input, not in the header', async () => {
     const pill = await composer()
-    expect(pill.getAttribute('aria-label')).toBe('Execution boundary: Unattended')
+    // A new loop starts Attended: a standing grant is hers to pick, never a preselect.
+    expect(pill.getAttribute('aria-label')).toBe('Execution boundary: Attended')
     const header = document.querySelector('header') as HTMLElement
     expect(within(header).queryByRole('group', { name: 'Mode' }), 'no Mode dial left in the header').toBeNull()
     expect(within(header).queryByRole('button', { name: /Unattended|Attended/ })).toBeNull()
@@ -98,12 +99,12 @@ describe('the loop’s Mode', () => {
     const menu = await screen.findByRole('menu', { name: 'Execution boundary' })
     const attended = within(menu).getByRole('menuitemradio', { name: 'Attended' })
     expect(attended.getAttribute('title')).toMatch(/^Attended: you are watching\./)
-    expect(within(menu).getByRole('menuitemradio', { name: 'Unattended' }).getAttribute('aria-checked')).toBe('true')
-    await user.click(attended)
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Execution boundary:/ }).getAttribute('aria-label')).toBe('Execution boundary: Attended'))
+    expect(attended.getAttribute('aria-checked'), 'a new loop starts Attended').toBe('true')
+    await user.click(within(menu).getByRole('menuitemradio', { name: 'Unattended' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Execution boundary:/ }).getAttribute('aria-label')).toBe('Execution boundary: Unattended'))
     await user.click(screen.getByRole('button', { name: 'Send message' }))
     await waitFor(() => expect(created).toHaveLength(1))
-    expect(created[0]).toMatchObject({ attended: true })
+    expect(created[0]).toMatchObject({ attended: false })
   })
 
   it('opens on the checked Mode and is chosen from the keyboard', async () => {
@@ -132,13 +133,18 @@ describe('where the loop may act', () => {
   it('says the gateway’s sandbox and network for the loop’s Mode, read again when it changes', async () => {
     const user = userEvent.setup()
     const pill = await composer()
-    await waitFor(() => expect(boundaryReads.at(-1)).toMatchObject({ loop: 'unattended', runtime: '', kind: 'goal' }))
+    // A new loop starts Attended: it runs on a standing grant only once she picks Unattended.
+    await waitFor(() => expect(boundaryReads.at(-1)).toMatchObject({ loop: 'attended', runtime: '', kind: 'goal' }))
     await user.click(pill)
     const menu = await screen.findByRole('menu', { name: 'Execution boundary' })
-    const facts = document.getElementById(menu.getAttribute('aria-describedby')!)!
+    await user.click(within(menu).getByRole('menuitemradio', { name: 'Unattended' }))
+    await waitFor(() => expect(boundaryReads.at(-1)).toMatchObject({ loop: 'unattended' }))
+    await user.click(pill)
+    const again = await screen.findByRole('menu', { name: 'Execution boundary' })
+    const facts = document.getElementById(again.getAttribute('aria-describedby')!)!
     expect(facts.textContent).toContain('The commands it runs are sandboxed on this computer.')
     expect(facts.textContent).toContain('Its web tools reach only package registries.')
-    await user.click(within(menu).getByRole('menuitemradio', { name: 'Attended' }))
+    await user.click(within(again).getByRole('menuitemradio', { name: 'Attended' }))
     await waitFor(() => expect(boundaryReads.at(-1)).toMatchObject({ loop: 'attended' }))
     expect(screen.getByRole('button', { name: /^Execution boundary:/ }).getAttribute('title')).toContain('Network: Network on')
   })

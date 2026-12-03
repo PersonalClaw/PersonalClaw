@@ -840,6 +840,14 @@ POLICY_OVERRIDE_SECURITY: dict[str, SecurityControl | NotASecurityControl] = {
     "max_cycles": SecurityControl(
         loosens_when_raised(unlimited=0),
         "The run's loop may repeat more times before it stops.",
+        first_run=0,
+        first_run_because=(
+            "Unset is no override: each loop stops at its template's own cap "
+            "(:func:`loop_cycle_cap`), and a loop that runs until stopped is refused without a "
+            "cap or something to stop it. A set value is one "
+            "number for every loop of the run, which can lower a template's cap or raise it "
+            "(30 over a template's 6), so only the owner chooses it."
+        ),
     ),
     "autopilot": NotASecurityControl(_NOT_CONSUMED),
     "attended": NotASecurityControl(_NOT_CONSUMED),

@@ -868,6 +868,12 @@ _AGENT_FIELD_SPECS: dict[str, dict] = {
                     "trust_reads": "Trust reads",
                 }
             ),
+            first_run="",
+            first_run_because=(
+                "An agent that never set its own mode follows the global Approval mode, which "
+                "starts by asking each time; pinning each agent to 'interactive' would hold it "
+                "there after the owner chooses a global mode."
+            ),
         ),
     },
     "skills": {"type": "str_list", "max_items": _AGENT_LIST_MAX_ITEMS},
@@ -882,6 +888,15 @@ _AGENT_FIELD_SPECS: dict[str, dict] = {
         "security": SecurityControl(
             loosens_when_widened(widens, every_reads="Every tool"),
             _WIDER_TOOLS,
+            first_run=[],
+            first_run_because=(
+                "The list is a filter, never a grant: every reader of it only narrows what a "
+                "turn is offered and may call (the runtime's offered set and dispatch, the "
+                "session's tool policy), so unset is no narrowing. Any narrower start picks "
+                "which tools only the owner can "
+                "say, and each call still meets the approval gate under the agent's approval "
+                "mode, which first runs as asking through the global mode."
+            ),
         ),
     },
     "triggers": {"type": "str_list", "max_items": _AGENT_LIST_MAX_ITEMS},
@@ -924,7 +939,7 @@ _AGENT_DETAIL_PATCH_SPECS: dict[str, dict] = {
     **{key: _AGENT_FIELD_SPECS[key] for key in _AGENT_DETAIL_PATCH_KEYS},
     "tools": {
         **_AGENT_FIELD_SPECS["tools"],
-        "security": SecurityControl(loosens_when_added(), _WIDER_TOOLS),
+        "security": SecurityControl(loosens_when_added(), _WIDER_TOOLS, first_run=[]),
     },
 }
 

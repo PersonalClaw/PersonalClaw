@@ -689,11 +689,12 @@ address; Engine 28 closes that, so run the tier on Engine 28 or later there.
 
 ### What runs as the owner is owner-only (`owner_only.py`)
 
-Five places in the home hold what runs as the owner and what they allowed: `config.json` (among
+Six places in the home hold what runs as the owner and what they allowed: `config.json` (among
 much else, the agent CLI's own hooks, `agent.agent_hooks`), `mcp.json` (the MCP servers PersonalClaw
-starts, each a command it runs as the owner), `hooks/` (the scripts those hooks import), `agents/`
-(the agent CLI's config and every agent definition) and `grants/` (the owner's yes to what an agent
-wrote, `owner_grants.py`). An agent writes none of them, at three layers that each read
+starts, each a command it runs as the owner), `install-origin.json` (whether the home began as a new
+install, which a few of a new install's defaults read) with `install-origin.lock`, the lock it is
+decided under, `hooks/` (the scripts those hooks import), `agents/` (the agent CLI's config and
+every agent definition) and `grants/` (the owner's yes to what an agent wrote, `owner_grants.py`). An agent writes none of them, at three layers that each read
 `owner_only`:
 
 - **The fence**: the sandbox around the agent's shell denies the write. On macOS a Seatbelt

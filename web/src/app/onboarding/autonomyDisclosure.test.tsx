@@ -218,4 +218,29 @@ describe('the update pointer says what this install does', () => {
     expect(screen.queryByRole('switch', { name: 'Update automatically' })).toBeNull()
     expect(screen.queryByText(/keeps itself current/)).toBeNull()
   })
+
+  it("says a new install's daily spend cap, and where it is changed or removed", async () => {
+    // A new install starts with a cap for unattended work (`durability.install_origin`).
+    personalclawConfig.mockResolvedValue({
+      updates: { auto: 'off' }, apps: { registry_source_enabled: true },
+      guardrails: { budgets: { max_dollars_per_day: 20 } },
+    })
+    await reachDoneScreen()
+    expect(await screen.findByText('Unattended work stops at $20.00 a day')).toBeTruthy()
+    expect(screen.getByText('Five things to know')).toBeTruthy()
+    expect(screen.getByText(/set 0 to remove it, in Settings → Security → Guardrails/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Change the cap in Settings' }))
+    expect(peekOnboardingExit()).toBe('settings/security')
+  })
+
+  it('says nothing of a cap a home does not have', async () => {
+    personalclawConfig.mockResolvedValue({
+      updates: { auto: 'off' }, apps: { registry_source_enabled: true },
+      guardrails: { budgets: { max_dollars_per_day: 0 } },
+    })
+    await reachDoneScreen()
+    await screen.findByRole('switch', { name: 'Update automatically' })
+    expect(screen.queryByText(/Unattended work stops at/)).toBeNull()
+    expect(screen.getByText('Four things to know')).toBeTruthy()
+  })
 })

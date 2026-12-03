@@ -101,9 +101,11 @@ LOCK_FILE = "gateway.lock"
 HOME_SERVED_EXIT = 3
 
 #: The newest PersonalClaw that has served this home, kept by the claim (:func:`claim_home`):
-#: ``{"newest": "<version>", "at": <epoch seconds>}``, and ``"rolled_back_from"`` once a start
-#: rolled the home back on purpose. Carried by a snapshot and a replace restore, since it describes
-#: the data that comes back with it, and never by a sync or a merge.
+#: ``{"newest": "<version>", "at": <epoch seconds>}``, ``"rolled_back_from"`` once a start
+#: rolled the home back on purpose, and ``"install_origin"`` once the home holds its new-install
+#: decision (``durability.install_origin.stamp_note``), in every stamp after. Carried by a
+#: snapshot and a replace restore, since it describes the data that comes back with it, and never
+#: by a sync or a merge.
 VERSION_FILE = "gateway.version.json"
 
 #: The exit status of a start refused because a newer PersonalClaw has served its home: a status of
@@ -313,7 +315,9 @@ class HomeClaim:
 _held: dict[Path, tuple[HomeClaim, io.FileIO]] = {}
 
 
-def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeClaim:
+def claim_home(
+    *, pair_sign_ins: Callable[[Path], None] | None = None, from_a_fixture: bool = False
+) -> HomeClaim:
     """Claim this home for the gateway this process runs, or raise.
 
     The claim is an exclusive, non-blocking ``flock`` on ``<home>/gateway.lock``, opened through
@@ -326,9 +330,11 @@ def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeCl
 
     With the lock held it holds the home to the newest version that has served it
     (:func:`_hold_the_version`), and lets the lock go again when that refuses this version. A
-    *pair_sign_ins* runs there too, at every claim, with the lock held and before the stamp is
-    raised: the session rows, not the stamp, say whether there is anything for it to end
-    (``dashboard.sign_in_update``). It raises :class:`HomeNotClaimed` to stop the start.
+    start that seeds the home from a fixture next says so (*from_a_fixture*): the home is decided
+    an existing install (``install_origin.decide``). A *pair_sign_ins* runs there too, at every
+    claim, with the lock held and before the stamp is raised: the session rows, not the stamp, say
+    whether there is anything for it to end (``dashboard.sign_in_update``). It raises
+    :class:`HomeNotClaimed` to stop the start.
 
     Raises :class:`HomeAlreadyServed` when another process holds the claim, naming the gateway that
     serves the home (:func:`_serving`), :class:`HomeServedByNewer` when a newer version has served
@@ -362,7 +368,7 @@ def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeCl
         handle.close()
         raise HomeNotClaimed(_not_claimed(home, lock, exc)) from exc
     try:
-        rolled_back_from = _hold_the_version(home, pair_sign_ins)
+        rolled_back_from = _hold_the_version(home, pair_sign_ins, from_a_fixture=from_a_fixture)
     except BaseException:
         handle.close()
         raise
@@ -371,7 +377,12 @@ def claim_home(*, pair_sign_ins: Callable[[Path], None] | None = None) -> HomeCl
     return claim
 
 
-def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None = None) -> str:
+def _hold_the_version(
+    home: Path,
+    pair_sign_ins: Callable[[Path], None] | None = None,
+    *,
+    from_a_fixture: bool = False,
+) -> str:
     """Hold *home*, whose lock this process holds, to the newest version that has served it: the
     version that served it last when that is newer than this one, else this one.
 
@@ -384,7 +395,8 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
     link in its place included, and a version of this install that cannot be read fail closed
     (:class:`HomeNotClaimed`), as a lock that cannot be taken does.
 
-    Before any stamp is written, *pair_sign_ins* runs. Nothing runs for a start this refuses.
+    Before any stamp is written, whether the home is a new install is decided
+    (``install_origin.decide``) and *pair_sign_ins* runs. Nothing runs for a start this refuses.
     """
     import time
 
@@ -408,14 +420,28 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
     rolling_back = stamped is not None and stamped > running
     if rolling_back and not versions.same_version(meant, newest):
         raise HomeServedByNewer(home, __version__, newest)
+    # Whether this home is a new install, decided by its first start before anything of this start
+    # is written into it, the version stamp included (`install_origin`).
+    from personalclaw.durability import install_origin
+
+    install_origin.decide(home, from_a_fixture=from_a_fixture)
     if pair_sign_ins is not None:
         pair_sign_ins(home)
     now = int(time.time())
     if rolling_back:
-        _stamp(home, path, {"newest": __version__, "at": now, "rolled_back_from": newest})
+        _stamp(
+            home,
+            path,
+            {
+                "newest": __version__,
+                "at": now,
+                "rolled_back_from": newest,
+                **install_origin.stamp_note(home),
+            },
+        )
         return newest
     if stamped is None or running > stamped:
-        _stamp(home, path, {"newest": __version__, "at": now})
+        _stamp(home, path, {"newest": __version__, "at": now, **install_origin.stamp_note(home)})
     return ""
 
 
@@ -517,6 +543,7 @@ def roll_back_for_a_service(meant: str) -> str:
 
     from personalclaw import __version__, versions
     from personalclaw.config.loader import config_dir
+    from personalclaw.durability import install_origin
     from personalclaw.durability.home_paths import LinkInTheWay, home_path
 
     home = config_dir()
@@ -536,7 +563,16 @@ def roll_back_for_a_service(meant: str) -> str:
         return ""
     if not versions.same_version(meant, newest):
         raise HomeServedByNewer(home, __version__, newest)
-    _stamp(home, path, {"newest": __version__, "at": int(time.time()), "rolled_back_from": newest})
+    _stamp(
+        home,
+        path,
+        {
+            "newest": __version__,
+            "at": int(time.time()),
+            "rolled_back_from": newest,
+            **install_origin.stamp_note(home),
+        },
+    )
     return newest
 
 

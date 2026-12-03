@@ -44,7 +44,15 @@ import pytest
 
 import personalclaw.config.loader as loader
 
-_OWNER_ONLY = ["agents", "config.json", "grants", "hooks", "mcp.json"]
+_OWNER_ONLY = [
+    "agents",
+    "config.json",
+    "grants",
+    "hooks",
+    "install-origin.json",
+    "install-origin.lock",
+    "mcp.json",
+]
 
 
 @pytest.fixture

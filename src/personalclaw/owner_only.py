@@ -124,8 +124,15 @@ from typing import Any
 
 from personalclaw.path_form import folded, kept_spellings
 
-#: The files, by name under the home.
-OWNER_ONLY_FILES: tuple[str, ...] = ("config.json", "mcp.json")
+#: The files, by name under the home: the settings, the MCP servers it starts, and the record of
+#: whether the home began as a new install and the lock it is decided under
+#: (``durability.install_origin``), which a few of a new install's defaults read.
+OWNER_ONLY_FILES: tuple[str, ...] = (
+    "config.json",
+    "mcp.json",
+    "install-origin.json",
+    "install-origin.lock",
+)
 
 #: The directories, by name under the home: everything inside them is owner-only.
 OWNER_ONLY_DIRS: tuple[str, ...] = ("hooks", "agents", "grants")
