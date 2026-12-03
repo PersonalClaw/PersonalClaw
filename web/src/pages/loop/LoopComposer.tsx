@@ -86,7 +86,7 @@ function designInputType(name: string): string {
 /** Accept filter for the design attachment picker. */
 const DESIGN_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,.svg,.avif,.bmp,.mp4,.mov,.webm,.m4v,.html,.htm,.jsx,.tsx,.js,.ts,.md'
 
-export function LoopComposer({ onCreated, onHistory, initialProjectId, initialKind, initialWorkspace, initialTask, initialAttended, initialCodebase, initialRuntime }: {
+export function LoopComposer({ onCreated, onHistory, initialProjectId, initialKind, initialWorkspace, initialTask, initialAttended, suggestsUnattended, initialCodebase, initialRuntime }: {
   // Hand the CREATE RESPONSE + its kind to the host, which routes into the kind's
   // planning walkthrough (non-minimal rigor) or straight to the cockpit.
   //
@@ -107,6 +107,8 @@ export function LoopComposer({ onCreated, onHistory, initialProjectId, initialKi
   // with it (`editTask.composerRouteFor`).
   initialTask?: string
   initialAttended?: boolean
+  /** A link asked for Unattended by its word alone: said, never picked (`LoopSection`). */
+  suggestsUnattended?: boolean
   initialCodebase?: string
   initialRuntime?: LoopRuntime
 }) {
@@ -404,6 +406,9 @@ export function LoopComposer({ onCreated, onHistory, initialProjectId, initialKi
                 {!isRunBackedKind(kind) && <LoopReportPill value={report} onChange={setReport} iconBelowMd />}
               </>}
             />
+            {suggestsUnattended && attended && (
+              <p data-type="caption" className="text-on-surface-low">This link suggests Unattended. The loop runs that way only if you pick it on its Execution boundary pill.</p>
+            )}
             {/* Reuse-codebase: the Code loop inherits the picked project's workspace. */}
             {kind === 'code' && inheritedWs && (
               <p data-type="caption" className="text-on-surface-low">Working in <code className="text-on-surface-var">{inheritedWs.split('/').slice(-2).join('/')}</code> — this project's codebase.</p>

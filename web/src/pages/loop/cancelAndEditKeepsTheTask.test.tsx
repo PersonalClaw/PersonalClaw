@@ -123,32 +123,33 @@ it('a fresh-start Code loop does not hand its own workspace back as an existing 
   expect(query.task).toBe(LOOP.task)
 })
 
-it("an edit brings back the loop's own Mode, and a new loop starts Attended", async () => {
-  const { composerRouteFor } = await import('./editTask')
-  // A new loop starts Attended (`LoopComposer`), so the edit of an Unattended one names its Mode
-  // and the edit of an Attended one does too: neither falls back to the other.
-  const unattended = queryOf(composerRouteFor({ ...LOOP, attended: false } as unknown as import('../../lib/api').Loop))
-  const attended = queryOf(composerRouteFor({ ...LOOP, attended: true } as unknown as import('../../lib/api').Loop))
-  expect(unattended.mode).toBe('unattended')
-  expect(attended.mode).toBe('attended')
-})
-
-it('a new loop from the loop page starts Attended, and an edit of an Unattended one reopens it', async () => {
+it("an edit brings back the loop's own Mode by this tab's hand, and a link's word only suggests one", async () => {
   const { composerRouteFor } = await import('./editTask')
   const { LoopSection } = await import('./LoopSection')
   const { AppearanceProvider } = await import('../../app/appearance')
-  const fresh = render(
-    <AppearanceProvider>
-      <LoopSection sub="" navigate={() => {}} navEpoch={0} query={{}} setQuery={() => {}} />
-    </AppearanceProvider>,
-  )
-  expect((await screen.findByRole('button', { name: /^Execution boundary:/ })).getAttribute('aria-label')).toBe('Execution boundary: Attended')
-  fresh.unmount()
-  const query = queryOf(composerRouteFor({ ...LOOP, attended: false } as unknown as import('../../lib/api').Loop))
-  render(
+  const pill = async () => (await screen.findByRole('button', { name: /^Execution boundary:/ })).getAttribute('aria-label')
+  const open = (query: Record<string, string>) => render(
     <AppearanceProvider>
       <LoopSection sub="" navigate={() => {}} navEpoch={0} query={query} setQuery={() => {}} />
     </AppearanceProvider>,
   )
-  expect((await screen.findByRole('button', { name: /^Execution boundary:/ })).getAttribute('aria-label')).toBe('Execution boundary: Unattended')
+  // A new loop starts Attended.
+  let view = open({})
+  expect(await pill()).toBe('Execution boundary: Attended')
+  view.unmount()
+  // The edit of an Unattended loop reopens it Unattended: its Mode is carried by this tab, not
+  // spelled in the address.
+  const query = queryOf(composerRouteFor({ ...LOOP, attended: false } as unknown as import('../../lib/api').Loop))
+  expect(query.mode, 'no Mode word in the address').toBeUndefined()
+  view = open(query)
+  expect(await pill()).toBe('Execution boundary: Unattended')
+  view.unmount()
+  // A link that only says Unattended opens Attended, and says what it suggests.
+  view = open({ task: 'watch the release notes every hour', mode: 'unattended' })
+  expect(await pill()).toBe('Execution boundary: Attended')
+  expect(screen.getByText(/This link suggests Unattended/)).toBeTruthy()
+  view.unmount()
+  // So does a carried name this tab never kept.
+  view = open({ task: 'watch the release notes every hour', carry: 'not-kept-here' })
+  expect(await pill()).toBe('Execution boundary: Attended')
 })

@@ -9,7 +9,9 @@ import { reportingWrite } from '../../app/reportingWrite'
 export function composerRouteFor(loop: Loop): string {
   const q = new URLSearchParams({ kind: loop.kind, task: loop.task })
   if (loop.project_id) q.set('project', loop.project_id)
-  q.set('mode', loop.attended === false ? 'unattended' : 'attended')
+  // The loop's Mode comes back by this tab's own hand, never by a word in the address: a link
+  // anyone can write must not pick a standing grant for her (`carriedMode`).
+  q.set('carry', carryMode(loop.attended !== false))
   if (loop.provider) {
     q.set('runtime', loop.provider)
     if (loop.provider_agent) q.set('runtime_agent', loop.provider_agent)
@@ -19,6 +21,28 @@ export function composerRouteFor(loop: Loop): string {
     q.set(loop.project_id ? 'ws' : 'codebase', loop.workspace_dir)
   }
   return `loop?${q.toString()}`
+}
+
+const CARRY_PREFIX = 'pc.loop-edit-mode:'
+
+/** Keep *attended*, the Mode of a loop being edited, for the composer this tab opens next, under
+ *  a name of its own; the name goes in the composer's address. */
+function carryMode(attended: boolean): string {
+  const name = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+  try { sessionStorage.setItem(CARRY_PREFIX + name, attended ? 'attended' : 'unattended') } catch { /* no storage: it opens Attended */ }
+  return name
+}
+
+/** The Mode this tab kept under *name* for the composer (`carryMode`), or `null` when it kept
+ *  none: a name from anywhere else, or a tab without storage. */
+export function carriedMode(name: string | undefined): boolean | null {
+  if (!name) return null
+  try {
+    const kept = sessionStorage.getItem(CARRY_PREFIX + name)
+    return kept === 'attended' ? true : kept === 'unattended' ? false : null
+  } catch { return null }
 }
 
 /** "Cancel and edit the task" on a planning walkthrough: the draft goes — which stops its
