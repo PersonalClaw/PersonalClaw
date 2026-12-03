@@ -47,10 +47,11 @@ jobs = [
   "browse-live",
   "security",
   "namespace-sandbox",
+  "security-deep",
   "apps-contract",
   "audit",
 ]
-every_push = ["browse-live", "security", "apps-contract"]
+every_push = ["browse-live", "security", "security-deep", "apps-contract"]
 
 # The jobs a pull request's run must pass to enter the merge queue, once the queue gates main
 # (`plan-tier`: MERGE_QUEUE_LIVE is true and main's rules hold a merge_queue rule; until then a
@@ -79,6 +80,7 @@ jobs = [
   "browse-live",
   "security",
   "namespace-sandbox",
+  "security-deep",
   "apps-contract",
   "audit",
 ]
@@ -327,6 +329,32 @@ env = { PERSONALCLAW_SKIP_APP_BACKENDS = "1" }
 junit = ["reports/junit-namespace-sandbox.xml"]
 command = [
   { argv = ["uv", "run", "pytest", "tests/test_the_home_fence_holds_its_names.py", "tests/test_a_private_chat_changes_no_memory_document.py", "tests/test_a_temporary_chat_reads_no_memory_document.py", "--junitxml=reports/junit-namespace-sandbox.xml"], env = { PERSONALCLAW_REQUIRE_NAMESPACE_SANDBOX = "1" } },
+]
+
+# The security-marked deep tests, on every pull request's and queue run, beside the quick suite.
+# Its first step picks them (tools/ci/tier.py's security_pick): every module security_gaps.py's GAPS
+# lists, each of which starts a child the import graph cannot follow, and every other deep
+# security module the diff from {base} reaches through its import closure. In the merge queue
+# {base} is the queue's target, main's tip, so an entry's diff holds the changes of the entries
+# ahead of it. A diff it cannot read, a path that reaches every test or maps to no half, and any
+# error run every security-marked deep module, never the listed ones alone; the step prints what
+# it took and why. Security posture: never reused or rerun, and in every plan.
+[[job]]
+id = "security-deep"
+tiers = ["entry", "merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = ["uv-sync", "tmux"]
+cache = ["uv"]
+security = "security"
+python = "3.12.15"
+timeout_min = 30
+workers = "auto"
+env = { PERSONALCLAW_SKIP_APP_BACKENDS = "1", PERSONALCLAW_TEST_CONTAINER_RUNTIME = "1" }
+junit = ["reports/junit-security-deep.xml"]
+command = [
+  { argv = ["uv", "run", "python", "-m", "tools.ci", "tier", "list", "security", "--base", "{base}", "--out", "{runner_temp}/security-deep.txt"] },
+  { argv = ["uv", "run", "pytest", "-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/security-deep.txt", "--junitxml=reports/junit-security-deep.xml"] },
 ]
 
 # The same files on macOS, nightly only: no suite shard collects them (JOB_OWNED), so this leg is

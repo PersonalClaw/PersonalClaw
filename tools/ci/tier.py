@@ -79,7 +79,9 @@ misreads). ``tier map`` prints it.
   own changes left out, and every deep rail: the release cut's run, ``deep --since v0.4.3`` for
   0.4.4.
 - ``tier check``: :func:`violations`, without running a test.
-- ``tier list quick|deep`` and ``tier map``: the files, for a shard list or a read.
+- ``tier list quick|deep`` and ``tier map``: the files, for a shard list or a read; ``tier list
+  security --base REV --out FILE [--shard K/N]``, the files the ``security-deep`` job runs
+  (:func:`security_pick`), or one shard's part of them for the macOS suite (:func:`security_shard`).
 
 **Halves.** :data:`HALVES` names, for each test runner, what plans its steps for an ask; this
 module holds ``py``, the repository's pytest modules. Each step ends with one line,
@@ -95,6 +97,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import os
 import posixpath
 import re
@@ -1136,6 +1139,91 @@ def deep_rails(paths: Sequence[str], found: Sequence[Module], root: Path) -> tup
     return sorted(named.intersection(deep)), ""
 
 
+#: The file the ``security-deep`` job's first step writes and its pytest run reads.
+SECURITY_LIST = "security-deep.txt"
+
+
+def security_deep(found: Sequence[Module]) -> list[str]:
+    """Every security-marked deep suite module: what ``security-deep`` runs when it cannot pick."""
+    return sorted(
+        m.path
+        for m in found
+        if m.security
+        and m.tier == "deep"
+        and m.module != "rails"
+        and not m.path.startswith(PACKAGES + "/")
+    )
+
+
+#: The rail that holds every security-marked deep module's closure to the tree: deep, since it
+#: reads the import graph, and so run in every security pick, which runs on every pull request.
+CLOSURE_RAIL = "tests/rails/test_every_security_closure_is_complete_tree.py"
+
+
+def security_pick(root: Path, base: str) -> tuple[dict[str, str], str]:
+    """The files the ``security-deep`` job runs for the diff from *base*, each with why, and why
+    every security-marked deep module when the pick cannot be trusted. :data:`CLOSURE_RAIL` is in
+    every pick, so the closure rules guard every change, whatever module it touches.
+    """
+    picked, why = _security_pick(root, base)
+    return {**picked, CLOSURE_RAIL: "the security closure rail: every run"}, why
+
+
+def _security_pick(root: Path, base: str) -> tuple[dict[str, str], str]:
+    """:func:`security_pick` before the closure rail joins it.
+
+    Every run takes each module ``security_gaps.GAPS`` lists, and every other security-marked
+    deep module the diff reaches through its import closure (:func:`deep_suite`). It takes them
+    all, saying why, when the diff cannot be read (a base the checkout lacks), when a changed path
+    maps to no half or reaches every test (a :data:`WHOLE_TREE` path, what ``tools.ci select``
+    takes the whole suite for), and on any error: a pick that failed never runs only the listed
+    modules.
+    """
+    found: Sequence[Module] = []
+    try:
+        found = census(root)
+        every = security_deep(found)
+        changed = changed_paths(root, base, working_tree=False)
+        missing = unmapped(changed)
+        if missing:
+            raise ValueError(f"{missing[0]} maps to no half")
+        picks, whole = deep_suite(changed, found, root)
+        if whole:
+            return {path: whole for path in every}, whole
+        chosen = {path: why for path, why in picks.items() if path in set(every)}
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - any failure runs them all
+        every = security_deep(found) if found else []
+        why = f"the pick failed ({type(exc).__name__}: {exc})"
+        if not every:
+            raise
+        return {path: why for path in every}, why
+    for path in security_gaps.GAPS:
+        chosen[path] = "listed in tools/ci/security_gaps.py's GAPS: every run"
+    return dict(sorted(chosen.items())), ""
+
+
+def security_shard(picked: Sequence[str], shard: int, shards: int) -> list[str]:
+    """Shard *shard* of *shards* (1-based) of a security pick, for a sharded job that runs it
+    beside its own files (the macOS suite).
+
+    A module's shard never depends on what else the pick holds, since each shard picks for itself
+    and a late one in the merge queue may read a newer base and a shorter pick: the ``GAPS``
+    modules, in every pick, are dealt by their place in ``GAPS``, so every shard holds one while
+    ``GAPS`` lists as many as there are shards, and every other module goes to the shard a stable
+    hash of its path names. So each module of any shard's pick runs in exactly one shard.
+    """
+    if not 1 <= shard <= shards:
+        raise ValueError(f"shard {shard}/{shards} is no shard")
+    gaps = sorted(security_gaps.GAPS)
+
+    def owner(path: str) -> int:
+        if path in security_gaps.GAPS:
+            return gaps.index(path) % shards
+        return int(hashlib.sha256(path.encode("utf-8")).hexdigest()[:8], 16) % shards
+
+    return sorted(path for path in picked if owner(path) == shard - 1)
+
+
 def _pytest(files: Sequence[str], workers: int) -> tuple[str, ...]:
     argv = [sys.executable, "-m", "pytest", "-q"]
     if workers > 1:
@@ -1272,7 +1360,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--dry-run", action="store_true", help="print what would run, run nothing")
     sub.add_parser("check", help="the rule, without running a test")
     lister = sub.add_parser("list", help="the test modules of a tier, one per line")
-    lister.add_argument("tier", choices=TIERS)
+    lister.add_argument("tier", choices=(*TIERS, "security"))
+    lister.add_argument("--base", default="origin/main", help="security: the diff's base")
+    lister.add_argument("--out", help="security: write the files here, one per line")
+    lister.add_argument("--shard", help="security: K/N, this shard's part of the pick")
     sub.add_parser("map", help="each test module's tier and module")
     args = parser.parse_args(argv)
     if args.verb == "check":
@@ -1289,6 +1380,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(line, file=sys.stderr)
         print(f"tier: check py problems={len(bad)}")
         return 1 if bad else 0
+    if args.verb == "list" and args.tier == "security":
+        picked, whole = security_pick(ROOT, args.base)
+        if args.shard:
+            k, _, n = args.shard.partition("/")
+            mine = set(security_shard(list(picked), int(k), int(n)))
+            picked = {path: why for path, why in picked.items() if path in mine}
+        for path, why in picked.items():
+            print(f"{path}\t{why}")
+        if args.out:
+            Path(args.out).write_text("".join(f"{path}\n" for path in picked), encoding="utf-8")
+        listed = sum(1 for path in picked if path in security_gaps.GAPS)
+        every = f"; every security-marked deep module: {whole}" if whole else ""
+        print(f"tier: security py files={len(picked)} (gaps={listed}){every}")
+        return 0
     if args.verb in ("list", "map"):
         for tier_name, module, path in py_modules(ROOT):
             if args.verb == "map":
