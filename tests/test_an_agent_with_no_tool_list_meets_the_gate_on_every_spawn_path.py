@@ -10,8 +10,9 @@ faked (its first turn calls the platform's own write):
 
 * An A2A client's run. Its start writes no overlay, so its stage has no unattended grant: the
   stage asks the owner before it starts, and once she allows it, its write asks again.
-* A loop's worker. An Attended loop's worker asks before the write. An Unattended loop's worker
-  writes on the standing grant its Mode is, the owner's own choice for that loop, and only on it.
+* A loop's worker. An Attended loop's worker asks before the write, and so does one whose creator
+  named no Mode. An Unattended loop's worker writes on the standing grant its Mode is, the owner's
+  own choice for that loop, and only on it.
 """
 
 from __future__ import annotations
@@ -146,9 +147,10 @@ async def test_an_a2a_clients_stage_the_owner_allowed_asks_again_before_its_writ
     assert not _wrote(world), f"the write ran though the owner declined it: {_said(world)}"
 
 
-async def _loop_worker(w, *, attended: bool) -> Any:
+async def _loop_worker(w, *, attended: bool | None) -> Any:
     """A loop of the Mode *attended*, started with the agent as its worker, armed as the gateway's
-    nudge driver arms it: the worker session and its cycle message."""
+    nudge driver arms it: the worker session and its cycle message. ``None`` is a loop whose
+    creator named no Mode."""
     from personalclaw.loop import manager, store
     from personalclaw.loop.loop import Loop
 
@@ -174,9 +176,11 @@ async def _loop_worker(w, *, attended: bool) -> Any:
             task="check the notes",
             kind_config={"goal_type": "open_ended"},
             agent=AGENT,
-            attended=attended,
+            **({} if attended is None else {"attended": attended}),
         )
     )
+    if attended is None:
+        assert store.get(loop.id).attended is True
     nudges = _Nudges()
     await manager.start(w.state, nudges, loop.id)
     (armed,) = nudges.added
@@ -187,12 +191,15 @@ async def _loop_worker(w, *, attended: bool) -> Any:
 
 
 @pytest.mark.asyncio
-async def test_an_attended_loops_worker_asks_before_its_write(world):  # noqa: F811
+@pytest.mark.parametrize("mode", [True, None], ids=["attended", "never-set"])
+async def test_an_attended_loops_worker_asks_before_its_write(world, mode):  # noqa: F811
+    """An Attended loop's worker asks, and so does one whose Mode was never set: a loop falls into
+    asking, never into a standing grant."""
     from personalclaw.approval_answer import YOU
     from personalclaw.dashboard.chat_runner import run_chat
 
     _never_set()
-    worker, message = await _loop_worker(world, attended=True)
+    worker, message = await _loop_worker(world, attended=mode)
     turn = asyncio.ensure_future(run_chat(world.state, worker, message))
     try:
         for _ in range(1000):
