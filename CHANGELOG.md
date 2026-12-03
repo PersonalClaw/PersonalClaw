@@ -21,6 +21,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 - **The Nix flake installs 0.4.3.**
 - **A new chat's orb is alive at rest: it breathes, looks around, sparks and scans, each easing into the next, in a round of about 32 seconds at 30 frames a second. Under reduced motion it holds one still, as it did at rest before.**
+- **A new install starts with safer defaults, and an existing one keeps its own. On a home no PersonalClaw has served, unattended work stops for the day at $20.00 of model spend, and an unattended run on an external runner needs a verified adapter. Setup and its recap name the cap and where to change it or set 0 to remove it. `personalclaw doctor` says whether the home began as a new install. An upgrade is never treated as one: its settings are left byte for byte as they were.**
 
 ### Fixed
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { withWeight } from '../design/fontWeight'
 import { motion } from 'framer-motion'
-import { ArrowLeft, User, Boxes, Rocket, Sparkles, Loader2, Check, Compass, Inbox, Waves, FolderInput, RefreshCw } from 'lucide-react'
+import { ArrowLeft, User, Boxes, Rocket, Sparkles, Loader2, Check, Compass, Inbox, Waves, FolderInput, RefreshCw, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ClawMark } from '../ui/ClawMark'
 import { DotGlow } from '../ui/DotGlow'
@@ -952,7 +952,7 @@ function DoneScreen({ name, model, tried: triedRec, settled, readFailed, modelCh
    *  (disclosure copy shows, control withheld); `'failed'` = unreadable config, so the
    *  pointer offers the Settings path instead of a switch claiming a state it cannot
    *  know — a control showing a guessed value is worse than none. */
-  const [autonomy, setAutonomy] = useState<{ autoUpdate: boolean; registrySeeded: boolean } | 'failed' | null>(null)
+  const [autonomy, setAutonomy] = useState<{ autoUpdate: boolean; registrySeeded: boolean; dailyCap: number } | 'failed' | null>(null)
   /** The model providers set up, read live when the recap opens (`GET /api/model-providers`, the
    *  list Settings → Providers shows), so a provider added beside the chat model in step 3 is in
    *  the recap too. `null` while the read is out; `'failed'` when it could not be read. */
@@ -972,7 +972,11 @@ function DoneScreen({ name, model, tried: triedRec, settled, readFailed, modelCh
       // `updates.auto` = 'staged' is the opt-in unattended-apply mode; anything else
       // (the 'off' default) is notify-only. Retired the legacy top-level `auto_update` bool.
       const updates = (c.updates ?? {}) as { auto?: string }
-      setAutonomy({ autoUpdate: updates.auto === 'staged', registrySeeded: apps.registry_source_enabled !== false })
+      // The daily spend cap for unattended work: a new install starts with one, and the recap
+      // says so beside its way to change it (`durability.install_origin`). 0 is no cap.
+      const budgets = ((c.guardrails ?? {}) as { budgets?: { max_dollars_per_day?: number } }).budgets ?? {}
+      const dailyCap = Number(budgets.max_dollars_per_day ?? 0) || 0
+      setAutonomy({ autoUpdate: updates.auto === 'staged', registrySeeded: apps.registry_source_enabled !== false, dailyCap })
     }).catch(() => { if (alive) setAutonomy('failed') })
     return () => { alive = false }
   }, [])
@@ -1033,7 +1037,9 @@ function DoneScreen({ name, model, tried: triedRec, settled, readFailed, modelCh
       </motion.div>
 
       <div className="flex flex-col gap-s">
-        <p data-type="label-s" className="text-on-surface-low">Four things to know</p>
+        <p data-type="label-s" className="text-on-surface-low">
+          {autonomy && autonomy !== 'failed' && autonomy.dailyCap > 0 ? 'Five' : 'Four'} things to know
+        </p>
         <Pointer icon={Inbox} title="Work comes back to you in the Inbox"
           body="Approvals, reminders and finished runs queue up there instead of chasing you across the app.">
           {/* `Pointer` paints `bg-surface-high`, where the base accent is the WORST of the four grounds:
@@ -1067,6 +1073,12 @@ function DoneScreen({ name, model, tried: triedRec, settled, readFailed, modelCh
             )}
           </div>
         </Pointer>
+        {autonomy && autonomy !== 'failed' && autonomy.dailyCap > 0 && (
+          <Pointer icon={Wallet} title={`Unattended work stops at $${autonomy.dailyCap.toFixed(2)} a day`}
+            body="Loops, schedules and other work nobody is watching pause for the day once their model spend reaches this cap. It never stops a chat you are in. Change it, or set 0 to remove it, in Settings → Security → Guardrails.">
+            <TextLink size="sm" ink="emphasis" onClick={() => onExitTo('settings/security')}>Change the cap in Settings</TextLink>
+          </Pointer>
+        )}
       </div>
 
       {/* One thing to try next, from Discover, which is no longer a sidebar row: it leaves through

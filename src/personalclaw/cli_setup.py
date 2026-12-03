@@ -128,6 +128,30 @@ def _ask(prompt: str) -> str:
         return ""
 
 
+def spend_cap_line() -> str:
+    """The daily spend cap for unattended work, as setup shows it: the amount, and where it is
+    changed or removed. A new install starts with one (``durability.install_origin``)."""
+    from personalclaw.config.loader import AppConfig
+
+    try:
+        cap = float(AppConfig.load().guardrails.budgets.max_dollars_per_day or 0)
+    except Exception:  # noqa: BLE001 - setup still ends; doctor reports an unreadable config
+        return ""
+    where = "Settings → Security → Guardrails, or guardrails.budgets.max_dollars_per_day"
+    if cap > 0:
+        return (
+            f"  Unattended work stops at ${cap:.2f} of model spend a day. "
+            f"Change it, or set 0 to remove it, in {where}."
+        )
+    return f"  Unattended work has no daily spend cap. Set one in {where}."
+
+
+def _print_spend_cap() -> None:
+    line = spend_cap_line()
+    if line:
+        print(line)
+
+
 def _print_dashboard_pointer() -> None:
     """Point at the dashboard's guided first run — one line.
 
@@ -227,6 +251,7 @@ def _setup(
 
     if agent_only:
         _end_if_failed(failures)
+        _print_spend_cap()
         print("\nDone! Try: personalclaw gateway")
         _print_dashboard_pointer()
         return
@@ -249,6 +274,7 @@ def _setup(
     _maybe_setup_custom_domain()
 
     _end_if_failed(failures)
+    _print_spend_cap()
     print("\nDone! Try: personalclaw doctor && personalclaw gateway")
     _print_service_pointer()
     _print_dashboard_pointer()

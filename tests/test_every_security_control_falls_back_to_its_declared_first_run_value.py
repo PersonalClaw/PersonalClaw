@@ -10,6 +10,12 @@ loaded config the gateway runs on, the config API Settings reads, an automation 
 agent that never set the field, a run whose overlay never set the knob), or when a value that is
 not the narrowest says nothing of why, or one that is says something.
 
+A few defaults are a new install's only (``durability.install_origin``): an existing install,
+upgraded, keeps what it ran under. Such a control declares what an existing home reads apart
+(``upgrade_reads``, with why), and the walk reads both kinds of home: a new one, decided and seeded
+as its first start does it, reads ``first_run``; an existing one that never set the control reads
+``upgrade_value``.
+
 ``tests/rails/test_every_security_control_is_walked_for_its_first_run_value_tree.py`` holds the
 walk to every module that declares a control.
 """
@@ -24,8 +30,9 @@ import pytest
 
 from personalclaw import automation_posture
 from personalclaw.config import editable
-from personalclaw.config.edit_spec import UNDECLARED, SecurityControl, Sized
+from personalclaw.config.edit_spec import AS_FIRST_RUN, UNDECLARED, SecurityControl, Sized
 from personalclaw.dashboard.handlers import agents
+from personalclaw.durability import install_origin
 from personalclaw.workflows import supervisor_policy
 
 CONFIG = "config"
@@ -180,14 +187,71 @@ def test_each_control_declares_its_first_run_value(where, key, spec, control) ->
     )
 
 
+@pytest.fixture
+def new_home(tmp_path, monkeypatch):
+    """A home no start has served, as its first start leaves it: decided a new install, and seeded
+    with a new install's defaults."""
+    from personalclaw.config.loader import AppConfig
+
+    home = tmp_path / "fresh-home"
+    monkeypatch.setenv("PERSONALCLAW_HOME", str(home))
+    install_origin.forget()
+    assert install_origin.decide() == install_origin.NEW
+    loaded = AppConfig.load()
+    yield loaded, loaded.to_dict()
+    install_origin.forget()
+
+
+@pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
+def test_a_new_install_reads_its_first_run_value(where, key, spec, control, new_home) -> None:
+    if where != CONFIG:
+        assert control.upgrade_reads is AS_FIRST_RUN
+        return
+    loaded, payload = new_home
+    for reader, value in (
+        ("the loaded config", _plain(_at(loaded, key))),
+        ("the config API's payload", _at(payload, key)),
+    ):
+        assert value == _plain(control.first_run), (
+            f"{key}: on a new install {reader} reads {value!r}, not the declared first-run value "
+            f"{control.first_run!r}"
+        )
+
+
+@pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
+def test_only_a_new_installs_own_defaults_read_apart_on_an_existing_one(
+    where, key, spec, control
+) -> None:
+    """A control reads apart on an existing install exactly when a new install is seeded with it,
+    and says why; a new install's seed is its first-run value."""
+    seeded = install_origin.NEW_INSTALL_SETTINGS
+    if where == CONFIG and key in seeded:
+        assert control.upgrade_reads is not AS_FIRST_RUN, f"{key} is seeded but reads alike"
+        assert control.upgrade_reads != control.first_run
+        assert control.upgrade_reads_because.strip(), f"{key}: say why an upgrade reads apart"
+        assert (
+            seeded[key] == control.first_run
+        ), f"{key}: a new install is seeded with {seeded[key]!r}, declared {control.first_run!r}"
+    else:
+        assert (
+            control.upgrade_reads is AS_FIRST_RUN and not control.upgrade_reads_because
+        ), f"{where} {key} reads apart on an existing install, which no new install's seed explains"
+
+
+def test_a_new_installs_seeds_are_each_a_control() -> None:
+    walked = {key for where, key, _spec, _control in CONTROLS if where == CONFIG}
+    assert set(install_origin.NEW_INSTALL_SETTINGS) <= walked
+
+
 @pytest.mark.parametrize("where, key, spec, control", CONTROLS, ids=IDS)
 def test_a_home_that_never_set_it_reads_its_declared_value(
     where, key, spec, control, never_set
 ) -> None:
+    """An existing install that never set the control: the home a ``{}`` config is."""
     for reader, value in _unset(where, key, never_set):
-        assert value == _plain(control.first_run), (
-            f"{where} {key}: {reader} falls back to {value!r}, not the declared first-run value "
-            f"{control.first_run!r}"
+        assert value == _plain(control.upgrade_value), (
+            f"{where} {key}: {reader} falls back to {value!r}, not the value an existing install "
+            f"declares for it, {control.upgrade_value!r}"
         )
 
 
@@ -249,12 +313,32 @@ def test_a_discarded_read_holds_the_declared_value_and_never_a_looser_one(
     from personalclaw.config.loader import CONFIG_ON_DISCARDED_READ
 
     held = _plain(_at(discarded, key))
-    declared = CONFIG_ON_DISCARDED_READ.get(key, control.first_run)
+    declared = CONFIG_ON_DISCARDED_READ.get(key, control.upgrade_value)
     assert held == _plain(
         declared
     ), f"{key}: a discarded read holds {held!r}, not the declared {declared!r}"
-    assert not control.loosens(_plain(control.first_run), _plain(declared)), (
-        f"{key}: a discarded read holds {declared!r}, looser than its first-run value "
+    assert not control.loosens(_plain(control.upgrade_value), _plain(declared)), (
+        f"{key}: a discarded read holds {declared!r}, looser than an existing install's "
+        f"{control.upgrade_value!r}"
+    )
+
+
+@pytest.mark.parametrize(
+    "where, key, spec, control",
+    [c for c in CONTROLS if c[0] == CONFIG],
+    ids=[i for i in IDS if i.startswith(f"{CONFIG}:")],
+)
+def test_a_new_installs_discarded_read_never_loosens_past_its_first_run_value(
+    where, key, spec, control, new_home
+) -> None:
+    """A new install whose config file can no longer be read holds no control looser than it
+    started at: its own defaults are held over the defaults (``held_on_a_discarded_read``)."""
+    from personalclaw.config.loader import AppConfig, config_dir
+
+    (config_dir() / "config.json").write_text("{not json", encoding="utf-8")
+    held = _plain(_at(AppConfig.load(), key))
+    assert not control.loosens(_plain(control.first_run), held), (
+        f"{key}: a new install's discarded read holds {held!r}, looser than it started at, "
         f"{control.first_run!r}"
     )
 

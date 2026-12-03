@@ -644,6 +644,21 @@ INVENTORY: tuple[StateEntry, ...] = (
         machine_local=True,
         merged_in=False,
     ),
+    # Whether this home was a new install, decided once by its first start (`install_origin`). A
+    # snapshot and a replace restore carry it, since it says whether the home that comes back with
+    # it was one: a restored existing home stays an existing one, holding the defaults it ran
+    # under. A sync never carries it, and a merge or an import never takes it in: another
+    # machine's or another home's says how THAT home began.
+    StateEntry(
+        id="install_origin",
+        kind=KIND_JSON_FILE,
+        path="install-origin.json",
+        domain=DOMAIN_PLATFORM,
+        merge=MERGE_REPLACE_ONLY,
+        help="whether this home was a new install, decided by its first start",
+        machine_local=True,
+        merged_in=False,
+    ),
     StateEntry(
         id="code",
         kind=KIND_TREE,

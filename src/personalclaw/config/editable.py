@@ -554,10 +554,16 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when_raised(unlimited=0),
             "The agent may spend more money per day — 0 removes the limit.",
             shows=in_dollars,
-            first_run=0.0,
-            first_run_because=(
-                "No ceiling until the owner sets one, so an existing home's unattended work "
-                "is never capped on upgrade; a ceiling is the owner's to choose."
+            first_run=20.0,
+            first_run_because=Sized(
+                20.0,
+                "A new install's unattended work stops at a day's spend a runaway loop cannot "
+                "pass unseen; the owner raises it, or sets 0 to remove it, in Settings.",
+            ),
+            upgrade_reads=0.0,
+            upgrade_reads_because=(
+                "An existing install keeps running uncapped as it did, since a cap nobody chose "
+                "would stop its work on upgrade; only a new install starts with one."
             ),
         ),
     },
@@ -1033,10 +1039,12 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             loosens_when(False),
             "Unattended runs may start on an external runner whose adapter has not been "
             "verified.",
-            first_run=False,
-            first_run_because=(
-                "Off so an upgrade does not start refusing existing unattended runs; a config "
-                "that cannot be read turns it on (config.loader.CONFIG_ON_DISCARDED_READ)."
+            first_run=True,
+            upgrade_reads=False,
+            upgrade_reads_because=(
+                "Off for an existing install, so an upgrade does not start refusing its "
+                "unattended runs; a config that cannot be read turns it on "
+                "(config.loader.CONFIG_ON_DISCARDED_READ)."
             ),
         ),
     },

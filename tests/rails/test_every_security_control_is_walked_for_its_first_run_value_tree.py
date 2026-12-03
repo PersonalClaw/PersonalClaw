@@ -107,6 +107,10 @@ _FALLBACK = re.compile(r"\.(\w+)\s*\?\?\s*" + _LITERAL)
 #: the control it shows and how many such reads the file holds, or why it is not one.
 WEB_FALLBACKS: dict[tuple[str, str, str], tuple[str, int]] = {
     ("lib/api.ts", "mcp_elicitation_servers", "[]"): ("config:security.mcp_elicitation_servers", 1),
+    ("app/Onboarding.tsx", "max_dollars_per_day", "0"): (
+        "config:guardrails.budgets.max_dollars_per_day",
+        1,
+    ),
     ("pages/agents/AgentForm.tsx", "approval_mode", "''"): ("agent profile:approval_mode", 1),
     ("pages/agents/AgentForm.tsx", "tools", "[]"): ("agent profile:tools", 1),
     ("pages/capabilities/CapabilityPermissions.tsx", "approval_mode", "''"): (
@@ -231,9 +235,11 @@ def test_every_web_fallback_on_a_control_is_listed():
 def test_a_web_fallback_shows_the_value_its_control_declares(site):
     control = _controls()[WEB_FALLBACKS[site][0]]
     shown = _value(site)
-    assert shown == control.first_run, (
+    # The payload carries every field it holds, so a fallback is read only for a home whose
+    # payload lacks the field: an existing install that never set it.
+    assert shown == control.upgrade_value, (
         f"{site[0]} shows {site[1]} as {shown!r} where the payload lacks it, and the control "
-        f"declares {control.first_run!r} for a home that never set it"
+        f"declares {control.upgrade_value!r} for an existing home that never set it"
     )
 
 

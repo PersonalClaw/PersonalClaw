@@ -2136,6 +2136,13 @@ def main() -> None:
     if args.command == "gateway":
         gateway_kwargs = _resolve_gateway_args(args)
         _claim_the_home()
+    # `setup` writes the home's first settings, so a home it starts on is decided first: whether it
+    # is a new install, read from what it holds before this start writes anything (the log below
+    # included), as a gateway's claim decides it (`install_origin`).
+    if args.command == "setup":
+        from personalclaw.durability import install_origin
+
+        install_origin.decide()
 
     # ``gateway --seed <fixture>`` populates $PERSONALCLAW_HOME from a hand-authored
     # fixture BEFORE the gateway starts — lets a dev spin up a pre-populated

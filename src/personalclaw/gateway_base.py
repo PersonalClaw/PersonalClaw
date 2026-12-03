@@ -384,7 +384,8 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
     link in its place included, and a version of this install that cannot be read fail closed
     (:class:`HomeNotClaimed`), as a lock that cannot be taken does.
 
-    Before any stamp is written, *pair_sign_ins* runs. Nothing runs for a start this refuses.
+    Before any stamp is written, whether the home is a new install is decided
+    (``install_origin.decide``) and *pair_sign_ins* runs. Nothing runs for a start this refuses.
     """
     import time
 
@@ -408,6 +409,11 @@ def _hold_the_version(home: Path, pair_sign_ins: Callable[[Path], None] | None =
     rolling_back = stamped is not None and stamped > running
     if rolling_back and not versions.same_version(meant, newest):
         raise HomeServedByNewer(home, __version__, newest)
+    # Whether this home is a new install, decided by its first start before anything of this start
+    # is written into it, the version stamp included (`install_origin`).
+    from personalclaw.durability import install_origin
+
+    install_origin.decide(home)
     if pair_sign_ins is not None:
         pair_sign_ins(home)
     now = int(time.time())

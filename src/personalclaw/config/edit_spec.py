@@ -199,6 +199,17 @@ class _Undeclared:
 UNDECLARED: Any = _Undeclared()
 
 
+class _AsFirstRun:
+    """An existing install reads what a new one starts at."""
+
+    def __repr__(self) -> str:
+        return "AS_FIRST_RUN"
+
+
+#: The :attr:`SecurityControl.upgrade_reads` of every control a new install does not start apart.
+AS_FIRST_RUN: Any = _AsFirstRun()
+
+
 @dataclass(frozen=True)
 class Sized:
     """Why a first-run value is a size someone chose: the bound itself, and why it is that big.
@@ -246,6 +257,17 @@ class SecurityControl:
     #: tighter value locks the owner out, breaks ordinary work, or cannot be written. Empty when
     #: it is the narrowest; a :class:`Sized` when the value is a size someone chose.
     first_run_because: "str | Sized" = ""
+    #: What an existing install that never set the control reads, when that is not
+    #: :attr:`first_run`: a default only a new install starts with
+    #: (``durability.install_origin.NEW_INSTALL_SETTINGS``) leaves every existing home on the
+    #: fallback it had, and why is :attr:`upgrade_reads_because`.
+    upgrade_reads: Any = AS_FIRST_RUN
+    upgrade_reads_because: str = ""
+
+    @property
+    def upgrade_value(self) -> Any:
+        """What an existing install that never set the control reads."""
+        return self.first_run if self.upgrade_reads is AS_FIRST_RUN else self.upgrade_reads
 
     def loosening(self, current: Any, new: Any) -> LooseningAsk | None:
         """What the owner is asked when writing *new* over *current* loosens this control, or
