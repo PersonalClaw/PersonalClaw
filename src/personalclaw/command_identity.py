@@ -17,7 +17,7 @@ import re
 from collections.abc import Iterable, Sequence
 
 from personalclaw.command_operands import _scan, _Scan, _value_words
-from personalclaw.command_shell import _ASSIGNMENT
+from personalclaw.command_shell import _ASSIGNMENT, is_git  # noqa: F401 — read as ident.is_git
 from personalclaw.shell_syntax import Word
 
 
@@ -72,10 +72,6 @@ def gives_identity(words: Iterable[Word], program: Word | None = None) -> frozen
         for name in (word.text.split("=", 1)[0],)
         if _IDENTITY_VARIABLES.fullmatch(name) or (to_git and name in _SETTINGS_PLACE_VARIABLES)
     )
-
-
-def is_git(word: Word) -> bool:
-    return not word.opaque and word.text.rsplit("/", 1)[-1] == "git"
 
 
 def settings_file_written(targets: Iterable[str], unread: Sequence[Word] = ()) -> frozenset[str]:

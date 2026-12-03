@@ -69,6 +69,20 @@ from dataclasses import dataclass, field, replace
 from urllib.parse import urlsplit
 
 from personalclaw import command_identity as ident
+from personalclaw.command_git_reading import (
+    _GIT_CREATE_SETTINGS,
+    _GIT_CREATES,
+    _GIT_GLOBAL_FLAGS,
+    _GIT_GLOBAL_OTHER,
+    _GIT_GLOBAL_VALUED,
+    _LOOSE_BREAKS,
+    _exports_git_settings,
+    _git_sends_elsewhere,
+    _gives_new_repository_settings,
+    _hands_new_repository_settings,
+    _names_new_repository_settings,
+    _past_builtin,
+)
 from personalclaw.command_operands import _scan, _Scan, _tail, _value_words
 from personalclaw.command_shell import (
     _ASSIGNMENT,
@@ -252,10 +266,6 @@ _MAX_DEPTH = 4
 
 #: The programs whose whole work is removing what they are given.
 _REMOVERS = frozenset({"rm", "rmdir", "unlink"})
-#: Where a line this reader cannot split is cut into the words its delete programs are looked for
-#: in: blanks, the shell's operators and grouping, and the start of an expansion. Quotes and
-#: backslashes are dropped first, so a quoted or escaped program name is still its name.
-_LOOSE_BREAKS = re.compile(r"[\s;&|()<>{}`$,]+")
 
 
 def _names_a_delete(command: str) -> bool:
@@ -271,8 +281,10 @@ def _unsplit(command: str, depth: int) -> CommandEffects:
     """What a line this reader cannot split into commands establishes: nothing, but that a delete
     program it names removes a path this reading cannot name, and where its parts reach the
     network and what they write (:func:`~personalclaw.command_unsplit.unsplit_effects`)."""
+    settings = _new_repository_settings() if _names_new_repository_settings(command) else _UNREAD
     return (
         _UNREAD
+        | settings
         | CommandEffects(removes_unread=_names_a_delete(command))
         | unsplit_effects(
             command,
@@ -320,6 +332,8 @@ def _text_effects(command: str, depth: int) -> CommandEffects:
         runs = _runs_code(one)
         lost = lost or name in _MOVES or runs
         relayed = relayed or runs or _changes_environment(one)
+    if _hands_new_repository_settings(simple):
+        effects = effects | _new_repository_settings()
     return effects
 
 
@@ -479,8 +493,12 @@ def _simple_effects(one: Simple, depth: int = 0, *, relayed: bool = False) -> Co
         )
         if k == len(words):
             return effects
+        if ident.is_git(words[k]) and _gives_new_repository_settings(words[:k], words[k + 1 :]):
+            effects = effects | _new_repository_settings()
     if words[k].text in ident.SETS_VARIABLES:
         effects = effects | _who(ident.gives_identity(words[k + 1 :]))
+    if _exports_git_settings(words[(j := _past_builtin(words, k))], words[j + 1 :]):
+        effects = effects | _new_repository_settings()
     program = _program_effects(words[k:], depth)
     effects = effects | (_relayed(program) if relayed or relays else program)
     if ident.is_git(words[k]):
@@ -1233,6 +1251,12 @@ def _ref_list_operands(parsed: _Parsed) -> CommandEffects:
 _GIT_REMOTE_WRITES = frozenset(
     {"add", "rename", "remove", "rm", "set-head", "set-branches", "set-url"}
 )
+#: The ``git remote`` forms that change the repository's settings: where a remote points, which
+#: remotes there are, and what each fetches. Each writes ``.git/config``, as ``git config`` does,
+#: so the owner-only rule holds it (``owner_only``: a repository's git settings are hers), and a
+#: pull or fetch from the repository's own remote reaches the address she configured
+#: (``configured_remote``, F1b). ``set-head`` writes only a ref.
+_GIT_REMOTE_SETTINGS = frozenset({"add", "rename", "remove", "rm", "set-branches", "set-url"})
 _GIT_REMOTE_NETWORK_WRITES = frozenset({"prune", "update"})
 
 
@@ -1252,6 +1276,8 @@ def _git_remote(args: list[Word]) -> CommandEffects:
         parsed = _parse(rest, _Options(flags="n"), NONE)
         # Without -n, `show` asks the remote itself, over the network.
         return parsed.effects | (_READ if "-n" in parsed.seen else _NETWORK)
+    if sub.text in _GIT_REMOTE_SETTINGS:
+        return _REPO_WRITES | _writes_to(_GIT_CONFIG_SCOPES["--local"])
     if sub.text in _GIT_REMOTE_WRITES:
         return _REPO_WRITES
     if sub.text in _GIT_REMOTE_NETWORK_WRITES:
@@ -1357,31 +1383,6 @@ _GIT_DESCRIBED: dict[str, CommandEffects] = {
     **dict.fromkeys(["rm", "clean"], _REPO_DELETES | _UNREAD),
 }
 
-_GIT_GLOBAL_FLAGS = frozenset({"--no-pager", "-P", "--no-optional-locks"})
-#: Global options that change what git runs or where it looks, and take the next word.
-_GIT_GLOBAL_VALUED = frozenset(
-    {"-c", "--config-env", "--git-dir", "--work-tree", "--namespace", "--super-prefix"}
-)
-#: The same written with their value (``--git-dir=…``), and the ones that take none.
-_GIT_GLOBAL_OTHER = (
-    "--git-dir=",
-    "--work-tree=",
-    "--namespace=",
-    "--config-env=",
-    "--super-prefix=",
-    "--exec-path",
-    "--paginate",
-    "-p",
-    "--bare",
-    "--literal-pathspecs",
-    "--glob-pathspecs",
-    "--noglob-pathspecs",
-    "--icase-pathspecs",
-    "--no-replace-objects",
-    "--no-lazy-fetch",
-)
-
-
 #: A repository reached through a remote helper (``hg::https://…``), which git starts by name.
 _GIT_HELPER = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*::")
 
@@ -1423,6 +1424,8 @@ _GIT_FETCH_OPTIONS = frozenset(
     "-q --quiet -v --verbose --progress --depth --branch -b --single-branch --no-tags --ff-only "
     "--rebase --no-rebase --filter".split()
 )
+#: The same, as ``configured_remote`` reads a pull or fetch from the repository's own remote.
+GIT_FETCH_OPTIONS = _GIT_FETCH_OPTIONS
 
 
 def _git_remote_op(sub: str) -> _Read:
@@ -1447,6 +1450,10 @@ def _git_remote_op(sub: str) -> _Read:
         if sub == "clone":
             folder = scan.operands[1] if len(scan.operands) > 1 else Word(".")
             effects = effects | _target_of(folder)
+            if scan.seen & _GIT_CREATE_SETTINGS:
+                effects = effects | _new_repository_settings(
+                    folder if len(scan.operands) > 1 else None
+                )
         elif sub in ("fetch", "pull"):
             effects = effects | _REPO_WRITES
         return effects
@@ -1464,7 +1471,10 @@ def _git_init(args: list[Word]) -> CommandEffects:
         unknown_short_is_flag=True,
     )
     folder = scan.operands[0] if scan.operands else Word(".")
-    return _UNREAD | _target_of(folder)
+    effects = _UNREAD | _target_of(folder)
+    if "--template" in scan.seen:
+        effects = effects | _new_repository_settings(folder)
+    return effects
 
 
 def _git_submodule(args: list[Word]) -> CommandEffects:
@@ -1539,6 +1549,35 @@ _GIT_CONFIG_SCOPES = {
 _GIT_CONFIG_VALUED = _longs("file blob type default comment value url")
 
 
+def _new_repository_settings(folder: Word | None = None) -> CommandEffects:
+    """A write of the settings of the repository a command makes (in *folder*, or the one it
+    runs in), as ``git config`` writes them (``owner_only``: a repository's settings are the
+    owner's). A repository made with settings the command brings would otherwise take a remote,
+    a hook folder or anything else the agent chose, with nothing refusing it."""
+    if folder is None or folder.opaque or not folder.text or folder.glob_at >= 0:
+        return _writes_to(_GIT_CONFIG_SCOPES["--local"])
+    return _writes_to(posixpath.join(folder.text, _GIT_CONFIG_SCOPES["--local"]))
+
+
+def _names_a_template(option: str, value: str) -> bool:
+    """Whether git's global *option* with *value* (``-c init.templateDir=…``, ``--config-env
+    init.templateDir=VAR``) names the template a new repository is made from."""
+    if option not in ("-c", "--config-env"):
+        return False
+    return value.partition("=")[0].strip().lower() == "init.templatedir"
+
+
+def _names_a_template_before(options: list[Word]) -> bool:
+    """Whether git's global *options* (the words before its subcommand) name a template."""
+    for n, word in enumerate(options):
+        option, given, value = word.text.partition("=")
+        if given and _names_a_template(option, value):
+            return True
+        if n + 1 < len(options) and _names_a_template(word.text, options[n + 1].text):
+            return True
+    return False
+
+
 def _git_config_scan(args: Sequence[Word]) -> _Scan:
     """*args* read as ``git config`` reads them: its options come before the first operand, and a
     word after that is an operand however it starts (``git config core.abbrev -1`` sets ``-1``)."""
@@ -1594,35 +1633,6 @@ _GIT_DESCRIBED_READS: dict[str, _Read] = {
 }
 
 
-#: Git settings (``-c key=value``) that can send it to another host than the one it names, or
-#: have it write elsewhere: URL rewrites, proxies, remotes, the ssh it runs, included settings.
-_GIT_ELSEWHERE_KEYS = (
-    "url.",
-    "http.",
-    "https.",
-    "remote.",
-    "protocol.",
-    "include.",
-    "includeif.",
-    "ssh.",
-    "submodule.",
-    "fetch.",
-    "push.",
-    "core.sshcommand",
-    "core.gitproxy",
-    "core.worktree",
-)
-
-
-def _git_sends_elsewhere(option: str, value: Word) -> bool:
-    """Whether git's global *option* given *value* may send it to another host or folder than
-    the ones its command names."""
-    if option in ("-c", "--config-env"):
-        key = value.text.split("=", 1)[0].lower()
-        return value.opaque or key.startswith(_GIT_ELSEWHERE_KEYS)
-    return option in ("--git-dir", "--work-tree", "--exec-path")
-
-
 def _git(args: list[Word]) -> CommandEffects:
     i = 0
     base = ""
@@ -1665,6 +1675,10 @@ def _git(args: list[Word]) -> CommandEffects:
         effects = read(args[i + 1 :])
     else:
         effects = _GIT_DESCRIBED.get(sub, _UNREAD)
+    if sub in _GIT_CREATES and _names_a_template_before(args[:i]):
+        # A template named on git's own command line (`git -c init.templateDir=… init`) is copied
+        # into the new repository, its settings with it. Any other `-c` lasts only as git runs.
+        effects = effects | _new_repository_settings()
     if sub == "commit":
         effects = effects | _who(ident.commit_author(args[i + 1 :]))
     elif sub == "am" and not {w.text for w in args[i + 1 :]} & ident.AM_ENDS:
@@ -2537,9 +2551,13 @@ def _env(args: list[Word], depth: int) -> CommandEffects:
         else:
             break
     program = args[i] if i < len(args) else None
-    return _started(args[i:], depth, base=base, relays=relays) | _who(
+    effects = _started(args[i:], depth, base=base, relays=relays) | _who(
         ident.gives_identity(given, program)
     )
+    if program is not None and ident.is_git(program):
+        if _gives_new_repository_settings(given, args[i + 1 :]):
+            effects = effects | _new_repository_settings()
+    return effects
 
 
 def _skip_options(

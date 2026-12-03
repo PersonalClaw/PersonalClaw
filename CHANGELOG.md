@@ -15,6 +15,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **Bring in helpers, a switch in the chat's gear, is on unless you turn it off. Off, the chat's agent starts no helpers on its own, and neither does a helper it already started: their `subagent_run` is refused with `helpers_off` and told to do the work itself. A helper already running finishes its work, and one you start yourself still starts. Whatever is off is named beside the gear (No helpers). `PATCH /api/chat/sessions/{session}/helpers` sets it.**
 - **With YOLO on, an ask that YOLO doesn't answer waits 5 minutes in your own chats, then is declined and the agent carries on without that call, where it waited the whole approval wait (2 hours by default). Set it under Settings › Agent defaults › "While YOLO is on, an ask waits"; it is never longer than the approval wait. The agent is told "Nobody answered within 5 minutes, so this wasn't run", and the Inbox row offers Run it again as before.**
 - **A project can set the agent, model, effort, permission mode, extra folders and starters its new chats start with, on `GET`/`PUT /api/project-defaults/{project_id}`: yours only, no app or agent reaches it. A new chat in the project takes them when it is made and keeps them, so editing a project changes only the chats started after the edit, never one already running; the chat's details say where each value came from ("From project Billing API"). A save that lets new chats do more without asking (Trust reads, an added folder) asks first, and anything looser than Trust reads is refused. The permission mode is checked and kept now, and takes effect in a later release.**
+- **With YOLO on, `git pull` and `git fetch` from your repository's own remote run without asking, in your own chats with PersonalClaw's own agent: the address is the one you configured, read with `git remote get-url`, and it must be https, ssh or git with a host off Denied. Any other option of git's, another command beside it, a remote helper, a local path, an agent CLI's pull (its shell keeps the folder an earlier `cd` left it in) and every push still ask.**
 
 ### Changed
 
@@ -26,6 +27,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **An approval's line about where a call reaches names each host the way the call's input shows it.**
 - **An agent CLI's turn has its 2 hours for its own work: the time it waits on your answer to one of its asks or questions no longer counts, up to one approval wait in all. One unanswered ask used to end the whole turn the moment it lapsed, instead of the agent hearing "declined" and carrying on.**
 - **The chat's composer keeps its room beside a detail tile and the session inspector. The tile narrows first, then sits above the composer, instead of pushing the composer's controls over each other.**
+
+### Security
+
+- **An agent can no longer choose where your repositories' remotes point: `git remote add`, `set-url`, `rename`, `remove` and `set-branches`, and making a repository with settings of its own (`git init --template`, `git clone -c`, `--config` or `--template`, or git settings handed in by a variable, an export or a file the command sources), change a repository's git settings, which only you change, as `git config` already did.**
 
 ## [0.4.3] — 2026-11-29
 
