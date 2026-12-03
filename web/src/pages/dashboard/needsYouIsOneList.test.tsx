@@ -73,9 +73,9 @@ afterEach(() => { vi.restoreAllMocks() })
 const page = () => screen.getByRole('region', { name: 'Needs you' })
 const asks = () => screen.getByRole('region', { name: /^Waiting on your answer/ })
 const review = () => screen.getByRole('region', { name: /^To review/ })
+const cards = (group: HTMLElement) => within(group).getAllByRole('button', { name: /^Show the details of / })
 /** The first group, once the list has been read and drawn. */
 const asksDrawn = () => screen.findByRole('region', { name: /^Waiting on your answer/ })
-const cards = (group: HTMLElement) => within(group).getAllByRole('button', { name: /^Show the details of / })
 
 describe('one page, one list', () => {
   it('has one h1, and nothing but what waits: no greeting, View switch, New chat, runs, chats or suggestions', async () => {

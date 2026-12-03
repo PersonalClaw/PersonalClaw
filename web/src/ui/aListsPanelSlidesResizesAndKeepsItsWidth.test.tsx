@@ -67,7 +67,35 @@ describe('the row the list and the panel share', () => {
     expect(row, 'the row is marked').not.toBeNull()
     const classes = row.className.split(/\s+/)
     expect(classes).toContain('overflow-x-clip')
-    expect(classes.filter((c) => /^overflow-(hidden|clip|y-(hidden|clip))$/.test(c)), 'nothing clips it vertically').toEqual([])
+    // Plain or behind a variant (`md:`, `@xl:`), which clips at that width; and no inline style either.
+    expect(classes.filter((c) => /(^|:)overflow-(hidden|clip|y-(hidden|clip))$/.test(c)), 'nothing clips it vertically').toEqual([])
+    const [x = '', y = x] = row.style.overflow.split(/\s+/).filter(Boolean)
+    expect([row.style.overflowY, y].filter((v) => v === 'hidden' || v === 'clip'), 'no inline style clips it vertically').toEqual([])
+  })
+})
+
+describe("a body that fills the pane (bodyFills: Files' editor)", () => {
+  /** The ancestors between the body's own element and the pane's region, innermost first. */
+  const between = (el: HTMLElement) => {
+    const out: HTMLElement[] = []
+    for (let at = el.parentElement; at && at.getAttribute('role') !== 'region'; at = at.parentElement) out.push(at)
+    return out
+  }
+  const body = <p data-body="">the editor</p>
+
+  it('🔴 is the pane\'s own flex child, outside the padded scroller', () => {
+    render(<ListBesideDetail header={<h1>Files</h1>} noun="files" panelKey="files" bodyFills detail={item('f', { body })}><button type="button">a row</button></ListBesideDetail>)
+    const wrap = between(document.querySelector<HTMLElement>('[data-body]')!)
+    expect(wrap, 'one box between it and the pane').toHaveLength(1)
+    expect(wrap[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'min-h-0', 'flex-1', 'flex-col']))
+    expect(wrap[0].className, 'no padding and no scroller of the pane\'s').not.toMatch(/\b(px-l|py-l|overflow-y-auto)\b/)
+  })
+
+  it('without it, the body sits padded in the pane\'s scroller (the control)', () => {
+    render(<ListBesideDetail header={<h1>Agents</h1>} noun="agents" panelKey="agents" detail={item('a', { body })}><button type="button">a row</button></ListBesideDetail>)
+    const classes = between(document.querySelector<HTMLElement>('[data-body]')!).map((el) => el.className).join(' ')
+    expect(classes).toMatch(/\bpx-l\b/)
+    expect(classes).toMatch(/\boverflow-y-auto\b/)
   })
 })
 

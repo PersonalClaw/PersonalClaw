@@ -40,7 +40,8 @@ export function HeaderSearch({ value, onChange, placeholder = 'Search', label, a
   if (tier === 'full' || tier === 'text') {
     if (probe) return mark(<div aria-hidden className={cx('h-10 shrink-0', width)} />)
     return mark(
-      // The compact widths' 44 px hit box, by default, on the field as on the shed button.
+      // The compact widths' 44 px hit box, by default, on the field as on the shed button. The clear
+      // button a typed query shows is 44 px there too, with room for it (`ui/SearchField`).
       <div data-tour={tour} className={cx('shrink-0 max-lg:[&_input]:min-h-11', width)}>
         {/* `lg`: the row's 40 px height, as every header control is. */}
         <SearchField size="lg" value={value} onChange={onChange} placeholder={placeholder} ariaLabel={name}

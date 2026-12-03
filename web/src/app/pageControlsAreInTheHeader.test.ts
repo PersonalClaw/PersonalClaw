@@ -51,6 +51,7 @@ const SECTION_CONTROLS: Record<string, { segmented?: number; search?: number; to
   'pages/prompts/PromptCreatePage.tsx': { segmented: 2, why: "a form field (the prompt kind) and the editor's right-rail pane" },
   'pages/triggers/TriggerCreatePage.tsx': { segmented: 1, why: 'a form field, the trigger kind' },
   'pages/learning/LearningPage.tsx': { segmented: 1, why: "the Proposals section's own kind filter, under its heading" },
+  'pages/workflows/WorkflowDefDetail.tsx': { segmented: 1, why: "the definition's view switch in the Workflows list's side panel, which has no header of its own (its page header keeps the other)" },
   'pages/dashboard/agents/AgentDay.tsx': { filterMenu: 1, why: "the agents' day's own Show filter, over that one panel of Home, beside its heading" },
 }
 

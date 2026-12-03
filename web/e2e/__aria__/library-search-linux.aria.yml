@@ -25,17 +25,18 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Library":
-    - radio "Library" [checked]
+    - radio "Artifacts" [checked]
     - radio "Memory"
     - radio "Files"
-  - heading "Library" [level=#]
+    - radio "Apps"
+    - radio "More"
+  - heading "Artifacts" [level=#]
   - searchbox "Search your library": backup
   - button "Clear search your library"
   - 'button "Filter: Any project · Any collection"'
   - radiogroup "Show as":
     - radio "List" [checked]
     - radio "Grid"
-  - button "Power user view"
   - button "More actions"
   - button "Add"
   - region "Library items":
@@ -46,6 +47,5 @@
     - heading "Nothing matches “backup”." [level=#]
     - button "Clear search"
     - paragraph: ⌘K also searches your chats and memory.
-  - paragraph: Pick an item to see it here.
 - contentinfo "Status":
   - button "<theme> status — Gateway connected"

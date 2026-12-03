@@ -12,13 +12,18 @@
         "button[role=radio] \"Proposals\""
       ],
       "412": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Browse\"",
         "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Proposals\"",
+        "button[role=radio] \"Skills\"",
+        "button[role=radio] \"Store\"",
+        "button[role=radio] \"Tools\""
       ],
       "768": [
         "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
         "button[role=radio] \"Browse\"",
         "button[role=radio] \"Installed\"",
         "button[role=radio] \"Learning\"",
@@ -48,13 +53,18 @@
         "button[role=radio] \"Proposals\""
       ],
       "412": [
+        "button[role=radio] \"Agents\"",
         "button[role=radio] \"Browse\"",
         "button[role=radio] \"Installed\"",
-        "button[role=radio] \"Proposals\""
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Proposals\"",
+        "button[role=radio] \"Skills\"",
+        "button[role=radio] \"Store\"",
+        "button[role=radio] \"Tools\""
       ],
       "768": [
         "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
         "button[role=radio] \"Browse\"",
         "button[role=radio] \"Installed\"",
         "button[role=radio] \"Learning\"",

@@ -3,16 +3,19 @@
     "targets": {
       "320": [
         "button[role=radio] \"Context: Personal\"",
-        "button[role=radio] \"Context: Repeatable\""
+        "button[role=radio] \"Context: Repeatable\"",
+        "button[role=radio] \"Uploads\""
       ],
       "390": [
         "button[role=radio] \"Context: Personal\"",
         "button[role=radio] \"Context: Repeatable\"",
+        "button[role=radio] \"Outbox\"",
         "button[role=radio] \"Uploads\""
       ],
       "412": [
         "button[role=radio] \"Context: Personal\"",
         "button[role=radio] \"Context: Repeatable\"",
+        "button[role=radio] \"Outbox\"",
         "button[role=radio] \"Uploads\""
       ],
       "768": [
@@ -25,7 +28,6 @@
     },
     "known": {
       "200% text zoom": [
-        "<h##<react id>> \"Explorer\" clips at #%: #x# in #x#",
         "<nav> \"PersonalClawChatProjectsLibraryNew chatN\" clips at #%: #x# in #x#"
       ]
     }
@@ -34,16 +36,19 @@
     "targets": {
       "320": [
         "button[role=radio] \"Context: Personal\"",
-        "button[role=radio] \"Context: Repeatable\""
+        "button[role=radio] \"Context: Repeatable\"",
+        "button[role=radio] \"Uploads\""
       ],
       "390": [
         "button[role=radio] \"Context: Personal\"",
         "button[role=radio] \"Context: Repeatable\"",
+        "button[role=radio] \"Outbox\"",
         "button[role=radio] \"Uploads\""
       ],
       "412": [
         "button[role=radio] \"Context: Personal\"",
         "button[role=radio] \"Context: Repeatable\"",
+        "button[role=radio] \"Outbox\"",
         "button[role=radio] \"Uploads\""
       ],
       "768": [
@@ -56,7 +61,6 @@
     },
     "known": {
       "200% text zoom": [
-        "<h##<react id>> \"Explorer\" clips at #%: #x# in #x#",
         "<nav> \"PersonalClawChatProjectsLibraryNew chatN\" clips at #%: #x# in #x#"
       ]
     }

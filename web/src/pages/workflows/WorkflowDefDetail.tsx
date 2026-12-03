@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Pencil, Play, Sparkles, RotateCcw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ArrowLeft, Pencil, Play, Sparkles, RotateCcw, Trash2 } from 'lucide-react'
 import { TopBar } from '../../ui/TopBar'
+import { Button } from '../../ui/Button'
+import { Segmented } from '../../ui/Segmented'
 import { Loading, LoadError, InlineLoadError } from '../../ui/ListScaffold'
 import { QuietButton } from '../../ui/QuietButton'
 import { TextLink } from '../../ui/TextLink'
@@ -104,12 +106,19 @@ export function automationVersionLine(a: WorkflowAutomation, name: string): stri
  *  editing itself is its own page (`WorkflowDefEditor`, reached by `onEdit`): a shipped template is
  *  read-only, so its Edit makes a copy, and a past version is restored by editing from it — the
  *  save makes it the newest version, which is the one a run executes. */
-export function WorkflowDefDetail({ name, onBack, onStarted, onEdit }: {
+export function WorkflowDefDetail({ name, onBack, onStarted, onEdit, framed = 'page', onDelete, facts }: {
   name: string
   onBack: () => void
   onStarted: (runId: string) => void
   /** Open the editor: on the current definition, or — with a version — on that recorded version. */
   onEdit: (version?: number) => void
+  /** Its own page (a header with Back, its name and its actions), or the Workflows list's side
+   *  panel, whose header names it: its actions and its view switch then lead its body. */
+  framed?: 'page' | 'panel'
+  /** Delete it, asking first (the list's own delete); offered in the panel for your own definitions. */
+  onDelete?: () => void
+  /** What the list knows of it (its findings, freshness and surfacing), under the panel's actions. */
+  facts?: ReactNode
 }) {
   const [def, setDef] = useState<WorkflowDef | null>(null)
   const [loading, setLoading] = useState(true)
@@ -266,53 +275,8 @@ export function WorkflowDefDetail({ name, onBack, onStarted, onEdit }: {
     }
   }, [def, name])
 
-  return (
-    <div className="flex h-full flex-col">
-      <TopBar
-        keepCornerPadding
-        left={<div className="flex min-w-0 items-center gap-m">
-          <QuietButton onClick={onBack} title="Back to workflows"><ArrowLeft size={13} /> Workflows</QuietButton>
-          <PageTitle className="truncate">{name}</PageTitle>
-          {def?.source === 'bundled' && <span data-type="caption" className="shrink-0 text-on-surface-low">bundled</span>}
-          {maturity && <MaturityBadge maturity={maturity} />}
-        </div>}
-        right={def ? (
-          <HeaderActions>
-            {/* The definition's view switch is the page's, so it sits in the header with its actions. */}
-            <HeaderSegmented
-              ariaLabel="Definition view"
-              value={tab}
-              onChange={(k) => setTab(k as 'steps' | 'versions' | 'ledger')}
-              options={[
-                { key: 'steps', label: 'Steps' },
-                { key: 'versions', label: 'Versions' },
-                { key: 'ledger', label: 'Run Ledger' },
-              ]}
-            />
-            {/* 🪤 Same shape OutboxPanel had: `refine` opens with `if (refining) return`, so a second
-                click through the whole refine round-trip was a silent no-op while the button stayed
-                lit — and it sits beside the Run control, which DOES carry `disabled`, so the two
-                halves of one header row disagreed about what "in flight" looks like. */}
-            <HeaderControl icon={Sparkles} label={refining ? 'Refining…' : 'Refine now'} onClick={refine}
-              title="Propose an improvement to this template from its run history"
-              disabled={refining} disabledReason="A refinement is already in flight" />
-            {/* A shipped template is read-only: its edit is saved as a copy under the user's own
-                name, and the label says so before the click rather than after it. */}
-            <HeaderControl icon={Pencil} label={readOnly ? 'Edit a copy' : 'Edit'} onClick={() => onEdit()}
-              title={readOnly ? `Make your own copy of ${name} and edit it` : `Edit ${name}`} />
-            {/* Off while a required input is blank, and it SAYS which one. Before this the
-                button stayed lit through a blank required field and through a mistyped one: the
-                run was refused by the service, so the only feedback was a toast after the
-                round-trip. `missingRequired` is the same emptiness rule the tool inspector and
-                the app config form use — a legitimate `false` or `0` is present, not missing. */}
-            <HeaderControl icon={Play} label={starting ? 'Starting…' : 'Run'} variant="primary" priority="primary" onClick={start}
-              disabled={starting || missing.length > 0}
-              disabledReason={missing.length ? `Fill in: ${missing.join(', ')}` : undefined} />
-          </HeaderActions>
-        ) : undefined}
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto p-l">
-        {loading ? <Loading what="this workflow" /> : !def ? (
+  const content = (
+    loading ? <Loading what="this workflow" /> : !def ? (
           <p data-type="body-s" className="text-on-surface-low">This definition could not be loaded.</p>
         ) : (
           <div className="mx-auto flex flex-col gap-l">
@@ -346,8 +310,8 @@ export function WorkflowDefDetail({ name, onBack, onStarted, onEdit }: {
                     <span data-type="title-m" className="text-on-surface">Publish to A2A</span>
                     <p data-type="caption" className="text-on-surface-low">
                       {published
-                        ? 'External agents holding an A2A token can see this template on the agent card and start it.'
-                        : 'Off. This template is not on the A2A agent card and cannot be started by an external agent.'}
+                        ? 'External agents with an A2A token can see and start it.'
+                        : 'Off: external agents can\'t see or start it.'}
                     </p>
                   </div>
                   {/* The accessible name states the TEMPLATE, not just the action: the switch's
@@ -428,7 +392,7 @@ export function WorkflowDefDetail({ name, onBack, onStarted, onEdit }: {
                   {versionsErr !== null ? (
                     <InlineLoadError what="version history" error={versionsErr} onRetry={loadVersions} />
                   ) : versions.length === 0 ? (
-                    <p data-type="caption" className="text-on-surface-low">No version history yet.</p>
+                    <p data-type="caption" className="text-on-surface-low">No versions yet.</p>
                   ) : (
                     [...versions].reverse().map((v) => (
                       <div key={v.version} className="flex items-baseline gap-m py-2xs">
@@ -491,14 +455,14 @@ export function WorkflowDefDetail({ name, onBack, onStarted, onEdit }: {
             )}
 
             {tab === 'ledger' && (
+              // No title of its own: the view switch above names it.
               <div className="flex flex-col gap-xs">
-                <span data-type="title-m" className="text-on-surface">Run Ledger</span>
                 {ledgerErr !== null ? (
                   <LoadError what="run ledger" error={ledgerErr} onRetry={() => setLedgerErr(null)} />
                 ) : ledger === null ? (
                   <Loading what="the run ledger" />
                 ) : ledger.length === 0 ? (
-                  <p data-type="caption" className="text-on-surface-low">This template has no recorded runs yet.</p>
+                  <p data-type="caption" className="text-on-surface-low">No runs yet.</p>
                 ) : (
                   ledger.map((run) => (
                     <div key={run.run_id} className="flex items-baseline gap-m py-2xs">
@@ -517,7 +481,84 @@ export function WorkflowDefDetail({ name, onBack, onStarted, onEdit }: {
               </div>
             )}
           </div>
+        )
+  )
+  const pickView = (k: string) => setTab(k as 'steps' | 'versions' | 'ledger')
+  const VIEWS = [{ key: 'steps', label: 'Steps' }, { key: 'versions', label: 'Versions' }, { key: 'ledger', label: 'Run Ledger' }]
+
+  if (framed === 'panel') {
+    // The Workflows list's side panel: its header names the definition, so its actions (Run first,
+    // as the page's primary) and its view switch lead the body, with what the page's title row says.
+    return (
+      <div className="flex flex-col gap-l">
+        {def && (
+          <div className="flex flex-col gap-s">
+            <div className="flex flex-wrap items-center gap-s">
+              <Button size="sm" variant="primary" onClick={() => void start()} loading={starting}
+                disabled={missing.length > 0} disabledReason={missing.length ? `Fill in: ${missing.join(', ')}` : undefined}>
+                <Play size={14} aria-hidden="true" /> Run
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onEdit()}>
+                <Pencil size={14} aria-hidden="true" /> {readOnly ? 'Edit a copy' : 'Edit'}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => void refine()} disabled={refining} disabledReason="A refinement is already in flight">
+                <Sparkles size={14} aria-hidden="true" /> {refining ? 'Refining…' : 'Refine now'}
+              </Button>
+              {onDelete && (
+                <Button size="sm" variant="ghost" onClick={onDelete} ariaLabel={`Delete ${name}`}>
+                  <Trash2 size={14} aria-hidden="true" className="text-danger" /> Delete
+                </Button>
+              )}
+              {def.source === 'bundled' && <span data-type="caption" className="text-on-surface-low">bundled</span>}
+              {maturity && <MaturityBadge maturity={maturity} />}
+            </div>
+            {facts}
+            <Segmented ariaLabel="Definition view" value={tab} onChange={pickView} options={VIEWS} size="sm" />
+          </div>
         )}
+        {content}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar
+        keepCornerPadding
+        left={<div className="flex min-w-0 items-center gap-m">
+          <QuietButton onClick={onBack} title="Back to workflows"><ArrowLeft size={13} /> Workflows</QuietButton>
+          <PageTitle className="truncate">{name}</PageTitle>
+          {def?.source === 'bundled' && <span data-type="caption" className="shrink-0 text-on-surface-low">bundled</span>}
+          {maturity && <MaturityBadge maturity={maturity} />}
+        </div>}
+        right={def ? (
+          <HeaderActions>
+            {/* The definition's view switch is the page's, so it sits in the header with its actions. */}
+            <HeaderSegmented ariaLabel="Definition view" value={tab} onChange={pickView} options={VIEWS} />
+            {/* 🪤 Same shape OutboxPanel had: `refine` opens with `if (refining) return`, so a second
+                click through the whole refine round-trip was a silent no-op while the button stayed
+                lit — and it sits beside the Run control, which DOES carry `disabled`, so the two
+                halves of one header row disagreed about what "in flight" looks like. */}
+            <HeaderControl icon={Sparkles} label={refining ? 'Refining…' : 'Refine now'} onClick={refine}
+              title="Propose an improvement to this template from its run history"
+              disabled={refining} disabledReason="A refinement is already in flight" />
+            {/* A shipped template is read-only: its edit is saved as a copy under the user's own
+                name, and the label says so before the click rather than after it. */}
+            <HeaderControl icon={Pencil} label={readOnly ? 'Edit a copy' : 'Edit'} onClick={() => onEdit()}
+              title={readOnly ? `Make your own copy of ${name} and edit it` : `Edit ${name}`} />
+            {/* Off while a required input is blank, and it SAYS which one. Before this the
+                button stayed lit through a blank required field and through a mistyped one: the
+                run was refused by the service, so the only feedback was a toast after the
+                round-trip. `missingRequired` is the same emptiness rule the tool inspector and
+                the app config form use — a legitimate `false` or `0` is present, not missing. */}
+            <HeaderControl icon={Play} label={starting ? 'Starting…' : 'Run'} variant="primary" priority="primary" onClick={start}
+              disabled={starting || missing.length > 0}
+              disabledReason={missing.length ? `Fill in: ${missing.join(', ')}` : undefined} />
+          </HeaderActions>
+        ) : undefined}
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto p-l">
+        {content}
       </div>
     </div>
   )

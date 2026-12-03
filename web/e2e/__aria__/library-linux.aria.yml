@@ -25,11 +25,12 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Library":
-    - radio "Library" [checked]
+    - radio "Artifacts" [checked]
     - radio "Memory"
     - radio "Files"
-  - heading "Library" [level=#]
-  - button "Power user view"
+    - radio "Apps"
+    - radio "More"
+  - heading "Artifacts" [level=#]
   - button "More actions"
   - button "Add"
   - region "Library items":
@@ -46,6 +47,5 @@
       - link "Open Chat":
         - /url: "#/chat/new"
       - button "Dismiss this tip"
-  - paragraph: Pick an item to see it here.
 - contentinfo "Status":
   - button "<theme> status — Gateway connected"

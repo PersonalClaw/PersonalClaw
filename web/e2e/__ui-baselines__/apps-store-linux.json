@@ -8,12 +8,17 @@
         "button \"Install\""
       ],
       "412": [
-        "button \"Install\""
+        "button \"Install\"",
+        "button[role=radio] \"Agents\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
+        "button[role=radio] \"Store\"",
+        "button[role=radio] \"Tools\""
       ],
       "768": [
         "button \"Install\"",
         "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
         "button[role=radio] \"Learning\"",
         "button[role=radio] \"Prompts\"",
         "button[role=radio] \"Skills\"",
@@ -37,12 +42,17 @@
         "button \"Install\""
       ],
       "412": [
-        "button \"Install\""
+        "button \"Install\"",
+        "button[role=radio] \"Agents\"",
+        "button[role=radio] \"Learning\"",
+        "button[role=radio] \"Prompts\"",
+        "button[role=radio] \"Skills\"",
+        "button[role=radio] \"Store\"",
+        "button[role=radio] \"Tools\""
       ],
       "768": [
         "button \"Install\"",
         "button[role=radio] \"Agents\"",
-        "button[role=radio] \"Apps\"",
         "button[role=radio] \"Learning\"",
         "button[role=radio] \"Prompts\"",
         "button[role=radio] \"Skills\"",

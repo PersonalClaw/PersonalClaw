@@ -30,7 +30,6 @@
     - radio "Learning"
     - radio "Tools" [checked]
     - radio "Prompts"
-    - radio "Apps"
     - radio "Store"
   - heading "Tools" [level=#]
   - searchbox "Search tools"
