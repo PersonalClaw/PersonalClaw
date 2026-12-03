@@ -215,31 +215,14 @@ def light_paper_pdf(tmp_path, light_paper_pdf_bytes):
     return path
 
 
-def test_the_light_paper_slices_as_the_full_one_does(tmp_path, light_paper_pdf_bytes):
-    """The ingest tests below read the light paper, so it has to stand in for the full one where
-    they look: past the kept-pages floor, the same section roles, all three persisted slices,
-    and every reference tier the full paper's cascade finds."""
-    path = tmp_path / "light.pdf"
-    path.write_bytes(light_paper_pdf_bytes)
-    result = sl.slice_document(file_path=str(path))
-    assert result.page_count > KEEP_SPAN, "the light paper must exceed the kept-pages floor"
-    assert result.strategies == (sl.STRATEGY_FONT,)
-    assert {s.role for s in result.sections} >= {
-        sl.ROLE_ABSTRACT,
-        sl.ROLE_METHOD,
-        sl.ROLE_RESULTS,
-        sl.ROLE_REFERENCES,
-    }
-    for kind in (sl.SLICE_BRIEF, sl.SLICE_BODY, sl.SLICE_META):
-        cut = result.slice_for(kind)
-        assert cut and cut.text.strip(), f"the light paper has no {kind} slice"
-    assert "arXiv:2103.00020" not in result.slice_for(sl.SLICE_BODY).text
-    assert {r.tier for r in result.references} == {
-        sl.TIER_ARXIV,
-        sl.TIER_DOI,
-        sl.TIER_TITLE,
-        sl.TIER_AUTHOR_YEAR,
-    }
+@pytest.fixture(params=["full", "light"])
+def either_paper_pdf(request, tmp_path, paper_pdf_bytes, light_paper_pdf_bytes):
+    """The full paper, then the light one. The ingest tests below read the light paper, so the
+    slicer tests that hold what they look at (the font tier's sections past the kept-pages floor,
+    the brief/body/meta cut, every reference tier) run on both."""
+    path = tmp_path / f"{request.param}.pdf"
+    path.write_bytes(paper_pdf_bytes if request.param == "full" else light_paper_pdf_bytes)
+    return path
 
 
 # ── source sniffing ───────────────────────────────────────────────────────────
@@ -289,8 +272,8 @@ def test_a_non_reference_sniffs_to_none_rather_than_raising(raw):
 # ── cascaded section detection ────────────────────────────────────────────────
 
 
-def test_the_font_tier_detects_a_generated_papers_sections(paper_pdf):
-    result = sl.slice_document(file_path=str(paper_pdf))
+def test_the_font_tier_detects_a_generated_papers_sections(either_paper_pdf):
+    result = sl.slice_document(file_path=str(either_paper_pdf))
     roles = [s.role for s in result.sections]
     for expected in (
         sl.ROLE_ABSTRACT,
@@ -504,8 +487,8 @@ def test_a_long_large_font_run_is_not_a_heading(monkeypatch):
 # ── purpose-cut slices ────────────────────────────────────────────────────────
 
 
-def test_brief_body_and_meta_are_cut_to_their_roles(paper_pdf):
-    result = sl.slice_document(file_path=str(paper_pdf))
+def test_brief_body_and_meta_are_cut_to_their_roles(either_paper_pdf):
+    result = sl.slice_document(file_path=str(either_paper_pdf))
     brief = result.slice_for(sl.SLICE_BRIEF)
     body = result.slice_for(sl.SLICE_BODY)
     meta = result.slice_for(sl.SLICE_META)
@@ -595,8 +578,8 @@ def test_slices_never_emit_a_byte_of_the_document_twice(paper_pdf):
 # ── deterministic reference extraction ────────────────────────────────────────
 
 
-def test_the_reference_cascade_keys_each_entry_by_its_strongest_tier(paper_pdf):
-    result = sl.slice_document(file_path=str(paper_pdf))
+def test_the_reference_cascade_keys_each_entry_by_its_strongest_tier(either_paper_pdf):
+    result = sl.slice_document(file_path=str(either_paper_pdf))
     keys = {r.key for r in result.references}
     tiers = {r.tier for r in result.references}
     assert tiers == {sl.TIER_ARXIV, sl.TIER_DOI, sl.TIER_TITLE, sl.TIER_AUTHOR_YEAR}
