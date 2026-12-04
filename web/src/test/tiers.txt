@@ -14,8 +14,9 @@
 # `security rail`: a security test stays quick until a security review moves it.
 #
 # Notes: `security` is a security test held quick; `security rail` is a security rail over the
-# source tree held quick; `bench` is a test that times itself on the wall clock. A deep line with
-# no note is past the quick budget until its module's rewrite brings it in, or reads the tree.
+# source tree held quick (each is on src/test/security.txt, which a demotion must leave first);
+# `bench` is a test that times itself on the wall clock. A deep line with no note is past the
+# quick budget until its module's rewrite brings it in, or reads the tree.
 
 deep  src/app/BuddyWindowRoot.test.tsx
 deep  src/app/UpdatedInterfaceNotice.reducedMotion.test.tsx
@@ -70,7 +71,7 @@ deep  src/app/incidentBannerFollowsTheSwitch.test.tsx
 deep  src/app/linkState.test.ts
 deep  src/app/manifest.test.ts
 deep  src/app/nativePush.test.ts
-deep  src/app/notificationsAreAFilterOfTheInbox.test.tsx
+quick src/app/notificationsAreAFilterOfTheInbox.test.tsx  # security
 deep  src/app/onboarding/aSecondTabJoinsTheRun.test.tsx
 quick src/app/onboarding/autonomyDisclosure.test.tsx  # security
 deep  src/app/onboarding/bundledModelOffer.test.tsx
@@ -99,7 +100,7 @@ deep  src/app/personalityDials.test.tsx
 deep  src/app/personalityResidue.test.tsx
 deep  src/app/personalityShellElement.test.tsx
 deep  src/app/pushCuePlayback.test.tsx
-deep  src/app/pushPolicy.test.ts
+quick src/app/pushPolicy.test.ts  # security
 deep  src/app/registerServiceWorker.test.ts
 deep  src/app/routeCasesCoverRoutable.test.ts
 deep  src/app/routeFadeSurvivesASuspension.test.tsx
@@ -156,7 +157,7 @@ deep  src/design/designDetectorRun.test.ts
 deep  src/design/dimmedInkContrast.test.ts
 deep  src/design/disabledDimLevel.test.ts
 deep  src/design/e2eGatewayStall.test.ts
-deep  src/design/e2eHarnessHome.test.ts
+quick src/design/e2eHarnessHome.test.ts  # security rail
 deep  src/design/e2eHomeGreetsTheDemoPersona.test.ts
 deep  src/design/e2eIsolation.test.ts
 deep  src/design/e2eMergedRun.test.ts
@@ -287,7 +288,7 @@ deep  src/lib/data/dataLayer.test.ts
 deep  src/lib/data/dataLayerAdoption.test.ts
 quick src/lib/data/dataLayerContract.test.tsx
 quick src/lib/data/requestDeadline.test.tsx
-deep  src/lib/destructiveConfirm.test.ts
+quick src/lib/destructiveConfirm.test.ts  # security
 deep  src/lib/download.test.ts
 deep  src/lib/draftsAndOutbox.test.ts
 deep  src/lib/duration.test.ts
@@ -296,7 +297,7 @@ deep  src/lib/episodicSearchEnvelope.test.ts
 deep  src/lib/epoch.test.ts
 deep  src/lib/epochZones.test.tsx
 deep  src/lib/errText.test.ts
-deep  src/lib/eventStream.test.ts
+quick src/lib/eventStream.test.ts  # security rail
 deep  src/lib/everyCaptureSourceSaysItIsListening.test.tsx
 quick src/lib/everyRequestCarriesTheSignInPair.test.ts  # security rail
 deep  src/lib/everySurfacePaintsAPhaseInItsTone.test.ts
@@ -338,8 +339,8 @@ deep  src/lib/sessionTitle.test.ts
 deep  src/lib/shownCycleCountsTheOpenCycle.test.ts
 deep  src/lib/siblingCacheStaleness.test.ts
 deep  src/lib/sidebarPipsReadAttention.test.ts
-deep  src/lib/signOutAndDeleteForgetWhatThisBrowserKept.test.tsx
-deep  src/lib/signedUrl.test.tsx
+quick src/lib/signOutAndDeleteForgetWhatThisBrowserKept.test.tsx  # security
+quick src/lib/signedUrl.test.tsx  # security
 deep  src/lib/splitCollectionBusts.test.ts
 deep  src/lib/staleWrite.test.ts
 quick src/lib/switchingATriggerOnAsksFirst.test.ts  # security
@@ -384,7 +385,7 @@ deep  src/pages/agents/agentRowCountsNamed.test.ts
 deep  src/pages/agents/agentRowRecoverable.test.ts
 deep  src/pages/agents/agentSavesOverItsRead.test.tsx
 deep  src/pages/agents/agentSkillListSaysWhereItHolds.test.tsx
-deep  src/pages/agents/agentToolListAsksOnlyWhenItWidens.test.tsx
+quick src/pages/agents/agentToolListAsksOnlyWhenItWidens.test.tsx  # security
 deep  src/pages/agents/agentToolListOnAnAgentCli.test.tsx
 deep  src/pages/agents/agentTriggersNamed.test.tsx
 deep  src/pages/agents/defaultAgentPromptSource.test.tsx
@@ -393,7 +394,7 @@ deep  src/pages/agents/routingMuteCanonical.test.tsx
 deep  src/pages/agents/routingNotesTruth.test.tsx
 deep  src/pages/agents/routingStatusMuted.test.tsx
 deep  src/pages/agents/setDefaultConfirms.test.tsx
-deep  src/pages/apps/aListSettingSavesWhatYouEntered.test.tsx
+quick src/pages/apps/aListSettingSavesWhatYouEntered.test.tsx  # security
 deep  src/pages/apps/aLongNumericIdKeepsItsDigits.test.tsx
 deep  src/pages/apps/aNativeAppOffersNoUpdate.test.tsx
 deep  src/pages/apps/actionAppsGoToAutomations.test.ts
@@ -407,7 +408,7 @@ deep  src/pages/apps/appConfigRequired.test.tsx
 quick src/pages/apps/appConfigStoredSecret.test.tsx  # security
 deep  src/pages/apps/appConfigWidget.test.tsx
 deep  src/pages/apps/appHostError.test.tsx
-deep  src/pages/apps/appIcon.test.tsx
+quick src/pages/apps/appIcon.test.tsx  # security
 deep  src/pages/apps/appToggleOneVocabulary.test.ts
 deep  src/pages/apps/appsErrorsAreVisible.test.tsx
 quick src/pages/apps/cardInstallDiscloses.test.tsx  # security
@@ -421,7 +422,7 @@ quick src/pages/apps/consentNamesWhatAnAppStarts.test.tsx  # security
 quick src/pages/apps/consentPythonDeps.test.tsx  # security rail
 quick src/pages/apps/consentRunsAsYou.test.tsx  # security
 quick src/pages/apps/everyInstallAsksFirst.test.tsx  # security
-deep  src/pages/apps/fixWithAi.test.tsx
+quick src/pages/apps/fixWithAi.test.tsx  # security
 quick src/pages/apps/hostPageConsent.test.tsx  # security
 quick src/pages/apps/installConsent.test.tsx  # security
 deep  src/pages/apps/installedAppSaysWhatItNeeds.test.tsx
@@ -441,8 +442,8 @@ deep  src/pages/apps/sourceLabels.test.tsx
 deep  src/pages/apps/sourcesEmptyStateIsSettled.test.tsx
 deep  src/pages/apps/storeAppsShowTheirUpdates.test.tsx
 deep  src/pages/apps/storeCardProse.test.tsx
-deep  src/pages/apps/storeCardProvenance.test.tsx
-deep  src/pages/apps/storeCardRegistryProvenance.test.tsx
+quick src/pages/apps/storeCardProvenance.test.tsx  # security
+quick src/pages/apps/storeCardRegistryProvenance.test.tsx  # security
 deep  src/pages/apps/storeDetailBanner.test.tsx
 deep  src/pages/apps/storeFilters.test.tsx
 quick src/pages/apps/storeListingRefused.test.tsx  # security
@@ -475,9 +476,9 @@ quick src/pages/automations/theDetailSitsBesideTheList.test.tsx
 deep  src/pages/automations/theListShowsItsNamedOrder.test.tsx
 deep  src/pages/buddy/PlaygroundPage.test.tsx
 deep  src/pages/buddy/aTapOnAnAlertOpensTheBuddy.test.tsx
-deep  src/pages/buddy/buddyPresence.test.tsx
+quick src/pages/buddy/buddyPresence.test.tsx  # security
 deep  src/pages/buddy/playground.test.ts
-deep  src/pages/buddy/theBuddyIsHeardAndAnsweredByKeyboard.test.tsx
+quick src/pages/buddy/theBuddyIsHeardAndAnsweredByKeyboard.test.tsx  # security
 quick src/pages/buddy/theBuddysCardClosesAsItOpened.test.tsx
 deep  src/pages/buddy/theOrbHoldsItsBox.test.tsx
 quick src/pages/capabilities/aListActionThatCannotActSaysWhy.test.tsx
@@ -506,7 +507,7 @@ quick src/pages/chat/aBatchCardSaysWhichStepYouDenied.test.tsx  # security
 deep  src/pages/chat/aBatchsTasksAreInItsChatsActivity.test.tsx
 deep  src/pages/chat/aBlockOpensBesideTheReading.test.tsx
 deep  src/pages/chat/aButtonThatRunsIsAnAutomationsRunNow.test.tsx
-deep  src/pages/chat/aCallSomeoneElseAskedForNamesThem.test.tsx
+quick src/pages/chat/aCallSomeoneElseAskedForNamesThem.test.tsx  # security
 deep  src/pages/chat/aChannelChatSaysWhichChannel.test.tsx
 deep  src/pages/chat/aChatOnAutoSendsNoHiddenEffort.test.tsx
 deep  src/pages/chat/aChatOpenInABackgroundTabIsNotSeen.test.tsx
@@ -514,7 +515,7 @@ deep  src/pages/chat/aChatReadAgainKeepsWhatChangedDuringItsRead.test.tsx
 deep  src/pages/chat/aChatsHeaderNamesItsProject.test.tsx
 quick src/pages/chat/aChatsLoopOpensBesideIt.test.tsx
 deep  src/pages/chat/aChatsOrbDrawsEachToolStepAsWhatItsCallDoes.test.tsx
-deep  src/pages/chat/aChatsTaskModeIsInItsAddress.test.tsx
+quick src/pages/chat/aChatsTaskModeIsInItsAddress.test.tsx  # security
 deep  src/pages/chat/aDeleteOfAProtectedFolderIsAskedEveryTime.test.tsx
 quick src/pages/chat/aDenyThatEndsTheTurnIsSaidFirst.test.tsx  # security
 deep  src/pages/chat/aFailedStepIsSaidOnTheFold.test.tsx
@@ -526,7 +527,7 @@ deep  src/pages/chat/aGoalLoopStartsFromANewThread.test.tsx
 deep  src/pages/chat/aHelperThatNeverRanIsInItsChatsActivity.test.tsx
 deep  src/pages/chat/aLearnedPreferenceIsSaidAndUndone.test.tsx
 deep  src/pages/chat/aLineAboutAStepIsNotAStep.test.tsx
-deep  src/pages/chat/aLinkAttachesWithoutSending.test.tsx
+quick src/pages/chat/aLinkAttachesWithoutSending.test.tsx  # security
 deep  src/pages/chat/aLongReplyKeepsTheQuestionInView.test.tsx
 deep  src/pages/chat/aLoopShowsInItsThread.test.tsx
 deep  src/pages/chat/aMidTurnSendTakesItsAttachments.test.tsx  # bench
@@ -543,7 +544,7 @@ deep  src/pages/chat/aReplayedCardKeepsTheAnswerOneParagraph.test.tsx
 quick src/pages/chat/aRetryThatMayRepeatStepsAsksFirst.test.tsx  # security
 deep  src/pages/chat/aReusedCallIdKeepsEachTurnsCard.test.ts
 deep  src/pages/chat/aRoomMemberCanBeAnAgentCli.test.tsx
-deep  src/pages/chat/aRoomMembersCallIsAnsweredInTheRoom.test.tsx
+quick src/pages/chat/aRoomMembersCallIsAnsweredInTheRoom.test.tsx  # security
 deep  src/pages/chat/aRunHasOneCardInItsChat.test.tsx
 deep  src/pages/chat/aRunPromptShowsItsText.test.tsx
 deep  src/pages/chat/aSendWhileTheChatLoadsIsSent.test.tsx
@@ -582,21 +583,21 @@ deep  src/pages/chat/choresWithNoModelSayWhy.test.tsx
 deep  src/pages/chat/coalesceReducers.test.ts
 deep  src/pages/chat/composer/aChatKeepsItsDraftAndItsWaitingSends.test.tsx
 deep  src/pages/chat/composer/aChatLinkedToASharedThreadSaysWhatYouWriteStaysHere.test.tsx
-deep  src/pages/chat/composer/aChatsModeControlsFollowTheGateway.test.tsx
+quick src/pages/chat/composer/aChatsModeControlsFollowTheGateway.test.tsx  # security
 deep  src/pages/chat/composer/aDearerModelSwitchAsksOnce.test.tsx
 quick src/pages/chat/composer/aModePickWithNoAnswerFailsAndARefusalStays.test.tsx  # security
 quick src/pages/chat/composer/aPermissionModeRefusedAtTheChatsStartIsNotShown.test.tsx  # security
 deep  src/pages/chat/composer/aPillLeavingPlanModeClosesThePlanPanel.test.tsx
-deep  src/pages/chat/composer/aWidgetsMessageWaitsInTheComposer.test.tsx
+quick src/pages/chat/composer/aWidgetsMessageWaitsInTheComposer.test.tsx  # security
 deep  src/pages/chat/composer/anAutoNudgeStopsAfterTenCyclesUnlessYouChooseNoLimit.test.tsx
-deep  src/pages/chat/composer/anOpenChatsBoundaryIsReadOnceItsAgentIsBound.test.tsx
+quick src/pages/chat/composer/anOpenChatsBoundaryIsReadOnceItsAgentIsBound.test.tsx  # security
 deep  src/pages/chat/composer/bringInHelpersIsTheChatsSwitch.test.tsx
 deep  src/pages/chat/composer/chatPreferencesHoldTheRareOverrides.test.tsx
 deep  src/pages/chat/composer/queueHeaderSaysItExpands.test.tsx
 deep  src/pages/chat/composer/queueWaitingAfterRestart.test.tsx
 deep  src/pages/chat/composer/taskModeInUrl.test.ts
-deep  src/pages/chat/composer/theExecutionBoundaryShowsWhereTheTurnMayAct.test.tsx
-deep  src/pages/chat/composer/theModeControlsSendWhatTheHeaderPillsSent.test.tsx
+quick src/pages/chat/composer/theExecutionBoundaryShowsWhereTheTurnMayAct.test.tsx  # security
+quick src/pages/chat/composer/theModeControlsSendWhatTheHeaderPillsSent.test.tsx  # security
 deep  src/pages/chat/composer/theWaitingStripAndTheDraftMarkSayWhatTheyHold.test.tsx
 deep  src/pages/chat/composer/useChatComposer.test.tsx
 deep  src/pages/chat/composer/useExplainChoice.test.tsx
@@ -630,9 +631,9 @@ deep  src/pages/chat/historyPageReadsAgainAfterAReconnect.test.tsx
 deep  src/pages/chat/imageAttachmentChips.test.tsx
 quick src/pages/chat/incognitoCopyMatchesBackend.test.ts  # security rail
 deep  src/pages/chat/indexTabRetired.test.tsx
-deep  src/pages/chat/liveAndReloadAgree.test.tsx
+quick src/pages/chat/liveAndReloadAgree.test.tsx  # security
 deep  src/pages/chat/liveRun.test.ts
-deep  src/pages/chat/memoryModeNoticeIsTrue.test.ts
+quick src/pages/chat/memoryModeNoticeIsTrue.test.ts  # security rail
 deep  src/pages/chat/messageTimestamps.test.tsx
 deep  src/pages/chat/modelSubstitutionIsSaid.test.tsx
 deep  src/pages/chat/movedTurnShowsAtOnce.test.tsx
@@ -653,7 +654,7 @@ deep  src/pages/chat/roomsScopeWiring.test.tsx
 deep  src/pages/chat/routingChipFeedback.test.tsx
 deep  src/pages/chat/routingMuteAnnounced.test.tsx
 deep  src/pages/chat/sdlcCardChangesNothing.test.tsx
-deep  src/pages/chat/selectionPersistReported.test.ts
+quick src/pages/chat/selectionPersistReported.test.ts  # security rail
 deep  src/pages/chat/sessionDelivery.test.ts
 deep  src/pages/chat/sessionMap.test.ts
 deep  src/pages/chat/sessionMapCoord.test.ts
@@ -663,7 +664,7 @@ deep  src/pages/chat/sessionTagsOneAtATime.test.tsx
 deep  src/pages/chat/sessionTemplate.test.ts
 deep  src/pages/chat/skillsUsedChip.test.ts
 deep  src/pages/chat/speakRepliesAloud.test.tsx
-deep  src/pages/chat/startedByApp.test.tsx
+quick src/pages/chat/startedByApp.test.tsx  # security
 deep  src/pages/chat/steerKeepsItsText.test.ts
 deep  src/pages/chat/stopFailureReported.test.ts
 deep  src/pages/chat/stopNamesTheRunningTurn.test.tsx
@@ -678,7 +679,7 @@ deep  src/pages/chat/theChatSpansItsPane.test.tsx
 deep  src/pages/chat/theContextReadingHoldsAcrossReloadsAndOffersCompact.test.tsx
 deep  src/pages/chat/theContextViewListsWhatFillsTheWindow.test.tsx
 deep  src/pages/chat/theSessionInspectorKeepsItsSections.test.tsx
-deep  src/pages/chat/theWorkingDirectoryPromptOpensOnTheChatsFolder.test.tsx
+quick src/pages/chat/theWorkingDirectoryPromptOpensOnTheChatsFolder.test.tsx  # security
 quick src/pages/chat/thinkingSegments.test.tsx
 deep  src/pages/chat/toolKindRehydrates.test.ts
 deep  src/pages/chat/toolRenderers/aCalendarReadIsNamedAsOne.test.ts
@@ -709,7 +710,7 @@ deep  src/pages/code/aCommentOnAChangeReachesTheAgent.test.tsx
 deep  src/pages/code/aConflictKeepsTheWorkAndAsks.test.tsx
 deep  src/pages/code/aLoopThatHasNotLaunchedOpensItsPlanningAfterAReload.test.tsx
 deep  src/pages/code/aStoppedProjectHasNothingQueued.test.tsx
-deep  src/pages/code/anAttendedLoopsWorkWaitsForItsOwnersMerge.test.tsx
+quick src/pages/code/anAttendedLoopsWorkWaitsForItsOwnersMerge.test.tsx  # security
 deep  src/pages/code/cockpit/cockpitActions.test.ts
 deep  src/pages/code/cockpit/files/useFilesRail.test.tsx
 deep  src/pages/code/cockpit/footer/useProjectFooter.test.tsx
@@ -735,20 +736,20 @@ deep  src/pages/code/resolveTouchedPath.test.ts
 deep  src/pages/code/stageAttribution.test.ts
 quick src/pages/code/stageGateSaysWhichCriterionFailed.test.tsx
 deep  src/pages/code/theWorkerToastLeavesItsAnswerUsable.test.tsx
-deep  src/pages/code/typedPathIsBound.test.tsx
-deep  src/pages/companion/CompanionPage.test.tsx
+quick src/pages/code/typedPathIsBound.test.tsx  # security
+quick src/pages/companion/CompanionPage.test.tsx  # security rail
 deep  src/pages/companion/aCompanionLeftOpenStaysCurrent.test.tsx
 deep  src/pages/companion/companionDeepLink.test.tsx
 deep  src/pages/companion/companionSections.test.tsx
 deep  src/pages/companion/thePhoneListsEverythingWaitingOnYou.test.tsx
 deep  src/pages/companion/thePhoneShowsWhatIsRunning.test.tsx
 quick src/pages/companion/viewOneShowsEveryPieceOfWorkAsTheBuddyDoes.test.tsx
-deep  src/pages/companion/viewTwoGivesOnePieceOfWorkTheScreen.test.tsx
+quick src/pages/companion/viewTwoGivesOnePieceOfWorkTheScreen.test.tsx  # security
 deep  src/pages/confirmedWriteReported.test.ts
 deep  src/pages/dashboard/PinnedTiles.test.tsx
 deep  src/pages/dashboard/RunningLane.test.tsx
 deep  src/pages/dashboard/aCardsControlsDoNotOpenItsDetail.test.tsx
-deep  src/pages/dashboard/aGateIsAnsweredOnTheRouteItsAskTakes.test.tsx
+quick src/pages/dashboard/aGateIsAnsweredOnTheRouteItsAskTakes.test.tsx  # security
 deep  src/pages/dashboard/aRowOnHomeNamesItsProject.test.tsx
 deep  src/pages/dashboard/agents/AgentDay.reads.test.tsx
 deep  src/pages/dashboard/agents/AgentDay.restart.test.tsx
@@ -774,7 +775,7 @@ deep  src/pages/dashboard/needsYouCardsAnswerEveryDecision.test.tsx
 deep  src/pages/dashboard/needsYouCardsLeadWithWhatTheyAsk.test.tsx
 deep  src/pages/dashboard/needsYouHoldsStillWhileYouWork.test.tsx
 deep  src/pages/dashboard/needsYouIsOneList.test.tsx
-deep  src/pages/dashboard/needsYouKeys.test.tsx
+quick src/pages/dashboard/needsYouKeys.test.tsx  # security
 deep  src/pages/dashboard/needsYouNamesOneSet.test.tsx
 deep  src/pages/dashboard/needsYouPanelIsTheProposal.test.tsx
 deep  src/pages/dashboard/needsYouUsesTheWidth.test.tsx
@@ -860,12 +861,12 @@ deep  src/pages/inbox/oneOpenDefinition.test.tsx
 deep  src/pages/inbox/proposalDecisionConfirms.test.tsx
 deep  src/pages/inbox/proposalLensSaysWhatAcceptDoes.test.tsx
 deep  src/pages/inbox/proposalsFeedbackAnnounced.test.tsx
-deep  src/pages/inbox/proposalsLens.test.tsx
+quick src/pages/inbox/proposalsLens.test.tsx  # security
 deep  src/pages/inbox/reclassifyOwnsVerdict.test.tsx
 quick src/pages/inbox/restoreFilteredItem.test.tsx
 deep  src/pages/inbox/secondOpinionOnTheRow.test.tsx
 deep  src/pages/inbox/sharedInboxTwoOwners.test.tsx
-deep  src/pages/inbox/someoneNewIsAnsweredFromTheInbox.test.tsx
+quick src/pages/inbox/someoneNewIsAnsweredFromTheInbox.test.tsx  # security
 deep  src/pages/inbox/terminalRunHasNoGate.test.tsx
 deep  src/pages/inbox/triageDigestCard.test.tsx
 deep  src/pages/inbox/triggerParkActions.test.tsx
@@ -935,7 +936,7 @@ deep  src/pages/learning/replayColumns.test.tsx
 deep  src/pages/learning/skillProposalsAreNamedNotDenied.test.tsx
 deep  src/pages/learning/weekNeverRan.test.tsx
 deep  src/pages/library/aCollectionFilledByHandCanBeMade.test.tsx
-deep  src/pages/library/aDownloadSavesTheFileInPlace.test.tsx
+quick src/pages/library/aDownloadSavesTheFileInPlace.test.tsx  # security
 deep  src/pages/library/aLibraryRowIsNamedByItsTitle.test.tsx
 deep  src/pages/library/aProjectsLibraryIsTheLibraryFiltered.test.tsx
 deep  src/pages/library/aReportRunSaysWhatItFound.test.tsx
@@ -989,11 +990,11 @@ deep  src/pages/loop/composerHeaderNarrow.test.ts
 deep  src/pages/loop/micErrorStaysUntilDismissed.test.tsx
 deep  src/pages/loop/planReviewFieldsAreNamedTextFields.test.tsx
 deep  src/pages/loop/planReviewOpensBesideItsPlanning.test.tsx
-deep  src/pages/loop/theLoopComposerShowsWhereItsLoopMayAct.test.tsx
+quick src/pages/loop/theLoopComposerShowsWhereItsLoopMayAct.test.tsx  # security
 deep  src/pages/loops/aBrokenLoopRowSaysWhyAndOnlyDeletes.test.tsx
 deep  src/pages/loops/aCheckSaysWhatItDid.test.tsx
 deep  src/pages/loops/aCycleOpensBesideItsLoop.test.tsx
-deep  src/pages/loops/aCycleYouDeclinedSaysSo.test.tsx
+quick src/pages/loops/aCycleYouDeclinedSaysSo.test.tsx  # security
 deep  src/pages/loops/aHeldLoopSaysSo.test.tsx
 deep  src/pages/loops/aLoopIsSupervisedFromItsStrip.test.tsx
 deep  src/pages/loops/aLoopWithoutToolsIsShownPaused.test.tsx
@@ -1001,8 +1002,8 @@ deep  src/pages/loops/aLoopsOutputTabIsInItsAddress.test.tsx
 deep  src/pages/loops/aLoopsTasksRenderTheirTitles.test.tsx
 quick src/pages/loops/aPairedClientsCockpitSaysWhatItMayNotSee.test.tsx  # security
 deep  src/pages/loops/aWorkingLoopSaysWhatItsWorkerDoes.test.tsx
-deep  src/pages/loops/anAttendedLoopAsksOnItsOwnPage.test.tsx
-deep  src/pages/loops/anAttendedLoopsPlannerAsksOnItsPlanningPage.test.tsx
+quick src/pages/loops/anAttendedLoopAsksOnItsOwnPage.test.tsx  # security
+quick src/pages/loops/anAttendedLoopsPlannerAsksOnItsPlanningPage.test.tsx  # security
 deep  src/pages/loops/armedDeleteDisarms.test.ts
 deep  src/pages/loops/cockpitNamesWhereTheWorkLanded.test.tsx
 deep  src/pages/loops/deletedLoopBehaviour.test.tsx
@@ -1041,7 +1042,7 @@ deep  src/pages/notifications/notificationDeleteConfirms.test.tsx
 quick src/pages/notifications/notificationLinksToItsTrigger.test.tsx
 deep  src/pages/notifications/notificationMeta.test.ts
 deep  src/pages/notifications/notificationsRenderTheirMarkdown.test.tsx
-deep  src/pages/notifications/someoneNewIsAnsweredFromTheNotification.test.tsx
+quick src/pages/notifications/someoneNewIsAnsweredFromTheNotification.test.tsx  # security
 quick src/pages/projects/aModeTheGatewayWouldRefuseIsNeverShownOnAStartBox.test.tsx  # security
 deep  src/pages/projects/aPeekAddressOpensTheProjectItNames.test.tsx
 deep  src/pages/projects/aProjectPageFailsPartway.test.tsx
@@ -1051,7 +1052,7 @@ deep  src/pages/projects/aProjectsPageIsHomeForOneProject.test.tsx
 deep  src/pages/projects/aProjectsTasksStayInTheProject.test.tsx
 deep  src/pages/projects/aPulseThatFailedIsNotNothing.test.tsx
 deep  src/pages/projects/aRunningCardOpensItsWork.test.tsx
-deep  src/pages/projects/answeringOnAProjectPageIsHomesAnswer.test.tsx
+quick src/pages/projects/answeringOnAProjectPageIsHomesAnswer.test.tsx  # security
 deep  src/pages/projects/deleteNamesTheTasks.test.tsx
 deep  src/pages/projects/eachPartSaysWhoGetsItsChange.test.tsx
 deep  src/pages/projects/instructionsSayWhoGetsThem.test.tsx
@@ -1068,13 +1069,13 @@ deep  src/pages/projects/searchFindsAProjectsChats.test.tsx
 deep  src/pages/projects/showIsASegmentedSwitch.test.tsx
 deep  src/pages/projects/taskListCountAndNameCap.test.tsx
 deep  src/pages/projects/taskStatusFromCanonicalMap.test.ts
-deep  src/pages/projects/theFolderPartSaysWhatAutomationsMayDo.test.tsx
+quick src/pages/projects/theFolderPartSaysWhatAutomationsMayDo.test.tsx  # security
 deep  src/pages/projects/theFoldsHoldWhatTheySay.test.tsx
 deep  src/pages/projects/theListNeverLandsOnABlankPage.test.tsx
 quick src/pages/projects/theProjectPagesPaletteRowsAreNamedForIt.test.tsx
 deep  src/pages/projects/theProjectsPageIsOneList.test.tsx
 deep  src/pages/projects/theResultsAndKnowledgeAreTheLibrarysRows.test.tsx
-deep  src/pages/projects/theStartBoxSendsOnceAndNeverFromAnAddress.test.tsx
+quick src/pages/projects/theStartBoxSendsOnceAndNeverFromAnAddress.test.tsx  # security
 deep  src/pages/projects/whatANewChatIsToldIsTheBlock.test.tsx
 deep  src/pages/projects/workResumeReachesTheWork.test.tsx
 deep  src/pages/projects/workspaceFolderMissing.test.tsx
@@ -1093,7 +1094,7 @@ quick src/pages/refusedWriteVisible.test.ts  # security rail
 deep  src/pages/schedule/aHeldFireSaysWhoseGateHeldIt.test.tsx
 deep  src/pages/schedule/aRunSaysWhatStartedIt.test.tsx
 deep  src/pages/schedule/agentFolderSurvivesAnEdit.test.tsx
-deep  src/pages/schedule/anEditKeepsWhatItsAgentMayDo.test.tsx
+quick src/pages/schedule/anEditKeepsWhatItsAgentMayDo.test.tsx  # security
 quick src/pages/schedule/approvalModeReachesTheAction.test.ts  # security
 deep  src/pages/schedule/catchUpReachesTheTrigger.test.tsx
 deep  src/pages/schedule/chatMadeAutomationShowsItsMessage.test.tsx
@@ -1136,7 +1137,7 @@ deep  src/pages/settings/accountRenameKeepsTheHandle.test.tsx
 deep  src/pages/settings/accountSaysWhatFailed.test.tsx
 deep  src/pages/settings/accountUnreadFields.test.tsx
 deep  src/pages/settings/addInstanceTypedFields.test.tsx
-deep  src/pages/settings/agentDefaultsNotFabricated.test.tsx
+quick src/pages/settings/agentDefaultsNotFabricated.test.tsx  # security rail
 deep  src/pages/settings/agentRuntimeTestIsTheOnlyStart.test.tsx
 deep  src/pages/settings/alwaysOnViewer.test.tsx
 deep  src/pages/settings/anUndoSaysOnlyWhatItChanges.test.tsx
@@ -1145,19 +1146,19 @@ quick src/pages/settings/approvalModeSaysWhatItDoes.test.tsx  # security
 quick src/pages/settings/approvalWaitIsASetting.test.tsx  # security
 deep  src/pages/settings/appsTileCountsWhatItSays.test.ts
 deep  src/pages/settings/archiveSummary.test.ts
-deep  src/pages/settings/auditExport.test.ts
+quick src/pages/settings/auditExport.test.ts  # security
 deep  src/pages/settings/auditOutcomeFilters.test.tsx
 deep  src/pages/settings/auditOutcomeFitsItsRow.test.tsx
 deep  src/pages/settings/auditRotateLabel.test.tsx
-deep  src/pages/settings/auditRowSaysWhatRan.test.tsx
+quick src/pages/settings/auditRowSaysWhatRan.test.tsx  # security
 deep  src/pages/settings/auditVerifyScope.test.tsx
 deep  src/pages/settings/autoArchiveDryRun.test.tsx
-deep  src/pages/settings/automationWouldExecute.test.tsx
+quick src/pages/settings/automationWouldExecute.test.tsx  # security
 deep  src/pages/settings/backdropNote.test.tsx
 deep  src/pages/settings/backgroundLimits.test.tsx
 quick src/pages/settings/bento.test.tsx
 quick src/pages/settings/branchPublishSwitchAsksFirst.test.tsx  # security
-deep  src/pages/settings/browserControlToggle.test.tsx
+quick src/pages/settings/browserControlToggle.test.tsx  # security
 deep  src/pages/settings/cancelFailureReported.test.tsx
 deep  src/pages/settings/cardControlsWriteTheirPagesSetting.test.tsx
 deep  src/pages/settings/changelogBody.test.ts
@@ -1168,7 +1169,7 @@ deep  src/pages/settings/channelStatusReadsWhole.test.tsx
 deep  src/pages/settings/channelsToReadIsASetting.test.tsx
 deep  src/pages/settings/chatSettingsLoadFailureIsSaid.test.tsx
 quick src/pages/settings/childCeilingsSayWhatTheyDo.test.tsx  # security
-deep  src/pages/settings/companionDiscoveryStatus.test.tsx
+quick src/pages/settings/companionDiscoveryStatus.test.tsx  # security rail
 deep  src/pages/settings/companionInstallStatus.test.tsx
 deep  src/pages/settings/companionPushUnread.test.tsx
 deep  src/pages/settings/configReadNotFabricated.test.ts
@@ -1185,7 +1186,7 @@ deep  src/pages/settings/designControlsSayWhatTheyDo.test.tsx
 deep  src/pages/settings/designResetCoversMode.test.tsx
 deep  src/pages/settings/desktopCapabilities.test.tsx
 quick src/pages/settings/desktopControlIsSaidInSecurity.test.tsx  # security
-deep  src/pages/settings/devicesPanel.test.tsx
+quick src/pages/settings/devicesPanel.test.tsx  # security rail
 deep  src/pages/settings/diagnosticsLevelPickers.test.tsx
 deep  src/pages/settings/diagnosticsSaysHowLongWorkWaits.test.tsx
 deep  src/pages/settings/doctorFailedChecksNameTheirNextStep.test.tsx
@@ -1203,7 +1204,7 @@ deep  src/pages/settings/everyModelRowHasATest.test.tsx
 deep  src/pages/settings/everySettingStaysReachable.test.tsx
 deep  src/pages/settings/exclusiveChoiceNamed.test.tsx
 deep  src/pages/settings/explanationsDefault.test.tsx
-deep  src/pages/settings/externalAccessControls.test.tsx
+quick src/pages/settings/externalAccessControls.test.tsx  # security
 deep  src/pages/settings/feedbackControlsAndSavePosture.test.tsx
 deep  src/pages/settings/feedbackCountsNamed.test.tsx
 deep  src/pages/settings/feedbackSurfacingPromiseScoped.test.ts
@@ -1345,7 +1346,7 @@ deep  src/pages/settings/tileLoadingAnnounced.test.tsx
 deep  src/pages/settings/timeTravelPerFile.test.tsx
 deep  src/pages/settings/timeTravelPreviewGate.test.tsx
 deep  src/pages/settings/toggleRowDedup.test.tsx
-deep  src/pages/settings/triageRulesCard.test.tsx
+quick src/pages/settings/triageRulesCard.test.tsx  # security
 deep  src/pages/settings/ttsControlsPerProvider.test.ts
 quick src/pages/settings/unattendedBrowsingStopsFromGuardrails.test.tsx  # security
 deep  src/pages/settings/undoableDeleteSaysSo.test.ts
@@ -1448,24 +1449,24 @@ deep  src/pages/tools/mcpPoolStats.test.tsx
 quick src/pages/tools/mcpReadOnlyTrust.test.tsx  # security
 deep  src/pages/tools/mcpServerCardFollowsItsProbe.test.tsx
 deep  src/pages/tools/mcpServerCardFollowsTheGateway.test.tsx
-deep  src/pages/tools/mcpServerEditAndImport.test.tsx
-deep  src/pages/tools/mcpServerEnv.test.ts
+quick src/pages/tools/mcpServerEditAndImport.test.tsx  # security
+quick src/pages/tools/mcpServerEnv.test.ts  # security rail
 deep  src/pages/tools/mcpServerNoAgentCanCall.test.tsx
 quick src/pages/tools/mcpServerSignsInWithOAuth.test.tsx  # security
 quick src/pages/tools/mcpServerWaitsForAllow.test.tsx  # security
 deep  src/pages/tools/mcpToolSwitchWritesServerName.test.tsx
-deep  src/pages/tools/providerProvenanceBadge.test.tsx
+quick src/pages/tools/providerProvenanceBadge.test.tsx  # security rail
 deep  src/pages/tools/theToolsHeaderIsShort.test.tsx
 deep  src/pages/tools/toggleFailureReported.test.ts
 deep  src/pages/tools/toolGridResponsive.test.ts
 deep  src/pages/tools/toolInspectorDisabledGate.test.tsx
-deep  src/pages/tools/toolInspectorRiskGate.test.tsx
+quick src/pages/tools/toolInspectorRiskGate.test.tsx  # security
 deep  src/pages/tools/toolNameRecoverable.test.ts
 deep  src/pages/tools/toolResultScrollRegion.test.tsx
 quick src/pages/tools/tryItAsksWhatIsRefusedFirst.test.tsx  # security
 deep  src/pages/triggers/aFileAutomationsBadgeSaysItsFolderIsMissing.test.ts
 quick src/pages/triggers/aFolderInPreviewIsTrustedWhereItIsSaid.test.tsx  # security
-deep  src/pages/triggers/aNewerWorkflowVersionWaitsForUseVn.test.tsx
+quick src/pages/triggers/aNewerWorkflowVersionWaitsForUseVn.test.tsx  # security
 deep  src/pages/triggers/aPartialWeekNamesItsTriggers.test.tsx
 deep  src/pages/triggers/aRunFinishingIsATriggerYouCanMake.test.tsx
 deep  src/pages/triggers/aTriggerThatCannotBeCreatedSaysWhy.test.tsx
@@ -1532,7 +1533,7 @@ deep  src/pages/workflows/PolicyOverridesPanel.test.tsx
 deep  src/pages/workflows/ReviewTriagePanel.test.tsx
 deep  src/pages/workflows/WorkspacePanel.test.tsx
 deep  src/pages/workflows/aChatsOwnRunIsMarkedAsItsChats.test.tsx
-deep  src/pages/workflows/aCycleYouDeclinedSaysSo.test.tsx
+quick src/pages/workflows/aCycleYouDeclinedSaysSo.test.tsx  # security
 deep  src/pages/workflows/aHeldRunSaysSo.test.tsx
 deep  src/pages/workflows/aRunASpendCapStoppedOffersRetry.test.tsx
 deep  src/pages/workflows/aRunPausedAtItsBudgetSaysSoAndResumesRaised.test.tsx
@@ -1572,7 +1573,7 @@ quick src/pages/workflows/runApprovalIsAnswerable.test.tsx  # security
 quick src/pages/workflows/runApprovalLeavesWithItsRun.test.tsx  # security
 deep  src/pages/workflows/runBudgetMeta.test.ts
 deep  src/pages/workflows/runDag.test.ts
-deep  src/pages/workflows/runGateShowsWhatItRuns.test.tsx
+quick src/pages/workflows/runGateShowsWhatItRuns.test.tsx  # security
 deep  src/pages/workflows/runHeaderStatusBelowTheRow.test.tsx
 deep  src/pages/workflows/runPageNamesItsStepsAndOffersAWayForward.test.tsx
 deep  src/pages/workflows/runsListFollowsRuns.test.tsx
@@ -1667,7 +1668,7 @@ deep  src/ui/aRemoteImageLoadsOnlyWhenPressed.test.tsx
 deep  src/ui/aRowsMarkIsGreenWhileItRunsAndOrangeWhileItWaits.test.tsx
 deep  src/ui/aRowsStateIsItsMark.test.tsx
 deep  src/ui/aScrollBoxGivesABodyRoom.test.ts
-deep  src/ui/aSecondConfirmationHoldsStill.test.tsx
+quick src/ui/aSecondConfirmationHoldsStill.test.tsx  # security
 deep  src/ui/aSelectedRowShowsInForcedColours.test.tsx
 deep  src/ui/aSpendCapPauseIsShownNotDrafting.test.tsx
 quick src/ui/aSquareIconButtonTipIsThemed.test.tsx
@@ -1745,7 +1746,7 @@ deep  src/ui/composer/typingFastStaysUnderTheUpdateLimit.test.tsx
 deep  src/ui/composer/voiceModeShowsTheOrb.test.tsx
 deep  src/ui/content/aPreviewKeepsNoAriaModal.test.ts
 deep  src/ui/content/aPreviewKeepsNoClassOfItsOwn.test.tsx
-deep  src/ui/content/anHtmlPreviewCarriesItsOwnPolicy.test.tsx
+quick src/ui/content/anHtmlPreviewCarriesItsOwnPolicy.test.tsx  # security
 deep  src/ui/content/commentTarget.test.ts
 deep  src/ui/content/contentSurfaceTransient.test.tsx
 deep  src/ui/content/deckModelEdit.test.ts
@@ -1765,8 +1766,8 @@ deep  src/ui/danglingSeparator.test.ts
 deep  src/ui/degradedChipChatProvider.test.tsx
 deep  src/ui/degradedChipUnknown.test.tsx
 deep  src/ui/destructiveIconTone.test.tsx
-deep  src/ui/dialog/aDeliberateAskAnswersOnlyAfterQuiet.test.tsx
-deep  src/ui/dialog/aKeyPressedBeforeADialogOpensDoesNotAnswerIt.test.tsx
+quick src/ui/dialog/aDeliberateAskAnswersOnlyAfterQuiet.test.tsx  # security
+quick src/ui/dialog/aKeyPressedBeforeADialogOpensDoesNotAnswerIt.test.tsx  # security
 deep  src/ui/dialog/blastRadiusIsVerified.test.ts
 deep  src/ui/dialog/destructiveConfirmSaysWhatGoes.test.ts
 deep  src/ui/dialogFocusContract.test.tsx
@@ -1916,17 +1917,17 @@ deep  src/ui/widget/aChangeableWidgetSaysItsChangesArentSaved.test.tsx
 quick src/ui/widget/aDiagramKeepsNoAriaModal.test.tsx
 deep  src/ui/widget/annotate.test.ts
 deep  src/ui/widget/artifactIteration.test.tsx
-deep  src/ui/widget/editMode.test.ts
+quick src/ui/widget/editMode.test.ts  # security
 quick src/ui/widget/editModeChildScript.test.ts  # security
-deep  src/ui/widget/fencedWidget.test.tsx
+quick src/ui/widget/fencedWidget.test.tsx  # security
 quick src/ui/widget/nonChatWidgetHosts.test.tsx  # security
 deep  src/ui/widget/onlyAPressInThePageSends.test.ts
-deep  src/ui/widget/reactFrame.test.ts
+quick src/ui/widget/reactFrame.test.ts  # security
 deep  src/ui/widget/useWidgetActionBridge.test.tsx
 deep  src/ui/widget/widgetActionAskCountsLines.test.ts
 deep  src/ui/widget/widgetBridgeSinglePath.test.ts
 deep  src/ui/widget/widgetErrorIsSurfaced.test.tsx
-deep  src/ui/widget/widgetFetchesNothing.test.ts
+quick src/ui/widget/widgetFetchesNothing.test.ts  # security
 quick src/ui/widget/widgetHostScript.test.ts  # security
 deep  src/ui/widget/widgetStyles.test.ts
 quick src/ui/widget/widgetWire.test.tsx  # security

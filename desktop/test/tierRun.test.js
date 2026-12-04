@@ -9,7 +9,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
-const { classify, desktopTiers, taggedTier, SECURITY_PER_PR, PER_PR } = require("./tierRun");
+const {
+  classify,
+  desktopTiers,
+  securityProblems,
+  taggedTier,
+  SECURITY_PER_PR,
+  PER_PR,
+} = require("./tierRun");
 
 const ROOT = join(__dirname, "..");
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -38,6 +45,30 @@ test("a file's tier is its line or its tag; a bad line, a twin, a gone file, bot
     "no tier: test/new.test.js (tag it `// @tier quick` or `// @tier deep`)",
     "listed and tagged: test/t.test.js (keep one)",
     "a built-app test is deep: test/built/d.test.js",
+  ]);
+});
+
+test("every security test runs on every pull request, says so, and is on the security list", () => {
+  const entries = [
+    { tier: "quick", path: "test/a.test.js", note: "security", source: "list" },
+    { tier: "deep", path: "test/b.test.js", note: "security per PR", source: "list" },
+    { tier: "deep", path: "test/built/c.test.js", note: "security, built app", source: "list" },
+    { tier: "deep", path: "test/d.test.js", note: "electron", source: "list" },
+    { tier: "quick", path: "test/e.test.js", note: "", source: "list" },
+    { tier: "quick", path: "test/f.test.js", note: "security", source: "list" },
+  ];
+  const ok = "# the list\n\ntest/a.test.js\ntest/b.test.js\ntest/built/c.test.js\ntest/f.test.js\n";
+  assert.deepEqual(securityProblems(entries, ok), []);
+  const planted = "test/a.test.js\ntest/a.test.js\ntest/d.test.js\ntest/e.test.js\ntest/gone.test.js\nx y\n";
+  assert.deepEqual(securityProblems(entries, planted), [
+    "security list line 6 is not one path: x y",
+    "security list names 2 times: test/a.test.js",
+    "a security test is deep: test/d.test.js",
+    "a security test says no security note: test/e.test.js",
+    "a security test is gone or has no tier: test/gone.test.js",
+    "a security note on a file the security list does not name: test/b.test.js",
+    "a security note on a file the security list does not name: test/built/c.test.js",
+    "a security note on a file the security list does not name: test/f.test.js",
   ]);
 });
 

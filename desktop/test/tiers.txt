@@ -27,7 +27,7 @@ quick test/buddySettingsIpc.test.js
 quick test/buddyStills.test.js
 quick test/buddyStillsContrast.test.js
 quick test/buddyWindow.test.js
-deep  test/built/buddyAnswer.test.js  # built app
+deep  test/built/buddyAnswer.test.js  # security, built app
 deep  test/built/buddyCost.test.js  # built app
 deep  test/built/buddyOrbBox.test.js  # built app
 quick test/builtPage.test.js

@@ -1,0 +1,23 @@
+# The desktop's security tests: one path per line, from desktop/, sorted. Each must run on every
+# pull request: its tier is quick; or deep with the note `security per PR`, the deep security
+# tests that need a real Electron (`npm run test:desktop:security` runs exactly those); or a
+# built-app test (test/built/), which CI's web-build job runs before every merge. Today CI's
+# desktop-unit runs every desktop file on every pull request (`npm run test:desktop`), these among
+# them; once it runs the quick tier only, a job of the pull request's own runs
+# `npm run test:desktop:security`. Its line in test/tiers.txt (or its own tag) says which with a
+# security note. test/tierRun.js refuses to run while a file here is deep in none of those ways,
+# is gone, or says no security note, or while a security note names a file not here.
+#
+# This list only shrinks by a reviewed removal: a file leaves it only when a quick or traced test
+# covers what it proved, and the pull request that removes it names that test and the planted
+# bugs it still catches. A new security test adds its line here.
+
+test/bridgeLoads.test.js
+test/built/buddyAnswer.test.js
+test/capabilities.test.js
+test/deepLinks.test.js
+test/electronHost.test.js
+test/electronInstall.test.js
+test/shellSmoke.test.js
+test/windowTraffic.test.js
+test/windowTrafficElectron.test.js

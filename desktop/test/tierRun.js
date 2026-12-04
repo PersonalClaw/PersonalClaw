@@ -36,6 +36,7 @@ const { spawnSync } = require("node:child_process");
 
 const ROOT = join(__dirname, "..");
 const LIST = join(__dirname, "tiers.txt");
+const SECURITY_LIST = join(__dirname, "security.txt");
 /** One line of the list: `<tier> <path>`, then an optional `# note`. */
 const LINE = /^(quick|deep)[ \t]+(\S+)(?:[ \t]+#[ \t]*(.*?))?[ \t]*$/;
 /** A file's own tag line: `// @tier <tier>` at the start of a line, then its note. */
@@ -99,13 +100,53 @@ function classify(text, files, read) {
   return { entries, problems };
 }
 
+/** Whether a tier's *note* says it is a security test. */
+function isSecurityNote(note) {
+  return /^(a )?security\b/.test(note);
+}
+
+/** What is wrong with *entries* against the security list *text* (a path per line, `#` comments):
+ *  a line that is not one path, a path listed twice, a listed file with no tier, a listed file
+ *  that is deep but neither `security per PR` nor a built-app test, a listed file whose tier says
+ *  no security note, and a security note on a file the list does not name. */
+function securityProblems(entries, text) {
+  const problems = [];
+  const listed = new Map();
+  text.split("\n").forEach((raw, i) => {
+    const row = raw.trim();
+    if (row === "" || row.startsWith("#")) return;
+    if (/\s/.test(row)) {
+      problems.push(`security list line ${i + 1} is not one path: ${row}`);
+      return;
+    }
+    listed.set(row, (listed.get(row) || 0) + 1);
+  });
+  const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+  for (const [path, n] of listed) if (n > 1) problems.push(`security list names ${n} times: ${path}`);
+  for (const path of [...listed.keys()].sort()) {
+    const entry = byPath.get(path);
+    const everyPr = entry && (entry.note.includes(PER_PR) || path.startsWith("test/built/"));
+    if (entry === undefined) problems.push(`a security test is gone or has no tier: ${path}`);
+    else if (entry.tier !== "quick" && !everyPr) problems.push(`a security test is deep: ${path}`);
+    else if (!isSecurityNote(entry.note)) problems.push(`a security test says no security note: ${path}`);
+  }
+  for (const { path, note } of entries) {
+    if (isSecurityNote(note) && !listed.has(path)) {
+      problems.push(`a security note on a file the security list does not name: ${path}`);
+    }
+  }
+  return problems;
+}
+
 /** Every desktop test file, relative to `desktop/`, by tier, with what is wrong with the list. */
 function desktopTiers(
   text = readFileSync(LIST, "utf8"),
   files = desktopTestFiles(),
   read = (rel) => readFileSync(join(ROOT, rel), "utf8"),
+  security = readFileSync(SECURITY_LIST, "utf8"),
 ) {
   const { entries, problems } = classify(text, files, read);
+  problems.push(...securityProblems(entries, security));
   const out = { quick: [], deep: [], perPr: [], problems };
   for (const { tier, path, note } of entries) {
     out[tier].push(path);
@@ -117,7 +158,15 @@ function desktopTiers(
 /** The deep security tests CI runs on every pull request (see the header). */
 const SECURITY_PER_PR = desktopTiers().perPr;
 
-module.exports = { classify, desktopTiers, taggedTier, SECURITY_PER_PR, PER_PR, TIER_TAG };
+module.exports = {
+  classify,
+  desktopTiers,
+  securityProblems,
+  taggedTier,
+  SECURITY_PER_PR,
+  PER_PR,
+  TIER_TAG,
+};
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -144,7 +193,8 @@ if (require.main === module) {
   const all = desktopTiers();
   if (all.problems.length) {
     process.stderr.write(
-      `tier: ${tier} desktop: a test file has no one tier (test/tiers.txt, or its tag):\n  ` +
+      `tier: ${tier} desktop: a test file has no one tier (test/tiers.txt, or its tag), or a ` +
+        `security test is not run on every pull request:\n  ` +
         `${all.problems.join("\n  ")}\n`,
     );
     process.exit(2);

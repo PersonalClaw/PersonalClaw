@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { census } from './src/test/domCensus'
 import { indexTree } from './src/test/sourceTreeIndex'
-import { otherTier, TIER_LIST } from './src/test/tiers'
+import { otherTier, SECURITY_LIST, TIER_LIST } from './src/test/tiers'
 
 // Vitest config for the web app's unit/component tests. Kept separate from
 // vite.config.ts (which carries the dev-server proxy/token plumbing that has no
@@ -34,7 +34,8 @@ const FORKS_FILES = ['src/lib/tab.test.ts']
 /** The tier this run keeps (`src/test/tiers.ts`: a file's line in `src/test/tiers.txt`, or its
  *  own `// @tier` tag): `PCLAW_TIER=quick` leaves every deep file out of every project,
  *  `PCLAW_TIER=deep` every quick one; unset, the run keeps both. A run of one tier refuses to start
- *  unless every test file has exactly one tier. */
+ *  unless every test file has exactly one tier and every security test (`src/test/security.txt`)
+ *  is quick. */
 const TEST_FILES = TREE[join(WEB, 'src')]
   .map((path) => relative(WEB, path).split(sep).join('/'))
   .filter((path) => /\.(test|spec)\.tsx?$/.test(path))
@@ -47,6 +48,7 @@ const OTHER_TIER: string[] =
         TEST_FILES,
         (path) => readFileSync(join(WEB, path), 'utf8'),
         TIER_LIST,
+        readFileSync(join(WEB, SECURITY_LIST), 'utf8'),
       )
 
 /** What every project shares. */

@@ -6,9 +6,12 @@ import {
   byTier,
   classify,
   E2E_TIER_LIST,
+  isSecurityNote,
   isSecurityRail,
   otherTier,
   readsTree,
+  SECURITY_LIST,
+  securityProblems,
   taggedTier,
   TIER_LIST,
 } from './tiers'
@@ -87,8 +90,29 @@ describe('a file has one tier: its line in the list, or its own tag', () => {
     expect(otherTier('deep', text, files, read, 'the list')).toEqual(['src/a.test.ts', 'src/c.test.ts'])
     expect(() => otherTier('slow', text, files, read, 'the list')).toThrow(/quick, deep, or unset/)
     expect(() => otherTier('quick', text, [...files, 'src/d.test.ts'], read, 'the list')).toThrow(
-      /no one tier \(the list, or its tag\):\n {2}no tier: src\/d\.test\.ts/,
+      /no one tier \(the list, or its tag\), or a security test is not quick:\n {2}no tier: src\/d\.test\.ts/,
     )
+  })
+
+  it('holds every security test quick with a security note, and every security note listed', () => {
+    const files = ['src/a.test.ts', 'src/b.test.tsx', 'src/c.test.ts', 'src/t.test.ts']
+    const { entries } = classify(text, files, read)
+    expect(securityProblems(entries, '# the security tests\n\nsrc/c.test.ts\n')).toEqual([])
+    const planted = ['src/a.test.ts', 'src/b.test.tsx', 'src/gone.test.ts', 'src/a.test.ts', 'two words'].join('\n')
+    expect(securityProblems(entries, planted)).toEqual([
+      'security list line 5 is not one path: two words',
+      'security list names 2 times: src/a.test.ts',
+      'a security test says no security note: src/a.test.ts',
+      'a security test is deep: src/b.test.tsx',
+      'a security test is gone or has no tier: src/gone.test.ts',
+      'a security note on a file the security list does not name: src/c.test.ts',
+    ])
+    expect(() => otherTier('quick', text, files, read, 'the list', 'src/b.test.tsx\n')).toThrow(
+      /a security test is not quick:\n {2}a security test is deep: src\/b\.test\.tsx/,
+    )
+    expect(isSecurityNote('security')).toBe(true)
+    expect(isSecurityNote('a security test, held quick')).toBe(true)
+    expect(isSecurityNote('bench')).toBe(false)
   })
 
   it('knows a security rail by a line\'s note or a tag\'s', () => {
@@ -122,6 +146,12 @@ describe('the tree as it is', () => {
     const split = byTier(entries)
     expect(split.quick.length).toBeGreaterThan(100)
     expect(split.deep.length).toBeGreaterThan(100)
+  })
+
+  it('every web security test is quick and says so, and every security note is on the list', () => {
+    const { entries } = classify(list(TIER_LIST), testFiles(), readWeb)
+    expect(securityProblems(entries, list(SECURITY_LIST)), SECURITY_LIST).toEqual([])
+    expect(entries.filter(({ note }) => isSecurityNote(note)).length).toBeGreaterThan(100)
   })
 
   it('every journey under e2e has exactly one tier, and the smoke is the quick one', () => {
