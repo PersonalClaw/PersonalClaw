@@ -510,7 +510,7 @@ deep  src/pages/chat/aCallSomeoneElseAskedForNamesThem.test.tsx
 deep  src/pages/chat/aChannelChatSaysWhichChannel.test.tsx
 deep  src/pages/chat/aChatOnAutoSendsNoHiddenEffort.test.tsx
 deep  src/pages/chat/aChatOpenInABackgroundTabIsNotSeen.test.tsx
-deep  src/pages/chat/aChatReadAgainKeepsWhatChangedDuringItsRead.test.tsx
+quick src/pages/chat/aChatReadAgainKeepsWhatChangedDuringItsRead.test.tsx
 deep  src/pages/chat/aChatsHeaderNamesItsProject.test.tsx
 quick src/pages/chat/aChatsLoopOpensBesideIt.test.tsx
 deep  src/pages/chat/aChatsOrbDrawsEachToolStepAsWhatItsCallDoes.test.tsx
@@ -531,7 +531,7 @@ deep  src/pages/chat/aLongReplyKeepsTheQuestionInView.test.tsx
 deep  src/pages/chat/aLoopShowsInItsThread.test.tsx
 deep  src/pages/chat/aMidTurnSendTakesItsAttachments.test.tsx  # bench
 quick src/pages/chat/aMissingChatKeepsAWidgetsMark.test.tsx
-deep  src/pages/chat/aPickedFollowupChipStaysUnderThePointer.test.tsx
+quick src/pages/chat/aPickedFollowupChipStaysUnderThePointer.test.tsx
 quick src/pages/chat/aPrivateChatWearsAFaintTint.test.tsx  # security
 deep  src/pages/chat/aReactionGoesToTheAgent.test.tsx
 quick src/pages/chat/aRefusalLinksWhereTheCapIsChanged.test.ts  # security
