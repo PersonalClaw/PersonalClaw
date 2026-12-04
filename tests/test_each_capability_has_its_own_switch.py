@@ -26,7 +26,7 @@ from personalclaw.apps import app_manager, app_runtime, manager
 from personalclaw.apps.manifest import AppManifest
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 APP = "mail-kit"
 _PROVIDER_PY = "def create(config):\n    return None\n"

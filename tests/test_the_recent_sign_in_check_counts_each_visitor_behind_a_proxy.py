@@ -22,7 +22,7 @@ from personalclaw.config import loader
 from personalclaw.dashboard import token_auth
 from personalclaw.dashboard.handlers import auth as auth_h
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 PASSWORD = "correct-horse-battery-staple"
 #: Two visitors behind the proxy, as its X-Real-IP names them.

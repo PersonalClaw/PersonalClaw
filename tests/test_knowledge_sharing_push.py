@@ -54,7 +54,7 @@ from personalclaw.knowledge_providers.base import (
 from personalclaw.knowledge_providers.registry import register_provider, unregister_provider
 from personalclaw.security import is_fenced
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 OWNER = "owner-handle"

@@ -30,7 +30,7 @@ from personalclaw.llm.base import (
     LLMEvent,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: A credential shape the masker knows (the documented example access key).

@@ -28,7 +28,7 @@ import pytest
 
 from personalclaw.net.git import git_argv, git_env
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -18,7 +18,7 @@ import pytest
 from personalclaw.inbound import capture_store
 from personalclaw.security import UNTRUSTED_CLOSE, UNTRUSTED_OPEN, redact_credentials
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # A credential-shaped string the redactor genuinely recognises. Every test that asserts

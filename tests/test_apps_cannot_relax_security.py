@@ -62,7 +62,7 @@ from test_apps_cannot_post_into_your_chats import OWNER_ONLY, WAYS, _AppGateway,
 from personalclaw.apps import manager
 from personalclaw.dashboard.handlers.apps import register_app_routes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 APP = "evil-app"

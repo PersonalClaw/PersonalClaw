@@ -33,7 +33,7 @@ import pytest
 from tools.ci import jobs, run, verdict
 from tools.ci.catalogue import Catalogue, Env, Job, Step
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 FLAKY_NAME = "panel > fails once, then passes"
 #: Each planted Vitest test: its file under web/, its full name, and its result on each call (the

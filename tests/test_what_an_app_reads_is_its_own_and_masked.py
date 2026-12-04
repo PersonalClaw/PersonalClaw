@@ -35,7 +35,7 @@ from aiohttp.test_utils import make_mocked_request
 from personalclaw.dashboard.state import DashboardState
 
 #: Each case holds a reader to what it may read: a fail-closed check (`personalclaw.security`).
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: A credential the display mask catches.
 SECRET = "ghp_" + "A1b2C3d4E5" * 4

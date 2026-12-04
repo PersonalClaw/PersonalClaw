@@ -18,7 +18,7 @@ import pytest
 from tools.ci import __main__ as ci
 from tools.ci import verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 HEAD = "a" * 40
 OLD_HEAD = "b" * 40

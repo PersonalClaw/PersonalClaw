@@ -35,7 +35,7 @@ from test_the_credential_screen_checks_a_long_command_in_bounded_time import (
 from personalclaw import security
 from personalclaw.command_paths import HOME_PATTERNS, folded, named_paths, strip_shell_quotes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture

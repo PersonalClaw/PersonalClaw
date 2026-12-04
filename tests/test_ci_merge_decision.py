@@ -39,7 +39,7 @@ from tools.ci import merge_decision as md
 from tools.ci import merge_verdict as mv
 from tools.ci import trust, verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 HEAD = "a" * 40
 TREE = "b" * 40

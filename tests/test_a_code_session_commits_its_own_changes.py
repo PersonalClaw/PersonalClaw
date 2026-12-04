@@ -26,7 +26,7 @@ from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
 
 #: Who may commit, and into which tree, is an authorization boundary.
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 def _run(coro):

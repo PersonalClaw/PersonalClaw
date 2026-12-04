@@ -20,7 +20,7 @@ from test_browse_loop_and_provider import _Decide, _FakePage, _FakeSession
 from personalclaw.config import credentials as cred
 from personalclaw.config import loader
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 NAME = "ORCHARD_BROWSE_TOKEN"
 #: Long, unique, sharing no substring with a key name, so a match can only be the VALUE.

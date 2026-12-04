@@ -37,7 +37,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import source_index
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 _SRC = Path(__file__).resolve().parents[1] / "src" / "personalclaw"

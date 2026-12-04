@@ -60,6 +60,9 @@ from tools.ci import plan as ci_plan
 from tools.ci import rails_census, shards, shell_installs, supply_chain, verdict
 from tools.ci import workflows as ci_workflows
 
+pytestmark = pytest.mark.deep
+
+
 #: An exact release, ``X.Y.Z``.
 _EXACT = re.compile(r"\d+\.\d+\.\d+")
 
@@ -671,6 +674,21 @@ def _same(tiers: list[str]) -> list[str]:
 def _without(tier: str) -> Callable[[list[str]], list[str]]:
     """The tiers less *tier*."""
     return lambda tiers: [t for t in tiers if t != tier]
+
+
+def _every_push(make: Callable[[list[str]], list[str]]) -> Callable[[str], str]:
+    """A catalogue line edit for :func:`_plant_line`: ``[tier.merge] every_push`` to what *make*
+    gives of its jobs. It reads the list rather than naming it, so a job another change adds to
+    it leaves the plant as it was (ci.md: a change that alters a contract row lands in two
+    merges, the row first); an edit that leaves the list as it was is refused, never planted."""
+
+    def edit(line: str) -> str:
+        jobs = json.loads(line.split("=", 1)[1])
+        made = make(list(jobs))
+        assert made != jobs, f"the edit leaves every_push {jobs} as it was"
+        return f"every_push = {json.dumps(made)}"
+
+    return edit
 
 
 def _unlist(job: str) -> Callable[[str], str]:
@@ -3408,25 +3426,29 @@ def _macos_at_once(job: dict[str, Any]) -> int:
 
 
 def _macos_workers(name: str, workers: str, *, expect: str = "", fails: bool = True) -> Control:
-    """The merge tier's macOS suite planted at ``workers``: its count and its pytest's ``-n``,
-    which the catalogue's loader holds equal."""
-    return _plants(
-        name,
-        catalogue.CATALOGUE,
-        (
-            (
-                f"timeout_min = 50\nworkers = 2\nshards = {_MACOS_SHARDS}\n",
-                f"timeout_min = 50\nworkers = {workers}\nshards = {_MACOS_SHARDS}\n",
-            ),
-            (
-                '"pytest", "-n", "2", "--dist", "worksteal", "-q", "tests", "--shard-list"',
-                f'"pytest", "-n", "{workers.strip(chr(34))}", "--dist", "worksteal", "-q", "tests",'
-                ' "--shard-list"',
-            ),
-        ),
-        expect=expect,
-        fails=fails,
-    )
+    """The merge tier's macOS suite planted at ``workers``: its count and the ``-n`` of every
+    pytest it runs, which the catalogue's loader holds equal. It reads the entry's pytests rather
+    than naming their words, so it plants the same whatever pytest steps the entry holds (ci.md:
+    a change that alters a contract row lands in two merges, the row first)."""
+    count, entry_id = workers.strip(chr(34)), '\nid = "python-suite-macos"\n'
+    head = f"timeout_min = 50\nworkers = 2\nshards = {_MACOS_SHARDS}\n"
+    pytest = '"pytest", "-n", "2", '
+
+    def plant(root: Path) -> None:
+        text = (root / catalogue.CATALOGUE).read_text(encoding="utf-8")
+        assert text.count(entry_id) == 1, f"the plant {name!r} found no one python-suite-macos"
+        start = text.index(entry_id)
+        end = text.find("\n[[job]]\n", start)
+        end = len(text) if end < 0 else end
+        entry = text[start:end]
+        assert (
+            head in entry and pytest in entry
+        ), f"the plant {name!r} found no {head!r}, {pytest!r}"
+        entry = entry.replace(head, head.replace("workers = 2", f"workers = {workers}"), 1)
+        entry = entry.replace(pytest, f'"pytest", "-n", "{count}", ')
+        _write(root, catalogue.CATALOGUE, text[:start] + entry + text[end:])
+
+    return Control(name, plant, fails, expect)
 
 
 def breadth_macos_at_once(tree: Tree) -> tuple[int, str]:
@@ -4179,6 +4201,7 @@ def suite_shard_violations(tree: Tree) -> list[str]:
     """
     bad: list[str] = []
     leg_plans: dict[str, dict[str, tuple[str, int]]] = {}
+    served: dict[str, set[str]] = {}
     for name, planner in _PLANNERS.items():
         jobs = (_workflow(tree, name) or {}).get("jobs") or {}
         steps = (jobs.get(planner) or {}).get("steps") or []
@@ -4191,6 +4214,7 @@ def suite_shard_violations(tree: Tree) -> list[str]:
             bad.append(f"{name}:{planner} uploads a plan it never checked")
         legs = {m[0]: (m[2], int(m[3])) for m in _PLAN_LEG.findall(runs[plans[0]])}
         leg_plans[name] = legs
+        served[name] = set()
         for job_id, job in jobs.items():
             steps = job.get("steps") or []
             texts = [" ".join(str(s.get("run", "")).split()) for s in steps]
@@ -4202,6 +4226,7 @@ def suite_shard_violations(tree: Tree) -> list[str]:
             shards = _matrix_values(job, "shard")
             if not suite or not shards:
                 continue
+            served[name].add(job_id)
             where, n, first = f"{name}:{job_id}", len(shards), suite[0]
             if any(_SHARD_LIST not in texts[i] for i in suite):
                 bad.append(f"{where} runs the suite without its shard's list")
@@ -4234,7 +4259,13 @@ def suite_shard_violations(tree: Tree) -> list[str]:
             elif not any(r.startswith(planned[0]) for r in reports):
                 bad.append(f"{where}: no junit report is named {planned[0]}*, as the plan reads")
     entries, problems = _tier_entries(tree)
-    return bad + problems + _suite_entry_violations(entries, leg_plans.get("merge.yml", {}))
+    return (
+        bad
+        + problems
+        + _suite_entry_violations(
+            entries, leg_plans.get("merge.yml", {}), served.get("merge.yml", set())
+        )
+    )
 
 
 #: How a suite entry lists its shard of the run's plan, less its leg and its share.
@@ -4243,14 +4274,25 @@ _ENTRY_LIST_OUT = ("--out", "{runner_temp}/shard.txt")
 
 
 def _suite_entry_violations(
-    entries: list[catalogue.Job], legs: dict[str, tuple[str, int]]
+    entries: list[catalogue.Job],
+    legs: dict[str, tuple[str, int]],
+    served: set[str] = frozenset(),  # type: ignore[assignment]
 ) -> list[str]:
     """Each change- or merge-tier entry whose step runs the suite runs its share of merge.yml's
-    one plan, which ``legs`` (leg -> report prefix and shard count) gives."""
+    one plan, which ``legs`` (leg -> report prefix and shard count) gives; and the converse,
+    every leg the plan names is run as the suite, by one of merge.yml's own jobs (*served*) or
+    by an entry, so an entry whose suite step became a pytest over a security pick cannot leave
+    its leg run by nothing while this row says nothing."""
     bad: list[str] = []
+    served = set(served)
     for entry in entries:
         steps = [list(step.argv) for step in entry.command]
-        suite = [i for i, words in enumerate(steps) if _runs_the_suite(words)]
+        picks = _security_picks(steps)
+        suite = [
+            i
+            for i, words in enumerate(steps)
+            if _runs_the_suite(words) and _after(words, "--shard-list") not in picks.get(i, ())
+        ]
         if not suite:
             continue
         where, first = f"the catalogue's {entry.id}", suite[0]
@@ -4270,16 +4312,58 @@ def _suite_entry_violations(
         if leg is None or not any(_contains(w, ["--leg", leg, "--shard", share]) for w in listed):
             bad.append(f"{where} does not list its own shard of {entry.shards} before pytest")
             continue
+        served.add(leg)
         named = legs.get(leg)
         if named is None or named[1] != entry.shards:
             bad.append(
                 f"{where}: merge.yml's plan names {leg} {named}, not in {entry.shards} shards"
             )
-        elif not entry.junit or not all(
-            report.rsplit("/", 1)[-1].startswith(named[0]) for report in entry.junit
-        ):
-            bad.append(f"{where}: its reports are not named {named[0]}*, as the plan reads")
+        else:
+            # The plan reads the leg's history by the prefix: each suite step's report carries it
+            # and is one the entry uploads, and no other step's report does, so a security pick's
+            # report is never read as the leg's.
+            own = [_after(steps[i], "--junitxml") for i in suite]
+            other = [
+                _after(w, "--junitxml")
+                for i, w in enumerate(steps)
+                if i not in suite and _root_pytest(w)
+            ]
+            if (
+                not all(r and r.rsplit("/", 1)[-1].startswith(named[0]) for r in own)
+                or not set(own) <= set(entry.junit)
+                or any(r and r.rsplit("/", 1)[-1].startswith(named[0]) for r in other)
+            ):
+                bad.append(f"{where}: its reports are not named {named[0]}*, as the plan reads")
+    for leg in sorted(set(legs) - served):
+        bad.append(f"merge.yml's plan names {leg}, and no entry or job runs it as the suite")
     return bad
+
+
+def _after(words: Sequence[str], flag: str) -> str:
+    """The value *words* give *flag* (``flag value`` or ``flag=value``); ``""`` with none."""
+    for i, word in enumerate(words):
+        if word == flag and i + 1 < len(words):
+            return words[i + 1]
+        if word.startswith(f"{flag}="):
+            return word[len(flag) + 1 :]
+    return ""
+
+
+#: The words of a step that writes ``security-deep``'s pick for a diff (tools/ci/tier.py).
+_SECURITY_PICK = ["tools.ci", "tier", "list", "security"]
+
+
+def _security_picks(steps: Sequence[Sequence[str]]) -> dict[int, set[str]]:
+    """For each step, the files an earlier step of its entry wrote ``tier list security``'s pick
+    to: a pytest reading one of them runs that pick, whose own rows hold it, not the suite. The
+    shard plan's list is never one, so no pick step can stand in for a suite shard's."""
+    found: dict[int, set[str]] = {}
+    written: set[str] = set()
+    for i, words in enumerate(steps):
+        found[i] = written - {_ENTRY_LIST_OUT[1]}
+        if _contains(list(words), _SECURITY_PICK) and _after(words, "--out"):
+            written = written | {_after(words, "--out")}
+    return found
 
 
 _KEEP_GATE = (
@@ -4596,16 +4680,35 @@ _UV_FLOOR = _pinned("pyproject.toml", r'^(required-version = ">=\d+\.\d+\.\d+")$
 #: the count from the tree, and the macOS runners' row holds it to at most :data:`_MERGE_MACOS`.
 _MACOS_SHARDS = next(j.shards for j in catalogue.read(REPO).jobs if j.id == "python-suite-macos")
 
+#: The quick tier's filter, after ``-q`` on the suite's pytest steps once the pull-request gate
+#: and the queue run the quick tests alone.
+_QUICK = ('"-q",', '"-q", "-m", "quick",')
+
+
+def _spelled_in_tree(words: str) -> str:
+    """A suite step's pytest *words* as this tree's catalogue spells them: as written, or with the
+    quick tier's filter after ``-q``. A contract run plants ``main``'s rails into a head's tree, so
+    the rows and plants that name a suite step read its words here and hold it before the gate
+    runs the quick tier and after (ci.md: a change that alters a contract row lands in two merges,
+    the row first). Words the tree spells neither way, or both, are refused here, before any
+    plant: a plant whose text is not there must fail, never pass for planting nothing."""
+    text = (REPO / catalogue.CATALOGUE).read_text(encoding="utf-8")
+    found = [w for w in dict.fromkeys((words, words.replace(*_QUICK, 1))) if w in text]
+    if len(found) != 1:
+        raise AssertionError(f"{catalogue.CATALOGUE} spells {words!r} {len(found)} ways")
+    return found[0]
+
+
 #: python-suite-macos's two steps as the catalogue spells them.
 _SUITE_MACOS_LEG = f'"--leg", "test-macos", "--shard", "{{shard}}/{_MACOS_SHARDS}"'
-_SUITE_MACOS_PYTEST = (
+_SUITE_MACOS_PYTEST = _spelled_in_tree(
     '"-n", "2", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/shard.txt",'
     ' "--junitxml=reports/junit-test-macos-{shard}.xml"'
 )
 
 
 #: python-suite's pytest step, and breadth.yml's macOS suite leg's head, as the tree spells them.
-_SUITE_PYTEST = (
+_SUITE_PYTEST = _spelled_in_tree(
     '"-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list",'
     ' "{runner_temp}/shard.txt", "--junitxml=reports/junit-test-shard-{shard}.xml"'
 )
@@ -5519,14 +5622,7 @@ ROWS: tuple[Row, ...] = (
                         _SUITE_MACOS_PYTEST,
                         _SUITE_MACOS_PYTEST.replace('"-q",', '"-q", "-m", "not slow",'),
                     ),
-                    (
-                        '"-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list",'
-                        ' "{runner_temp}/shard.txt",'
-                        ' "--junitxml=reports/junit-test-shard-{shard}.xml"',
-                        '"-n", "auto", "--dist", "worksteal", "-q", "-m", "not slow", "tests",'
-                        ' "--shard-list", "{runner_temp}/shard.txt",'
-                        ' "--junitxml=reports/junit-test-shard-{shard}.xml"',
-                    ),
+                    (_SUITE_PYTEST, _SUITE_PYTEST.replace('"-q",', '"-q", "-m", "not slow",')),
                 ),
                 fails=False,
             ),
@@ -5549,11 +5645,11 @@ ROWS: tuple[Row, ...] = (
                 ),
                 expect="the merge tier lacks python-suite-macos",
             ),
-            _plant(
+            _plant_line(
                 "the macOS suite on every push, the suite only on an untested one",
                 catalogue.CATALOGUE,
-                'every_push = ["browse-live", "security", "apps-contract"]',
-                'every_push = ["browse-live", "security", "apps-contract", "python-suite-macos"]',
+                "every_push = ",
+                _every_push(lambda jobs: [*jobs, "python-suite-macos"]),
                 expect="differ in whether every push to main runs them",
             ),
             _plant(
@@ -6828,6 +6924,21 @@ ROWS: tuple[Row, ...] = (
                 _SUITE_PYTEST,
                 _SUITE_PYTEST.replace(' "--shard-list", "{runner_temp}/shard.txt",', ""),
                 expect="the catalogue's python-suite runs the suite without its shard's list",
+            ),
+            _plant(
+                "the macOS suite run as a security pick, its shard list gone",
+                catalogue.CATALOGUE,
+                '"tools.ci", "shards", "list", "--plan", "{runner_temp}/shard-plan/plan.json", '
+                + _SUITE_MACOS_LEG
+                + ', "--out", "{runner_temp}/shard.txt"] },\n'
+                '  { argv = ["uv", "run", "pytest", ' + _SUITE_MACOS_PYTEST,
+                '"tools.ci", "tier", "list", "security", "--base", "{base}", "--out",'
+                ' "{runner_temp}/pick.txt"] },\n'
+                '  { argv = ["uv", "run", "pytest", '
+                + _SUITE_MACOS_PYTEST.replace("{runner_temp}/shard.txt", "{runner_temp}/pick.txt"),
+                expect=(
+                    "merge.yml's plan names test-macos, and no entry or job runs it as the suite"
+                ),
             ),
             _plants(
                 "a suite entry listing another N",
@@ -9418,6 +9529,11 @@ _CATALOGUE_JOBS: dict[str, _Mapped] = {
     # install lifts (#3918). Security posture: it runs fence tests, so it is never reused or rerun.
     # The row is on main before the entry, which a second change adds, as a toolchain word is.
     "namespace-sandbox": _Mapped((), ("merge",), security="security"),
+    # The security-marked deep tests on every pull request's and queue run: the ones whose import
+    # closure has a gap (tools/ci/security_gaps.py) every time, and the rest when the change
+    # reaches their closure (tools/ci/tier.py). Security posture: never reused or rerun. The row
+    # is on main before the entry, which a second change adds.
+    "security-deep": _Mapped((), ("merge",), security="security"),
     "audit": _Mapped((), ("merge",), live=True),
     # The gateway image's build and smoke (#3917), which merge.yml runs through run-job. Its
     # Dockerfile's apt installs are pinned by no lock, so it is never reused.
@@ -17494,13 +17610,11 @@ MERGE_YML_PUSH_STAGE_RUNS_THE_SECURITY_CORPUS_AND_APPS_CONTRACT = Row(
                expect="does not need tree-check"),
         _plant("no tree check", _MERGE_YML, "\n  tree-check:\n", "\n  tree-check-renamed:\n",
                expect="merge.yml has no tree-check job"),
-        _plant("every_push without apps-contract", catalogue.CATALOGUE,
-               'every_push = ["browse-live", "security", "apps-contract"]\n',
-               'every_push = ["browse-live", "security"]\n',
-               expect="every_push leaves out apps-contract"),
-        _plant("no every_push list", catalogue.CATALOGUE,
-               'every_push = ["browse-live", "security", "apps-contract"]\n', "",
-               expect="[tier.merge] every_push does not name security, apps-contract"),
+        _plant_line("every_push without apps-contract", catalogue.CATALOGUE, "every_push = ",
+                    _every_push(_without("apps-contract")),
+                    expect="every_push leaves out apps-contract"),
+        _plant_line("no every_push list", catalogue.CATALOGUE, "every_push = ", "",
+                    expect="[tier.merge] every_push does not name security,"),
     ),
 )  # fmt: skip
 

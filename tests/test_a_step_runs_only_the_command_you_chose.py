@@ -32,7 +32,7 @@ from personalclaw.workflows.bindings import BindingContext
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import InstanceState, Node, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

@@ -37,7 +37,7 @@ from personalclaw.sdk.duty_gate import (
 )
 from personalclaw.triggers import calendar as trigger_calendar
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 APP = "team-calendar"
 MONDAY = datetime(2026, 1, 5, tzinfo=timezone.utc)

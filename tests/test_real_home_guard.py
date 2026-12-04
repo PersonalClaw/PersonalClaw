@@ -24,7 +24,7 @@ import pytest
 import real_home_guard
 from real_home_guard import Guard, RealHomeAccessError
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 _TESTS_DIR = Path(__file__).resolve().parent

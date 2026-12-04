@@ -42,7 +42,7 @@ from personalclaw.sel import sel
 from personalclaw.stale_write import revision_of
 from personalclaw.uploads import content_scan
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The scanner's own example of content it refuses: a list with a right-to-left override in it.

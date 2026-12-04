@@ -29,7 +29,7 @@ import pytest
 from personalclaw import security
 from personalclaw.security import is_sensitive_bash_command, is_sensitive_path
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 FAKE_KEY = "BSAfakeexamplekey0000"

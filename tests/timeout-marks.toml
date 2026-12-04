@@ -290,6 +290,11 @@ cap = 70
 reason = "each structural ratchet's baseline rendered fresh from the tree; 34 s on CI at worst (a merge leg, 2026-10-24)"
 
 [[mark]]
+site = "tests/rails/test_structural_baseline_tree.py::test_every_ratchet_has_a_vacuity_assertion_and_it_holds_on_the_real_tree"
+cap = 70
+reason = "every structural ratchet's scan of the package, cold when no earlier test in its worker made it; 3.8 s warm, past 30 s cold on CI (a pull request's rails leg, 2026-12-04)"
+
+[[mark]]
 site = "tests/rails/test_wire_error_envelope_census.py::test_a_planted_unclassifiable_payload_fails_by_name_and_a_fixed_one_by_its_line"
 cap = 60
 reason = "the error-envelope census over every route, then a planted and a fixed payload; 26 s on CI at worst (a merge leg, 2026-10-24)"
@@ -863,6 +868,11 @@ reason = "the schedule history appended, rotated and trimmed at its real sizes; 
 site = "tests/rails/test_rails_select_names_the_rails_a_change_reads_tree.py::test_each_break_selects_the_rail_it_broke_and_an_unread_path_neither"
 cap = 100
 reason = "a child pytest of two rails with every read it makes recorded on the real tree, built by this test as its module fixture; 50 s on CI at worst (rails (1), 2026-10-24), and the child is held to 90 s"
+
+[[mark]]
+site = "tests/rails/test_every_security_closure_is_complete_tree.py::_GRAPH_CAP"
+cap = 120
+reason = "the select import graph over the whole tree, parsed once for the module (the graph fixture) and walked for every security-marked deep module's closure; 28.5 s here with a cold graph, 14.9 s of it the graph build (12-03), past 30 s on a cold CI leg (rails 3, run 47204155632)"
 
 [[mark]]
 site = "tests/rails/test_select_tree.py::_GRAPH_CAP"

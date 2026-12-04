@@ -32,7 +32,7 @@ from personalclaw.security import outside_fences
 from personalclaw.uploads import content_scan
 from personalclaw.uploads.content_scan import scan_upload
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: One small file of each kind an owner attaches to ask about, and a line only its text holds. A

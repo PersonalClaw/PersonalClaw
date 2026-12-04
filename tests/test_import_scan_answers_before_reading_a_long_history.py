@@ -37,7 +37,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from fresh_interpreter import measure
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The CI-sized history: as many transcript files as a few weeks of daily use, most of them small.

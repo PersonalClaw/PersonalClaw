@@ -32,7 +32,7 @@ from personalclaw.dashboard.state import _ChatSession
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_PERMISSION_REQUEST, LLMEvent
 from personalclaw.web import fetch as web
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 LISTED = "allowed.example"
 UNLISTED = "evil.example"

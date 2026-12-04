@@ -10,6 +10,18 @@ from personalclaw.dashboard.handlers.terminal import api_sandbox_providers
 from personalclaw.sandbox_providers import register_provider, unregister_provider
 from personalclaw.sandbox_providers.lima import create_provider
 
+pytestmark = pytest.mark.quick
+
+
+@pytest.fixture(autouse=True)
+def _no_docker_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The docker tier's availability, without its probe: ``docker_available`` runs ``docker
+    version`` whenever docker is on PATH, which a machine with Docker installed answers for real.
+    Replaced, not its cached ping, so no answer is left behind for another test."""
+    monkeypatch.setattr(
+        "personalclaw.sandbox_providers.docker.docker_available", lambda *, refresh=False: False
+    )
+
 
 class _Req:
     """A minimal stand-in for aiohttp's Request — the handler only reads ``.get('user')``."""

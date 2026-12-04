@@ -26,6 +26,7 @@ import real_home_guard
 import run_facts
 import shard_list
 import state_leak_guard
+import tier_list
 import worktree_guard
 from hypothesis import HealthCheck, settings
 
@@ -339,6 +340,9 @@ def pytest_configure(config):
     # First: a named basetemp is checked before anything uses it.
     _a_basetemp_the_run_names_is_a_tests_own(config)
     shard_list.configure(config)
+    # Each listed module's tier mark, added as its tests are collected (tests/tier_list.py).
+    tier_list.configure(config)
+    config.pluginmanager.register(tier_list.Guard(), "tier-guard")
     random_order.configure(config)
     # Where this process ran (platform, xdist workers), for the telemetry record (#3948).
     run_facts.configure(config)
@@ -428,6 +432,12 @@ def _a_basetemp_the_run_names_is_a_tests_own(config) -> None:
         )
     for guard in (container_runtime.GUARD, git_helper_guard.GUARD):
         guard.own = tuple(sorted({*guard.own, root}))
+
+
+def pytest_itemcollected(item):
+    # tests/tiers.txt's tier for a module that names none of its own (tests/tier_list.py), added
+    # before any pytest_collection_modifyitems, so -m quick and -m deep read it.
+    tier_list.apply(item)
 
 
 def pytest_ignore_collect(collection_path, config):

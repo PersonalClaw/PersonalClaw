@@ -50,7 +50,7 @@ from test_safety_flags_reject_truthy_strings import (
 from personalclaw.agents.native import read_gate
 from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: What a door does with a value it refuses, in place of reading it.
 REFUSED = "refused"

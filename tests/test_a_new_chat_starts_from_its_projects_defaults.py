@@ -28,7 +28,7 @@ from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.tasks.hierarchy import HierarchyStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 MODEL = "cloud:big-model"
 

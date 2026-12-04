@@ -43,7 +43,7 @@ from personalclaw.apps.permissions import (
     owner_only_api_reason,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # The path the issue measured, and the declaration that reached it.

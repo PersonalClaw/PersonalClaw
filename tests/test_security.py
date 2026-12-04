@@ -17,7 +17,7 @@ from personalclaw.security import (
 )
 from personalclaw.security_audit import scan_history
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 class TestIsSystemPath:

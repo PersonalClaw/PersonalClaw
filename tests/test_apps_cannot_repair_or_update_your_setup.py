@@ -66,7 +66,7 @@ from personalclaw.apps import manager
 from personalclaw.dashboard.handlers import doctor as doctor_handlers
 from personalclaw.resilience import remediation
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 APP = "probe-setup"

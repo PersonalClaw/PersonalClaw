@@ -22,7 +22,7 @@ from personalclaw.http_errors import HTTP_ERROR_CODES
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK
 from personalclaw.llm.events import AgentEvent
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 CODE = "private_chat_model_trains"
 

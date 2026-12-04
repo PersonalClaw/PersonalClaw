@@ -12,6 +12,8 @@ import pytest
 from personalclaw_client import PersonalClawClient, PersonalClawError
 from personalclaw_client.errors import http_error
 
+pytestmark = pytest.mark.quick
+
 
 def _client() -> PersonalClawClient:
     # An explicit token, so constructing the client never reads an app secret from a home on disk.

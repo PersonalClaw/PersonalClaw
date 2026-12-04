@@ -46,7 +46,7 @@ from personalclaw.workflows.validator import (
     validate_spec,
 )
 
-pytestmark = [pytest.mark.anyio, pytest.mark.security]
+pytestmark = [pytest.mark.anyio, pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture

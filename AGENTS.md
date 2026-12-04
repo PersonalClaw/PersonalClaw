@@ -20,6 +20,8 @@ make serve              # dev gateway on 127.0.0.1:10000, state under ./.dev-hom
 
 make lint               # black --check + isort --check + flake8 + mypy — must pass
 make test               # full pytest suite
+make quick              # every quick test: what each change runs (python -m tools.ci quick)
+make deep-changed       # the deep tests of what your change touches, once before it is done
 make check              # the change tier's CI jobs, run here as CI runs them (make gate: the merge tier)
 npm run typecheck:web && npm run test:web && make web-build   # when web/ changed (from root); web-build stamps the dist
 (cd web && PW_ONLY_SMOKE=1 npx playwright test --project=smoke --no-deps)   # then: mount the BUILT bundle in headless Chromium
@@ -36,6 +38,7 @@ that is the signature of a version skew, not a real red. `isort 9` reports eight
 tree where the locked `8.0.1` reports none.
 
 Definition of done for any change: `make lint` green · targeted `pytest` green ·
+`make quick` green, and `make deep-changed` once before calling it done ·
 `make test` green before the final commit · `make check` before a commit and
 `make gate` before opening or updating a PR (exit 2 names the jobs this machine
 cannot run, or, for `make gate`, that left no record because the tree was not
@@ -165,6 +168,19 @@ stays true.
 - **Validate as a user.** Drive the system from the UI/CLI and inspect every
   surface (UI, console, network, backend logs, persisted state under the dev
   home) before calling it done.
+- **Every test is quick or deep.** A new test module names its tier in its
+  `pytestmark` (`pytest.mark.quick` or `pytest.mark.deep`, in a list beside a mark
+  it already has). The modules that predate the tiers take theirs from one line
+  each in `tests/tiers.txt`, where a security-marked one is only ever quick: a deep
+  security module says so in its own `pytestmark`. A rail refuses a module with no
+  tier or two, and a session stops on a test that reaches collection without one. Quick is hermetic,
+  deterministic and tests behaviour at a module's public seam: no network, no
+  fixed sleep, no assertion on how long something took. Everything slower or
+  wider is deep. [tests/README.md](tests/README.md#quick-and-deep) has the rule.
+- **Test list first.** Search for the tests that already cover each criterion
+  before planning any. Then for each test you'll add, find the closest existing
+  test and extend it where it already sets up the case. The new test names that
+  closest test and why it cannot be extended.
 - **Config round-trip contract.** A new config field wires through: dataclass +
   `_meta`, `load()`, `to_dict()`, a write path, and (if user-facing) a frontend
   control. `test_config_roundtrip.py` catches most misses.
@@ -205,6 +221,7 @@ them is not ready to execute a task.
   it inline. No new dependencies unless the task names the exact package. No dead
   code, TODO/FIXME, commented-out blocks, or "phase 2" stubs.
 - **Definition of done, every task:** `make lint` · targeted `pytest` · `make
+  quick`, and `make deep-changed` once before calling it done · `make
   test` before the final commit · `make check` before a commit and `make gate`
   before opening or updating a PR, with GitHub CI on the PR the gate · the web
   gate incl. render smoke when `web/`

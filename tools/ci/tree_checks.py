@@ -2,10 +2,11 @@
 
 A whole-tree check walks the repository and judges it: the six gates ``scripts/gate_report.py``
 aggregates, ``harness validate`` and ``harness scan``, the asset-licence census, the licence
-sweep, the rails census. :data:`CHECKS` names, for each, the job that owns its real-tree run, the
-calls that run it, and the sources it reads the tree through. :func:`module_copies` reads one
-test module with ``ast`` (never importing it) and names each test that calls one of those entry
-points on the real tree without replacing every source the check reads it through.
+sweep, the rails census, the tier census. :data:`CHECKS` names, for each, the job that owns its
+real-tree run, the calls that run it, and the sources it reads the tree through.
+:func:`module_copies` reads one test module with ``ast`` (never importing it) and names each test
+that calls one of those entry points on the real tree without replacing every source the check
+reads it through.
 
 Two readers share this one definition. ``tests/rails/test_each_tree_check_runs_in_one_place.py``
 fails a suite test that does it (a copy of a job's run), and ``tools/ci/rails_census.py`` counts a
@@ -163,6 +164,14 @@ CHECKS: Mapping[str, Check] = {
         entries={
             ("tools.ci.rails_census", name): ROOT
             for name in ("census", "violations", "leg_violations")
+        },
+        sources=(),
+    ),
+    "tier-census": Check(
+        owner="rails: tests/rails/test_every_test_module_names_its_tier_tree.py",
+        entries={
+            ("tools.ci.tier", name): ROOT
+            for name in ("census", "violations", "closure_violations", "src_child_problems")
         },
         sources=(),
     ),

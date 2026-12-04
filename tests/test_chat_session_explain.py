@@ -16,7 +16,7 @@ from chat_test_helpers import _make_app, _make_app_with_agent_routes, _make_stat
 
 from personalclaw.config.loader import AppConfig
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture()

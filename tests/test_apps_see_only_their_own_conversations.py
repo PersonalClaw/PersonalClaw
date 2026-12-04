@@ -64,7 +64,7 @@ from test_apps_cannot_run_code_or_bypass_approvals import APP, _denials, _home, 
 # mock bound.
 from personalclaw.apps import manager
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: A second app. Its conversations are as closed to APP as yours are.

@@ -31,7 +31,7 @@ from personalclaw.workflows import handlers as H
 from personalclaw.workflows import store
 from personalclaw.workflows.models import OriginKind, RunOrigin, RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 ROUTE = "POST /api/workflows/runs/{run_id}/drop"
 

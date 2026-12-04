@@ -50,7 +50,7 @@ from personalclaw.inbound import auth as inbound_auth
 from personalclaw.inbound import clients as clients_mod
 from personalclaw.sdk.channel import ChannelCapabilities
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 PASSWORD = "correct-horse-battery-staple"

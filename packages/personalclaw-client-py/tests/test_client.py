@@ -8,6 +8,8 @@ from aiohttp.test_utils import TestServer
 from personalclaw_client import PersonalClawClient, PersonalClawError
 from personalclaw_client.errors import ErrorCode, http_error, http_status_to_code
 
+pytestmark = pytest.mark.quick
+
 
 class TestErrors:
     def test_5xx_maps_to_server_error(self):

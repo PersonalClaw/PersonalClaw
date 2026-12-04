@@ -28,7 +28,7 @@ from table_rows import row
 from tools.ci import catalogue
 from tools.ci import verdict_store as vs
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 HOUR = 3600.0
 NOW = 1_800_000_000.0

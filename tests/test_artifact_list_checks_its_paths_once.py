@@ -22,7 +22,7 @@ import pytest
 from personalclaw import security
 from personalclaw.artifacts.native import NativeArtifactProvider
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture

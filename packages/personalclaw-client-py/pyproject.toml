@@ -52,3 +52,7 @@ include = ["personalclaw_client*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "quick: hermetic and deterministic; runs on every change (the repository's tools/ci/tier.py).",
+    "deep: runs for the module a change touches, and at a release cut (tools/ci/tier.py).",
+]

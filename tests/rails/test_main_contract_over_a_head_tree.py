@@ -24,7 +24,7 @@ import pytest
 import timeout_marks
 from rails_repo import REPO
 
-from tools.ci import contract
+from tools.ci import contract, tier
 
 #: Each plant runs pytest over a whole tree laid out from git: listed in tests/timeout-marks.toml.
 _TREE = pytest.mark.timeout(300)
@@ -223,7 +223,7 @@ def test_the_overlay_puts_main_copies_over_the_heads(tmp_path: Path) -> None:
     (head / "tests/rails/test_ci_heads_own.py").write_text("def test_it():\n    pass\n")
     written = contract.overlay(REPO, head)
     for rel in written:
-        if rel != contract.MARKS:
+        if rel not in (contract.MARKS, contract.TIERS):
             assert (head / rel).read_bytes() == (REPO / rel).read_bytes(), rel
     # The marks list holds main's entries for the files the overlay wrote, and the head's own (it
     # has none) for the rest.
@@ -231,6 +231,11 @@ def test_the_overlay_puts_main_copies_over_the_heads(tmp_path: Path) -> None:
     overlaid = {s: v for s, v in ours.items() if s.partition("::")[0] in written}
     assert _MARKS_ROW_SITE in overlaid
     assert timeout_marks.listed(head) == (overlaid, [])
+    # So does the tier list: main's lines for the rails the overlay wrote, and none of the head's.
+    main_tiers = tier.read_tier_list((REPO / contract.TIERS).read_text(encoding="utf-8"))[0]
+    head_tiers, problems = tier.read_tier_list((head / contract.TIERS).read_text(encoding="utf-8"))
+    assert head_tiers == {p: t for p, t in main_tiers.items() if p in written} and not problems
+    assert head_tiers, "no contract rail is listed, so the tier overlay was never read"
     # A rail main does not hold is the head's, and is not run: the run names main's list alone.
     assert "tests/rails/test_ci_heads_own.py" not in written
 
@@ -378,6 +383,34 @@ def test_a_head_list_that_does_not_read_adds_none_of_its_entries(head_list: str 
     )
     merged = contract.overlaid_marks(main_list, head_list, {"tests/rails/test_ci_a.py"})
     assert merged == _marks(("tests/rails/test_ci_a.py::test_x", 60, "main's rail"))
+
+
+def _tiers(*lines: str) -> str:
+    return "# the list's own header\n\n" + "".join(f"{line}\n" for line in lines)
+
+
+def test_the_tier_list_is_mains_for_what_the_overlay_writes_and_the_heads_for_the_rest() -> None:
+    """The tier list reads as the marks list does: a head can't move main's rails to another
+    tier through its own list, and its own modules keep the tiers it gives them."""
+    main_list = _tiers("quick tests/rails/test_ci_a.py", "deep tests/test_b.py")
+    head_list = _tiers(
+        "deep tests/rails/test_ci_a.py", "quick tests/test_b.py", "deep tests/test_c.py"
+    )
+    merged = contract.overlaid_tiers(main_list, head_list, {"tests/rails/test_ci_a.py"})
+    assert merged == _tiers(
+        "quick tests/rails/test_ci_a.py", "quick tests/test_b.py", "deep tests/test_c.py"
+    )
+
+
+@pytest.mark.parametrize(
+    "head_list",
+    [None, "quick\n", "fast tests/test_b.py\n", "quick tests/test_b.py extra\n"],
+    ids=["no list", "a line with no path", "a tier that is not one", "a line of three words"],
+)
+def test_a_head_tier_list_that_does_not_read_adds_none_of_its_lines(head_list: str | None) -> None:
+    main_list = _tiers("quick tests/rails/test_ci_a.py", "deep tests/test_b.py")
+    merged = contract.overlaid_tiers(main_list, head_list, {"tests/rails/test_ci_a.py"})
+    assert merged == _tiers("quick tests/rails/test_ci_a.py")
 
 
 def _report(tmp_path: Path, *cases: str, suite: str = 'name="pytest"') -> Path:
