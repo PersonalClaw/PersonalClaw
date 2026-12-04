@@ -110,6 +110,18 @@ MERGED_BY_OWNER = "you"
 MERGED_BY_LOOP = "the loop"
 
 
+def merge_decision(asks: bool, approved_tip: str, review_tip: str) -> str:
+    """Who merges a task's reviewed work now: ``"loop"`` for a loop that asks nobody (*asks*
+    False), ``"owner"`` when its owner approved the very commit the review read (*approved_tip*
+    equal to *review_tip*, neither empty), else ``"wait"``: nothing merges until it is asked again.
+    """
+    if not asks:
+        return "loop"
+    if approved_tip and review_tip and approved_tip == review_tip:
+        return "owner"
+    return "wait"
+
+
 def _no_identity_question(ws: str, then: str = "resume") -> str:
     """What the owner is told when git has no identity to commit as in the loop's workspace: the
     loop commits its work only under their own name, so it stops and asks for one, then *then*.
@@ -2356,12 +2368,13 @@ class CodeKind(LoopKindStrategy):
         if review.other and review.identity is not None:
             self._ask_about_another_name(loop, tid, task, review.identity, review.other, ctx)
             return True
-        if not posture.of(loop).asks:
-            return await self._reap_merge_done(loop, tid, task, ws, ctx, by=MERGED_BY_LOOP)
-        approved = self._approved_tip(loop.id, tid)
-        if approved and approved == review.tip:
-            return await self._reap_merge_done(loop, tid, task, ws, ctx, by=MERGED_BY_OWNER)
-        return False
+        decision = merge_decision(
+            posture.of(loop).asks, self._approved_tip(loop.id, tid), review.tip
+        )
+        if decision == "wait":
+            return False
+        by = MERGED_BY_LOOP if decision == "loop" else MERGED_BY_OWNER
+        return await self._reap_merge_done(loop, tid, task, ws, ctx, by=by)
 
     def _ask_about_another_name(
         self, loop: Loop, tid: str, task, identity: tuple[str, str], other: list[str], ctx
