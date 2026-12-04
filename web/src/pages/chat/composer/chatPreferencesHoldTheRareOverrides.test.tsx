@@ -3,8 +3,8 @@ import { render, screen, act, fireEvent, waitFor, within, renderHook, cleanup } 
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { EditorView } from '@codemirror/view'
-import { MotionGlobalConfig } from 'framer-motion'
 import { runState, runningState } from '../../../test/runState'
+import { skipMotion } from '../../../test/skipMotion'
 import type { ChatTurn } from '../chatTypes'
 import type { ChatStream } from '../useChatStream'
 import { describedBy } from '../../../test/describedBy'
@@ -103,10 +103,10 @@ const dialog = () => screen.getByRole('dialog', { name: 'Chat preferences' })
 let ChatPage: typeof import('../../ChatPage')['ChatPage']
 let AppearanceProvider: typeof import('../../../app/appearance')['AppearanceProvider']
 
+// The window's motion ends at once: what these cases read is that it closes and where the focus
+// goes, never its exit spring, which took a second of wall time each time it closed.
+skipMotion()
 beforeEach(async () => {
-  // The window's motion ends at once: what these cases read is that it closes and where the focus
-  // goes, never its exit spring, which took a second of wall time each time it closed.
-  MotionGlobalConfig.skipAnimations = true
   vi.stubGlobal('WebSocket', FakeSocket as unknown as typeof WebSocket)
   Element.prototype.scrollIntoView ??= () => {}
   if (typeof globalThis.IntersectionObserver === 'undefined') {
@@ -144,7 +144,7 @@ beforeEach(async () => {
   ;({ AppearanceProvider } = await import('../../../app/appearance'))
 })
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); MotionGlobalConfig.skipAnimations = false })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 async function open(navigate: (to: string) => void = () => {}) {
   render(<AppearanceProvider><ChatPage sub={SESSION} navigate={navigate} query={{}} setQuery={() => {}} /></AppearanceProvider>)

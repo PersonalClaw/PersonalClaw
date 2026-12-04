@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MotionGlobalConfig } from 'framer-motion'
 import { runState } from '../../test/runState'
+import { skipMotion } from '../../test/skipMotion'
 import { resetExplainQuestionForTests } from './hero/ExplainQuestion'
 
 // ── A picked follow-up chip stays where it was, and the caret goes to the composer ────────────
@@ -159,11 +159,8 @@ describe('a picked follow-up chip', () => {
 // as a page load does, nothing claimed or owed (`resetExplainQuestionForTests`), and the window's
 // motion ends at once: what is read is where the focus goes, never the exit spring.
 describe('the explain question on a new chat', () => {
-  beforeEach(() => {
-    resetExplainQuestionForTests()
-    MotionGlobalConfig.skipAnimations = true
-  })
-  afterEach(() => { MotionGlobalConfig.skipAnimations = false })
+  skipMotion()
+  beforeEach(() => { resetExplainQuestionForTests() })
 
   it('asks nothing while the new chat opens with a draft in its composer', async () => {
     // The 1.2 s the question would have settled and opened in pass on the test's clock.
