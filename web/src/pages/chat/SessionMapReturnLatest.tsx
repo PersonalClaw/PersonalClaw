@@ -34,10 +34,20 @@ import { spring } from '../../design/motion'
  *  once the reader leaves the newest message, and the words it used to carry are the accessible
  *  name (and the tooltip) rather than a label competing with the transcript. It is chrome, not
  *  content — `bg-surface/95` + `backdrop-blur-md` over the transcript, `border-outline-variant/50`,
- *  the arrow at `text-on-surface-var` brightening to `text-on-surface` on hover — and 32px, above
- *  SC 2.5.8's 24px floor. Entrance/exit ride `spring.spatialFast`, a gated getter, so
- *  `prefers-reduced-motion` collapses it through `design/motion`'s single off-switch
- *  (`reducedMotionAppWide.test.ts`) instead of a hand-rolled transition here.
+ *  the arrow at `text-on-surface-var` brightening to `text-on-surface` on hover — drawn 32px.
+ *  Entrance/exit ride `spring.spatialFast`, a gated getter, so `prefers-reduced-motion` collapses it
+ *  through `design/motion`'s single off-switch (`reducedMotionAppWide.test.ts`) instead of a
+ *  hand-rolled transition here.
+ *
+ *  🔑 THE TARGET IS 44 px AT EVERY WIDTH; THE CIRCLE IS DRAWN 32 px INSIDE IT. The button itself was
+ *  the 32 px circle, so on a phone it sat under the 44 x 44 a finger needs, and the UI matrix found
+ *  it there on every compact width (the chat detail tile, the Session Map's chat). The button is
+ *  now a transparent 44 px box and the face (the border, the fill, the blur, the hover) a 32 px
+ *  span centred in it, as `ui/IconButton` and `ui/Toggle` draw theirs, moved up by half the
+ *  difference (`-top-3.5` for `-top-2`) so the circle sits where it always sat. It floats over the
+ *  transcript rather than standing in a dense row, so the box is 44 px on a desktop too.
+ *  `chatOpensAtItsLatestMessage.spec.ts` scrolls a long chat up, measures the box at every
+ *  matrix width and presses it 2 px inside its top edge, outside the circle.
  */
 
 /** The one accessible name. The control "keeps its text accessible name", so this is also
@@ -73,8 +83,10 @@ export function SessionMapReturnLatest({ scrolledUp, onReturnToLatest }: Session
           aria-label={RETURN_TO_LATEST_LABEL}
           title={RETURN_TO_LATEST_LABEL}
           initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={spring.spatialFast}
-          className="absolute left-1/2 -top-2 z-20 -translate-x-1/2 inline-flex size-8 items-center justify-center rounded-full border border-outline-variant/50 bg-surface/95 text-on-surface-var shadow-md backdrop-blur-md transition-colors hover:bg-surface-high hover:text-on-surface">
-          <ArrowDown size={16} aria-hidden />
+          className="group/latest absolute left-1/2 -top-3.5 z-20 -translate-x-1/2 inline-flex size-11 items-center justify-center rounded-full text-on-surface-var transition-colors hover:text-on-surface">
+          <span data-return-latest-face className="inline-flex size-8 items-center justify-center rounded-full border border-outline-variant/50 bg-surface/95 shadow-md backdrop-blur-md transition-colors group-hover/latest:bg-surface-high">
+            <ArrowDown size={16} aria-hidden />
+          </span>
         </motion.button>
       )}
     </AnimatePresence>

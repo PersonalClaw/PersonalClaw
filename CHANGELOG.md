@@ -44,6 +44,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Fixed
 
+- **Jump to latest message, the round button a chat shows once you scroll up, is a 44 px target at every width: its 32 px circle is drawn inside a 44 px box, so on a phone it is the size a finger needs.**
 - **An approval's line about where a call reaches names each host the way the call's input shows it.**
 - **An off switch shows where its knob is, in both themes: the knob and a thin ring round the track are drawn in the muted text colour, where the knob used to vanish into the track.**
 - **In dark mode, the small grey chips (Apps' Default and First-party, the prompt palette's variables count, the triage digest's chip and a rule's "cooling off") read at AA contrast.**
