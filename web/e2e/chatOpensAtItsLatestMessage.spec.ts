@@ -1,4 +1,4 @@
-import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
+import { test, expect, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
 import { gotoRoute } from './helpers'
 import { idleRunState } from '../src/lib/workPhase'
 
@@ -168,6 +168,75 @@ test.describe('a chat opens at its latest message', () => {
       expect(Math.abs(after.top - before.top), `the view moved from where the owner put it: ${JSON.stringify({ before, after })}`).toBeLessThanOrEqual(2)
       expect(after.gap, `the view snapped back to the end: ${JSON.stringify(after)}`).toBeGreaterThan(200)
       await expectAskedSigned(page, asked)
+    })
+  }
+})
+
+// ── SCROLLED UP, "JUMP TO LATEST MESSAGE" IS A 44 px TARGET AT EVERY WIDTH ────────────────────────
+//
+// Once the owner scrolls a chat up, the chat offers the way back to its latest message: a round
+// button above the composer. It is a 44 x 44 target at every width the UI matrix reads, though the
+// circle it draws is 32 px, and a press inside the box but outside the circle still takes the view
+// back to the end. It was the 32 px circle, so the matrix found it under 44 px on every compact width
+// of the chat detail tile, on the runs where the button happened to be showing.
+//
+// Closest existing test: "a scroll up while the chat loads stays where the owner put it", above: the
+// same chat, scrolled up the same way. It is not extended because it holds the reply's image back and
+// reads the view across the image's arrival, at two widths; the target is read once the chat has
+// settled, at all six of the matrix's widths, and each width there would wait the image out for
+// nothing. The size does not depend on the theme, so one theme is read.
+
+const LATEST = 'Jump to latest message'
+const MIN_TARGET = 44
+
+interface Box { x: number; y: number; width: number; height: number }
+
+/** The element's box once two reads a frame apart agree: where it rests, not where an entrance left
+ *  it on the frame it first showed. */
+async function restingBox(el: Locator): Promise<Box> {
+  let box = null as Box | null
+  await expect.poll(async () => {
+    const first = await el.boundingBox()
+    await frames(el.page())
+    box = await el.boundingBox()
+    return !!first && JSON.stringify(first) === JSON.stringify(box)
+  }, { message: 'the box never held still' }).toBe(true)
+  if (!box) throw new Error('no box')
+  return box
+}
+
+test.describe('scrolled up, Jump to latest message is a 44 px target at every width', () => {
+  for (const width of [1440, 1024, 768, 412, 390, 320] as const) {
+    test(`${width}px — the button is at least ${MIN_TARGET} px each way, and a press outside its circle takes the view back`, async ({ page }) => {
+      // The matrix's heights: the phone's 844 below the large breakpoint, the desktop's 900 at it and up.
+      await page.setViewportSize({ width, height: width < 1024 ? 844 : 900 })
+      // Reduced motion collapses the button's entrance (a rise from 6 px below and a fade, on a spring
+      // that overshoots) through `design/motion`'s one gate, so its box is read where it rests.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await pinTheChat(page, 0)
+      await gotoRoute(page, `chat/${KEY}`)
+      await turnsDrawn(page)
+      await expectAtEnd(page, 'once its turns are drawn')
+      const latest = page.getByRole('button', { name: LATEST })
+      await expect(latest, 'premise: at the end of the conversation there is nothing to return to').toHaveCount(0)
+      const scroller = await page.locator('[data-transcript-scroll]').boundingBox()
+      if (!scroller) throw new Error('no transcript scroller box')
+      await page.mouse.move(scroller.x + scroller.width / 2, scroller.y + scroller.height / 2)
+      await page.mouse.wheel(0, -1200)
+      await expect(latest, 'scrolled up, the chat offers the way back to its latest message').toBeVisible()
+      const box = await restingBox(latest)
+      expect(box.width, `the button is ${box.width} x ${box.height} px`).toBeGreaterThanOrEqual(MIN_TARGET - 0.5)
+      expect(box.height, `the button is ${box.width} x ${box.height} px`).toBeGreaterThanOrEqual(MIN_TARGET - 0.5)
+      // 2 px inside the box's top edge, at its centre: in the 44 px target and outside the circle it
+      // draws, read from the circle itself just before the press.
+      const at = { x: box.x + box.width / 2, y: box.y + 2 }
+      const face = await restingBox(latest.locator('[data-return-latest-face]'))
+      const inside = (b: Box) => at.x >= b.x && at.x <= b.x + b.width && at.y >= b.y && at.y <= b.y + b.height
+      expect(inside(box), `premise: the press at ${JSON.stringify(at)} is inside the button ${JSON.stringify(box)}`).toBe(true)
+      expect(inside(face), `premise: the press at ${JSON.stringify(at)} is outside the circle ${JSON.stringify(face)}`).toBe(false)
+      await page.mouse.click(at.x, at.y)
+      await expect(latest, 'the press took the view back to the latest message, so there is nothing left to return to').toHaveCount(0)
+      expect((await readScroll(page)).gap, 'the view is back within the distance that offers the way back').toBeLessThanOrEqual(240)
     })
   }
 })
