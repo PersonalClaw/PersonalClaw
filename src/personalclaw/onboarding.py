@@ -104,6 +104,8 @@ def default_state() -> dict[str, Any]:
         # just before its window opens (``POST /api/onboarding/explain``), or answered by the
         # owner's ``agent.explain`` set through the config PATCH, so it is asked once.
         "explain_asked": False,
+        # The one Inbox note a start leaves when YOLO is on until you turn it off (`yolo_switch`).
+        "yolo_lasting_noted": False,
     }
 
 
@@ -156,6 +158,8 @@ def _sanitize(raw: Any) -> dict[str, Any]:
 
     if isinstance(raw.get("explain_asked"), bool):
         state["explain_asked"] = raw["explain_asked"]
+    if isinstance(raw.get("yolo_lasting_noted"), bool):
+        state["yolo_lasting_noted"] = raw["yolo_lasting_noted"]
 
     # A finished run holds no draft whatever the file says (see `merge_onboarding_state`).
     if state["step"] != "done":
@@ -213,7 +217,13 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
     if not isinstance(patch, dict):
         raise ValueError("Body must be a JSON object")
 
-    known = {"step", "essentials", "first_success", "name_draft", "explain_asked"}
+    known = {
+        "step",
+        "essentials",
+        "first_success",
+        "name_draft",
+        "explain_asked",
+    }
     unknown = sorted(set(patch) - known)
     if unknown:
         raise ValueError(f"Unknown field(s): {', '.join(repr(k) for k in unknown)}")
@@ -270,3 +280,14 @@ def merge_onboarding_state(patch: Any) -> dict[str, Any]:
 
     _save_entity_settings(_ENTITY, state)
     return state
+
+
+def mark_yolo_lasting_noted() -> None:
+    """Record that a start has left the note saying YOLO is on until the owner turns it off
+    (``dashboard.server``). Server-only: no request writes it, so no client can turn the note off,
+    and :func:`merge_onboarding_state` refuses it as an unknown field."""
+    from personalclaw.providers.entity_routes import _save_entity_settings
+
+    state = load_onboarding_state()
+    state["yolo_lasting_noted"] = True
+    _save_entity_settings(_ENTITY, state)

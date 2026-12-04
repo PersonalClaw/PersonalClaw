@@ -232,3 +232,64 @@ def test_an_incident_leaves_her_setting_alone(home):
         assert _stored(home).get("yolo") is True
     finally:
         incident.resume(by="owner")
+
+
+def test_the_first_start_with_yolo_lasting_leaves_one_note(home):
+    """Information only: it turns nothing on or off, and a second start leaves no second note."""
+    from types import SimpleNamespace
+
+    from personalclaw.dashboard import server
+
+    notes: list[tuple] = []
+    state = SimpleNamespace(
+        enable_yolo=lambda **kw: trust_mode.enable_yolo(**kw),
+        notify=lambda *a, **kw: notes.append(a),
+    )
+    _settings(home, yolo=True)
+    server._apply_startup_yolo(state, AppConfig.load())
+    trust_mode.disable_yolo()
+    server._apply_startup_yolo(state, AppConfig.load())
+    assert notes == [("info", *server.LASTING_YOLO_NOTE)]
+    assert trust_mode.yolo_from_config()
+
+
+def test_a_start_without_yolo_leaves_no_note(home):
+    from types import SimpleNamespace
+
+    from personalclaw.dashboard import server
+
+    notes: list[tuple] = []
+    state = SimpleNamespace(enable_yolo=lambda **kw: None, notify=lambda *a, **kw: notes.append(a))
+    _settings(home)
+    server._apply_startup_yolo(state, AppConfig.load())
+    assert notes == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lasting", [True, False])
+async def test_the_status_says_whether_yolo_lasts_until_she_turns_it_off(home, tmp_path, lasting):
+    """What the chip and Settings read: on until turned off from Settings, or a timed day."""
+    from chat_test_helpers import _api_app
+
+    from personalclaw.dashboard.handlers import api_status
+
+    if lasting:
+        _lasting_on(home)
+    else:
+        _settings(home)
+        trust_mode.enable_yolo()
+    app = _api_app(_make_state(tmp_path))
+    app.router.add_get("/api/status", api_status)
+    async with TestClient(TestServer(app)) as client:
+        status = await (await client.get("/api/status")).json()
+    assert status["yolo"] is True and status["yolo_lasting"] is lasting
+    assert (status["yolo_expires_in"] is None) is lasting
+
+
+def test_no_request_can_turn_the_note_off(home):
+    """The marker is the gateway's alone: the onboarding PATCH refuses it as an unknown field."""
+    from personalclaw import onboarding
+
+    with pytest.raises(ValueError, match="Unknown field"):
+        onboarding.merge_onboarding_state({"yolo_lasting_noted": True})
+    assert onboarding.load_onboarding_state()["yolo_lasting_noted"] is False

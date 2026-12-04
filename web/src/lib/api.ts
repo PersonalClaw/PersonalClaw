@@ -6590,6 +6590,8 @@ export interface DashboardStatus {
    *  update already in progress. */
   update_progress?: { step: string; detail?: string } | null
   yolo?: boolean; yolo_expires_in?: number
+  /** On until you turn it off: `agent.yolo` is set (Settings › Agent defaults › YOLO mode). */
+  yolo_lasting?: boolean
   os_type?: string; arch?: string; cpu_count?: number; mem_total_gb?: number
   stats?: SystemAgentStats
 }
@@ -7121,6 +7123,9 @@ export interface OnboardingState {
   /** Whether "How should I explain things?" was asked (claimed just before its window opened, or
    *  answered), so it is asked once. */
   explain_asked?: boolean
+  /** Set once a start has left the note that YOLO is on until you turn it off. Read only: the
+   *  gateway sets it, and the onboarding PATCH refuses it. */
+  yolo_lasting_noted?: boolean
 }
 /** `name_draft` in `onboarding.json` (`_NAME_DRAFT_SCHEMA` in `personalclaw/onboarding.py`). */
 export interface OnboardingNameDraft { name: string; handle: string; handle_touched: boolean }

@@ -42,7 +42,7 @@ export const PERMISSION_MODES: Mode<ApprovalMode>[] = [
   { id: 'trust_reads', label: 'Trust reads', icon: Eye, hint: 'read-only shell commands run without asking too' },
   { id: 'trust', label: 'Trust', icon: ShieldCheck, hint: 'auto-approve every tool in this chat' },
   // Approvals switched off, beside the shields of the others; the bolt is Automations'.
-  { id: 'yolo', label: 'YOLO', icon: ShieldOff, hint: 'auto-approve everywhere; auto-expires, re-enable to extend' },
+  { id: 'yolo', label: 'YOLO', icon: ShieldOff, hint: 'auto-approve everywhere for a day; pick it again to extend' },
 ]
 
 /** The task modes, orthogonal to the permission mode: which tools run and how the agent frames the

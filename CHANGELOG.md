@@ -36,6 +36,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **A new install starts with safer defaults, and an existing one keeps its own. On a home no PersonalClaw has served, unattended work stops for the day at $20.00 of model spend, and an unattended run on an external runner needs a verified adapter. Setup and its recap name the cap and where to change it or set 0 to remove it. `personalclaw doctor` says whether the home began as a new install. An upgrade is never treated as one: its settings are left byte for byte as they were.**
 - **A new loop starts Attended: its planner's and workers' tool calls ask you, as a chat's do, until you pick Unattended on the Execution boundary pill beside the loop's input. Loops you already made keep their Mode, and editing one brings its Mode back with it.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
+- **YOLO says how long it lasts. The corner's chip says "On until you turn it off" when it's on from Settings, or the time a chat's day ends; Settings' YOLO mode says when a chat has it on for a day; a chat's YOLO says it lasts a day. The first start with YOLO on from Settings leaves one Inbox note saying where to turn it off.**
 
 ### Fixed
 

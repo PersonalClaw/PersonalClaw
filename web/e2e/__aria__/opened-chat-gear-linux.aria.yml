@@ -58,7 +58,7 @@
     - menuitemradio "Normal" [checked]: Normal a tool that only reads runs; the rest ask when they need approval
     - menuitemradio "Trust reads": Trust reads read-only shell commands run without asking too
     - menuitemradio "Trust": Trust auto-approve every tool in this chat
-    - menuitemradio "YOLO": YOLO auto-approve everywhere; auto-expires, re-enable to extend
+    - menuitemradio "YOLO": YOLO auto-approve everywhere for a day; pick it again to extend
   - group "Memory":
     - menuitemradio "Persistent" [checked]: Persistent Remember across sessions
     - menuitemradio "Temporary": Temporary No memory read or written, and forgotten when the session ends

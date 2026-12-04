@@ -51,16 +51,6 @@
   - button "Branch from here"
   - button "Speak"
   - status
-  - status
-  - status
-  - textbox "Message input"
-  - button "Add to message"
-  - button "Agent"
-  - 'button "Model: Auto"': Auto
-  - button "Chat preferences"
-  - button "Voice input"
-  - button "Hands-free voice"
-  - button "Send message" [disabled]
   - region "Read up on LSM trees":
     - heading "Read up on LSM trees" [level=#]
     - text: Under the work
@@ -75,6 +65,16 @@
       - term: State
       - definition: Done
       - paragraph: LSM trees trade read cost for write throughput.
+  - status
+  - status
+  - textbox "Message input"
+  - button "Add to message"
+  - button "Agent"
+  - 'button "Model: Auto"': Auto
+  - button "Chat preferences"
+  - button "Voice input"
+  - button "Hands-free voice"
+  - button "Send message" [disabled]
   - region "Activity":
     - separator "Resize panel — arrow keys to resize"
     - heading "Activity" [level=#]
