@@ -3,6 +3,7 @@ import { render, screen, act, fireEvent, waitFor, within, renderHook, cleanup } 
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { EditorView } from '@codemirror/view'
+import { MotionGlobalConfig } from 'framer-motion'
 import { runState, runningState } from '../../../test/runState'
 import type { ChatTurn } from '../chatTypes'
 import type { ChatStream } from '../useChatStream'
@@ -103,6 +104,9 @@ let ChatPage: typeof import('../../ChatPage')['ChatPage']
 let AppearanceProvider: typeof import('../../../app/appearance')['AppearanceProvider']
 
 beforeEach(async () => {
+  // The window's motion ends at once: what these cases read is that it closes and where the focus
+  // goes, never its exit spring, which took a second of wall time each time it closed.
+  MotionGlobalConfig.skipAnimations = true
   vi.stubGlobal('WebSocket', FakeSocket as unknown as typeof WebSocket)
   Element.prototype.scrollIntoView ??= () => {}
   if (typeof globalThis.IntersectionObserver === 'undefined') {
@@ -140,7 +144,7 @@ beforeEach(async () => {
   ;({ AppearanceProvider } = await import('../../../app/appearance'))
 })
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); MotionGlobalConfig.skipAnimations = false })
 
 async function open(navigate: (to: string) => void = () => {}) {
   render(<AppearanceProvider><ChatPage sub={SESSION} navigate={navigate} query={{}} setQuery={() => {}} /></AppearanceProvider>)
@@ -330,7 +334,8 @@ describe('the Chat preferences window', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chat preferences' })).toBeNull())
     type('/help')
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    // The first send's Sent bloom (620 ms) may still be on the button: it is Send again after it.
+    fireEvent.click(await screen.findByRole('button', { name: 'Send message' }))
     expect((await screen.findAllByText(/\/preferences/, { selector: '[data-transcript-turn] *' })).length).toBeGreaterThan(0)
     expect(called('sendChat')).toEqual([])
   })
