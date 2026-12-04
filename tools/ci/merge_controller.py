@@ -3152,7 +3152,8 @@ def _untaken_red(get: Get, repo: str, run: Run) -> bool:
 # the entry; the poster's ``rerun`` job reruns those jobs, waits for that attempt and wakes the
 # poster for it; and attempt 2 is judged by main's verdict in its ``results``, which names the
 # keys red only on attempt 1 (``verdict.EARLIER_NOTICE``). That attempt's red is excused only when
-# those keys are exactly the jobs the poster's own note names. Any other end posts attempt 1's red.
+# those keys are exactly the jobs the poster's own note names. Any other end posts attempt 1's red,
+# once no rerun attempt still runs before the note's deadline: the fallback waits for one.
 #
 # A red only for jobs no runner took (GitHub cancels a hosted job no runner took about 15 minutes
 # after it is created) ran nothing of the change, so it reruns in place without a flake-class red
@@ -3168,10 +3169,12 @@ RERUN_FENCE = "merge-verdict-rerun"
 #: bound again): less, and the red posts at once for a re-enqueue, as before.
 RERUN_FLOOR_MINUTES = 45
 RERUN_MARGIN_MINUTES = 15
-#: A note's deadline is this far before the queue's limit, so the fallback posts its red before
-#: GitHub times the entry out (merge-verdict.yml's ``rerun-fallback``, bounded at 10 minutes).
+#: A note's deadline is this far before the queue's limit, so the fallback (merge-verdict.yml's
+#: ``rerun-fallback``), whose wait for a rerun attempt still running ends there, posts its red
+#: before GitHub times the entry out.
 RERUN_FALLBACK_MINUTES = 12
-#: The poller never waits longer than this, under its job's 100-minute bound, and its pause.
+#: The poller, and the fallback behind it, never wait longer than this, under each job's
+#: 100-minute bound, and their pause.
 RERUN_POLL_MINUTES = 95
 RERUN_POLL_SECONDS = 30
 #: A rerun whose failed jobs are only jobs no runner took (GitHub's hosted pool had none to give,
@@ -3410,15 +3413,7 @@ def _rerun_plan(
         )
     limit = queue_check_minutes(get, repo)
     raw = _read(get, f"/repos/{repo}/actions/runs/{run.id}")
-    commit = _read(get, f"/repos/{repo}/git/commits/{sha}")
-    committer = commit.get("committer") if isinstance(commit, Mapping) else None
-    times = [
-        _moment(raw.get("created_at") if isinstance(raw, Mapping) else None),
-        _moment(committer.get("date") if isinstance(committer, Mapping) else None),
-    ]
-    if any(t is None for t in times):
-        raise Unread(f"run {run.id} or its queue commit {sha} names no time it began")
-    start = min(t for t in times if t is not None)
+    start = _queue_start(get, repo, run.id, raw, sha)
     longest = max((_job_time(j, "completed_at") - _job_time(j, "started_at") for j in red))
     left = start + datetime.timedelta(minutes=limit) - _clock()
     need = max(
@@ -3434,6 +3429,20 @@ def _rerun_plan(
         )
     deadline = start + datetime.timedelta(minutes=limit - RERUN_FALLBACK_MINUTES)
     return RerunNote(run.id, deadline, tuple(sorted(names)))
+
+
+def _queue_start(get: Get, repo: str, run_id: int, raw: object, sha: str) -> datetime.datetime:
+    """The earlier of run *run_id*'s creation (*raw*, as read) and its queue commit *sha*'s
+    commit time: where the queue's check limit is counted from."""
+    commit = _read(get, f"/repos/{repo}/git/commits/{sha}")
+    committer = commit.get("committer") if isinstance(commit, Mapping) else None
+    times = [
+        _moment(raw.get("created_at") if isinstance(raw, Mapping) else None),
+        _moment(committer.get("date") if isinstance(committer, Mapping) else None),
+    ]
+    if any(t is None for t in times):
+        raise Unread(f"run {run_id} or its queue commit {sha} names no time it began")
+    return min(t for t in times if t is not None)
 
 
 def _rerun_posting(
@@ -4081,16 +4090,114 @@ def rerun_in_place(
     return ""
 
 
+#: Who a rerun the poller asks with its job's token is triggered by: GitHub raises no wake when
+#: such an attempt completes, while one a person asked raises its own.
+_JOB_TOKEN_ACTOR = "github-actions[bot]"
+
+
+def _running_attempt(raw: object) -> tuple[int, str, bool] | None:
+    """Run *raw*'s latest attempt, its queue commit and whether a person asked it, when that
+    attempt is one of the note's reruns (2 to :data:`RERUN_LAST_ATTEMPT`) and not completed;
+    else ``None``. An attempt whose trigger is unread is taken as the poller's own."""
+    if not isinstance(raw, Mapping) or raw.get("status") == "completed":
+        return None
+    attempt, head = _int(raw.get("run_attempt")), raw.get("head_sha")
+    if attempt is None or not 2 <= attempt <= RERUN_LAST_ATTEMPT:
+        return None
+    if not isinstance(head, str) or not _SHA.fullmatch(head):
+        return None
+    actor = raw.get("triggering_actor")
+    login = actor.get("login") if isinstance(actor, Mapping) else None
+    return attempt, head, isinstance(login, str) and login != _JOB_TOKEN_ACTOR
+
+
 def rerun_ended(
-    get: Get, repo: str, run_id: int, controller_revision: str, queue: Queue | None
+    get: Get,
+    repo: str,
+    run_id: int,
+    controller_revision: str,
+    queue: Queue | None,
+    *,
+    sleep: Callable[[float], None] | None = None,
+    poll: Get | None = None,
 ) -> Outcome:
     """The poster's ``rerun-fallback`` (``decide --rerun-ended``): the rerun job did not end with
     its wake. Its last rerun attempt, when it has completed, is judged as its wake would have
     judged it; else attempt 1's red posts, saying its rerun ended. Either posts only while the
-    App's newest verdict on the queue commit is the run's note (:func:`decide_queue`)."""
-    run = read_run(get, repo, run_id)
-    if isinstance(run, Run) and 2 <= run.attempt <= RERUN_LAST_ATTEMPT:
-        return decide_queue(get, repo, run, controller_revision, queue)
+    App's newest verdict on the queue commit is the run's note (:func:`decide_queue`).
+
+    The rerun job can end before its attempt does: a rerun asked by hand made GitHub refuse its
+    own, or the job was cancelled or lost its runner. Attempt 1's red then would drop an entry
+    whose rerun can still pass, so while that attempt runs before the note's deadline nothing
+    posts. With *sleep* (the fallback) it waits, as the poller would have: the note read once,
+    the run read again every :data:`RERUN_POLL_SECONDS` through *poll* (its own reader, so the
+    judgment after the wait has every retry of *get*'s), a read that gives no answer read again.
+    Once the attempt completes it is judged, unless a person asked it: its own wake judges that
+    one, so nothing judges it twice. Once the note's deadline passes, or the wait's own bound of
+    :data:`RERUN_POLL_MINUTES` before it, attempt 1's red posts, inside the queue's limit. While
+    the note is unread, the wait ends where its deadline would fall: :data:`RERUN_FALLBACK_MINUTES`
+    before the queue's limit, from the run's start (:func:`_queue_start`). With no *sleep* (the
+    sweep, past a note's deadline), it never waits."""
+    poll = poll or get
+    path = f"/repos/{repo}/actions/runs/{run_id}"
+    note: RerunNote | None = None
+    until: datetime.datetime | None = None
+    #: Where the note's deadline falls, read only while the note is unread.
+    cap: datetime.datetime | None = None
+    by_hand = False
+    while True:
+        try:
+            raw = _read(poll, path)
+            run = read_run(lambda _path: raw, repo, run_id)
+        except Unread as exc:
+            if until is None:
+                raise
+            why = f"run {run_id} is unread while its rerun ran: {exc}"
+        else:
+            if isinstance(run, Run) and 2 <= run.attempt <= RERUN_LAST_ATTEMPT:
+                if until is not None and by_hand:
+                    return Outcome(
+                        why=f"run {run_id}'s attempt {run.attempt}, asked by hand, has completed:"
+                        " its own wake judges it"
+                    )
+                return decide_queue(get, repo, run, controller_revision, queue)
+            if queue is None or (running := _running_attempt(raw)) is None:
+                break
+            attempt, head, by_hand = running
+            why = f"run {run_id}'s attempt {attempt} is {raw.get('status')!r}"
+            if note is None:
+                try:
+                    read = rerun_note(_newest_verdict(poll, repo, head, queue.app))
+                except Unread as exc:
+                    why += f", its note unread: {exc}"
+                else:
+                    if read is None or read.run_id != run_id:
+                        break
+                    note = read
+            if note is not None:
+                if _clock() >= note.deadline:
+                    break
+                why += f" before its note's deadline, {_stamp(note.deadline)}"
+            elif sleep is not None:
+                # Unread, the note cannot end the wait: its deadline, counted as the note counts
+                # it, does, so attempt 1's red still posts inside the queue's limit.
+                if cap is None:
+                    try:
+                        limit = queue_check_minutes(poll, repo)
+                        cap = _queue_start(poll, repo, run_id, raw, head) + datetime.timedelta(
+                            minutes=limit - RERUN_FALLBACK_MINUTES
+                        )
+                    except Unread as exc:
+                        why += f", the queue's limit unread: {exc}"
+                if cap is not None and _clock() >= cap:
+                    break
+        if sleep is None:  # the sweep's call: its first read, unread, has raised above
+            return Outcome(why=f"{why}: its wake or the sweep judges it")
+        if until is None:
+            until = _clock() + datetime.timedelta(minutes=RERUN_POLL_MINUTES)
+        elif _clock() >= until:
+            break
+        sleep(RERUN_POLL_SECONDS)
     raw = _read(get, f"/repos/{repo}/actions/runs/{run_id}/attempts/1")
     if not isinstance(raw, Mapping) or raw.get("status") != "completed":
         return Outcome(why=f"attempt 1 of run {run_id} is not a completed run to judge")
@@ -4326,7 +4433,14 @@ def main(
             elif args.rerun_ended is not None:
                 outcomes = [
                     rerun_ended(
-                        reader, args.repo, args.rerun_ended, args.controller_revision, queue
+                        reader,
+                        args.repo,
+                        args.rerun_ended,
+                        args.controller_revision,
+                        queue,
+                        sleep=time.sleep,
+                        # The wait's reads spend a reader's retries of their own.
+                        poll=get or merge_verdict.github_get(API, token),
                     )
                 ]
             elif args.head is not None:

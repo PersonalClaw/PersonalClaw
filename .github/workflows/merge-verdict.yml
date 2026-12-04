@@ -354,8 +354,15 @@ jobs:
   # rerun did not end with its wake sent: refused, past the note's deadline, timed out or
   # cancelled. Judge the queue commit again with its rerun ended: attempt 2's verdict when it
   # has completed, else attempt 1's red, so the queue drops the entry and the lane re-enqueues
-  # it as before. It posts only while the note is the queue commit's newest verdict, so a rerun
-  # never stays in progress for good. Never for a poster run that names no run to rerun.
+  # it as before. A rerun attempt still running before the note's deadline (one asked by hand,
+  # or rerun's own after it was cancelled) is waited for first, as rerun would have, for up to
+  # the controller's 95-minute poll bound, with this job's bound holding that and a judgment:
+  # rerun's own attempt is judged once it completes (it raises no wake), one asked by hand is
+  # left to its own wake, and past the note's deadline, 12 minutes before the queue's limit (where
+  # that deadline would fall, from the run's start, while the note is unread), or the wait's
+  # bound, attempt 1's red posts inside that limit. It posts only while the note is
+  # the queue commit's newest verdict, so a rerun never stays in progress for good. Never for a
+  # poster run that names no run to rerun.
   rerun-fallback:
     needs: [post, rerun]
     if: >-
@@ -385,7 +392,7 @@ jobs:
     # post's reads: main's tip, both trees and the comparison; the run, every attempt's jobs and
     # the run's artifact digests; CodeQL's analyses on main and the open alerts.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 110
     environment: ci-controller
     permissions:
       contents: read
