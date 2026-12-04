@@ -50,6 +50,9 @@ from personalclaw.evals.candidate_score import CandidateScore
 from personalclaw.guardrails import calls as calls_mod
 from personalclaw.workflows import scope as scope_mod
 
+pytestmark = pytest.mark.quick
+
+
 TEMPLATE = "optimize-harness"
 TARGET = "code-project"
 
