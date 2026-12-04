@@ -1,8 +1,10 @@
 import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 import { census } from './src/test/domCensus'
 import { indexTree } from './src/test/sourceTreeIndex'
+import { otherTier, TIER_LIST } from './src/test/tiers'
 
 // Vitest config for the web app's unit/component tests. Kept separate from
 // vite.config.ts (which carries the dev-server proxy/token plumbing that has no
@@ -28,6 +30,24 @@ const NODE_FILES = census(WEB, TREE[join(WEB, 'src')]).node
  *  jsdom window is the context's global), so they run on the forks pool, a process each: just the
  *  one test that `tab.reload` is the browser's own reload, which every other test spies on. */
 const FORKS_FILES = ['src/lib/tab.test.ts']
+
+/** The tier this run keeps (`src/test/tiers.ts`: a file's line in `src/test/tiers.txt`, or its
+ *  own `// @tier` tag): `PCLAW_TIER=quick` leaves every deep file out of every project,
+ *  `PCLAW_TIER=deep` every quick one; unset, the run keeps both. A run of one tier refuses to start
+ *  unless every test file has exactly one tier. */
+const TEST_FILES = TREE[join(WEB, 'src')]
+  .map((path) => relative(WEB, path).split(sep).join('/'))
+  .filter((path) => /\.(test|spec)\.tsx?$/.test(path))
+const OTHER_TIER: string[] =
+  process.env.PCLAW_TIER === undefined
+    ? []
+    : otherTier(
+        process.env.PCLAW_TIER,
+        readFileSync(join(WEB, TIER_LIST), 'utf8'),
+        TEST_FILES,
+        (path) => readFileSync(join(WEB, path), 'utf8'),
+        TIER_LIST,
+      )
 
 /** What every project shares. */
 const shared = {
@@ -110,7 +130,7 @@ export default defineConfig({
           vmMemoryLimit: '1GB',
           setupFiles: ['./src/test/resetModuleState.ts', './src/test/setup.ts'],
           include: ['src/**/*.{test,spec}.{ts,tsx}'],
-          exclude: [...NODE_FILES, ...FORKS_FILES],
+          exclude: [...NODE_FILES, ...FORKS_FILES, ...OTHER_TIER],
         },
       },
       {
@@ -121,6 +141,7 @@ export default defineConfig({
           environment: 'node',
           setupFiles: ['./src/test/resetModuleState.ts'],
           include: NODE_FILES,
+          exclude: OTHER_TIER,
         },
       },
       {
@@ -132,6 +153,7 @@ export default defineConfig({
           // The default forks pool: each file in a process of its own, its globals Node's own.
           setupFiles: ['./src/test/resetModuleState.ts', './src/test/setup.ts'],
           include: FORKS_FILES,
+          exclude: OTHER_TIER,
         },
       },
     ],

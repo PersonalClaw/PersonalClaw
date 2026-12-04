@@ -1,0 +1,57 @@
+# Every browser journey and its tier: one line each, `<quick|deep> <path from web/>`, then an
+# optional `# note`, sorted by path.
+#
+# quick is the render smoke: the built bundle mounts every route with no gateway behind it. Every
+# other journey is deep. `PCLAW_TIER=quick|deep` keeps one tier's specs in every project
+# (playwright.config.ts). A new spec says its tier in a line of its own instead
+# (`// @tier deep — why`). Each spec has exactly one: a run of one tier refuses to start while a
+# spec has neither, has both, has two lines here, or a line names a spec that is gone.
+
+deep  e2e/a11y.spec.ts
+deep  e2e/aChatTitleStartsFlushWithTheRail.spec.ts
+deep  e2e/aDraftAndAWaitingSendSurviveAReload.spec.ts
+deep  e2e/aNewChatScrollsOnAPhone.spec.ts
+deep  e2e/aNewInstallOpensOnAuto.spec.ts
+deep  e2e/aProjectsPageScrolls.spec.ts
+deep  e2e/aWidgetActionWaitsForYourPress.spec.ts
+deep  e2e/agentsBand.spec.ts
+deep  e2e/anIconButtonIsATargetOnAPhone.spec.ts
+deep  e2e/appSurface.spec.ts
+deep  e2e/buddyPlayground.spec.ts
+deep  e2e/chat.spec.ts
+deep  e2e/chatHalo.spec.ts
+deep  e2e/chatHeaderGeometry.spec.ts
+deep  e2e/chatHistoryBoardCard.spec.ts
+deep  e2e/chatInspectorGeometry.spec.ts
+deep  e2e/chatOpensAtItsLatestMessage.spec.ts
+deep  e2e/chatSplit.spec.ts
+deep  e2e/chatTurnStatus.spec.ts
+deep  e2e/compatibilityFixtures.spec.ts
+deep  e2e/composerFooterGeometry.spec.ts
+deep  e2e/composerStageSettles.spec.ts
+deep  e2e/deployedArtifacts.spec.ts
+deep  e2e/explanationsRow.spec.ts
+deep  e2e/focusAndReadingModes.spec.ts
+deep  e2e/idleCost.spec.ts
+deep  e2e/keyboard.spec.ts
+deep  e2e/mathStaysInItsBox.spec.ts
+deep  e2e/needsYou.spec.ts
+deep  e2e/nonAxeA11yChecks.spec.ts
+deep  e2e/onboardingGeometry.spec.ts
+deep  e2e/pwa.spec.ts
+deep  e2e/sessionMap.spec.ts
+deep  e2e/settingsRowsFitAPhone.spec.ts
+deep  e2e/sidebarHoldsItsPlace.spec.ts
+deep  e2e/sidebarShell.spec.ts
+quick e2e/smoke.spec.ts
+deep  e2e/staleWrite.spec.ts
+deep  e2e/streamStall.spec.ts
+deep  e2e/surfaceMatrix.control.spec.ts
+deep  e2e/surfaces.spec.ts
+deep  e2e/theCodeStripFitsAPhone.spec.ts
+deep  e2e/theLibraryTabsFitAPhone.spec.ts
+deep  e2e/theProjectsTitleReadsWholeOnAPhone.spec.ts
+deep  e2e/theSidebarsNameStaysCentred.spec.ts
+deep  e2e/threadRailGeometry.spec.ts
+deep  e2e/updatedInterface.spec.ts
+deep  e2e/visual.spec.ts

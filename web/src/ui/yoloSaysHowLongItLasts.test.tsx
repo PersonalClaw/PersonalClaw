@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @tier deep — past the quick budget, like its siblings theCornerSaysWhenYoloIsOn and yoloTileAsksFirst
 // YOLO is one state, and wherever it shows it says how long it lasts. The corner's chip opens on
 // "On until you turn it off." while Settings' YOLO mode is on, and on the time a chat's day ends
 // otherwise. Settings' YOLO mode row says a chat's day while one runs, and nothing extra when it is

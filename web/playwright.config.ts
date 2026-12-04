@@ -1,7 +1,8 @@
-import { defineConfig, devices } from '@playwright/test'
-import { readdirSync } from 'node:fs'
+import { defineConfig, devices, type Project } from '@playwright/test'
+import { readdirSync, readFileSync } from 'node:fs'
 import { ALONE_HOMES, ALONE_SPECS, SPEC_ISOLATION, STATEFUL_SPECS, homeOf, seededOrder, unclassified } from './e2e/isolation'
 import { RUN_TIMEZONE, choosePlaces, cleanUpRunAtExit, gatewayEnvPrefix } from './e2e/runPlaces'
+import { E2E_TIER_LIST, otherTier } from './src/test/tiers'
 
 // ── Playwright visual-regression + a11y harness ────────────────────────────
 // The SAFETY RAIL for design-system consistency work: every
@@ -265,6 +266,23 @@ if (SECOND_PASS.length !== 2) {
 }
 const fileMatcher = (files: readonly string[]) => files.map((f) => new RegExp(`(^|/)${f.replace(/\./g, '\\.')}$`))
 
+// The tier this run keeps (`src/test/tiers.ts`: a spec's line in `e2e/tiers.txt`, or its own
+// `// @tier` tag): `PCLAW_TIER=quick` keeps the render smoke and `PCLAW_TIER=deep` every other
+// journey, in every project; unset, every spec runs as it always has. A run of one tier refuses to
+// start unless every spec has exactly one tier.
+const OTHER_TIER = fileMatcher(
+  otherTier(
+    process.env.PCLAW_TIER,
+    readFileSync(`./${E2E_TIER_LIST}`, 'utf8'),
+    SPECS.map((f) => `e2e/${f}`),
+    (path) => readFileSync(`./${path}`, 'utf8'),
+    E2E_TIER_LIST,
+  ),
+)
+/** *project* with the other tier's specs left out beside its own `testIgnore`. */
+const inTier = (project: Project): Project =>
+  OTHER_TIER.length === 0 ? project : { ...project, testIgnore: [...[project.testIgnore ?? []].flat(), ...OTHER_TIER] }
+
 // Teardown projects ignore the command line's file filter, so `playwright test e2e/visual.spec.ts`
 // (`npm run e2e:visual`) would run the stateful set too. A run whose file filter names no
 // stateful spec leaves the chain out. Decided once, in the runner, and handed to the workers that
@@ -511,7 +529,7 @@ export default defineConfig({
           })),
         ]
       : []),
-  ],
+  ].map(inTier),
   // Two servers: the isolated gateway, then the built SPA that proxies to it.
   webServer: process.env.PW_NO_SERVER
     ? undefined
