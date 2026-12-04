@@ -20,7 +20,8 @@ or live job is never reused, by TTL or by tree, and a job that reads one of
 :data:`LIVE_INPUTS` is live. Nor is a job that names ``{run_number}``, another value every run,
 in a step or in its own env (:meth:`Job.placeholders`, where run-job fills it). The merge tier's
 security evidence, :data:`MERGE_SECURITY_JOBS`, is the suite's own run of its security-marked
-modules on each platform and ``security``, the one run of the security corpus.
+modules on each platform, ``security``, the one run of the security corpus, and
+``security-deep``, the run of the security-marked deep tests the change reaches.
 
 A pull request's catalogue is read with main's as its reference (:func:`against`): a security or
 live job main has stays, with its posture and its tiers, until main's own copy marks it
@@ -274,6 +275,7 @@ MERGE_SECURITY_JOBS: dict[str, str] = {
     "python-suite": "ubuntu-",
     "python-suite-macos": "macos-",
     "security": "ubuntu-",
+    "security-deep": "ubuntu-",
 }
 
 #: The tier a pull request's run plans once the merge queue gates main: the jobs it passes to enter
@@ -289,13 +291,14 @@ ENTRY_NEEDS_JOBS: dict[str, str] = {
     MERGE_NEEDS_JOB: "every rail",
     RAILS_CHECKS_JOB: "the check that holds every rail to one leg",
     "security": "the security corpus",
+    "security-deep": "the security-marked deep tests the change reaches, and the listed ones",
 }
 
 #: The jobs a push to main runs whatever the tree check answers (the owner's rule, 2026-10-19):
 #: the security corpus, whose evidence is never reused, and apps-contract, whose partner may have
 #: moved since the pull request's run. ``[tier.merge] every_push`` must list each one the merge
 #: tier runs, so a push whose tree a pull request's run tested still runs them.
-EVERY_PUSH_JOBS: tuple[str, ...] = ("security", "apps-contract")
+EVERY_PUSH_JOBS: tuple[str, ...] = ("security", "security-deep", "apps-contract")
 
 
 class CatalogueError(Exception):

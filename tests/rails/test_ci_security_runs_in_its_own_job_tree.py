@@ -307,7 +307,7 @@ CONTROLS = (
         _edit(
             catalogue.CATALOGUE,
             (
-                'every_push = ["browse-live", "security", "apps-contract"]',
+                'every_push = ["browse-live", "security", "security-deep", "apps-contract"]',
                 'every_push = ["browse-live", "apps-contract"]',
             ),
         ),

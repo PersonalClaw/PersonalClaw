@@ -23,7 +23,7 @@ pytestmark = pytest.mark.deep
 #: each platform as its security evidence.
 _MINIMAL = """
 [tier.merge]
-jobs = ["rails", "python-suite", "python-suite-macos", "security"]
+jobs = ["rails", "python-suite", "python-suite-macos", "security", "security-deep"]
 
 [[job]]
 id = "rails"
@@ -71,13 +71,25 @@ cache = ["uv"]
 security = "security"
 timeout_min = 25
 command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
+
+
+[[job]]
+id = "security-deep"
+tiers = ["merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = ["uv-sync"]
+cache = ["uv"]
+security = "security"
+timeout_min = 25
+command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
 """
 
 #: The merge tier's security evidence, the suite on each platform.
 _SUITES = ("python-suite", "python-suite-macos")
 #: ... and the security corpus's one run, which no suite shard collects. Spelled out, not read from
 #: ``MERGE_SECURITY_JOBS``, so a job dropped there is not dropped from the tests that hold it.
-_SECURITY_EVIDENCE = (*_SUITES, "security")
+_SECURITY_EVIDENCE = (*_SUITES, "security", "security-deep")
 
 
 def _refused(text: str) -> list[str]:
@@ -110,7 +122,7 @@ def test_a_minimal_catalogue_loads_into_typed_jobs() -> None:
     assert rails.reuse == catalogue.Reuse("tree")
     assert rails.command == (catalogue.Step(("uv", "run", "pytest", "tests/rails")),)
     assert cat.job("python-suite").shards == 4
-    assert [j.id for j in cat.tier("merge")] == ["rails", *_SUITES, "security"]
+    assert [j.id for j in cat.tier("merge")] == ["rails", *_SUITES, "security", "security-deep"]
     assert catalogue.validate(cat) == []
 
 
@@ -414,7 +426,7 @@ def _catalogue_file(tmp_path: Path, text: str = _MINIMAL) -> str:
 def test_list_prints_every_job(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["list", "--catalogue", _catalogue_file(tmp_path)]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert [line.split()[0] for line in lines] == ["rails", *_SUITES, "security"]
+    assert [line.split()[0] for line in lines] == ["rails", *_SUITES, "security", "security-deep"]
     assert "reuse tree" in lines[0] and "reuse never" in lines[1]
 
 
@@ -425,7 +437,7 @@ def test_explain_merge_says_what_it_proves_and_lists_its_commands(
     out = capsys.readouterr().out
     assert out.startswith("merge: proves ")
     assert "It does not prove " in out
-    assert "4 job(s)." in out
+    assert "5 job(s)." in out
     assert ".$ uv run pytest tests/rails" in out
     assert "security security" in out
 
@@ -944,7 +956,7 @@ def test_a_loaded_catalogue_cannot_be_changed_in_place_and_hashes() -> None:
     assert cat.job("rails").env == {"PERSONALCLAW_SKIP_APP_BACKENDS": "1"}
     assert rails.command[0].env == {"PERSONALCLAW_REQUIRE_NPM_TREE": "1"}
     assert hash(rails) == hash(catalogue.load(text).job("rails"))
-    assert len({*cat.jobs}) == 4
+    assert len({*cat.jobs}) == 5
 
 
 def test_an_unknown_job_id_is_named() -> None:

@@ -28,6 +28,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Changed
 
+- **The CI catalogue refuses a merge tier, entry tier or every-push list that leaves out the `security-deep` job, as it does one that leaves out the security corpus.**
 - **The Nix flake installs 0.4.3.**
 - **Home's sections and empty states say more in fewer words: Your widgets is Pinned, Recent activity is Recent trigger runs (it only ever held those), an agent's spend line reads Unattended today, and an agents' day that couldn't load offers Retry.**
 - **An automation's form says more in fewer words: Capability is Access, Model override is Model, Script entrypoint is Python function, its switches say what they do (Run exactly on time, Run tools without asking, which wears the same warning mark as Agent defaults' Auto), If a time is missed offers Wait for me or Run once, late, and Send results to offers Inbox only or a chat channel.**

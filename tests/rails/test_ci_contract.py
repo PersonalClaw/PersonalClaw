@@ -17586,7 +17586,8 @@ MERGE_YML_PUSH_STAGE_RUNS_THE_SECURITY_CORPUS_AND_APPS_CONTRACT = Row(
                expect="every_push leaves out apps-contract"),
         _plant("no every_push list", catalogue.CATALOGUE,
                'every_push = ["browse-live", "security", "security-deep", "apps-contract"]\n', "",
-               expect="[tier.merge] every_push does not name security, apps-contract"),
+               expect="[tier.merge] every_push does not name security, security-deep,"
+                      " apps-contract"),
     ),
 )  # fmt: skip
 

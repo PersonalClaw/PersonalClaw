@@ -19,7 +19,9 @@ pytestmark = [pytest.mark.security, pytest.mark.quick]
 
 _TEXT = """
 [tier.merge]
-jobs = ["rails", "python-suite", "python-suite-macos", "security", "web-build", "web"]
+jobs = [
+  "rails", "python-suite", "python-suite-macos", "security", "security-deep", "web-build", "web",
+]
 
 [[job]]
 id = "rails"
@@ -62,6 +64,18 @@ command = [{ argv = ["uv", "run", "pytest", "tests", "{shard}"] }]
 
 [[job]]
 id = "security"
+tiers = ["merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = ["uv-sync"]
+cache = ["uv"]
+security = "security"
+python = "3.12.15"
+timeout_min = 25
+command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
+
+[[job]]
+id = "security-deep"
 tiers = ["merge"]
 inputs = [":(glob)**"]
 external_inputs = []
@@ -116,6 +130,7 @@ def test_each_planned_job_gets_one_entry_per_shard_keyed_as_run_job_keys_its_rec
         "python-suite (1/3)", "python-suite (2/3)", "python-suite (3/3)",
         "python-suite-macos (1/2)", "python-suite-macos (2/2)",
         "security",
+        "security-deep",
         "web-build",
         "web",
     ]  # fmt: skip
@@ -369,6 +384,7 @@ def test_stage_one_splits_into_what_a_later_stage_waits_for_and_the_rest() -> No
             "python-suite (1/3)", "python-suite (2/3)", "python-suite (3/3)",
             "python-suite-macos (1/2)", "python-suite-macos (2/2)",
             "security",
+            "security-deep",
         ],
         "test-2": ["web"],
     }  # fmt: skip

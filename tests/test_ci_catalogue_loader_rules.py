@@ -12,7 +12,7 @@ pytestmark = pytest.mark.quick
 
 _BASE = """
 [tier.merge]
-jobs = ["rails", "python-suite", "python-suite-macos", "security"]
+jobs = ["rails", "python-suite", "python-suite-macos", "security", "security-deep"]
 
 [[job]]
 id = "rails"
@@ -60,10 +60,25 @@ cache = ["uv"]
 security = "security"
 timeout_min = 25
 command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
+
+
+[[job]]
+id = "security-deep"
+tiers = ["merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = ["uv-sync"]
+cache = ["uv"]
+security = "security"
+timeout_min = 25
+command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
 """
 
 
-_MERGE_LIST = '[tier.merge]\njobs = ["rails", "python-suite", "python-suite-macos", "security"]\n'
+_MERGE_LIST = (
+    '[tier.merge]\njobs = ["rails", "python-suite", "python-suite-macos", "security",'
+    ' "security-deep"]\n'
+)
 
 
 def _edit(old: str, new: str) -> str:
@@ -79,7 +94,13 @@ def _problems(text: str) -> list[str]:
 
 def test_the_base_loads_with_its_merge_list() -> None:
     cat = catalogue.load(_BASE)
-    assert cat.merge_jobs == ("rails", "python-suite", "python-suite-macos", "security")
+    assert cat.merge_jobs == (
+        "rails",
+        "python-suite",
+        "python-suite-macos",
+        "security",
+        "security-deep",
+    )
 
 
 def test_every_external_input_has_a_kind() -> None:
@@ -124,7 +145,9 @@ def test_tree_reuse_of_a_job_reading_a_pinned_or_plan_only_input_loads(kept: str
 
 def test_a_catalogue_without_a_merge_list_is_refused() -> None:
     text = _edit(
-        '[tier.merge]\njobs = ["rails", "python-suite", "python-suite-macos", "security"]\n', ""
+        '[tier.merge]\njobs = ["rails", "python-suite", "python-suite-macos", "security",'
+        ' "security-deep"]\n',
+        "",
     )
     assert "the catalogue has no [tier.merge] jobs list" in " ".join(_problems(text))
 
@@ -164,7 +187,8 @@ def _every_push(names: str) -> str:
 
 
 def test_the_jobs_every_push_runs_load_as_listed() -> None:
-    assert catalogue.load(_every_push('["security", "rails"]')).every_push == ("security", "rails")
+    listed = _every_push('["security", "security-deep", "rails"]')
+    assert catalogue.load(listed).every_push == ("security", "security-deep", "rails")
 
 
 def test_a_catalogue_naming_no_every_push_list_loads_with_none() -> None:
@@ -193,9 +217,11 @@ def test_an_every_push_list_that_is_not_the_merge_tiers_is_refused(names: str, e
 def test_every_push_holds_apps_contract_when_the_merge_tier_runs_it() -> None:
     # The owner's rule (2026-10-19): every push to main runs the security corpus and
     # apps-contract, whatever the tree check answers.
-    assert catalogue.EVERY_PUSH_JOBS == ("security", "apps-contract")
+    assert catalogue.EVERY_PUSH_JOBS == ("security", "security-deep", "apps-contract")
     text = _BASE.replace(
-        '"security"]\n', '"security", "apps-contract"]\nevery_push = ["security"]\n', 1
+        '"security-deep"]\n',
+        '"security-deep", "apps-contract"]\nevery_push = ["security", "security-deep"]\n',
+        1,
     )
     text += """
 [[job]]
@@ -211,9 +237,12 @@ command = [{ argv = ["uv", "run", "pytest", "tests/apps"] }]
 """
     assert "every_push leaves out apps-contract" in " ".join(_problems(text))
     loaded = catalogue.load(
-        text.replace('every_push = ["security"]', 'every_push = ["security", "apps-contract"]')
+        text.replace(
+            'every_push = ["security", "security-deep"]',
+            'every_push = ["security", "security-deep", "apps-contract"]',
+        )
     )
-    assert loaded.every_push == ("security", "apps-contract")
+    assert loaded.every_push == ("security", "security-deep", "apps-contract")
 
 
 # ── the entry tier: what a pull request's run passes to enter the merge queue ─────────────
@@ -232,7 +261,9 @@ timeout_min = 5
 command = [{ argv = ["uv", "run", "python", "-m", "tools.ci", "rails", "check"] }]
 """
 
-_ENTRY_LIST = '[tier.entry]\njobs = ["rails", "rails-checks", "python-suite", "security"]\n'
+_ENTRY_LIST = (
+    '[tier.entry]\njobs = ["rails", "rails-checks", "python-suite", "security", "security-deep"]\n'
+)
 
 
 def _tiers(text: str, job_id: str, tiers: str) -> str:
@@ -260,7 +291,7 @@ def _queued() -> str:
     )
     text += _RAILS_CHECKS
     text = _tiers(text, "rails", '["change", "entry", "merge"]')
-    for job_id in ("python-suite", "security"):
+    for job_id in ("python-suite", "security", "security-deep"):
         text = _tiers(text, job_id, '["entry", "merge"]')
     return text
 
@@ -270,11 +301,12 @@ _QUEUED = _queued()
 
 def test_the_entry_list_loads_as_listed() -> None:
     cat = catalogue.load(_QUEUED)
-    assert cat.entry_jobs == ("rails", "rails-checks", "python-suite", "security")
+    assert cat.entry_jobs == ("rails", "rails-checks", "python-suite", "security", "security-deep")
     assert [j.id for j in cat.tier("entry")] == [
         "rails",
         "python-suite",
         "security",
+        "security-deep",
         "rails-checks",
     ]
 
@@ -292,7 +324,9 @@ def test_a_job_claiming_entry_without_the_list_is_refused() -> None:
 
 
 def test_an_entry_job_the_list_leaves_out_is_refused() -> None:
-    text = _QUEUED.replace('"python-suite", "security"]\n', '"security"]\n', 1)
+    text = _QUEUED.replace(
+        '"python-suite", "security", "security-deep"]\n', '"security", "security-deep"]\n', 1
+    )
     assert "python-suite: its tiers claim entry, and [tier.entry] does not list it" in (
         _problems(text)
     )
@@ -324,6 +358,7 @@ def test_the_jobs_the_entry_tier_must_hold_are_the_rails_their_check_and_the_cor
         "rails": "every rail",
         "rails-checks": "the check that holds every rail to one leg",
         "security": "the security corpus",
+        "security-deep": catalogue.ENTRY_NEEDS_JOBS["security-deep"],
     }
 
 
@@ -333,7 +368,7 @@ def test_an_entry_tier_without_the_rails_their_check_or_the_corpus_is_refused(
 ) -> None:
     """Each leaves the tier and its list, staying in the merge tier, and the catalogue is refused
     by name: a pull request never enters the queue without it."""
-    tiers = '["change", "merge"]' if job_id != "security" else '["merge"]'
+    tiers = '["change", "merge"]' if job_id not in ("security", "security-deep") else '["merge"]'
     text = _tiers(_QUEUED, job_id, tiers)
     text = text.replace(
         _ENTRY_LIST,

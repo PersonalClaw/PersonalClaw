@@ -25,8 +25,8 @@ pytestmark = pytest.mark.deep
 _TEXT = """
 [tier.merge]
 jobs = [
-  "rails", "python-suite", "python-suite-macos", "security", "docs-check", "web", "build", "sdk",
-  "lint", "audit",
+  "rails", "python-suite", "python-suite-macos", "security", "security-deep", "docs-check", "web",
+  "build", "sdk", "lint", "audit",
 ]
 
 [[job]]
@@ -65,6 +65,17 @@ command = [{ argv = ["uv", "run", "pytest", "tests"] }]
 
 [[job]]
 id = "security"
+tiers = ["merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = ["uv-sync"]
+cache = ["uv"]
+security = "security"
+timeout_min = 25
+command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
+
+[[job]]
+id = "security-deep"
 tiers = ["merge"]
 inputs = [":(glob)**"]
 external_inputs = []
@@ -159,13 +170,14 @@ whole_tier = true
 reason = "the file that defines the jobs: editing it re-runs all of them"
 """
 
-#: The jobs a merge plan always holds: the rails, the three security jobs, and the live audit.
-_FLOOR = {"rails", "python-suite", "python-suite-macos", "security", "audit"}
+#: The jobs a merge plan always holds: the rails, the four security jobs, and the live audit.
+_FLOOR = {"rails", "python-suite", "python-suite-macos", "security", "security-deep", "audit"}
 _MERGE = {
     "rails",
     "python-suite",
     "python-suite-macos",
     "security",
+    "security-deep",
     "docs-check",
     "web",
     "build",
@@ -897,7 +909,10 @@ def test_the_command_with_full_plans_the_whole_tier(tmp_path) -> None:
 
 #: The scaffold with the jobs a push runs whatever the tree check answers.
 _TESTED_TEXT = _TEXT.replace(
-    '  "lint", "audit",\n]\n', '  "lint", "audit",\n]\nevery_push = ["audit", "security"]\n', 1
+    '  "build", "sdk", "lint", "audit",\n]\n',
+    '  "build", "sdk", "lint", "audit",\n]\n'
+    'every_push = ["audit", "security", "security-deep"]\n',
+    1,
 )
 
 
@@ -906,7 +921,8 @@ def test_a_tested_push_plans_only_the_jobs_every_push_runs() -> None:
     p = planner.plan(cat, "merge", ["src/x.py"], overrides=(), tested=True)
     assert p.full is False
     # In the tier's order, whatever the diff: the tree check, not the paths, chose them.
-    assert p.jobs == tuple(j.id for j in cat.tier("merge") if j.id in {"audit", "security"})
+    want = {"audit", "security", "security-deep"}
+    assert p.jobs == tuple(j.id for j in cat.tier("merge") if j.id in want)
     assert all("whatever the tree check answers" in why[0] for why in p.reasons.values())
 
 
@@ -920,12 +936,13 @@ def test_a_tested_push_brings_the_jobs_its_jobs_wait_for() -> None:
     # web waits for build's output: a push that runs web runs build before it.
     cat = _cat(
         _TESTED_TEXT.replace(
-            'every_push = ["audit", "security"]', 'every_push = ["security", "web"]'
+            'every_push = ["audit", "security", "security-deep"]',
+            'every_push = ["security", "security-deep", "web"]',
         )
     )
     assert cat.job("web").after == ("build",)
     p = planner.plan(cat, "merge", None, overrides=(), tested=True)
-    assert set(p.jobs) == {"security", "web", "build"}
+    assert set(p.jobs) == {"security", "security-deep", "web", "build"}
     assert p.reasons["build"] == ["after: web uses its output"]
 
 
@@ -948,7 +965,10 @@ def test_the_command_with_tested_plans_only_the_jobs_every_push_runs(tmp_path) -
         "merge", "--catalogue", str(cat), "--paths", str(listed), "--tested", "--outputs"
     )
     assert done.returncode == 0, done.stderr
-    assert done.stdout.splitlines()[:2] == ["full=false", 'jobs=["security","audit"]']
+    assert done.stdout.splitlines()[:2] == [
+        "full=false",
+        'jobs=["security","security-deep","audit"]',
+    ]
     both = _command("merge", "--catalogue", str(cat), "--paths", str(listed), "--tested", "--full")
     assert both.returncode == 2 and "with --full" in both.stderr
 
@@ -1129,7 +1149,8 @@ def test_a_job_main_adds_that_the_tree_dropped_plans_the_whole_tier(tmp_path, jo
     jobs the override adds and wherever the lost one stands among them."""
     main_areas = _AREAS.replace('jobs = ["build"]', f"jobs = {json.dumps(list(jobs))}", 1)
     assert f"jobs = {json.dumps(list(jobs))}" in main_areas
-    no_build = _TEXT.replace('"web", "build", "sdk"', '"web", "sdk"', 1)
+    assert '"build", "sdk", "lint"' in _TEXT
+    no_build = _TEXT.replace('"build", "sdk", "lint"', '"sdk", "lint"', 1)
     cut = no_build.index('[[job]]\nid = "build"')
     no_build = no_build[:cut] + no_build[no_build.index("[[job]]", cut + 1) :]
     no_build = no_build.replace('after = ["build"]\n', "", 1)
