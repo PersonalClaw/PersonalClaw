@@ -59,6 +59,10 @@ def contract_rails(main: Path) -> list[str]:
 #: its own: :func:`overlaid_marks`.
 MARKS = "tests/timeout-marks.toml"
 _MARK = re.compile(r"^\[\[mark\]\]\n", re.M)
+#: The tier of each test module that names none in its own ``pytestmark`` (tools/ci/tier.py's
+#: ``TIER_LIST``). It names the head's tests as well as the contract's, so the overlay writes a
+#: list of its own, as for the marks: :func:`overlaid_tiers`.
+TIERS = "tests/tiers.txt"
 
 
 def helpers(main: Path) -> list[str]:
@@ -71,7 +75,7 @@ def helpers(main: Path) -> list[str]:
             continue
         if not path.name.startswith("test_"):
             out.append(rel)
-    for extra in (MARKS,):
+    for extra in (MARKS, TIERS):
         if (main / extra).is_file():
             out.append(extra)
     return out
@@ -106,16 +110,54 @@ def overlaid_marks(main_list: str, head_list: str | None, written: set[str]) -> 
     return (header.rstrip("\n") + "\n\n" if header.strip() else "") + "\n".join(kept)
 
 
+def _tier_lines(text: str) -> tuple[str, dict[str, str]]:
+    """A tier list's header (its comment lines up to the first entry), and each entry line as
+    written, by the path it names. A line that is not ``<quick|deep> <path>`` is a ValueError."""
+    header: list[str] = []
+    lines: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            if not lines:
+                header.append(raw)
+            continue
+        words = line.split()
+        if len(words) != 2 or words[0] not in ("quick", "deep"):
+            raise ValueError(f"a tier list line is not `<quick|deep> <path>`: {raw!r}")
+        lines[words[1]] = raw
+    return "\n".join(header), lines
+
+
+def overlaid_tiers(main_list: str, head_list: str | None, written: set[str]) -> str:
+    """The tier list the contract runs with: ``main``'s lines for the paths in ``written`` (the
+    files the overlay puts there, so ``main``'s rails keep ``main``'s tiers, whatever the head's
+    list says of them), then the head's lines for every other path, sorted by path. A head's list
+    that does not read adds nothing, so the head's own listed modules read as having no tier."""
+    header, ours = _tier_lines(main_list)
+    theirs: dict[str, str] = {}
+    if head_list is not None:
+        try:
+            theirs = _tier_lines(head_list)[1]
+        except ValueError:
+            theirs = {}
+    kept = {p: line for p, line in ours.items() if p in written}
+    kept.update({p: line for p, line in theirs.items() if p not in written})
+    body = "".join(f"{kept[p]}\n" for p in sorted(kept))
+    return (header.rstrip() + "\n\n" if header.strip() else "") + body
+
+
 def overlay(main: Path, head: Path) -> list[str]:
     """Put ``main``'s contract rails and helpers over the head's tree; the paths written. The marks
-    list is the one file both trees speak for: :func:`overlaid_marks` writes it."""
+    and tier lists are the files both trees speak for: :func:`overlaid_marks` and
+    :func:`overlaid_tiers` write them."""
     written = [*contract_rails(main), *helpers(main)]
     for rel in written:
         source, target = main / rel, head / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        if rel == MARKS:
+        if rel in (MARKS, TIERS):
             head_list = target.read_text(encoding="utf-8") if target.is_file() else None
-            text = overlaid_marks(source.read_text(encoding="utf-8"), head_list, set(written))
+            merge = overlaid_marks if rel == MARKS else overlaid_tiers
+            text = merge(source.read_text(encoding="utf-8"), head_list, set(written))
             target.write_text(text, encoding="utf-8")
         else:
             shutil.copyfile(source, target)

@@ -32,7 +32,7 @@ from personalclaw import project_context
 from personalclaw.security import redact_for_model
 from personalclaw.tasks.hierarchy import HierarchyStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 SECRET = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 # A link carrying data out in its query, which the chat's mask replaces as a whole.

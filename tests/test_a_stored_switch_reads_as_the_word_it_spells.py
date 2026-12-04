@@ -22,7 +22,7 @@ import pytest
 
 from personalclaw.safety_flags import strict_bool
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 TEXT_OFF = ["false", "False", " no ", "off", "0"]

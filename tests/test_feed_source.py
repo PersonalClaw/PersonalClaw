@@ -41,7 +41,7 @@ from personalclaw.knowledge_providers.feed_source import (
     resolve_spec,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 STORY_URL = "https://blog.example.com/posts/one-story"

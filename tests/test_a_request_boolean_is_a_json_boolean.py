@@ -38,7 +38,7 @@ from personalclaw.request_validation import (
     require_bool,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # ── the readers: a field left out, or sent as a null ─────────────────────────

@@ -54,7 +54,7 @@ from personalclaw.owner_questions import (
 from personalclaw.tool_providers.ask_user import QuestionToolProvider
 from personalclaw.tool_providers.base import is_interactive_tool
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 CHAT = "chat-trip"

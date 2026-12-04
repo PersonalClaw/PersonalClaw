@@ -43,7 +43,7 @@ from personalclaw.dashboard.handlers import agents
 from personalclaw.durability import install_origin
 from personalclaw.workflows import supervisor_policy
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 CONFIG = "config"
 STEP = "automation step"

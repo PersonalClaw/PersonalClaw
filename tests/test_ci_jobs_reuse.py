@@ -32,7 +32,7 @@ import pytest
 from tools.ci import capabilities, catalogue, jobs, run, verdict_store
 from tools.ci.catalogue import Catalogue, Env, Job, Step, parse_reuse
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 PY = sys.executable
 

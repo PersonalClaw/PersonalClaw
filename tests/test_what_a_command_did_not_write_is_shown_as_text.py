@@ -27,7 +27,7 @@ import pytest
 from personalclaw import cli, cli_app_new, cli_commands, cli_doctor, cli_project, home_gateway
 from personalclaw.security import mask_child_output, terminal_line, terminal_text
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: Characters a terminal acts on rather than shows, around a tab, which is ordinary text.
 ACTS = "ok\x1b\rdone\tx\u202eend"

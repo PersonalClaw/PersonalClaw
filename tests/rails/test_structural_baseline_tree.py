@@ -55,6 +55,11 @@ def test_committed_baseline_byte_matches_a_fresh_render():
     )
 
 
+# Each ratchet's scan of the package is kept per process (``scan``'s cache), so this test is cheap
+# when an earlier test in its worker made the scans and pays for all four when none did: 3.8 s warm
+# and 14.8 s to past 30 s cold on CI's rails legs. Its sibling above renders the same scans fresh
+# under the same cap.
+@pytest.mark.timeout(70)
 def test_every_ratchet_has_a_vacuity_assertion_and_it_holds_on_the_real_tree():
     """The three vacuity checks pass on the real tree, and the census is the real population —
     not a handful of files a broken walk happened to find."""

@@ -36,7 +36,7 @@ from test_yolo_answers_a_fetch_from_a_named_host import _egress, _metadata, _row
 from personalclaw import approval_grants, configured_remote, owner_only, run_bounds, trust_mode
 from personalclaw.approval_grants import TRUST, YOLO, stands_for_call
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 CHAT = "dashboard:overnight"
 

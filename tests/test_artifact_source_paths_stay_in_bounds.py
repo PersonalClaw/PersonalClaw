@@ -37,7 +37,7 @@ from personalclaw.artifacts.native import NativeArtifactProvider
 from personalclaw.file_view import read_head, whole_text
 from personalclaw.stale_write import revision_of
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 ORIGINAL = "the file's own bytes"

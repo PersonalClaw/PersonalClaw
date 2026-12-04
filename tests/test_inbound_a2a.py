@@ -42,7 +42,7 @@ from personalclaw.inbound import caps as caps_mod
 from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows.models import DefMetadata, RunStatus
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 _SURFACE_ENVS = ("OPENAI", "MCP", "A2A", "CAPTURE", "BRIDGE")

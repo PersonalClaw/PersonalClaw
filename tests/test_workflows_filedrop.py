@@ -26,7 +26,7 @@ from personalclaw.workflows import handlers as H
 from personalclaw.workflows import store
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture(autouse=True)

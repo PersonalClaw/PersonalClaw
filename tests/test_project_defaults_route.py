@@ -27,7 +27,7 @@ from personalclaw.stale_write import revision_of
 from personalclaw.tasks.handlers import register_task_routes
 from personalclaw.tasks.hierarchy import HierarchyStore
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 CHAIN_MODEL = "cloud:big-model"
 

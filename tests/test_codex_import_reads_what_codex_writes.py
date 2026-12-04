@@ -29,7 +29,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw.onboarding_import import ImportCategory, WriteOutcome, run_import, scan_source
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "agent_tool_homes" / "noor"

@@ -43,7 +43,7 @@ from personalclaw.providers.settings import (
     load_stored_capability,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture

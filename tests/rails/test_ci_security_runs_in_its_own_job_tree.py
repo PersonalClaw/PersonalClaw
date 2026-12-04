@@ -207,6 +207,23 @@ def _security_edit(
     return plant
 
 
+def _off_every_push(job_id: str) -> Callable[[Path], None]:
+    """Plant by taking *job_id* out of the catalogue's ``every_push`` list. It reads the list
+    rather than naming it, so a job another change adds to the list leaves the plant as it was."""
+
+    def plant(root: Path) -> None:
+        path = root / catalogue.CATALOGUE
+        text = path.read_text(encoding="utf-8")
+        found = re.search(r"^every_push = (\[[^\]\n]*\])\n", text, re.M)
+        assert found, "the plant found no one-line every_push list"
+        names = json.loads(found[1])
+        assert job_id in names, f"the plant found no {job_id!r} in every_push"
+        line = f"every_push = {json.dumps([n for n in names if n != job_id])}\n"
+        path.write_text(f"{text[: found.start()]}{line}{text[found.end():]}", encoding="utf-8")
+
+    return plant
+
+
 def _in_job(rel: str, job_id: str, old: str, new: str) -> Callable[[Path], None]:
     """Plant by editing the first *old* inside job *job_id*'s block of *rel*, and nowhere else."""
 
@@ -301,13 +318,7 @@ CONTROLS = (
     ),
     Control(
         "security no longer run by every push",
-        _edit(
-            catalogue.CATALOGUE,
-            (
-                'every_push = ["browse-live", "security", "apps-contract"]',
-                'every_push = ["browse-live", "apps-contract"]',
-            ),
-        ),
+        _off_every_push("security"),
         "every_push",
     ),
     Control(

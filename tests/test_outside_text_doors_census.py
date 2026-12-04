@@ -41,7 +41,7 @@ import source_index
 
 from personalclaw.triggers.models import KINDS
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "personalclaw"

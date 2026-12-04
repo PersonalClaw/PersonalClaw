@@ -39,6 +39,7 @@ BASH = shutil.which("bash")
 pytestmark = [
     pytest.mark.security,
     pytest.mark.skipif(BASH is None, reason="bash is not installed, so there is nothing to ask"),
+    pytest.mark.deep,
 ]
 
 NAMES = ("cmda", "cmdb", "cmdc")

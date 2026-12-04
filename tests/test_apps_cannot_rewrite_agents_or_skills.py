@@ -76,7 +76,7 @@ from personalclaw.dashboard.handlers.agents import api_personalclaw_agent_update
 from personalclaw.dashboard.handlers.apps import register_app_routes
 from personalclaw.dashboard.handlers.files import api_file_list, api_file_read, api_file_write
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 APP = "probe-instructions"

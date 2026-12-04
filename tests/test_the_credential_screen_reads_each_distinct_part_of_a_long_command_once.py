@@ -44,7 +44,7 @@ from test_the_credential_screen_checks_a_long_command_in_bounded_time import (
 from personalclaw import command_paths as cp
 from personalclaw import file_scope, memory, owner_only, security
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @pytest.fixture

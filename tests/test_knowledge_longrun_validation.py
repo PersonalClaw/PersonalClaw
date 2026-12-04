@@ -23,7 +23,7 @@ from personalclaw.action_providers.base import ActionContext
 from personalclaw.knowledge import consolidation
 from personalclaw.workflows.longrun import SeenSet, sibling_view
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 def run(coro):

@@ -29,7 +29,7 @@ from personalclaw import filled_secrets
 from personalclaw.browse import credentials, sentinels
 from personalclaw.browse.loop import BrowseLoopResult, run_browse_loop
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 #: A value with reserved characters, so each way an address can carry it differs.
 VALUE = "Kx7q/Qp2w&Zm9e=Wd4r"

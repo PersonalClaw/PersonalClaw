@@ -30,7 +30,7 @@ from table_rows import row
 
 from tools.ci import catalogue, jobs, main_replay, trust, verdict
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 REPO = "example/project"
 SHA = "a" * 40

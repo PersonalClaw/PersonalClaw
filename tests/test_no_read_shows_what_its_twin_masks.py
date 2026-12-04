@@ -35,7 +35,7 @@ from mcp_owner_allowed import confirmed
 
 from personalclaw.config.secret_refs import resolve_mcp_spec
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # A credential-shaped literal the redactor recognises. Not a real key.

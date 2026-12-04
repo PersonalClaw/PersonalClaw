@@ -34,7 +34,7 @@ import personalclaw
 from personalclaw.llm.acp_agent import ACP_AGENT_CAPABILITY, AcpAgentProvider
 from personalclaw.llm.registry import ProviderEntry, get_default_registry
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The process-wide provider registry and the runtime class every other module imported, as this

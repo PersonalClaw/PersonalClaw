@@ -25,7 +25,7 @@ import yaml
 from tools.ci import landed
 from tools.ci import merge_verdict as mv
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 REPO = "example/project"
 HEAD = "c" * 40

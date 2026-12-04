@@ -55,7 +55,7 @@ from test_apps_cannot_run_code_or_bypass_approvals import APP, _denials, _home, 
 from personalclaw.apps import manager
 from personalclaw.dashboard.handlers.apps import register_app_routes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 @contextmanager

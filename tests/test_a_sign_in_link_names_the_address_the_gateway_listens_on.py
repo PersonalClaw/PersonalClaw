@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 import pytest
 from test_container_url_names_its_port import _SYNTHETIC_TOKEN, _run_token
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 _ORIGIN = "personalclaw.dashboard.origin"
 

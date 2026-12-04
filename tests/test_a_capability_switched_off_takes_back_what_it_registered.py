@@ -25,7 +25,7 @@ from personalclaw.apps import app_manager, manager
 from personalclaw.llm.registry import get_default_registry
 from personalclaw.providers import registry as registry_module
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 APP = "agent-kit"
 CLIS = ("kit-a", "kit-b", "kit-c", "kit-body", "kit-late")

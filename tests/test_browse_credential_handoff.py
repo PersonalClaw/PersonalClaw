@@ -64,7 +64,7 @@ from personalclaw.browse.handoff import (
 from personalclaw.browse.loop import run_browse_loop
 from personalclaw.workflows.needs_input import OUTCOME_ABSENT
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 # ── the planted credentials ───────────────────────────────────────────────────

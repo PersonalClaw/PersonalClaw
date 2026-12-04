@@ -46,7 +46,7 @@ from personalclaw.security import fence_untrusted, outside_fences
 from personalclaw.triggers import grants
 from personalclaw.triggers.models import Trigger
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The take-overs the screen refuses outright, from its own table.

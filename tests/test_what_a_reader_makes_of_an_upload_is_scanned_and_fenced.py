@@ -29,7 +29,7 @@ from personalclaw.sel import sel
 from personalclaw.uploads import content_scan
 from personalclaw.uploads.content_scan import REFUSED_CODE, ContentRefused, scan_upload
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The scanner's own example of content it refuses: a list with a right-to-left override in it.

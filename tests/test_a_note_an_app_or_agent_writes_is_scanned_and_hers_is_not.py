@@ -30,7 +30,7 @@ from personalclaw.apps.permissions import scoped_to_app
 from personalclaw.knowledge.store import KnowledgeStore
 from personalclaw.sel import sel
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: The scanner's own example of content it refuses: a list with a right-to-left override in it.

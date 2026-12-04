@@ -29,7 +29,7 @@ from personalclaw.providers import registry as registry_module
 from personalclaw.stt import registry as speech
 from personalclaw.tts import registry as voices
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 APP = "media-kit"
 

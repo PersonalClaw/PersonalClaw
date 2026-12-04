@@ -22,6 +22,9 @@ from rails_repo import REPO
 from tools.ci import catalogue
 from tools.ci import plan as planner
 
+pytestmark = pytest.mark.deep
+
+
 _CAT = catalogue.read(REPO)
 _AREAS = catalogue.read_areas(REPO, _CAT)
 _MERGE = {j.id for j in _CAT.tier("merge")}
@@ -208,7 +211,7 @@ _PINNED = _pinned({j.id for j in _CAT.jobs})
 #: The jobs whose row here lands before the job: a new catalogue job lands in two changes, main's
 #: rows first (main's CI contract reads every job's row over each head). A row named here is left
 #: out while the catalogue has no such job, and the change that adds the job takes its name off.
-_LANDS_NEXT: frozenset[str] = frozenset()
+_LANDS_NEXT: frozenset[str] = frozenset({"security-deep"})
 _INPUT_ROWS = {
     "static": ("Makefile", None),
     "rails": ("tests/rails/test_ci_plan_tree.py", None),
@@ -237,6 +240,7 @@ _INPUT_ROWS = {
     "apps-contract": ("src/personalclaw/sdk/channel.py", "docs/vision.md"),
     "audit": ("uv.lock", "docs/vision.md"),
     "namespace-sandbox": ("src/personalclaw/sandbox.py", None),
+    "security-deep": ("tests/test_real_home_guard.py", None),
 }
 _INPUT_ROWS = {
     job: row
@@ -477,7 +481,10 @@ def test_the_entry_tier_never_lets_go_of_the_rails_their_check_or_the_corpus() -
     ``[tier.entry]`` runs no job in that tier. The loader refuses each breach
     (tests/test_ci_catalogue_loader_rules.py); this holds the tree's catalogue and the three ids."""
     needs = set(catalogue.ENTRY_NEEDS_JOBS)
-    assert needs == {"rails", "rails-checks", "security"}
+    three = {"rails", "rails-checks", "security"}
+    # The security-marked deep tests join the three when their job does: main's copy of this row
+    # holds a head before that change and after it (ci.md: the row first).
+    assert three <= needs <= three | {"security-deep"}
     in_entry = {j.id for j in _CAT.tier(catalogue.ENTRY_TIER)}
     if _CAT.entry_jobs is None:
         assert not in_entry, f"no [tier.entry], and these claim it: {sorted(in_entry)}"

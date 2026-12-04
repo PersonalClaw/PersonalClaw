@@ -29,7 +29,7 @@ import pytest
 from personalclaw import security
 from personalclaw.command_paths import named_paths, strip_shell_quotes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 TESTS = Path(__file__).parent
 NEW_REDIRECT = r"|[<>|]\s*)"

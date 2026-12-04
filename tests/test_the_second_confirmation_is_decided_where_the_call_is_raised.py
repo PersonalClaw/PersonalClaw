@@ -42,7 +42,7 @@ from personalclaw.tool_providers.base import (
     consequences_of,
 )
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 class _Provider(ToolProvider):

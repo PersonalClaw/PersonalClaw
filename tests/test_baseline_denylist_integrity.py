@@ -30,7 +30,7 @@ import source_index
 from personalclaw import shell_denylist
 from personalclaw.sel import SecurityEventLog
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

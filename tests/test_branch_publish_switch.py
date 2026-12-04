@@ -24,7 +24,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from personalclaw import branch_publish, security, shell_denylist
 from personalclaw.config.loader import CONFIG_ON_DISCARDED_READ, AppConfig, config_dir
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 FIELD = "security.allow_git_push"

@@ -39,7 +39,7 @@ from personalclaw.security import (
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult, tool_failure
 from personalclaw.workflows import controller as controller_mod
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 #: A provider key in its real shape (the redactor's Anthropic rule), and a GitHub token.

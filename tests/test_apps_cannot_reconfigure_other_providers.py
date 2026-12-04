@@ -75,7 +75,7 @@ from personalclaw.providers import instance_routes
 from personalclaw.providers import registry as registry_module
 from personalclaw.providers import routes as provider_routes
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 ALPHA = "probe-alpha"

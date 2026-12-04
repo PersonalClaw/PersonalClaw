@@ -39,7 +39,7 @@ from personalclaw.config.loader import AppConfig
 from personalclaw.llm.base import EVENT_COMPLETE, EVENT_TEXT_CHUNK, LLMEvent
 from personalclaw.security import outside_fences
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.deep]
 
 
 CHAT = "chat-a"
