@@ -1096,15 +1096,15 @@ A local run's reuse of a recorded pass is under [Verdict reuse](#verdict-reuse).
   names only such jobs, so dropping a job from the merge tier takes two edits. A catalogue
   without the list is refused. `[tier.merge] every_push` lists the merge-tier jobs a push to
   `main` runs whatever its tree check answers; when given, it names only merge-tier jobs, none
-  twice, and every one of `catalogue.EVERY_PUSH_JOBS` (the security corpus and
-  `apps-contract`) the tier runs. A catalogue that names none plans the whole tier for a tested
+  twice, and every one of `catalogue.EVERY_PUSH_JOBS` (the security corpus, `security-deep`
+  and `apps-contract`) the tier runs. A catalogue that names none plans the whole tier for a tested
   push.
 - **entry:** what a pull request's run must pass to enter the merge queue, once the queue
   gates `main`. The merge tier stays the whole gate: the queue's run plans it, judged by main's
   plan. `[tier.entry] jobs` lists the tier's jobs, checked both ways as the merge list is.
-  Every one is a merge-tier job too, and the list must hold `rails`, `rails-checks` and
-  `security` (`catalogue.ENTRY_NEEDS_JOBS`), so a pull request enters the queue with every
-  rail held, each in one leg, and the security corpus run. The table is optional: a catalogue
+  Every one is a merge-tier job too, and the list must hold `rails`, `rails-checks`, `security`
+  and `security-deep` (`catalogue.ENTRY_NEEDS_JOBS`), so a pull request enters the queue with
+  every rail held, each in one leg, and the security corpus and its deep tests run. The table is optional: a catalogue
   without it runs no job in the tier. Today it is the merge tier less `python-suite-macos`, which
   the queue's run of the merge tier and breadth's nightly `suite-macos` still run
   (`tests/rails/test_ci_plan_tree.py`'s `LEFT_TO_THE_QUEUE` names each job the tier leaves to
@@ -1731,8 +1731,8 @@ The rows that hold them, in `tests/rails/test_ci_contract.py`, each with planted
 - "every-push-runs-the-security-corpus-and-apps-contract-whatever-the-tree-check-says": merge.yml
   has its tree check, `changes` needs it and reads its answer only as the plan step's
   `PUSH_PLAN` (tested on a tested push, full on any other push, nothing on any other run), no
-  other job reads it, and `[tier.merge] every_push` names the security corpus and
-  `apps-contract`. Plants: a stage job or the verdict reading the answer, every push planned as
+  other job reads it, and `[tier.merge] every_push` names the security corpus, `security-deep`
+  and `apps-contract`. Plants: a stage job or the verdict reading the answer, every push planned as
   tested, the answer read off a push, `changes` without the tree check, no tree check, and
   `every_push` without `apps-contract` or with no list.
 - "main's catalogue check stands in front of merge.yml's verdict": the check is the last step of

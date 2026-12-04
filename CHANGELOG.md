@@ -39,6 +39,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **A new loop starts Attended: its planner's and workers' tool calls ask you, as a chat's do, until you pick Unattended on the Execution boundary pill beside the loop's input. Loops you already made keep their Mode, and editing one brings its Mode back with it.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **YOLO says how long it lasts. The corner's chip says "On until you turn it off" when it's on from Settings, or the time a chat's day ends; Settings' YOLO mode says when a chat has it on for a day; a chat's YOLO says it lasts a day. The first start with YOLO on from Settings leaves one Inbox note saying where to turn it off.**
+- **The CI catalogue refuses a merge tier, entry tier or every-push list that leaves out the `security-deep` job, as it does one that leaves out the security corpus.**
 
 ### Fixed
 
