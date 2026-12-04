@@ -110,6 +110,18 @@ function paintFrames(n = 30) {
   }
 }
 
+/** The test's clock for the cases that wait out the stream's own bounds: its timers and Date, never
+ *  its animation frames, which stay in `rafQueue` for `paintFrames` to run, nor React's own
+ *  scheduler. Vitest fakes every timer it knows of by default, `requestAnimationFrame` included. */
+const virtualClock = () => { vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }) }
+/** Move the test's clock `ms` on, running every timer due on the way, each in turn. */
+const clock = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+/** Move the test's clock on a tenth of a second at a time until `done`, `ceiling` at most: a
+ *  waitFor on the virtual clock, so a wait the page times does not take its time on the wall. */
+async function clockUntil(done: () => boolean, ceiling: number) {
+  for (let t = 0; t < ceiling && !done(); t += 100) await clock(100)
+}
+
 let ChatPage: typeof import('../ChatPage')['ChatPage']
 let AppearanceProvider: typeof import('../../app/appearance')['AppearanceProvider']
 
@@ -263,11 +275,14 @@ describe('a reload in the middle of an answer', () => {
   })
 
   it('reads again when a socket that was too slow to wait for finally opens', async () => {
+    virtualClock()
     FakeSocket.holdClosed = true
     render(page())
     // The bound is a cost limit, not a correctness one: the transcript still loads without the
     // socket, and the late open re-reads so nothing broadcast before it is lost.
-    await waitFor(() => expect(h.detailCalls).toHaveLength(1), { timeout: 4_000 })
+    await waitFor(() => expect(FakeSocket.last).toBeTruthy())
+    await clockUntil(() => h.detailCalls.length === 1, 4_000)
+    expect(h.detailCalls, 'the chat never read without its socket').toHaveLength(1)
     await answerRead(0, { run_state: runningState(), messages: [QUESTION], stream_seq: 0 })
     act(() => { FakeSocket.last?.onopen?.() })
     await answerRead(1, MID_ANSWER)
@@ -356,7 +371,6 @@ describe("a new chat's first turn across the session-create remount", () => {
 
 /** The hold bound in ChatPage (HOLD_LIMIT_MS), plus a margin. */
 const PAST_THE_HOLD_MS = 4_300
-const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)))
 
 /** How long a held answer may take to flow live: the hold bound, with room for a loaded host. A
  *  ceiling on the wait, not a wait: the check below passes the moment the answer paints. */
@@ -381,12 +395,14 @@ const paintUntil = (assert: () => void, timeout: number) =>
 
 describe('a session read slower than the hold', () => {
   it('lets the answer flow live, and repaints it once when the late snapshot lands', async () => {
+    virtualClock()
     // The first turn of a new chat, which paints from its seed while the remount's read is out.
     const meta = await sendFromNewChat()
     await waitFor(() => expect(h.detailCalls).toHaveLength(1))
     for (const f of chunks(WHOLE, 1)) act(() => { deliver(f) })
     // The read outlasts the hold, so the hold runs out and the frames flow live: the answer paints
     // from them before the read lands.
+    await clock(PAST_THE_HOLD_MS)
     await paintUntil(() => {
       expect(screen.queryAllByText(WHOLE), 'the frames stayed held behind the slow read').toHaveLength(1)
     }, FLOWS_LIVE_WITHIN_MS)
@@ -405,14 +421,16 @@ describe('a session read slower than the hold', () => {
 
   it('the stall reconciler never reads while a session read is out, and its own read holds nothing', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    virtualClock()
     const meta = await sendFromNewChat()
     await waitFor(() => expect(h.detailCalls).toHaveLength(1))
     // Streaming, silent, and the mount read unanswered: two reconciler ticks pass.
-    await wait(PAST_THE_HOLD_MS)
+    await clock(PAST_THE_HOLD_MS)
     expect(h.detailCalls, 'the reconciler read while a session read was in flight').toHaveLength(1)
     await answerRead(0, { run_state: runningState(), stream_seq: 0, messages: [{ role: 'user', content: 'Count, please.', meta }] })
     // Still silent: the reconciler reads now — once.
-    await waitFor(() => expect(h.detailCalls).toHaveLength(2), { timeout: 5_000 })
+    await clockUntil(() => h.detailCalls.length >= 2, 5_000)
+    expect(h.detailCalls).toHaveLength(2)
     for (const f of chunks(PARTIAL, 1)) act(() => { deliver(f) })
     paintFrames()
     expect(screen.getByText(PARTIAL.trim()), 'the reconciler’s read held the stream').toBeTruthy()
