@@ -217,6 +217,17 @@ const page = {
 }
 let watchingPage = false
 
+/** The page's reading of the owner's input as a fresh page load has it. For tests whose clock runs
+ *  ahead of the wall (`aWidgetsMessageWaitsInTheComposer.test.tsx`): a time an earlier case left
+ *  here lies in the next case's future, where a typed-at in the future says the owner typed after
+ *  the pointer arrived. The listeners stay: they read the one document every case shares. */
+export function resetWidgetPageForTests(): void {
+  Object.assign(page, {
+    typedAt: Number.NEGATIVE_INFINITY, movedAt: Number.NEGATIVE_INFINITY, scrolledAt: Number.NEGATIVE_INFINITY,
+    ownerScrolledAt: Number.NEGATIVE_INFINITY, tab: null, tabAt: Number.NEGATIVE_INFINITY, tabbedInto: null,
+  })
+}
+
 function typingIn(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)

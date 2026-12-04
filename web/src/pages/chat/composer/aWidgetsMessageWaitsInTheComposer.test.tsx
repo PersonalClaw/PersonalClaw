@@ -3,6 +3,7 @@ import { render, screen, act, fireEvent, waitFor, within } from '@testing-librar
 import { EditorView } from '@codemirror/view'
 import { runState, runningState } from '../../../test/runState'
 import { publishWidgetAction } from '../../../ui/widget/actionTurn'
+import { resetWidgetPageForTests } from '../../../ui/widget/useWidgetActionBridge'
 import { registerBuiltinContentTypes } from '../../../ui/content/registerBuiltins'
 import { activateInFrame, pressFromFrame, pressIntoFrame } from '../../../test/pressIntoFrame'
 import { DialogHost } from '../../../ui/dialog/DialogHost'
@@ -111,6 +112,9 @@ const virtualClock = () => { vi.useFakeTimers({ shouldAdvanceTime: true }) }
 let hostSeq = 900
 
 beforeEach(async () => {
+  // A case on the virtual clock runs ahead of the wall: the times it left in the page's reading
+  // of the owner's input would lie in the next case's future.
+  resetWidgetPageForTests()
   vi.stubGlobal('WebSocket', FakeSocket as unknown as typeof WebSocket)
   Element.prototype.scrollIntoView ??= () => {}
   if (typeof globalThis.IntersectionObserver === 'undefined') {
