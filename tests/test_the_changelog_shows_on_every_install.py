@@ -76,7 +76,9 @@ async def test_the_desktop_app_shows_the_changelog_its_bundle_carries(
 
 async def test_a_checkout_shows_its_own_working_copy(installed, tmp_path, monkeypatch):
     """A source checkout keeps showing the file as it is written, unreleased lines and all, not a
-    packaged copy, as the CLI runs it (it names the checkout as the project folder)."""
+    packaged copy, as the CLI runs it (it names the checkout as the project folder). A change's
+    CHANGELOG line in a file of its own under ``changelog.d/`` shows under ``[Unreleased]`` as the
+    release will print it, and a file out of the folder's form is left out, never an error."""
     checkout = tmp_path / "PersonalClaw"
     checkout.mkdir()
     working = RELEASED.replace("## [Unreleased]\n", "## [Unreleased]\n\n- **Not yet released.**\n")
@@ -85,6 +87,18 @@ async def test_a_checkout_shows_its_own_working_copy(installed, tmp_path, monkey
     monkeypatch.setenv("PERSONALCLAW_PROJECT_DIR", str(checkout))
 
     assert await _shown() == working
+
+    (checkout / "changelog.d").mkdir()
+    (checkout / "CHANGELOG.md").write_text(RELEASED, encoding="utf-8")
+    (checkout / "changelog.d" / "a-fix.md").write_text(
+        "### Fixed\n\n- **A change's own line.**\n", encoding="utf-8"
+    )
+    (checkout / "changelog.d" / "bad.md").write_text("Prose.\n", encoding="utf-8")
+    (checkout / "changelog.d" / "README.md").write_text("The folder.\n", encoding="utf-8")
+
+    assert await _shown() == RELEASED.replace(
+        "## [Unreleased]\n", "## [Unreleased]\n\n### Fixed\n\n- **A change's own line.**\n"
+    )
 
 
 async def test_an_install_with_no_changelog_shows_none(installed):

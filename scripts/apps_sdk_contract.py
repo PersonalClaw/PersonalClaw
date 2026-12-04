@@ -47,6 +47,12 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import sdk_signature_snapshot as snap  # noqa: E402
 
+try:
+    from personalclaw import changelog_fragments  # noqa: E402
+except ImportError:  # run from a checkout with no install: the package beside this script
+    sys.path.insert(0, str(REPO / "src"))
+    from personalclaw import changelog_fragments  # noqa: E402
+
 SNAPSHOT_REL = "src/personalclaw/sdk/signatures.json"
 CONTRACT_TEST = Path("tests") / "test_sdk_contract.py"
 
@@ -69,6 +75,38 @@ def git_show(ref: str, rel: str) -> str | None:
         ["git", "show", f"{ref}:{rel}"], cwd=REPO, capture_output=True, text=True, check=False
     )
     return proc.stdout if proc.returncode == 0 else None
+
+
+def git_fragments(ref: str) -> list[tuple[str, str]]:
+    """``(name, text)`` of every file of one change ``changelog.d/`` holds at ``ref``, in fold
+    order; none when the ref, or the folder at it, does not exist."""
+    folder = changelog_fragments.FOLDER
+    listed = subprocess.run(
+        ["git", "ls-tree", "--name-only", ref, f"{folder}/"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if listed.returncode != 0:
+        return []
+    names = sorted(
+        name.rsplit("/", 1)[-1]
+        for name in listed.stdout.splitlines()
+        if name and name != f"{folder}/{changelog_fragments.README}"
+    )
+    found = []
+    for name in names:
+        shown = subprocess.run(
+            ["git", "show", f"{ref}:{folder}/{name}"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if shown.returncode == 0:
+            found.append((name, shown.stdout))
+    return found
 
 
 def expand_aliases(symbols: set[str], snapshot: dict[str, Any]) -> set[str]:
@@ -169,11 +207,19 @@ _CODE_SPAN = re.compile(r"`([^`\n]+)`")
 _APP_GLOB = re.compile(r"[a-z0-9-]*[*?][a-z0-9*?-]*")
 
 
-def added_headlines(base_text: str | None) -> list[str]:
-    """The headlines of the entries the working tree's CHANGELOG.md has that the base's does not
-    (a multiset difference of lines: an entry is one line)."""
-    head = collections.Counter((REPO / "CHANGELOG.md").read_text(encoding="utf-8").splitlines())
-    base = collections.Counter((base_text or "").splitlines())
+def added_headlines(base_text: str | None, base_files: Iterable[tuple[str, str]] = ()) -> list[str]:
+    """The headlines of the entries the working tree's CHANGELOG has that the base's does not
+    (a multiset difference of lines: an entry is one line). Each side is CHANGELOG.md with its
+    files of one change (``changelog.d/``) folded in, so an entry counts wherever it is written;
+    *base_files* are the base's (:func:`git_fragments`)."""
+    tree = changelog_fragments.fold(
+        (REPO / "CHANGELOG.md").read_text(encoding="utf-8"),
+        changelog_fragments.read(REPO),
+        strict=False,
+    )
+    head = collections.Counter(tree.splitlines())
+    based = changelog_fragments.fold(base_text or "", base_files, strict=False)
+    base = collections.Counter(based.splitlines())
     return [match.group(1) for line in (head - base).elements() if (match := _HEADLINE.match(line))]
 
 
@@ -320,7 +366,9 @@ def main(argv: list[str] | None = None) -> int:
             for v in changelog_violations(
                 changes,
                 affected,
-                added_headlines(git_show(args.base_ref, "CHANGELOG.md")),
+                added_headlines(
+                    git_show(args.base_ref, "CHANGELOG.md"), git_fragments(args.base_ref)
+                ),
                 [app.name for app in bundles(apps_dir)],
             )
         ]

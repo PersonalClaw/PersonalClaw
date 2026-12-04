@@ -34,6 +34,10 @@ immediately …``). That shape is accepted in a RELEASED section, as a single se
 
 The preamble (everything before the first ``## ``) is the file's own front matter and is not an
 entry, so it is not held to this form.
+
+A change's own file under ``changelog.d/`` is held to the same form: the release folds its
+entries in under ``## [Unreleased]``, so they are read as entries written there
+(``personalclaw.changelog_fragments``; the folder's own form is its rail's).
 """
 
 from __future__ import annotations
@@ -42,6 +46,8 @@ import re
 from pathlib import Path
 
 import pytest
+
+from personalclaw import changelog_fragments
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
@@ -159,14 +165,28 @@ def _read() -> str:
     return CHANGELOG.read_text(encoding="utf-8")
 
 
+def fragment_violations(name: str, text: str) -> list[tuple[int, str, str]]:
+    """The violations a change's file *name* holding *text* has, read as entries under
+    ``## [Unreleased]``, each at its line in the file."""
+    head = f"{UNRELEASED}\n\n"
+    return [(n - 2, why, line) for n, why, line in violations(head + text)]
+
+
 # ── the rail ─────────────────────────────────────────────────────────────────────────────────
 
 
 def test_every_changelog_entry_is_one_headline_line() -> None:
-    found = violations(_read())
+    """CHANGELOG.md's entries, and every change's own file under changelog.d/, each read as the
+    entries under ``## [Unreleased]`` it will fold into (:func:`fragment_violations`)."""
+    found = [("CHANGELOG.md", n, why, line) for n, why, line in violations(_read())]
+    found += [
+        (f"changelog.d/{name}", n, why, line)
+        for name, text in changelog_fragments.read(REPO_ROOT)
+        for n, why, line in fragment_violations(name, text)
+    ]
     assert not found, (
         f"{len(found)} CHANGELOG line(s) break the headline-only form:\n"
-        + "\n".join(f"  CHANGELOG.md:{n}: {why}\n    {line[:160]}" for n, why, line in found[:20])
+        + "\n".join(f"  {at}:{n}: {why}\n    {line[:160]}" for at, n, why, line in found[:20])
         + "\n\nEvery entry is ONE line, `- **<headline>**`. Put upgrade steps, config keys and SDK "
         "notes in the docs (see CONTRIBUTING.md#changelog), not under the headline."
     )
@@ -255,6 +275,14 @@ def test_a_plant_under_an_empty_unreleased_stays_in_it() -> None:
     assert [(n, why) for n, why, _ in violations(text)] == [
         (at, "no bold headline: write `- **<headline>**`")
     ]
+    # A change's own file is read the same way, as entries under [Unreleased], each refusal at its
+    # line in the file.
+    assert fragment_violations("x.md", "### Fixed\n\n- **A headline.**\n") == []
+    assert [
+        (n, why) for n, why, _ in fragment_violations("x.md", "### Fixed\n\n- The **x**.\n")
+    ] == [(3, "no bold headline: write `- **<headline>**`")]
+    body = "### Fixed\n\n- **A headline.** And its body.\n"
+    assert [n for n, _, _ in fragment_violations("x.md", body)] == [3]
 
 
 @pytest.mark.parametrize(

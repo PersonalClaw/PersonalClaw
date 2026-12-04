@@ -134,6 +134,15 @@ The same test also requires `package-lock.json`'s record of the desktop workspac
 check it. From the repo root, `npm install --package-lock-only --ignore-scripts` moves
 exactly that line.
 
+**Fold the CHANGELOG first.** Each change writes its CHANGELOG line in a file of its own under
+`changelog.d/`, and the release commit folds them in: `python scripts/changelog.py release X.Y.Z`
+appends every file's entries to `## [Unreleased]`'s sections, makes that section
+`## [X.Y.Z] — <date>` under a new, empty `## [Unreleased]`, and deletes the files.
+`python scripts/changelog.py fold --diff` shows the fold beforehand and writes nothing. The
+`build` job's `verify_wheel.py --release-version` refuses a tag whose tree still holds a file
+there, before anything is published: no distribution carries `changelog.d/`, so a line left in it
+is a line no install of the release shows.
+
 Every distribution carries `CHANGELOG.md` inside the package as the tagged tree has it
 (`setup.py` `BuildWithWeb`, the image's builder stage, the desktop bundle's data), and
 Settings › Updates shows it on an install that runs from no checkout. So what the bump leaves in

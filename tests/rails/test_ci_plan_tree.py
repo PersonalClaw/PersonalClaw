@@ -81,6 +81,7 @@ MAY_SKIP_E2E = (
     "docs/vision.md",
     "README.md",
     "CHANGELOG.md",
+    "changelog.d/a-change.md",
     "CONTRIBUTING.md",
     "tests/test_config_roundtrip.py",
     "tests/security/test_corpus.py",
@@ -121,8 +122,9 @@ def test_e2e_never_excludes_the_backend() -> None:
         assert planner.reaches(e2e.inputs, path), path
 
 
-#: The six exclusions of e2e's inputs, each with the reason the deleted ignore-list
-#: (scripts/ci_touches_frontend.py) gave, word for word. The catalogue's comment must carry each.
+#: The seven exclusions of e2e's inputs, each with its reason, word for word: six the deleted
+#: ignore-list (scripts/ci_touches_frontend.py) gave, and changelog.d's, added with the folder. The
+#: catalogue's comment must carry each.
 _E2E_REASONS: tuple[tuple[str, str], ...] = (
     (
         "docs/**",
@@ -137,6 +139,14 @@ _E2E_REASONS: tuple[tuple[str, str], ...] = (
             "README / CHANGELOG / CONTRIBUTING / AGENTS / SECURITY. Deliberately NOT '*.md "
             "anywhere': src/personalclaw/config/prompt_snippets/*.md is model input, not "
             "prose."
+        ),
+    ),
+    (
+        "changelog.d/**",
+        (
+            "the CHANGELOG's unreleased lines, one file per change, folded into CHANGELOG.md by "
+            "the release. Prose read where the root CHANGELOG.md is, so no rendered pixel the "
+            "browser run scans moves with them."
         ),
     ),
     (
@@ -184,7 +194,7 @@ def test_each_e2e_exclusion_carries_its_reason_word_for_word() -> None:
     block = source[: source.index('[[job]]\nid = "e2e"')]
     comment = _flat(" ".join(line.lstrip("# ") for line in block.splitlines()[-40:]))
     reasons = list(_E2E_REASONS)
-    assert len(reasons) == 6
+    assert len(reasons) == 7
     for what, why in reasons:
         assert _flat(f"{what}: {why}") in comment, what
         assert len(why) >= 60, f"{what}: a reason must say what makes the path unreachable"

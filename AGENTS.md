@@ -141,7 +141,8 @@ stays true.
   architecture stops moving — so no `lifecycle/` package exists and hand-rolled
   gate/migration machinery is a rejection). Working an owner-assigned roadmap
   task, a class-B/S clean break is expected: execute it, give it a one-line
-  CHANGELOG headline (entries are headline-only), and put the upgrade step —
+  CHANGELOG headline (entries are headline-only, each change's in a file of
+  its own under `changelog.d/`), and put the upgrade step —
   `personalclaw snapshot`, a renamed field — in the upgrade docs
   ([CONTRIBUTING.md](CONTRIBUTING.md#changelog)). Working anything else, stay
   **additive** (defaults on new fields, tolerant reads, routes beside routes); if
@@ -226,8 +227,8 @@ them is not ready to execute a task.
   before opening or updating a PR, with GitHub CI on the PR the gate · the web
   gate incl. render smoke when `web/`
   changed · new behavior has tests (a bug-fix gets a regression test that failed
-  before) · docs moved with the change · a headline-only CHANGELOG entry for
-  class-B/S · the
+  before) · docs moved with the change · a headline-only CHANGELOG entry, in
+  `changelog.d/<branch-name>.md`, for class-B/S · the
   task's "acceptance criteria" clause is literally true.
 - **Close as a user.** Each task table ends with a validation walkthrough —
   execute it, driving the UI/CLI and inspecting every surface (UI, console,
