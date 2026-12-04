@@ -883,11 +883,12 @@ the `breadth.yml` jobs it maps to, in both directions, and every entry to the re
   out. random-order's own rows hold it in either form: its two orders written out, or its entry
   run through run-job, where a plant edits the entry or the run-job step.
 - The harness's `replay` and `exemplars` profiles are local shortcuts, not catalogue
-  entries: the merge tier already runs what they gate. `python-suite` collects
-  `tests/test_harness_replay.py` (every replay scenario against its baseline),
-  `tests/test_harness_replay_scenarios.py` (the two required scenarios and their fold) and
-  `tests/test_harness_exemplars.py` (each exemplar's smoke script, over a pinned set of
-  slices), and `web-unit`'s `npm run test:web` includes `web/src/harness/replayFold.test.ts`.
+  entries: CI already runs what they gate. `python-suite` runs
+  `tests/test_harness_replay.py` (every replay scenario against its baseline) and
+  `tests/test_harness_replay_scenarios.py` (the two required scenarios and their fold), both
+  quick; `tests/test_harness_exemplars.py` (each exemplar's smoke script, over a pinned set of
+  slices) is deep, so the nightly breadth runs it; and `web-unit`'s `npm run test:web` includes
+  `web/src/harness/replayFold.test.ts`.
   The row "the-harness-replay-and-exemplar-gates-run-in-the-merge-tier" holds each link: a
   gate file out of the suite's universe, a gate test renamed, a slice the pinned set does not
   name, or a change to `web-unit`'s command, the two test scripts or the vitest file set
@@ -1083,10 +1084,15 @@ A local run's reuse of a recorded pass is under [Verdict reuse](#verdict-reuse).
 
 ### The tiers
 
-- **merge:** what a pull request into `main` must pass. Its security evidence is the suite's own
-  run of the security-marked modules, `python-suite` and `python-suite-macos`, and `security`,
-  the one run of the security corpus (`tests/security` and the supply-chain scanner's tests),
-  which no suite shard collects. The catalogue is refused if this tier lacks the `rails` job,
+- **merge:** what a pull request into `main` must pass. Both suite jobs run the quick tier
+  (`pytest -m quick`, the tiers of `tools/ci/tier.py`). The deep security-marked modules run in
+  `security-deep` on Linux: those no import closure reaches on every run, the rest when the change
+  reaches them. Each `python-suite-macos` shard then runs its part of the same pick on macOS, since
+  some branch there (the keychain, the credential store, the sandbox). The whole deep tier runs in the nightly breadth, whose legs select no tier. Its security
+  evidence is the suite's own run of the quick security-marked modules, `python-suite` and
+  `python-suite-macos`, and `security`, the one run of the security corpus (`tests/security` and
+  the supply-chain scanner's tests), which no suite shard collects. The catalogue is refused if
+  this tier lacks the `rails` job,
   lacks any of the three, holds one as anything but `security`, or runs one off its own
   platform: `python-suite` and `security` run on an `ubuntu-` runner and `python-suite-macos` on
   a `macos-` one. So no other security job stands in for one of them, and no platform's run is
@@ -1096,15 +1102,15 @@ A local run's reuse of a recorded pass is under [Verdict reuse](#verdict-reuse).
   names only such jobs, so dropping a job from the merge tier takes two edits. A catalogue
   without the list is refused. `[tier.merge] every_push` lists the merge-tier jobs a push to
   `main` runs whatever its tree check answers; when given, it names only merge-tier jobs, none
-  twice, and every one of `catalogue.EVERY_PUSH_JOBS` (the security corpus and
-  `apps-contract`) the tier runs. A catalogue that names none plans the whole tier for a tested
+  twice, and every one of `catalogue.EVERY_PUSH_JOBS` (the security corpus, `security-deep`
+  and `apps-contract`) the tier runs. A catalogue that names none plans the whole tier for a tested
   push.
 - **entry:** what a pull request's run must pass to enter the merge queue, once the queue
   gates `main`. The merge tier stays the whole gate: the queue's run plans it, judged by main's
   plan. `[tier.entry] jobs` lists the tier's jobs, checked both ways as the merge list is.
-  Every one is a merge-tier job too, and the list must hold `rails`, `rails-checks` and
-  `security` (`catalogue.ENTRY_NEEDS_JOBS`), so a pull request enters the queue with every
-  rail held, each in one leg, and the security corpus run. The table is optional: a catalogue
+  Every one is a merge-tier job too, and the list must hold `rails`, `rails-checks`, `security`
+  and `security-deep` (`catalogue.ENTRY_NEEDS_JOBS`), so a pull request enters the queue with
+  every rail held, each in one leg, and the security corpus and its deep tests run. The table is optional: a catalogue
   without it runs no job in the tier. Today it is the merge tier less `python-suite-macos`, which
   the queue's run of the merge tier and breadth's nightly `suite-macos` still run
   (`tests/rails/test_ci_plan_tree.py`'s `LEFT_TO_THE_QUEUE` names each job the tier leaves to
@@ -1359,8 +1365,8 @@ reads it too, but it is what the Nix workflow builds and checks, a workflow of i
 catalogue job, so a change to it alone is named by no input and plans the whole tier.
 
 The list does not decide whether `python-suite` runs: it is a security job, so every plan holds
-it, as every plan holds `python-suite-macos`, `browse-live` and `namespace-sandbox`. It decides
-which paths are known.
+it, as every plan holds `python-suite-macos`, `browse-live`, `namespace-sandbox` and
+`security-deep`. It decides which paths are known.
 Because it names `src/`, a `src/` diff is known: the plan is not the whole tier, and
 `apps-contract` runs only when the diff reaches one of its inputs. So two kinds of rule now
 decide plans alone, and `tests/rails/test_ci_plan_tree.py` holds each across the tree:
@@ -1731,8 +1737,8 @@ The rows that hold them, in `tests/rails/test_ci_contract.py`, each with planted
 - "every-push-runs-the-security-corpus-and-apps-contract-whatever-the-tree-check-says": merge.yml
   has its tree check, `changes` needs it and reads its answer only as the plan step's
   `PUSH_PLAN` (tested on a tested push, full on any other push, nothing on any other run), no
-  other job reads it, and `[tier.merge] every_push` names the security corpus and
-  `apps-contract`. Plants: a stage job or the verdict reading the answer, every push planned as
+  other job reads it, and `[tier.merge] every_push` names the security corpus, `security-deep`
+  and `apps-contract`. Plants: a stage job or the verdict reading the answer, every push planned as
   tested, the answer read off a push, `changes` without the tree check, no tree check, and
   `every_push` without `apps-contract` or with no list.
 - "main's catalogue check stands in front of merge.yml's verdict": the check is the last step of
@@ -2918,6 +2924,16 @@ changes to tests, `tools/ci`, `scripts`, docs and the web.
   `namespace-sandbox` is the job that names it: the three files with namespace cases, run with
   `PERSONALCLAW_REQUIRE_NAMESPACE_SANDBOX=1`, so a namespace the host still withholds is an error
   there, never a skip (`tests/namespace_sandbox.py`).
+- **The security-marked deep tests.** `security-deep` runs them on every pull request's and
+  queue run, beside the quick suite: security posture, never reused, and in `every_push`. Its
+  first step, `python -m tools.ci tier list security --base {base}`, writes the files it runs
+  and prints each with why: every module `tools/ci/security_gaps.py`'s `GAPS` lists (each starts
+  a child the import graph cannot follow, so no change can be said to reach it or not), and
+  every other security-marked deep module the diff from `{base}` reaches through its import
+  closure. In the merge queue `{base}` is the queue's target, main's tip, so an entry's diff holds
+  the entries ahead of it. A diff it cannot read, a changed path that maps to no half or reaches
+  every test, and any error run every security-marked deep module; a pick that failed never
+  runs the listed ones alone. Its pytest run reads that list (`--shard-list`).
 - **Electron's sandbox.** Off GitHub, a job whose toolchain names `electron` cannot run on a
   Linux host whose kernel withholds the user namespaces Chromium's sandbox needs: Ubuntu 24.04's
   `kernel.apparmor_restrict_unprivileged_userns = 1` (`tools/ci/sandbox_host.py`). Electron then

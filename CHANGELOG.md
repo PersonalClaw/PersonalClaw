@@ -24,6 +24,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **With YOLO on, `git pull` and `git fetch` from your repository's own remote run without asking, in your own chats with PersonalClaw's own agent: the address is the one you configured, read with `git remote get-url`, and it must be https, ssh or git with a host off Denied. Any other option of git's, another command beside it, a remote helper, a local path, an agent CLI's pull (its shell keeps the folder an earlier `cd` left it in) and every push still ask.**
 - **A release can carry an Android APK of the companion shell, signed with the project's one release key, so a phone installs it from the release's page and each later release installs over it in place.**
 - **Every Python test is quick or deep. `make quick` (`python -m tools.ci quick`) runs the quick ones, the tier every change runs; `make deep-changed` and `make deep M=<module>` run the deep tests of what a change touches, once before it is done; and `python -m tools.ci deep --since <tag>` runs a release cut's: the deep tests of everything changed since that tag, and every deep rail. A rail refuses a test module with no tier, or two, and a quick one that waits on a fixed sleep, sets a longer timeout, holds a quarantined test, asserts on how long something took, runs a large property test or starts a nested pytest, and a session stops on a test that reaches collection with no tier, or two.**
+- **CI runs the security-marked deep tests on every pull request and queue run, in a `security-deep` job of their own: the ones no change can be said to reach every time, and the rest when the change reaches what they import. When the job cannot tell what a change reaches, it runs them all.**
 
 ### Changed
 
@@ -38,6 +39,8 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **A new loop starts Attended: its planner's and workers' tool calls ask you, as a chat's do, until you pick Unattended on the Execution boundary pill beside the loop's input. Loops you already made keep their Mode, and editing one brings its Mode back with it.**
 - **The Android release build holds every library and plugin Gradle downloads to a committed sha256, so a changed or unrecorded download stops the build.**
 - **YOLO says how long it lasts. The corner's chip says "On until you turn it off" when it's on from Settings, or the time a chat's day ends; Settings' YOLO mode says when a chat has it on for a day; a chat's YOLO says it lasts a day. The first start with YOLO on from Settings leaves one Inbox note saying where to turn it off.**
+- **The CI catalogue refuses a merge tier, entry tier or every-push list that leaves out the `security-deep` job, as it does one that leaves out the security corpus.**
+- **A pull request's checks and the merge queue run the quick tier of the Python suite on Linux and macOS (`pytest -m quick`), plus the deep security tests a change reaches, on both, and the nightly breadth still runs every test. So a change waits on the tests every change needs, and the slow and wide ones still run every night.**
 
 ### Fixed
 

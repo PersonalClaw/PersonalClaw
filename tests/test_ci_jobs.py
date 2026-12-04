@@ -2153,7 +2153,7 @@ _HERE = "macos-26" if sys.platform == "darwin" else "ubuntu-24.04"
 #: refuses one of them is refused by the rule it names, not by the platform.
 _PLANTED = f"""
 [tier.merge]
-jobs = ["rails", "python-suite", "python-suite-macos", "security"]
+jobs = ["rails", "python-suite", "python-suite-macos", "security", "security-deep"]
 
 [[job]]
 id = "rails"
@@ -2191,6 +2191,17 @@ command = [{{ argv = ["python3", "-c", "pass"] }}]
 
 [[job]]
 id = "security"
+tiers = ["merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = []
+cache = []
+security = "security"
+timeout_min = 5
+command = [{{ argv = ["python3", "-c", "pass"] }}]
+
+[[job]]
+id = "security-deep"
 tiers = ["merge"]
 inputs = [":(glob)**"]
 external_inputs = []

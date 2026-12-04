@@ -27,7 +27,7 @@ import tier_list
 from rails_repo import REPO
 from tier_rail_shared import PYPROJECT, Control, empty, module, plant, scaffold, write
 
-from tools.ci import tier
+from tools.ci import catalogue, security_gaps, tier
 
 pytestmark = pytest.mark.quick
 
@@ -325,3 +325,41 @@ def test_the_ci_config_reaches_every_test_and_its_templates_reach_none(
     request templates are inert. Held here, as a rail, since naming ``.github`` reads the tree."""
     assert tier.path_class(path)[0] == kind
     assert tier.inert(path) is (kind == "named")
+
+
+def test_the_security_deep_job_picks_its_files_then_runs_them_on_every_pull_request() -> None:
+    """``security-deep`` runs the security-marked deep modules beside the quick suite: its first
+    step writes ``tier list security``'s pick for the diff from ``{base}``, and its pytest run reads
+    exactly that file. Security posture, on every pull request's and queue run, and every push."""
+    cat = catalogue.read(REPO)
+    job = cat.job("security-deep")
+    assert job.security == "security"
+    assert set(job.tiers) >= {"entry", "merge"}
+    assert "security-deep" in cat.every_push
+    listed = "{runner_temp}/" + tier.SECURITY_LIST
+    first, second = (tuple(step.argv) for step in job.command)
+    assert first[-8:] == (
+        "tools.ci",
+        "tier",
+        "list",
+        "security",
+        "--base",
+        "{base}",
+        "--out",
+        listed,
+    )
+    assert second[:3] == ("uv", "run", "pytest")
+    assert second[second.index("--shard-list") + 1] == listed
+
+
+def test_the_security_job_has_listed_modules_to_run() -> None:
+    """``--shard-list`` refuses an empty list, and the pick holds every GAPS module: the day GAPS
+    empties, the job's pytest step has to take an empty pick before the last entry goes."""
+    assert security_gaps.GAPS, "GAPS is empty: make security-deep's pytest step take an empty pick"
+
+
+def test_the_closure_rail_runs_in_every_security_pick() -> None:
+    """The deep closure rail reads the import graph, so it is deep; it guards every change because
+    every security pick holds it, and the security-deep job runs on every pull request."""
+    assert (REPO / tier.CLOSURE_RAIL).is_file()
+    assert tier.CLOSURE_RAIL in tier.module_paths(REPO)

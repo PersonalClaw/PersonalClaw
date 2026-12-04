@@ -211,7 +211,7 @@ _PINNED = _pinned({j.id for j in _CAT.jobs})
 #: The jobs whose row here lands before the job: a new catalogue job lands in two changes, main's
 #: rows first (main's CI contract reads every job's row over each head). A row named here is left
 #: out while the catalogue has no such job, and the change that adds the job takes its name off.
-_LANDS_NEXT: frozenset[str] = frozenset({"security-deep"})
+_LANDS_NEXT: frozenset[str] = frozenset()
 _INPUT_ROWS = {
     "static": ("Makefile", None),
     "rails": ("tests/rails/test_ci_plan_tree.py", None),
@@ -476,15 +476,12 @@ def test_no_plan_leaves_out_the_rails_or_a_security_or_live_job() -> None:
 
 def test_the_entry_tier_never_lets_go_of_the_rails_their_check_or_the_corpus() -> None:
     """A pull request enters the merge queue with every rail held, each in one leg, and the
-    security corpus run: the three are in the entry tier's list and in each of its plans, and
-    every entry-tier job is a merge-tier job, so the queue's run holds it too. A catalogue with no
-    ``[tier.entry]`` runs no job in that tier. The loader refuses each breach
-    (tests/test_ci_catalogue_loader_rules.py); this holds the tree's catalogue and the three ids."""
+    security corpus and its deep tests run: the four are in the entry tier's list and in each of
+    its plans, and every entry-tier job is a merge-tier job, so the queue's run holds it too. A
+    catalogue with no ``[tier.entry]`` runs no job in that tier. The loader refuses each breach
+    (tests/test_ci_catalogue_loader_rules.py); this holds the tree's catalogue and the four ids."""
     needs = set(catalogue.ENTRY_NEEDS_JOBS)
-    three = {"rails", "rails-checks", "security"}
-    # The security-marked deep tests join the three when their job does: main's copy of this row
-    # holds a head before that change and after it (ci.md: the row first).
-    assert three <= needs <= three | {"security-deep"}
+    assert needs == {"rails", "rails-checks", "security", "security-deep"}
     in_entry = {j.id for j in _CAT.tier(catalogue.ENTRY_TIER)}
     if _CAT.entry_jobs is None:
         assert not in_entry, f"no [tier.entry], and these claim it: {sorted(in_entry)}"

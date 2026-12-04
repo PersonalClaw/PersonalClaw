@@ -20,7 +20,7 @@ from tools.ci.__main__ import main
 #: live one in the breadth tier, and an ordinary one beside them.
 _MAIN = """
 [tier.merge]
-jobs = ["rails", "python-suite", "python-suite-macos", "security"]
+jobs = ["rails", "python-suite", "python-suite-macos", "security", "security-deep"]
 
 [[job]]
 id = "rails"
@@ -60,6 +60,17 @@ command = [{ argv = ["uv", "run", "pytest", "tests"] }]
 
 [[job]]
 id = "security"
+tiers = ["merge"]
+inputs = [":(glob)**"]
+external_inputs = []
+toolchain = ["uv-sync"]
+cache = ["uv"]
+security = "security"
+timeout_min = 25
+command = [{ argv = ["uv", "run", "pytest", "tests/security"] }]
+
+[[job]]
+id = "security-deep"
 tiers = ["merge"]
 inputs = [":(glob)**"]
 external_inputs = []
@@ -320,7 +331,10 @@ timeout_min = 5
 command = [{ argv = ["uv", "run", "python", "-m", "tools.ci", "rails", "check"] }]
 """
 
-_MERGE_LIST = '[tier.merge]\njobs = ["rails", "python-suite", "python-suite-macos", "security"]\n'
+_MERGE_LIST = (
+    '[tier.merge]\njobs = ["rails", "python-suite", "python-suite-macos", "security",'
+    ' "security-deep"]\n'
+)
 
 
 def _tiers(text: str, job_id: str, tiers: list[str]) -> str:
@@ -360,7 +374,7 @@ def _queued() -> str:
         + _RAILS_CHECKS
     )
     text = _tiers(text, "rails", ["change", "entry", "merge"])
-    for job_id in ("python-suite", "python-suite-macos", "security"):
+    for job_id in ("python-suite", "python-suite-macos", "security", "security-deep"):
         text = _tiers(text, job_id, ["entry", "merge"])
     return text
 
@@ -382,6 +396,7 @@ def test_main_has_no_objection_to_its_own_queued_catalogue() -> None:
         "python-suite",
         "python-suite-macos",
         "security",
+        "security-deep",
     )
     assert _against(_QUEUED, trusted=_QUEUED) == []
 
@@ -518,7 +533,7 @@ def test_an_entry_without_a_mark_reads_as_not_retiring() -> None:
 
 #: _MAIN with a live merge-tier audit beside breadth's nightly one, running its steps, and
 #: inputs that leave it out of a plan they do not reach.
-_WITH_AUDIT = _MAIN.replace('"security"]\n', '"security", "audit"]\n', 1) + (
+_WITH_AUDIT = _MAIN.replace('"security-deep"]\n', '"security-deep", "audit"]\n', 1) + (
     '\n[[job]]\nid = "audit"\ntiers = ["merge"]\ninputs = ["uv.lock"]\n'
     'external_inputs = ["advisory-feed"]\ntoolchain = ["uv"]\ncache = ["uv"]\n'
     'security = "ordinary"\nlive = true\ntimeout_min = 15\n'
@@ -703,7 +718,7 @@ def _duplicated_id(name: str) -> str:
 
 
 def _merge_list_name(name: str) -> str:
-    listed = 'jobs = ["rails", "python-suite", "python-suite-macos", "security"]'
+    listed = 'jobs = ["rails", "python-suite", "python-suite-macos", "security", "security-deep"]'
     assert _MAIN.count(listed) == 1
     return _MAIN.replace(listed, listed[:-1] + f', "{name}"]', 1)
 

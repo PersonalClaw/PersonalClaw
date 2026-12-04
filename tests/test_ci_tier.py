@@ -508,3 +508,94 @@ def test_deep_with_no_module_and_no_diff_is_refused(capsys: pytest.CaptureFixtur
         tier.main(["deep"])
     assert stop.value.code == 2
     assert "deep needs a module, --changed, or --since TAG" in capsys.readouterr().err
+
+
+def _security_found() -> list[tier.Module]:
+    def m(path: str, tier_name: str, security: bool) -> tier.Module:
+        return tier.Module(path, frozenset({tier_name}), "memory", (), security)
+
+    return [
+        m("tests/test_guard_a.py", "deep", True),
+        m("tests/test_guard_b.py", "deep", True),
+        m("tests/test_guard_listed.py", "deep", True),
+        m("tests/test_guard_quick.py", "quick", True),
+        m("tests/test_memory_deep.py", "deep", False),
+    ]
+
+
+def _pick(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    changed: object,
+    picks: dict[str, str] | None = None,
+    whole: str = "",
+) -> tuple[dict[str, str], str]:
+    monkeypatch.setattr(security_gaps, "GAPS", {"tests/test_guard_listed.py": "planted"})
+    monkeypatch.setattr(tier, "census", lambda root: _security_found())
+
+    def diff(root: Path, base: str, working_tree: bool) -> list[str]:
+        if isinstance(changed, BaseException):
+            raise changed
+        return list(changed)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(tier, "changed_paths", diff)
+    monkeypatch.setattr(tier, "deep_suite", lambda changed, found, root: (picks or {}, whole))
+    return tier.security_pick(tmp_path, "planted-base")
+
+
+_EVERY = ["tests/test_guard_a.py", "tests/test_guard_b.py", "tests/test_guard_listed.py"]
+
+
+def test_the_security_job_takes_the_listed_modules_and_the_closure_picks_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    picks = {"tests/test_guard_a.py": "closure", "tests/test_memory_deep.py": "a test of memory"}
+    chosen, why = _pick(monkeypatch, tmp_path, ["src/personalclaw/memory/store.py"], picks)
+    assert sorted(chosen) == sorted(
+        ["tests/test_guard_a.py", "tests/test_guard_listed.py", tier.CLOSURE_RAIL]
+    )
+    assert why == ""
+
+
+def test_the_listed_modules_are_in_every_security_list_even_when_nothing_is_reached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    chosen, _ = _pick(monkeypatch, tmp_path, ["docs/x.md"])
+    assert sorted(chosen) == sorted(["tests/test_guard_listed.py", tier.CLOSURE_RAIL])
+
+
+@pytest.mark.parametrize(
+    ("changed", "whole", "reason"),
+    [
+        (SystemExit("tier: git merge-base planted-base failed"), "", "the pick failed"),
+        (["notes/scratch.md"], "", "maps to no half"),
+        (["uv.lock"], "uv.lock changed (uv.lock)", "uv.lock changed"),
+        (RuntimeError("a graph that could not be read"), "", "the pick failed"),
+    ],
+    ids=["a base the checkout lacks", "an unmapped path", "a whole-tree path", "any error"],
+)
+def test_a_pick_that_cannot_be_trusted_runs_every_security_deep_module_never_the_listed_alone(
+    changed: object, whole: str, reason: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    chosen, why = _pick(monkeypatch, tmp_path, changed, whole=whole)
+    assert sorted(chosen) == sorted([*_EVERY, tier.CLOSURE_RAIL])
+    assert reason in why
+
+
+def test_a_sharded_security_pick_gives_each_module_one_shard_whatever_else_the_pick_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A late shard in the merge queue may read a newer base and pick less: a module's shard is
+    fixed by the module alone, so the shards' picks together run each module once, and every
+    shard holds a listed module while there are as many as shards."""
+    gaps = {f"tests/test_gap_{i}.py": "planted" for i in range(3)}
+    monkeypatch.setattr(security_gaps, "GAPS", gaps)
+    rest = [f"tests/test_{c}.py" for c in "abcdefgh"]
+    long_pick, short_pick = [*gaps, *rest], [*gaps, *rest[::3]]
+    parts = [tier.security_shard(long_pick, k, 3) for k in (1, 2, 3)]
+    assert all(any(p in gaps for p in part) for part in parts)
+    assert sorted(p for part in parts for p in part) == sorted(long_pick)
+    for k in (1, 2, 3):
+        assert set(tier.security_shard(short_pick, k, 3)) <= set(parts[k - 1])
+    with pytest.raises(ValueError):
+        tier.security_shard(long_pick, 4, 3)

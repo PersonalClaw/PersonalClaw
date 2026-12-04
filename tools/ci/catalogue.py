@@ -20,7 +20,8 @@ or live job is never reused, by TTL or by tree, and a job that reads one of
 :data:`LIVE_INPUTS` is live. Nor is a job that names ``{run_number}``, another value every run,
 in a step or in its own env (:meth:`Job.placeholders`, where run-job fills it). The merge tier's
 security evidence, :data:`MERGE_SECURITY_JOBS`, is the suite's own run of its security-marked
-modules on each platform and ``security``, the one run of the security corpus.
+modules on each platform, ``security``, the one run of the security corpus, and
+``security-deep``, the run of the security-marked deep tests the change reaches.
 
 A pull request's catalogue is read with main's as its reference (:func:`against`): a security or
 live job main has stays, with its posture and its tiers, until main's own copy marks it
@@ -65,7 +66,7 @@ TIERS: tuple[str, ...] = ("change", "entry", "merge", "breadth", "weekly", "rele
 TIER_TEXT: dict[str, tuple[str, str]] = {
     "change": (
         "the check to run before a commit: the fast jobs, on this machine",
-        "anything the merge tier adds: the full suite on both platforms, the browser specs, "
+        "anything the merge tier adds: the quick suite on both platforms, the browser specs, "
         "the dependency audit",
     ),
     "entry": (
@@ -75,12 +76,15 @@ TIER_TEXT: dict[str, tuple[str, str]] = {
         "the list leaves out",
     ),
     "merge": (
-        "what a pull request into main must pass: the tree lints, every rail holds, the suite "
-        "(its security-marked modules included) passes on Linux and macOS, the security corpus "
-        "passes on Linux, the dashboard builds and its tests pass, the wheel installs and serves, "
-        "the browser specs pass when the frontend changed, and the dependency audit is clean",
-        "the nightly breadth (other platforms, Pythons and coverage, and the security corpus on "
-        "macOS), and anything an outside feed publishes after the run",
+        "what a pull request into main must pass: the tree lints, every rail holds, the suite's "
+        "quick tier (its quick security-marked modules included) passes on Linux and macOS, the "
+        "deep security-marked modules the change reaches, and those no import graph follows, pass "
+        "on Linux and macOS, the security corpus passes on Linux, the dashboard builds and its "
+        "tests pass, the wheel installs and serves, the browser specs pass when the frontend "
+        "changed, and the dependency audit is clean",
+        "the suite's deep tests but the security ones the change reaches, the nightly breadth "
+        "(other platforms, Pythons and coverage, and the security corpus on macOS), and anything "
+        "an outside feed publishes after the run",
     ),
     "breadth": (
         "the checks too slow or too wide for every pull request, run on main",
@@ -265,15 +269,17 @@ MERGE_NEEDS_JOB = "rails"
 #: without it is refused, and every plan holds it, so no rail can sit in no leg unseen.
 RAILS_CHECKS_JOB = "rails-checks"
 
-#: The merge tier's security evidence: the suite's own run of its security-marked modules, on
-#: each platform, and ``security``, the one run of the security corpus (``tests/security`` and the
-#: supply-chain scanner's tests), which no suite shard collects. Each job with the runner family it
-#: runs on. A merge tier without one, with one not security posture, or with one on another
-#: platform, is refused, so no run is reused or lost and no other security job stands in for it.
+#: The merge tier's security evidence: the suite's own run of its quick security-marked modules,
+#: on each platform, and ``security``, the one run of the security corpus (``tests/security`` and
+#: the supply-chain scanner's tests), which no suite shard collects. Each job with the runner
+#: family it runs on. A merge tier without one, with one not security posture, or with one on
+#: another platform, is refused, so no run is reused or lost and no other security job stands in
+#: for it.
 MERGE_SECURITY_JOBS: dict[str, str] = {
     "python-suite": "ubuntu-",
     "python-suite-macos": "macos-",
     "security": "ubuntu-",
+    "security-deep": "ubuntu-",
 }
 
 #: The tier a pull request's run plans once the merge queue gates main: the jobs it passes to enter
@@ -289,13 +295,14 @@ ENTRY_NEEDS_JOBS: dict[str, str] = {
     MERGE_NEEDS_JOB: "every rail",
     RAILS_CHECKS_JOB: "the check that holds every rail to one leg",
     "security": "the security corpus",
+    "security-deep": "the security-marked deep tests the change reaches, and the listed ones",
 }
 
 #: The jobs a push to main runs whatever the tree check answers (the owner's rule, 2026-10-19):
 #: the security corpus, whose evidence is never reused, and apps-contract, whose partner may have
 #: moved since the pull request's run. ``[tier.merge] every_push`` must list each one the merge
 #: tier runs, so a push whose tree a pull request's run tested still runs them.
-EVERY_PUSH_JOBS: tuple[str, ...] = ("security", "apps-contract")
+EVERY_PUSH_JOBS: tuple[str, ...] = ("security", "security-deep", "apps-contract")
 
 
 class CatalogueError(Exception):
