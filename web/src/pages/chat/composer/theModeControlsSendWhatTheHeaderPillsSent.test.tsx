@@ -12,6 +12,10 @@ import { gear, onGear } from '../../../test/chatGear'
 // one it took (`stale_pick`). Picking the mode a chat is in still asks for it again: that is how YOLO,
 // which expires, is extended ("re-enable to extend"). In an app's conversation nothing is sent.
 //
+// Each control is walked through every mode in one chat (`WALKS`), so one page load holds every
+// mode's request: the chat loads in the control's default, and each other mode is picked from the
+// default and then again from itself.
+//
 // Both are menus in the chat's gear at the composer's right edge now (the owner's pick A,
 // 2026-11-27), and what they send is still the same. Each request is read where it leaves the page,
 // at `fetch`, and every other api write is recorded beside it.
@@ -159,35 +163,56 @@ async function pick(axis: Axis, label: string) {
   await settle()
 }
 
-const PERMISSION = [['normal', 'Normal'], ['trust_reads', 'Trust reads'], ['trust', 'Trust'], ['yolo', 'YOLO']] as const
-const TASK = [['agent', 'Agent'], ['ask', 'Ask'], ['plan', 'Plan'], ['build', 'Build']] as const
-/** Each mode, picked from another mode and picked again from itself. */
-const fromEach = <T extends readonly (readonly [string, string])[]>(modes: T, other: (id: string) => string) =>
-  modes.flatMap(([id, label]) => [[id, label, other(id)], [id, label, id]] as const)
+/** Each control's walk, as [mode, its row]. The chat loads in the control's default (Normal,
+ *  Agent) and picks it again; then each other mode is picked from the default, again from itself,
+ *  and the walk goes back to the default, as an owner's picks do. Each walk ends in its last mode
+ *  (YOLO, Plan) rather than leaving it, as these picks never did. */
+const WALKS = {
+  permission: [['normal', 'Normal'], ['trust', 'Trust'], ['trust', 'Trust'], ['normal', 'Normal'],
+    ['trust_reads', 'Trust reads'], ['trust_reads', 'Trust reads'], ['normal', 'Normal'], ['yolo', 'YOLO'], ['yolo', 'YOLO']],
+  task: [['agent', 'Agent'], ['ask', 'Ask'], ['ask', 'Ask'], ['agent', 'Agent'], ['build', 'Build'], ['build', 'Build'],
+    ['agent', 'Agent'], ['plan', 'Plan'], ['plan', 'Plan']],
+} as const
+const PATHS = { permission: '/api/chat/mode', task: '/api/chat/task-mode' } as const
+const WRITERS = { permission: 'setApprovalMode', task: 'setTaskMode' } as const
+
+/** Walk `axis` through its modes in a chat loaded in the first: each pick sends one request, the
+ *  one the header's pill sent, numbered higher than the pick before, makes no other write, and is
+ *  what the gear says after. */
+async function walk(axis: Axis) {
+  const steps = WALKS[axis]
+  h.detail = chat(axis === 'permission' ? { approval: steps[0][0] } : { task_mode: steps[0][0] })
+  await open()
+  const numbers: number[] = []
+  for (const [id, label] of steps) {
+    const step = `picking ${label} (step ${numbers.length + 1})`
+    const before = { sent: gw.sent.length, writes: writes().length }
+    await pick(axis, label)
+    await waitFor(() => expect(gw.sent.slice(before.sent), step).toHaveLength(1))
+    await settle()
+    expect(gw.sent.slice(before.sent), step).toEqual([{ method: 'POST', path: PATHS[axis], body: { mode: id, session: SESSION, pick: expect.any(Number) } }])
+    expect(writes().slice(before.writes), step).toEqual([[WRITERS[axis], [id, SESSION]]])
+    expect(shown(axis), step).toBe(label)
+    numbers.push((gw.sent[before.sent].body as { pick: number }).pick)
+  }
+  expect(new Set(numbers).size, 'no two picks share a number').toBe(numbers.length)
+  expect(numbers, 'each pick is numbered higher than the one before').toEqual([...numbers].sort((a, b) => a - b))
+}
 
 describe('the permission mode', () => {
-  it.each(fromEach(PERMISSION, (id) => (id === 'normal' ? 'trust' : 'normal')))(
-    'picking %s (%s) in a chat on %s sends POST /api/chat/mode with it, and nothing else',
-    async (id, label, from) => {
-      h.detail = chat({ approval: from })
-      await open()
-      const before = { sent: gw.sent.length, writes: writes().length }
-      await pick('permission', label)
-      await waitFor(() => expect(gw.sent.slice(before.sent)).toHaveLength(1))
-      await settle()
-      expect(gw.sent.slice(before.sent)).toEqual([{ method: 'POST', path: '/api/chat/mode', body: { mode: id, session: SESSION, pick: expect.any(Number) } }])
-      expect(writes().slice(before.writes)).toEqual([['setApprovalMode', [id, SESSION]]])
-      expect(shown('permission')).toBe(label)
-    },
-  )
+  it('picking each mode, from another mode and again from itself, sends POST /api/chat/mode with it, and nothing else', async () => {
+    await walk('permission')
+  })
 
-  it.each(PERMISSION)('in an app’s conversation, picking %s sends nothing', async (_id, label) => {
+  it('in an app’s conversation, picking any mode sends nothing', async () => {
     h.detail = chat({ created_by_app: 'inbox-triage', created_by_app_name: 'Inbox Triage' })
     await open()
-    const before = { sent: gw.sent.length, writes: writes().length }
-    await pick('permission', label)
-    expect(gw.sent.slice(before.sent)).toEqual([])
-    expect(writes().slice(before.writes)).toEqual([])
+    for (const label of ['Normal', 'Trust reads', 'Trust', 'YOLO']) {
+      const before = { sent: gw.sent.length, writes: writes().length }
+      await pick('permission', label)
+      expect(gw.sent.slice(before.sent), `picking ${label}`).toEqual([])
+      expect(writes().slice(before.writes), `picking ${label}`).toEqual([])
+    }
   })
 
   it('a pick made while the last is unanswered leaves the mode the gateway was last asked for', async () => {
@@ -207,17 +232,7 @@ describe('the permission mode', () => {
 })
 
 describe('the task mode', () => {
-  it.each(fromEach(TASK, (id) => (id === 'agent' ? 'ask' : 'agent')))(
-    'picking %s (%s) in a chat on %s sends POST /api/chat/task-mode with it, and nothing else',
-    async (id, label, from) => {
-      h.detail = chat({ task_mode: from })
-      await open()
-      const before = { sent: gw.sent.length, writes: writes().length }
-      await pick('task', label)
-      await waitFor(() => expect(gw.sent.slice(before.sent)).toHaveLength(1))
-      await settle()
-      expect(gw.sent.slice(before.sent)).toEqual([{ method: 'POST', path: '/api/chat/task-mode', body: { mode: id, session: SESSION, pick: expect.any(Number) } }])
-      expect(writes().slice(before.writes)).toEqual([['setTaskMode', [id, SESSION]]])
-    },
-  )
+  it('picking each mode, from another mode and again from itself, sends POST /api/chat/task-mode with it, and nothing else', async () => {
+    await walk('task')
+  })
 })
