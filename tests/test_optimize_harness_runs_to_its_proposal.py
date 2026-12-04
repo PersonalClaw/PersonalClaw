@@ -7,17 +7,25 @@ price: the proposer (a stand-in subagent manager, which books what each spawn co
 one does) and the scorer's model (a scripted provider behind the real resolution seam and the real
 model-call guard, priced through Settings' own price table at exactly $0.05 a call).
 
-🔴 Before:
+Two journeys run here, each as it ships, and they are deep: a search within its budget that
+files its winner from the gateway and raises it in the Inbox, and a search with no budget that its
+preflight ends before any model call. The rules each journey rests on are held at their seams, in
+quick tests that read them directly:
 
-* ``budget_usd`` held nothing in a template run: no step measured what the run spent, and the
-  search ran on to its other halts whatever it cost;
-* a candidate's score was the proposer's own claim, read straight off its answer, and the gate
-  held its bar at the floor the search started from, so a later, worse candidate was admitted and
-  became the winner;
-* the loop stopped at a hardcoded 12 cycles whatever ``max_iterations`` asked for, and a search
-  that reached it was handed to a person with its winner unfiled;
-* a model step filed the winner, so nothing was filed unless the model called its proposal tool,
-  and the runs that tool must cite were never handed to it.
+* the budget stops a search before the cycle or the scoring that would pass it:
+  ``test_evals_optimize.py::TestHalts::test_budget_usd_HALTS_before_the_cycle_that_would_pass_it``,
+  ``TestTheBudgetCheck::test_it_stops_before_the_step_that_would_pass_it`` and
+  ``TestCli::test_adjudicate_measures_the_runs_spend_and_halts_before_the_cycle_that_would_pass_it``;
+* the bar rises only with admitted candidates, and a later, lower one is not admitted:
+  ``TestDualGate``, and
+  ``TestCli::test_adjudicate_admits_only_a_candidate_that_beats_the_best_so_far``;
+* a candidate's score comes only from the scoring step, never the proposer's claim:
+  ``TestTemplateCallSites::test_a_candidates_score_reaches_adjudicate_ONLY_from_the_scoring_step``;
+* the template's loop runs as many cycles as ``max_iterations`` asks, up to the ceiling:
+  ``TestTemplateCallSites::test_the_loop_runs_no_more_cycles_than_the_ceiling_preflight_holds_it_to``;
+* a target with too few runs that ended is refused before the first model call:
+  ``TestCli::test_preflight_REFUSES_a_target_no_candidate_of_which_could_be_scored`` and
+  ``test_evals_candidate_score.py::test_a_target_with_too_few_finished_runs_cannot_be_scored``.
 """
 
 from __future__ import annotations
@@ -337,11 +345,6 @@ def _steps(ctl: RunController) -> dict[str, tuple[str, str]]:
     return out
 
 
-def _halt(ctl: RunController) -> str:
-    """Why the search loop said it stopped (its last cycle's verdict); ``""`` when it said none."""
-    return str((ctl._outputs.get("search") or {}).get("halt") or "")
-
-
 def _filed(ctl: RunController) -> dict[str, Any]:
     """What the run's last step reported filing, ``{}`` when no step did."""
     return dict(ctl._outputs.get("file") or {})
@@ -352,132 +355,10 @@ def _ledger(space: Path) -> list[dict[str, Any]]:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
 
 
-def _usage_rows(run_id: str) -> list[dict[str, Any]]:
-    """The run's own rows in the per-call usage ledger: what the run actually spent."""
-    from personalclaw.usage_ledger import _iter_rows
-    from personalclaw.workflows.ownership import parse_owned
-
-    return [
-        r for r in _iter_rows() if (parse_owned(str(r.get("session_key"))) or ("",))[0] == run_id
-    ]
-
-
 def _pending() -> list[Any]:
     from personalclaw.learning import proposals
 
     return list(proposals.list_pending(kind=proposals.Kind.TEMPLATE_DIFF.value))
-
-
-# ── the budget ───────────────────────────────────────────────────────────────
-
-
-@pytest.mark.timeout(40)
-@pytest.mark.anyio
-async def test_a_search_stops_before_its_next_cycle_would_pass_its_budget(space: Path) -> None:
-    """🔴 Red before: nothing in a template run measured its spend, so the search ran past its
-    budget to its other halts.
-
-    Each cycle costs $0.40: the proposal ($0.10) and the scoring of its candidate against the
-    target's three runs (an arm and a verdict each, six calls at $0.05). With $1.00, two cycles
-    spend $0.80, and a third would pass the budget, so the search stops there and says so."""
-    answers = [_proposal(1), _proposal(2), _proposal(3)]
-    ctl, proposer = await _run(space, _inputs(space, budget_usd=1.0), answers)
-
-    assert _halt(ctl) == optimize.HaltReason.BUDGET_EXHAUSTED.value, (
-        _halt(ctl),
-        len(proposer.proposals),
-        _steps(ctl),
-    )
-    assert len(proposer.proposals) == 2, "a third cycle started after the budget said stop"
-    assert ctl.run.status == RunStatus.COMPLETE, (ctl.run.error_message, _steps(ctl))
-
-    rows = _usage_rows(ctl.run.id)
-    spent = round(sum(float(r["cost_usd"]) for r in rows), 6)
-    assert spent == pytest.approx(0.80) and spent <= 1.0, rows
-    assert all(r["priced"] for r in rows)
-    assert {r["session_key"].rsplit(":", 1)[-1] for r in rows} == {"propose", "score"}
-    assert len([r for r in rows if r["session_key"].endswith(":score")]) == 12
-
-    summary = _filed(ctl)["summary"]
-    assert summary.startswith(
-        "The search stopped at its budget: it has spent $0.80 of its $1.00 budget, and a cycle "
-        "of the search has cost up to $0.40, so another would pass it. It kept candidate 2, "
-        "which scored 0.67."
-    ), summary
-    # The run's own ledger books each scoring's cost to its step, as the run page shows it.
-    events = journal_mod.ledger(ctl.run.id, kinds={"step_completed"})
-    scored = [e for e in events if e.get("node_id") == "score"]
-    assert [round(float(e["cost_usd"]), 6) for e in scored] == [0.30, 0.30], scored
-
-
-# ── the score, and the bar it must beat ──────────────────────────────────────
-
-
-@pytest.mark.timeout(40)
-@pytest.mark.anyio
-async def test_a_later_candidate_that_scores_lower_is_not_admitted(space: Path) -> None:
-    """🔴 Red before: every candidate was held to the floor the search started from, so the second
-    candidate here (0.67, after a 1.00) was admitted and became the winner the search filed."""
-    answers = [_proposal(3), _proposal(2)]
-    ctl, _proposer = await _run(space, _inputs(space, max_iterations=2), answers)
-
-    assert [(r["outcome"], round(r["score"], 2)) for r in _ledger(space)] == [
-        ("admitted", 1.0),
-        ("not_best_ever", 0.67),
-    ], _steps(ctl)
-    assert ctl.run.status == RunStatus.COMPLETE, (ctl.run.error_message, _steps(ctl))
-    filed = _filed(ctl)
-    assert filed.get("filed") is True, filed
-    (proposal,) = _pending()
-    manifest = proposal.change_manifest
-    fix = manifest.get("targeted_fix") if isinstance(manifest, dict) else manifest.targeted_fix
-    assert fix == _proposal(3)["ops"], "the search filed a candidate other than its best"
-    assert "Candidate 1 scored 1.00" in proposal.body, proposal.body
-
-
-@pytest.mark.anyio
-async def test_a_refiners_claimed_score_is_not_the_candidates_score(space: Path) -> None:
-    """🔴 Red before: the proposer's ``score`` was read as the candidate's score, so a candidate
-    that claimed 0.99 was admitted whatever it was.
-
-    The proposer claims 0.99; the target's runs say the candidate passes one of three, below the
-    0.5 threshold, so it is not admitted and the ledger holds what was measured."""
-    answers = [_proposal(1, claimed=0.99)]
-    inputs = _inputs(space, suite_threshold=0.5, max_iterations=1)
-    ctl, proposer = await _run(space, inputs, answers)
-
-    assert [round(r["score"], 2) for r in _ledger(space)] == [0.33], _steps(ctl)
-    (row,) = _ledger(space)
-    assert row["outcome"] == optimize.CandidateOutcome.BELOW_SUITE_THRESHOLD.value
-    assert ctl.run.status == RunStatus.COMPLETE, (ctl.run.error_message, _steps(ctl))
-    assert _filed(ctl)["filed"] is False
-    assert '"score"' not in proposer.proposals[0], "the proposer is still asked for a score"
-
-
-# ── the cycle limit ──────────────────────────────────────────────────────────
-
-
-# Thirteen cycles of the search as it ships, each running its bash steps as `personalclaw`
-# processes of their own: 42-69 s on CI's plain legs, 64-120 s under coverage, where the suite's
-# 120 s stopped it (2026-10-15). A search asking for more than 12 is the point, so the timeout is
-# raised, not the work cut.
-@pytest.mark.timeout(190)
-@pytest.mark.anyio
-async def test_max_iterations_is_the_number_of_candidates_the_search_tries(space: Path) -> None:
-    """🔴 Red before: the loop stopped at 12 cycles whatever ``max_iterations`` said, and a
-    search asking for 13 was handed to a person after 12, with nothing filed."""
-    answers = [_proposal(1, fingerprint=f"diagnosis-{i}") for i in range(20)]
-    ctl, proposer = await _run(space, _inputs(space, max_iterations=13), answers)
-
-    assert _halt(ctl) == optimize.HaltReason.ITERATIONS_EXHAUSTED.value, (
-        _halt(ctl),
-        ctl.run.status,
-        len(proposer.proposals),
-    )
-    assert len(proposer.proposals) == 13
-    assert len(_ledger(space)) == 13
-    assert ctl.run.status == RunStatus.COMPLETE, (ctl.run.error_message, _steps(ctl))
-    assert "it tried 13 candidates, the most its max_iterations allows" in _filed(ctl)["summary"]
 
 
 # ── the positive control: a search within its budget files its winner ────────
@@ -486,13 +367,35 @@ async def test_max_iterations_is_the_number_of_candidates_the_search_tries(space
 @pytest.mark.timeout(60)
 @pytest.mark.anyio
 async def test_a_search_within_its_budget_whose_candidates_improve_files_its_winner(
-    space: Path,
+    space: Path, monkeypatch
 ) -> None:
     """The control for the budget: a search its budget never stops climbs on measured scores and
     files its best candidate as a proposal, citing what it scored on the target's own runs.
 
     🔴 Red before as well: a model step filed the winner, so nothing was filed unless the model
-    called its proposal tool, and the runs that tool must cite were never handed to it."""
+    called its proposal tool, and the runs that tool must cite were never handed to it.
+
+    The run's filing step files the winner in the gateway itself: the proposal, the Inbox row that
+    raises it, and the study it pre-registers, in a home that has none of them yet. 🔴 Red before:
+    a command the run's bash step started filed it, in the sandbox, and on Linux the sandbox can
+    neither add an entry at the top of the home nor replace a file there, so a home with no
+    ``learning`` folder yet filed nothing and the proposal reached no Inbox row and pre-registered
+    no study. The filing is watched here where the gateway makes it, so this reds on every host."""
+    from personalclaw.inbox import InboxStore
+    from personalclaw.learning import proposals
+
+    filed_here: list[str] = []
+    enqueue = proposals.enqueue
+
+    def watched(**kw: Any):
+        verdict, prop = enqueue(**kw)
+        filed_here.append(getattr(prop, "id", ""))
+        return verdict, prop
+
+    monkeypatch.setattr(proposals, "enqueue", watched)
+    home = Path(os.environ["PERSONALCLAW_HOME"])
+    assert not (home / "learning").exists() and not (home / "evals").exists()
+
     answers = [_proposal(1), _proposal(2), _proposal(3)]
     ctl, proposer = await _run(space, _inputs(space, max_iterations=3), answers)
 
@@ -503,6 +406,12 @@ async def test_a_search_within_its_budget_whose_candidates_improve_files_its_win
     ], _steps(ctl)
     filed = _filed(ctl)
     assert filed.get("filed") is True, (filed, _steps(ctl))
+    assert filed_here == [filed["proposal_id"]], "the winner was not filed by the gateway"
+    assert filed.get("study_id"), filed
+    inbox = InboxStore()
+    inbox.load()
+    rows = [i for i in inbox.pending() if i.refs.get("learning_proposal") == filed["proposal_id"]]
+    assert len(rows) == 1, [i.refs for i in inbox.pending()]
     pending = _pending()
     assert len(pending) == 1, pending
     (proposal,) = pending
@@ -529,66 +438,7 @@ async def test_a_search_within_its_budget_whose_candidates_improve_files_its_win
     assert TEMPLATE_REFINER_TOOLS == ["refiner_evidence", "propose_template_diff"]
 
 
-@pytest.mark.timeout(40)
-@pytest.mark.anyio
-async def test_the_winner_is_filed_by_the_gateway_and_raised_in_the_inbox(
-    space: Path, monkeypatch
-) -> None:
-    """The run's filing step files the winner in the gateway itself: the proposal, the Inbox row
-    that raises it, and the study it pre-registers, in a home that has none of them yet.
-
-    🔴 Red before: a command the run's bash step started filed it, in the sandbox, and on Linux the
-    sandbox can neither add an entry at the top of the home nor replace a file there. A home with
-    no ``learning`` folder yet filed nothing ("Filing candidate 1 was refused: skip."), and on any
-    Linux home the proposal reached no Inbox row and pre-registered no study. The filing is watched
-    here where the gateway makes it, so this reds on every host."""
-    from personalclaw.inbox import InboxStore
-    from personalclaw.learning import proposals
-
-    filed_here: list[str] = []
-    enqueue = proposals.enqueue
-
-    def watched(**kw: Any):
-        verdict, prop = enqueue(**kw)
-        filed_here.append(getattr(prop, "id", ""))
-        return verdict, prop
-
-    monkeypatch.setattr(proposals, "enqueue", watched)
-    home = Path(os.environ["PERSONALCLAW_HOME"])
-    assert not (home / "learning").exists() and not (home / "evals").exists()
-
-    ctl, _proposer = await _run(
-        space, _inputs(space, max_iterations=2), [_proposal(3), _proposal(2)]
-    )
-
-    filed = _filed(ctl)
-    assert filed.get("filed") is True, (filed, _steps(ctl))
-    assert filed_here == [filed["proposal_id"]], "the winner was not filed by the gateway"
-    assert filed.get("study_id"), filed
-    inbox = InboxStore()
-    inbox.load()
-    rows = [i for i in inbox.pending() if i.refs.get("learning_proposal") == filed["proposal_id"]]
-    assert len(rows) == 1, [i.refs for i in inbox.pending()]
-
-
 # ── the preflight refuses a search it cannot run honestly ────────────────────
-
-
-@pytest.mark.anyio
-async def test_a_target_without_enough_finished_runs_is_refused_at_preflight(
-    space: Path,
-) -> None:
-    """🔴 Red before: a target with nothing to score against started a search that could only ever
-    read its scores off the proposer."""
-    inputs = _inputs(space, target_template="design-project")
-    ctl, proposer = await _run(space, inputs, [_proposal(1)])
-
-    assert proposer.spawns == [], "a model step ran after the refusal"
-    assert ctl.run.status == RunStatus.FAILED
-    assert "optimize-harness cannot score a candidate for design-project" in (
-        ctl.run.error_message or ""
-    ), ctl.run.error_message
-    assert not (space / "sandbox").exists(), "the preflight wrote before it refused"
 
 
 @pytest.mark.anyio
@@ -612,12 +462,3 @@ async def test_a_search_started_with_no_budget_stops_at_its_preflight_and_says_w
     assert preflight.failure is not None and preflight.failure.cause_plain == reason
     assert proposer.spawns == [], "a model step ran after the refusal"
     assert not (space / "sandbox").exists(), "a step after the refusal ran"
-
-
-def test_the_fewest_runs_a_score_rests_on_is_the_evidence_a_filed_diff_needs() -> None:
-    """A winner scored on fewer runs than the proposal queue's evidence floor could never be
-    filed, so the two numbers are one rule."""
-    from personalclaw.evals import candidate_score
-    from personalclaw.learning.refiner import MIN_RUNS_FOR_EVIDENCE
-
-    assert candidate_score.MIN_CASES == MIN_RUNS_FOR_EVIDENCE

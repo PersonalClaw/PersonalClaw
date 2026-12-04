@@ -80,11 +80,6 @@ cap = 100
 reason = "the inert-surface census, built once a worker by whichever of its tests runs first (_inventory), from the suite's shared trees, which are parsed outside the test's time, and an enum sweep of the same trees; 22.9 s alone locally at load average 40, where main's took 32 s, which CI ran in 62 s (rails leg 2, run 44459096797)"
 
 [[mark]]
-site = "tests/test_optimize_harness_runs_to_its_proposal.py::test_max_iterations_is_the_number_of_candidates_the_search_tries"
-cap = 190
-reason = "thirteen cycles of the search as it ships, each step a personalclaw process of its own; 91 s on CI at worst (breadth's coverage leg, 2026-10-24)"
-
-[[mark]]
 site = "tests/rails/test_provider_instance_secrets_tree.py::test_every_config_bearing_surface_also_preserves_secrets_if_it_writes"
 cap = 50
 reason = "a census of the package for every config-bearing surface; 23 s on CI at worst (a merge leg, 2026-10-24)"
@@ -490,24 +485,9 @@ cap = 60
 reason = "real gateway processes claiming one home, one killed; 29 s on CI at worst (breadth's coverage leg, 2026-10-24)"
 
 [[mark]]
-site = "tests/test_optimize_harness_runs_to_its_proposal.py::test_a_later_candidate_that_scores_lower_is_not_admitted"
-cap = 40
-reason = "the optimize harness running real workflow searches to a proposal; 18 s on CI at worst (breadth's coverage leg, 2026-10-24)"
-
-[[mark]]
-site = "tests/test_optimize_harness_runs_to_its_proposal.py::test_a_search_stops_before_its_next_cycle_would_pass_its_budget"
-cap = 40
-reason = "the optimize harness running real workflow searches to a proposal; 19 s on CI at worst (breadth's coverage leg, 2026-10-24)"
-
-[[mark]]
 site = "tests/test_optimize_harness_runs_to_its_proposal.py::test_a_search_within_its_budget_whose_candidates_improve_files_its_winner"
 cap = 60
 reason = "the optimize harness running real workflow searches to a proposal; 25 s on CI at worst (breadth's coverage leg, 2026-10-24)"
-
-[[mark]]
-site = "tests/test_optimize_harness_runs_to_its_proposal.py::test_the_winner_is_filed_by_the_gateway_and_raised_in_the_inbox"
-cap = 40
-reason = "the optimize harness running real workflow searches to a proposal; 17 s on CI at worst (breadth's coverage leg, 2026-10-24)"
 
 [[mark]]
 site = "tests/test_outside_text_doors_census.py::test_a_door_that_stops_going_through_the_one_function_fails_the_census"
