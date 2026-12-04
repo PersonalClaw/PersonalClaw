@@ -23,26 +23,22 @@ reads its calls too.
 
 from __future__ import annotations
 
-import pytest
+import route_census
 from every_internal_call_names_an_operation_that_takes_it_shared import _routes
 
 from personalclaw.dashboard import server
 from personalclaw.manifest_meta import canonical_route
-from personalclaw.manifest_reference import _routes_from_ast
 
 
 def _registered() -> set[tuple[str, str]]:
     """Every ``(method, canonical path)`` the gateway registers, from the package's own census of
     its routes: the one the route reference and ``/api/manifest`` are built from, so however the
-    routes are registered, this reads them the way those do. A ``*`` route serves every method."""
-    return {(route["method"], route["path"]) for route in _routes_from_ast()}
+    routes are registered, this reads them the way those do. A ``*`` route serves every method.
+    Read through ``tests/route_census.py``, so the suite's warm-up reads it before this module's
+    first test, outside the test's limit (``tests/census_warm_up.py``)."""
+    return {(route["method"], route["path"]) for route in route_census.routes()}
 
 
-# The package's route census ast-parses every module of the package on each call, so this test's
-# time follows its runner and what shares its worker: 4.9 to 8.7 s in 8 of 11 CI macOS shard runs,
-# 22.0 to 30.1 s in the other three (main's own queue run among them), 4.9 to 14.2 s on Linux.
-# Other whole-package parses take the same cap (tests/timeout-marks.toml).
-@pytest.mark.timeout(70)
 def test_every_listed_operation_is_a_route_the_gateway_registers():
     registered = _registered()
     assert ("GET", "/api/memory/recall") in registered, "vacuity: no registration was read"

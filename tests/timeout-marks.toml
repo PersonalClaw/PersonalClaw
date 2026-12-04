@@ -285,11 +285,6 @@ cap = 70
 reason = "each structural ratchet's baseline rendered fresh from the tree; 34 s on CI at worst (a merge leg, 2026-10-24)"
 
 [[mark]]
-site = "tests/rails/test_structural_baseline_tree.py::test_every_ratchet_has_a_vacuity_assertion_and_it_holds_on_the_real_tree"
-cap = 70
-reason = "every structural ratchet's scan of the package, cold when no earlier test in its worker made it; 3.8 s warm, past 30 s cold on CI (a pull request's rails leg, 2026-12-04)"
-
-[[mark]]
 site = "tests/rails/test_wire_error_envelope_census.py::test_a_planted_unclassifiable_payload_fails_by_name_and_a_fixed_one_by_its_line"
 cap = 60
 reason = "the error-envelope census over every route, then a planted and a fixed payload; 26 s on CI at worst (a merge leg, 2026-10-24)"
@@ -428,11 +423,6 @@ reason = "the parsers over the issue's real-size documents at the real caps; 16 
 site = "tests/test_every_database_in_a_backup_is_one_consistent_file.py::test_a_declared_store_held_open_is_in_the_snapshot_whole"
 cap = 40
 reason = "a real snapshot of a home whose stores are held open; 18 s on CI at worst (a merge leg, 2026-10-24)"
-
-[[mark]]
-site = "tests/test_every_internal_call_names_an_operation_that_takes_it.py::test_every_listed_operation_is_a_route_the_gateway_registers"
-cap = 70
-reason = "the package's route census, which ast-parses every module on each call; past 30 s on CI at worst (a merge queue's macOS shard, 2026-12-04)"
 
 [[mark]]
 site = "tests/test_harness_validate.py::test_the_web_profile_passes_on_an_uncommitted_tree"

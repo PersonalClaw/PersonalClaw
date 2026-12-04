@@ -263,12 +263,19 @@ def warm() -> float:
 
 
 def _build(index: SourceIndex) -> None:
-    """Walk and parse *index* with the collector paused, then promote what it holds (see
-    :func:`warm`)."""
+    """Walk and parse *index* with the collector paused, then promote what it holds
+    (:func:`paused`)."""
+    paused(index.warm)
+
+
+def paused(read: Callable[[], object]) -> None:
+    """Run *read* with the cyclic collector paused, then promote what it made with one full
+    collection: :func:`warm`'s reasons hold for every read that parses the package, and
+    ``census_warm_up`` reads its censuses through this too."""
     enabled = gc.isenabled()
     gc.disable()
     try:
-        index.warm()
+        read()
         gc.collect()
     finally:
         if enabled:
@@ -352,23 +359,33 @@ def _unwrapped(fn: object) -> Iterator[object]:
             return
 
 
-def _imports_it_inside(value: object, module: str, seen: set[int]) -> bool:
-    """Whether *value*, a function or class of the module named *module*, imports this module in
-    its body: through any wrapper, and in a class's methods and the classes nested in it."""
+def _used(value: object, module: str, seen: set[int]) -> Iterator[str]:
+    """Every name *value*, a function or class of the module named *module*, uses in its code:
+    through any wrapper, and in a class's methods and the classes nested in it."""
     if id(value) in seen:
-        return False
+        return
     seen.add(id(value))
     if isinstance(value, type):
-        return any(
-            _imports_it_inside(member, module, seen)
-            for member in vars(value).values()
-            if not isinstance(member, type) or member.__module__ == module
-        )
+        for member in vars(value).values():
+            if not isinstance(member, type) or member.__module__ == module:
+                yield from _used(member, module, seen)
+        return
     for f in _unwrapped(value):
         code = getattr(f, "__code__", None)
-        if isinstance(code, CodeType) and __name__ in _names_in(code):
-            return True
-    return False
+        if isinstance(code, CodeType):
+            yield from _names_in(code)
+
+
+def names(module: ModuleType) -> frozenset[str]:
+    """Every name the module's own functions and classes use in their code (:func:`_used`): the
+    modules they import in their bodies, the globals they read and the attributes they ask for."""
+    seen: set[int] = set()
+    return frozenset(
+        name
+        for value in vars(module).values()
+        if getattr(value, "__module__", None) == module.__name__
+        for name in _used(value, module.__name__, seen)
+    )
 
 
 def reads_the_index(module: ModuleType | None) -> bool:
@@ -377,15 +394,17 @@ def reads_the_index(module: ModuleType | None) -> bool:
     names the module only in that function's code), through a decorator (``@given``, a fixture,
     ``functools.wraps``) and in nested test classes. A reader the hook missed parsed the package
     inside its own timeout, and on a loaded macOS worker ran past it."""
+    return reads(module, __name__)
+
+
+def reads(module: ModuleType | None, target: str) -> bool:
+    """Whether a test module reads the module named *target*, by :func:`reads_the_index`'s rule:
+    it holds that module or one of its names, or its own code names the module (an import in a
+    test's body). ``census_warm_up`` asks it about each census."""
     if module is None:
         return False
-    this = sys.modules[__name__]
+    that = sys.modules.get(target)
     return any(
-        value is this
-        or getattr(value, "__module__", None) == __name__
-        or (
-            getattr(value, "__module__", None) == module.__name__
-            and _imports_it_inside(value, module.__name__, set())
-        )
+        (that is not None and value is that) or getattr(value, "__module__", None) == target
         for value in vars(module).values()
-    )
+    ) or target in names(module)
