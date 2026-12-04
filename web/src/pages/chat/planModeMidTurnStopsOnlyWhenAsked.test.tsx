@@ -81,6 +81,10 @@ async function openPlusMenu(running: boolean) {
     </AppearanceProvider>,
   )
   await waitFor(() => expect(h.chatSessionDetail).toHaveBeenCalled())
+  // The thread is on screen before the + opens. Until the read lands the chat has no turns, so the
+  // composer sits in the new chat's hero, whose menu has no plan row, and the turns' arrival moves
+  // it into the thread and closes the menu: a read that landed after the click failed the case.
+  await screen.findAllByText('rename the module')
   if (running) await screen.findByRole('button', { name: 'Stop this turn' })
   await user.click(await screen.findByRole('button', { name: 'Add to message' }))
   return user
