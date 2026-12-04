@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MotionGlobalConfig } from 'framer-motion'
 import { runState } from '../../test/runState'
+import { resetExplainQuestionForTests } from './hero/ExplainQuestion'
 
 // ── A picked follow-up chip stays where it was, and the caret goes to the composer ────────────
 //
@@ -153,24 +155,30 @@ describe('a picked follow-up chip', () => {
 })
 
 // The new chat's page hands the explain question its draft and its composer: it waits while the
-// composer holds a draft, and the editor has the focus once the window has gone.
+// composer holds a draft, and the editor has the focus once the window has gone. Each case starts
+// as a page load does, nothing claimed or owed (`resetExplainQuestionForTests`), and the window's
+// motion ends at once: what is read is where the focus goes, never the exit spring.
 describe('the explain question on a new chat', () => {
-  beforeEach(async () => {
-    vi.resetModules()
-    ;({ ChatPage } = await import('../ChatPage'))
-    ;({ AppearanceProvider } = await import('../../app/appearance'))
+  beforeEach(() => {
+    resetExplainQuestionForTests()
+    MotionGlobalConfig.skipAnimations = true
   })
+  afterEach(() => { MotionGlobalConfig.skipAnimations = false })
 
   it('asks nothing while the new chat opens with a draft in its composer', async () => {
-    render(
-      <AppearanceProvider>
-        <ChatPage sub="new" query={{ seed: 'half a thought' }} navigate={() => {}} setQuery={() => {}} />
-      </AppearanceProvider>,
-    )
-    await act(() => new Promise((r) => setTimeout(r, 1200)))
-    // The composer's model notice reads the onboarding state too: the claim is the question's own.
-    expect(h.answerExplain, 'claimed while the composer holds a draft').not.toHaveBeenCalled()
-    expect(screen.queryByRole('dialog', { name: 'How should I explain things?' })).toBeNull()
+    // The 1.2 s the question would have settled and opened in pass on the test's clock.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      render(
+        <AppearanceProvider>
+          <ChatPage sub="new" query={{ seed: 'half a thought' }} navigate={() => {}} setQuery={() => {}} />
+        </AppearanceProvider>,
+      )
+      await act(async () => { await vi.advanceTimersByTimeAsync(1200) })
+      // The composer's model notice reads the onboarding state too: the claim is the question's own.
+      expect(h.answerExplain, 'claimed while the composer holds a draft').not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog', { name: 'How should I explain things?' })).toBeNull()
+    } finally { vi.useRealTimers() }
   })
 
   it("gives the composer's editor the focus once the window has gone", async () => {

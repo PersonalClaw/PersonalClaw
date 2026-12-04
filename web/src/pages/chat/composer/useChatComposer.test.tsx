@@ -249,15 +249,18 @@ describe('a widget action waits for your Send', () => {
   })
 
   it('counts emptying an offered draft as your no to that frame', async () => {
-    const m = mount({ sessionId: NEW_KEY })
-    const frame = host()
-    raise(ACTION, { frame: 'Sales', host: frame })
-    act(() => m.result.current.c.editInput(''))
-    expect(m.result.current.c.widgetDraft).toBeNull()
-    await act(async () => { await new Promise((r) => setTimeout(r, 2100)) })
-    raise(ACTION, { frame: 'Sales', host: frame })
-    expect(m.result.current.c.input, 'the composer stays empty').toBe('')
-    expect(m.result.current.c.widgetSuggestion).toBeNull()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const m = mount({ sessionId: NEW_KEY })
+      const frame = host()
+      raise(ACTION, { frame: 'Sales', host: frame })
+      act(() => m.result.current.c.editInput(''))
+      expect(m.result.current.c.widgetDraft).toBeNull()
+      await pastTheOwnersInput()
+      raise(ACTION, { frame: 'Sales', host: frame })
+      expect(m.result.current.c.input, 'the composer stays empty').toBe('')
+      expect(m.result.current.c.widgetSuggestion).toBeNull()
+    } finally { vi.useRealTimers() }
   })
 
   it('marks a widget\'s draft you send while a turn runs', async () => {
@@ -401,6 +404,9 @@ describe('a widget action waits for your Send', () => {
 
   /** Move this test's clock on by *ms*, the timers left as they run. */
   function later(ms: number) { vi.setSystemTime(new Date(Date.now() + ms)) }
+  /** Run a case's virtual clock past the owner's input gap (OWNER_INPUT_GAP_MS, 2 s, with a margin)
+   *  and every timer due on the way, as waiting it out on the wall did. */
+  const pastTheOwnersInput = () => act(async () => { await vi.advanceTimersByTimeAsync(2100) })
 
   it('keeps your own words apart from a message you Add after them', async () => {
     // Add keeps your draft yours: the same frame's next post never replaces your words, and its
@@ -675,20 +681,23 @@ describe('a widget action waits for your Send', () => {
   })
 
   it('sends a spoken message as the owner\'s words, and a hands-free submit says no to no frame', async () => {
-    const m = mount({ sessionId: NEW_KEY })
-    const frame = host()
-    raise(ACTION, { frame: 'Sales', host: frame })
-    expect(m.result.current.c.widgetDraft).not.toBeNull()
-    // Hands-free puts each chunk in the draft in place of what was there (its buffer), then a
-    // separate chunk confirms and sends.
-    act(() => m.result.current.c.replaceDraft('check the logs'))
-    act(() => m.result.current.c.replaceDraft('go ahead'))
-    await act(async () => { await m.result.current.c.send('go ahead', { inputOrigin: 'voice' }) })
-    expect(lastMeta()).toEqual({})
-    // None of it was the owner's no to the frame: its next message is still offered.
-    await act(async () => { await new Promise((r) => setTimeout(r, 2100)) })
-    raise('[UI] next', { frame: 'Sales', host: frame })
-    expect([m.result.current.c.input, m.result.current.c.widgetSuggestion?.text]).toContain('[UI] next')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const m = mount({ sessionId: NEW_KEY })
+      const frame = host()
+      raise(ACTION, { frame: 'Sales', host: frame })
+      expect(m.result.current.c.widgetDraft).not.toBeNull()
+      // Hands-free puts each chunk in the draft in place of what was there (its buffer), then a
+      // separate chunk confirms and sends.
+      act(() => m.result.current.c.replaceDraft('check the logs'))
+      act(() => m.result.current.c.replaceDraft('go ahead'))
+      await act(async () => { await m.result.current.c.send('go ahead', { inputOrigin: 'voice' }) })
+      expect(lastMeta()).toEqual({})
+      // None of it was the owner's no to the frame: its next message is still offered.
+      await pastTheOwnersInput()
+      raise('[UI] next', { frame: 'Sales', host: frame })
+      expect([m.result.current.c.input, m.result.current.c.widgetSuggestion?.text]).toContain('[UI] next')
+    } finally { vi.useRealTimers() }
   })
 
   it('sends a spoken message after an Optimize as the spoken words alone, with no original', async () => {

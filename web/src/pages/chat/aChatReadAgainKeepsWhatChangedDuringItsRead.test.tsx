@@ -102,7 +102,7 @@ beforeEach(async () => {
   ;({ useChatStream } = await import('./useChatStream'))
 })
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 async function answer(n: number, d: unknown) {
   await waitFor(() => expect(h.reads.length, `read #${n} was never issued`).toBeGreaterThan(n))
@@ -132,15 +132,17 @@ describe('a chat opened while it changes', () => {
   })
 
   it('🔴 keeps them when its read is too slow to hold the stream for', async () => {
+    // The hold runs out on the test's clock, which still moves with the wall.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { result } = open()
     await waitFor(() => expect(h.reads).toHaveLength(1))
     // Past the hold (HOLD_LIMIT_MS, 4 s): the frames flow live, and the late snapshot paints over
     // them, so they are applied again on top of it.
-    await act(() => new Promise((r) => setTimeout(r, 4_300)))
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_300) })
     changes()
     await answer(0, detail())
     expectTheChanges(result.current)
-  }, 15_000)
+  })
 
   it('restores what its read holds when nothing changed meanwhile', async () => {
     const { result } = open()
