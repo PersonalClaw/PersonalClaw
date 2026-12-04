@@ -23,6 +23,7 @@ reads its calls too.
 
 from __future__ import annotations
 
+import pytest
 from every_internal_call_names_an_operation_that_takes_it_shared import _routes
 
 from personalclaw.dashboard import server
@@ -37,6 +38,11 @@ def _registered() -> set[tuple[str, str]]:
     return {(route["method"], route["path"]) for route in _routes_from_ast()}
 
 
+# The package's route census ast-parses every module of the package on each call, so this test's
+# time follows its runner and what shares its worker: 4.9 to 8.7 s in 8 of 11 CI macOS shard runs,
+# 22.0 to 30.1 s in the other three (main's own queue run among them), 4.9 to 14.2 s on Linux.
+# Other whole-package parses take the same cap (tests/timeout-marks.toml).
+@pytest.mark.timeout(70)
 def test_every_listed_operation_is_a_route_the_gateway_registers():
     registered = _registered()
     assert ("GET", "/api/memory/recall") in registered, "vacuity: no registration was read"

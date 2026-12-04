@@ -435,6 +435,11 @@ cap = 40
 reason = "a real snapshot of a home whose stores are held open; 18 s on CI at worst (a merge leg, 2026-10-24)"
 
 [[mark]]
+site = "tests/test_every_internal_call_names_an_operation_that_takes_it.py::test_every_listed_operation_is_a_route_the_gateway_registers"
+cap = 70
+reason = "the package's route census, which ast-parses every module on each call; past 30 s on CI at worst (a merge queue's macOS shard, 2026-12-04)"
+
+[[mark]]
 site = "tests/test_harness_validate.py::test_the_web_profile_passes_on_an_uncommitted_tree"
 cap = 60
 reason = "the web profile's three run-job processes over a planted checkout, with a stub npm, npx and node; 3.4 to 9.1 s alone on a Mac at loads 36 to 49, and past 30 s once inside a loaded local set (loads 30 to 50, the disk busy, 2026-11-12)"
