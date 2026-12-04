@@ -14771,15 +14771,24 @@ _HARNESS_GATES = {
 }
 _REPLAY_FOLD = "web/src/harness/replayFold.test.ts"
 _VITEST_CONFIG = "web/vitest.config.ts"
-#: The vitest config's four lines that decide its file set, as this row reads them: the dom
-#: project's include, its exclude of the node files and the forks files, the node project's
-#: include of the node files, and the dom-forks project's include of the forks files. Any other
-#: shape is refused, so a narrowed set cannot pass unread.
+#: The vitest config's lines that decide its file set, as this row reads them: the dom project's
+#: include, its exclude of the node files, the forks files and the other tier's files, the node
+#: project's include of the node files and the dom-forks project's of the forks files, each with
+#: the other tier's files excluded. Any other shape is refused, so a narrowed set cannot pass
+#: unread.
 _VITEST_SET_LINES = (
     "include: ['src/**/*.{test,spec}.{ts,tsx}'],",
-    "exclude: [...NODE_FILES, ...FORKS_FILES],",
+    "exclude: [...NODE_FILES, ...FORKS_FILES, ...OTHER_TIER],",
     "include: NODE_FILES,",
+    "exclude: OTHER_TIER,",
     "include: FORKS_FILES,",
+    "exclude: OTHER_TIER,",
+)
+#: The other tier's files are none unless the run names a tier (`PCLAW_TIER`), which web-unit's
+#: `npm run test:web` does not.
+_VITEST_NO_TIER = re.compile(
+    r"^const OTHER_TIER: string\[\] =\s*process\.env\.PCLAW_TIER === undefined\s*\?\s*\[\]\s*:",
+    re.M,
 )
 _SLICES = re.compile(r"^_EXPECTED_SLICES = \{([^}]*)\}$", re.M)
 
@@ -14821,12 +14830,18 @@ def harness_gates_violations(root: Path) -> list[str]:
         bad.append(f"package.json test:web is {root_scripts.get('test:web')!r}, not the web test")
     if web_scripts.get("test") != "vitest run":
         bad.append(f"web/package.json test is {web_scripts.get('test')!r}, not `vitest run`")
-    config = [line.strip() for line in (root / _VITEST_CONFIG).read_text().splitlines()]
+    text = (root / _VITEST_CONFIG).read_text()
+    config = [line.strip() for line in text.splitlines()]
     shape = [line for line in config if re.match(r"(include|exclude):", line)]
     if shape != list(_VITEST_SET_LINES):
         bad.append(
             f"{_VITEST_CONFIG}'s file set is {shape}, which this row does not read: it reads"
             f" {list(_VITEST_SET_LINES)}"
+        )
+    if not _VITEST_NO_TIER.search(text):
+        bad.append(
+            f"{_VITEST_CONFIG}'s OTHER_TIER is not empty when PCLAW_TIER is unset, so"
+            " `npm run test:web` can leave a tier out"
         )
     # Under web/src and named *.test.ts, the fold's test is in the dom include's glob; the
     # node project takes it from there when the census says it needs no DOM. Either project
@@ -14939,9 +14954,16 @@ THE_HARNESS_GATES_RUN_IN_THE_MERGE_TIER = Row(
         _plant(
             "the harness folder excluded",
             _VITEST_CONFIG,
-            "exclude: [...NODE_FILES, ...FORKS_FILES],",
-            "exclude: [...NODE_FILES, ...FORKS_FILES, 'src/harness/**'],",
+            "exclude: [...NODE_FILES, ...FORKS_FILES, ...OTHER_TIER],",
+            "exclude: [...NODE_FILES, ...FORKS_FILES, ...OTHER_TIER, 'src/harness/**'],",
             expect="which this row does not read",
+        ),
+        _plant(
+            "a tier left out with PCLAW_TIER unset",
+            _VITEST_CONFIG,
+            "process.env.PCLAW_TIER === undefined",
+            "process.env.PCLAW_TIER === 'none'",
+            expect="OTHER_TIER is not empty when PCLAW_TIER is unset",
         ),
         _plant(
             "the forks project's files dropped",
