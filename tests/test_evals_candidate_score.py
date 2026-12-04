@@ -26,6 +26,9 @@ from personalclaw.evals.candidate_score import CandidateScore, CannotScore
 from personalclaw.guardrails import calls as calls_mod
 from personalclaw.guardrails.failure import BudgetExceededError
 
+pytestmark = pytest.mark.quick
+
+
 TARGET = "code-project"
 
 #: The candidate's edit: the target's handoff prompt, bound to each recorded run's task.
@@ -93,6 +96,11 @@ def test_a_target_with_too_few_finished_runs_cannot_be_scored(home, runs, found)
         f"optimize-harness cannot score a candidate for {TARGET}: it found {found} of {TARGET} "
         "that ended to score against, and a score must rest on at least 3 runs that ended"
     )
+    # The floor is the proposal queue's evidence floor: a winner scored on fewer runs could never
+    # be filed, so the two numbers are one rule.
+    from personalclaw.learning.refiner import MIN_RUNS_FOR_EVIDENCE
+
+    assert candidate_score.MIN_CASES == MIN_RUNS_FOR_EVIDENCE
 
 
 def test_the_cases_are_the_newest_finished_runs_up_to_the_limit(home) -> None:

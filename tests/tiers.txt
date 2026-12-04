@@ -1815,7 +1815,6 @@ deep tests/test_eval_harness.py
 quick tests/test_evals_ablation.py
 quick tests/test_evals_bakeoff.py
 deep tests/test_evals_benchmark_binding.py
-deep tests/test_evals_candidate_score.py
 quick tests/test_evals_cell_provider.py
 quick tests/test_evals_field_metrics.py
 quick tests/test_evals_gate.py
@@ -1824,7 +1823,6 @@ quick tests/test_evals_judge_bench.py
 deep tests/test_evals_learning_bench.py
 quick tests/test_evals_matrix_runner.py
 quick tests/test_evals_model_watchdog.py
-deep tests/test_evals_optimize.py
 deep tests/test_evals_pinning.py
 quick tests/test_evals_routes.py
 quick tests/test_evals_skills_bench.py
