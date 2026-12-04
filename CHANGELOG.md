@@ -54,6 +54,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 ### Security
 
 - **An agent can no longer choose where your repositories' remotes point: `git remote add`, `set-url`, `rename`, `remove` and `set-branches`, and making a repository with settings of its own (`git init --template`, `git clone -c`, `--config` or `--template`, or git settings handed in by a variable, an export or a file the command sources), change a repository's git settings, which only you change, as `git config` already did.**
+- **DOMPurify moves to 3.5.0.**
 
 ## [0.4.3] — 2026-11-29
 
