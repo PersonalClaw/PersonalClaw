@@ -52,7 +52,7 @@ _NODE_MODULES = _LOCKFILE.parent / "node_modules"
 #: a NEW advisory names a higher `first_patched_version`; never lower one to make a red go green.
 _FLOORS: dict[str, tuple[tuple[int, ...], str]] = {
     "dompurify": (
-        (3, 4, 17),
+        (3, 5, 0),
         "GHSA-55q2-fjhq-7xh7 (IN_PLACE hook removal leaves a detached subtree executable), "
         "GHSA-cmwh-pvxp-8882 (permanent ALLOWED_ATTR pollution via setConfig()), "
         "GHSA-c2j3-45gr-mqc4 (CUSTOM_ELEMENT_HANDLING bypasses afterSanitizeElements), "
@@ -66,7 +66,11 @@ _FLOORS: dict[str, tuple[tuple[int, ...], str]] = {
         "GHSA-cg2g-xh64-v4q7 (SAFE_FOR_TEMPLATES: split template expressions survive in attached "
         "shadow root content on DOM output modes), "
         "GHSA-c6gr-qvv4-5v3f (the SMIL attributeName=href guard is skipped under "
-        "PARSER_MEDIA_TYPE application/xhtml+xml)",
+        "PARSER_MEDIA_TYPE application/xhtml+xml), "
+        "GHSA-qm7q-q8h9-jg8q (SAFE_FOR_TEMPLATES: nested <form> and orphaned end tags let a "
+        "template expression reassemble when the output is reparsed), "
+        "GHSA-hrxw-jjj6-2g2j (SAFE_FOR_TEMPLATES: a nested <form> still lets a template "
+        "expression reassemble when the output is reparsed, past 3.4.18's fix)",
     ),
     "lodash-es": (
         (4, 18, 0),
@@ -174,7 +178,7 @@ _VENDORED_EXCEPTIONS: dict[tuple[str, str], str] = {
         "it, so no override reaches it. That sanitizer returns a DOM fragment or TrustedHTML and "
         "sets none of IN_PLACE, SAFE_FOR_TEMPLATES or PARSER_MEDIA_TYPE, the options every "
         "advisory between 3.4.15 and the floor needs. Remove this once monaco-editor ships "
-        "3.4.17 or later."
+        "3.5.0 or later."
     ),
 }
 
