@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MotionGlobalConfig } from 'framer-motion'
 import { BUSY_REASON } from '../../../ui/unavailable'
 import { ChatHero } from './ChatHero'
 import { resetExplainQuestionForTests } from './ExplainQuestion'
+import { skipMotion } from '../../../test/skipMotion'
 
 // ── "How should I explain things?", asked once ──────────────────────────────────────────────
 //
@@ -82,11 +82,11 @@ const otherDialog = (attrs: Record<string, string>) => {
   return document.body.appendChild(el)
 }
 
+// The window's motion ends at once: what each case reads is that it closed and what was written,
+// never its exit spring, which spent a second of wall time on every close.
+skipMotion()
 beforeEach(() => {
   resetExplainQuestionForTests()
-  // The window's motion ends at once: what each case reads is that it closed and what was written,
-  // never its exit spring, which spent a second of wall time on every close.
-  MotionGlobalConfig.skipAnimations = true
   for (const f of [h.onboarding, h.answerExplain, h.patchConfig, h.notify, h.sessionTemplates]) f.mockReset()
   h.others.length = 0
   h.onboarding.mockResolvedValue({ step: 'done', explain_asked: false })
@@ -96,7 +96,7 @@ beforeEach(() => {
   visibility = 'visible'
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
 })
-afterEach(() => { cleanup(); document.querySelectorAll('[data-other-dialog]').forEach((d) => d.remove()); MotionGlobalConfig.skipAnimations = false })
+afterEach(() => { cleanup(); document.querySelectorAll('[data-other-dialog]').forEach((d) => d.remove()) })
 
 describe('the explain question opens once, as a window', () => {
   it('opens as a dialog named by its question, only once the claim has answered', async () => {
