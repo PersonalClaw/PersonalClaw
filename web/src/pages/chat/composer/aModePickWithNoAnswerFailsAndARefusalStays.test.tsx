@@ -193,7 +193,12 @@ beforeEach(async () => {
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
+/** Let the page answer what was just done. On the test's clock (`openWithTheClock`) the 60 ms pass
+ *  there, running what falls due in them, so a case on the clock does not spend them on the wall. */
+const settle = () => act(async () => {
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(60)
+  else await new Promise((r) => setTimeout(r, 60))
+})
 
 async function open() {
   render(<AppearanceProvider><ChatPage sub={SESSION} navigate={() => {}} query={{}} setQuery={() => {}} /></AppearanceProvider>)
