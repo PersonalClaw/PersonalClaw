@@ -39,6 +39,7 @@ from personalclaw.sandbox import (
     PROFILE_TOOL,
     build_child_env,
     no_network_note,
+    open_file_limit_words,
     spawn_shim_argv,
     wrap_argv,
     wrap_refusal,
@@ -477,6 +478,13 @@ def run_script_sandboxed(
             result["error"] = (proc.stderr or "script failed")[:4000]
         if result.get("status") == "error" and (note := no_network_note()):
             result["error"] = f"{result.get('error') or 'script failed'}\n{note}"
+        if result.get("status") == "error" and (
+            limit := open_file_limit_words(
+                f"{proc.stderr or ''}\n{result.get('error') or ''}",
+                child=f"the scheduled script {script_spec.rsplit('/', 1)[-1]}",
+            )
+        ):
+            result["error"] = f"{result.get('error') or 'script failed'}\n{limit}"
         return result
     finally:
         # cfg_path is normally unlinked by the launcher; remove if it survived
