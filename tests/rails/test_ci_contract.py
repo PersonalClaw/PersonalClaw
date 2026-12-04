@@ -15133,15 +15133,30 @@ _HARNESS_GATES = {
 }
 _REPLAY_FOLD = "web/src/harness/replayFold.test.ts"
 _VITEST_CONFIG = "web/vitest.config.ts"
-#: The vitest config's four lines that decide its file set, as this row reads them: the dom
-#: project's include, its exclude of the node files and the forks files, the node project's
-#: include of the node files, and the dom-forks project's include of the forks files. Any other
-#: shape is refused, so a narrowed set cannot pass unread.
+#: The vitest config's lines that decide its file set, as this row reads them, in one of two
+#: shapes. Untiered: the dom project's include, its exclude of the node files and the forks
+#: files, the node project's include of the node files, and the dom-forks project's include of
+#: the forks files. Tiered: the same, with the other tier's files (`OTHER_TIER`) excluded in each
+#: project. Any other shape is refused, so a narrowed set cannot pass unread.
 _VITEST_SET_LINES = (
     "include: ['src/**/*.{test,spec}.{ts,tsx}'],",
     "exclude: [...NODE_FILES, ...FORKS_FILES],",
     "include: NODE_FILES,",
     "include: FORKS_FILES,",
+)
+_VITEST_TIERED_SET_LINES = (
+    "include: ['src/**/*.{test,spec}.{ts,tsx}'],",
+    "exclude: [...NODE_FILES, ...FORKS_FILES, ...OTHER_TIER],",
+    "include: NODE_FILES,",
+    "exclude: OTHER_TIER,",
+    "include: FORKS_FILES,",
+    "exclude: OTHER_TIER,",
+)
+#: In the tiered shape the other tier's files are none unless the run names a tier
+#: (`PCLAW_TIER`), which web-unit's `npm run test:web` does not.
+_VITEST_NO_TIER = re.compile(
+    r"^const OTHER_TIER: string\[\] =\s*process\.env\.PCLAW_TIER === undefined\s*\?\s*\[\]\s*:",
+    re.M,
 )
 _SLICES = re.compile(r"^_EXPECTED_SLICES = \{([^}]*)\}$", re.M)
 
@@ -15183,19 +15198,128 @@ def harness_gates_violations(root: Path) -> list[str]:
         bad.append(f"package.json test:web is {root_scripts.get('test:web')!r}, not the web test")
     if web_scripts.get("test") != "vitest run":
         bad.append(f"web/package.json test is {web_scripts.get('test')!r}, not `vitest run`")
-    config = [line.strip() for line in (root / _VITEST_CONFIG).read_text().splitlines()]
+    text = (root / _VITEST_CONFIG).read_text()
+    config = [line.strip() for line in text.splitlines()]
     shape = [line for line in config if re.match(r"(include|exclude):", line)]
-    if shape != list(_VITEST_SET_LINES):
+    if shape == list(_VITEST_TIERED_SET_LINES):
+        if not _VITEST_NO_TIER.search(text):
+            bad.append(
+                f"{_VITEST_CONFIG}'s OTHER_TIER is not empty when PCLAW_TIER is unset, so"
+                " `npm run test:web` can leave a tier out"
+            )
+    elif shape != list(_VITEST_SET_LINES):
         bad.append(
             f"{_VITEST_CONFIG}'s file set is {shape}, which this row does not read: it reads"
-            f" {list(_VITEST_SET_LINES)}"
+            f" {list(_VITEST_SET_LINES)} or {list(_VITEST_TIERED_SET_LINES)}"
         )
+    # web-unit runs every file only while nothing names it a tier: not its catalogue entry, not
+    # a command step of it, and not a workflow job that can run it (`_jobs_running_web_unit`).
+    if "PCLAW_TIER" in (web.get("env") or {}):
+        bad.append("web-unit's catalogue env names PCLAW_TIER, so its run keeps one tier")
+    for n, step in enumerate(web.get("command") or [], 1):
+        if "PCLAW_TIER" in (step.get("env") or {}):
+            bad.append(f"web-unit's command step {n} names PCLAW_TIER, so its run keeps one tier")
+    running = _jobs_running_web_unit(root, set(entries))
+    if not running:
+        bad.append("no workflow step runs web-unit through run-job, so no job's env is read")
+    for where, job_text in running:
+        if "PCLAW_TIER" in job_text:
+            bad.append(f"{where} can run web-unit and names PCLAW_TIER, so its run keeps one tier")
     # Under web/src and named *.test.ts, the fold's test is in the dom include's glob; the
     # node project takes it from there when the census says it needs no DOM. Either project
     # is web-unit's run.
     if not (root / _REPLAY_FOLD).is_file():
         bad.append(f"{_REPLAY_FOLD} is gone, so web-unit runs no replay fold test")
     return bad
+
+
+def _past_assignments(words: list[str]) -> list[str]:
+    """*words* past the environment it sets for the command: leading ``NAME=value`` words, and
+    an ``env`` command with its own (``env -i``, ``env -u NAME``, ``env NAME=value``)."""
+    rest = list(words)
+    while rest:
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", rest[0], re.S):
+            rest = rest[1:]
+        elif rest[0] == "env":
+            rest = rest[1:]
+            while rest and rest[0].startswith("-"):
+                rest = rest[2:] if rest[0] in ("-u", "--unset", "-C", "--chdir") else rest[1:]
+        else:
+            break
+    return rest
+
+
+def _may_run_web_unit(run: str, ids: set[str]) -> bool:
+    """Whether a step's *run* can run web-unit through run-job: a line that names both
+    ``tools.ci`` and ``run-job``, however spelled, and does not read, past the environment it
+    sets, as a call of another catalogue entry. A spelling the reader does not take (``sh -c``,
+    a wrapper, ``-mtools.ci``, a quoted verb) reads as one that can, never as one that cannot."""
+    for line, words in _run_lines(run):
+        if "tools.ci" not in line or "run-job" not in line:
+            continue
+        call = run_job_call(_past_assignments(words)) if words else None
+        if call is None or call[0] == "web-unit" or call[0] not in ids:
+            return True
+    return False
+
+
+def _planted_yaml_workflow(root: Path) -> None:
+    """A ``.yaml`` workflow whose job runs web-unit through run-job with a tier in its env."""
+    _write(
+        root,
+        ".github/workflows/planted.yaml",
+        "on: workflow_dispatch\njobs:\n  web:\n    runs-on: ubuntu-latest\n    env:\n"
+        "      PCLAW_TIER: quick\n    steps:\n      - run: python3 -m tools.ci run-job web-unit\n",
+    )
+
+
+def _jobs_running_web_unit(root: Path, ids: set[str]) -> list[tuple[str, str]]:
+    """Each workflow job (``.yml`` or ``.yaml``) with a step that runs web-unit through run-job,
+    or an entry its matrix names (an id that is no catalogue entry's, such as ``"$JOB"``), with
+    or without environment assignments or ``env`` before the call, as its place and the text that
+    could set the run's environment: the workflow's env, and the job as written with each local
+    action's steps it calls (an env at any level, an assignment on the line, or a write to
+    ``$GITHUB_ENV``)."""
+    actions = local_actions.action_files(_tree(root))
+    found: list[tuple[str, str]] = []
+    workflows = [*root.glob(".github/workflows/*.yml"), *root.glob(".github/workflows/*.yaml")]
+    for path in sorted(workflows):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for job_id, job in (workflow.get("jobs") or {}).items():
+            if not isinstance(job, dict):
+                continue
+            steps = [step for _i, step in local_actions.expand(job.get("steps") or [], actions)]
+            if not any(_may_run_web_unit(str(step.get("run", "")), ids) for step in steps):
+                continue
+            text = yaml.safe_dump({"env": workflow.get("env"), "job": job, "steps": steps})
+            found.append((f"{path.name} job {job_id}", text))
+    return found
+
+
+def _tier_left_out(root: Path) -> None:
+    """The vitest config in the tiered shape with the other tier's files left out when no tier
+    is named: the guard rewritten, or, on the untiered shape, the tiered lines added with it."""
+    path = root / _VITEST_CONFIG
+    text = path.read_text(encoding="utf-8")
+    if "process.env.PCLAW_TIER === undefined" in text:
+        text = text.replace(
+            "process.env.PCLAW_TIER === undefined", "process.env.PCLAW_TIER === 'none'", 1
+        )
+    else:
+        assert "exclude: [...NODE_FILES, ...FORKS_FILES]," in text, "no untiered dom exclude"
+        text = text.replace(
+            "exclude: [...NODE_FILES, ...FORKS_FILES],",
+            "exclude: [...NODE_FILES, ...FORKS_FILES, ...OTHER_TIER],",
+            1,
+        )
+        for line in ("include: NODE_FILES,", "include: FORKS_FILES,"):
+            at = text.index(line) + len(line)
+            indent = text[text.rindex("\n", 0, at) + 1 : text.index(line)]
+            text = f"{text[:at]}\n{indent}exclude: OTHER_TIER,{text[at:]}"
+        anchor = "/** What every project shares. */"
+        guard = "const OTHER_TIER: string[] = ['src/harness/replayFold.test.ts']\n\n"
+        text = text.replace(anchor, guard + anchor, 1)
+    _write(root, _VITEST_CONFIG, text)
 
 
 def _harness_gates_scaffold(root: Path) -> None:
@@ -15210,6 +15334,10 @@ def _harness_gates_scaffold(root: Path) -> None:
         _REPLAY_FOLD,
     ):
         _write(root, rel, (REPO / rel).read_text(encoding="utf-8"))
+    workflows = [*REPO.glob(".github/workflows/*.yml"), *REPO.glob(".github/workflows/*.yaml")]
+    for path in (*sorted(workflows), *local_actions.action_paths(REPO)):
+        rel = path.relative_to(REPO).as_posix()
+        _write(root, rel, path.read_text(encoding="utf-8"))
     for slice_dir in sorted((REPO / "harness/exemplars").glob("slice_*")):
         if slice_dir.is_dir():
             (root / "harness/exemplars" / slice_dir.name).mkdir(parents=True, exist_ok=True)
@@ -15298,12 +15426,75 @@ THE_HARNESS_GATES_RUN_IN_THE_MERGE_TIER = Row(
             "include: ['src/{app,pages}/**/*.{test,spec}.{ts,tsx}'],",
             expect="which this row does not read",
         ),
-        _plant(
+        _plant_line(
             "the harness folder excluded",
             _VITEST_CONFIG,
-            "exclude: [...NODE_FILES, ...FORKS_FILES],",
-            "exclude: [...NODE_FILES, ...FORKS_FILES, 'src/harness/**'],",
+            "exclude: [...NODE_FILES, ...FORKS_FILES",
+            lambda line: line.replace("],", ", 'src/harness/**'],"),
             expect="which this row does not read",
+        ),
+        Control(
+            "a tier left out with PCLAW_TIER unset",
+            _tier_left_out,
+            True,
+            "OTHER_TIER is not empty when PCLAW_TIER is unset",
+        ),
+        _plant(
+            "web-unit's catalogue entry naming a tier",
+            catalogue.CATALOGUE,
+            'id = "web-unit"\n',
+            'id = "web-unit"\nenv = { PCLAW_TIER = "quick" }\n',
+            expect="web-unit's catalogue env names PCLAW_TIER",
+        ),
+        _plant(
+            "web-unit's vitest step naming a tier",
+            catalogue.CATALOGUE,
+            '  { argv = ["npm", "run", "test:web"] },\n',
+            '  { argv = ["npm", "run", "test:web"], env = { PCLAW_TIER = "quick" } },\n',
+            expect="web-unit's command step 2 names PCLAW_TIER",
+        ),
+        Control(
+            "a .yaml workflow running web-unit with a tier",
+            _planted_yaml_workflow,
+            True,
+            "planted.yaml job web can run web-unit and names PCLAW_TIER",
+        ),
+        _plant_line(
+            "the pull-request run-job line setting a tier before the call",
+            ".github/workflows/pr.yml",
+            "run: python3 -m tools.ci run-job",
+            lambda line: line.replace("run: python3", "run: PCLAW_TIER=quick python3", 1),
+            expect="pr.yml job",
+        ),
+        _plant_line(
+            "the pull-request run-job line wrapped in a command the reader does not take",
+            ".github/workflows/pr.yml",
+            "run: python3 -m tools.ci run-job",
+            lambda line: line.replace("run: python3", "run: PCLAW_TIER=quick nice python3", 1),
+            expect="pr.yml job",
+        ),
+        _plant_line(
+            "the pull-request run-job line spelled -mtools.ci with a tier before it",
+            ".github/workflows/pr.yml",
+            "run: python3 -m tools.ci run-job",
+            lambda line: line.replace(
+                "run: python3 -m tools.ci", "run: PCLAW_TIER=quick python3 -mtools.ci", 1
+            ),
+            expect="pr.yml job",
+        ),
+        _plant_line(
+            "the pull-request run-job line calling it through env with a tier",
+            ".github/workflows/pr.yml",
+            "run: python3 -m tools.ci run-job",
+            lambda line: line.replace("run: python3", "run: env -u CI PCLAW_TIER=quick python3", 1),
+            expect="pr.yml job",
+        ),
+        _plant(
+            "the pull-request run-job step naming a tier",
+            ".github/workflows/pr.yml",
+            "          JOB: ${{ matrix.id }}\n",
+            "          JOB: ${{ matrix.id }}\n          PCLAW_TIER: quick\n",
+            expect="pr.yml job",
         ),
         _plant(
             "the forks project's files dropped",
