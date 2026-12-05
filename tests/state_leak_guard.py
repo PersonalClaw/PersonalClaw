@@ -327,6 +327,11 @@ CHANGE_LISTENERS: tuple[tuple[str, str], ...] = (
     ("personalclaw.atomic_write", "_post_write_hooks"),
 )
 
+#: Tool-output projection's user layer, as ``(module, attribute)``: one module global, a tuple a
+#: gateway's start and a save of ``tools.projection_rules`` replace, which the conftest's
+#: ``_restore_projection_user_rules`` puts back and :func:`fenced_state` reads.
+PROJECTION: tuple[str, str] = ("personalclaw.tool_providers.projection", "_USER_RULES")
+
 
 def _keys(mapping: object) -> frozenset[str]:
     return frozenset(repr(k) for k in mapping) if isinstance(mapping, Mapping) else frozenset()
@@ -409,6 +414,14 @@ def fenced_state() -> dict[str, frozenset[str]]:
                 out.add(f"{module}.{name}: {label} <{id(listener)}>")
         return frozenset(out)
 
+    def projection_user_rules() -> frozenset[str]:
+        module, name = PROJECTION
+        loaded = sys.modules.get(module)
+        rules = getattr(loaded, name) if loaded is not None else ()
+        # By position, ops and all: the first rule that matches wins, so an order or a head/tail
+        # change is a change.
+        return frozenset(f"{i}: {rule!r}" for i, rule in enumerate(rules))
+
     readers = {
         "notification_kinds": notification_kinds,
         "provider_registry": provider_registry,
@@ -421,6 +434,7 @@ def fenced_state() -> dict[str, frozenset[str]]:
         "event_router": event_router,
         "scratch_sweep": scratch_sweep,
         "change_listeners": change_listeners,
+        "projection_user_rules": projection_user_rules,
     }
     out: dict[str, frozenset[str]] = {}
     for name, read in readers.items():
