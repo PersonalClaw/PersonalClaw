@@ -46,6 +46,22 @@ expires = 2026-12-06
 [[waiver]]
 file = "package-lock.json"
 scope = "npm-audit"
+reference = "cross-spawn GHSA-w3gc-668g-rf8f"
+owner = "maintainers"
+reason = "High: command injection on Windows, when cross-spawn runs a batch file through cmd.exe and the command is not written as a plain program name or path (in double quotes, with a space or another character where cmd.exe ends the name, or found through a PATHEXT passed in its env), so the batch-file escaping the GHSA-ghv9-86vm-4v8m fix added is skipped and an argument can run other commands (7.0.0 to below 7.1.1). cross-spawn 7.0.6 is in the lock only as a dev package, reached through the desktop and mobile build tools (electron-builder's builder-util, @malept/cross-spawn-promise, @ionic/utils-subprocess), which run on macOS and Linux and build no Windows artifact, so the Windows-only path is never taken. The fix, 7.1.1, and its follow-up 7.1.2 were published on 2026-11-28 and 2026-11-29, inside the 7-day cooldown the lockfiles keep. This ends with the GHSA-ghv9-86vm-4v8m waiver above, when 7.1.2 has cleared it, on 2026-12-06: the in-range update then clears all three findings, and this waiver, matching nothing, fails the run until it is deleted."
+expires = 2026-12-06
+
+[[waiver]]
+file = "deploy/docker/agent-clis/package-lock.json"
+scope = "npm-audit"
+reference = "cross-spawn GHSA-w3gc-668g-rf8f"
+owner = "maintainers"
+reason = "High: command injection on Windows, when cross-spawn runs a batch file through cmd.exe and the command is not written as a plain program name or path (in double quotes, with a space or another character where cmd.exe ends the name, or found through a PATHEXT passed in its env), so the batch-file escaping the GHSA-ghv9-86vm-4v8m fix added is skipped and an argument can run other commands (7.0.0 to below 7.1.1). cross-spawn 7.0.6 runs in the gateway image, in the agent CLIs it installs from this lock (/opt/agent-clis), through @agentclientprotocol/codex-acp and @modelcontextprotocol/sdk; that image is built for linux/amd64 and linux/arm64 only, so the Windows-only path is never taken. The fix, 7.1.1, and its follow-up 7.1.2 were published on 2026-11-28 and 2026-11-29, inside the 7-day cooldown the lockfiles keep. This ends with the GHSA-ghv9-86vm-4v8m waiver above, when 7.1.2 has cleared it, on 2026-12-06: the in-range update then clears all three findings, and this waiver, matching nothing, fails the run until it is deleted."
+expires = 2026-12-06
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
 reference = "tar GHSA-3wwj-8j6r-q339"
 owner = "maintainers"
 reason = "High: chained symlinks let tar.x() create links that resolve outside the extraction directory, when tar reads a crafted archive (tar 7.5.5 to below 8.0.0). tar 7.5.21 is in the lock only as a dev package, reached through three build tools: @capacitor/cli, which unpacks the platform templates it ships with; app-builder-lib, which unpacks the build toolsets it downloads from electron-builder's own binary releases and checks against the checksums it carries; and node-gyp, through @electron/rebuild, which unpacks Electron's headers from Electron's headers site and checks them against that site's SHASUMS256. No first-party code imports tar, the app ships none of it, and nothing a user or an app supplies is unpacked with it, so a crafted archive has no way in. The fix is tar 8.0.0, outside the three tools' ^7.5 ranges, published on 2026-11-28, inside the 7-day cooldown the lockfiles keep; no release of the three tools takes tar 8 yet. This ends on 2026-12-05, when tar 8.0.2 has cleared the cooldown: tar then moves to 8 for those tools, checked against how each of them calls it, and this waiver, matching nothing, fails the run until it is deleted."
