@@ -1,3 +1,4 @@
+// @tier quick
 import { describe, expect, it } from 'vitest'
 import { nextCard } from './NeedsYouPage'
 

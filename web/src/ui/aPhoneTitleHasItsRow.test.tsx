@@ -1,3 +1,4 @@
+// @tier quick
 import { afterEach, describe, expect, it } from 'vitest'
 import { render, cleanup } from '@testing-library/react'
 import { TopBar, PHONE_MAX } from './TopBar'

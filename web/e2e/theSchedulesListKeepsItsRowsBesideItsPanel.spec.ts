@@ -1,3 +1,4 @@
+// @tier deep — a browser journey: the Schedules list and its panel in the built app
 import { test, expect, type Page } from '@playwright/test'
 import { gotoRoute } from './helpers'
 

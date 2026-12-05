@@ -1,3 +1,4 @@
+// @tier quick
 /** With one file open there is no strip of tabs (its name is the panel's heading), so the dot that
  *  says a file has unsaved changes, which the strip's tab drew, goes on the heading instead, drawn
  *  as the tab draws it and kept out of the heading's text, which names the panel's region. The

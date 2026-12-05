@@ -1,3 +1,4 @@
+// @tier quick
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act } from '@testing-library/react'
 import type { ElementType } from 'react'

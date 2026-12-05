@@ -1,3 +1,4 @@
+// @tier quick
 /** On #/tools, the focus ring of the last row of tools is not cut.
  *
  *  The Tools grid sits in the list column of the page's list and side panel (`ui/ListBesideDetail`).

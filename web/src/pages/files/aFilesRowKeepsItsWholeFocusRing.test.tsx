@@ -1,3 +1,4 @@
+// @tier quick
 /** On #/files, a tree row's focus ring is whole: the rows run the list's width, and the list and side
  *  panel's row clips sideways for the panel's slide (`ui/ListBesideDetail`), so each row needs room on
  *  both sides for its 2 px ring and 2 px offset. The baseline refresh for the list-plus-panel pages

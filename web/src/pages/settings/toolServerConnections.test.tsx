@@ -1,7 +1,5 @@
+// @tier quick
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
 import { ToolServerConnections } from './ToolServerConnections'
 import type { McpPoolStats } from '../../lib/api'
@@ -95,18 +93,13 @@ describe('served stays unrendered: it is derivable, not dropped', () => {
   })
 })
 
-describe('it is a diagnostic, so it is on Diagnostics and not above the Tools list', () => {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const read = (rel: string) => readFileSync(join(here, rel), 'utf8')
+// Where the section is drawn (Diagnostics, and no longer the Tools page) is read from the source by
+// toolServerConnectionsPlace.test.ts, a rail of its own, so these cases stay at the component's seam.
+describe('it is a diagnostic, in people’s words', () => {
   it('every cell is in people’s words, with no hint to read', () => {
     const { container } = shown({ ...base, evicted: 1 })
     expect(labels(container)).toEqual(['Servers', 'Connected now', 'Shared by chats', 'One per chat',
       'Calls reusing a connection', 'Started', 'Closed when idle', 'Closed with their chat'])
     expect(container.querySelectorAll('[title]')).toHaveLength(0)
-  })
-
-  it('Diagnostics draws it, and the Tools page no longer reads the pool', () => {
-    expect(read('./DiagnosticsPanel.tsx')).toMatch(/<ToolServerConnectionsSection \/>/)
-    expect(read('../tools/ToolsPage.tsx')).not.toMatch(/mcpPoolStats|McpPoolTile|connection pool/i)
   })
 })

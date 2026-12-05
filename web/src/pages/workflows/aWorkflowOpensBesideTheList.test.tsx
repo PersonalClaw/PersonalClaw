@@ -1,3 +1,4 @@
+// @tier quick
 /** Workflows is a list page: a row opens its run or its definition in the side panel beside the list
  *  (`?open=run:<id>`, `?open=def:<name>`), and each one's own page stays where it was.
  *

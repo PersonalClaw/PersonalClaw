@@ -1,3 +1,4 @@
+// @tier deep — a browser journey: a phone-width page in the built app
 import { test, expect, type Page } from '@playwright/test'
 import { gotoRoute } from './helpers'
 import { idleRunState } from '../src/lib/workPhase'

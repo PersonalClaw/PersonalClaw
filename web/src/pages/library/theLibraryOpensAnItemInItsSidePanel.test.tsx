@@ -1,3 +1,4 @@
+// @tier quick
 /** The Library is a list page: the list takes the page, and the item you open slides out in the side
  *  panel beside it, named by its title once, with Expand and Close. With nothing open there is no
  *  panel and nothing standing in for one. A form or a tool the list opens (Manage tags, an add form,

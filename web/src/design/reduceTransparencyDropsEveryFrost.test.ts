@@ -1,3 +1,4 @@
+// @tier deep — reads the source tree: every frosted surface in the stylesheets
 // @module-tag tree-scan
 import { describe, it, expect } from 'vitest'
 import { join, relative } from 'node:path'

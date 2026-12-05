@@ -1,3 +1,4 @@
+// @tier quick
 /** The Library has five tabs: Artifacts, Memory, Files, Apps and More.
  *
  *  Artifacts is what the Library tab was, at the same address; Apps is the apps you installed; More

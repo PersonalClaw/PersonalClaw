@@ -1,3 +1,4 @@
+// @tier quick
 /**
  * Files is a list page: the explorer takes the page, and a file you open slides out in the panel
  * beside it, named by the file, with Expand for a full view. Close leaves the explorer, keeping the
