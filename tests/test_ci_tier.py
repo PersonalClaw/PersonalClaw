@@ -582,20 +582,22 @@ def test_a_pick_that_cannot_be_trusted_runs_every_security_deep_module_never_the
     assert reason in why
 
 
+@pytest.mark.parametrize("shards", [2, 3])
 def test_a_sharded_security_pick_gives_each_module_one_shard_whatever_else_the_pick_holds(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, shards: int
 ) -> None:
     """A late shard in the merge queue may read a newer base and pick less: a module's shard is
     fixed by the module alone, so the shards' picks together run each module once, and every
-    shard holds a listed module while there are as many as shards."""
+    shard holds a listed module while there are as many as shards. Two shards are security-deep's
+    on Linux, three the macOS suite's."""
     gaps = {f"tests/test_gap_{i}.py": "planted" for i in range(3)}
     monkeypatch.setattr(security_gaps, "GAPS", gaps)
     rest = [f"tests/test_{c}.py" for c in "abcdefgh"]
     long_pick, short_pick = [*gaps, *rest], [*gaps, *rest[::3]]
-    parts = [tier.security_shard(long_pick, k, 3) for k in (1, 2, 3)]
+    parts = [tier.security_shard(long_pick, k, shards) for k in range(1, shards + 1)]
     assert all(any(p in gaps for p in part) for part in parts)
     assert sorted(p for part in parts for p in part) == sorted(long_pick)
-    for k in (1, 2, 3):
-        assert set(tier.security_shard(short_pick, k, 3)) <= set(parts[k - 1])
+    for k in range(1, shards + 1):
+        assert set(tier.security_shard(short_pick, k, shards)) <= set(parts[k - 1])
     with pytest.raises(ValueError):
-        tier.security_shard(long_pick, 4, 3)
+        tier.security_shard(long_pick, shards + 1, shards)

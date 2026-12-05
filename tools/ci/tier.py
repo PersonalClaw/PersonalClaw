@@ -19,7 +19,8 @@ a module's own mark, and :func:`census` reads both (:func:`listed_tiers`).
   called done (``tier deep --changed``), and a release cut runs them for every module changed
   since the last release. The routine pull-request and queue runs leave them out: the
   catalogue's ``python-suite`` jobs run ``-m quick``, and ``security-deep`` runs the deep
-  security-marked modules (below) on Linux, each ``python-suite-macos`` shard its part of them.
+  security-marked modules (below) on Linux in two shards, each ``python-suite-macos`` shard its
+  part of them.
 
 :func:`violations` is the rule, and ``tests/rails/test_every_test_module_names_its_tier_tree.py``
 (quick: it reads each module's text, never the import graph) holds the tree to it;
@@ -91,7 +92,8 @@ misreads). ``tier map`` prints it.
 - ``tier check``: :func:`violations`, without running a test.
 - ``tier list quick|deep`` and ``tier map``: the files, for a shard list or a read; ``tier list
   security --base REV --out FILE [--shard K/N]``, the files the ``security-deep`` job runs
-  (:func:`security_pick`), or one shard's part of them for the macOS suite (:func:`security_shard`).
+  (:func:`security_pick`), or one shard's part of them (:func:`security_shard`): each of
+  ``security-deep``'s two Linux shards, and each macOS suite shard.
 
 **Halves.** :data:`HALVES` names, for each test runner, what plans its steps for an ask; this
 module holds ``py``, the repository's pytest modules. Each step ends with one line,
@@ -1313,8 +1315,8 @@ def _security_pick(root: Path, base: str) -> tuple[dict[str, str], str]:
 
 
 def security_shard(picked: Sequence[str], shard: int, shards: int) -> list[str]:
-    """Shard *shard* of *shards* (1-based) of a security pick, for a sharded job that runs it
-    beside its own files (the macOS suite).
+    """Shard *shard* of *shards* (1-based) of a security pick, for a sharded job that runs it:
+    ``security-deep``'s Linux shards, and the macOS suite's beside its own files.
 
     A module's shard never depends on what else the pick holds, since each shard picks for itself
     and a late one in the merge queue may read a newer base and a shorter pick: the ``GAPS``
