@@ -1593,7 +1593,7 @@ deep  src/pages/workflows/workflowMeta.test.ts
 deep  src/test/domCensus.test.ts
 quick src/test/markdownSinks.test.ts
 deep  src/test/sourceTree.test.ts
-deep  src/test/tiers.test.ts
+quick src/test/tiers.test.ts  # security rail: the tier gate's own logic, and the real lists
 deep  src/ui/AddItemButton.test.tsx
 deep  src/ui/AgentOrb.lifecycle.test.tsx  # bench
 deep  src/ui/AgentOrb.look.test.tsx

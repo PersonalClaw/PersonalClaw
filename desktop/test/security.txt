@@ -19,5 +19,6 @@ test/deepLinks.test.js
 test/electronHost.test.js
 test/electronInstall.test.js
 test/shellSmoke.test.js
+test/tierRun.test.js
 test/windowTraffic.test.js
 test/windowTrafficElectron.test.js
