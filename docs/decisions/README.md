@@ -36,10 +36,13 @@ shows what was decided, when, and what replaced it.
 
 ## The rail
 
-`tests/test_product_decisions_are_superseded_not_rewritten.py` holds these rules. It checks every
-file's shape from the working tree. It also compares the folder with the base of the change: the
-commit in `BASE_SHA` when that is set, or else `git merge-base HEAD origin/main`. It fails when a
+`tests/rails/test_product_decisions_are_superseded_not_rewritten_tree.py` holds these rules on
+this folder. It checks every file's shape from the working tree, and that the folder holds nothing
+but its decisions and this README (files git ignores aside). It also compares the folder with the
+base of the change: the commit in `BASE_SHA` when that is set, or else
+`git merge-base HEAD origin/main`. It fails when a
 file present at the base was deleted, when anything but `status` and `superseded_by` changed in
 one, when a `supersedes` or `superseded_by` slug names no file here, and when a file is not in the
-shape above. CI's test shards check out a single commit with no base, so there the comparison is
-skipped and says why. Run it locally before pushing.
+shape above. It runs in CI's rails job, which has the change's base, and in the local quick tier.
+`tests/test_product_decisions_are_superseded_not_rewritten.py` drives the same rules on a
+repository of its own.
