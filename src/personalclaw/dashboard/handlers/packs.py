@@ -46,8 +46,11 @@ envelope (``{"error": {"code", "message"}}``) so a caller branches on a stable c
 
 An import, an update or an uninstall reads, scans and hashes a whole pack, and the proposals scan
 reads a project's files, so each runs on a worker thread, never on the event loop: there it would
-hold every other request for as long. The writes among them run one at a time
-(:data:`_PACK_WRITES`), as they did when they ran on the loop.
+hold every other request for as long. Every route that writes a pack's state (the installed-pack
+ledger, its staged files, the agents and Automations rows a deploy adds) runs on a worker thread
+too, and they run one at a time (:data:`_PACK_WRITES`), as they did when all of them ran on the
+loop: the ledger is read, changed and written back whole, so two writers at once would drop one's
+change.
 """
 
 from __future__ import annotations
@@ -65,7 +68,8 @@ from personalclaw.safety_flags import confirm_granted
 
 logger = logging.getLogger(__name__)
 
-#: One pack import, update or uninstall at a time, each on a worker thread.
+#: One pack write at a time (an import, update or uninstall, a roster or trigger deploy, a setup
+#: answer), each on a worker thread.
 _PACK_WRITES = threading.Lock()
 
 
@@ -166,14 +170,23 @@ async def api_pack_roster_deploy(request: web.Request) -> web.Response:
     from personalclaw.packs.roster import deploy_roster, load_roster
 
     name = request.match_info.get("name", "")
-    if not any(p.name == name for p in load_installed()):
+
+    def deploy() -> dict[str, list[str]] | str:
+        with _PACK_WRITES:
+            if not any(p.name == name for p in load_installed()):
+                return "pack_not_installed"
+            entries, _ = load_roster(name)
+            if not entries:
+                return "pack_has_no_roster"
+            return deploy_roster(name)
+
+    result = await asyncio.to_thread(deploy)
+    if result == "pack_not_installed":
         return json_error("pack_not_installed", message=f"pack not installed: {name}", status=404)
-    entries, _ = load_roster(name)
-    if not entries:
+    if isinstance(result, str):
         return json_error(
             "pack_has_no_roster", message=f"pack {name!r} ships no roster", status=404
         )
-    result = deploy_roster(name)
     return web.json_response({"ok": True, "pack": name, **result})
 
 
@@ -191,13 +204,22 @@ async def api_pack_triggers_deploy(request: web.Request) -> web.Response:
     from personalclaw.packs.triggers import deploy_triggers, staged_trigger_ids
 
     name = request.match_info.get("name", "")
-    if not any(p.name == name for p in load_installed()):
+
+    def deploy() -> dict[str, list[str]] | str:
+        with _PACK_WRITES:
+            if not any(p.name == name for p in load_installed()):
+                return "pack_not_installed"
+            if not staged_trigger_ids(name, config_dir()):
+                return "pack_has_no_triggers"
+            return deploy_triggers(name)
+
+    result = await asyncio.to_thread(deploy)
+    if result == "pack_not_installed":
         return json_error("pack_not_installed", message=f"pack not installed: {name}", status=404)
-    if not staged_trigger_ids(name, config_dir()):
+    if isinstance(result, str):
         return json_error(
             "pack_has_no_triggers", message=f"pack {name!r} staged no triggers", status=404
         )
-    result = deploy_triggers(name)
     return web.json_response({"ok": True, "pack": name, **result})
 
 
@@ -211,8 +233,13 @@ async def api_pack_bindings(request: web.Request) -> web.Response:
     value = str(body.get("value", "") or "")
     if not key:
         return json_error("binding_key_required", message="a `key` is required", status=400)
+
+    def bind() -> Any:
+        with _PACK_WRITES:
+            return bind_answer(name, key, value)
+
     try:
-        pack = bind_answer(name, key, value)
+        pack = await asyncio.to_thread(bind)
     except BindingError as exc:
         message = str(exc)
         status = 404 if message.startswith("pack not installed") else 400

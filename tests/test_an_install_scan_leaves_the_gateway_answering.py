@@ -1,4 +1,4 @@
-"""An install's scan leaves the gateway answering.
+"""An install's scan leaves the gateway answering, and the pack writes still run one at a time.
 
 Installing a skill from a marketplace, or a pack from a one-link document, reads every file of it
 with the install scanner, and a scan of a large file takes seconds. The two routes ran it in their
@@ -6,12 +6,21 @@ handler, on the event loop, so for as long as the scan took the gateway answered
 no chat, no approval, no API call. Each runs it on a worker thread, as an app's install already
 does, and another request is answered while it scans.
 
+On the loop, the pack routes' writes could never overlap. On worker threads they could: the
+installed-pack ledger is read, changed and written back whole, so a setup answer saved while
+another pack's import writes the ledger would drop the import's record, or the import would drop
+the answer. Every pack route that writes takes one lock, so a setup answer waits for the import,
+and both land.
+
 Test list first: the closest tests are ``test_skill_install_guarded.py::test_clean_skill_commits``,
 which installs a skill from a fake marketplace through ``install_guarded`` itself, and
 ``test_packs_kinds.py::test_one_link_imports_through_the_same_pipeline``, which imports a one-link
-document through ``import_onelink``. Neither can take this row: both call the install directly,
+document through ``import_onelink``. Neither can take these rows: both call the install directly,
 with no route and no event loop to stay free, and the first is a quick module, which may not wait
-on a scan held for seconds.
+on a scan held for seconds. For the ledger row, the closest is
+``test_packs_kinds.py::test_bundled_install_route_drives_the_whole_flow``, which saves a setup
+answer through its route after a bundled install; it calls each route alone, one after another, so
+no two writes ever overlap there.
 """
 
 from __future__ import annotations
@@ -26,18 +35,22 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+from personalclaw import atomic_write as atomic_write_module
 from personalclaw import supply_chain
 from personalclaw.dashboard.handlers import packs as pack_routes
 from personalclaw.dashboard.handlers import skills as skill_routes
 from personalclaw.packs import bundled as pack_bundled
 from personalclaw.packs import onelink
+from personalclaw.packs.import_ import import_pack
+from personalclaw.packs.installed import LEDGER_FILE, load_installed
 from personalclaw.skills import marketplace
 from personalclaw.skills.marketplace import SkillDetail, SkillsMarketplace, SkillsRegistry
 
 pytestmark = [pytest.mark.security, pytest.mark.deep]
 
-#: How long the planted scan is held, at most, when the test never lets it go.
-_HOLD = 3.0
+#: How long a planted hold lasts, at most, when the test never lets it go. A run that works lets
+#: it go itself, so only a run that holds the event loop waits this long.
+_HOLD = 15.0
 
 
 class _Market(SkillsMarketplace):
@@ -134,3 +147,74 @@ async def test_another_request_is_answered_while_an_install_scans(
         response = await install
         assert answered_while_scanning, "the gateway answered nothing while the install scanned"
         assert response.status == created, await response.text()
+
+
+class _HeldLedgerWrite:
+    """The pack ledger's first write, held until the test lets it go: the import has read the
+    ledger and not yet written it back."""
+
+    def __init__(self, real: Any) -> None:
+        self.real = real
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.finished = threading.Event()
+
+    def __call__(self, path: Path | str, *args: Any, **kwargs: Any) -> Any:
+        first = Path(path).name == LEDGER_FILE and not self.started.is_set()
+        if first:
+            self.started.set()
+            self.release.wait(_HOLD)
+        try:
+            return self.real(path, *args, **kwargs)
+        finally:
+            if first:
+                self.finished.set()
+
+
+def _skip_connectors(pack_name: str) -> dict[str, dict[str, str]]:
+    source = pack_bundled.get_bundled(pack_name)
+    assert source is not None
+    declared = json.loads((source.source / "connectors.json").read_text(encoding="utf-8"))
+    return {str(row["name"]): {"mode": "skip"} for row in declared}
+
+
+@pytest.mark.asyncio
+async def test_a_setup_answer_waits_for_a_pack_import_writing_the_ledger(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path / "home"))
+    import_pack(
+        pack_bundled.build_bundled("personal-cfo", tmp_path / "cfo.pclaw"),
+        connector_choices=_skip_connectors("personal-cfo"),
+    )
+    folder = tmp_path / "statements"
+    folder.mkdir()
+    held = _HeldLedgerWrite(atomic_write_module.atomic_write)
+    monkeypatch.setattr(atomic_write_module, "atomic_write", held)
+    app = web.Application()
+    app.router.add_post("/api/packs/bundled/{name}/install", pack_routes.api_pack_bundled_install)
+    app.router.add_post("/api/packs/{name}/bindings", pack_routes.api_pack_bindings)
+    async with TestClient(TestServer(app)) as client:
+        install = asyncio.create_task(
+            client.post(
+                "/api/packs/bundled/health-os/install",
+                json={"connector_choices": _skip_connectors("health-os")},
+            )
+        )
+        assert await asyncio.to_thread(held.started.wait, _HOLD), "the import never wrote"
+        answer = asyncio.create_task(
+            client.post(
+                "/api/packs/personal-cfo/bindings",
+                json={"key": "finance_folder", "value": str(folder)},
+            )
+        )
+        await asyncio.sleep(0.5)
+        answered_mid_write = answer.done() and not held.finished.is_set()
+        held.release.set()
+        installed, bound = await install, await answer
+        assert installed.status == 200, await installed.text()
+        assert bound.status == 200, await bound.text()
+    records = {pack.name: pack for pack in load_installed()}
+    assert not answered_mid_write, "the setup answer was written while the import wrote the ledger"
+    assert set(records) == {"personal-cfo", "health-os"}, "a pack's record was dropped"
+    assert records["personal-cfo"].bound == {"finance_folder": str(folder.resolve())}
