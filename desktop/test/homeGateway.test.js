@@ -82,7 +82,19 @@ function deadPid() {
 /** A pair of the shape a gateway gives (43 characters of base64url). */
 const WINDOW_PAIR = "p".repeat(43);
 
-async function fakeGateway({ secret = "", health, windowDoor = "", doorStatus = 200, pairValue = WINDOW_PAIR, host = "127.0.0.1" }) {
+/** *server* listening at *host*:*port*, or the listen's error (EADDRINUSE, EADDRNOTAVAIL) as a rejection, never a
+ *  hang or an uncaught `error` event. */
+function listenOn(server, port, host) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+}
+
+async function fakeGateway({ secret = "", health, windowDoor = "", doorStatus = 200, pairValue = WINDOW_PAIR, host = "127.0.0.1", port = 0 }) {
   const seen = [];
   /** The sessions this stand-in minted at its token door, in order. */
   const sessions = [];
@@ -122,7 +134,7 @@ async function fakeGateway({ secret = "", health, windowDoor = "", doorStatus = 
     res.end();
   });
   server.on("connection", () => (connections += 1));
-  await new Promise((r) => server.listen(0, host, r));
+  await listenOn(server, port, host);
   servers.push(server);
   return { server, port: server.address().port, seen, sessions, connections: () => connections };
 }
@@ -249,22 +261,35 @@ describe("reach: this home's running gateway, or why not", () => {
     const real = (h, secret) => (req, url) => ({
       body: { status: "ok", version: "0.4.3", pid: 4242, home_id: idOf(h), proof: proofOf(secret, url.searchParams.get("nonce") || "", req.socket.localPort, req.socket.localAddress), window_door: true },
     });
-    let gw;
-    try {
-      gw = await fakeGateway({ secret: "home-secret", health: real(home, "home-secret"), host: "::1" });
-    } catch {
-      return t.skip("no IPv6 loopback on this host");
-    }
     const passed = [];
-    const relay = net.createServer((c) => {
-      const up = net.connect(gw.port, "::1");
-      c.on("data", (d) => passed.push(d.toString("latin1")));
-      c.pipe(up);
-      up.pipe(c);
-      c.on("error", () => up.destroy());
-      up.on("error", () => c.destroy());
-    });
-    await new Promise((r) => relay.listen(gw.port, "127.0.0.1", r));
+    let gw;
+    const relayOf = () =>
+      net.createServer((c) => {
+        const up = net.connect(gw.port, "::1");
+        c.on("data", (d) => passed.push(d.toString("latin1")));
+        c.pipe(up);
+        up.pipe(c);
+        c.on("error", () => up.destroy());
+        up.on("error", () => c.destroy());
+      });
+    // The relay and the gateway share one port number, on two addresses. The relay takes a free one
+    // on 127.0.0.1 first, then the gateway asks for the same number on ::1: a number the OS picked
+    // free on ::1 was not promised free on 127.0.0.1, where another test file running beside this one
+    // could hold it (EADDRINUSE). A number taken on ::1 too is tried again, a few times.
+    let relay;
+    for (let tries = 1; ; tries += 1) {
+      relay = relayOf();
+      await listenOn(relay, 0, "127.0.0.1");
+      try {
+        gw = await fakeGateway({ secret: "home-secret", health: real(home, "home-secret"), host: "::1", port: relay.address().port });
+        break;
+      } catch (err) {
+        relay.close();
+        if (err.code === "EADDRINUSE" && tries < 5) continue;
+        if (err.code === "EADDRINUSE") throw new Error(`no port free on both 127.0.0.1 and ::1 in ${tries} tries`);
+        return t.skip("no IPv6 loopback on this host");
+      }
+    }
     servers.push(relay);
     writeRecord(home, { port: gw.port, pid: process.pid });
     const found = await reach(home);
@@ -273,6 +298,17 @@ describe("reach: this home's running gateway, or why not", () => {
     assert.match(found.sentence, /secret was not sent/i);
     assert.equal(gw.seen.length, 1, "nothing was asked after the identity read");
     assert.equal(passed.join("").includes("home-secret") || headersSent(gw.seen).has("x-local-secret"), false);
+  });
+
+  // Closest test: the relay row above, whose retry reads this rejection. It cannot hold this case itself: to meet
+  // EADDRINUSE it would have to hold its own port, and then fail the ::1 half it measures.
+  it("a listen on a port another server holds rejects with EADDRINUSE, so the pair above is tried again", async () => {
+    const net = require("node:net");
+    const held = net.createServer();
+    await listenOn(held, 0, "127.0.0.1");
+    servers.push(held);
+    const second = net.createServer();
+    await assert.rejects(listenOn(second, held.address().port, "127.0.0.1"), { code: "EADDRINUSE" });
   });
 
   it("never follows a redirect: the place it points hears nothing", async () => {
