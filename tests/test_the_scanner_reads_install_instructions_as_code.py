@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from personalclaw import scan_remote_exec as rx
+from personalclaw import supply_chain
 from personalclaw.supply_chain import TrustTier, Verdict, default_scanner, scan_dir
 
 pytestmark = [pytest.mark.security, pytest.mark.deep]
@@ -537,6 +538,37 @@ def test_a_line_of_dd_words_scans_in_under_a_second() -> None:
     start = time.process_time()
     default_scanner.scan_text(line, surface="script")
     assert time.process_time() - start < 1.0
+
+
+#: Lines an install rule once read in square time: a word once, then flags or words repeated.
+_AT_THE_LIMIT = [
+    ("xattr ", "-d "),
+    ("", "xattr -d "),
+    ("", "7z x -"),
+    ("", "unrar x -p "),
+    ("unzip ", "-a "),
+]
+
+
+# Test list first: the closest test is test_a_long_line_scans_in_under_a_second_on_both_surfaces,
+# which holds one line of 20,000 characters to a second. It cannot take these lines: in square
+# time they still read 20,000 characters in under a second and pass, and only grow to hours
+# toward the read limit, so this row reads a file as large as the scanner reads.
+@pytest.mark.timeout(120)
+def test_a_skill_file_as_large_as_the_scanner_reads_scans_in_seconds(tmp_path) -> None:
+    each = (supply_chain._MAX_FILE_BYTES - len(SKILL)) // len(_AT_THE_LIMIT)
+    lines = [(head + unit * (each // len(unit) + 1))[: each - 1] for head, unit in _AT_THE_LIMIT]
+    text = SKILL + "\n".join(lines) + "\n"
+    assert supply_chain._MAX_FILE_BYTES - len(_AT_THE_LIMIT) < len(text.encode())
+    assert len(text.encode()) <= supply_chain._MAX_FILE_BYTES
+    bundle = _app(tmp_path, {"skills/planner/SKILL.md": text})
+    start = time.process_time()
+    report = scan_dir(bundle)
+    assert time.process_time() - start < 20.0
+    # read whole, not refused as too large: its only finding is its lines' length
+    assert {(f.rule, f.path) for f in report.findings} == {
+        ("overlong_line", "skills/planner/SKILL.md")
+    }
 
 
 # ── a line longer than the execution rules read at once ─────────────────────────────────────

@@ -65,6 +65,21 @@ def _paste_link() -> re.Pattern[str]:
 
 
 _VERB_GAP = r"[^\n.]{0,60}?"
+#: A run of white space between two words, and a command's flags before the one a rule reads:
+#: bounded, like every gap in the execution rules (``scan_remote_exec``), so a rule reads any text
+#: in time linear in its length.
+_WS = r"\s{1,64}"
+_FLAGS = rf"(?:-\w{{1,32}}{_WS}){{0,8}}"
+_7Z = rf"\b7z[az]?{_WS}[ex]\b"
+_UNRAR = rf"\bunrar{_WS}[ex]\b"
+
+
+def _up_to(stop: str) -> str:
+    """The rest of a line up to *stop*: possessive, and it stops where another command of its
+    kind starts, which reads the rest itself. Each character is read once, from the command
+    before it, as the execution rules' own rest is (``scan_remote_exec._REST``)."""
+    return rf"(?:(?!{stop})[^\n]){{0,4000}}+"
+
 
 #: The install tricks prose carries, each ``(rule, pattern, band in a script's terms)``.
 RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
@@ -73,9 +88,10 @@ RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "quarantine_strip",
         re.compile(
-            r"\bxattr\s+(?:-\w+\s+)*-\w*[dw]\w*\s+(?:-\w+\s+)*[\"']?com\.apple\.quarantine\b"
-            r"|\bxattr\s+(?:-\w+\s+)*-\w*c\w*(?=\s|$)"
-            r"|\bspctl\s+(?:--master-disable|--global-disable|--disable)\b"
+            rf"\bxattr{_WS}{_FLAGS}-(?=\w{{0,32}}[dw])\w{{1,64}}{_WS}{_FLAGS}"
+            r"[\"']?com\.apple\.quarantine\b"
+            rf"|\bxattr{_WS}{_FLAGS}-(?=\w{{0,32}}c)\w{{1,64}}(?=\s|$)"
+            rf"|\bspctl{_WS}(?:--master-disable|--global-disable|--disable)\b"
         ),
         "warning",
     ),
@@ -84,9 +100,9 @@ RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "password_archive",
         re.compile(
-            r"\bunzip\s+(?:-\w+\s+)*-P\s*\S+"
-            r"|\b7z[az]?\s+[ex]\b[^\n]*?\s-p\S*"
-            r"|\bunrar\s+[ex]\b[^\n]*?\s-p\S+"
+            rf"\bunzip{_WS}{_FLAGS}-P\s{{0,64}}\S{{1,256}}"
+            rf"|{_7Z}{_up_to(rf'\s-p|{_7Z}')}\s-p\S{{0,256}}"
+            rf"|{_UNRAR}{_up_to(rf'\s-p\S|{_UNRAR}')}\s-p\S{{1,256}}"
         ),
         "warning",
     ),

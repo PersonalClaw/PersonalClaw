@@ -625,6 +625,11 @@ cap = 60
 reason = "a child pytest over a planted suite, in its real order; 25 s on CI at worst (breadth's night, 2026-10-24)"
 
 [[mark]]
+site = "tests/test_the_scanner_reads_install_instructions_as_code.py::test_a_skill_file_as_large_as_the_scanner_reads_scans_in_seconds"
+cap = 120
+reason = "a whole-app scan of a skill file as large as the scanner reads (16 MB), timed against 20 s of its own CPU; 5.6 s on a Mac at load 30 (2026-12-04)"
+
+[[mark]]
 site = "tests/test_transcript_never_drops_user_content.py::test_a_long_answer_keeps_its_prompt_and_survives_a_restart"
 cap = 40
 reason = "a long answer's transcript written, then opened from disk and restored as a boot restores it; 18 s on CI at worst (breadth's coverage leg, 2026-10-24)"
