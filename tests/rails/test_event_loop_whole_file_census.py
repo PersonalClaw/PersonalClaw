@@ -62,7 +62,6 @@ COPY_LOOP = "a chunked copy or hash"
 STREAM_LOOP = "a request body written as it arrives"
 
 _VOICE_TAKE = "copies one spoken take of a voice profile (synthesized speech)"
-_PACK_FILES = "hashes the files of a pack (its skills, workflows and agents)"
 _SECOND_OPINION = "hashes the workspace files a second opinion claims to have changed"
 _WORKSPACE_BASELINE = (
     "hashes the workspace's files (each under 8 MB, at most 20,000) before a second opinion"
@@ -127,12 +126,6 @@ STILL_ON_THE_LOOP: dict[tuple[str, str, str], str] = {
     ("dashboard/handlers/apps.py", "api_app_get", "ui_revision"): (
         "hashes the entry files of an app's interface, for its revision"
     ),
-    ("dashboard/handlers/packs.py", "api_pack_bundled_install", "import_pack"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_one_link", "import_onelink"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_update", "apply_update"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_update", "plan_update"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_uninstall", "apply_uninstall"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_uninstall", "plan_uninstall"): _PACK_FILES,
 }
 
 #: Where the whole-file work of an upload and the other large-file paths is handed to a worker

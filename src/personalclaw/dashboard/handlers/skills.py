@@ -14,6 +14,7 @@ import asyncio
 import fnmatch
 import logging
 import shutil
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -660,6 +661,12 @@ async def api_skill_files(request: web.Request) -> web.Response:
     return web.json_response({"name": name, "path": rel, "content": content})
 
 
+#: One skill install at a time. An install fetches and scans the whole skill on a worker thread,
+#: off the event loop, where it would hold every other request for as long; this keeps two
+#: installs from interleaving, as they never did on the loop.
+_INSTALLS = threading.Lock()
+
+
 async def api_skills_install(request: web.Request) -> web.Response:
     """POST /api/skills/install — install a skill from a marketplace into the home.
 
@@ -695,8 +702,13 @@ async def api_skills_install(request: web.Request) -> web.Response:
         return web.json_response(
             {"error": f"Marketplace '{marketplace_name}' not registered"}, status=404
         )
+
+    def install() -> Any:
+        with _INSTALLS:
+            return registry.install_guarded(marketplace_name, skill_id, target, force=force)
+
     try:
-        result = registry.install_guarded(marketplace_name, skill_id, target, force=force)
+        result = await asyncio.to_thread(install)
         await sel_log_async(
             _sel_log, "skills.install", "ok", f"{marketplace_name}/{skill_id}", request
         )

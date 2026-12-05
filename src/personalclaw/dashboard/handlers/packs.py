@@ -43,11 +43,19 @@ The discovery + maintenance half:
 
 Kept deliberately thin: every route is a few lines over a core function. Errors use the shared
 envelope (``{"error": {"code", "message"}}``) so a caller branches on a stable code.
+
+An import, an update or an uninstall reads, scans and hashes a whole pack, and the proposals scan
+reads a project's files, so each runs on a worker thread, never on the event loop: there it would
+hold every other request for as long. The writes among them run one at a time
+(:data:`_PACK_WRITES`), as they did when they ran on the loop.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import threading
+from typing import Any
 
 from aiohttp import web
 
@@ -56,6 +64,9 @@ from personalclaw.request_validation import bool_field, json_object_body
 from personalclaw.safety_flags import confirm_granted
 
 logger = logging.getLogger(__name__)
+
+#: One pack import, update or uninstall at a time, each on a worker thread.
+_PACK_WRITES = threading.Lock()
 
 
 async def api_packs_installed(request: web.Request) -> web.Response:
@@ -118,13 +129,18 @@ async def api_pack_bundled_install(request: web.Request) -> web.Response:
         return json_error("pack_not_bundled", message=f"no bundled pack named {name!r}", status=404)
     body = await json_object_body(request)
     staging = Path(tempfile.mkdtemp(prefix="pclaw-bundled-"))
+
+    def build_and_import() -> Any:
+        with _PACK_WRITES:
+            archive = build_bundled(name, staging / f"{name}.pclaw")
+            return import_pack(
+                archive,
+                tier=TrustTier.BUILTIN,
+                connector_choices=_connector_choices(body),
+            )
+
     try:
-        archive = build_bundled(name, staging / f"{name}.pclaw")
-        plan = import_pack(
-            archive,
-            tier=TrustTier.BUILTIN,
-            connector_choices=_connector_choices(body),
-        )
+        plan = await asyncio.to_thread(build_and_import)
     except BundledPackError as exc:
         logger.error("bundled pack %s failed to build: %s", name, exc)
         return json_error("pack_build_failed", message=str(exc), status=500)
@@ -228,12 +244,14 @@ async def api_pack_one_link(request: web.Request) -> web.Response:
     doc = body.get("link")
     if not isinstance(doc, dict):
         return json_error("one_link_required", message="a `link` object is required", status=400)
+    consent = bool_field(body, "consent", default=False)
+
+    def link_import() -> Any:
+        with _PACK_WRITES:
+            return import_onelink(doc, consent=consent, connector_choices=_connector_choices(body))
+
     try:
-        plan = import_onelink(
-            doc,
-            consent=bool_field(body, "consent", default=False),
-            connector_choices=_connector_choices(body),
-        )
+        plan = await asyncio.to_thread(link_import)
     except OneLinkError as exc:
         return json_error("one_link_rejected", message=str(exc), status=400)
     except PackImportRefused as exc:
@@ -243,6 +261,34 @@ async def api_pack_one_link(request: web.Request) -> web.Response:
             status=409 if exc.reason == "needs_consent" else 400,
         )
     return web.json_response({"ok": True, "plan": plan.to_dict()})
+
+
+def _proposals_of(projects: list[Any]) -> tuple[list[dict], list[dict]]:
+    """The on-demand fingerprint cards of *projects*, and the ones it could not scan: on a worker
+    thread, since it reads each project's files."""
+    from personalclaw.onboarding_import.floors import screened_failure
+    from personalclaw.packs.fingerprint import SCAN_REASON_ON_DEMAND, scan_project, unscannable
+
+    out: list[dict] = []
+    unscanned: list[dict] = []
+    for project in projects:
+        refused = unscannable(project)
+        if refused:
+            unscanned.append({"project_id": project.id, "project": project.name, "reason": refused})
+            continue
+        try:
+            out.extend(p.to_dict() for p in scan_project(project, reason=SCAN_REASON_ON_DEMAND))
+        # one unscannable workspace must not blank the rest
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("fingerprint scan failed for project %s: %s", project.id, exc)
+            unscanned.append(
+                {
+                    "project_id": project.id,
+                    "project": project.name,
+                    "reason": screened_failure(exc),
+                }
+            )
+    return out, unscanned
 
 
 async def api_pack_proposals(request: web.Request) -> web.Response:
@@ -261,13 +307,7 @@ async def api_pack_proposals(request: web.Request) -> web.Response:
     ``fingerprinting`` is ``false`` when project fingerprinting is turned off, and then nothing
     was scanned at all: the empty list is "off", never "no pack matches".
     """
-    from personalclaw.onboarding_import.floors import screened_failure
-    from personalclaw.packs.fingerprint import (
-        SCAN_REASON_ON_DEMAND,
-        fingerprinting_enabled,
-        scan_project,
-        unscannable,
-    )
+    from personalclaw.packs.fingerprint import fingerprinting_enabled
     from personalclaw.tasks.hierarchy import HierarchyStore
 
     wanted = str(request.query.get("project_id", "") or "").strip()
@@ -276,20 +316,8 @@ async def api_pack_proposals(request: web.Request) -> web.Response:
         return json_error("project_not_found", message=f"no project {wanted!r}", status=404)
     if not fingerprinting_enabled():
         return web.json_response({"proposals": [], "unscanned": [], "fingerprinting": False})
-    out: list[dict] = []
-    unscanned: list[dict] = []
-    for project in projects:
-        refused = unscannable(project)
-        if refused:
-            unscanned.append({"project_id": project.id, "project": project.name, "reason": refused})
-            continue
-        try:
-            out.extend(p.to_dict() for p in scan_project(project, reason=SCAN_REASON_ON_DEMAND))
-        except Exception as exc:  # noqa: BLE001 - one unscannable workspace must not blank the rest
-            logger.warning("fingerprint scan failed for project %s: %s", project.id, exc)
-            unscanned.append(
-                {"project_id": project.id, "project": project.name, "reason": screened_failure(exc)}
-            )
+
+    out, unscanned = await asyncio.to_thread(_proposals_of, projects)
     return web.json_response({"proposals": out, "unscanned": unscanned, "fingerprinting": True})
 
 
@@ -329,15 +357,20 @@ async def api_pack_update(request: web.Request) -> web.Response:
         return json_error(
             "pack_not_bundled", message=f"no bundled pack named {name!r} to update from", status=404
         )
-    staging = Path(tempfile.mkdtemp(prefix="pclaw-update-"))
-    try:
-        archive = build_bundled(name, staging / f"{name}.pclaw")
-        from personalclaw.supply_chain import TrustTier
+    from personalclaw.supply_chain import TrustTier
 
-        if confirm_granted(body):
-            plan = apply_update(name, archive, tier=TrustTier.BUILTIN)
-        else:
-            plan = plan_update(name, archive, tier=TrustTier.BUILTIN)
+    staging = Path(tempfile.mkdtemp(prefix="pclaw-update-"))
+    confirmed = confirm_granted(body)
+
+    def build_and_update() -> Any:
+        with _PACK_WRITES:
+            archive = build_bundled(name, staging / f"{name}.pclaw")
+            if confirmed:
+                return apply_update(name, archive, tier=TrustTier.BUILTIN)
+            return plan_update(name, archive, tier=TrustTier.BUILTIN)
+
+    try:
+        plan = await asyncio.to_thread(build_and_update)
     except BundledPackError as exc:
         return json_error("pack_build_failed", message=str(exc), status=500)
     except PackUpdateError as exc:
@@ -363,8 +396,14 @@ async def api_pack_uninstall(request: web.Request) -> web.Response:
 
     name = request.match_info.get("name", "")
     body = await json_object_body(request)
+    confirmed = confirm_granted(body)
+
+    def uninstall() -> Any:
+        with _PACK_WRITES:
+            return apply_uninstall(name) if confirmed else plan_uninstall(name)
+
     try:
-        plan = apply_uninstall(name) if confirm_granted(body) else plan_uninstall(name)
+        plan = await asyncio.to_thread(uninstall)
     except PackUninstallError as exc:
         return json_error(exc.code, message=str(exc), status=exc.status)
     return web.json_response({"ok": True, "uninstall": plan.to_dict()})
