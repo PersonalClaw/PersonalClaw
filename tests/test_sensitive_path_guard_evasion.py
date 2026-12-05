@@ -36,6 +36,7 @@ names; this guard is defence in depth.
 
 from __future__ import annotations
 
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -611,6 +612,49 @@ def _workspace(tmp_path) -> pathlib.Path:
     return ws
 
 
+@pytest.fixture
+def small_budget(monkeypatch):
+    """The screen's listing budget cut to two, so :func:`_spent` spends it with eight globs, not
+    256: each glob left past the budget costs a reach check of its own, and at the real budget
+    each case that spends it took about 2 s. The real budget is read by
+    :func:`test_a_reading_lists_no_more_folders_than_the_real_budget`."""
+    monkeypatch.setattr(command_paths, "_MAX_LISTINGS", 2)
+
+
+def test_a_reading_lists_no_more_folders_than_the_real_budget(tmp_path, monkeypatch):
+    """The real budget, read cheaply, at the path reader: a command whose globs would list many
+    more folders than the budget lists exactly that many, and a glob after them is named as
+    written, for the screen to judge by what it could reach.
+
+    Closest tests: the "past the budget" rows below, not extended because they cut the budget
+    small (:func:`small_budget`) to stay quick, so they no longer read the real one."""
+
+    class Counted:
+        """``os`` as the reader sees it, with each folder it lists counted."""
+
+        def __init__(self) -> None:
+            self.listed: list[str] = []
+
+        def scandir(self, path):
+            self.listed.append(str(path))
+            return os.scandir(path)
+
+        def __getattr__(self, name: str):
+            return getattr(os, name)
+
+    counted = Counted()
+    monkeypatch.setattr(command_paths, "os", counted)
+    ws = _workspace(tmp_path)
+    after = pathlib.Path(f"{tmp_path}/Caf*/credentials/store.json")
+    unexpanded: list[pathlib.Path] = []
+    for _ in command_paths.named_paths(
+        f"ls {_spent()}; cat {after}", cwd=ws, home=tmp_path / "home", unexpanded=unexpanded
+    ):
+        pass
+    assert len(counted.listed) == command_paths._MAX_LISTINGS
+    assert after in unexpanded
+
+
 @pytest.mark.parametrize("asked", _FORMS)
 @pytest.mark.parametrize("kept", _FORMS)
 def test_a_protected_bare_name_is_named_in_either_unicode_form(tmp_path, monkeypatch, kept, asked):
@@ -723,14 +767,16 @@ def test_the_shells_screen_refuses_a_glob_into_the_own_home_in_either_unicode_fo
 @pytest.mark.parametrize("asked", _FORMS)
 @pytest.mark.parametrize("kept", _FORMS)
 def test_the_shells_screen_refuses_a_glob_into_the_own_home_past_the_listing_budget(
-    tmp_path, monkeypatch, names_matched, kept, asked
+    tmp_path, monkeypatch, names_matched, small_budget, kept, asked
 ):
     home = tmp_path / _in(kept, "Cåfé")
     (home / "credentials").mkdir(parents=True)
     monkeypatch.setenv("PERSONALCLAW_HOME", str(home))
     ws = _workspace(tmp_path)
     glob = f"{tmp_path}/{_in(asked, 'Cåf')}*"
-    assert is_sensitive_bash_command(f"ls {_spent()}; cat {glob}/credentials/store.json", cwd=ws)
+    # Refused as a glob past the budget, the case this row is for, not as one it expanded.
+    refused = is_sensitive_bash_command(f"ls {_spent()}; cat {glob}/credentials/store.json", cwd=ws)
+    assert refused == security._UNEXPANDED_REFUSAL
     assert is_sensitive_bash_command(f"ls {_spent()}; cat {glob}/notes.txt", cwd=ws) is None
 
 
@@ -885,14 +931,15 @@ def test_a_path_found_as_written_or_missing_only_ascii_parts_costs_what_it_did(
 @pytest.mark.parametrize("glob", ["Caf*", "Cafe*"])
 @pytest.mark.parametrize("named", _FORMS)
 def test_the_shells_screen_refuses_a_glob_into_an_own_home_kept_decomposed_past_the_budget(
-    tmp_path, monkeypatch, names_matched, named, glob
+    tmp_path, monkeypatch, names_matched, small_budget, named, glob
 ):
     home = tmp_path / _in("NFD", "Café")
     (home / "credentials").mkdir(parents=True)
     monkeypatch.setenv("PERSONALCLAW_HOME", _in(named, str(home)))
     ws = _workspace(tmp_path)
     cmd = f"ls {_spent()}; cat {tmp_path}/{glob}"
-    assert is_sensitive_bash_command(f"{cmd}/credentials/store.json", cwd=ws)
+    refused = is_sensitive_bash_command(f"{cmd}/credentials/store.json", cwd=ws)
+    assert refused == security._UNEXPANDED_REFUSAL
     assert is_sensitive_bash_command(f"{cmd}/notes.txt", cwd=ws) is None
 
 
