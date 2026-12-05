@@ -27,7 +27,7 @@ well-known and stable.
 from __future__ import annotations
 
 import asyncio
-import pathlib
+import shlex
 import stat
 
 import pytest
@@ -121,14 +121,20 @@ def test_a_NON_IDENTIFIER_key_is_still_skipped():
     assert "bad-key" not in _payload_env(_ctx(**{"bad-key": "x"}))
 
 
-def test_a_hostile_payload_VALUE_is_still_just_a_VALUE():
-    """The original defence, unbroken. The value reaches the command as data, never as code."""
-    evil = '"; rm -rf /tmp/pwned; echo "'
+def test_a_hostile_payload_VALUE_is_still_just_a_VALUE(tmp_path):
+    """The original defence, unbroken. The value reaches the command as data, never as code.
+
+    Run as code, the value would make a file of this test's own, so the check can see it run. The
+    first version removed a shared `/tmp/pwned` and asserted it was absent: a value that ran
+    passed it, and a host that had that file failed it whatever the provider did.
+    """
+    pwned = tmp_path / "pwned"
+    evil = f'"; touch {shlex.quote(str(pwned))}; echo "'
     result = asyncio.run(
         BashActionProvider().execute({"command": 'echo "got=[$item]"'}, _ctx(item=evil), timeout=20)
     )
-    assert "rm -rf" in (result.stdout or ""), "the text arrived intact"
-    assert not pathlib.Path("/tmp/pwned").exists(), "and was not executed"
+    assert not pwned.exists(), "the value ran as code"
+    assert evil in (result.stdout or ""), "the text arrived intact"
 
 
 # ── the reachability claim, pinned ──

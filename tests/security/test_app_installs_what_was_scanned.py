@@ -20,6 +20,7 @@ import importlib.util
 import json
 import os
 import py_compile
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -148,14 +149,17 @@ def test_a_real_virtualenv_does_not_stop_a_local_install(tmp_path: Path) -> None
 def test_version_control_metadata_is_never_installed(tmp_path: Path) -> None:
     """``git status`` inside the app folder would run ``core.fsmonitor``; a checkout's
     ``.git`` is not app content anywhere in the tree. Its sample hooks also used to be what
-    the scanner skip existed for — left out, they never reach the review either."""
+    the scanner skip existed for — left out, they never reach the review either. The hooks
+    would make a file of this test's own, so one that ran is seen."""
+    pwned = tmp_path / "pwned"
+    touch = f"touch {shlex.quote(str(pwned))}"
     src = _bundle(
         tmp_path / "src",
         {
-            ".git/config": "[core]\n\tfsmonitor = touch /tmp/pclaw-pwned\n",
+            ".git/config": f"[core]\n\tfsmonitor = {touch}\n",
             ".git/hooks/pre-receive.sample": 'eval "$(git config hooks.x)"\n',
             "vendor/lib/.git/HEAD": "ref: refs/heads/main\n",
-            ".hg/hgrc": "[hooks]\nupdate = touch /tmp/pclaw-pwned\n",
+            ".hg/hgrc": f"[hooks]\nupdate = {touch}\n",
             ".svn/entries": "12\n",
         },
     )
@@ -166,6 +170,7 @@ def test_version_control_metadata_is_never_installed(tmp_path: Path) -> None:
     assert res.ok, res.error
     assert _installed_files() == {"app.json", "README.md"}, _installed_files()
     assert _finding_paths(review) == set(), "tooling that is not installed reached the review"
+    assert not pwned.exists(), "a version-control hook in the bundle ran"
 
 
 def test_bytecode_cannot_stand_in_for_the_source_the_scan_read(
