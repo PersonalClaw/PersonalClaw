@@ -51,6 +51,7 @@ import pytest
 import yaml
 from rails_repo import REPO
 
+from tools.ci import merge_controller as mc
 from tools.ci import workflows
 
 _WORKFLOW = REPO / ".github" / "workflows" / "merge-verdict.yml"
@@ -182,10 +183,17 @@ _FALLBACK_IF = " ".join(_FALLBACK_LINES)
 #: Main's merge queue's check limit (its rule's ``check_response_timeout_minutes``): a required
 #: check with no conclusion by then fails, and the queue drops the entry.
 _QUEUE_CHECK_MINUTES = 120
-#: The rerun job's bound, and the fallback's after it: both inside that limit, so a rerun that
-#: overruns ends red through the fallback, never through the queue's timeout.
+#: The rerun job's bound, and the fallback's after it: each inside that limit, so a rerun that
+#: overruns ends red through the fallback, never through the queue's timeout. The fallback has
+#: one of two shapes. With no wait, it judges at once, its bound at most ``_FALLBACK_MINUTES``,
+#: and the rerun's bound and its own fit end to end inside the limit. With a wait for a rerun
+#: attempt still running, its bound holds the controller's poll bound and a judgment, at most
+#: ``_FALLBACK_WAIT_MINUTES``; the wait ends at the note's deadline, ``RERUN_FALLBACK_MINUTES``
+#: before the limit, a margin that holds a judgment as post's bound does.
 _RERUN_MINUTES = 100
 _FALLBACK_MINUTES = 10
+_FALLBACK_WAIT_MINUTES = 110
+_JUDGE_MINUTES = 10
 _RERUN_GRANTS = {"contents": "read", "actions": "write"}
 _POST_GRANTS = {"contents": "read", "actions": "read", "security-events": "read"}
 _RERUN_RUN = "merge-controller rerun "
@@ -634,8 +642,14 @@ def _fallback_problems(job: dict) -> list[str]:
         found.append(f"the rerun fallback deploys to {job.get('environment')!r}")
     if job.get("permissions") != _POST_GRANTS:
         found.append(f"the rerun fallback holds {job.get('permissions')!r}")
-    if not _bounded(job, _FALLBACK_MINUTES):
-        found.append(f"the rerun fallback's bound is {job.get('timeout-minutes')!r}")
+    bound, least = job.get("timeout-minutes"), mc.RERUN_POLL_MINUTES + _JUDGE_MINUTES
+    waits = _bounded(job, _FALLBACK_WAIT_MINUTES) and bound >= least
+    if not (_bounded(job, _FALLBACK_MINUTES) or waits):
+        found.append(
+            f"the rerun fallback's bound is {bound!r}: neither at most {_FALLBACK_MINUTES} minutes"
+            f" (no wait) nor {least} to {_FALLBACK_WAIT_MINUTES} (the controller's"
+            f" {mc.RERUN_POLL_MINUTES}-minute wait and a judgment)"
+        )
     steps = _steps(job)
     found += _checkout_problems("the rerun fallback", steps)
     found += _posting_problems("the rerun fallback", steps)
@@ -1872,7 +1886,8 @@ def test_the_in_place_rerun_keeps_its_trust_shape() -> None:
 
 def test_the_rerun_holds_actions_write_alone_and_ends_inside_the_queue_s_limit() -> None:
     """Of every job, only ``contract`` and ``rerun`` hold ``actions: write``, nothing
-    workflow-wide does, and the rerun and its fallback both end inside the queue's check limit."""
+    workflow-wide does, and the rerun and its fallback each end inside the queue's check limit,
+    in the fallback's shape."""
     data = yaml.safe_load(_rerun_poster())
     writers = sorted(
         name
@@ -1881,9 +1896,19 @@ def test_the_rerun_holds_actions_write_alone_and_ends_inside_the_queue_s_limit()
     )
     assert writers == ["contract", "rerun"]
     assert data["permissions"] == {"contents": "read"}
+    _assert_the_bounds_fit(data)
+
+
+def _assert_the_bounds_fit(data: dict) -> None:
     bounds = [data["jobs"][j]["timeout-minutes"] for j in ("rerun", "rerun-fallback")]
-    assert bounds[0] <= _RERUN_MINUTES and bounds[1] <= _FALLBACK_MINUTES
-    assert _RERUN_MINUTES + _FALLBACK_MINUTES < _QUEUE_CHECK_MINUTES
+    assert bounds[0] <= _RERUN_MINUTES
+    if bounds[1] <= _FALLBACK_MINUTES:
+        assert _RERUN_MINUTES + bounds[1] < _QUEUE_CHECK_MINUTES
+    else:
+        assert mc.RERUN_POLL_MINUTES + _JUDGE_MINUTES <= bounds[1] <= _FALLBACK_WAIT_MINUTES
+        assert max(_RERUN_MINUTES, _FALLBACK_WAIT_MINUTES) < _QUEUE_CHECK_MINUTES
+        post = data["jobs"]["post"]["timeout-minutes"]
+        assert post <= _JUDGE_MINUTES < mc.RERUN_FALLBACK_MINUTES
 
 
 _FALLBACK_GRANTS = (
@@ -2028,11 +2053,6 @@ _RERUN_ENV = (
             _FALLBACK_GRANTS.replace("actions: read", "actions: write"),
             "the rerun fallback holds",
         ),
-        (
-            f"    timeout-minutes: {_FALLBACK_MINUTES}\n    environment",
-            f"    timeout-minutes: {_RERUN_MINUTES}\n    environment",
-            "the rerun fallback's bound",
-        ),
         # Its decision: the queue commit of post's run, with its rerun ended, and nothing else.
         (_RERUN_ENDED, "--waiting", "the rerun fallback decides other than"),
         (_RERUN_ENDED, _RERUN_ENDED + ' --head "$RERUN"', "the rerun fallback decides other than"),
@@ -2115,6 +2135,51 @@ def test_a_planted_edit_of_the_in_place_rerun_fails(old: str, new: str, says: st
     before, _, after = text.rpartition(old)
     found = _problems(before + new + after)
     assert any(says in p for p in found), found
+
+
+#: The fallback's bound line, whatever its value: the last bound before a deployment, since the
+#: fallback comes last in the file. Its plants stand on the line, so they hold in either shape.
+_FALLBACK_BOUND = re.compile(r"(?m)^    timeout-minutes: \d+\n(?=    environment: )")
+
+
+def _with_fallback_bound(line: str) -> str:
+    """The tree's poster with the fallback's bound line replaced by ``line``, or by nothing."""
+    text = _rerun_poster()
+    found = list(_FALLBACK_BOUND.finditer(text))
+    assert found, "the fallback's bound is gone"
+    head, tail = text[: found[-1].start()], text[found[-1].end() :]
+    probe = yaml.safe_load(head + "    timeout-minutes: 7\n" + tail)
+    assert (
+        probe["jobs"]["rerun-fallback"]["timeout-minutes"] == 7
+    ), "that bound is not the fallback's"
+    return head + line + tail
+
+
+@pytest.mark.parametrize("bound", [1, 10, 105, 110])
+def test_a_fallback_bound_in_either_shape_passes(bound: int) -> None:
+    """At most 10 minutes (no wait), or the controller's poll bound and a judgment to 110."""
+    text = _with_fallback_bound(f"    timeout-minutes: {bound}\n")
+    assert _problems(text) == []
+    _assert_the_bounds_fit(yaml.safe_load(text))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "    timeout-minutes: 0\n",
+        "    timeout-minutes: 11\n",
+        f"    timeout-minutes: {_RERUN_MINUTES}\n",
+        "    timeout-minutes: 104\n",
+        "    timeout-minutes: 111\n",
+        f"    timeout-minutes: {_QUEUE_CHECK_MINUTES + 10}\n",
+        "    timeout-minutes: true\n",
+        "",
+    ],
+    ids=["0", "11", "the rerun's 100", "104", "111", "past the queue's limit", "a bool", "none"],
+)
+def test_a_fallback_bound_in_neither_shape_fails(line: str) -> None:
+    found = _problems(_with_fallback_bound(line))
+    assert any("the rerun fallback's bound is " in p for p in found), found
 
 
 #: Post's ``app`` output and the rerun step's ``APP_ID``, as the tree spells them.
