@@ -1,3 +1,4 @@
+// @tier quick
 /** A focus trap's ring is its Tab stops. A control taken out of the Tab order (`tabIndex` -1, as a
  *  listbox's options under aria-activedescendant or a roving group's other items) is not where Tab
  *  lands, so it is not the ring's last stop: counting one let Tab leave the container from the real

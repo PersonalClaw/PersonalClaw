@@ -1,3 +1,4 @@
+// @tier quick
 /** A pick-one group of pressed-state buttons is ONE Tab stop, the APG toolbar pattern. Each option
  *  was its own Tab stop, so on `#/settings/notifications` (four delivery pills a rule) and
  *  `#/settings/design` a keyboard user pressed Tab once per option to get past a row, and the UI
