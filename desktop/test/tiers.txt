@@ -1,0 +1,77 @@
+# Every desktop test file and its tier: one line each, `<quick|deep> <path from desktop/>`, then
+# an optional `# note`, sorted by path.
+#
+# quick runs on every change (`npm run test:desktop:quick`); deep runs once for a change to the
+# desktop before it is done, and at a release (`npm run test:desktop:deep`). The built-app tests
+# under test/built/ are deep: they need the built app, and CI's web-build job runs them.
+#
+# This list classifies the test files the shell had when the tiers began. A new test file says its
+# tier in a line of its own instead (`// @tier quick`, or `// @tier deep — why`). Each file has
+# exactly one: test/tierRun.js refuses to run while a file has neither, has both, has two lines
+# here, or a line names a file that is gone.
+#
+# Notes: `security` is a security test held quick. `security per PR` is a deep security test that
+# needs a real Electron and runs on every pull request anyway (`npm run test:desktop:security`);
+# that set only shrinks. `electron` launches a real Electron, `source pin` reads the app's source
+# as text, and `gateway` starts a gateway and waits on the wall clock.
+
+quick test/appUpdate.test.js
+quick test/brandMarks.test.js
+deep  test/bridgeLoads.test.js  # security per PR
+quick test/buddyAway.test.js
+quick test/buddyBridge.test.js
+deep  test/buddyIdle.test.js  # electron
+quick test/buddyPlacement.test.js
+deep  test/buddyPolicy.test.js  # source pin
+quick test/buddySettingsIpc.test.js
+quick test/buddyStills.test.js
+quick test/buddyStillsContrast.test.js
+quick test/buddyWindow.test.js
+deep  test/built/buddyAnswer.test.js  # security, built app
+deep  test/built/buddyCost.test.js  # built app
+deep  test/built/buddyOrbBox.test.js  # built app
+quick test/builtPage.test.js
+quick test/builtSplit.test.js
+quick test/capabilities.test.js  # security
+quick test/connectDialog.test.js
+quick test/connectMode.test.js
+quick test/connectSeam.test.js
+quick test/connectSignedOut.test.js
+quick test/context-menu.test.js
+quick test/deepLinks.test.js  # security
+quick test/doorbell.test.js
+deep  test/electronHost.test.js  # security per PR
+deep  test/electronInstall.test.js  # security per PR
+quick test/endpointRegistry.test.js
+quick test/find-bin.test.js
+quick test/gatewayEnv.test.js
+quick test/gatewayFirst.test.js
+quick test/gatewayLost.test.js
+deep  test/gatewayShutdown.test.js  # source pin
+quick test/gatewayUrl.test.js
+quick test/gatewayWatch.test.js
+deep  test/goMenu.test.js  # source pin
+quick test/homeGateway.test.js
+quick test/localSignIn.test.js
+deep  test/loginItem.test.js  # source pin
+deep  test/nativeNotifications.test.js  # source pin
+quick test/packaging.test.js
+deep  test/pushToTalk.test.js  # source pin
+deep  test/quitSequence.test.js  # gateway
+quick test/shellPalette.test.js
+quick test/shellRefusal.test.js
+deep  test/shellSmoke.test.js  # security per PR
+quick test/systemBrowser.test.js
+quick test/theAppComesForwardWhenAsked.test.js
+quick test/thisHomesGatewayIsThisComputers.test.js
+quick test/tierRun.test.js
+deep  test/trayListsWhatIsRunning.test.js  # source pin
+quick test/trayListsWhatWaits.test.js
+deep  test/trayPresence.test.js  # source pin
+quick test/windowAppearance.test.js
+deep  test/windowAppearanceElectron.test.js  # electron
+quick test/windowChrome.test.js
+quick test/windowPushes.test.js
+quick test/windowSignInSeam.test.js
+quick test/windowTraffic.test.js  # security
+deep  test/windowTrafficElectron.test.js  # security per PR
