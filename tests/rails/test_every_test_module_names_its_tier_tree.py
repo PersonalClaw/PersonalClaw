@@ -328,9 +328,11 @@ def test_the_ci_config_reaches_every_test_and_its_templates_reach_none(
 
 
 def test_the_security_deep_job_picks_its_files_then_runs_them_on_every_pull_request() -> None:
-    """``security-deep`` runs the security-marked deep modules beside the quick suite: its first
-    step writes ``tier list security``'s pick for the diff from ``{base}``, and its pytest run reads
-    exactly that file. Security posture, on every pull request's and queue run, and every push."""
+    """``security-deep`` runs the security-marked deep modules beside the quick suite: each shard's
+    first step writes its own part of ``tier list security``'s pick for the diff from ``{base}``
+    (``--shard {shard}/N``, N the job's shards), and its pytest run reads exactly that file. So the
+    shards' parts add up to the one pick, each module in one shard (tools/ci/tier.py's
+    security_shard). Security posture, on every pull request's and queue run, and every push."""
     cat = catalogue.read(REPO)
     job = cat.job("security-deep")
     assert job.security == "security"
@@ -338,24 +340,32 @@ def test_the_security_deep_job_picks_its_files_then_runs_them_on_every_pull_requ
     assert "security-deep" in cat.every_push
     listed = "{runner_temp}/" + tier.SECURITY_LIST
     first, second = (tuple(step.argv) for step in job.command)
-    assert first[-8:] == (
+    assert first[-10:] == (
         "tools.ci",
         "tier",
         "list",
         "security",
         "--base",
         "{base}",
+        "--shard",
+        f"{{shard}}/{job.shards}",
         "--out",
         listed,
     )
     assert second[:3] == ("uv", "run", "pytest")
     assert second[second.index("--shard-list") + 1] == listed
+    assert "-m" not in second and "-k" not in second, "security-deep's pytest narrows its pick"
 
 
 def test_the_security_job_has_listed_modules_to_run() -> None:
-    """``--shard-list`` refuses an empty list, and the pick holds every GAPS module: the day GAPS
-    empties, the job's pytest step has to take an empty pick before the last entry goes."""
-    assert security_gaps.GAPS, "GAPS is empty: make security-deep's pytest step take an empty pick"
+    """``--shard-list`` refuses an empty list, and every pick holds every GAPS module, dealt one
+    to a shard in turn: while GAPS lists as many as security-deep has shards, no shard's part is
+    empty. The day it lists fewer, the pytest step has to take an empty part first."""
+    shards = catalogue.read(REPO).job("security-deep").shards
+    assert len(security_gaps.GAPS) >= shards, (
+        f"GAPS lists {len(security_gaps.GAPS)}, fewer than security-deep's {shards} shards:"
+        " make its pytest step take an empty part"
+    )
 
 
 def test_the_closure_rail_runs_in_every_security_pick() -> None:

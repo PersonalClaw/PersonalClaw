@@ -353,6 +353,13 @@ command = [
 # ahead of it. A diff it cannot read, a path that reaches every test or maps to no half, and any
 # error run every security-marked deep module, never the listed ones alone; the step prints what
 # it took and why. Security posture: never reused or rerun, and in every plan.
+#
+# Two shards on two Linux runners, each running its part of the one pick (`--shard {shard}/2`, as
+# tools/ci/tier.py's security_shard deals it): each module runs in exactly one shard, and a shard
+# that picks against a newer base runs fewer, never more. The GAPS modules are dealt by their place
+# in GAPS, so each shard holds one while GAPS lists at least two; the rest go by a hash of the
+# path. At the fail-safe, all 149 modules, the two parts would have run 467 and 446 of the one
+# job's 913 serial seconds (pull request run 47444762360, 12-04).
 [[job]]
 id = "security-deep"
 tiers = ["entry", "merge"]
@@ -364,11 +371,12 @@ security = "security"
 python = "3.12.15"
 timeout_min = 30
 workers = "auto"
+shards = 2
 env = { PERSONALCLAW_SKIP_APP_BACKENDS = "1", PERSONALCLAW_TEST_CONTAINER_RUNTIME = "1" }
-junit = ["reports/junit-security-deep.xml"]
+junit = ["reports/junit-security-deep-{shard}.xml"]
 command = [
-  { argv = ["uv", "run", "python", "-m", "tools.ci", "tier", "list", "security", "--base", "{base}", "--out", "{runner_temp}/security-deep.txt"] },
-  { argv = ["uv", "run", "pytest", "-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/security-deep.txt", "--junitxml=reports/junit-security-deep.xml"] },
+  { argv = ["uv", "run", "python", "-m", "tools.ci", "tier", "list", "security", "--base", "{base}", "--shard", "{shard}/2", "--out", "{runner_temp}/security-deep.txt"] },
+  { argv = ["uv", "run", "pytest", "-n", "auto", "--dist", "worksteal", "-q", "tests", "--shard-list", "{runner_temp}/security-deep.txt", "--junitxml=reports/junit-security-deep-{shard}.xml"] },
 ]
 
 # The same files on macOS, nightly only: no suite shard collects them (JOB_OWNED), so this leg is

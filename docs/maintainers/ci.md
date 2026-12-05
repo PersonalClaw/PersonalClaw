@@ -1086,8 +1086,8 @@ A local run's reuse of a recorded pass is under [Verdict reuse](#verdict-reuse).
 
 - **merge:** what a pull request into `main` must pass. Both suite jobs run the quick tier
   (`pytest -m quick`, the tiers of `tools/ci/tier.py`). The deep security-marked modules run in
-  `security-deep` on Linux: those no import closure reaches on every run, the rest when the change
-  reaches them. Each `python-suite-macos` shard then runs its part of the same pick on macOS, since
+  `security-deep` on Linux, in two shards that each run their part of one pick: those no import
+  closure reaches on every run, the rest when the change reaches them. Each `python-suite-macos` shard then runs its part of the same pick on macOS, since
   some branch there (the keychain, the credential store, the sandbox). The whole deep tier runs in the nightly breadth, whose legs select no tier. Its security
   evidence is the suite's own run of the quick security-marked modules, `python-suite` and
   `python-suite-macos`, and `security`, the one run of the security corpus (`tests/security` and
@@ -2933,7 +2933,11 @@ changes to tests, `tools/ci`, `scripts`, docs and the web.
   closure. In the merge queue `{base}` is the queue's target, main's tip, so an entry's diff holds
   the entries ahead of it. A diff it cannot read, a changed path that maps to no half or reaches
   every test, and any error run every security-marked deep module; a pick that failed never
-  runs the listed ones alone. Its pytest run reads that list (`--shard-list`).
+  runs the listed ones alone. Its pytest run reads that list (`--shard-list`). The job runs in
+  two shards on two Linux runners, each picking with `--shard {shard}/2` (`tier.security_shard`):
+  every module of the pick runs in exactly one shard, so the two parts add up to the one pick,
+  and a shard that reads a newer base in the queue runs fewer modules, never more. Each shard
+  holds GAPS modules while GAPS lists at least two, since `--shard-list` refuses an empty list.
 - **Electron's sandbox.** Off GitHub, a job whose toolchain names `electron` cannot run on a
   Linux host whose kernel withholds the user namespaces Chromium's sandbox needs: Ubuntu 24.04's
   `kernel.apparmor_restrict_unprivileged_userns = 1` (`tools/ci/sandbox_host.py`). Electron then
