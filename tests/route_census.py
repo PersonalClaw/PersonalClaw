@@ -16,18 +16,21 @@ session), keyed on what it was read from:
 
 A key it has answered before is answered from memory again: a test that plants a route and takes
 it back costs the real census nothing more. What it returns is shared by every test that asks, so
-a test reads it and never changes it. ``tests/test_route_census.py`` holds each claim.
+each row is a read-only copy (``MappingProxyType``): a test that changes one fails at that line,
+rather than changing what the next test reads. ``tests/test_route_census.py`` holds each claim.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 from personalclaw import manifest_reference
 
 #: Every census this process has read, by what it was read from.
-_READ: dict[tuple[Any, ...], tuple[dict[str, Any], ...]] = {}
+_READ: dict[tuple[Any, ...], tuple[Mapping[str, Any], ...]] = {}
 
 
 def _source() -> tuple[Any, ...]:
@@ -40,10 +43,12 @@ def _source() -> tuple[Any, ...]:
     return (manifest_reference._routes_from_ast, tuple(files))
 
 
-def routes() -> tuple[dict[str, Any], ...]:
+def routes() -> tuple[Mapping[str, Any], ...]:
     """Every literal route the package registers (``manifest_reference._routes_from_ast``), read
-    once for each state of its source."""
+    once for each state of its source, each row a read-only copy of the census's own."""
     key = _source()
     if key not in _READ:
-        _READ[key] = tuple(manifest_reference._routes_from_ast())
+        _READ[key] = tuple(
+            MappingProxyType(dict(row)) for row in manifest_reference._routes_from_ast()
+        )
     return _READ[key]
