@@ -15159,6 +15159,95 @@ _VITEST_NO_TIER = re.compile(
     re.M,
 )
 _SLICES = re.compile(r"^_EXPECTED_SLICES = \{([^}]*)\}$", re.M)
+#: web-unit's command at the root, and the two scripts it goes through, by what it runs: every
+#: web test, or the quick tier (``PCLAW_TIER=quick``, which the vitest config reads).
+_WEB_RUNS = {
+    "every test": (
+        ["npm", "run", "test:web"],
+        ("test:web", "npm run test --workspace=web"),
+        ("test", "vitest run"),
+    ),
+    "quick": (
+        ["npm", "run", "test:web:quick"],
+        ("test:web:quick", "npm run test:quick --workspace=web"),
+        ("test:quick", "PCLAW_TIER=quick vitest run"),
+    ),
+}
+#: The web tier list and the pinned security list, which a quick web-unit run reads.
+_WEB_TIER_LIST = "web/src/test/tiers.txt"
+_WEB_SECURITY_LIST = "web/src/test/security.txt"
+_TIER_LINE = re.compile(r"^(quick|deep)[ \t]+(\S+)(?:[ \t]+#.*)?$")
+_TIER_TAG = re.compile(r"^[ \t]*//[ \t]*@tier[ \t]+(quick|deep)\b", re.M)
+
+
+def _quick_web_unit_problems(root: Path) -> list[str]:
+    """What a quick web-unit run needs: the replay fold's test is quick (its line in the web tier
+    list, or its own tag), and the pinned security list exists and names files, so the vitest
+    config's check that every security test is quick has a set to hold."""
+    bad: list[str] = []
+    rel = _REPLAY_FOLD[len("web/") :]
+    lines = {}
+    list_path = root / _WEB_TIER_LIST
+    if list_path.is_file():
+        for raw in list_path.read_text(encoding="utf-8").splitlines():
+            m = _TIER_LINE.match(raw.strip())
+            if m:
+                lines.setdefault(m.group(2), m.group(1))
+    fold = root / _REPLAY_FOLD
+    tag = _TIER_TAG.search(fold.read_text(encoding="utf-8")) if fold.is_file() else None
+    tier = lines.get(rel) or (tag.group(1) if tag else None)
+    if tier != "quick":
+        bad.append(f"{_REPLAY_FOLD}'s tier is {tier!r}, so web-unit's quick run leaves it out")
+    security = root / _WEB_SECURITY_LIST
+    pinned = [
+        line.strip()
+        for line in (
+            security.read_text(encoding="utf-8").splitlines() if security.is_file() else []
+        )
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    if not pinned:
+        bad.append(
+            f"web-unit runs the quick tier with no pinned security list ({_WEB_SECURITY_LIST})"
+        )
+    return bad
+
+
+def _web_unit_quick(root: Path) -> None:
+    """web-unit's vitest step on the quick tier."""
+    rel = catalogue.CATALOGUE
+    text = (root / rel).read_text(encoding="utf-8")
+    old = '  { argv = ["npm", "run", "test:web"] },\n'
+    assert old in text, "web-unit's test:web step"
+    _write(root, rel, text.replace(old, '  { argv = ["npm", "run", "test:web:quick"] },\n', 1))
+
+
+def _web_unit_quick_and(edit: Callable[[Path], None]) -> Callable[[Path], None]:
+    def plant(root: Path) -> None:
+        _web_unit_quick(root)
+        edit(root)
+
+    return plant
+
+
+def _replay_fold_deep(root: Path) -> None:
+    path = root / _WEB_TIER_LIST
+    text = path.read_text(encoding="utf-8")
+    old = "quick src/harness/replayFold.test.ts"
+    assert old in text, "the replay fold's line"
+    _write(root, _WEB_TIER_LIST, text.replace(old, "deep  src/harness/replayFold.test.ts", 1))
+
+
+def _no_security_list(root: Path) -> None:
+    (root / _WEB_SECURITY_LIST).unlink()
+
+
+def _quick_script_narrowed(root: Path) -> None:
+    rel = "web/package.json"
+    text = (root / rel).read_text(encoding="utf-8")
+    old = '"test:quick": "PCLAW_TIER=quick vitest run"'
+    assert old in text, "web's test:quick script"
+    _write(root, rel, text.replace(old, '"test:quick": "PCLAW_TIER=quick vitest run src/app"', 1))
 
 
 def harness_gates_violations(root: Path) -> list[str]:
@@ -15190,14 +15279,26 @@ def harness_gates_violations(root: Path) -> list[str]:
     ]
     if "merge" not in (web.get("tiers") or []):
         bad.append("web-unit is not in the merge tier")
-    if ["npm", "run", "test:web"] not in at_root:
-        bad.append("web-unit's command runs no `npm run test:web` from the repository root")
+    runs = [kind for kind, (argv, _, _) in _WEB_RUNS.items() if argv in at_root]
+    if len(runs) != 1:
+        bad.append(
+            "web-unit's command runs no `npm run test:web` from the repository root (nor"
+            " `npm run test:web:quick`), or both"
+        )
     root_scripts = json.loads((root / "package.json").read_text(encoding="utf-8"))["scripts"]
     web_scripts = json.loads((root / "web/package.json").read_text(encoding="utf-8"))["scripts"]
-    if root_scripts.get("test:web") != "npm run test --workspace=web":
-        bad.append(f"package.json test:web is {root_scripts.get('test:web')!r}, not the web test")
-    if web_scripts.get("test") != "vitest run":
-        bad.append(f"web/package.json test is {web_scripts.get('test')!r}, not `vitest run`")
+    for kind in runs:
+        _, (root_name, root_want), (web_name, web_want) = _WEB_RUNS[kind]
+        if root_scripts.get(root_name) != root_want:
+            bad.append(
+                f"package.json {root_name} is {root_scripts.get(root_name)!r}, not {root_want!r}"
+            )
+        if web_scripts.get(web_name) != web_want:
+            bad.append(
+                f"web/package.json {web_name} is {web_scripts.get(web_name)!r}, not {web_want!r}"
+            )
+    if "quick" in runs:
+        bad += _quick_web_unit_problems(root)
     text = (root / _VITEST_CONFIG).read_text()
     config = [line.strip() for line in text.splitlines()]
     shape = [line for line in config if re.match(r"(include|exclude):", line)]
@@ -15334,6 +15435,9 @@ def _harness_gates_scaffold(root: Path) -> None:
         _REPLAY_FOLD,
     ):
         _write(root, rel, (REPO / rel).read_text(encoding="utf-8"))
+    for rel in (_WEB_TIER_LIST, _WEB_SECURITY_LIST):
+        if (REPO / rel).is_file():
+            _write(root, rel, (REPO / rel).read_text(encoding="utf-8"))
     workflows = [*REPO.glob(".github/workflows/*.yml"), *REPO.glob(".github/workflows/*.yaml")]
     for path in (*sorted(workflows), *local_actions.action_paths(REPO)):
         rel = path.relative_to(REPO).as_posix()
@@ -15404,6 +15508,25 @@ THE_HARNESS_GATES_RUN_IN_THE_MERGE_TIER = Row(
             '  { argv = ["npm", "run", "test:web"] },\n',
             "",
             expect="web-unit's command runs no `npm run test:web`",
+        ),
+        Control("web-unit running the quick tier", _web_unit_quick, False),
+        Control(
+            "web-unit running the quick tier with the replay fold deep",
+            _web_unit_quick_and(_replay_fold_deep),
+            True,
+            "replayFold.test.ts's tier is 'deep', so web-unit's quick run leaves it out",
+        ),
+        Control(
+            "web-unit running the quick tier with no pinned security list",
+            _web_unit_quick_and(_no_security_list),
+            True,
+            "web-unit runs the quick tier with no pinned security list",
+        ),
+        Control(
+            "web-unit running a narrowed quick script",
+            _web_unit_quick_and(_quick_script_narrowed),
+            True,
+            "web/package.json test:quick is",
         ),
         _plant(
             "the root test:web script pointed elsewhere",
