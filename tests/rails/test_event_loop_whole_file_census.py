@@ -143,6 +143,12 @@ HANDED_OFF: frozenset[tuple[str, str]] = frozenset(
         ("dashboard/handlers/evals.py", "api_evals_retrieval_card"),
         ("action_providers/selfqa_evidence_provider.py", "SelfQaEvidenceActionProvider.execute"),
         ("voice_reply.py", "stitch_wavs"),
+        # A pack's import, update and uninstall, which hash every file of the pack, each on a
+        # worker thread under the pack-write lock.
+        ("dashboard/handlers/packs.py", "api_pack_bundled_install"),
+        ("dashboard/handlers/packs.py", "api_pack_one_link"),
+        ("dashboard/handlers/packs.py", "api_pack_update"),
+        ("dashboard/handlers/packs.py", "api_pack_uninstall"),
     }
 )
 
@@ -384,9 +390,10 @@ def test_the_census_sees_the_large_file_paths_hand_their_work_off():
 
     assert HANDED_OFF <= handing, f"not seen handing off: {sorted(HANDED_OFF - handing)}"
     # The floor is the count the tree has: rewind's folder record and the apps list's interface
-    # revisions moved off the loop, so 28 remain.
+    # revisions moved off the loop, then a pack's import, update and uninstall (six sites), so 22
+    # remain.
     # Moving another site off the loop lowers it again, on purpose, in the change that moves it.
-    assert len(on_loop) >= 28, f"the census found only {len(on_loop)} sites on the loop"
+    assert len(on_loop) >= 22, f"the census found only {len(on_loop)} sites on the loop"
 
 
 _SHAPES = textwrap.dedent("""
