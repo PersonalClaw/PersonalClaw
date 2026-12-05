@@ -6035,7 +6035,15 @@ class _Polled:
 def _poller(
     monkeypatch: pytest.MonkeyPatch, *states: tuple[int, str], now: float = 20
 ) -> tuple[FakeApi, FakeWriter, _Polled]:
-    api, _ = _rerun_ready(monkeypatch, now=now)
+    api, _, writer, polled = _poll_ready(monkeypatch, *states, now=now)
+    return api, writer, polled
+
+
+def _poll_ready(
+    monkeypatch: pytest.MonkeyPatch, *states: tuple[int, str], now: float = 20
+) -> tuple[FakeApi, mc.Queue, FakeWriter, _Polled]:
+    """:func:`_poller`'s run, note, writer and polls, with the queue's read beside them."""
+    api, queue = _rerun_ready(monkeypatch, now=now)
     api.answers[_RERUN_RUN]["conclusion"] = "failure"
     _noted(api)
     clock = [now]
@@ -6050,7 +6058,7 @@ def _poller(
             for j in first["jobs"]
         ),
     )
-    return api, writer, _Polled(api, *states, clock=clock)
+    return api, queue, writer, _Polled(api, *states, clock=clock)
 
 
 def test_the_rerun_job_reruns_waits_for_attempt_2_then_wakes_the_poster(
@@ -6202,6 +6210,290 @@ def test_a_rerun_that_ended_posts_nothing_once_the_note_is_not_the_newest(
     _rerun_still_going(api)
     outcome = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue)
     assert outcome.posting is None and "no rerun of run" in outcome.why
+
+
+class _JobEnded(Exception):
+    """The rerun job's end mid-poll (cancelled, or its runner lost), its attempt still running."""
+
+
+def _never(seconds: float) -> None:
+    raise AssertionError(f"the fallback waited {seconds} s with nothing to wait for")
+
+
+_BOT = {"login": "github-actions[bot]", "type": "Bot"}
+_PERSON = {"login": "someone", "type": "User"}
+
+
+def _ended_early(
+    monkeypatch: pytest.MonkeyPatch, started: str
+) -> tuple[FakeApi, mc.Queue, _Polled]:
+    """The rerun job's end with attempt 2 still running, 30 minutes in: GitHub refused its rerun,
+    one asked by hand already running ("by hand"), or the job ended mid-poll ("by the poller").
+    Attempt 2's jobs and results are listed as GitHub lists them once it completes."""
+    api, queue, writer, polled = _poll_ready(monkeypatch, (2, "in_progress"), now=30)
+    first = dict(api.answers[_RERUN_RUN])
+    if started == "by hand":
+        writer.answers[_RERUNS] = (403, {"message": "This workflow is already running"})
+        why = mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=polled)
+        assert why.startswith("GitHub did not rerun the failed jobs (403)")
+    else:
+
+        def ended(seconds: float) -> None:
+            polled(seconds)
+            raise _JobEnded
+
+        with pytest.raises(_JobEnded):
+            mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=ended)
+        assert [c[:2] for c in writer.calls] == [_RERUNS]
+    api.answers[_RERUN_RUN] = dict(first)
+    _rerun_attempt(api)
+    api.answers[f"{_RERUN_RUN}/attempts/1"] = {**first, "run_attempt": 1}
+    actor = _PERSON if started == "by hand" else _BOT
+    api.answers[_RERUN_RUN] = {
+        **api.answers[_RERUN_RUN],
+        "status": "in_progress",
+        "triggering_actor": actor,
+    }
+    return api, queue, polled
+
+
+def _note_reads(api: FakeApi) -> int:
+    return sum(c.startswith(f"/repos/{REPO}/commits/{QUEUE}/check-runs") for c in api.calls)
+
+
+@pytest.mark.parametrize("started", ["by the poller", "by hand"])
+def test_a_rerun_still_running_before_its_deadline_is_waited_for_by_the_fallback(
+    monkeypatch: pytest.MonkeyPatch, started: str
+) -> None:
+    """A queue run red on attempt 1, its failed jobs to be rerun in place (12-04): they were rerun
+    by hand first, GitHub refused the poller's own rerun ("already running"), and its fallback
+    posted attempt 1's red over attempt 2 still running, 76 minutes before the note's deadline,
+    so the queue dropped an entry whose rerun then passed. Whoever started the attempt, nothing
+    posts while it runs before the deadline: the sweep leaves it, and the fallback waits for it
+    as the poller would have. The poller's own attempt raises no wake when it completes, so the
+    fallback judges it; one asked by hand is left to the wake its completion raises."""
+    api, queue, polled = _ended_early(monkeypatch, started)
+    assert _swept(api, queue) == []
+    swept = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue)
+    assert swept.posting is None
+    assert swept.why == (
+        f"run {RUN}'s attempt 2 is 'in_progress' before its note's deadline, {_at(108)}:"
+        " its wake or the sweep judges it"
+    )
+    waits = _Polled(api, (2, "in_progress"), (2, "completed"), clock=polled.clock)
+    outcome = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=waits)
+    assert waits.states == []
+    if started == "by hand":
+        assert outcome.posting is None
+        assert outcome.why == (
+            f"run {RUN}'s attempt 2, asked by hand, has completed: its own wake judges it"
+        )
+        outcome = mc.decide(api, REPO, RUN, CONTROLLER, queue)  # that wake
+    found = outcome.posting
+    assert found is not None and found.conclusion == "success" and found.head_sha == QUEUE
+
+
+@pytest.mark.parametrize("started", ["by the poller", "by hand"])
+def test_a_rerun_still_running_at_its_deadline_gets_attempt_1_s_red_from_the_fallback(
+    monkeypatch: pytest.MonkeyPatch, started: str
+) -> None:
+    """The fallback's wait ends at the note's deadline, 12 minutes before the queue's limit: an
+    attempt still running then gets attempt 1's red, inside the limit, for the lane's re-enqueue.
+    It reads the note once, and only the run every pass."""
+    api, queue, polled = _ended_early(monkeypatch, started)
+    polled.clock[0] = 100
+    waits = _Polled(api, *[(2, "in_progress")] * 40, clock=polled.clock)
+    api.calls.clear()
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=waits).posting
+    assert 108 <= polled.clock[0] < 108.5 and len(waits.states) == 24
+    assert api.calls.count(_RERUN_RUN) == 17 and _note_reads(api) == 2
+    assert found is not None and found.conclusion == "failure" and found.head_sha == QUEUE
+    assert f"its failed jobs' rerun in place (run {RUN}) ended with no verdict on it by" in (
+        found.output["summary"]
+    )
+
+
+def test_the_fallback_waits_through_main_on_a_reader_of_its_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``decide --rerun-ended`` waits: the job's command passes the fallback its pause."""
+    api, queue, polled = _ended_early(monkeypatch, "by the poller")
+    waits = _Polled(api, (2, "completed"), clock=polled.clock)
+    monkeypatch.setattr(mc.time, "sleep", waits)
+    out = tmp_path / "v.json"
+    argv = ["decide", "--repo", REPO, "--rerun-ended", str(RUN), "--controller-app-id", str(APP)]
+    argv += ["--controller-revision", CONTROLLER, "--out", str(out)]
+    assert mc.main(argv, get=api, query=queue.query) == 0
+    assert waits.states == []
+    [posted] = json.loads(out.read_text())
+    assert posted["head_sha"] == QUEUE and posted["conclusion"] == "success"
+
+
+def test_a_rerun_refused_with_no_attempt_running_gets_attempt_1_s_red_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Refused with nothing else running (attempt 1 still the run's latest), the fallback has no
+    attempt to wait for, deadline or not: attempt 1's red posts at once."""
+    api, queue, writer, polled = _poll_ready(monkeypatch, now=30)
+    writer.answers[_RERUNS] = (422, {"message": "Unprocessable"})
+    assert mc.rerun_in_place(api, writer, REPO, RUN, APP, sleep=polled).startswith(
+        "GitHub did not rerun the failed jobs (422)"
+    )
+    api.answers[f"{_RERUN_RUN}/attempts/1"] = {**api.answers[_RERUN_RUN], "run_attempt": 1}
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=_never).posting
+    assert found is not None and found.conclusion == "failure" and found.head_sha == QUEUE
+
+
+def test_a_rerun_still_running_at_the_deadline_itself_waits_no_longer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api, queue = _rerun_ready(monkeypatch, now=108)
+    _noted(api)
+    _rerun_still_going(api)
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=_never).posting
+    assert found is not None and found.conclusion == "failure"
+
+
+def test_a_running_attempt_under_another_run_s_note_is_not_waited_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api, queue = _rerun_ready(monkeypatch, now=30)
+    _noted(api, run=RUN + 1)
+    _rerun_still_going(api)
+    outcome = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=_never)
+    assert outcome.posting is None and f"rerun in place in run {RUN + 1}" in outcome.why
+
+
+def test_the_fallback_s_wait_ends_at_its_own_bound_with_attempt_1_s_red(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Under its job's bound, the fallback waits :data:`RERUN_POLL_MINUTES` at most: a deadline
+    further off than that gets attempt 1's red there, inside the queue's limit, as it did before
+    the fallback waited."""
+    api, queue, polled = _ended_early(monkeypatch, "by hand")
+    monkeypatch.setattr(mc, "RERUN_POLL_MINUTES", 2)
+    waits = _Polled(api, *[(2, "in_progress")] * 10, clock=polled.clock)
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=waits).posting
+    assert len(waits.states) == 6 and polled.clock[0] == 32
+    assert found is not None and found.conclusion == "failure" and found.head_sha == QUEUE
+
+
+@pytest.mark.parametrize("limit_lost", [False, True], ids=["limit read", "limit read again"])
+def test_a_note_unread_through_the_wait_ends_it_where_its_deadline_would_fall(
+    monkeypatch: pytest.MonkeyPatch, limit_lost: bool
+) -> None:
+    """With its note unread on every read of the wait, the wait has no deadline to end at, and
+    its own bound (95 minutes from minute 30) would run past the queue's limit. It ends where the
+    note's deadline would fall instead, 12 minutes before that limit from the run's start, so
+    attempt 1's red still posts inside it. The sweep, which never waits, reads no limit; a limit
+    that gives no answer is read again on the next pass."""
+    api, queue, polled = _ended_early(monkeypatch, "by the poller")
+    newest, rules, lost = mc._newest_verdict, f"/repos/{REPO}/rules/branches/main", [1]
+
+    def get(path: str) -> Any:
+        if path == rules and limit_lost and lost:
+            lost.pop()
+            raise OSError("connection reset")
+        return api(path)
+
+    def unread_on_the_wait_s_reader(read: Any, *rest: Any) -> Any:
+        if read is get:
+            raise mc.Unread("check runs: 502")
+        return newest(read, *rest)
+
+    monkeypatch.setattr(mc, "_newest_verdict", unread_on_the_wait_s_reader)
+    api.calls.clear()
+    swept = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, poll=get)
+    assert swept.posting is None and "its note unread: check runs: 502" in swept.why
+    assert rules not in api.calls and lost == [1]
+    waits = _Polled(api, *[(2, "in_progress")] * 400, clock=polled.clock)
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=waits, poll=get).posting
+    assert 108 <= polled.clock[0] < 108.5 and lost == ([] if limit_lost else [1])
+    assert api.calls.count(rules) == 1
+    assert found is not None and found.conclusion == "failure" and found.head_sha == QUEUE
+
+
+def test_a_read_that_gives_no_answer_while_the_fallback_waits_is_read_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api, queue, polled = _ended_early(monkeypatch, "by the poller")
+    waits = _Polled(api, (2, "in_progress"), (2, "completed"), clock=polled.clock)
+    lost = [1]
+
+    def get(path: str) -> Any:
+        if path == _RERUN_RUN and len(waits.states) == 1 and lost:
+            lost.pop()
+            raise OSError("connection reset")
+        return api(path)
+
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=waits, poll=get).posting
+    assert lost == [] and found is not None and found.conclusion == "success"
+
+
+def test_the_fallback_s_first_read_that_gives_no_answer_posts_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api, queue, _ = _ended_early(monkeypatch, "by hand")
+
+    def get(path: str) -> Any:
+        if path == _RERUN_RUN:
+            raise OSError("connection reset")
+        return api(path)
+
+    with pytest.raises(mc.Unread):
+        mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=_never, poll=get)
+
+
+def test_a_running_attempt_whose_note_is_unread_is_waited_for_and_read_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api, queue, polled = _ended_early(monkeypatch, "by the poller")
+    newest, failed = mc._newest_verdict, [1]
+
+    def once_unread(*args: Any) -> Any:
+        if failed:
+            failed.pop()
+            raise mc.Unread("check runs: 502")
+        return newest(*args)
+
+    monkeypatch.setattr(mc, "_newest_verdict", once_unread)
+    swept = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue)
+    assert swept.posting is None and "its note unread: check runs: 502" in swept.why
+    failed.append(1)
+    waits = _Polled(api, (2, "in_progress"), (2, "completed"), clock=polled.clock)
+    found = mc.rerun_ended(api, REPO, RUN, CONTROLLER, queue, sleep=waits).posting
+    assert failed == [] and waits.states == []
+    assert found is not None and found.conclusion == "success"
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        pytest.param({"run_attempt": 1}, id="attempt 1"),
+        pytest.param({"run_attempt": mc.RERUN_LAST_ATTEMPT + 1}, id="past the last attempt"),
+        pytest.param({"head_sha": "not-a-sha"}, id="no head"),
+        pytest.param({"status": "completed"}, id="completed"),
+    ],
+)
+def test_a_running_attempt_that_is_no_rerun_of_the_note_s_is_not_waited_for(
+    plant: dict[str, Any],
+) -> None:
+    raw = {"run_attempt": 2, "status": "in_progress", "head_sha": QUEUE, "triggering_actor": _BOT}
+    assert mc._running_attempt(raw) == (2, QUEUE, False)
+    assert mc._running_attempt({**raw, **plant}) is None
+
+
+@pytest.mark.parametrize(
+    "actor, by_hand",
+    [(_BOT, False), (_PERSON, True), (None, False), ({"type": "User"}, False)],
+)
+def test_a_running_attempt_is_by_hand_only_when_a_person_asked_it(
+    actor: object, by_hand: bool
+) -> None:
+    """An attempt whose trigger is unread is taken as the poller's own: judged once it completes,
+    never left to a wake that may not come."""
+    raw = {"run_attempt": 3, "status": "queued", "head_sha": QUEUE, "triggering_actor": actor}
+    assert mc._running_attempt(raw) == (3, QUEUE, by_hand)
 
 
 def _swept(api: FakeApi, queue: mc.Queue) -> list[mc.Outcome]:

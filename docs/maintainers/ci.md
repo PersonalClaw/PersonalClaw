@@ -516,7 +516,18 @@ verdict says all it must fix:
   whenever `rerun` did not succeed and judges the queue commit with its rerun ended (attempt 2's
   verdict if it completed, else attempt 1's red), posting only while the note is the newest
   verdict, or while the queue commit has no verdict at all (the note never posted); and the sweep beside each Merge run's completion does the same for a note past its
-  deadline. One in-place rerun per queue commit: a red on attempt 2 posts, with its retry counted,
+  deadline. A rerun attempt still running before the note's deadline gets no verdict yet: the
+  rerun job can end before its attempt does (GitHub refused its rerun because one was asked by
+  hand, or the job was cancelled or lost its runner), so the fallback waits for that attempt as
+  the poller would have: its note read once, the run read every 30 seconds on a reader of its
+  own, for up to the poller's 95 minutes. A rerun the poller asked raises no wake when it
+  completes, so the fallback judges it then; one asked by hand is left to the wake its
+  completion raises, so nothing judges it twice. Past the note's deadline, 12 minutes before the
+  queue's limit, or the wait's own bound, attempt 1's red posts inside that limit; while the note
+  is unread, the wait ends where its deadline would fall, counted from the run's start. The wait's
+  reads go on the job's own token, `github.token`, whose limit (1,000 requests an hour) every
+  job's token in the repository shares: one fallback's whole wait is about 190 reads, and
+  several fallbacks waiting at once add up. One in-place rerun per queue commit: a red on attempt 2 posts, with its retry counted,
   for the lane's re-enqueue, but for jobs no runner took, below. Pull requests' runs are
   unchanged.
 - **A queue red only for jobs no runner took reruns them again, up to attempt 4.** GitHub cancels
