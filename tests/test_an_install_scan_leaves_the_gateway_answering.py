@@ -104,6 +104,11 @@ def held_scan(monkeypatch, tmp_path) -> _HeldScan:
         return held(scanner, *args, **kwargs)
 
     monkeypatch.setattr(supply_chain.SkillScanner, "scan", scan)
+    # A skill's install scans through the shared `default_scanner`. A test that patched that
+    # instance's own `scan` leaves the real method on it when its patch is undone, which would
+    # hide the class's held scan from it, so this test reads the class's for as long as it runs.
+    if "scan" in vars(supply_chain.default_scanner):
+        monkeypatch.delattr(supply_chain.default_scanner, "scan")
     return held
 
 
@@ -129,6 +134,23 @@ async def _ping(request: web.Request) -> web.Response:
     return web.Response(text="pong")
 
 
+async def _until(event: threading.Event, request: asyncio.Task[Any], what: str) -> None:
+    """Wait for *event*, failing with the route's own answer if it answered first.
+
+    Polled in short steps on the loop, so a route that holds the loop still sets the event before
+    this reads it again, and one that answers without reaching the hold is named by its answer.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _HOLD
+    while not event.is_set():
+        if request.done():
+            answer = request.result()
+            text = await answer.text()
+            raise AssertionError(f"{what}: the route answered {answer.status} first: {text}")
+        assert loop.time() < deadline, what
+        await asyncio.sleep(0.05)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("route", [_skill_install, _one_link], ids=["a-skill", "a-one-link-pack"])
 async def test_another_request_is_answered_while_an_install_scans(
@@ -140,7 +162,7 @@ async def test_another_request_is_answered_while_an_install_scans(
     app.router.add_get("/ping", _ping)
     async with TestClient(TestServer(app)) as client:
         install = asyncio.create_task(client.post(path, json=body))
-        assert await asyncio.to_thread(held_scan.started.wait, _HOLD), "the install never scanned"
+        await _until(held_scan.started, install, "the install never scanned")
         ping = await client.get("/ping")
         answered_while_scanning = ping.status == 200 and not held_scan.finished.is_set()
         held_scan.release.set()
@@ -171,6 +193,23 @@ class _HeldLedgerWrite:
                 self.finished.set()
 
 
+class _WatchedLock:
+    """The pack-write lock, telling the test when a second writer has to wait for it."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.waited = threading.Event()
+
+    def __enter__(self) -> _WatchedLock:
+        if not self.lock.acquire(blocking=False):
+            self.waited.set()
+            self.lock.acquire()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.lock.release()
+
+
 def _skip_connectors(pack_name: str) -> dict[str, dict[str, str]]:
     source = pack_bundled.get_bundled(pack_name)
     assert source is not None
@@ -191,6 +230,8 @@ async def test_a_setup_answer_waits_for_a_pack_import_writing_the_ledger(
     folder.mkdir()
     held = _HeldLedgerWrite(atomic_write_module.atomic_write)
     monkeypatch.setattr(atomic_write_module, "atomic_write", held)
+    writes = _WatchedLock()
+    monkeypatch.setattr(pack_routes, "_PACK_WRITES", writes)
     app = web.Application()
     app.router.add_post("/api/packs/bundled/{name}/install", pack_routes.api_pack_bundled_install)
     app.router.add_post("/api/packs/{name}/bindings", pack_routes.api_pack_bindings)
@@ -201,14 +242,19 @@ async def test_a_setup_answer_waits_for_a_pack_import_writing_the_ledger(
                 json={"connector_choices": _skip_connectors("health-os")},
             )
         )
-        assert await asyncio.to_thread(held.started.wait, _HOLD), "the import never wrote"
+        await _until(held.started, install, "the import never wrote the ledger")
         answer = asyncio.create_task(
             client.post(
                 "/api/packs/personal-cfo/bindings",
                 json={"key": "finance_folder", "value": str(folder)},
             )
         )
-        await asyncio.sleep(0.5)
+        # The answer either waits for the lock the import holds, or is written meanwhile.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _HOLD
+        while not (writes.waited.is_set() or answer.done()):
+            assert loop.time() < deadline, "the setup answer neither waited nor answered"
+            await asyncio.sleep(0.05)
         answered_mid_write = answer.done() and not held.finished.is_set()
         held.release.set()
         installed, bound = await install, await answer
