@@ -6,6 +6,8 @@ Each claim tests/source_index.py makes is held here, each with a control that br
 - no file is parsed twice in one process, and a planted second parse is refused where it happens;
 - the warm-up runs before pytest-timeout starts timing the first rail, so a slow warm-up passes
   under a one-second limit, and the same warm-up moved inside the test fails it;
+- so do the census warm-ups (tests/census_warm_up.py), each for the modules that read its census,
+  and a module that only takes the structural script's names reads none of its scans;
 - collecting a rail that used to read the tree at import parses nothing from test code.
 """
 
@@ -14,6 +16,7 @@ from __future__ import annotations
 import ast
 import gc
 import importlib
+import importlib.util
 import os
 import re
 import subprocess
@@ -22,6 +25,7 @@ import textwrap
 import types
 from pathlib import Path
 
+import census_warm_up
 import nested_pytest
 import pytest
 import source_index
@@ -338,6 +342,160 @@ def test_a_module_that_imports_the_index_reads_it():
     assert not source_index.reads_the_index(types.ModuleType("empty"))
 
 
+ROUTE_CENSUS, STRUCTURAL_SCANS = census_warm_up.CENSUSES
+
+
+def test_a_module_reads_the_route_census_by_the_index_rule():
+    """A module that holds ``route_census``, or imports it in a helper, reads the route census; one
+    that holds only the structural script, or nothing, does not."""
+    route_at_module_level = _planted(
+        "planted_census_route_at_module_level",
+        """
+        import route_census
+
+        def test_reads():
+            return route_census.routes
+        """,
+    )
+    route_in_a_helper = _planted(
+        "planted_census_route_in_a_helper",
+        """
+        def _registered():
+            import route_census
+            return route_census.routes()
+
+        def test_reads():
+            return _registered()
+        """,
+    )
+    scans_the_tree = _planted(
+        "planted_census_scans_the_tree",
+        """
+        from scripts import generate_structural_baseline as gen
+
+        def test_vacuity():
+            assert gen.vacuity_failures() == []
+        """,
+    )
+    reads_nothing = _planted("planted_census_reads_nothing", "def test_nothing():\n    pass\n")
+    assert census_warm_up.reads(route_at_module_level, ROUTE_CENSUS)
+    assert census_warm_up.reads(route_in_a_helper, ROUTE_CENSUS)
+    assert not census_warm_up.reads(scans_the_tree, ROUTE_CENSUS)
+    assert not census_warm_up.reads(reads_nothing, ROUTE_CENSUS)
+
+
+def _planted_file(tmp_path: Path, name: str, source: str) -> types.ModuleType:
+    """A planted test module with a source file, since the structural rule reads a module's
+    source."""
+    path = tmp_path / f"{name}.py"
+    path.write_text(textwrap.dedent(source), encoding="utf-8")
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_module_reads_the_structural_scans_when_it_calls_a_parse_through_the_script(tmp_path):
+    """A module reads the scans when it calls, through the script, a function that parses and that
+    it does not replace: by the script's alias, by a name imported off it, or by its dotted path.
+    One that takes the ratchets' keys, replaces each parse it reaches, or calls another module's
+    ``main`` pays for no scan."""
+    readers = {
+        "by its alias": """
+            from scripts import generate_structural_baseline as gen
+
+            def test_vacuity():
+                assert gen.vacuity_failures() == []
+            """,
+        "by a name": """
+            from scripts.generate_structural_baseline import scan
+
+            def test_scan():
+                return scan
+            """,
+        "by the dotted path": """
+            import scripts.generate_structural_baseline
+
+            def test_inventory():
+                return scripts.generate_structural_baseline.build_inventory()
+            """,
+        "past a stub of another name": """
+            from scripts import generate_structural_baseline as gen
+
+            def test_vacuity(monkeypatch):
+                monkeypatch.setattr(gen, "baseline_path", lambda: None)
+                assert gen.vacuity_failures() == []
+            """,
+    }
+    others = {
+        "takes the keys": """
+            from scripts import generate_structural_baseline as gen
+
+            def test_a_stub_report():
+                return {gen.RATCHET_SIZE: {}}
+            """,
+        "replaces each parse it reaches": """
+            from scripts import generate_structural_baseline as gen
+
+            def test_a_stub_inventory(monkeypatch):
+                monkeypatch.setattr(gen, "build_inventory", lambda: {})
+                monkeypatch.setattr(
+                    "scripts.generate_structural_baseline.vacuity_failures", lambda: []
+                )
+                return gen.build_inventory(), gen.vacuity_failures()
+            """,
+        "calls another module's main": """
+            from scripts import generate_structural_baseline as gen
+            from scripts.gate_report import main
+
+            def test_the_report():
+                return main, gen.RATCHETS
+            """,
+        "reads nothing": "def test_nothing():\n    pass\n",
+    }
+
+    def reads(shape: str, source: str) -> bool:
+        name = "planted_scans_" + re.sub(r"\W", "_", shape)
+        return census_warm_up.reads(_planted_file(tmp_path, name, source), STRUCTURAL_SCANS)
+
+    assert [shape for shape, source in readers.items() if not reads(shape, source)] == []
+    assert [shape for shape, source in others.items() if reads(shape, source)] == []
+
+
+def test_the_structural_functions_that_parse_are_read_off_the_script():
+    """Every scan and every real-tree entry point parses, through the calls the script makes;
+    the readers of a block or a baseline file that parse nothing are left out."""
+    from scripts import generate_structural_baseline as gen
+
+    parsing = census_warm_up.parsing_functions(gen)
+    assert {
+        "_parse",
+        "_facts",
+        "scan",
+        "scan_upward_edges",
+        "scan_duplicates",
+        "scan_import_cycle",
+        "vacuity_failures",
+        "build_inventory",
+        "build_baseline",
+        "ratchet_failures",
+        "_unit_graph",
+    } <= parsing
+    assert not {"size_block_from", "baseline_path", "biggest_cycle", "regressions_size"} & parsing
+
+
+def test_the_readers_that_carried_a_cap_are_warmed_and_the_gate_report_is_not():
+    """The route test and the structural vacuity rail, which carried 70 s marks for a cold first
+    read, each read their census by the rule; ``tests/test_gate_report.py``, which takes the
+    ratchets' keys and stubs each scan it reaches, reads none of the scans."""
+    route_test = _loaded(TESTS / "test_every_internal_call_names_an_operation_that_takes_it.py")
+    vacuity_rail = _loaded(TESTS / "rails" / "test_structural_baseline_tree.py")
+    gate_report = _loaded(TESTS / "test_gate_report.py")
+    assert census_warm_up.reads(route_test, ROUTE_CENSUS)
+    assert census_warm_up.reads(vacuity_rail, STRUCTURAL_SCANS)
+    assert not census_warm_up.reads(gate_report, STRUCTURAL_SCANS)
+
+
 # ── The warm-up runs outside the timeout ─────────────────────────────────────────────────────
 
 #: A conftest that stands a slow warm-up in for the real one. With the plugin registered it runs
@@ -367,11 +525,52 @@ def test_a_rail():
     source_index.warm()
 """
 
+#: The same for a census (tests/census_warm_up.py): a planted census whose first read is slow,
+#: and a test module that reads it.
+_SLOW_CENSUS = """
+import sys
+sys.path.insert(0, {tests!r})
+import census_warm_up
+import planted_census
 
-def _run_with_one_second_limit(tmp_path: Path, registered: bool) -> subprocess.CompletedProcess:
+def pytest_configure(config):
+    if {registered!r}:
+        census = census_warm_up.Census("planted census", "planted_census", planted_census.read)
+        config.pluginmanager.register(census_warm_up.WarmUp((census,)), "census-warm-up")
+"""
+
+_PLANTED_CENSUS = """
+import time
+
+READ = []
+
+def read():
+    if not READ:
+        time.sleep(2.5)
+        READ.append(2.5)
+    return READ
+"""
+
+_A_CENSUS_READER = """
+import planted_census
+
+def test_a_reader():
+    planted_census.read()
+"""
+
+
+def _run_with_one_second_limit(
+    tmp_path: Path, registered: bool, warm_up: str = "source index"
+) -> subprocess.CompletedProcess:
     _write(tmp_path, "pytest.ini", "[pytest]\n")
-    _write(tmp_path, "conftest.py", _SLOW_WARM_UP.format(tests=str(TESTS), registered=registered))
-    _write(tmp_path, "test_rail.py", _A_RAIL)
+    if warm_up == "source index":
+        conftest = _SLOW_WARM_UP.format(tests=str(TESTS), registered=registered)
+        _write(tmp_path, "test_rail.py", _A_RAIL)
+    else:
+        conftest = _SLOW_CENSUS.format(tests=str(TESTS), registered=registered)
+        _write(tmp_path, "planted_census.py", _PLANTED_CENSUS)
+        _write(tmp_path, "test_reader.py", _A_CENSUS_READER)
+    _write(tmp_path, "conftest.py", conftest)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "COV_"))}
     return subprocess.run(
         [
@@ -389,15 +588,17 @@ def _run_with_one_second_limit(tmp_path: Path, registered: bool) -> subprocess.C
     )
 
 
-def test_a_slow_warm_up_lands_outside_a_one_second_limit(tmp_path):
-    done = _run_with_one_second_limit(tmp_path, registered=True)
+@pytest.mark.parametrize("warm_up", ["source index", "census"])
+def test_a_slow_warm_up_lands_outside_a_one_second_limit(tmp_path, warm_up):
+    done = _run_with_one_second_limit(tmp_path, registered=True, warm_up=warm_up)
     assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
     assert "1 passed" in done.stdout
 
 
-def test_the_same_warm_up_inside_the_test_times_out(tmp_path):
+@pytest.mark.parametrize("warm_up", ["source index", "census"])
+def test_the_same_warm_up_inside_the_test_times_out(tmp_path, warm_up):
     """The control: without the hook, the first rail pays the warm-up inside its own limit."""
-    done = _run_with_one_second_limit(tmp_path, registered=False)
+    done = _run_with_one_second_limit(tmp_path, registered=False, warm_up=warm_up)
     assert done.returncode != 0
     assert "Timeout" in done.stdout + done.stderr
 

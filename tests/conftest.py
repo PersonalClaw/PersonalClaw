@@ -373,6 +373,7 @@ def pytest_configure(config):
     config.pluginmanager.register(worktree_guard.Plugin(_INVOKING_REPO_ROOT), "worktree-guard")
     quarantine.configure(config, _INVOKING_REPO_ROOT)
     config.pluginmanager.register(source_index.WarmUp(), "source-index-warm-up")
+    config.pluginmanager.register(census_warm_up.WarmUp(), "census-warm-up")
     # The grammars the code map's tests parse with, fetched once and kept between runs, in the run's
     # downloads folder, which every worker shares: pytest's own cache folder in the checkout, or the
     # folder PERSONALCLAW_TEST_DOWNLOADS names (`tool_homes.downloads`).
@@ -530,6 +531,7 @@ def pytest_terminal_summary(terminalreporter):
         terminalreporter.write_sep("-", "security marker census")
         terminalreporter.write_line(census)
     source_index.report(terminalreporter)
+    census_warm_up.report(terminalreporter)
     shard_list.report(terminalreporter)
     skipped = container_runtime.skipped_without_the_opt_in(
         terminalreporter.stats.get("skipped", [])
@@ -572,6 +574,10 @@ requires_git = pytest.mark.skipif(not _HAS_GIT, reason="git not available")
 # and `tryfirst` puts this wrapper outside that one, so the walk runs before the timer starts. A
 # worker that runs no tree rail never builds the index. Proof: tests/rails/test_source_index.py.
 source_index = importlib.import_module("source_index")
+# The route census and the structural ratchets' scans are read outside every test's timeout the
+# same way, each before the first test whose module reads it (tests/census_warm_up.py). Proof:
+# tests/rails/test_source_index.py.
+census_warm_up = importlib.import_module("census_warm_up")
 
 
 @pytest.fixture(autouse=True, scope="module")

@@ -234,11 +234,13 @@ def _registered_api_paths() -> set[str]:
 
     Static rather than booting the gateway, following the house precedent in
     ``test_api_manifest_drift._literal_route_paths``: startup has security-critical side
-    effects (extension load, binding migration) that a rail must not need.
+    effects (extension load, binding migration) that a rail must not need. Read through
+    ``tests/route_census.py``, so the suite's warm-up reads it before this module's first test,
+    outside the test's limit (``tests/census_warm_up.py``).
     """
-    from personalclaw.manifest_reference import _routes_from_ast
+    import route_census
 
-    return {r["path"] for r in _routes_from_ast() if r["path"].startswith("/api")}
+    return {r["path"] for r in route_census.routes() if r["path"].startswith("/api")}
 
 
 @pytest.mark.timeout(40)
