@@ -102,6 +102,12 @@ module holds ``py``, the repository's pytest modules. Each step ends with one li
 verbs that run tests. This command is not ``plan-tier``, which reads the CI plan's merge and entry
 tiers.
 
+**How the py half hands pytest its files.** Each run collects from ``tests`` and names its files
+in a list, ``--shard-list`` (``tests/shard_list.py``), as CI's suites do, so the node ids are the
+ones a whole-suite run collects. As arguments, pytest reads each file's folders again for every
+file it is given: the quick tier's 2,177 files cost each worker its whole collection again in
+folder visits. The list is written for the run and gone after it; ``--dry-run`` prints it.
+
 Standard library only, like every file in ``tools/ci``. Modules are read, never imported.
 """
 
@@ -115,6 +121,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from collections import Counter
@@ -1063,6 +1070,10 @@ class Step:
     files: int
     #: The files it runs, when the half names them (``--dry-run`` prints them).
     paths: tuple[str, ...] = ()
+    #: The option naming a file that lists :attr:`paths`, one per line, written for the run and
+    #: put after :attr:`argv` as one argument, ``option=file`` (None: the paths are in ``argv``
+    #: itself).
+    list_option: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1336,11 +1347,18 @@ def security_shard(picked: Sequence[str], shard: int, shards: int) -> list[str]:
     return sorted(path for path in picked if owner(path) == shard - 1)
 
 
-def _pytest(files: Sequence[str], workers: int) -> tuple[str, ...]:
+#: Where the py half's pytest collects from, its files named by :data:`SHARD_LIST`.
+COLLECT_FROM = "tests"
+#: ``tests/shard_list.py``'s option: collect from :data:`COLLECT_FROM` only the files a list
+#: names.
+SHARD_LIST = "--shard-list"
+
+
+def _pytest(workers: int) -> tuple[str, ...]:
     argv = [sys.executable, "-m", "pytest", "-q"]
     if workers > 1:
         argv += ["-n", str(workers), "--dist", "worksteal"]
-    return (*argv, *files)
+    return (*argv, COLLECT_FROM)
 
 
 def explain(ask: Ask, root: Path, found: Sequence[Module] | None = None) -> dict[str, str]:
@@ -1379,7 +1397,17 @@ def py_plan(ask: Ask, root: Path, found: Sequence[Module] | None = None) -> list
     files = list(explain(ask, root, found))
     if not files:
         return []
-    return [Step("py", ask.verb, _pytest(files, ask.workers), str(root), len(files), tuple(files))]
+    return [
+        Step(
+            "py",
+            ask.verb,
+            _pytest(ask.workers),
+            str(root),
+            len(files),
+            tuple(files),
+            list_option=SHARD_LIST,
+        )
+    ]
 
 
 def py_modules(root: Path) -> list[tuple[str, str, str]]:
@@ -1427,6 +1455,8 @@ def run(ask: Ask, root: Path = ROOT, dry: bool = False) -> int:
         for step in steps:
             if dry:
                 shown = [a for a in step.argv if a not in set(step.paths)]
+                if step.list_option:
+                    shown.append(f"{step.list_option}=<the files below>")
                 print(
                     f"tier: {ask.verb} {step.half} files={step.files} (dry run): {' '.join(shown)}"
                 )
@@ -1434,7 +1464,17 @@ def run(ask: Ask, root: Path = ROOT, dry: bool = False) -> int:
                     print("\n".join(step.paths))
                 continue
             start = time.monotonic()
-            rc = subprocess.run(list(step.argv), cwd=step.cwd).returncode
+            with tempfile.TemporaryDirectory(prefix="tier-") as held:
+                argv = list(step.argv)
+                if step.list_option:
+                    listed = Path(held) / f"{ask.verb}-{step.half}.txt"
+                    listed.write_text("".join(f"{p}\n" for p in step.paths), encoding="utf-8")
+                    # One argument, never two: before pytest knows the option, it takes every
+                    # argument that is an existing path as a place to look for its rootdir and
+                    # config. A list file under another checkout (a TMPDIR inside one) would make
+                    # that checkout's pyproject the run's config and import its package.
+                    argv.append(f"{step.list_option}={listed}")
+                rc = subprocess.run(argv, cwd=step.cwd).returncode
             if rc < 0:  # ended by a signal: 128 + its number, as a shell reports it
                 rc = 128 - rc
             wall = round(time.monotonic() - start)
