@@ -2,8 +2,24 @@
 
 A pattern that backtracks reads a long line in time that grows with its square or its cube, so one
 untrusted file under the 16 MB read limit holds an install scan for hours (#3852). Each pattern a
-scanner module holds at its top level runs on adversarial one-line texts of 1,000 and of 4,000
+scanner module holds at its top level runs on adversarial one-line texts of 4,000 and of 16,000
 characters: four times the text may take about four times as long, and the check fails past eight.
+
+The texts are longer than the windows the execution rules read in: their lookaheads read up to
+1,000 characters from where they start, and their possessive rests up to 4,000, reading each
+character once; the long-line check's 32,769 characters are read only from a line's start. Inside
+a window a pattern looks at each place up to the window's end, so on a text shorter than its window
+the read grows faster than the text, then grows with it once the text is longer. Measured on texts
+of 1,000 and 4,000 characters, the one-liner lookaheads read four times the text in six to seven
+times as long, and a busy macOS runner measured eleven. On texts longer than the window the same
+read takes four to five times as long. A window longer than the longer text still reads in square
+time here, and fails.
+
+A ratio over the limit is measured again, with more reads, before it is reported: a busy runner can
+slow one quickest read, but a pattern that backtracks is over the limit every time. A ratio over the
+limit on a longer read of over a second is reported at once: a linear pattern's longer read stays
+well under a second unless its shorter one is near the 0.2 s it may take, and reading a pattern
+that backtracks that slowly nine times more would hold the test for half a minute.
 
 The texts are the timing probe's tokens, repeated, and each pattern's own near misses: the start of
 its shortest match, cut short, repeated. A pattern has a shortest match for each alternative of
@@ -38,10 +54,16 @@ TOKENS = (
     "curl ", "| ", "python -c exec( ", "base64 -d ", "rm -rf ", "wget ", "eval ", "http://", " ",
     "\\", "a", "$(", "sh -c ", "iwr ", "-", "~/.", "import ", "os.system(", "open(", "/",
 )  # fmt: skip
+#: The two lengths of text each pattern reads: past the windows the patterns read in.
+SHORT, LONG = 4000, 16000
 #: Four times the text may take this many times as long, at most.
 LIMIT = 8.0
-#: A read of 4,000 characters quicker than this is too quick for the ratio to mean anything.
+#: A read of the longer text quicker than this is too quick for the ratio to mean anything.
 FLOOR = 0.005
+#: The reads a time is the quickest of: first, then again for a ratio over the limit.
+READS, AGAIN = 5, 9
+#: A read of the longer text slower than this, over the limit, is reported without reading again.
+SLOW = 1.0
 _CANDIDATES = "a x1-/ .=:(|\\\"'"
 
 
@@ -213,12 +235,12 @@ def _line(token: str, n: int, head: str = "") -> str:
     return (head + token * (n // len(token) + 1))[:n]
 
 
-def _seconds(pattern: re.Pattern[str], text: str) -> float:
-    """The quickest of three reads, in this process's own CPU time (``process_time``): a read
+def _seconds(pattern: re.Pattern[str], text: str, reads: int = READS) -> float:
+    """The quickest of *reads* reads, in this process's own CPU time (``process_time``): a read
     that grows faster than its line still shows in it, and a busy machine's other work, which a
     wall clock counts, does not."""
     best = float("inf")
-    for _ in range(3):
+    for _ in range(reads):
         start = time.process_time()
         pattern.search(text)
         best = min(best, time.process_time() - start)
@@ -240,14 +262,25 @@ def _resolve(dotted: str) -> Any:
 
 
 def _over_the_limit(pattern: re.Pattern[str], head: str, token: str) -> str | None:
-    """Why *pattern* reads *head*, then *token* repeated, in more than linear time, or None."""
-    short = _seconds(pattern, _line(token, 1000, head))
+    """Why *pattern* reads *head*, then *token* repeated, in more than linear time, or None: a
+    short text that takes too long, a ratio over the limit on a long read that takes too long, or
+    a ratio over the limit at the first measurement and at the second. The first measurement makes
+    all its reads however slow they are, so a pattern that backtracks costs five reads of each text
+    before it is reported."""
+    short = _seconds(pattern, _line(token, SHORT, head))
     if short > 0.2:
-        return f"{short:.2f} s for 1,000 characters"
-    long = _seconds(pattern, _line(token, 4000, head))
-    if long > FLOOR and long > LIMIT * short:
-        return f"x{long / short:.0f} for four times the text"
-    return None
+        return f"{short:.2f} s for {SHORT:,} characters"
+    long = _seconds(pattern, _line(token, LONG, head))
+    if long <= FLOOR or long <= LIMIT * short:
+        return None
+    first = long / max(short, 1e-9)
+    if long > SLOW:
+        return f"x{first:.0f} for four times the text, {long:.1f} s for {LONG:,} characters"
+    short = _seconds(pattern, _line(token, SHORT, head), AGAIN)
+    long = _seconds(pattern, _line(token, LONG, head), AGAIN)
+    if long <= FLOOR or long <= LIMIT * short:
+        return None
+    return f"x{first:.0f}, then x{long / max(short, 1e-9):.0f}, for four times the text"
 
 
 def test_every_scanner_pattern_reads_a_line_in_time_linear_in_its_length() -> None:
@@ -263,7 +296,7 @@ def test_every_scanner_pattern_reads_a_line_in_time_linear_in_its_length() -> No
     )
 
 
-# Test list first: the two new plants extend this test, the one that already plants a pattern
+# Test list first: the new plants extend this test, the one that already plants a pattern
 # that backtracks and asks the probes to reach its square-time read.
 @pytest.mark.parametrize(
     "planted",
@@ -289,6 +322,10 @@ def test_every_scanner_pattern_reads_a_line_in_time_linear_in_its_length() -> No
             r"|\bunrar\s+[ex]\b[^\n]*?\s-p\S+",
             id="the-archive-password-rule-unbounded",
         ),
+        # a lookahead whose window is longer than the texts: square time on every text here
+        pytest.param(
+            r"\bpython\s+-c\b(?=[^\n]{0,100000}?\burlopen\b)", id="a-window-past-the-texts"
+        ),
     ],
 )
 def test_the_check_finds_a_pattern_that_reads_in_square_time(planted: str) -> None:
@@ -296,3 +333,49 @@ def test_the_check_finds_a_pattern_that_reads_in_square_time(planted: str) -> No
     assert any(
         _over_the_limit(pattern, head, token) for head, token in _probes(pattern)
     ), "the probes no longer reach the square-time read"
+
+
+# Test list first: the closest existing test is the plant test above, which reads planted patterns
+# through _over_the_limit on the real clock. It is not extended because no real read can be made to
+# take no time, or over a second, on demand; these swap _seconds for a clock that returns set times,
+# so each holds one branch the real reads do not reach every run: the read past SLOW that is not
+# measured again, the read past SLOW under the limit that is not reported, and a shorter read of
+# 0.0 s that the ratio does not divide by.
+def _set_clock(monkeypatch: pytest.MonkeyPatch, times: list[float]) -> list[tuple[int, int]]:
+    """``_seconds`` returns *times* in order (then the last again); the list returned records each
+    call as ``(length of its text, its reads)``."""
+    calls: list[tuple[int, int]] = []
+    left = iter(times)
+
+    def clock(pattern: re.Pattern[str], text: str, reads: int = READS) -> float:
+        calls.append((len(text), reads))
+        return next(left, times[-1])
+
+    monkeypatch.setitem(globals(), "_seconds", clock)
+    return calls
+
+
+def test_a_slow_longer_read_over_the_limit_is_reported_without_reading_it_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _set_clock(monkeypatch, [0.1, 1.5])
+    why = _over_the_limit(re.compile("a"), "", "a")
+    assert why is not None and "1.5 s for 16,000 characters" in why, why
+    assert calls == [(SHORT, READS), (LONG, READS)], "a read past SLOW was measured again"
+
+
+def test_a_slow_longer_read_under_the_limit_is_not_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _set_clock(monkeypatch, [0.2, 1.5])
+    assert _over_the_limit(re.compile("a"), "", "a") is None, "a read under the limit was reported"
+    assert calls == [(SHORT, READS), (LONG, READS)], "a read under the limit was measured again"
+
+
+def test_a_shorter_read_of_no_time_is_measured_again_without_dividing_by_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _set_clock(monkeypatch, [0.0, 0.01, 0.0, 0.01])
+    why = _over_the_limit(re.compile("a"), "", "a")
+    assert why is not None and ", then x" in why, why
+    assert calls == [(SHORT, READS), (LONG, READS), (SHORT, AGAIN), (LONG, AGAIN)]
