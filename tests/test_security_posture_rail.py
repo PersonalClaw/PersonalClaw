@@ -27,6 +27,8 @@ The same two declarations reach past config fields, and are railed here too:
 from __future__ import annotations
 
 import functools
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 import route_census
@@ -206,7 +208,7 @@ def test_every_control_is_driven_through_its_refusals(subtests) -> None:
 # ── routes: every write in a security family declares who may reach it ───────────────
 
 
-def _registered_routes() -> tuple[dict, ...]:
+def _registered_routes() -> tuple[Mapping[str, Any], ...]:
     """Every route the source registers, from the same AST census the published route reference
     is rendered from, so no boot. Read once per process for every module that asks
     (``tests/route_census.py``), and again when a route is planted."""
