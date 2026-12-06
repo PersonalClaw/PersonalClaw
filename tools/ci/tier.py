@@ -121,9 +121,11 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from . import rails_census, security_gaps
 from . import select as selector
+from . import tier_desktop, tier_e2e, tier_web
 
 ROOT = Path(__file__).resolve().parents[2]
 TIERS = ("quick", "deep")
@@ -1063,6 +1065,8 @@ class Step:
     files: int
     #: The files it runs, when the half names them (``--dry-run`` prints them).
     paths: tuple[str, ...] = ()
+    needs: tuple[str, ...] = ()
+    gate: bool = False
 
 
 @dataclass(frozen=True)
@@ -1387,13 +1391,38 @@ def py_modules(root: Path) -> list[tuple[str, str, str]]:
     return [(m.tier or "UNTIERED", m.module, m.path) for m in census(root)]
 
 
-#: The halves a run dispatches to, by name: each plans its own runner's steps for an ask. Another
-#: half (web, desktop, e2e) adds itself here from its own module of ``tools/ci``.
-HALVES: dict[str, Callable[[Ask, Path], list[Step]]] = {"py": lambda ask, root: py_plan(ask, root)}
+# why: docs/architecture/tooling.md#javascript-deep-runs
+#: The halves a run dispatches to, by name: each plans its own runner's steps for an ask. The
+#: web, desktop and e2e halves each plan in their own module of ``tools/ci``.
+HALVES: dict[str, Callable[[Ask, Path], list[Step]]] = {
+    "py": lambda ask, root: py_plan(ask, root),
+    "web": lambda ask, root: _js(tier_web, ask, root),
+    "desktop": lambda ask, root: _js(tier_desktop, ask, root),
+    "e2e": lambda ask, root: _js(tier_e2e, ask, root),
+}
+
+
+def _js(half: Any, ask: Ask, root: Path) -> list[Step]:
+    steps: list[Step] = half.plan(
+        ask.verb, list(ask.modules), list(ask.changed or ()), root, ask.cut
+    )
+    return steps
+
+
+def js_modules(root: Path) -> list[str]:
+    return sorted(
+        {m for half in (tier_web, tier_desktop, tier_e2e) for m in half.known_modules(root)}
+    )
+
 
 #: Each half's map of a changed path: whether the path is its to judge. A deep run over a diff
-#: refuses a path no half maps, naming it. Another half adds its ``module_of_path`` here.
-MAPS: dict[str, Callable[[str], object]] = {"py": lambda path: path_class(path)[0]}
+#: refuses a path no half maps, naming it.
+MAPS: dict[str, Callable[[str], object]] = {
+    "py": lambda path: path_class(path)[0],
+    "web": tier_web.module_of_path,
+    "desktop": tier_desktop.module_of_path,
+    "e2e": tier_e2e.module_of_path,
+}
 
 
 def unmapped(paths: Iterable[str]) -> list[str]:
@@ -1424,6 +1453,7 @@ def run(ask: Ask, root: Path = ROOT, dry: bool = False) -> int:
         steps = plan(ask, root)
         if not steps:
             print(f"tier: {ask.verb} {name} files=0 wall=0 rc=0 (nothing to run)")
+        stopped = ""
         for step in steps:
             if dry:
                 shown = [a for a in step.argv if a not in set(step.paths)]
@@ -1432,6 +1462,19 @@ def run(ask: Ask, root: Path = ROOT, dry: bool = False) -> int:
                 )
                 if step.paths:
                     print("\n".join(step.paths))
+                continue
+            if stopped:
+                print(f"tier: {ask.verb} {step.half} NOT RUN: {step.label} ({stopped})")
+                continue
+            missing = [tool for tool in step.needs if not installed(tool, Path(step.cwd), root)]
+            if missing:
+                # why: docs/architecture/tooling.md#only-what-the-clone-has-installed
+                print(
+                    f"tier: {ask.verb} {step.half} rc=2: {', '.join(missing)} is not installed in"
+                    " this clone: run `npm ci` at the repository root first"
+                )
+                worst = max(worst, 2)
+                stopped = f"{missing[0]} is not installed"
                 continue
             start = time.monotonic()
             rc = subprocess.run(list(step.argv), cwd=step.cwd).returncode
@@ -1443,7 +1486,18 @@ def run(ask: Ask, root: Path = ROOT, dry: bool = False) -> int:
                 over = f" (past the {QUICK_BUDGET_S} s budget)"
             print(f"tier: {ask.verb} {step.half} files={step.files} wall={wall} rc={rc}{over}")
             worst = max(worst, rc)
+            if rc and step.gate:
+                stopped = f"{step.label} failed"
     return worst
+
+
+def installed(tool: str, cwd: Path, root: Path) -> bool:
+    for folder in (cwd, *cwd.parents):
+        if (folder / "node_modules" / ".bin" / tool).exists():
+            return True
+        if folder == root:
+            break
+    return False
 
 
 def _workers() -> int:
@@ -1516,13 +1570,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.verb == "deep" and not (args.modules or args.changed or args.since):
         parser.error("deep needs a module, --changed, or --since TAG")
     if args.verb == "deep" and args.modules:
-        known = known_modules(ROOT)
+        known = {*known_modules(ROOT), *js_modules(ROOT)}
         unknown = [name for name in args.modules if name not in known]
         if unknown:
             print(
                 f"tier: no module named {', '.join(unknown)}: a module is a top-level name under"
-                " src/personalclaw, or ci, harness or scripts (a rail runs by what it reads:"
-                " deep --changed)",
+                " src/personalclaw, or ci, harness or scripts, or a web, desktop or e2e module"
+                " (web/pages/<page>, web/lib/<area>, web/<area>, web, desktop, e2e); a rail runs"
+                " by what it reads: deep --changed",
                 file=sys.stderr,
             )
             return 2

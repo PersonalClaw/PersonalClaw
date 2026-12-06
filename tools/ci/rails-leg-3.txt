@@ -67,3 +67,4 @@ tests/rails/test_every_test_module_names_its_tier_tree.py
 tests/rails/test_every_security_closure_is_complete_tree.py
 tests/rails/test_changelog_lines_are_files_of_their_own_tree.py
 tests/rails/test_a_test_checks_only_temp_files_of_its_own_tree.py
+tests/rails/test_tier_deep_runs_follow_every_change_tree.py
