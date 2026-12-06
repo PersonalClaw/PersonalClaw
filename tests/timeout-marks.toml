@@ -928,3 +928,18 @@ reason = "11 tests that each drive a loop over real git repositories, its merges
 site = "tests/test_a_loop_that_ends_keeps_the_work_nobody_merged.py::_GIT_LOOP_CAP"
 cap = 60
 reason = "6 tests that each drive a loop's end over real git repositories; at worst over three runs alone on a Mac, 13.5 to 15.8 s for three of them at loads 34 to 44 (2026-11-12) and 2.6 to 8.7 s for all six at loads 16 to 28 (2026-11-13), the file's slowest after the conflicting merge's own 60 s"
+
+[[mark]]
+site = "tests/rails/test_every_scanner_pattern_reads_in_linear_time.py::PLANT_TIMEOUTS[nested-runs]"
+cap = 60
+reason = "a planted pattern that backtracks, read until the check reports it: the check itself bounds the case, 14 reads at each length, about 15 s where the longer read lands just under SLOW's second and 21 s of wall time at most on the slower CI runner class; 60 s is about twice that bound with room for the 1.33 between runner classes (60 / 2 / 1.33 = 22.5 s); 14.0 s on CI at worst (a merge run's rails leg 3, 2026-12-06)"
+
+[[mark]]
+site = "tests/rails/test_every_scanner_pattern_reads_in_linear_time.py::PLANT_TIMEOUTS[the-quarantine-rule-unbounded]"
+cap = 60
+reason = "a planted pattern that backtracks, read until the check reports it: the check itself bounds the case, 14 reads at each length, about 15 s where the longer read lands just under SLOW's second and 21 s of wall time at most on the slower CI runner class; 60 s is about twice that bound with room for the 1.33 between runner classes (60 / 2 / 1.33 = 22.5 s); 9.1 s on CI at worst (a merge run's rails leg 3, 2026-12-06)"
+
+[[mark]]
+site = "tests/rails/test_every_scanner_pattern_reads_in_linear_time.py::PLANT_TIMEOUTS[the-archive-password-rule-unbounded]"
+cap = 60
+reason = "a planted pattern that backtracks, read until the check reports it: the check itself bounds the case, 14 reads at each length, about 15 s where the longer read lands just under SLOW's second and 21 s of wall time at most on the slower CI runner class; 60 s is about twice that bound with room for the 1.33 between runner classes (60 / 2 / 1.33 = 22.5 s); 10.8 s on CI at worst (a merge run's rails leg 3, 2026-12-06)"
