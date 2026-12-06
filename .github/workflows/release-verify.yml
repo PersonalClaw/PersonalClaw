@@ -140,7 +140,9 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          docker pull --platform "$PLATFORM" \
+          # Through the retry (tools/ci/pull_retry.sh), as release.yml and the image tooling
+          # do: a registry's 429 or 5xx is waited out, not a red on a release that is fine.
+          sh tools/ci/pull_retry.sh docker pull --platform "$PLATFORM" \
             "ghcr.io/personalclaw/personalclaw-gateway:${VERSION}"
           python3 tools/docker_single_container_smoke.py \
             --image "ghcr.io/personalclaw/personalclaw-gateway:${VERSION}"
