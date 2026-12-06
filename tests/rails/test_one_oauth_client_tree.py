@@ -4,6 +4,11 @@ A remote MCP server's sign-in and an app's both run on ``personalclaw.oauth_clie
 code exchange, renewal and the sign-ins in progress live there and nowhere else, so a fix to one
 reaches every sign-in. The module imports nothing of PersonalClaw's, so it stays below everything
 that signs in (the structural baseline records it outside the import cycle).
+
+Test list first: the closest existing rail is ``tests/rails/test_one_request_body_reader.py``,
+which holds every other module off the one function that owns a job, from source, the same way.
+It is not extended because it is that function's rule and deep; this one names its own owner and
+reads only the source index, so it stays quick.
 """
 
 from __future__ import annotations
@@ -11,8 +16,11 @@ from __future__ import annotations
 import ast
 import re
 
+import pytest
 import source_index
 from rails_repo import REPO
+
+pytestmark = pytest.mark.quick
 
 _CLIENT = REPO / "src" / "personalclaw" / "oauth_client.py"
 

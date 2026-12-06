@@ -8,6 +8,13 @@ declare. Until this core can sign an app in, an app that declares one requires t
 
 The sign-in runs on PersonalClaw's one OAuth client, the one a remote MCP server's sign-in runs on;
 the rows at the end hold that client's parts as both callers use them.
+
+Test list first: the closest existing tests are ``tests/test_app_manifest.py``, which holds the
+manifest's other fields to ``AppManifest.validate``, and
+``tests/test_mcp_remote_servers_sign_in_with_oauth.py``, which signs a remote MCP server in through
+the same client. Neither is extended: both are deep, the first for its property runs and the second
+for the real MCP and authorization servers it starts, while the declaration's rules and the
+client's parts are held here at their seams, in the quick tier.
 """
 
 from __future__ import annotations
@@ -24,6 +31,8 @@ from personalclaw.apps.sign_in_declaration import (
     sign_in_declaration,
     sign_in_refusals,
 )
+
+pytestmark = [pytest.mark.quick, pytest.mark.security]
 
 SIGN_IN = {
     "authorizeUrl": "https://accounts.example.com/authorize",
