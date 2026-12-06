@@ -8,7 +8,6 @@ meet it. The other plants are jobs of the test's own, and the case's own asserti
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import pwd
@@ -18,38 +17,34 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from ci_run_shared import (
+    _PLANTED_REAL_HOME,
+    BLOCKED,
+    DEAF,
+    PATH,
+    REPO,
+    _gone,
+    _kill_group,
+    _line,
+    _planted_real_home,
+    _result,
+    _run,
+    _runner,
+    _scratch,
+)
 
 from personalclaw.sdk.testing import neutral_git_env
 from tools.ci import run
 
 pytestmark = pytest.mark.security
 
-REPO = Path(__file__).resolve().parents[1]
-PATH = os.environ["PATH"]
 SECRET = "a-planted-password-phrase-for-the-tripwire"
 TOKEN = "a planted caller token phrase"
-
-
-def _planted_real_home(monkeypatch, home: Path | str) -> None:
-    """Make the user database name *home* as this account's home, for the test's duration."""
-    real = pwd.getpwuid
-
-    def planted(uid: int):
-        fields = list(real(uid))
-        fields[5] = str(home)
-        return pwd.struct_passwd(fields)
-
-    monkeypatch.setattr(pwd, "getpwuid", planted)
-
-
-#: The home the user database names in every test here unless the test plants another: a folder
-#: under the test's own, never made, so the runner's real-home check (j) never looks at the real
-#: one. RUNNER's child plants the same.
-_PLANTED_REAL_HOME = "the-real-home"
 
 
 @pytest.fixture(autouse=True)
@@ -92,18 +87,6 @@ def _git_job(stdin: str, *git_args: str) -> list[str]:
     return [sys.executable, "-c", GIT_WITH_INPUT, stdin, *git_args]
 
 
-def _scratch(tmp_path: Path, name: str = "scratch") -> run.Scratch:
-    return run.Scratch.create(tmp_path / name)
-
-
-def _run(
-    tmp_path: Path, argv: list[str], *, scratch: run.Scratch | None = None, **kw
-) -> run.Result:
-    scratch = scratch or _scratch(tmp_path)
-    kw.setdefault("timeout", 60.0)
-    return run.run_job(argv, cwd=tmp_path, scratch=scratch, path=PATH, **kw)
-
-
 def _fixture_helper(tmp_path: Path) -> tuple[str, Path]:
     """A credential helper of the machine's own, as a test plants one: it answers with a
     credential and leaves a marker. Returns git's helper value for it and the marker."""
@@ -125,26 +108,6 @@ def _caller_env(**extra: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(cleared)}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", **extra)
     return env
-
-
-def _gone(pgid: int) -> bool:
-    """Whether no process is left running in group *pgid*. A killed job's child is reaped by
-    the system, not by the runner, so this polls for that briefly rather than taking one look.
-    On macOS a group whose processes have all exited, but are not reaped yet, answers EPERM."""
-    deadline = time.monotonic() + 10.0
-    while time.monotonic() < deadline:
-        try:
-            os.killpg(pgid, 0)
-        except (ProcessLookupError, PermissionError):
-            return True
-        time.sleep(0.05)
-    return False
-
-
-def _kill_group(pgid: int) -> None:
-    """Kill what is left of a job's group the test started, if the runner left any of it."""
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(pgid, signal.SIGKILL)
 
 
 # (a) the home and the temporary folder are the scratch ones, and the PersonalClaw home is the
@@ -450,19 +413,6 @@ def test_every_variable_the_runner_sets_or_refuses_is_one_it_says_it_owns(tmp_pa
 
 # (f) an interrupted run is partial, and its whole process group is gone
 
-#: A job that starts a child of its own, says both pids, and waits to be stopped.
-BLOCKED = (
-    "import os, signal, subprocess, sys\n"
-    "child = subprocess.Popen([sys.executable, '-c', 'import signal; signal.pause()'])\n"
-    "print('ready', os.getpid(), child.pid, flush=True)\n"
-    "signal.pause()\n"
-)
-
-#: BLOCKED, with the job and its child both ignoring SIGTERM.
-DEAF = BLOCKED.replace(
-    "import os, signal, subprocess, sys\n",
-    "import os, signal, subprocess, sys\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n",
-)
 
 #: A job whose git asks for a credential before it says its pid and waits to be stopped.
 ASKS_THEN_BLOCKED = (
@@ -472,122 +422,6 @@ ASKS_THEN_BLOCKED = (
     "print('ready', os.getpid(), flush=True)\n"
     "signal.pause()\n"
 )
-
-#: A job whose own process dies at once on SIGTERM, while its child, on SIGTERM, takes 0.3 s to
-#: write the marker the job's first argument names before it exits.
-CLEANING_CHILD = """\
-import os, signal, subprocess, sys
-child = subprocess.Popen([sys.executable, "-c", '''
-import signal, sys, time
-def clean_up(*_):
-    time.sleep(0.3)
-    open(sys.argv[1], "w").write("cleaned up")
-    sys.exit(0)
-signal.signal(signal.SIGTERM, clean_up)
-print("armed", flush=True)
-signal.pause()
-''', sys.argv[1]], stdout=subprocess.PIPE, text=True)
-child.stdout.readline()
-print("ready", os.getpid(), child.pid, flush=True)
-signal.pause()
-"""
-
-#: The runner in a child interpreter, so the test can signal it the way a terminal would. Its
-#: arguments: the repository, the run's folder, the job's argv and run_job's keywords as JSON,
-#: then, optionally, when the runner signals itself and with which signal: ``started`` as Popen
-#: returns the job, ``ended`` as the runner kills what is left of the group of a job that ended.
-#: Its user database names ``the-real-home`` under the run's folder (:data:`_PLANTED_REAL_HOME`).
-RUNNER = """\
-import json, os, pwd, signal, subprocess, sys, time
-from pathlib import Path
-
-sys.path.insert(0, sys.argv[1])
-from tools.ci import run
-
-base, argv, kw = Path(sys.argv[2]), json.loads(sys.argv[3]), json.loads(sys.argv[4])
-_entry = pwd.getpwuid
-pwd.getpwuid = lambda uid: pwd.struct_passwd(
-    [*_entry(uid)[:5], str(base / "the-real-home"), *_entry(uid)[6:]]
-)
-when, signum = (sys.argv[5], int(sys.argv[6])) if len(sys.argv) > 6 else (None, 0)
-if when == "started":
-    class Started(subprocess.Popen):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            print("started", self.pid, flush=True)
-            os.kill(os.getpid(), signum)
-    subprocess.Popen = Started
-elif when == "ended":
-    killpg, fired = os.killpg, []
-    def killpg_then_signal(pgid, sig):
-        try:
-            killpg(pgid, sig)
-        finally:
-            if sig == signal.SIGKILL and not fired:
-                fired.append(sig)
-                os.kill(os.getpid(), signum)
-    os.killpg = killpg_then_signal
-began = time.monotonic()
-r = run.run_job(argv, cwd=base, scratch=run.Scratch.create(base / "scratch"),
-                path=os.environ["PATH"], **kw)
-print("result", r.code, f"{time.monotonic() - began:.2f}", *r.violations, sep="|", flush=True)
-sys.exit(r.code)
-"""
-
-
-@contextlib.contextmanager
-def _runner(
-    tmp_path: Path,
-    job: list[str],
-    kw: dict[str, float],
-    *,
-    when: str | None = None,
-    signum: int = 0,
-    stdin: int | None = None,
-) -> Iterator[tuple[subprocess.Popen[str], Path, list[int]]]:
-    """Start RUNNER on *job*; yield it, the file its stdout and the job's go to (a file, not a
-    pipe, so a process left behind can't hang the test on it), and a list the test adds the
-    job's group to. Afterwards whatever the runner left of the group, and the runner, are
-    killed."""
-    out = tmp_path / "runner.out"
-    extra = [when, str(int(signum))] if when else []
-    with open(out, "w") as sink:
-        runner = subprocess.Popen(
-            [sys.executable, "-c", RUNNER, str(REPO), str(tmp_path), json.dumps(job)]
-            + [json.dumps(kw), *extra],
-            stdout=sink,
-            stdin=stdin,
-            text=True,
-        )
-    groups: list[int] = []
-    try:
-        yield runner, out, groups
-    finally:
-        if runner.poll() is None:
-            runner.kill()
-            runner.wait()
-        for pgid in groups:
-            _kill_group(pgid)
-
-
-def _line(out: Path, first: str, seconds: float = 30.0) -> list[str]:
-    """The first line in *out* whose first word is *first*, split into words."""
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        for line in out.read_text().splitlines():
-            if line.split(" ", 1)[0] == first:
-                return line.split()
-        time.sleep(0.05)
-    raise AssertionError(f"no {first!r} line in {out.read_text()!r}")
-
-
-def _result(out: Path) -> tuple[int, float, list[str]]:
-    """The runner's result line: its code, how long run_job took, and the violations."""
-    for line in out.read_text().splitlines():
-        if line.startswith("result|"):
-            _, code, took, *violations = line.split("|")
-            return int(code), float(took), violations
-    raise AssertionError(f"the runner wrote no result: {out.read_text()!r}")
 
 
 @pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM])
@@ -637,17 +471,6 @@ def test_an_interrupted_run_whose_git_asked_for_a_credential_is_red(tmp_path):
         assert _gone(job)
 
 
-def test_an_interrupted_job_that_ignores_sigterm_is_killed_after_the_grace(tmp_path):
-    kw = {"timeout": 120.0, "grace": 0.5}
-    with _runner(tmp_path, [sys.executable, "-c", DEAF], kw) as (runner, out, groups):
-        job = int(_line(out, "ready")[1])
-        groups.append(job)
-        runner.send_signal(signal.SIGINT)
-        assert runner.wait(timeout=30) == run.PARTIAL
-        assert _result(out)[2] == ["interrupted by SIGINT"]
-        assert _gone(job), "a process of the job's group outlived its SIGKILL"
-
-
 def test_a_second_signal_while_the_group_is_stopped_kills_it_at_once(tmp_path):
     kw = {"timeout": 120.0, "grace": 60.0}
     with _runner(tmp_path, [sys.executable, "-c", DEAF], kw) as (runner, out, groups):
@@ -658,19 +481,6 @@ def test_a_second_signal_while_the_group_is_stopped_kills_it_at_once(tmp_path):
         runner.send_signal(signal.SIGTERM)
         assert runner.wait(timeout=30) == run.PARTIAL, "the run waited out the 60 s grace"
         assert any(v.startswith("interrupted by ") for v in _result(out)[2])
-        assert _gone(job)
-
-
-def test_a_stopped_group_gets_the_grace_not_only_the_jobs_own_process(tmp_path):
-    assert run.GRACE == 5.0, "docs/maintainers/ci.md says a group gets 5 seconds after SIGTERM"
-    marker = tmp_path / "cleaned-up"
-    job_argv = [sys.executable, "-c", CLEANING_CHILD, str(marker)]
-    with _runner(tmp_path, job_argv, {"timeout": 120.0}) as (runner, out, groups):
-        job = int(_line(out, "ready")[1])
-        groups.append(job)
-        runner.send_signal(signal.SIGINT)
-        assert runner.wait(timeout=30) == run.PARTIAL
-        assert marker.exists(), "the job's child got SIGKILL before it could clean up"
         assert _gone(job)
 
 
@@ -708,144 +518,11 @@ def test_run_job_refuses_to_start_a_job_off_the_main_thread(tmp_path):
 # (h) a job past its time is red, and its group is gone
 
 
-#: BLOCKED, with its pids written to the file its first argument names.
-BLOCKED_WRITING_PIDS = BLOCKED.replace(
-    "print('ready', os.getpid(), child.pid, flush=True)",
-    "open(sys.argv[1], 'w').write(f'{os.getpid()} {child.pid}')",
-)
-
-
-def test_a_job_past_its_time_is_red_and_its_group_is_killed(tmp_path):
-    pids = tmp_path / "pids"
-    job = [sys.executable, "-c", BLOCKED_WRITING_PIDS, str(pids)]
-    result = _run(tmp_path, job, timeout=5.0, grace=0.5)
-    assert result.code == run.RED
-    assert result.violations == ("the job timed out after 5s",)
-    job_pid = int(pids.read_text().split()[0])
-    try:
-        assert _gone(job_pid), "a process of the job's group (the job or its child) survived"
-    finally:
-        _kill_group(job_pid)
-
-
-def test_before_stop_is_given_the_group_of_a_job_past_its_time_while_it_still_runs(tmp_path):
-    pids = tmp_path / "pids"
-    job = [sys.executable, "-c", BLOCKED_WRITING_PIDS, str(pids)]
-    seen: list[tuple[int, bool]] = []
-
-    def before_stop(pgid: int) -> None:
-        seen.append((pgid, not _gone_now(pgid)))
-
-    result = _run(tmp_path, job, timeout=3.0, grace=0.5, before_stop=before_stop)
-    job_pid = int(pids.read_text().split()[0])
-    try:
-        assert seen == [(job_pid, True)], "before_stop never saw the live group"
-        assert result.code == run.RED
-        assert result.violations == ("the job timed out after 3s",)
-        assert _gone(job_pid), "a process of the job's group outlived the stop"
-    finally:
-        _kill_group(job_pid)
-
-
-def test_a_before_stop_that_raises_still_leaves_no_process_of_the_group(tmp_path):
-    pids = tmp_path / "pids"
-    job = [sys.executable, "-c", BLOCKED_WRITING_PIDS, str(pids)]
-
-    def before_stop(pgid: int) -> None:
-        raise OSError("the lister broke")
-
-    with pytest.raises(OSError, match="the lister broke"):
-        _run(tmp_path, job, timeout=3.0, grace=0.5, before_stop=before_stop)
-    job_pid = int(pids.read_text().split()[0])
-    try:
-        assert _gone(job_pid), "a raising before_stop left the group running"
-    finally:
-        _kill_group(job_pid)
-
-
-#: A job that writes its pid to the file its first argument names and, on SIGTERM, writes
-#: "terminated" to the file its second argument names before it exits.
-MARKS_SIGTERM = (
-    "import os, signal, sys\n"
-    "def marked(*_):\n"
-    "    open(sys.argv[2], 'w').write('terminated')\n"
-    "    sys.exit(0)\n"
-    "signal.signal(signal.SIGTERM, marked)\n"
-    "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
-    "signal.pause()\n"
-)
-
-
-def test_a_before_stop_that_raises_is_followed_by_the_stop_sigterm_first(tmp_path):
-    pids, marker = tmp_path / "pids", tmp_path / "terminated"
-    job = [sys.executable, "-c", MARKS_SIGTERM, str(pids), str(marker)]
-
-    def before_stop(pgid: int) -> None:
-        raise OSError("the lister broke")
-
-    with pytest.raises(OSError, match="the lister broke"):
-        _run(tmp_path, job, timeout=3.0, grace=5.0, before_stop=before_stop)
-    job_pid = int(pids.read_text())
-    try:
-        assert marker.read_text() == "terminated", "the group got SIGKILL with no SIGTERM first"
-    finally:
-        _kill_group(job_pid)
-
-
 def test_before_stop_is_not_called_for_a_job_that_ends_in_time(tmp_path):
     seen: list[int] = []
     result = _run(tmp_path, [sys.executable, "-c", "pass"], before_stop=seen.append)
     assert result.code == run.OK
     assert seen == []
-
-
-#: A job that writes its pid to the file its first argument names, then runs for a second.
-_A_SECOND = "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(1)"
-
-
-def test_watch_is_given_the_jobs_group_again_and_again_while_it_runs(tmp_path, monkeypatch):
-    monkeypatch.setattr(run, "WATCH_S", 0.1)
-    pid = tmp_path / "pid"
-    seen: list[int] = []
-    result = _run(tmp_path, [sys.executable, "-c", _A_SECOND, str(pid)], watch=seen.append)
-    assert result.code == run.OK
-    assert len(seen) >= 3 and set(seen) == {int(pid.read_text())}, seen
-
-
-def test_a_watch_that_raises_is_said_once_and_the_job_runs_on(tmp_path, monkeypatch, capfd):
-    monkeypatch.setattr(run, "WATCH_S", 0.1)
-    calls: list[int] = []
-
-    def watch(pgid: int) -> None:
-        calls.append(pgid)
-        raise OSError("the watch broke")
-
-    result = _run(tmp_path, [sys.executable, "-c", _A_SECOND, str(tmp_path / "pid")], watch=watch)
-    assert result.code == run.OK, result.violations
-    assert len(calls) == 1
-    err = capfd.readouterr().err
-    assert err.count("run: the job's watch raised OSError: the watch broke") == 1, err
-
-
-def _gone_now(pgid: int) -> bool:
-    """One look: whether group *pgid* holds no process the test can signal."""
-    try:
-        os.killpg(pgid, 0)
-    except (ProcessLookupError, PermissionError):
-        return True
-    return False
-
-
-def test_a_job_that_ignores_sigterm_past_its_time_is_killed_after_the_grace(tmp_path):
-    kw = {"timeout": 3.0, "grace": 0.5}
-    with _runner(tmp_path, [sys.executable, "-c", DEAF], kw) as (runner, out, groups):
-        job = int(_line(out, "ready")[1])
-        groups.append(job)
-        assert runner.wait(timeout=30) == run.RED, "the runner never killed the job"
-        _, took, violations = _result(out)
-        assert violations == ["the job timed out after 3s"]
-        assert took < 3.0 + 0.5 + 5.0, took
-        assert _gone(job), "a process of the job's group outlived its SIGKILL"
 
 
 def test_a_job_that_ends_on_its_own_leaves_no_process_of_its_group(tmp_path):
@@ -1003,29 +680,6 @@ def test_a_real_homes_personalclaw_that_was_there_before_the_job_passes(
 
 
 @pytest.mark.parametrize(
-    ("ending", "first"),
-    [("exits 1", "the job exited 1"), ("times out", "the job timed out after 3s")],
-)
-def test_a_job_that_made_the_real_homes_personalclaw_and_failed_is_named_for_both(
-    tmp_path, monkeypatch, ending, first
-):
-    planted = tmp_path / "real-home"
-    planted.mkdir()
-    _planted_real_home(monkeypatch, planted)
-    made = planted / ".personalclaw"
-    then = {"exits 1": "sys.exit(1)", "times out": "signal.pause()"}[ending]
-    job = [sys.executable, "-c", f"import os, signal, sys; os.makedirs({str(made)!r}); {then}"]
-
-    result = _run(tmp_path, job, timeout=3.0, grace=0.5)
-
-    assert result.code == run.RED, result
-    assert result.violations == (
-        first,
-        f"the job made the real home's {made}, which was absent as it started",
-    )
-
-
-@pytest.mark.parametrize(
     "entry", [None, "", "relative/home"], ids=["no entry", "an empty home", "a relative home"]
 )
 def test_a_runner_whose_user_database_entry_names_no_home_starts_no_job(
@@ -1142,7 +796,332 @@ def test_a_job_reports_the_peak_memory_of_the_largest_process_under_it(tmp_path)
     assert peak is not None and 200 <= peak < 2048, peak
 
 
-def test_a_job_stopped_past_its_time_reports_no_peak(tmp_path):
-    result = _run(tmp_path, [sys.executable, "-c", "import time; time.sleep(60)"], timeout=0.5)
+# (k) a job's time, its stop and its watch, on a clock and a process group of the test's own
+#
+# The runner as it is, with what it asks of the system answered here: its clock (``time``), its
+# signals to the job's group and its look at whether the group is alive (``os.killpg``), how it
+# reaps the job (``os.wait4``) and the job it starts (``subprocess.Popen``). The clock moves only
+# as the runner sleeps, so a 5 s timeout passes at once, and the same way on any machine however
+# loaded. Each test below is the rewrite of its namesake in
+# ``tests/test_ci_run_stops_real_process_groups.py``, which moved there unchanged: not extended,
+# because it runs real processes past real timeouts and graces, whole seconds a case.
+
+
+class _Group:
+    """A job's process group: the job's own process and a child of it, who ends when (on its own,
+    on SIGTERM, on SIGKILL), and each signal the group got, with the clock's time it got it.
+
+    *ends_at*: when the job's own process exits on its own, with *code*, and its child with it;
+    never when None. *on_term*: what SIGTERM does: ``"ends"`` ends both, ``"ignored"`` nothing,
+    ``"child lingers"`` ends the job at once and its child *lingers* seconds later. SIGKILL ends
+    both. *interrupt_at*: when the runner gets SIGINT, as a terminal sends it. *on_start*: what
+    the job does as it starts."""
+
+    #: The group's id. No process has it: every call that would reach one is answered here.
+    PID = 4_000_000
+    #: The peak memory of the job's largest process, in MB, that reaping a job reports.
+    PEAK_MB = 64
+
+    def __init__(
+        self,
+        *,
+        ends_at: float | None = None,
+        code: int = 0,
+        on_term: str = "ends",
+        lingers: float = 0.0,
+        interrupt_at: float | None = None,
+        on_start: Callable[[], object] | None = None,
+    ) -> None:
+        self.ends_at, self.code, self.on_term, self.lingers = ends_at, code, on_term, lingers
+        self.interrupt_at, self.on_start = interrupt_at, on_start
+        self.now = 0.0
+        self.job_alive = self.child_alive = False
+        self.returncode: int | None = None
+        self.child_ends_at: float | None = None
+        self.job_ended_by: int | str | None = None
+        self.child_ended_by: int | str | None = None
+        self.signals: list[tuple[float, int]] = []
+
+    def start(self) -> None:
+        self.job_alive = self.child_alive = True
+        if self.on_start is not None:
+            self.on_start()
+
+    def gone(self) -> bool:
+        return not (self.job_alive or self.child_alive)
+
+    def _job_ends(self, returncode: int, by: int | str) -> None:
+        self.job_alive, self.returncode, self.job_ended_by = False, returncode, by
+
+    def _child_ends(self, by: int | str) -> None:
+        self.child_alive, self.child_ended_by = False, by
+
+    def at(self, now: float) -> None:
+        """The clock moved to *now*."""
+        self.now = now
+        if self.job_alive and self.ends_at is not None and now >= self.ends_at:
+            self._job_ends(self.code, "itself")
+            self._child_ends("itself")
+        if self.child_alive and self.child_ends_at is not None and now >= self.child_ends_at:
+            self._child_ends("itself")
+        if self.interrupt_at is not None and now >= self.interrupt_at:
+            self.interrupt_at = None
+            signal.raise_signal(signal.SIGINT)
+
+    def signalled(self, signum: int) -> None:
+        """``os.killpg`` on the group: 0 asks whether any of it is left."""
+        if signum:
+            self.signals.append((self.now, signum))
+        if self.gone():
+            raise ProcessLookupError(f"no process in group {self.PID}")
+        if signum == signal.SIGKILL:
+            if self.job_alive:
+                self._job_ends(-signal.SIGKILL, signal.SIGKILL)
+            if self.child_alive:
+                self._child_ends(signal.SIGKILL)
+        elif signum == signal.SIGTERM and self.on_term != "ignored":
+            if self.job_alive:
+                self._job_ends(-signal.SIGTERM, signal.SIGTERM)
+            if self.on_term == "ends":
+                self._child_ends(signal.SIGTERM)
+            else:
+                self.child_ends_at = self.now + self.lingers
+
+    def reaped(self) -> tuple[int, int, object]:
+        """``os.wait4(pid, WNOHANG)`` on the job: ``(0, 0, None)`` while it runs."""
+        if self.job_alive or self.returncode is None:
+            return 0, 0, None
+        code = self.returncode
+        status = -code if code < 0 else code << 8
+        unit = 1024 * 1024 if sys.platform == "darwin" else 1024
+        return self.PID, status, SimpleNamespace(ru_maxrss=self.PEAK_MB * unit)
+
+
+class _Job:
+    """The job as ``Popen`` hands it back to the runner."""
+
+    def __init__(self, group: _Group) -> None:
+        self._group = group
+        self.pid = group.PID
+        self.stdout = None
+        self.returncode: int | None = None
+
+    def poll(self) -> int | None:
+        if not self._group.job_alive:
+            self.returncode = self._group.returncode
+        return self.returncode
+
+    def wait(self, timeout: float | None = None) -> int | None:
+        assert not self._group.job_alive, "the runner waited on a job nothing had stopped"
+        return self.poll()
+
+
+class _Clock:
+    """``time`` as the runner reads it: it moves only as the runner sleeps. An hour on it stops
+    the test, so a runner that never times out fails at once instead of spinning."""
+
+    def __init__(self, group: _Group) -> None:
+        self._group = group
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        assert self.now < 3600.0, "the runner waited an hour on its clock"
+        self._group.at(self.now)
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(time, name)
+
+
+class _System:
+    """``os`` as the runner sees it, its signals to the group and its reaping of the job
+    answered by the group."""
+
+    def __init__(self, group: _Group) -> None:
+        self._group = group
+
+    def killpg(self, pgid: int, signum: int) -> None:
+        assert pgid == _Group.PID, pgid
+        self._group.signalled(signum)
+
+    def wait4(self, pid: int, options: int) -> tuple[int, int, object]:
+        assert pid == _Group.PID, pid
+        return self._group.reaped()
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(os, name)
+
+
+class _Starts:
+    """``subprocess`` as the runner sees it: ``Popen`` starts the group's job."""
+
+    PIPE, STDOUT, DEVNULL = subprocess.PIPE, subprocess.STDOUT, subprocess.DEVNULL
+
+    def __init__(self, group: _Group) -> None:
+        self._group = group
+
+    def Popen(self, argv: list[str], **kw: object) -> _Job:  # noqa: N802 - the name it calls
+        assert kw.get("start_new_session") is True, "the job is not in a group of its own"
+        self._group.start()
+        return _Job(self._group)
+
+
+def _on_a_clock(monkeypatch, cwd: Path, group: _Group, **kw) -> run.Result:
+    """``run_job`` on *group*'s job, with its clock, signals, reaping and start answered here."""
+    cwd.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(run, "time", _Clock(group))
+    monkeypatch.setattr(run, "os", _System(group))
+    monkeypatch.setattr(run, "subprocess", _Starts(group))
+    return _run(cwd, ["the-job"], **kw)
+
+
+#: How far the runner's clock may run past a moment it waits for: its waits sleep in polls of
+#: ``run._POLL``, and the clock adds them up in floats.
+_POLLS = 2 * run._POLL
+
+
+def _first(group: _Group, signum: int) -> float:
+    """When *group* first got *signum*, on the clock."""
+    return next(at for at, got in group.signals if got == signum)
+
+
+def test_a_job_past_its_time_is_red_and_its_group_is_killed(tmp_path, monkeypatch):
+    group = _Group()
+    result = _on_a_clock(monkeypatch, tmp_path, group, timeout=5.0, grace=0.5)
     assert result.code == run.RED
-    assert result.peak_mb is None
+    assert result.violations == ("the job timed out after 5s",)
+    assert group.signals[0] == (pytest.approx(5.0), signal.SIGTERM)
+    assert _first(group, signal.SIGKILL) >= group.signals[0][0]
+    assert group.gone(), "a process of the job's group (the job or its child) survived"
+
+
+def test_before_stop_is_given_the_group_of_a_job_past_its_time_while_it_still_runs(
+    tmp_path, monkeypatch
+):
+    group = _Group()
+    seen: list[tuple[int, bool, list[tuple[float, int]]]] = []
+
+    def before_stop(pgid: int) -> None:
+        seen.append((pgid, group.job_alive, list(group.signals)))
+
+    result = _on_a_clock(
+        monkeypatch, tmp_path, group, timeout=3.0, grace=0.5, before_stop=before_stop
+    )
+    assert seen == [(_Group.PID, True, [])], "before_stop never saw the live group before its stop"
+    assert result.code == run.RED
+    assert result.violations == ("the job timed out after 3s",)
+    assert group.gone(), "a process of the job's group outlived the stop"
+
+
+def test_a_before_stop_that_raises_still_leaves_no_process_of_the_group(tmp_path, monkeypatch):
+    group = _Group(on_term="ignored")
+
+    def before_stop(pgid: int) -> None:
+        raise OSError("the lister broke")
+
+    with pytest.raises(OSError, match="the lister broke"):
+        _on_a_clock(monkeypatch, tmp_path, group, timeout=3.0, grace=0.5, before_stop=before_stop)
+    assert group.gone(), "a raising before_stop left the group running"
+
+
+def test_a_before_stop_that_raises_is_followed_by_the_stop_sigterm_first(tmp_path, monkeypatch):
+    group = _Group()
+
+    def before_stop(pgid: int) -> None:
+        raise OSError("the lister broke")
+
+    with pytest.raises(OSError, match="the lister broke"):
+        _on_a_clock(monkeypatch, tmp_path, group, timeout=3.0, grace=5.0, before_stop=before_stop)
+    assert group.signals[0][1] == signal.SIGTERM, "the group got SIGKILL with no SIGTERM first"
+    assert group.job_ended_by == signal.SIGTERM
+
+
+def test_a_job_stopped_past_its_time_reports_no_peak(tmp_path, monkeypatch):
+    ended = _on_a_clock(monkeypatch, tmp_path / "ended", _Group(ends_at=0.2), timeout=60.0)
+    assert (ended.code, ended.peak_mb) == (run.OK, _Group.PEAK_MB)
+    stopped = _on_a_clock(monkeypatch, tmp_path / "stopped", _Group(), timeout=0.5)
+    assert stopped.code == run.RED
+    assert stopped.peak_mb is None
+
+
+def test_a_job_that_ignores_sigterm_past_its_time_is_killed_after_the_grace(tmp_path, monkeypatch):
+    group = _Group(on_term="ignored")
+    result = _on_a_clock(monkeypatch, tmp_path, group, timeout=3.0, grace=0.5)
+    assert result.code == run.RED, "the runner never killed the job"
+    assert result.violations == ("the job timed out after 3s",)
+    term, kill = _first(group, signal.SIGTERM), _first(group, signal.SIGKILL)
+    assert term == pytest.approx(3.0)
+    assert kill - term == pytest.approx(0.5, abs=_POLLS)
+    assert group.job_ended_by == signal.SIGKILL and group.gone()
+
+
+@pytest.mark.parametrize(
+    ("ending", "first"),
+    [("exits 1", "the job exited 1"), ("times out", "the job timed out after 3s")],
+)
+def test_a_job_that_made_the_real_homes_personalclaw_and_failed_is_named_for_both(
+    tmp_path, monkeypatch, ending, first
+):
+    planted = tmp_path / "real-home"
+    planted.mkdir()
+    _planted_real_home(monkeypatch, planted)
+    made = planted / ".personalclaw"
+    group = _Group(ends_at=0.2 if ending == "exits 1" else None, code=1, on_start=made.mkdir)
+
+    result = _on_a_clock(monkeypatch, tmp_path / "run", group, timeout=3.0, grace=0.5)
+
+    assert result.code == run.RED, result
+    assert result.violations == (
+        first,
+        f"the job made the real home's {made}, which was absent as it started",
+    )
+
+
+def test_a_stopped_group_gets_the_grace_not_only_the_jobs_own_process(tmp_path, monkeypatch):
+    assert run.GRACE == 5.0, "docs/maintainers/ci.md says a group gets 5 seconds after SIGTERM"
+    group = _Group(on_term="child lingers", lingers=0.3, interrupt_at=1.0)
+    result = _on_a_clock(monkeypatch, tmp_path, group, timeout=120.0)
+    assert result.code == run.PARTIAL
+    assert group.job_ended_by == signal.SIGTERM
+    assert group.child_ended_by == "itself", "the job's child got SIGKILL before it could clean up"
+    term, kill = _first(group, signal.SIGTERM), _first(group, signal.SIGKILL)
+    assert kill - term == pytest.approx(0.3, abs=_POLLS), "SIGKILL waited out the whole grace"
+
+
+def test_an_interrupted_job_that_ignores_sigterm_is_killed_after_the_grace(tmp_path, monkeypatch):
+    group = _Group(on_term="ignored", interrupt_at=1.0)
+    result = _on_a_clock(monkeypatch, tmp_path, group, timeout=120.0, grace=0.5)
+    assert result.code == run.PARTIAL
+    assert result.violations == ("interrupted by SIGINT",)
+    term, kill = _first(group, signal.SIGTERM), _first(group, signal.SIGKILL)
+    assert term == pytest.approx(1.0, abs=_POLLS)
+    assert kill - term == pytest.approx(0.5, abs=_POLLS)
+    assert group.job_ended_by == signal.SIGKILL and group.gone()
+
+
+def test_watch_is_given_the_jobs_group_again_and_again_while_it_runs(tmp_path, monkeypatch):
+    group = _Group(ends_at=3 * run.WATCH_S + 1)
+    seen: list[tuple[int, float]] = []
+    result = _on_a_clock(monkeypatch, tmp_path, group, watch=lambda g: seen.append((g, group.now)))
+    assert result.code == run.OK
+    assert [pgid for pgid, _ in seen] == [_Group.PID] * 3
+    every = [run.WATCH_S * n for n in (1, 2, 3)]
+    assert [at for _, at in seen] == pytest.approx(every, abs=_POLLS), seen
+
+
+def test_a_watch_that_raises_is_said_once_and_the_job_runs_on(tmp_path, monkeypatch, capsys):
+    group = _Group(ends_at=3 * run.WATCH_S + 1)
+    calls: list[int] = []
+
+    def watch(pgid: int) -> None:
+        calls.append(pgid)
+        raise OSError("the watch broke")
+
+    result = _on_a_clock(monkeypatch, tmp_path, group, watch=watch)
+    assert result.code == run.OK, result.violations
+    assert calls == [_Group.PID]
+    err = capsys.readouterr().err
+    assert err.count("run: the job's watch raised OSError: the watch broke") == 1, err

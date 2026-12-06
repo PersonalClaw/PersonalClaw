@@ -44,7 +44,10 @@ GAPS: dict[str, str] = {
 
 #: A security-marked deep module whose children's code is named here instead: each repository
 #: path prefix a child it starts runs. A change under one selects it for a deep run.
-REACHES: dict[str, tuple[str, ...]] = {}
+REACHES: dict[str, tuple[str, ...]] = {
+    # Its runner, in a child of its own so a test can signal it as a terminal would, runs run.py.
+    "tests/test_ci_run_stops_real_process_groups.py": ("tools/ci/run.py",),
+}
 
 
 #: Each module under ``src/`` that starts a child the import graph does not follow, with the
