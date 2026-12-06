@@ -528,6 +528,12 @@ named = true
 why = "imports a module from the table of names it keeps"
 
 [[site]]
+file = "tests/test_try_it_runs_external_mcp_tools.py"
+call = "importlib.util.spec_from_file_location('fixture_server', script)"
+outside = true
+why = "loads the fixture server file the test wrote"
+
+[[site]]
 file = "tests/test_verify_wheel_contract.py"
 call = "importlib.util.spec_from_file_location('_verify_wheel_under_test', _VERIFY_WHEEL)"
 named = true
