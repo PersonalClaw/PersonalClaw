@@ -90,6 +90,14 @@ _FLOORS: dict[str, tuple[tuple[int, ...], str]] = {
         (0, 18, 2),
         "GHSA-238p-pmpm-9mq7 (existing prototype pollution can bypass trust restrictions)",
     ),
+    "cross-spawn": (
+        (7, 1, 1),
+        "GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch files), "
+        "GHSA-m6qr-m48x-3xhh (argument injection on Windows via backslashes before a double "
+        "quote), "
+        "GHSA-w3gc-668g-rf8f (command injection on Windows when the command is not a plain "
+        "program name or path)",
+    ),
 }
 
 
@@ -133,8 +141,8 @@ def test_the_lockfile_is_the_thing_that_is_parsed():
         "the tree; in both cases the floors below are vacuous and this ratchet must be re-derived."
     )
     # Every floored package is installed for a dependent that is still here (the web workspace
-    # itself, mermaid and monaco-editor, postcss and the CSS toolchain), so a tree missing any of
-    # them means the finder, not the tree, changed.
+    # itself, mermaid and monaco-editor, postcss and the CSS toolchain, the desktop and mobile build
+    # tools), so a tree missing any of them means the finder, not the tree, changed.
     assert {name for _, name, _ in rows} == set(_FLOORS), (
         "the floored packages present in the lockfile are "
         f"{sorted({n for _, n, _ in rows})}, expected {sorted(_FLOORS)}"
