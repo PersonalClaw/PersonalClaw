@@ -208,6 +208,7 @@ src/pages/workflows/denyHeldWhileAnswering.test.tsx
 src/pages/workflows/runApprovalIsAnswerable.test.tsx
 src/pages/workflows/runApprovalLeavesWithItsRun.test.tsx
 src/pages/workflows/runGateShowsWhatItRuns.test.tsx
+src/test/tiers.test.ts
 src/ui/aPlanStepIsApprovedAsItWasShown.test.tsx
 src/ui/aSecondConfirmationHoldsStill.test.tsx
 src/ui/anApprovalAndADialogNeverDecideForEachOther.test.tsx

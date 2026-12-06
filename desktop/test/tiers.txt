@@ -64,7 +64,7 @@ deep  test/shellSmoke.test.js  # security per PR
 quick test/systemBrowser.test.js
 quick test/theAppComesForwardWhenAsked.test.js
 quick test/thisHomesGatewayIsThisComputers.test.js
-quick test/tierRun.test.js
+quick test/tierRun.test.js  # security rail: the tier runner's own logic, and the real lists
 deep  test/trayListsWhatIsRunning.test.js  # source pin
 quick test/trayListsWhatWaits.test.js
 deep  test/trayPresence.test.js  # source pin
