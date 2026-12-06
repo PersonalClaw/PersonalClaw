@@ -8,9 +8,8 @@ file inside the bundle. ``otool`` is stood in for here with the output it prints
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import sys
+import os
+import shlex
 from pathlib import Path
 
 import pytest
@@ -165,20 +164,74 @@ def test_a_folder_with_no_mach_o_is_not_a_bundle_checked(tmp_path: Path) -> None
         ml.problems(tmp_path, tmp_path / "x", _Otool({}))
 
 
-@pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("otool"), reason="needs otool")
-def test_on_this_mac_a_homebrew_linked_library_is_refused(tmp_path: Path) -> None:
-    brew = shutil.which("brew")
-    prefix = (
-        subprocess.run(
-            [brew, "--prefix", "openssl@3"], capture_output=True, text=True
-        ).stdout.strip()
-        if brew
-        else ""
-    )
-    libssl = Path(prefix) / "lib" / "libssl.3.dylib"
-    if not libssl.is_file():
-        pytest.skip("no Homebrew openssl@3 to plant")
+#: What ``otool`` prints for a Homebrew ``libssl.3.dylib``, one list of lines a flag: its own
+#: install name, its links (each after a TAB, as ``otool -L`` indents them) and no ``LC_RPATH``.
+HOMEBREW_LIBSSL = {
+    "-D": ["/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib"],
+    "-L": [
+        "\t/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib"
+        " (compatibility version 3.0.0, current version 3.0.0)",
+        "\t/opt/homebrew/Cellar/openssl@3/3.4.0/lib/libcrypto.3.dylib"
+        " (compatibility version 3.0.0, current version 3.0.0)",
+        "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1351.0.0)",
+    ],
+    "-l": ["Load command 0", "      cmd LC_SEGMENT_64", "  cmdsize 72"],
+}
+
+
+def _stand_in_otool(bin_dir: Path, *, fails: str = "") -> None:
+    """An ``otool`` first on ``PATH`` that prints :data:`HOMEBREW_LIBSSL` under a ``<file>:``
+    header, and exits non-zero on a flag it doesn't know, a path that isn't a file, or *fails*."""
+    lines = [
+        "#!/bin/sh",
+        'case "$1" in -D|-L|-l) ;; *) echo "otool: unknown flag $1" >&2; exit 64;; esac',
+        '[ -f "$2" ] || { echo "otool: $2: not a file" >&2; exit 1; }',
+    ]
+    if fails:
+        fail = f'[ "$1" = {shlex.quote(fails)} ]'
+        lines.append(fail + ' && { echo "otool: cannot read $2" >&2; exit 1; }')
+    lines += ["printf '%s:\\n' \"$2\"", 'case "$1" in']
+    for flag, out in HOMEBREW_LIBSSL.items():
+        lines.append(f"  {flag}) printf '%s\\n' {' '.join(shlex.quote(o) for o in out)} ;;")
+    lines.append("esac")
+    bin_dir.mkdir()
+    (bin_dir / "otool").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (bin_dir / "otool").chmod(0o755)
+
+
+@pytest.fixture
+def libssl_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A bundle holding one Mach-O, a copy of Homebrew's libssl as far as ``otool`` says, with
+    the stand-in's folder first on ``PATH``."""
     planted = tmp_path / "bundle"
     planted.mkdir()
-    shutil.copy2(libssl, planted / "libssl.3.dylib")
-    assert ml.main([str(planted), "--executable", str(planted / "libssl.3.dylib")]) == 1
+    (planted / "libssl.3.dylib").write_bytes(MACHO_64)
+    monkeypatch.setenv("PATH", f"{tmp_path / 'stand-in-bin'}{os.pathsep}{os.environ['PATH']}")
+    return planted
+
+
+def test_the_cli_refuses_a_library_linked_from_homebrew(
+    tmp_path: Path, libssl_bundle: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """End to end through ``main`` and the real ``otool`` call, on any host: the release cut
+    runs the real ``otool`` on the real backend (``release-artifacts.yml``)."""
+    _stand_in_otool(tmp_path / "stand-in-bin")
+    lib = libssl_bundle / "libssl.3.dylib"
+    assert ml.main([str(libssl_bundle), "--executable", str(lib)]) == 1
+    out = capsys.readouterr().out
+    errors = [line for line in out.splitlines() if line.startswith("::error::")]
+    assert len(errors) == 1, out
+    assert errors[0].endswith("libcrypto.3.dylib, which is outside it"), errors
+
+
+def test_an_otool_that_fails_refuses_the_bundle_rather_than_passing_it(
+    tmp_path: Path, libssl_bundle: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``otool`` exiting non-zero is a refusal (exit 2), never a bundle with no links: the
+    only place that holds the check failing closed when ``otool`` can't read a file."""
+    _stand_in_otool(tmp_path / "stand-in-bin", fails="-D")
+    lib = libssl_bundle / "libssl.3.dylib"
+    assert ml.main([str(libssl_bundle), "--executable", str(lib)]) == 2
+    captured = capsys.readouterr()
+    assert "refused: otool -D" in captured.err, captured
+    assert "::error::" not in captured.out
