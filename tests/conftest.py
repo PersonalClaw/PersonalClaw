@@ -2209,6 +2209,30 @@ def _restore_change_listeners() -> object:
             getattr(loaded, name)[:] = was
 
 
+@pytest.fixture(autouse=True)
+def _restore_projection_user_rules() -> object:
+    """Put tool-output projection's user layer back as each test found it
+    (``state_leak_guard.PROJECTION``).
+
+    ``tool_providers.projection`` keeps the owner's rules in one module global, installed by a
+    gateway's start and by a save of ``tools.projection_rules``, which applies them live. A test
+    that started a gateway on a config with rules, or saved rules through the route, left them
+    installed for the rest of its worker: only the classes that set rules themselves took them
+    out again. Under Breadth's random order (seed 791, 2026-11-26) a rule ``b`` that
+    ``test_config_write_paths_are_one_validated_mutator.py`` saved (``x``, a tail of 3) reached
+    two of ``test_tool_output_projection.py``'s rows and cut their samples; on one process
+    ``test_stale_write.py``'s rules turn that file's project-layer row's unmatched sample into a
+    log. A module no test has imported yet is not imported here.
+    """
+    module, name = state_leak_guard.PROJECTION
+    loaded = sys.modules.get(module)
+    was = getattr(loaded, name) if loaded is not None else ()
+    yield
+    loaded = sys.modules.get(module)
+    if loaded is not None:
+        setattr(loaded, name, was)
+
+
 #: The name ``state_leak_guard.Plugin`` is registered under, in ``pytest_configure``.
 _STATE_LEAK_PLUGIN = "state-leak-guard"
 
@@ -2236,6 +2260,7 @@ def _a_test_leaves_process_state_as_it_found_it(
     _restore_local_model_registry,
     _restore_notification_kinds,
     _restore_change_listeners,
+    _restore_projection_user_rules,
     _restore_event_router,
     _stop_a_scratch_sweep_a_test_left,
 ):
