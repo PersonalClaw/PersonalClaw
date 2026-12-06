@@ -126,11 +126,66 @@ PAPER_MARKDOWN = f"""# Deterministic Slicing of Scientific PDFs
 """
 
 
-def _paper_bytes() -> bytes:
+#: The same paper, light: each section a line of words on a page of its own (a `---` line is a
+#: page break to `document_from_markdown`), for the tests that run a whole ingest. Those read the
+#: pipeline's routing, its cache and the rows it writes, not the slicer's volumes, which the
+#: tests above hold on the full paper. Reading a PDF's layout costs per character, and an ingest
+#: reads it twice (the reader node and the slicer): two reads of the full paper took one ingest
+#: past the suite's 30 s timeout on a loaded macOS runner. Seven pages still exceed the
+#: kept-pages floor, so the slices stay distinct.
+LIGHT_PAPER_MARKDOWN = f"""# Deterministic Slicing of Scientific PDFs
+
+## Abstract
+
+{_filler("abs", 24)}
+
+---
+
+## 1 Introduction
+
+{_filler("intro", 24)}
+
+---
+
+## 2 Method
+
+{_filler("method", 24)}
+
+---
+
+## 3 Results
+
+{_filler("results", 24)}
+
+---
+
+## 4 Discussion
+
+{_filler("disc", 24)}
+
+---
+
+## 5 Conclusion
+
+{_filler("concl", 24)}
+
+---
+
+## References
+
+{chr(10).join(chr(10).join(("", entry)) for entry in REFERENCE_ENTRIES)}
+"""
+
+
+def _markdown_pdf(markdown: str) -> bytes:
     from personalclaw.documents import get_writer
     from personalclaw.documents.from_markup import document_from_markdown
 
-    return get_writer("pdf")(document_from_markdown(PAPER_MARKDOWN))
+    return get_writer("pdf")(document_from_markdown(markdown))
+
+
+def _paper_bytes() -> bytes:
+    return _markdown_pdf(PAPER_MARKDOWN)
 
 
 @pytest.fixture(scope="module")
@@ -145,6 +200,46 @@ def paper_pdf(tmp_path, paper_pdf_bytes):
     path = tmp_path / "paper.pdf"
     path.write_bytes(paper_pdf_bytes)
     return path
+
+
+@pytest.fixture(scope="module")
+def light_paper_pdf_bytes() -> bytes:
+    """The light paper (`LIGHT_PAPER_MARKDOWN`), for the tests that run a whole ingest."""
+    return _markdown_pdf(LIGHT_PAPER_MARKDOWN)
+
+
+@pytest.fixture
+def light_paper_pdf(tmp_path, light_paper_pdf_bytes):
+    path = tmp_path / "light.pdf"
+    path.write_bytes(light_paper_pdf_bytes)
+    return path
+
+
+def test_the_light_paper_slices_as_the_full_one_does(tmp_path, light_paper_pdf_bytes):
+    """The ingest tests below read the light paper, so it has to stand in for the full one where
+    they look: past the kept-pages floor, the same section roles, all three persisted slices,
+    and every reference tier the full paper's cascade finds."""
+    path = tmp_path / "light.pdf"
+    path.write_bytes(light_paper_pdf_bytes)
+    result = sl.slice_document(file_path=str(path))
+    assert result.page_count > KEEP_SPAN, "the light paper must exceed the kept-pages floor"
+    assert result.strategies == (sl.STRATEGY_FONT,)
+    assert {s.role for s in result.sections} >= {
+        sl.ROLE_ABSTRACT,
+        sl.ROLE_METHOD,
+        sl.ROLE_RESULTS,
+        sl.ROLE_REFERENCES,
+    }
+    for kind in (sl.SLICE_BRIEF, sl.SLICE_BODY, sl.SLICE_META):
+        cut = result.slice_for(kind)
+        assert cut and cut.text.strip(), f"the light paper has no {kind} slice"
+    assert "arXiv:2103.00020" not in result.slice_for(sl.SLICE_BODY).text
+    assert {r.tier for r in result.references} == {
+        sl.TIER_ARXIV,
+        sl.TIER_DOI,
+        sl.TIER_TITLE,
+        sl.TIER_AUTHOR_YEAR,
+    }
 
 
 # ── source sniffing ───────────────────────────────────────────────────────────
@@ -685,11 +780,11 @@ def test_the_default_fetch_seam_is_net_fetch_under_the_source_policy(monkeypatch
 # ── end to end: an arXiv PDF ingests ─────────────────────────────────────────
 
 
-def test_an_arxiv_pdf_ingests_into_slice_rows_on_the_one_item(store, paper_pdf_bytes):
+def test_an_arxiv_pdf_ingests_into_slice_rows_on_the_one_item(store, light_paper_pdf_bytes):
     """The whole path. A bookmarked arXiv URL is fetched through the cache, sliced, and its
     references extracted — all on ONE item, with no chunk or child rows anywhere."""
     ensure_nodes_registered()
-    fetcher = _Fetcher(paper_pdf_bytes)
+    fetcher = _Fetcher(light_paper_pdf_bytes)
     monkey = pytest.MonkeyPatch()
     monkey.setattr("personalclaw.knowledge.slicing._default_fetch", fetcher, raising=True)
     try:
@@ -718,10 +813,10 @@ def test_an_arxiv_pdf_ingests_into_slice_rows_on_the_one_item(store, paper_pdf_b
     # The ingest left the paper in the sha256 cache under the reference its URL sniffs to:
     # the cache the next test's second save starts from.
     cached = sl.cached_source(sl.sniff_source("https://arxiv.org/abs/2103.00020"))
-    assert cached is not None and cached.path.read_bytes() == paper_pdf_bytes
+    assert cached is not None and cached.path.read_bytes() == light_paper_pdf_bytes
 
 
-def test_saving_the_same_paper_twice_opens_no_socket_the_second_time(store, paper_pdf_bytes):
+def test_saving_the_same_paper_twice_opens_no_socket_the_second_time(store, light_paper_pdf_bytes):
     """The re-ingest half of fetch-once through the real pipeline: a SECOND item pointing at a
     paper already saved reaches the fetch path with an empty content column, so it can only
     reach `done` from the sha256 cache — and the seam it would otherwise use raises.
@@ -740,7 +835,7 @@ def test_saving_the_same_paper_twice_opens_no_socket_the_second_time(store, pape
     url = "https://arxiv.org/abs/2103.00020"
     ref = sl.sniff_source(url)
     assert ref is not None
-    first = _run(sl.fetch_source(ref, fetch_fn=_Fetcher(paper_pdf_bytes)))
+    first = _run(sl.fetch_source(ref, fetch_fn=_Fetcher(light_paper_pdf_bytes)))
     assert first.from_cache is False
 
     second = store.create_typed_item(item_type="bookmark", title="", url=url)
@@ -755,7 +850,7 @@ def test_saving_the_same_paper_twice_opens_no_socket_the_second_time(store, pape
 
 
 def test_re_ingesting_one_fetched_paper_reuses_its_stored_text_and_re_slices_it(
-    store, paper_pdf_bytes
+    store, light_paper_pdf_bytes
 ):
     """Regenerating a fetched paper needs no network — but NOT because of the cache.
 
@@ -771,7 +866,7 @@ def test_re_ingesting_one_fetched_paper_reuses_its_stored_text_and_re_slices_it(
         item_type="bookmark", title="", url="https://arxiv.org/abs/2103.00020"
     )
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr("personalclaw.knowledge.slicing._default_fetch", _Fetcher(paper_pdf_bytes))
+        mp.setattr("personalclaw.knowledge.slicing._default_fetch", _Fetcher(light_paper_pdf_bytes))
         assert _run(ingest_item(store, item_id, embedder=BoundEmbedder())) == "done"
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr("personalclaw.knowledge.slicing._default_fetch", _exploding_fetch)
@@ -780,12 +875,12 @@ def test_re_ingesting_one_fetched_paper_reuses_its_stored_text_and_re_slices_it(
     assert kinds.count("slice:brief") == 1, "a re-ingest must replace rows, not append"
 
 
-def test_an_uploaded_pdf_gets_the_same_slices_as_a_fetched_one(store, paper_pdf):
+def test_an_uploaded_pdf_gets_the_same_slices_as_a_fetched_one(store, light_paper_pdf):
     """The primitive is shared, not bolted onto the fetch path: an uploaded PDF (the
     surface a user has today) goes through the same cascade."""
     ensure_nodes_registered()
     item_id = store.create_typed_item(item_type="pdf", title="Paper", content="")
-    store.update_item(item_id, file_path=str(paper_pdf))
+    store.update_item(item_id, file_path=str(light_paper_pdf))
     store.db.commit()
     assert _run(ingest_item(store, item_id, embedder=BoundEmbedder())) == "done"
     kinds = [row["node_type"] for row in store.get_extracted_contents(item_id)]
@@ -840,14 +935,14 @@ def test_the_slicer_is_a_graph_leaf_so_slices_never_reach_consolidate():
         assert graph.successors("document_slice") == []
 
 
-def test_a_pool_concatenating_consumer_excludes_slice_rows(store, paper_pdf):
+def test_a_pool_concatenating_consumer_excludes_slice_rows(store, light_paper_pdf):
     """A slice is a VIEW of text already in the pool. Any consumer that concatenates the
     whole pool must skip them or it sends the document two or three times."""
     from personalclaw.dashboard.handlers.knowledge import _consolidated_text
 
     ensure_nodes_registered()
     item_id = store.create_typed_item(item_type="pdf", title="Paper", content="")
-    store.update_item(item_id, file_path=str(paper_pdf))
+    store.update_item(item_id, file_path=str(light_paper_pdf))
     store.db.commit()
     _run(ingest_item(store, item_id))
     item = store.get_item(item_id)
