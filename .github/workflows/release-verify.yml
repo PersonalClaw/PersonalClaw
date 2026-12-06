@@ -489,7 +489,7 @@ jobs:
               body.append("|---|---|---|")
               body.extend(f"| {leg} | {word} | {reason} |" for leg, word, reason in rows)
               body.append("")
-              body.append("Withdraw the release with the dry-run-first command in `release-withdraw.yml` (#4305) once it lands. The maintainer decides.")
+              body.append("A release that does not verify is a human decision: withdraw it, or fix what the legs could not prove. The maintainer decides.")
               body.append("")
               body.append(f"Run: {run_url}")
               body.append("")
