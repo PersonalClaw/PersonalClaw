@@ -77,11 +77,25 @@ def _ids(done: subprocess.CompletedProcess[str]) -> list[str]:
 
 
 def test_it_collects_only_the_listed_files_with_their_usual_node_ids(tmp_path: Path) -> None:
+    """The ids are the ones the same files collect as arguments (``tools.ci tier`` hands its
+    files over this way), and a listed module that holds no test, as ``tests/tree_under_test.py``
+    holds none, is reached all the same."""
     root = _tree(tmp_path)
-    (root / "list.txt").write_text("tests/test_b.py\ntests/sub/test_c.py\n", encoding="utf-8")
+    (root / "tests" / "e_test.py").write_text("HELPER = 1\n", encoding="utf-8")
+    files = ["tests/test_b.py", "tests/sub/test_c.py", "tests/e_test.py"]
+    (root / "list.txt").write_text("".join(f"{f}\n" for f in files), encoding="utf-8")
     done = _collect(root, "--shard-list", "list.txt")
     assert done.returncode == 0, done.stdout + done.stderr
     assert _ids(done) == ["tests/sub/test_c.py::test_it", "tests/test_b.py::test_it"]
+    as_arguments = subprocess.run(
+        [*nested_pytest.argv(root), "--collect-only", "-q", "-p", "no:cacheprovider"]
+        + ["-o", "addopts=", *files],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert _ids(as_arguments) == _ids(done)
 
 
 def test_without_the_option_every_file_is_collected(tmp_path: Path) -> None:
