@@ -62,7 +62,6 @@ COPY_LOOP = "a chunked copy or hash"
 STREAM_LOOP = "a request body written as it arrives"
 
 _VOICE_TAKE = "copies one spoken take of a voice profile (synthesized speech)"
-_PACK_FILES = "hashes the files of a pack (its skills, workflows and agents)"
 _SECOND_OPINION = "hashes the workspace files a second opinion claims to have changed"
 _WORKSPACE_BASELINE = (
     "hashes the workspace's files (each under 8 MB, at most 20,000) before a second opinion"
@@ -127,12 +126,6 @@ STILL_ON_THE_LOOP: dict[tuple[str, str, str], str] = {
     ("dashboard/handlers/apps.py", "api_app_get", "ui_revision"): (
         "hashes the entry files of an app's interface, for its revision"
     ),
-    ("dashboard/handlers/packs.py", "api_pack_bundled_install", "import_pack"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_one_link", "import_onelink"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_update", "apply_update"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_update", "plan_update"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_uninstall", "apply_uninstall"): _PACK_FILES,
-    ("dashboard/handlers/packs.py", "api_pack_uninstall", "plan_uninstall"): _PACK_FILES,
 }
 
 #: Where the whole-file work of an upload and the other large-file paths is handed to a worker
@@ -150,6 +143,12 @@ HANDED_OFF: frozenset[tuple[str, str]] = frozenset(
         ("dashboard/handlers/evals.py", "api_evals_retrieval_card"),
         ("action_providers/selfqa_evidence_provider.py", "SelfQaEvidenceActionProvider.execute"),
         ("voice_reply.py", "stitch_wavs"),
+        # A pack's import, update and uninstall, which hash every file of the pack, each on a
+        # worker thread under the pack-write lock.
+        ("dashboard/handlers/packs.py", "api_pack_bundled_install"),
+        ("dashboard/handlers/packs.py", "api_pack_one_link"),
+        ("dashboard/handlers/packs.py", "api_pack_update"),
+        ("dashboard/handlers/packs.py", "api_pack_uninstall"),
     }
 )
 
@@ -391,9 +390,10 @@ def test_the_census_sees_the_large_file_paths_hand_their_work_off():
 
     assert HANDED_OFF <= handing, f"not seen handing off: {sorted(HANDED_OFF - handing)}"
     # The floor is the count the tree has: rewind's folder record and the apps list's interface
-    # revisions moved off the loop, so 28 remain.
+    # revisions moved off the loop, then a pack's import, update and uninstall (six sites), so 22
+    # remain.
     # Moving another site off the loop lowers it again, on purpose, in the change that moves it.
-    assert len(on_loop) >= 28, f"the census found only {len(on_loop)} sites on the loop"
+    assert len(on_loop) >= 22, f"the census found only {len(on_loop)} sites on the loop"
 
 
 _SHAPES = textwrap.dedent("""

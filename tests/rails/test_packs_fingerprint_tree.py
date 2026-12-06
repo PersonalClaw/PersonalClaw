@@ -39,9 +39,9 @@ def test_reading_a_project_does_not_scan():
                 name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
                 if name == "scan_project":
                     callers.add(f"{rel}::{parent.name}")
-    # fingerprint.py itself never calls it; the only two are the on-demand route and the
-    # project-create handler's proposal helper.
+    # fingerprint.py itself never calls it; the only two are the on-demand route's helper (on a
+    # worker thread) and the project-create handler's proposal helper.
     assert sorted(callers) == [
-        "dashboard/handlers/packs.py::api_pack_proposals",
+        "dashboard/handlers/packs.py::_proposals_of",
         "tasks/hierarchy_handlers.py::_fingerprint_proposals",
     ], f"a third scan_project call site appeared: {sorted(callers)}"

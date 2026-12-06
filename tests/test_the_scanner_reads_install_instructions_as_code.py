@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from personalclaw import scan_remote_exec as rx
+from personalclaw import supply_chain
 from personalclaw.supply_chain import TrustTier, Verdict, default_scanner, scan_dir
 
 pytestmark = [pytest.mark.security, pytest.mark.deep]
@@ -537,6 +538,82 @@ def test_a_line_of_dd_words_scans_in_under_a_second() -> None:
     start = time.process_time()
     default_scanner.scan_text(line, surface="script")
     assert time.process_time() - start < 1.0
+
+
+#: Lines an install rule once read in square time: a word once, then flags or words repeated.
+_AT_THE_LIMIT = [
+    ("xattr ", "-d "),
+    ("", "xattr -d "),
+    ("", "7z x -"),
+    ("", "unrar x -p "),
+    ("unzip ", "-a "),
+]
+
+
+#: How many times as long a scan of four times the text may take, at most. A scan in time linear
+#: in the text's length takes four times as long, and one in square time sixteen times, so the
+#: bound sits between them with room on each side, as the linear-time rail's does.
+_FOUR_TIMES_THE_TEXT = 8.0
+
+#: The most CPU a scan of a file as large as the scanner reads may take, on any runner: a backstop
+#: beside the ratio, which is the check. A scan in square time takes hours.
+_AT_MOST = 60.0
+
+
+def _skill_of(size: int) -> str:
+    """A skill file of about *size* bytes: the lines above, each about as long as the others."""
+    each = (size - len(SKILL)) // len(_AT_THE_LIMIT)
+    lines = [(head + unit * (each // len(unit) + 1))[: each - 1] for head, unit in _AT_THE_LIMIT]
+    return SKILL + "\n".join(lines) + "\n"
+
+
+def _scan_cpu(root: Path, text: str) -> float:
+    """This thread's CPU for a whole-app scan of a skill file holding *text*. The scan runs on the
+    calling thread, so another thread of the worker is not its cost."""
+    bundle = _app(root, {"skills/planner/SKILL.md": text})
+    start = time.thread_time()
+    report = scan_dir(bundle)
+    took = time.thread_time() - start
+    # read whole, not refused as too large: its only finding is its lines' length
+    assert {(f.rule, f.path) for f in report.findings} == {
+        ("overlong_line", "skills/planner/SKILL.md")
+    }
+    return took
+
+
+# Test list first: the closest tests are the linear-time rail
+# (tests/rails/test_every_scanner_pattern_reads_in_linear_time.py), which holds every pattern to
+# the same criterion, and test_a_long_line_scans_in_under_a_second_on_both_surfaces, which holds
+# one line of 20,000 characters to a second. The rail times each pattern alone on short lines,
+# and a whole-app scan at the read limit would put seconds of scanning into the rails leg. The
+# long-line row cannot take these lines: in square time they still read 20,000 characters in
+# under a second and pass, and only grow to hours toward the read limit. So this row reads a file
+# as large as the scanner reads. A fixed bound on that scan would measure the runner as much as
+# the scan, so the row compares it with scans of a quarter of the file, in the same process, and
+# holds it to the rail's own bound.
+@pytest.mark.timeout(180)
+def test_a_skill_file_as_large_as_the_scanner_reads_scans_in_time_linear_in_its_size(
+    tmp_path, record_property
+) -> None:
+    text = _skill_of(supply_chain._MAX_FILE_BYTES)
+    assert supply_chain._MAX_FILE_BYTES - len(_AT_THE_LIMIT) < len(text.encode())
+    assert len(text.encode()) <= supply_chain._MAX_FILE_BYTES
+    # a first scan's one-time costs, out of the reads below
+    _scan_cpu(tmp_path / "first", _skill_of(len(text) // 64))
+    # a quarter before the whole and again after it: a runner that slows or quickens steadily
+    # meanwhile makes one of them the slower, and the ratio reads against that one
+    quarter = _skill_of(len(text) // 4)
+    before = _scan_cpu(tmp_path / "before", quarter)
+    whole = _scan_cpu(tmp_path / "whole", text)
+    after = _scan_cpu(tmp_path / "after", quarter)
+    ratio = whole / max(before, after)
+    record_property("four_times_the_text", round(ratio, 2))
+    record_property("scan_cpu_seconds", f"{before:.2f} {whole:.2f} {after:.2f}")
+    assert ratio < _FOUR_TIMES_THE_TEXT, (
+        f"four times the text took {ratio:.1f} times as long: {before:.1f} s for a quarter, "
+        f"{whole:.1f} s for the whole, {after:.1f} s for the quarter again"
+    )
+    assert whole < _AT_MOST, f"a scan of {len(text):,} characters took {whole:.1f} s of CPU"
 
 
 # ── a line longer than the execution rules read at once ─────────────────────────────────────
