@@ -231,11 +231,13 @@ def test_containment_refuses_even_if_the_name_check_is_bypassed(
 
 
 def test_an_absolute_archive_member_is_refused(tmp_path: Path) -> None:
-    name = "/tmp/pwned.txt"
+    pwned = tmp_path / "pwned.txt"
+    name = str(pwned)
     data = _tar_bytes([_file_member(name)], {name: b"owned"})
     with pytest.raises(ScaffoldError) as exc:
         extract_template_archive(data, target=tmp_path / "out")
     assert "absolute path" in str(exc.value)
+    assert not pwned.exists(), "the member was written where it named"
 
 
 def test_a_symlink_archive_member_is_refused(tmp_path: Path) -> None:

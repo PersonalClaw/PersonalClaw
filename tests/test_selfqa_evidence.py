@@ -360,11 +360,13 @@ def test_fix_branch_is_idempotent(git_repo) -> None:
     assert second.already_existed is True
 
 
-def test_fix_branch_refuses_a_non_hex_ref(git_repo) -> None:
+def test_fix_branch_refuses_a_non_hex_ref(git_repo, tmp_path) -> None:
     repo, _sha = git_repo
-    result = fb.create_fix_branch(repo, "--output=/tmp/pwned", enabled=True)
+    pwned = tmp_path / "pwned"
+    result = fb.create_fix_branch(repo, "--output=" + str(pwned), enabled=True)
     assert result.created is False
     assert "refused" in result.reason.lower()
+    assert not pwned.exists(), "git was handed the ref as an option"
 
 
 # ── integration (real ffmpeg) ───────────────────────────────────────────────────
