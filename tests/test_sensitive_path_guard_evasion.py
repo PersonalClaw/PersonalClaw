@@ -39,7 +39,6 @@ from __future__ import annotations
 import os
 import pathlib
 import subprocess
-import tempfile
 import unicodedata
 
 import pytest
@@ -106,25 +105,25 @@ def test_every_spelling_of_one_key_is_blocked(spelling):
     assert is_sensitive_path(spelling), f"{spelling} reaches ~/.ssh and was allowed"
 
 
-def test_the_case_bypass_was_real_on_this_filesystem():
+def test_the_case_guard_blocks_on_either_kind_of_disk_and_records_which(request, tmp_path):
     """The premise, measured rather than assumed.
 
     If the filesystem were case-SENSITIVE, `~/.SSH` would be a different directory and the
-    case fix would be over-blocking rather than a fix. This records which world the test is
-    running in, so a green run on Linux is not mistaken for proof that the bug was
-    theoretical there too.
+    case fix would be over-blocking rather than a fix. Blocking is correct either way, so the
+    guard is held on both kinds of disk, and the run records which kind it read
+    (``filesystem_case`` in the report's user properties), so a green run on Linux is not
+    mistaken for proof that the bug was theoretical there too.
     """
-    d = pathlib.Path(tempfile.mkdtemp())
-    (d / ".ssh").mkdir()
-    (d / ".ssh" / "key").write_text("SECRET", encoding="utf-8")
+    (tmp_path / ".ssh").mkdir()
+    (tmp_path / ".ssh" / "key").write_text("SECRET", encoding="utf-8")
     try:
-        insensitive = (d / ".SSH" / "key").read_text(encoding="utf-8") == "SECRET"
+        insensitive = (tmp_path / ".SSH" / "key").read_text(encoding="utf-8") == "SECRET"
     except FileNotFoundError:
         insensitive = False
-    # Blocking is correct either way; this only reports the platform.
+    request.node.user_properties.append(
+        ("filesystem_case", "insensitive" if insensitive else "sensitive")
+    )
     assert is_sensitive_path(f"{_HOME}/.SSH/key"), "the case guard is not applied"
-    if not insensitive:
-        pytest.skip("case-sensitive filesystem — the bypass was macOS/Windows-only")
 
 
 @pytest.mark.parametrize("path", ["/SYSTEM/x", "/USR/bin/x", "/ETC/passwd", "/etc/passwd"])
