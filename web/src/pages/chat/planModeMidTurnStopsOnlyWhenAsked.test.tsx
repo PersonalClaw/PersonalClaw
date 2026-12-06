@@ -72,8 +72,11 @@ beforeEach(async () => {
 })
 afterEach(() => { vi.unstubAllGlobals() })
 
-async function openPlusMenu(running: boolean) {
-  h.chatSessionDetail.mockReset().mockResolvedValue(detail(running))
+async function openPlusMenu(running: boolean, lands: 'first' | 'late' = 'first') {
+  h.chatSessionDetail.mockReset().mockImplementation(() =>
+    lands === 'first'
+      ? Promise.resolve(detail(running))
+      : new Promise((resolve) => { setTimeout(() => resolve(detail(running)), 120) }))
   const user = userEvent.setup()
   render(
     <AppearanceProvider>
@@ -81,10 +84,8 @@ async function openPlusMenu(running: boolean) {
     </AppearanceProvider>,
   )
   await waitFor(() => expect(h.chatSessionDetail).toHaveBeenCalled())
-  // The thread is on screen before the + opens. Until the read lands the chat has no turns, so the
-  // composer sits in the new chat's hero, whose menu has no plan row, and the turns' arrival moves
-  // it into the thread and closes the menu: a read that landed after the click failed the case.
-  await screen.findAllByText('rename the module')
+  // The thread is on screen before the + opens.
+  if (lands === 'first') await screen.findAllByText('rename the module')
   if (running) await screen.findByRole('button', { name: 'Stop this turn' })
   await user.click(await screen.findByRole('button', { name: 'Add to message' }))
   return user
@@ -122,5 +123,13 @@ describe('plan mode switched on while a turn runs', () => {
     expect(screen.queryByRole('button', { name: /Stop and plan/ })).toBeNull()
     await waitFor(() => expect(h.chatPlanActivate).toHaveBeenCalledWith(SESSION, {}))
     await waitFor(() => expect(onGear().mode).toBe('Plan'))
+  })
+
+  it('an idle chat whose history lands after its + menu opened still offers to plan at once', async () => {
+    // why: docs/architecture/chat-sessions.md#one-composer-while-a-chat-loads
+    h.chatPlanActivate.mockResolvedValue({ ok: true, parked: false, after_turn: false, task_mode: 'plan' })
+    const user = await openPlusMenu(false, 'late')
+    await user.click(await screen.findByRole('button', { name: /Plan this first/ }, { timeout: 3000 }))
+    await waitFor(() => expect(h.chatPlanActivate).toHaveBeenCalledWith(SESSION, {}))
   })
 })
