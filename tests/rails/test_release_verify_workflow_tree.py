@@ -27,8 +27,12 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
 import yaml
 from rails_repo import REPO
+
+# The tier rule (tools/ci/tier.py): a rail that reads the tree's text alone is quick.
+pytestmark = pytest.mark.quick
 
 REPO_ROOT = REPO
 RELEASE_VERIFY = REPO_ROOT / ".github" / "workflows" / "release-verify.yml"
