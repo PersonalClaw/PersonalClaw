@@ -625,9 +625,9 @@ cap = 60
 reason = "a child pytest over a planted suite, in its real order; 25 s on CI at worst (breadth's night, 2026-10-24)"
 
 [[mark]]
-site = "tests/test_the_scanner_reads_install_instructions_as_code.py::test_a_skill_file_as_large_as_the_scanner_reads_scans_in_seconds"
-cap = 120
-reason = "a whole-app scan of a skill file as large as the scanner reads (16 MB), timed against 20 s of its own CPU; 5.6 s on a Mac at load 30 (2026-12-04)"
+site = "tests/test_the_scanner_reads_install_instructions_as_code.py::test_a_skill_file_as_large_as_the_scanner_reads_scans_in_time_linear_in_its_size"
+cap = 180
+reason = "whole-app scans of a skill file as large as the scanner reads (16 MB) and, twice, of a quarter of it; the cap is twice the slowest run that passes on a linear scan (60 s for the whole and about 15 s for each quarter). About 31 s of CPU on CI, estimated from the 16 MB scan's 20.4 s there (security-deep, 2026-12-05); the row's own CI time replaces the estimate after its next attempt"
 
 [[mark]]
 site = "tests/test_transcript_never_drops_user_content.py::test_a_long_answer_keeps_its_prompt_and_survives_a_restart"
