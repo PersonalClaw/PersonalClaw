@@ -30,9 +30,42 @@ import tier_list
 import worktree_guard
 from hypothesis import HealthCheck, settings
 
+# ── The run's temporary folder ──────────────────────────────────────────
+# FIRST, before anything writes a temporary file: a TMPDIR that is set is the folder tempfile
+# resolved, or the run stops here. It imports nothing. Proof:
+# tests/test_a_tmpdir_that_names_no_folder_stops_the_run.py.
+
+
+def _the_tmpdir_the_run_names_is_the_temporary_folder_it_uses() -> None:
+    """A ``TMPDIR`` that names no folder, or one this process can't write in, is passed over without
+    a word: ``tempfile`` takes the next folder it can use, the machine's shared ``/tmp`` on macOS,
+    and every temporary file the run makes goes there, beside every other process's. A local
+    script removed the ``TMPDIR`` it had given a run before the next pytest started on it, and
+    that run's hard-deadline files were left in ``/tmp``. So in every process (an xdist controller,
+    each worker, a nested run) a ``TMPDIR`` that is set is the temporary folder ``tempfile``
+    resolved, or the session ends as this conftest is imported, before anything is written to the
+    folder it fell back to: a module this conftest imports makes a folder there as it is imported
+    (``tool_homes.BASE``), and so does the bytecode-cache rail in a process that inherits no prefix.
+
+    Only the folder ``TMPDIR`` names: a child whose environment has no ``TMPDIR`` at all resolves
+    the machine's folder as any process does, and nothing in it says which one its parent had."""
+    named = os.environ.get("TMPDIR", "")
+    if not named:
+        return
+    used = os.path.realpath(tempfile.gettempdir())
+    if os.path.realpath(named) != used:
+        raise pytest.UsageError(
+            f"TMPDIR={named} is not this run's temporary folder: tempfile passed it over for "
+            f"{used}, where every temporary file the run makes would go. Point TMPDIR at a folder "
+            "that exists and can be written in, or unset it."
+        )
+
+
+_the_tmpdir_the_run_names_is_the_temporary_folder_it_uses()
+
 # ── Bytecode-cache rail (#2659) ─────────────────────────────────────────
-# FIRST STATEMENT AFTER THE IMPORTS, DELIBERATELY. Point this interpreter's bytecode
-# cache at a fresh per-run directory *before* anything a mutation could touch is
+# NEXT AFTER THE TMPDIR CHECK, WHICH IMPORTS NOTHING, DELIBERATELY. Point this interpreter's
+# bytecode cache at a fresh per-run directory *before* anything a mutation could touch is
 # imported — `personalclaw`, `harness`, the test modules, and pytest's own rewritten
 # test bytecode all resolve their cache through the prefix this sets. Without it
 # CPython validates a `.pyc` on `(int(mtime), size)`, so a same-length edit made
@@ -47,7 +80,7 @@ from hypothesis import HealthCheck, settings
 PYCACHE_PREFIX = pycache_guard.activate()
 
 # ── Real-home guard ─────────────────────────────────────────────────────
-# SECOND, and before `personalclaw` is first imported: from here on, every open, sqlite
+# NEXT, and before `personalclaw` is first imported: from here on, every open, sqlite
 # connect, directory creation or listing, rename and delete aimed under the developer's real
 # `~/.personalclaw` is refused — in any thread — and charged to the test that made it, which
 # fails by name. Mechanism, attribution rules and what it cannot see: tests/real_home_guard.py.
