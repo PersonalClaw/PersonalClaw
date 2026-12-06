@@ -472,11 +472,13 @@ def test_real_ffmpeg_writes_a_contact_sheet_with_bytes(
 
 @_real_ffmpeg_only
 def test_real_ffmpeg_degrades_when_the_recording_is_too_short_to_sample(tmp_path: Path) -> None:
-    """A recording shorter than one sampling interval degrades — it never claims a missing file.
+    """A recording shorter than one sampling interval degrades, whatever ffmpeg would make of it.
 
-    ffmpeg exits 0 with an EMPTY stderr when `fps` selected no frame at all, writing nothing. A
-    derivation that trusted the exit code would report `produced=True` with a path to a file that
-    does not exist, which is a swallowed write recorded in the manifest as a success.
+    Run against the real ffmpeg on this host: ffmpeg 9.0 wrote nothing for such a clip and 9.1
+    writes a sheet of its first frame, and the derivation must answer the same on both. It decides
+    from the probed duration before ffmpeg runs, and the manifest records the reason, never a
+    phantom file. The quick twin with a fake ffmpeg that does write a sheet is
+    ``test_a_recording_too_short_to_sample_makes_no_contact_sheet.py``.
     """
     _generate_recording(tmp_path / ev.RECORDING_NAME, 2)
 
@@ -485,7 +487,7 @@ def test_real_ffmpeg_degrades_when_the_recording_is_too_short_to_sample(tmp_path
     assert deriv.produced is False
     # the SPECIFIC reason, not merely a non-empty one: a truthy-reason assertion also passes when
     # ffmpeg rejected the filter graph outright, which is how this case stayed green against the
-    # shipped `tile=4x0`. Pinning the reason makes it a rail for the swallowed write instead.
+    # shipped `tile=4x0`. The short clip degrades before any filter graph runs.
     assert deriv.degraded_reason == ev._REASON_EMPTY_SHEET
     assert "could not build" not in deriv.degraded_reason, "an ffmpeg failure is a different bug"
     assert deriv.path == ""
