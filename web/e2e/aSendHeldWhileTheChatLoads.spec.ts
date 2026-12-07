@@ -1,3 +1,4 @@
+// @tier deep — a browser journey: only the render smoke is quick
 import { test, expect, type Page } from '@playwright/test'
 import { gotoRoute } from './helpers'
 import { SCRIPTED } from '../playwright.config'
