@@ -157,8 +157,6 @@ describe('physics presets', () => {
 // decision and not an accident: reduced motion binds (a11y off-switch), bounciness
 // does NOT (taste dial, owned by `physics`). Both directions are asserted so widening
 // the personality later is a deliberate edit to a red test.
-// `settle` (a dialog, a confirm, a toast or a switch coming to rest, critically damped) is a spatial
-// tier like the three before it, so every row over SPATIAL holds it too.
 const SPATIAL = ['spatialDefault', 'spatialFast', 'spatialSlow', 'settle'] as const
 const SPRING_KEYS = [...SPATIAL, 'effects'] as const
 
@@ -360,8 +358,7 @@ const NOT_WALKED = [
 ]
 
 describe('samePath is values only, which is why the walk leaves it out', () => {
-  // `samePath` is in NOT_WALKED because it holds no transition: each caller keeps its own, gated one. Held
-  // here, so the exemption cannot hide an ungated spring put into it later.
+  // why: docs/architecture/testing.md#same-path-holds-no-transition
   it('🔴 no value it returns, at any depth, carries a transition', () => {
     const hasTransition = (o: unknown): boolean =>
       !!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => k === 'transition' || hasTransition(v))
@@ -369,7 +366,6 @@ describe('samePath is values only, which is why the walk leaves it out', () => {
       const path = motion.samePath(from)
       expect(Object.keys(path).sort()).toEqual(['animate', 'exit', 'initial'])
       expect(hasTransition(path), `samePath(${JSON.stringify(from)})`).toBe(false)
-      // And its way out is its way in, the property it exists for.
       expect(path.exit).toEqual({ ...path.initial })
     }
   })

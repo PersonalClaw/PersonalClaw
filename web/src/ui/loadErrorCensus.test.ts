@@ -964,8 +964,7 @@ const SWALLOW_BUDGET: Record<string, number> = {
   // 4 → 3: the read of whose read-only labels the owner trusts left. The trust is sealed to each tool
   // she saw, and each server's row carries it (`readOnlyTrust`), so there is no second read to stand
   // in for when it fails.
-  // 3 → 2: the connection pool's read left with its tile. Settings › Diagnostics reads it now, and says
-  // when it can't (`pages/settings/ToolServerConnections.tsx`).
+  // why: docs/architecture/testing.md#the-pool-read-left-the-tools-page
   'pages/tools/ToolsPage.tsx': 2,
   'pages/triggers/TriggersListPage.tsx': 1,
   // TWO swallows fixed here, and the second is the reason a line citation is a poor spec: the ledger

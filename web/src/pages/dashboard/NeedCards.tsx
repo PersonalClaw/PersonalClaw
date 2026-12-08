@@ -1233,8 +1233,7 @@ function YesNo({ subject, busy, yes, no, onYes, onNo, yesVariant = 'secondary', 
   /** Why it can't be sent now: both are off, saying it. */
   off?: string
 }) {
-  // `data-yes-no` marks the pair whatever its words (Allow / Deny, Accept / Decline, Run it once / Drop it), so
-  // a card that must offer no yes/no is checked for the pair itself; `contents` leaves the row's layout as it was.
+  // why: docs/architecture/web.md#the-yes-no-pair-is-marked
   return (
     <span data-yes-no="" className="contents">
       <Button size="xs" variant={yesVariant} loading={busy} disabled={!!off} disabledReason={off}

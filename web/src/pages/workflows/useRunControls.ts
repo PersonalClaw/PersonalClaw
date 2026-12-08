@@ -62,7 +62,7 @@ export function useRunControls(runId: string, onOpenRun: (runId: string) => void
   }, [refetch])
 
   // Resume. A run paused at a cap it reached goes on only with that cap raised, which its owner
-  // sets here (the server refuses a resume that would only pause it again, and anyone but her);
+  // sets here (the server refuses a resume that would only pause it again, and one from anyone else);
   // one whose dollar budget could not count a step that had no price goes on past that step.
   const resume = useCallback(async () => {
     if (!run) return

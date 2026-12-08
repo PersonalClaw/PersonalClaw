@@ -155,7 +155,6 @@ describe('the other ways it holds', () => {
 })
 
 describe('a card answered by a reply', () => {
-  /** A loop's question, answered by a line typed on its card. */
   const loopAsk = waitingItem({
     id: 'loop_question:l1', kind: 'loop_question', work: 'loop:l1', session: '', consequence: 'asks', risk: '',
     brief: { name: 'Docs', question: 'Keep the old page?' },

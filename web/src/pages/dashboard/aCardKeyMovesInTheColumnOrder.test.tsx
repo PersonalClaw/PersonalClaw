@@ -7,7 +7,7 @@ import { nextCard } from './NeedsYouPage'
 // The list is one column of cards, so the arrow keys follow it: ↑ and ← to the card before, ↓ and →
 // to the card after, Home and End to the first and the last, and nothing past either end. The grid
 // it replaced moved ↑ and ↓ by a row of columns; nothing held the key map once the column logic went,
-// so ← stepping forward stayed green (review, item 2).
+// so ← stepping forward stayed green.
 
 const cards = ['a', 'b', 'c'].map((id) => Object.assign(document.createElement('div'), { id }))
 const at = (i: number, key: string) => nextCard(cards, i, key)?.id ?? null

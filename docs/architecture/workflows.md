@@ -1570,3 +1570,28 @@ failure would turn an uninstalled linter into a broken deliverable.
 - **no lifecycle gates** — breaking changes are clean
   breaks under the pre-1.0 banner until the migration-backed lifecycle regime
   lands.
+
+## Notes: web
+
+### the-run-panel-reads-again-on-a-status-change
+
+From `web/src/pages/workflows/WorkflowRunPanel.tsx:35`:
+
+The list's row moves with the gateway's hints; the run's own read follows its status.
+
+### the-asks-line-stands-in-until-the-asks-are-read
+
+From `web/src/pages/workflows/WorkflowRunPanel.tsx:64`:
+
+What it asks, as the list says it, until its own asks are read (or when what waits is not one).
+
+### an-ended-run-is-deleted-in-two-clicks
+
+From `web/src/pages/workflows/WorkflowRunPanel.tsx:47`, with the runs list's delete it took over:
+
+A two-step armed delete, not a modal: a single click on a Trash icon is how people delete the wrong
+thing. Arming makes the second click the confirmation, in place. It disarms after 4 s, because a
+delete left armed becomes a trap the next time the user reaches for that area.
+
+Terminal runs only. A live run's delete would race its own controller, so the affordance is absent
+rather than present-and-refusing.

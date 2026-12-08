@@ -10,8 +10,7 @@ import { Section } from './settingsUI'
  *  tools (the UI review's wording list, T2). Here it is one of the gateway's own readings, beside its
  *  waits and its log, in people's words rather than the pool's (spawn, reap, evict). */
 export function ToolServerConnectionsSection() {
-  // Its read keeps its failure (`ui/loadErrorCensus.test.ts`): a pool that can't be read says so, with Retry, rather
-  // than reading as an empty one. Under the `tools` namespace, so a change on the Tools page reads it again.
+  // why: docs/architecture/web.md#the-pool-section-keeps-its-read-failure
   const { data, error, refresh } = useQuery<McpPoolStats>('tools:pool-stats', () => api.mcpPoolStats())
   if (error) {
     return (
@@ -26,12 +25,10 @@ export function ToolServerConnectionsSection() {
 /** Exported for test: which pool states render at all, and the conditional last cell, are only
  *  observable by rendering against a stubbed stats object (jsdom lays nothing out). */
 export function ToolServerConnections({ stats }: { stats: McpPoolStats | null }) {
-  // The servers count joins the gate: "the pool knows N servers and has opened none" is a real
-  // answer. Only an empty pool is worth hiding.
+  // why: docs/architecture/web.md#which-pool-states-the-section-draws
   if (!stats) return null
   if (!(stats.live_connections || stats.spawns || stats.configured_servers)) return null
   const cells: Array<{ label: string; value: number | undefined }> = [
-    // Servers lead: the denominator the others are read against.
     { label: 'Servers', value: stats.configured_servers },
     { label: 'Connected now', value: stats.live_connections },
     { label: 'Shared by chats', value: stats.shared_conns },
@@ -39,8 +36,7 @@ export function ToolServerConnections({ stats }: { stats: McpPoolStats | null })
     { label: 'Calls reusing a connection', value: stats.reused },
     { label: 'Started', value: stats.spawns },
     { label: 'Closed when idle', value: stats.reaps },
-    // The one counter tied to a chat's life rather than to pooling, so shown only once it has
-    // happened: a zero beside the others reads as broken, not as not yet.
+    // why: docs/architecture/web.md#closed-with-their-chat-waits-for-its-first
     ...(stats.evicted ? [{ label: 'Closed with their chat', value: stats.evicted }] : []),
   ]
   return (

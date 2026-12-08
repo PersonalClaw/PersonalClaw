@@ -32,7 +32,7 @@ export function WorkflowRunPanel({ run, onOpen, onOpenRun, onDelete }: {
 }) {
   const controls = useRunControls(run.id, onOpenRun)
   const { run: detail, conts, loading, busy, refetch, answer, retry, retryable, capStop, capBudget, capResetsAt, retryWaitSecs } = controls
-  // The list's row moves with the gateway's hints; the run's own read follows its status.
+  // why: docs/architecture/workflows.md#the-run-panel-reads-again-on-a-status-change
   const seen = useRef(run.status)
   useEffect(() => {
     if (seen.current === run.status) return
@@ -44,6 +44,7 @@ export function WorkflowRunPanel({ run, onOpen, onOpenRun, onDelete }: {
   const Icon = look.icon
   const elapsed = fmtElapsed(run.elapsed_seconds)
   const mark = chatRunMark(run.chat)
+  // why: docs/architecture/workflows.md#an-ended-run-is-deleted-in-two-clicks
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     if (!armed) return
@@ -60,7 +61,7 @@ export function WorkflowRunPanel({ run, onOpen, onOpenRun, onDelete }: {
   const escalations = useMemo(() => readEscalations(detail?.escalations), [detail])
   const last = nodes.slice(-LAST_STEPS)
   const error = detail ? detail.error : run.error_message
-  // What it asks, as the list says it, until its own asks are read (or when what waits is not one).
+  // why: docs/architecture/workflows.md#the-asks-line-stands-in-until-the-asks-are-read
   const asksLine = run.status === 'needs_input' && conts.length === 0
 
   return (

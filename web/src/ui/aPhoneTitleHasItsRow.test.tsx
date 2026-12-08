@@ -4,20 +4,7 @@ import { render, cleanup } from '@testing-library/react'
 import { TopBar, PHONE_MAX } from './TopBar'
 import { titleReserveFor, PHONE_TITLE_SHARE } from './HeaderActions'
 
-// ── On a phone, the page's title has its row ─────────────────────────────────────────────────────
-//
-// At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (the UI review's F10,
-// seen on screen). The shell's corner cluster (more, Needs you, the bell, the buddy) floats over the
-// right of the header row, so a bar that stayed between the corners left its title the band's
-// leftover; and where the row did go below them, the title was owed a third of it while four icons
-// beside it kept their places.
-//
-// Now, under `PHONE_MAX` (640 px), every bar's row is below the corners, and the title slot is owed
-// `PHONE_TITLE_SHARE` (60%) of the row before the cluster's controls fold into its `…`. The cluster's
-// floor (what never folds, and the `…`) still wins over the share. The rows below are at the review's
-// 390 px and at 360 px: the row is the width less the bar's 16 px edges, 358 and 328 px. jsdom lays
-// nothing out, so the split is read off its own function and the stacking off the bar's attribute;
-// `e2e/aPhoneTitleHasItsRow.spec.ts` measures both in a browser.
+// why: docs/architecture/testing.md#a-phone-title-has-its-row
 
 /** The chat header's slot (`headerTitleReserve.test.tsx`): back, gaps, padding and regenerate are
  *  73 px it cannot shed; its title would like 490. */
@@ -33,7 +20,7 @@ describe('on a phone the title slot keeps 60% of its row', () => {
 
   it.each([[390, 358, 215], [360, 328, 197]])('🔴 a %s px window: a long title is owed 60 percent of its %s px row, %s px', (_w, inner, owed) => {
     expect(titleReserveFor({ ...CHAT, inner, floor: DOTS_ONLY, phone: true })).toBe(owed)
-    // Not on a phone, the old split: what the slot cannot shed plus a third of the row, at most 96.
+    // why: docs/architecture/testing.md#the-title-split-off-a-phone
     expect(titleReserveFor({ ...CHAT, inner, floor: DOTS_ONLY })).toBe(73 + 96)
   })
 
@@ -42,7 +29,7 @@ describe('on a phone the title slot keeps 60% of its row', () => {
   })
 
   it('🔴 what never folds still keeps its place: the floor wins over the share', () => {
-    // A 140 px floor at 390 px: the slot yields to 358 − 16 − 140 = 202 px, short of its 215.
+    // why: docs/architecture/testing.md#the-floor-wins-over-the-share
     expect(titleReserveFor({ ...CHAT, inner: 358, floor: 140, phone: true })).toBe(202)
   })
 

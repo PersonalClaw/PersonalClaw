@@ -150,7 +150,7 @@ export function TopBar({ left, right, below, keepCornerPadding = false, contentA
   // Stacked, the row is under BOTH corners (the left tab is the taller one), so only the page's
   // own edge is kept on either side.
   const edge = 'var(--spacing-l, 16px)'
-  // On a phone the row is always under the corners: the band between them is a title's three letters.
+  // why: docs/architecture/web.md#a-phone-title-has-its-row
   const phone = useNarrowerThan(PHONE_MAX)
   const underCorners = (stacked || phone) && !cleared
   const padding = underCorners

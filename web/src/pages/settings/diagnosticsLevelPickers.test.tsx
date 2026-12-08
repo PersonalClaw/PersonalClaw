@@ -32,7 +32,6 @@ const logsUrl = vi.fn()
 vi.mock('../../lib/api', () => ({
   api: {
     logLevel: (...a: unknown[]) => logLevel(...a),
-    // The page's tool server connections read; an empty pool draws nothing, so the pickers are all there is.
     mcpPoolStats: () => Promise.resolve({}),
     setLogLevel: (...a: unknown[]) => setLogLevel(...a),
     logsUrl: (...a: unknown[]) => logsUrl(...a),

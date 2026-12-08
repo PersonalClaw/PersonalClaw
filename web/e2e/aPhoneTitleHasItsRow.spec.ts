@@ -3,16 +3,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { gotoRoute } from './helpers'
 import { idleRunState } from '../src/lib/workPhase'
 
-// ── On a phone, the page's title has its row ─────────────────────────────────────────────────────
-//
-// At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (the UI review's F10,
-// `coord/review/ui-review-2026-11/shots/home-390-dark-title-truncated.jpg`): the shell's corner
-// cluster floats over the right of the header row, so a row between the corners left the title the
-// band's leftover, and a row below them owed the title a third of it.
-//
-// Under 640 px every bar's row is now below the corners, and a title keeps 60% of its row before the
-// cluster's controls fold into `…` (`ui/TopBar.tsx` PHONE_MAX, `ui/HeaderActions.tsx`
-// PHONE_TITLE_SHARE). jsdom lays nothing out, so this asks a real browser, at 390 and 360 px.
+// why: docs/architecture/testing.md#a-phone-title-has-its-row
 
 const WIDTHS = [390, 360] as const
 
@@ -81,7 +72,7 @@ test.describe('on a phone, the page title has its row', () => {
       await expect(page.locator('header [data-type="title-l"]'), 'the chat never opened').toHaveText(TITLE)
       const r = await readRow(page, '[data-type="title-l"]')
       expect(r.stacked, 'the row is under the shell corners').toBe(true)
-      // The slot (back, title, regenerate) is owed 60% of the row; a pixel or two of rounding.
+      // why: docs/architecture/testing.md#the-phone-slot-allows-two-pixels-of-rounding
       expect(r.slot, `the title slot is ${Math.round(r.slot)} of ${Math.round(r.rowInner)} px at ${width}px`)
         .toBeGreaterThanOrEqual(Math.round(r.rowInner * 0.6) - 2)
     })

@@ -518,7 +518,7 @@ export function HeaderActions({ children, className, overflowClassName, overflow
   tierRef.current = tier
   // The bar's "put your row below the corners" switch (`TopBar`) — null outside a TopBar.
   const stackBelow = useStackBelowCorners()
-  // A phone's title keeps most of its row (`PHONE_TITLE_SHARE`); read in the measure, which reruns when it flips.
+  // why: docs/architecture/web.md#a-phone-title-has-its-row
   const phone = useNarrowerThan(PHONE_MAX)
   const phoneRef = useRef(phone)
   phoneRef.current = phone

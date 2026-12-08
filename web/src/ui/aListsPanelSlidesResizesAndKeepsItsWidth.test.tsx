@@ -75,7 +75,6 @@ describe('the row the list and the panel share', () => {
 })
 
 describe("a body that fills the pane (bodyFills: Files' editor)", () => {
-  /** The ancestors between the body's own element and the pane's region, innermost first. */
   const between = (el: HTMLElement) => {
     const out: HTMLElement[] = []
     for (let at = el.parentElement; at && at.getAttribute('role') !== 'region'; at = at.parentElement) out.push(at)

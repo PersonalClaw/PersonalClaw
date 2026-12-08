@@ -6,9 +6,6 @@ import type { McpPoolStats } from '../../lib/api'
 
 // ── The pool facts the tile dropped ────────────────────────────────────────────
 //
-// (The tile was above the Tools list; it is Settings › Diagnostics' "Tool server connections" now, in
-// people's words: Servers, Connected now, Started, Closed when idle, Closed with their chat.)
-//
 // `pool_stats()` returns 9 metrics. The tile rendered 6. Of the three it dropped:
 //
 //   configured_servers   REAL and load-bearing — it is the DENOMINATOR the others are read
@@ -53,15 +50,14 @@ describe('the servers count is shown and gates the section', () => {
   })
 
   it('renders for a pool with servers configured but nothing started yet', () => {
-    // The old gate (`live_connections || spawns`) hid this entirely. "4 servers, 0 connected" is a
-    // real answer to "are my tool servers set up?", not an empty state.
+    // why: docs/architecture/testing.md#the-pool-section-hides-only-an-empty-pool
     const { container } = shown({ ...base, live_connections: 0, shared_conns: 0, session_conns: 0, spawns: 0, reaps: 0, served: 0, reused: 0 })
     expect(screen.getByRole('heading', { name: 'Tool server connections' })).toBeInTheDocument()
     expect(labels(container)).toContain('Servers')
   })
 
   it('still renders nothing for a genuinely empty pool', () => {
-    // Nothing configured and nothing ever started: the one state worth hiding.
+    // why: docs/architecture/testing.md#the-pool-section-hides-only-an-empty-pool
     const { container } = shown({ ...base, live_connections: 0, shared_conns: 0, session_conns: 0, configured_servers: 0, spawns: 0, reaps: 0, served: 0, reused: 0 })
     expect(container.textContent).toBe('')
   })
@@ -78,8 +74,7 @@ describe('"Closed with their chat" appears only once a chat’s connections were
   })
 
   it('is absent at zero', () => {
-    // On a single-chat install this is permanently 0, and a zero cell beside the others reads as a
-    // broken reading rather than one that has not happened yet.
+    // why: docs/architecture/testing.md#closed-with-their-chat-waits-for-its-first
     expect(shown(base).container.textContent, 'nowhere in the section, not only as a cell').not.toContain('Closed with their chat')
   })
 })
@@ -93,8 +88,7 @@ describe('served stays unrendered: it is derivable, not dropped', () => {
   })
 })
 
-// Where the section is drawn (Diagnostics, and no longer the Tools page) is read from the source by
-// toolServerConnectionsPlace.test.ts, a rail of its own, so these cases stay at the component's seam.
+// why: docs/architecture/testing.md#the-pool-section-is-drawn-on-diagnostics
 describe('it is a diagnostic, in people’s words', () => {
   it('every cell is in people’s words, with no hint to read', () => {
     const { container } = shown({ ...base, evicted: 1 })

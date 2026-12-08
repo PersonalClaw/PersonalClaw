@@ -41,7 +41,6 @@ describe('the Add form sends both fields', () => {
   it('says where each field goes', () => {
     expect(src).toContain('Saved as secrets, never in mcp.json or an export.')
     expect(src).toContain('<Field label="Other variables"')
-    // Other variables stay plaintext in mcp.json and go out with every export: its hint says a secret does not belong.
     expect(src, 'the Other variables hint says to keep secrets out')
       .toContain('Readable as written in mcp.json and in every export, so keep secrets out of here.')
   })

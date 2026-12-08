@@ -81,7 +81,7 @@ describe('on its card', () => {
     expect(item.answer.path).toBe('/api/workflows/runs/run-approval/confirm')
     render(<NeedsYouHarness />)
     await within(needsYou()).findByRole('button', { name: /^Allow/ })
-    // The marker the absent rows below read is on the pair an approval does draw: a vacuous marker would pass them all.
+    // why: docs/architecture/testing.md#the-yes-no-marker-is-not-vacuous
     expect(needsYou().querySelectorAll('[data-yes-no]'), 'the approval\'s Allow / Deny is the marked pair').toHaveLength(1)
     await userEvent.click(within(needsYou()).getByRole('button', { name: /^Allow/ }))
     await sentOnItsRoute(item, run, body)

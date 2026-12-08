@@ -3,18 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act } from '@testing-library/react'
 import type { ElementType } from 'react'
 
-// ── A dialog, a confirm, a toast and a switch come to rest without overshoot ─────────────────────
-//
-// Dialogs and destructive confirms entered on `physics.playful` (stiffness 420, damping 14: ratio
-// 0.34), so at the default bounciness they grew about 32% past their size and rang before they
-// settled; the toasts rose on 380/30 (ratio 0.77) or `playful`, and a switch's knob ran on 800/34
-// (ratio 0.60). The UI review's F1 (apple-design-motion § 4: "Start most UI at damping 1.0 …
-// Overshoot on a menu that just faded in feels wrong"), shown side by side before it was built.
-//
-// Now each enters on `spring.settle`: critically damped (ratio 1.0), response 0.3 s (stiffness
-// (2π / 0.3)² ≈ 439, damping 2√439 ≈ 41.9), at rest in about 0.4 s and never past it. Their start
-// positions are unchanged; only the spring is. Each surface is RENDERED, and the transition framer
-// was handed is recorded: `framer-motion` is wrapped so every `motion.*` logs its props.
+// why: docs/architecture/testing.md#a-dialog-comes-to-rest-without-overshoot
 
 const { rendered } = vi.hoisted(() => ({ rendered: [] as { tag: string; props: Record<string, unknown> }[] }))
 const sockets: Array<(m: { type: string; data: unknown }) => void> = []

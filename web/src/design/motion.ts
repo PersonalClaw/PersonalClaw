@@ -152,11 +152,10 @@ export const spring = {
   /** slow.spatial — soft, expressive */
   get spatialSlow(): Transition { return gated(SPATIAL_SLOW) },
   /** settle — a dialog, a confirm, a toast or a switch coming to rest: critically damped,
-   *  response 0.3 s, no overshoot (the UI review's F1; apple-design-motion § 4, "Start most UI at
-   *  damping 1.0"). `physics.playful` overshoots by about a third, which is right for something
-   *  the person threw and wrong for a sheet that just appeared: a confirm that wobbles undercuts
-   *  a delete. Fixed, like the tiers above: at damping 1.0 there is no overshoot for
-   *  `--bounciness` to scale. */
+   *  response 0.3 s, no overshoot (the UI review's F1). `physics.playful` overshoots by about a
+   *  third, which is right for something the person threw and wrong for a sheet that just
+   *  appeared: a confirm that wobbles undercuts a delete. Fixed, like the tiers above: at damping
+   *  1.0 there is no overshoot for `--bounciness` to scale. */
   get settle(): Transition { return gated(SETTLE) },
   /** effects — critically damped, no bounce (opacity/color/content).
    *
@@ -262,12 +261,12 @@ export const overlayEnter: Variants = {
   exit: () => ({ opacity: 0, transition: spring.effects }),
 }
 
-/** A raised sheet's way in and its way out, along one path (apple-design-motion § 7, "Enter
- *  and exit along the same path"): it rises from `from` and leaves to the very same values, so
- *  closing retraces opening. Modal, DialogShell, SnipOverlay and the update sheet spread it on
- *  the sheet; each keeps its own `transition`. They used to leave to `scale: 0.98, y: 6` whatever
- *  they rose from, so the way out was not the way in. Values only, no transition in them, so
- *  nothing here reads the reduced-motion gate at import (see `overlayEnter`). */
+/** A raised sheet's way in and its way out, along one path: it rises from `from` and leaves to
+ *  the very same values, so closing retraces opening. Modal, DialogShell, SnipOverlay and the
+ *  update sheet spread it on the sheet; each keeps its own `transition`. They used to leave to
+ *  `scale: 0.98, y: 6` whatever they rose from, so the way out was not the way in. Values only,
+ *  no transition in them, so nothing here reads the reduced-motion gate at import (see
+ *  `overlayEnter`). */
 export function samePath(from: { scale: number; y: number }): {
   initial: { opacity: number; scale: number; y: number }
   animate: { opacity: number; scale: number; y: number }

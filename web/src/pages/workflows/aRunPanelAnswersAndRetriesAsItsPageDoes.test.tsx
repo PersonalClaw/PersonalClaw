@@ -125,7 +125,6 @@ describe('an answer from the panel', () => {
   it('never carries the run opened before it: a new run shows only its own asks', async () => {
     const r = page('run:r-a')
     await within(await screen.findByRole('region', { name: 'deploy-a' })).findByText('Ship A?')
-    // The next run's asks are still being read when it opens.
     workflowContinuations.mockImplementation(() => new Promise(() => {}))
     r.show('run:r-b')
     const region = await screen.findByRole('region', { name: 'deploy-b' })
