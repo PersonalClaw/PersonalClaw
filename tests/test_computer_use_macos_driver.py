@@ -191,12 +191,12 @@ def _code(answer: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
-@_NEEDS_DARWIN
 def test_driver_host_resolves_the_macos_driver():
     """The whole point of the change: this returned ``None`` on every commit before it.
 
     ``resolve_driver`` resolves by import rather than by a capability flag, so this assertion
-    is the real one — it is the same call the ceilinged child makes.
+    is the real one — it is the same call the ceilinged child makes. It runs on every host: the
+    driver imports with no framework loaded, as this module's own import of it shows.
     """
     assert driver_host.resolve_driver("Darwin") is macos_driver
 
