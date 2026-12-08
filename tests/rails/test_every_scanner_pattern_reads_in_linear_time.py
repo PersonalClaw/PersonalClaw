@@ -4,6 +4,11 @@ A pattern that backtracks reads a long line in time that grows with its square o
 untrusted file under the 16 MB read limit holds an install scan for hours (#3852). Each pattern a
 scanner module holds at its top level runs on adversarial one-line texts of 4,000 and of 16,000
 characters: four times the text may take about four times as long, and the check fails past eight.
+Each pattern is a case of its own, named for the name that holds it alone, or for the table and
+the row that hold it, so the time one case takes stays the same as the modules add patterns, and
+the workers share the cases out. A pattern with more than SLICE probes is read in slices of them,
+each a case, and a case stops at its first slow probe: so no case holds most of the time the
+patterns take, and a pattern that backtracks fails by its own assertion, not by the time limit.
 
 The texts are longer than the windows the execution rules read in: their lookaheads read up to
 1,000 characters from where they start, and their possessive rests up to 4,000, reading each
@@ -19,7 +24,10 @@ A ratio over the limit is measured again, with more reads, before it is reported
 slow one quickest read, but a pattern that backtracks is over the limit every time. A ratio over the
 limit on a longer read of over a second is reported at once: a linear pattern's longer read stays
 well under a second unless its shorter one is near the 0.2 s it may take, and reading a pattern
-that backtracks that slowly nine times more would hold the test for half a minute.
+that backtracks that slowly nine times more would hold the test for half a minute. So a slow probe
+takes about 15 s at most, on a runner whose longer read lands just under a second; the three
+plants whose slow probe comes near that on CI carry caps of their own (PLANT_TIMEOUTS, listed in
+tests/timeout-marks.toml).
 
 The texts are the timing probe's tokens, repeated, and each pattern's own near misses: the start of
 its shortest match, cut short, repeated. A pattern has a shortest match for each alternative of
@@ -64,6 +72,7 @@ FLOOR = 0.005
 READS, AGAIN = 5, 9
 #: A read of the longer text slower than this, over the limit, is reported without reading again.
 SLOW = 1.0
+SLICE = 96
 _CANDIDATES = "a x1-/ .=:(|\\\"'"
 
 
@@ -103,14 +112,44 @@ def _pattern_names(module: str) -> list[str]:
     return names
 
 
+def _row_names(value: Any) -> dict[str, str]:
+    """The name each row of the table *value* gives the one pattern it holds, by that pattern's
+    source: a dict's key, or the string a tuple row starts with. A row with no name, or with more
+    than one pattern, gives none."""
+    if isinstance(value, dict):
+        rows = list(value.items())
+    elif isinstance(value, (list, tuple)):
+        rows = [(row[0], row) for row in value if isinstance(row, tuple) and row]
+    else:
+        return {}
+    named: dict[str, str] = {}
+    for row_name, row in rows:
+        held = _patterns(row)
+        if isinstance(row_name, str) and len(held) == 1:
+            named.setdefault(held[0].pattern, row_name)
+    return named
+
+
 def _timed() -> dict[str, tuple[str, re.Pattern[str]]]:
-    """Every pattern the modules hold, by its source, with the name it was found under."""
+    """Every pattern the modules hold, by its source, with the name it was found under: the first
+    name that holds it alone, if one does, else the first table that holds it, and the row's
+    name after a colon where that table names its rows."""
     found: dict[str, tuple[str, re.Pattern[str]]] = {}
+    alone: set[str] = set()
     for module in MODULES:
         loaded = importlib.import_module(module)
         for name in sorted(vars(loaded)):
-            for pattern in _patterns(getattr(loaded, name)):
-                found.setdefault(pattern.pattern, (f"{module}.{name}", pattern))
+            value = getattr(loaded, name)
+            held = _patterns(value)
+            rows = _row_names(value) if len(held) > 1 else {}
+            for pattern in held:
+                if len(held) == 1 and pattern.pattern not in alone:
+                    alone.add(pattern.pattern)
+                    found[pattern.pattern] = (f"{module}.{name}", pattern)
+                else:
+                    row = rows.get(pattern.pattern)
+                    where = f"{module}.{name}:{row}" if row else f"{module}.{name}"
+                    found.setdefault(pattern.pattern, (where, pattern))
     return found
 
 
@@ -283,17 +322,46 @@ def _over_the_limit(pattern: re.Pattern[str], head: str, token: str) -> str | No
     return f"x{first:.0f}, then x{long / max(short, 1e-9):.0f}, for four times the text"
 
 
-def test_every_scanner_pattern_reads_a_line_in_time_linear_in_its_length() -> None:
-    slow: list[str] = []
-    for name, pattern in sorted(_timed().values(), key=lambda found: found[0]):
-        for head, token in _probes(pattern):
-            why = _over_the_limit(pattern, head, token)
-            if why is not None:
-                text = f"{head!r} then {token!r}" if head else repr(token)
-                slow.append(f"{name} on {text}: {why}")
-    assert slow == [], "patterns that read a long line in more than linear time:\n" + "\n".join(
-        slow
-    )
+def _cases() -> list[Any]:
+    """The full read's cases. A name more than one pattern was found under numbers the later
+    ones, in the order of their sources. A pattern with more than SLICE probes is read in the
+    fewest runs of its sorted probes that hold at most SLICE each, as even in size as they can be,
+    each a case of its own."""
+    cases: list[Any] = []
+    count: dict[str, int] = {}
+    for name, pattern in sorted(_timed().values(), key=lambda found: (found[0], found[1].pattern)):
+        count[name] = count.get(name, 0) + 1
+        case = name if count[name] == 1 else f"{name}-{count[name]}"
+        probes = _probes(pattern)
+        k = max(1, -(-len(probes) // SLICE))
+        size = -(-len(probes) // k)
+        for j in range(k):
+            case_id = case if k == 1 else f"{case}/probes-{j + 1}-of-{k}"
+            part = tuple(probes[j * size : (j + 1) * size])
+            cases.append(pytest.param(case, pattern, part, id=case_id))
+    return cases
+
+
+@pytest.mark.parametrize(("name", "pattern", "probes"), _cases())
+def test_every_scanner_pattern_reads_a_line_in_time_linear_in_its_length(
+    name: str, pattern: re.Pattern[str], probes: tuple[tuple[str, str], ...]
+) -> None:
+    assert probes, f"{name} has no probe to read"
+    for head, token in probes:
+        why = _over_the_limit(pattern, head, token)
+        if why is not None:
+            text = f"{head!r} then {token!r}" if head else repr(token)
+            pytest.fail(
+                f"{name} ({pattern.pattern[:60]!r}) reads a long line in more than linear time,"
+                f" on {text}: {why}"
+            )
+
+
+PLANT_TIMEOUTS = {
+    "nested-runs": pytest.mark.timeout(60),
+    "the-quarantine-rule-unbounded": pytest.mark.timeout(60),
+    "the-archive-password-rule-unbounded": pytest.mark.timeout(60),
+}
 
 
 # Test list first: the new plants extend this test, the one that already plants a pattern
@@ -308,19 +376,25 @@ def test_every_scanner_pattern_reads_a_line_in_time_linear_in_its_length() -> No
         pytest.param(r"\bcat\s+x|\bdd\s+[^\n]*\bof=/dev/sd", id="a-later-alternative"),
         # two runs that each read the same flags: only a text that starts once, then repeats a
         # flag of the class's own, reaches it
-        pytest.param(r"\bzap:\s+(?:-\w+\s+)*-\w*[kq]\w*\s+(?:-\w+\s+)*done\b", id="nested-runs"),
+        pytest.param(
+            r"\bzap:\s+(?:-\w+\s+)*-\w*[kq]\w*\s+(?:-\w+\s+)*done\b",
+            id="nested-runs",
+            marks=PLANT_TIMEOUTS["nested-runs"],
+        ),
         # two install-instruction rules as they were before their gaps were bounded
         pytest.param(
             r"\bxattr\s+(?:-\w+\s+)*-\w*[dw]\w*\s+(?:-\w+\s+)*[\"']?com\.apple\.quarantine\b"
             r"|\bxattr\s+(?:-\w+\s+)*-\w*c\w*(?=\s|$)"
             r"|\bspctl\s+(?:--master-disable|--global-disable|--disable)\b",
             id="the-quarantine-rule-unbounded",
+            marks=PLANT_TIMEOUTS["the-quarantine-rule-unbounded"],
         ),
         pytest.param(
             r"\bunzip\s+(?:-\w+\s+)*-P\s*\S+"
             r"|\b7z[az]?\s+[ex]\b[^\n]*?\s-p\S*"
             r"|\bunrar\s+[ex]\b[^\n]*?\s-p\S+",
             id="the-archive-password-rule-unbounded",
+            marks=PLANT_TIMEOUTS["the-archive-password-rule-unbounded"],
         ),
         # a lookahead whose window is longer than the texts: square time on every text here
         pytest.param(
