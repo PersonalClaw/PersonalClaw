@@ -168,13 +168,15 @@ the shape one needs, and the two places it fell short, both measured before it w
   publish there (Okta serves `/oauth2/v1/keys`, Entra `/discovery/v2.0/keys`), so against most
   providers it would have fetched a 404 and refused everyone.
 
-**The front half exists in the gateway already.** A remote MCP server's OAuth sign-in
-(`src/personalclaw/mcp_oauth.py`) discovers an authorization server's endpoints through RFC 8414
-and OpenID configuration (`src/personalclaw/mcp_oauth.py::_server_metadata_urls`), runs the code
-flow with PKCE S256 and a single-use 256-bit `state`
-(`src/personalclaw/mcp_oauth.py::start_sign_in`), exchanges the code with the verifier
-(`src/personalclaw/mcp_oauth.py::finish_sign_in`), and sends every request through the egress
-guard under its own policy (`src/personalclaw/net/policy.py::mcp_sign_in_egress_policy`). It is
+**The front half exists in the gateway already.** PersonalClaw has one OAuth client
+(`src/personalclaw/oauth_client.py`), which a remote MCP server's sign-in
+(`src/personalclaw/mcp_oauth.py`) runs on, and an app's will. The MCP sign-in discovers an authorization
+server's endpoints through RFC 8414 and OpenID configuration
+(`src/personalclaw/mcp_oauth.py::_server_metadata_urls`); the client runs the code flow with PKCE
+S256 and a single-use 256-bit `state` (`src/personalclaw/oauth_client.py::authorization_url`) and
+exchanges the code with the verifier (`src/personalclaw/oauth_client.py::token_request`), and every
+request goes through the egress guard under the caller's policy
+(`src/personalclaw/net/policy.py::mcp_sign_in_egress_policy` for an MCP server). It is
 not an identity login — it obtains an access token for a resource and verifies no ID token, so the
 verifier and the `nonce` check are still new — but it is the precedent SSO-1 and SSO-4 should
 build on, not a second implementation of the same flow beside it.
