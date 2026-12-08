@@ -165,9 +165,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: ${{ matrix.python }}
           enable-cache: true
           prune-cache: true
@@ -278,9 +278,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: ${{ matrix.python }}
           enable-cache: true
           prune-cache: true
@@ -391,9 +391,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.12.15"
           enable-cache: true
           prune-cache: true
@@ -492,9 +492,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
@@ -590,9 +590,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: ${{ matrix.python }}
           enable-cache: true
           prune-cache: true
@@ -704,9 +704,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.12.15"
           enable-cache: true
           prune-cache: true
@@ -784,9 +784,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
@@ -870,9 +870,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: ${{ matrix.python }}
           enable-cache: true
           prune-cache: true
@@ -999,9 +999,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: ${{ matrix.python }}
           enable-cache: true
           prune-cache: true
@@ -1172,9 +1172,9 @@ jobs:
     # running there would prove something easier than what we ship.
     # The bare-current-Ubuntu leg: ubuntu:26.04, which `ubuntu:latest` named when this was
     # pinned, as its linux/amd64 manifest (this runner's platform) of index
-    # sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db. #4585's
+    # sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd. #4585's
     # scheduled refresh keeps it on the current Ubuntu release, as a reviewed change.
-    container: ubuntu:26.04@sha256:0d5255be560e2d2ddcfbfda88549e9e815ef29e7cd7fc62183d5709e6e2963c6
+    container: ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
     # Two `uv tool install`s plus a uv bootstrap. 20 covers a cold PyPI; it must not sit on a
     # runner for the default 360 when a host is black-holing packets.
     timeout-minutes: 20
@@ -1197,9 +1197,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           prune-cache: true
       # Each smoke is a POSIX script under tools/ci/, run as `sh <path>`: the one way
@@ -1237,7 +1237,7 @@ jobs:
           "$(uv python find "$PY")" tools/ci/breadth_evidence.py inputs --out "$RUNNER_TEMP/inputs.json" \
             --tree "${TREE:?freshness named no tree}" \
             --image "ubuntu:26.04" \
-            --image-version "sha256:0d5255be560e2d2ddcfbfda88549e9e815ef29e7cd7fc62183d5709e6e2963c6" \
+            --image-version "sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c" \
             --arch "$RUNNER_ARCH" \
             --python "$("$(uv python find "$PY")" -c 'import platform; print(platform.python_version())')" \
             --uv "$(uv --version | awk '{print $2}')" --node none \
@@ -1286,9 +1286,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.12.15"
           enable-cache: true
           prune-cache: true
@@ -1364,9 +1364,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
@@ -1451,9 +1451,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.12.15"
           enable-cache: true
           prune-cache: true
@@ -1536,9 +1536,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
@@ -1624,9 +1624,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.12.15"
           enable-cache: true
           prune-cache: true
@@ -1711,9 +1711,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
@@ -1794,9 +1794,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
@@ -1866,9 +1866,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.1"
+          version: "0.13.11"
           python-version: "3.13.16"
           enable-cache: true
           prune-cache: true
