@@ -263,6 +263,8 @@ import tempfile
 
 def test_a_nested_runs_temp(tmp_path_factory):
     own = os.path.realpath(tempfile.gettempdir())
+    given = os.path.realpath(os.environ["NESTED_PARENTS_TEMP"])
+    assert own == given, f"its temp {own} is not the one its parent gave it, {given}"
     base = os.path.realpath(tmp_path_factory.getbasetemp())
     assert base.startswith(own + os.sep), f"its basetemp {base} is outside its temp {own}"
 """
@@ -274,13 +276,17 @@ def test_a_pytest_a_test_starts_has_its_basetemp_in_its_own_temporary_folder(tmp
     the basetemp is in it, so the guard takes it as the nested run's own wherever the temporary
     folder is. 🔴 Red before: the children's folder was one beside the tests' own, the nested run's
     basetemp was outside it, and on a runner whose temporary folder is in its home every nested run
-    refused its basetemp as in the home (run 45813078059)."""
+    refused its basetemp as in the home (run 45813078059).
+
+    The child's temporary folder is the one this run gave it, never the machine's shared ``/tmp``
+    while this run's is another: a child that lost it would write its temporary files there."""
     import nested_pytest
 
     (tmp_path / "test_a_nested_runs_temp.py").write_text(_A_NESTED_RUNS_TEMP, encoding="utf-8")
     tests = str(Path(__file__).resolve().parent)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "PERSONALCLAW_"))}
     env["PYTHONPATH"] = os.pathsep.join([tests, env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+    env["NESTED_PARENTS_TEMP"] = os.environ["TMPDIR"]
     proc = subprocess.run(
         nested_pytest.argv(
             tmp_path,
