@@ -189,6 +189,9 @@ From `web/src/pages/settings/toolServerConnectionsPlace.test.ts:7`, the file's h
 The tool-server section is drawn on Diagnostics, and the Tools page no longer reads the pool.
 Split from toolServerConnections.test.tsx, which holds what the section shows and stays quick at
 the component's seam. This case reads two page sources, so it is a rail over the tree, and deep.
+The rail reads the Tools page's own text only, so a quick render holds that half too:
+`pages/tools/theLastToolsFocusRingIsNotCut.test.tsx` draws the page with servers in the pool and
+finds no pool read and no section.
 
 ### the-pool-read-left-the-tools-page
 

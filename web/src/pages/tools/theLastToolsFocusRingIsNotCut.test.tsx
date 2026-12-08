@@ -11,6 +11,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
+const { poolStats } = vi.hoisted(() => ({
+  poolStats: vi.fn(() =>
+    Promise.resolve({ configured_servers: 4, live_connections: 2, spawns: 3, served: 9 })),
+}))
+
 vi.mock('../../lib/api', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   api: {
@@ -23,7 +28,7 @@ vi.mock('../../lib/api', async (orig) => ({
     }),
     mcpServers: () => Promise.resolve([]),
     importableMcp: () => Promise.resolve({ servers: [], unreadable: [] }),
-    mcpPoolStats: () => Promise.resolve({}),
+    mcpPoolStats: poolStats,
     toolGroups: () => Promise.resolve(null),
     mcpElicitationServers: () => Promise.resolve([] as string[]),
   },
@@ -31,7 +36,7 @@ vi.mock('../../lib/api', async (orig) => ({
 
 const { ToolsPage } = await import('./ToolsPage')
 
-beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
+beforeEach(() => { sessionStorage.clear(); localStorage.clear(); poolStats.mockClear() })
 
 /** The classes that clip vertically: overflow hidden or clip on both axes, or on the vertical one,
  *  plain or behind a variant (`md:`, `@xl:`, `hover:`), which clips at that width or state. */
@@ -62,5 +67,17 @@ describe('#/tools keeps the last row\'s focus ring whole', () => {
       if (hits.length) cutters.push(`<${el.tagName.toLowerCase()}> ${hits.join(' ')}`)
     }
     expect(cutters, 'a vertical clip between the button and the page').toEqual([])
+  })
+})
+
+describe('#/tools leaves the tool server pool to Diagnostics', () => {
+  // closest: "nothing between a tool's button and the page clips it vertically"; not extended
+  // because that test reads the last row's ring, and this one what the page reads and draws
+  it('never reads the pool and draws no Tool server connections section, with servers in it', async () => {
+    render(<ToolsPage query={{}} setQuery={() => {}} />)
+    await screen.findByText('artifact_save')
+    expect(screen.queryByRole('heading', { name: 'Tool server connections' })).toBeNull()
+    expect(screen.queryByText(/tool server connections/i)).toBeNull()
+    expect(poolStats).not.toHaveBeenCalled()
   })
 })

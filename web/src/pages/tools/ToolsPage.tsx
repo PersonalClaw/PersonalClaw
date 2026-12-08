@@ -135,7 +135,6 @@ interface ToolsIndexData {
   /** Every tool the import list can look in, and whether this read did: only those turned on in
    *  Settings › Security, since this read names none. Absent from a copy cached before it existed. */
   importTools?: ImportableTool[]
-  /** `null` when the pool could not be read: the tile is then not drawn at all. */
   groups: ToolGroupsData | null
   // The names of servers granted `elicitation/create` — the per-server right to
   // interrupt a tool call and ask the user a question. Empty on a fresh install; `null` when
