@@ -1,5 +1,6 @@
 """``tier`` (tools/ci/tier.py) on planted trees: how a module's tier and module are read, which
-deep tests a change runs, what a release cut adds, and how a run reports and exits.
+deep tests a change runs, what a release cut adds, how a run hands pytest its files, and how a
+run reports and exits.
 
 Test list first: the closest existing test is ``tests/test_ci_select.py``, which plants trees for
 ``tools.ci select`` and reads them with select's own parser. It is not extended because it holds
@@ -16,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import shard_list
 
 from tools.ci import security_gaps, select, tier
 
@@ -409,6 +411,12 @@ def test_quick_runs_every_quick_module_but_a_packages_own(
     steps = _plan(tier.Ask("quick"), tmp_path, monkeypatch)
     assert _files(steps) == ["tests/test_memory_quick.py", "tests/rails/test_quick_tree.py"]
     assert [s.half for s in steps] == ["py"]
+    # It collects from tests and names its files in the hook's list, as CI's suites do, never as
+    # arguments, which pytest would walk the folders again for, one by one.
+    (step,) = steps
+    assert step.argv[-1] == tier.COLLECT_FROM == "tests"
+    assert step.list_option == tier.SHARD_LIST == shard_list.OPTION
+    assert not set(step.paths) & set(step.argv)
 
 
 def test_a_release_cut_adds_every_deep_rail_to_what_changed_since_its_tag(
@@ -479,6 +487,38 @@ def test_a_run_reports_each_step_and_exits_with_the_worst_code(
     assert lines[0].startswith("tier: quick py files=0 wall=") and lines[0].endswith(" rc=0")
     assert lines[1].startswith("tier: quick web files=0 wall=") and lines[1].endswith(" rc=3")
     assert lines[2] == "tier: quick idle files=0 wall=0 rc=0 (nothing to run)"
+
+
+def test_a_run_hands_its_files_to_pytest_in_a_list_kept_for_the_run_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The step's files go to its list option in a file written for the run, which the command
+    reads while it runs and which is gone after; a dry run prints the same command and the files.
+    The option and its file are one argument: given as two, pytest takes the file's path as a
+    place to look for its rootdir and config before it knows the option, and a list under another
+    checkout runs with that checkout's config and package.
+    The closest test, the worst-code one above, holds the exit codes and lines, not the argv."""
+    seen = tmp_path / "seen.txt"
+    read = (
+        "import pathlib, sys; (given,) = [a for a in sys.argv if a.startswith('--list')]; "
+        "listed = pathlib.Path(given.removeprefix('--list=')); "
+        f"pathlib.Path({str(seen)!r}).write_text(given + '\\n' + listed.read_text())"
+    )
+    files = ("tests/test_a.py", "tests/sub/test_b.py")
+    step = tier.Step(
+        "py", "quick", (sys.executable, "-c", read, "tests"), str(tmp_path), 2, files, "--list"
+    )
+    monkeypatch.setattr(tier, "HALVES", {"py": lambda ask, root: [step]})
+    assert tier.run(tier.Ask("quick"), tmp_path) == 0
+    given, *lines = seen.read_text(encoding="utf-8").splitlines()
+    assert given.startswith("--list=/"), given
+    assert lines == list(files)
+    assert not Path(given.removeprefix("--list=")).exists()
+    capsys.readouterr()
+    assert tier.run(tier.Ask("quick"), tmp_path, dry=True) == 0
+    shown, *named = capsys.readouterr().out.splitlines()
+    assert shown.endswith(" tests --list=<the files below>")
+    assert named == list(files)
 
 
 def test_a_step_ended_by_a_signal_fails_the_run(
