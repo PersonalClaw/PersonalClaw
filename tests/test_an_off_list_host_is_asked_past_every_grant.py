@@ -322,7 +322,9 @@ async def _background(request: LLMEvent):
     ctx = _mock_ctx_builder()
     ctx.hooks.on_tool_call = MagicMock(return_value=ToolHookResult.allow())
     ctx.hooks.auto_approve_subagent_tools = False
-    relayed = AsyncMock(return_value=False)
+    from personalclaw.approval_grants import person_relay
+
+    relayed = person_relay(AsyncMock(return_value=False))  # the gateway's relay, to a person
     manager = SubagentManager(
         sessions=sessions, ctx_builder=ctx, is_yolo=lambda: False, on_tool_approval=relayed
     )

@@ -858,7 +858,8 @@ class GatewayOrchestrator(GatewayAutonudge):
             # own grant, and one that does not is refused rather than waved through.
             return ToolDecision(False, "rejected", approval_grants.NO_SURFACE)
 
-        return _approve
+        # A person's relay: what no grant answers above is put to a person, or refused.
+        return approval_grants.person_relay(_approve)
 
     def _asking_folder(self, request_id: str, asked_in: str) -> str:
         """The folder the command of the call *request_id* runs in: the folder of the agent that
@@ -3004,16 +3005,22 @@ class GatewayOrchestrator(GatewayAutonudge):
             # resolves to HEADLESS and its approval ("hook_based") maps to
             # HOOK_BASED — the unattended heartbeat resolves through HEADLESS by
             # construction. The deny-list and
-            # her blocking hooks come first, an operator's pattern approves what it names,
-            # and what neither answers is approved by the task's own Allow, never by a call
-            # no hook named: nobody is asked, and nothing waits on an unanswerable prompt.
+            # the operator's blocking hooks come first, an operator's pattern approves what it
+            # names, and what neither answers is approved by the task's own Allow: nobody is
+            # asked, and nothing waits on an unanswerable prompt. A call only a person may answer
+            # (`run_bounds.put_to_a_person`) is refused before the Allow is asked, since the
+            # Allow is no person's relay (`llm_helpers._resolve_permission`).
             from personalclaw.guardrails.policy import approval_policy_for_session
 
             async def _the_tasks_allow(event: LLMEvent) -> ToolDecision:
-                """The owner allowed this task to run with her agent's tools, with nobody
+                """The owner allowed this task to run with the agent's tools, with nobody
                 watching (`heartbeat.consent`): its calls are approved on that yes, held to
-                the operator ceiling."""
-                allowed = approval_grants.stands(
+                the operator ceiling, but never one only a person may answer."""
+                if run_bounds.put_to_a_person(
+                    event, session_key=session_key, cwd=run_bounds.runtime_folder(client)
+                ):
+                    return ToolDecision(False, "rejected", "run_bounds")
+                allowed = approval_grants.stands_for_work(
                     approval_grants.HEARTBEAT_TASK,
                     caller=session_key,
                     subject=str(event.title or "")[:80],
@@ -3044,6 +3051,7 @@ class GatewayOrchestrator(GatewayAutonudge):
                 hooks=self.ctx_builder.hooks,
                 on_tool_approval=_the_tasks_allow,
                 on_complete=_hb_usage,
+                session_key=session_key,
             )
 
             # A model out of output room says so (`llm.events`): before it answered, in place of

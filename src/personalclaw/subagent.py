@@ -403,6 +403,11 @@ def _is_native(client: object) -> "TypeGuard[NativeAgentRuntime]":
 
 
 class ToolApprovalCallback(Protocol):
+    """Answers a subagent's tool call that no grant answered (``on_tool_approval``, and what
+    ``on_tool_approval_factory`` returns). A call only a person may answer
+    (``run_bounds.put_to_a_person``) is handed only to a person's relay
+    (``approval_grants.person_relay``); with any other callback it is refused unasked."""
+
     async def __call__(
         self, event: LLMEvent, parent_session_key: str = ""
     ) -> "bool | ToolDecision":
@@ -2158,8 +2163,33 @@ class SubagentManager:
                         )
                         await self._fire_granted(info, event, grant, call_inputs)
                         continue
-                    if self._on_tool_approval_factory:
-                        approve_cb = self._on_tool_approval_factory(info)
+                    approve_cb = (
+                        self._on_tool_approval_factory(info)
+                        if self._on_tool_approval_factory
+                        else None
+                    )
+                    # A call only a person may answer goes only to a person's relay
+                    # (`approval_grants.person_relay`). Any other callback answers by itself, as a
+                    # grant does, and no grant answers it: it is refused here, as with no callback.
+                    asker = approve_cb if approve_cb is not None else self._on_tool_approval
+                    if (
+                        to_a_person
+                        and asker is not None
+                        and not approval_grants.relays_to_a_person(asker)
+                    ):
+                        tier.refused(
+                            call_id,
+                            event.title or "",
+                            "only a person may allow it, and nobody was there to ask",
+                            limit=True,
+                        )
+                        await refuse(
+                            decided_by="run_bounds",
+                            error="run_bounds",
+                            metadata={"subagent_id": info.id, "reason": "run_bounds"},
+                        )
+                        continue
+                    if approve_cb is not None:
                         with self._waiting_for_owner(info, event.title or ""):
                             decision = decision_of(await approve_cb(event))
                     elif self._on_tool_approval:
