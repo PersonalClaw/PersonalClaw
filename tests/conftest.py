@@ -6,6 +6,7 @@ import hashlib
 import importlib
 import inspect
 import itertools
+import math
 import os
 import re
 import shutil
@@ -1046,6 +1047,69 @@ def _package_runs_from_a_wheel(monkeypatch):
     ``src/personalclaw`` (last patch wins). Nothing is created: a ``site-packages`` path is not
     a checkout whether or not it exists."""
     monkeypatch.setattr("personalclaw.self_update._package_dir", lambda: _WHEEL_PACKAGE_DIR)
+
+
+_UPDATE_CHECKS = "personalclaw.dashboard.handlers.updates"
+
+
+class _LoadsWithNoUpdateCheckDue:
+    """A ``sys.meta_path`` finder that loads the update-check module with no automatic check due.
+
+    The module starts its ``_last_update_check`` at 0.0, "never checked". ``GET /api/status``
+    starts an automatic check in the background whenever one is due, so with 0.0 a status read
+    reaches GitHub. This finder finds nothing itself: the rest of ``sys.meta_path`` finds the
+    module as usual, and once the module has run, this sets its ``_last_update_check`` to
+    ``math.inf``, from which no check is ever due. That holds wherever the module is first
+    loaded, at collection or inside a test that imports the dashboard itself, and for a copy
+    popped and imported again or reloaded. Every other name is left to the finders after it."""
+
+    def find_spec(self, name, path=None, target=None):
+        if name != _UPDATE_CHECKS:
+            return None
+        for finder in sys.meta_path:
+            find = getattr(finder, "find_spec", None)
+            if finder is self or find is None:
+                continue
+            spec = find(name, path, target)
+            if spec is not None:
+                break
+        else:
+            return None
+        if spec.loader is None:
+            return spec
+        run = spec.loader.exec_module
+
+        def exec_module(module):
+            run(module)
+            module._last_update_check = math.inf
+
+        spec.loader.exec_module = exec_module
+        return spec
+
+
+sys.meta_path.insert(0, _LoadsWithNoUpdateCheckDue())
+
+
+@pytest.fixture(autouse=True)
+def _no_update_check_is_due_unless_the_test_says_so(monkeypatch):
+    """No automatic update check is due in a test unless the test sets ``_last_update_check``.
+
+    With the module's own 0.0, the first status read in a worker started a real check, whichever
+    test read it first. On CI, where GitHub's name resolves to a loopback address, the port guard
+    refused it and failed that test at teardown, in its shard and alone; once an earlier status
+    read had set the time, it passed. Where GitHub resolves to its own address, the guard lets
+    the check through, and it reaches GitHub. A check the owner asks for, and the gateway's
+    start-up check, still run and set the time, which would carry into the next test. So every
+    test that finds the module loaded starts with ``_last_update_check`` at ``math.inf``, and a
+    test that wants a due check sets it itself (0.0, or a time long enough ago): its patch comes
+    after this one and wins.
+
+    The module is not imported here: it loads the whole dashboard, ``numpy`` and ``faiss`` with
+    it, which a test that never touches the dashboard does not hold. A test that loads it itself
+    gets the same start from ``_LoadsWithNoUpdateCheckDue``."""
+    updates = sys.modules.get(_UPDATE_CHECKS)
+    if updates is not None:
+        monkeypatch.setattr(updates, "_last_update_check", math.inf)
 
 
 @pytest.fixture
