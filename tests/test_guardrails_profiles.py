@@ -39,8 +39,6 @@ def test_headless_is_read_only_by_construction():
     assert INTERACTIVE.tool_grants == "read_write"
 
 
-#: A key of every kind ``session_keys`` names, the dashboard's form of a key of a wrapped kind and
-#: of an unwrapped one, and a chat's own names, with whether anybody watches the work it names.
 UNATTENDED_CASES = [
     ("cron:job1", True),
     ("subagent:abc", True),
@@ -83,8 +81,7 @@ def test_is_unattended_session(session_key, unattended):
 
 
 def test_the_unattended_cases_name_every_kind_and_each_wrapped_form():
-    """Closest: ``test_is_unattended_session``, not extended: it reads one key per row, and this
-    reads that the rows reach every kind, and every wrapped kind in the dashboard's form too."""
+    # closest: test_is_unattended_session; not extended because it asserts one key per row
     from personalclaw import session_keys
 
     keys = [key for key, _ in UNATTENDED_CASES]
