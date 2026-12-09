@@ -146,7 +146,7 @@
     - text: Nothing to do — no deficits measured.
   - region "Diagnostics":
     - heading "Diagnostics" [level=#]
-    - paragraph: How long the gateway keeps work waiting, a live tail of its own log, and the backend log level. Nothing here changes your data — the level is the only setting it writes, and it persists across restarts.
+    - paragraph: How long the gateway keeps work waiting, its tool server connections, a live tail of its own log, and the backend log level. Nothing here changes your data — the level is the only setting it writes, and it persists across restarts.
     - heading "How long the gateway keeps work waiting" [level=#]
     - paragraph: "When pages are slow to fill, this says why: work holding the gateway's loop, or work waiting for one of its worker threads. The last minute and the last ten."
     - group "The gateway’s loop":

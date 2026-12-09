@@ -30,7 +30,6 @@
     - radio "Learning" [checked]
     - radio "Tools"
     - radio "Prompts"
-    - radio "Apps"
     - radio "Store"
   - heading "Learning" [level=#]
   - button "Refresh"

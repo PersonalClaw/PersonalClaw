@@ -30,7 +30,6 @@
     - radio "Learning"
     - radio "Tools"
     - radio "Prompts" [checked]
-    - radio "Apps"
     - radio "Store"
   - heading "Prompts" [level=#]
   - searchbox "Search prompts"
