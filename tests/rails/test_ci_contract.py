@@ -15465,20 +15465,30 @@ def _jobs_running_web_unit(root: Path, ids: set[str]) -> list[tuple[str, str]]:
     could set the run's environment: the workflow's env, and the job as written with each local
     action's steps it calls (an env at any level, an assignment on the line, or a write to
     ``$GITHUB_ENV``)."""
-    actions = local_actions.action_files(_tree(root))
+    actions = local_actions.actions_at(root)
     found: list[tuple[str, str]] = []
     workflows = [*root.glob(".github/workflows/*.yml"), *root.glob(".github/workflows/*.yaml")]
     for path in sorted(workflows):
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        workflow = _parsed_workflow(path.read_text(encoding="utf-8"))
         for job_id, job in (workflow.get("jobs") or {}).items():
             if not isinstance(job, dict):
                 continue
             steps = [step for _i, step in local_actions.expand(job.get("steps") or [], actions)]
             if not any(_may_run_web_unit(str(step.get("run", "")), ids) for step in steps):
                 continue
-            text = yaml.safe_dump({"env": workflow.get("env"), "job": job, "steps": steps})
+            text = yaml.dump(
+                {"env": workflow.get("env"), "job": job, "steps": steps}, Dumper=_DUMPER
+            )
             found.append((f"{path.name} job {job_id}", text))
     return found
+
+
+_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
+
+
+@functools.lru_cache(maxsize=64)
+def _parsed_workflow(text: str) -> dict[str, Any]:
+    return yaml.load(text, Loader=_LOADER) or {}
 
 
 def _tier_left_out(root: Path) -> None:
