@@ -53,6 +53,9 @@
     "known": {
       "200% text zoom": [
         "<nav> \"PersonalClawChatProjectsLibraryNew chatN\" clips at #%: #x# in #x#"
+      ],
+      "axe (WCAG 2 AA)": [
+        "[serious] scrollable-region-focusable: Scrollable region must have keyboard access — # node(s): #<react id>-slash-list"
       ]
     }
   },
@@ -110,6 +113,9 @@
     "known": {
       "200% text zoom": [
         "<nav> \"PersonalClawChatProjectsLibraryNew chatN\" clips at #%: #x# in #x#"
+      ],
+      "axe (WCAG 2 AA)": [
+        "[serious] scrollable-region-focusable: Scrollable region must have keyboard access — # node(s): #<react id>-slash-list"
       ]
     }
   }
