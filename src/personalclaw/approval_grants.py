@@ -471,11 +471,12 @@ def _her_watched_chat(session_key: str) -> bool:
     """Whether *session_key* is a chat of hers in the dashboard's own form (``dashboard:`` and a
     chat's name), which someone watches: never another kind's work run as a dashboard chat."""
     from personalclaw import session_keys as keys
+    from personalclaw.guardrails.policy import is_unattended_session
 
     if keys.judged_kind(session_key) is not keys.DASHBOARD or session_key == keys.DASHBOARD_UI:
         return False
     inner = keys.kind_of(session_key[len(keys.DASHBOARD.prefix) :])
-    return inner in (None, keys.CHAT) and not keys.is_unattended(session_key)
+    return inner in (None, keys.CHAT) and not is_unattended_session(session_key)
 
 
 #: A URL as a command spells it: a scheme, then everything to a blank or a quote.

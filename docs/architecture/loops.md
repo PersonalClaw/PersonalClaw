@@ -401,7 +401,7 @@ sessions ask a person, and their spend still counts against the cap. A loop crea
 (`POST /api/loops` without `attended`, an agent's `code_project_create`) is Attended.
 
 Every check of whether anybody watches a piece of work reads the Mode too, by the key the work runs
-under (`posture.unattended_by_key`, which `session_keys.is_unattended` asks for a loop's session in
+under (`posture.unattended_by_key`, which `guardrails.policy.is_unattended_session` asks for a loop's session in
 either form: `loop-<id>`, and `dashboard:loop-<id>`, which its tools run under). An Unattended loop's
 sessions are refused a command that would stop or restart PersonalClaw, resolve the headless safety
 profile and are held to the autonomy ladder's ceiling for work nobody watches, and a subagent one

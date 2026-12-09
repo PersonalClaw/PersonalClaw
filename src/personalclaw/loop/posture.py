@@ -21,8 +21,8 @@ is the cautious reading of both halves: its sessions ask a person, and their spe
 against the cap.
 
 Every check of whether anybody watches a piece of work reads the Mode too, by the key the work
-runs under (:func:`unattended_by_key`, which ``session_keys.is_unattended`` asks for a loop's
-sessions): an Unattended loop's sessions are refused a command that would stop or restart
+runs under (:func:`unattended_by_key`, which ``guardrails.policy.is_unattended_session`` asks for
+a loop's sessions): an Unattended loop's sessions are refused a command that would stop or restart
 PersonalClaw, resolve the safety profile of work nobody watches and are held to the autonomy
 ladder's ceiling for it, as a scheduled job's are, and an Attended loop's are judged as a chat
 someone is in. There the cautious reading of a Mode that cannot be read is the other one: nobody is
