@@ -858,7 +858,6 @@ class GatewayOrchestrator(GatewayAutonudge):
             # own grant, and one that does not is refused rather than waved through.
             return ToolDecision(False, "rejected", approval_grants.NO_SURFACE)
 
-        # A person's relay: what no grant answers above is put to a person, or refused.
         return approval_grants.person_relay(_approve)
 
     def _asking_folder(self, request_id: str, asked_in: str) -> str:

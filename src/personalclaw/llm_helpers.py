@@ -108,9 +108,7 @@ async def stream_and_collect(
         hooks: The HookManager the deny-list is read from (the gateway's own when ``None``), and
             whose auto-approve patterns answer a call under HOOK_BASED.
         on_chunk: Optional callback invoked with each text chunk (for progress).
-        on_tool_approval: Optional async callback for interactive approval. A call only a
-            person may answer (``run_bounds.put_to_a_person``) is handed to it only when it is a
-            person's relay (``approval_grants.person_relay``), and is refused otherwise.
+        on_tool_approval: Optional async callback asked to approve a call (``_resolve_permission``).
         on_complete: Optional callback invoked with the terminal ``EVENT_COMPLETE`` event (which
             carries the turn's token counts + cost) just before the text is returned — the seam the
             cost/token ledger's non-``run_chat`` write-sites use. A turn that ends in an error hands
