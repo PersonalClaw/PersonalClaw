@@ -22,6 +22,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.quick
+
 SRC = Path(__file__).resolve().parents[2] / "src" / "personalclaw"
 
 #: The parameters an approval callback is handed over as.
