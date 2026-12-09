@@ -491,6 +491,57 @@ def test_a_step_ended_by_a_signal_fails_the_run(
     assert capsys.readouterr().out.rstrip().endswith(" rc=137")
 
 
+def test_a_step_whose_tool_is_not_installed_stops_its_half_with_the_command_to_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ran = tmp_path / "ran"
+    ran.mkdir()
+    (tmp_path / "web").mkdir()
+
+    def step(half: str, label: str, needs: tuple[str, ...] = ()) -> tier.Step:
+        code = f"open({str(ran / label)!r}, 'w').close()"
+        argv = (sys.executable, "-c", code)
+        return tier.Step(half, label, argv, str(tmp_path / "web"), 0, needs=needs)
+
+    halves = {
+        "web": lambda ask, root: [step("web", "first", ("vitest",)), step("web", "second")],
+        "desktop": lambda ask, root: [step("desktop", "other")],
+    }
+    monkeypatch.setattr(tier, "HALVES", halves)
+    assert tier.run(tier.Ask("quick"), tmp_path) == 2
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == (
+        "tier: quick web rc=2: vitest is not installed in this clone: run `npm ci` at the"
+        " repository root first"
+    )
+    assert lines[1] == "tier: quick web NOT RUN: second (vitest is not installed)"
+    assert sorted(p.name for p in ran.iterdir()) == ["other"]
+    tools = tmp_path / "node_modules" / ".bin"
+    tools.mkdir(parents=True)
+    (tools / "vitest").touch()
+    assert tier.run(tier.Ask("quick"), tmp_path) == 0
+    assert sorted(p.name for p in ran.iterdir()) == ["first", "other", "second"]
+
+
+def test_a_failed_gate_stops_its_halfs_later_steps_and_no_other_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def step(half: str, label: str, code: int, gate: bool = False) -> tier.Step:
+        argv = (sys.executable, "-c", f"raise SystemExit({code})")
+        return tier.Step(half, label, argv, str(tmp_path), 0, gate=gate)
+
+    halves = {
+        "e2e": lambda ask, root: [step("e2e", "check", 2, gate=True), step("e2e", "smoke", 0)],
+        "desktop": lambda ask, root: [step("desktop", "fails", 3), step("desktop", "after", 0)],
+    }
+    monkeypatch.setattr(tier, "HALVES", halves)
+    assert tier.run(tier.Ask("quick"), tmp_path) == 3
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("tier: quick e2e files=0 wall=") and lines[0].endswith(" rc=2")
+    assert lines[1] == "tier: quick e2e NOT RUN: smoke (check failed)"
+    assert lines[2].endswith(" rc=3") and lines[3].endswith(" rc=0"), lines[2:]
+
+
 def test_a_release_cut_with_nothing_changed_still_runs_every_deep_rail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
