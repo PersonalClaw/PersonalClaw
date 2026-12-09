@@ -154,7 +154,7 @@ async def test_a_heartbeat_task_refuses_a_call_only_a_person_may_answer(case, fo
     client.reject_tool.assert_awaited_once_with("req-1")
     rows = _rows(audit)
     assert [(r["outcome"], r["metadata"]["decided_by"]) for r in rows] == [("denied", "run_bounds")]
-    assert rows[0]["session_key"] == _task_key()
+    assert rows[0]["session_key"] == ""
 
 
 @pytest.mark.asyncio
@@ -162,7 +162,7 @@ async def test_a_heartbeat_tasks_own_allow_refuses_a_call_only_a_person_may_answ
     folder, monkeypatch
 ):
     """The task's Allow, asked about a call only a person may answer, refuses it itself; it still
-    approves a call no grant is barred from. The turn runs in the task's own session."""
+    approves a call no grant is barred from. The turn is handed no session key."""
     client = _client(folder, LLMEvent(kind=EVENT_COMPLETE))
     orch = _orchestrator(monkeypatch, client)
     streamed = AsyncMock(return_value="done")
@@ -170,7 +170,7 @@ async def test_a_heartbeat_tasks_own_allow_refuses_a_call_only_a_person_may_answ
         await orch._run_heartbeat_task("tidy the notes", "")
 
     asked = streamed.await_args.kwargs
-    assert asked["session_key"] == _task_key()
+    assert "session_key" not in asked
     allow = asked["on_tool_approval"]
     assert not approval_grants.relays_to_a_person(allow)
     for case in CASES:

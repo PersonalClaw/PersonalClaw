@@ -3050,7 +3050,6 @@ class GatewayOrchestrator(GatewayAutonudge):
                 hooks=self.ctx_builder.hooks,
                 on_tool_approval=_the_tasks_allow,
                 on_complete=_hb_usage,
-                session_key=session_key,
             )
 
             # A model out of output room says so (`llm.events`): before it answered, in place of
