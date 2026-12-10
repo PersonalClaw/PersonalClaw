@@ -15,18 +15,26 @@ census reads every ``on_tool_approval`` and ``on_tool_approval_factory`` handed 
 
 A callback handed on under its own parameter's name is its caller's, and is read where that caller
 hands it over.
+
+The census reads ``src`` through the source index (``tests/source_index.py``), whose one parse a
+worker makes outside every test's time limit, and walks each module once. A planted or changed
+module is parsed from its own text.
 """
 
 from __future__ import annotations
 
 import ast
+import functools
+from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
+import source_index
 
 pytestmark = pytest.mark.quick
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "personalclaw"
+SRC = source_index.REPO / "src" / "personalclaw"
 
 #: The parameters an approval callback is handed over as.
 PARAMS = frozenset({"on_tool_approval", "on_tool_approval_factory"})
@@ -61,13 +69,51 @@ def _called(node: ast.Call) -> str:
     return func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
 
 
+class _Read(NamedTuple):
+    """One module's calls, assignments and function definitions, in walk order."""
+
+    calls: tuple[ast.Call, ...]
+    assigns: tuple[ast.Assign, ...]
+    defs: tuple[ast.FunctionDef | ast.AsyncFunctionDef, ...]
+
+
+@functools.cache
+def _indexed() -> dict[str, Path]:
+    """Each module of src, relative to it, and its path in the source index."""
+    return {path.relative_to(SRC).as_posix(): path for path in source_index.package_files()}
+
+
+@functools.cache
+def _read(module: str, text: str) -> _Read:
+    """*module* as *text*: the source index's tree when *text* is the module's own, else its
+    own parse; walked once."""
+    path = _indexed().get(module)
+    if path is not None and source_index.text(path) == text:
+        tree = source_index.tree(path)
+    else:
+        tree = ast.parse(text)
+    calls: list[ast.Call] = []
+    assigns: list[ast.Assign] = []
+    defs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            calls.append(node)
+        elif isinstance(node, ast.Assign):
+            assigns.append(node)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            defs.append(node)
+    return _Read(tuple(calls), tuple(assigns), tuple(defs))
+
+
 def handed_over(tree: ast.AST) -> set[tuple[str, str]]:
     """Each (parameter, callback as written) *tree* hands over. ``None`` is no callback, and one
     handed on under its own parameter's name is read at its caller."""
+    return _handed_over(node for node in ast.walk(tree) if isinstance(node, ast.Call))
+
+
+def _handed_over(calls: Iterable[ast.Call]) -> set[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
+    for node in calls:
         callee = _called(node)
         given = [(kw.arg, kw.value) for kw in node.keywords if kw.arg in PARAMS]
         if callee in POSITIONS:
@@ -87,10 +133,10 @@ def handed_over(tree: ast.AST) -> set[tuple[str, str]]:
     return found
 
 
-def _bound_from_a_maker(tree: ast.AST, name: str) -> bool:
+def _bound_from_a_maker(assigns: Iterable[ast.Assign], name: str) -> bool:
     makers = set(RELAY_MAKERS.values())
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+    for node in assigns:
+        if isinstance(node.value, ast.Call):
             if _called(node.value) in makers and any(
                 isinstance(t, ast.Name) and t.id == name
                 for target in node.targets
@@ -107,10 +153,10 @@ def _marks(node: ast.AST) -> list[ast.Call]:
 def census(sources: dict[str, str]) -> list[str]:
     """What breaks the rule in *sources* (each module of src, relative to it, and its text)."""
     problems: list[str] = []
-    trees = {module: ast.parse(text) for module, text in sources.items()}
+    read = {module: _read(module, text) for module, text in sources.items()}
     seen: set[tuple[str, str, str]] = set()
-    for module, tree in sorted(trees.items()):
-        for param, callback in sorted(handed_over(tree)):
+    for module in sorted(read):
+        for param, callback in sorted(_handed_over(read[module].calls)):
             seen.add((module, param, callback))
             what = HANDED_OVER.get((module, param, callback))
             if what is None:
@@ -118,31 +164,29 @@ def census(sources: dict[str, str]) -> list[str]:
                     f"{module}: {param}={callback} is handed over, and is neither a person's "
                     "relay nor listed as unattended in HANDED_OVER"
                 )
-            elif what == RELAY and not _bound_from_a_maker(tree, callback):
+            elif what == RELAY and not _bound_from_a_maker(read[module].assigns, callback):
                 problems.append(
                     f"{module}: {callback} is listed as a person's relay, but is not bound from "
                     f"a relay maker ({sorted(RELAY_MAKERS.values())})"
                 )
     for gone in sorted(set(HANDED_OVER) - seen):
         problems.append(f"{gone} is listed in HANDED_OVER but no longer handed over")
-    for module, tree in sorted(trees.items()):
+    for module in sorted(read):
         if module == "approval_grants.py":
             continue
+        defs = read[module].defs
         maker = RELAY_MAKERS.get(module, "")
         inside: set[int] = set()
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == maker:
+        for node in defs:
+            if node.name == maker:
                 returned = [r for r in ast.walk(node) if isinstance(r, ast.Return)]
                 if not any(_marks(r) for r in returned):
                     problems.append(f"{module}: {maker} returns a relay it does not mark")
                 inside |= {id(call) for call in _marks(node)}
-        if maker and not any(
-            isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == maker
-            for n in ast.walk(tree)
-        ):
+        if maker and not any(node.name == maker for node in defs):
             problems.append(f"{module}: the relay maker {maker} is gone")
-        for call in _marks(tree):
-            if id(call) not in inside:
+        for call in read[module].calls:
+            if _called(call) == MARK and id(call) not in inside:
                 problems.append(
                     f"{module}:{call.lineno}: marks a person's relay outside a relay maker"
                 )
@@ -150,10 +194,8 @@ def census(sources: dict[str, str]) -> list[str]:
 
 
 def _tree() -> dict[str, str]:
-    return {
-        path.relative_to(SRC).as_posix(): path.read_text(encoding="utf-8")
-        for path in SRC.rglob("*.py")
-    }
+    """Each module of src, relative to it, and its text, as the source index reads them."""
+    return {module: source_index.text(path) for module, path in _indexed().items()}
 
 
 def test_every_approval_callback_is_a_persons_relay_or_unattended() -> None:
@@ -163,9 +205,8 @@ def test_every_approval_callback_is_a_persons_relay_or_unattended() -> None:
 
 def test_the_census_sees_every_callback_it_lists() -> None:
     """Vacuity: the scan reads the handovers the table names, each where it is."""
-    sources = _tree()
     for module, param, callback in HANDED_OVER:
-        assert (param, callback) in handed_over(ast.parse(sources[module]))
+        assert (param, callback) in handed_over(source_index.tree(_indexed()[module]))
 
 
 def test_a_planted_callback_that_is_no_persons_relay_is_found() -> None:
