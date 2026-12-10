@@ -1,14 +1,17 @@
 # Android APK: the companion shell (mobile/) as a release APK, signed with the one release key
 # (docs/maintainers/mobile-release.md).
 #
-# - Called by release-artifacts.yml for a release, and for the weekly rehearsal, which builds and
-#   signs nothing: `sign` is true only on a v* tag once the owner has set ANDROID_APK to `on`.
+# - Called by release-artifacts.yml for a release, and for the weekly rehearsal, which signs with
+#   no release key: `sign` is true only on a v* tag once the owner has set ANDROID_APK to `on`.
 # - Dispatched on a v* tag (`gh workflow run android-apk.yml --ref vX.Y.Z`) to build that tag's
 #   APK as a workflow artifact alone, never a release asset. It builds the tag as checked out: no
 #   input chooses the code, and on a branch the tag parser refuses the ref at the first step.
 #
 # The sign job runs only on a v* tag ref, so release.yml dispatched on main and the weekly
 # rehearsal skip it by its `if`, never reaching the environment, which admits v* tags alone.
+# Off a v* tag, `sign-rehearsal` runs sign's own signing and checks with a throwaway key it makes,
+# with no environment and no secret, and uploads nothing: each rehearsal runs the check on the
+# runner's apksigner before a release does.
 #
 # `build` holds no secret: it regenerates the native project, copies the committed icon set and
 # Gradle's dependency verification in, stamps the version, and builds the release APK unsigned.
@@ -248,6 +251,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
           VERSION: ${{ needs.build.outputs.version }}
+        # The run through the zip check is sign-rehearsal's own, line for line
+        # (tests/rails/test_the_sign_check_reads_each_apksigner_output_tree.py).
         run: |
           set -euo pipefail
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
@@ -260,13 +265,26 @@ jobs:
             --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
             --out "$apk" "$unsigned"
           "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/verified.txt"
-          signers=$(sed -n '/^Signer #[0-9]* certificate SHA-256 digest: /p' "$RUNNER_TEMP/verified.txt" | wc -l | tr -d ' ')
-          got=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/verified.txt")
-          want=$(printf '%s' "$CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
-          if [ "$signers" != 1 ] || [ "$got" != "$want" ]; then
-            echo "::error::$apk is signed by ${signers} certificate(s), ${got:-none}, not the release key's ${want}: no APK"
-            exit 1
-          fi
+          # What apksigner said, in the log: certificate digests and DNs, and no secret.
+          echo "apksigner $("$tools/apksigner" version), build-tools ${tools##*/}:"
+          cat "$RUNNER_TEMP/verified.txt"
+          # One signer, found by its certificate's SHA-256 whatever label this apksigner gives it,
+          # and that certificate the one CERT_SHA256 names. Build-tools 35 writes "Signer #1
+          # certificate SHA-256 digest: ...", and 37 "V3.0 Signer: certificate SHA-256 digest:
+          # ...": v0.4.4's check read only the first, and refused the APK 37 signed.
+          python3 -I - "$RUNNER_TEMP/verified.txt" "$CERT_SHA256" "$apk" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          want = re.sub(r"[:\s]", "", sys.argv[2]).lower()
+          counts = [m[1] for s in lines if (m := re.fullmatch(r"Number of signers: (\d+)", s.strip()))]
+          digest = re.compile(r".*\bSigner\b.*? certificate SHA-256 digest: ([0-9a-fA-F]{64})")
+          certs = sorted({m[1].lower() for s in lines if (m := digest.fullmatch(s.strip()))})
+          if counts != ["1"] or certs != [want]:
+              said = counts[0] if len(counts) == 1 else "an unstated number of"
+              print(f"::error::{sys.argv[3]} has {said} signer(s), certificate(s)"
+                    f" {', '.join(certs) or 'none'}, not the release key's {want} alone: no APK")
+              raise SystemExit(1)
+          PY
           if grep -q 'CN=Android Debug' "$RUNNER_TEMP/verified.txt"; then
             echo "::error::$apk is signed by a debug certificate: no APK"
             exit 1
@@ -319,3 +337,101 @@ jobs:
         if: failure()
         run: |
           echo "::error title=No Android APK::sign failed: the release goes on without an APK"
+
+  sign-rehearsal:
+    # A rehearsal's signing, off a v* tag: sign's own sign-and-check run, line for line, with a
+    # throwaway key this job made, so each rehearsal meets the runner's apksigner before a release
+    # does. v0.4.4's release was that check's first run, and the runner's build-tools 37 wrote its
+    # output in a form the check did not read. No environment and no secret: the key is this
+    # runner's alone, removed at the end, and nothing it signs is uploaded.
+    needs: [build]
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.unsigned == 'built' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Runner identity
+        # The image this job ran on, so a runner image that moves is visible in the log.
+        run: echo "runner image ${ImageOS:?not a GitHub-hosted runner image} ${ImageVersion:?no image version} on ${RUNNER_OS} ${RUNNER_ARCH}"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - name: A throwaway key, at the path the release key takes
+        id: key
+        run: |
+          set -euo pipefail
+          umask 077
+          STOREPASS=$(openssl rand -hex 24)
+          echo "::add-mask::$STOREPASS"
+          export STOREPASS
+          keytool="${JAVA_HOME:?no JDK on this runner}/bin/keytool"
+          "$keytool" -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -storetype PKCS12 \
+            -storepass:env STOREPASS -alias personalclaw -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=PersonalClaw rehearsal throwaway"
+          cert=$("$keytool" -list -v -keystore "$RUNNER_TEMP/release.keystore" -storetype PKCS12 \
+            -storepass:env STOREPASS -alias personalclaw | sed -n 's/^[[:space:]]*SHA256: //p')
+          echo "throwaway certificate SHA-256 $cert"
+          {
+            echo "password=$STOREPASS"
+            echo "cert=${cert:?keytool printed no SHA-256}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Sign with it, and check it as a release checks the release key
+        id: signed
+        env:
+          KEYSTORE_PASSWORD: ${{ steps.key.outputs.password }}
+          CERT_SHA256: ${{ steps.key.outputs.cert }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          unsigned="$RUNNER_TEMP/unsigned/PersonalClaw-${VERSION:?}-unsigned.apk"
+          mkdir -p apk
+          apk="apk/PersonalClaw-$VERSION.apk"
+          # The passwords are read from the environment (env:), never from the command line.
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias personalclaw \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$apk" "$unsigned"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/verified.txt"
+          # What apksigner said, in the log: certificate digests and DNs, and no secret.
+          echo "apksigner $("$tools/apksigner" version), build-tools ${tools##*/}:"
+          cat "$RUNNER_TEMP/verified.txt"
+          # One signer, found by its certificate's SHA-256 whatever label this apksigner gives it,
+          # and that certificate the one CERT_SHA256 names. Build-tools 35 writes "Signer #1
+          # certificate SHA-256 digest: ...", and 37 "V3.0 Signer: certificate SHA-256 digest:
+          # ...": v0.4.4's check read only the first, and refused the APK 37 signed.
+          python3 -I - "$RUNNER_TEMP/verified.txt" "$CERT_SHA256" "$apk" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          want = re.sub(r"[:\s]", "", sys.argv[2]).lower()
+          counts = [m[1] for s in lines if (m := re.fullmatch(r"Number of signers: (\d+)", s.strip()))]
+          digest = re.compile(r".*\bSigner\b.*? certificate SHA-256 digest: ([0-9a-fA-F]{64})")
+          certs = sorted({m[1].lower() for s in lines if (m := digest.fullmatch(s.strip()))})
+          if counts != ["1"] or certs != [want]:
+              said = counts[0] if len(counts) == 1 else "an unstated number of"
+              print(f"::error::{sys.argv[3]} has {said} signer(s), certificate(s)"
+                    f" {', '.join(certs) or 'none'}, not the release key's {want} alone: no APK")
+              raise SystemExit(1)
+          PY
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/verified.txt"; then
+            echo "::error::$apk is signed by a debug certificate: no APK"
+            exit 1
+          fi
+          # Signing added a signature and changed nothing in the APK the build made.
+          python3 -I - "$unsigned" "$apk" <<'PY'
+          import sys, zipfile
+          def entries(path):
+              with zipfile.ZipFile(path) as z:
+                  return {i.filename: (i.CRC, i.file_size) for i in z.infolist()}
+          if entries(sys.argv[1]) != entries(sys.argv[2]):
+              raise SystemExit(f"{sys.argv[2]} holds other files than {sys.argv[1]}: no APK")
+          PY
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - name: Say a failure here is one a release's signing would meet
+        if: failure()
+        run: |
+          echo "::error title=Sign check::the rehearsal's signing failed: a release with ANDROID_APK on would publish nothing"

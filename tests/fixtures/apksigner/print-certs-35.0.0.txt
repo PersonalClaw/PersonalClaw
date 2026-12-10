@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=PersonalClaw throwaway
+Signer #1 certificate SHA-256 digest: 6f9e8fdb78223a78e08645cb2710baea4e8a20c7b4ce9e00587ed4d1523e1c4f
+Signer #1 certificate SHA-1 digest: 7b9c413f8adf73d24470ebf1aa49b6a174362703
+Signer #1 certificate MD5 digest: 9e01a30e9ede76cea1aa4329a111cd36
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: d38b600565046f854b24087c3d9c64036758f849bd20a661f834143aa57c7f8a
+Signer #1 public key SHA-1 digest: 1f4cc92a6ad7867e2418e622141ec61aa1698381
+Signer #1 public key MD5 digest: 57aa8aa61bcb9a4908e8e7d789f98740

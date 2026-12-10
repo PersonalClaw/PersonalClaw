@@ -67,11 +67,19 @@ later release installs over it in place.
   for the same approval. It uploads the signed APK as the run's `android-apk` artifact alone, and
   touches no release. On a branch the tag parser refuses the ref at the first step. The first
   tag that holds this workflow is v0.4.3: an older one has no stamp or icon set to build from.
-- **Off a tag, no signing.** The `sign` job runs only on a `v*` tag ref, so `release.yml`
+- **Off a tag, no release key.** The `sign` job runs only on a `v*` tag ref, so `release.yml`
   dispatched on main and the weekly rehearsal skip it by its `if`. The environment, which admits
   `v*` tags alone, is never reached, so no approval is asked and the rehearsal stays green. While
   the key is on the runner the job checks nothing out and runs none of the repository's code:
   the one file it checks out, the build-record tool, runs after the key is removed.
+- **Every rehearsal signs.** Off a `v*` tag, `sign-rehearsal` makes a throwaway key on its runner
+  and runs `sign`'s own signing and checks with it, line for line, with no environment and no
+  secret, and uploads nothing, so each rehearsal runs the check on the runner's apksigner before a
+  release does. v0.4.4's release was the check's first run, and the runner's build-tools 37
+  printed the signer in a form the check did not read. The check now
+  finds the one signer's certificate SHA-256 whatever label apksigner gives it, and prints what
+  apksigner said
+  (`tests/rails/test_the_sign_check_reads_each_apksigner_output_tree.py`).
 - **versionCode.** `((major × 1000 + minor) × 1000 + patch) × 100 + stage`. The stage is 99
   for a release, and `alpha.N` 0+N, `beta.N` 33+N, `rc.N` 66+N, where a bare `-rc` is the
   stage's first and N runs from 1 to 32, so 0.4.3 is 400399 and every prerelease of a version

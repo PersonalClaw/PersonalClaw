@@ -34,7 +34,8 @@ on:
       # The release key, an android-signing environment secret: passed by name, since a called
       # workflow receives only the secrets its caller passes, and one it is not passed reads as an
       # empty string, with no error. A job that names android-signing resolves them; every other
-      # job here holds no value for them. A rehearsal passes none: it never signs.
+      # job here holds no value for them. A rehearsal passes none: it signs only with a throwaway
+      # key of its own.
       ANDROID_KEYSTORE_B64:
         description: "The release keystore, base64 (android-signing)"
         required: false
