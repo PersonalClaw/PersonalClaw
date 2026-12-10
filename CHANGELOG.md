@@ -8,7 +8,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
-## [0.4.4] — 2026-12-10
+## [0.4.5] — 2026-12-10
 
 A security release: an unattended task now refuses every call that only a person may answer. It also carries the changes made since 0.4.3.
 
@@ -82,6 +82,7 @@ A security release: an unattended task now refuses every call that only a person
 - **The table of session-key kinds (`session_keys`) imports nothing else of the package: whether anybody watches a session's work is now answered in `guardrails.policy`, which reads the table and the loop's Mode. `session_keys`, `constants` and `chat_threads` leave the biggest import cycle, which drops from 277 units to 274.**
 - **A test run whose `TMPDIR` names a folder that is gone, or one it can't write in, stops before its first test and names it, instead of writing every temporary file to the machine's shared `/tmp`. A nested run's temporary folder is checked to be the one its parent gave it.**
 - **The desktop and mobile build tools unpack with tar 8.0.2, which fixes every archive advisory the dependency audit waived for their tar 7, so those waivers are gone.**
+- **The release's Android signing check finds the one signer's certificate whatever label apksigner gives it: the runner's build-tools 37 prints `V3.0 Signer:` where 35 printed `Signer #1`, and the check read only the second. It prints what apksigner said, and every rehearsal now signs with a throwaway key and runs the same check, so a change in apksigner shows in a rehearsal before a release.**
 
 ## [0.4.3] — 2026-11-29
 

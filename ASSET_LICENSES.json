@@ -1298,6 +1298,18 @@
       ]
     },
     {
+      "id": "apksigner-output-fixtures",
+      "source": "Project-authored: what apksigner verify --verbose --print-certs printed, under Android build-tools 35.0.0 and 37.0.0, for the project's own unsigned APK signed with a throwaway key (certificate digests and a DN, no secret), for tests/rails/test_the_sign_check_reads_each_apksigner_output_tree.py",
+      "version": "repository-revision",
+      "license": "MIT",
+      "ownership": "project-owned",
+      "required_notice": "LICENSE",
+      "files": [
+        "tests/fixtures/apksigner/print-certs-35.0.0.txt",
+        "tests/fixtures/apksigner/print-certs-37.0.0.txt"
+      ]
+    },
+    {
       "id": "web-e2e-fixtures",
       "source": "Project-authored fixtures for the web end-to-end suite",
       "version": "repository-revision",
