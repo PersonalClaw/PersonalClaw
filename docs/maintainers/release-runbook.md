@@ -363,9 +363,12 @@ fixes, and rehearse (step 5), before you tag.
 Tag only a commit whose own `merge.yml` push run is green. During a burst of merges a
 commit's suite shard can be replaced by a newer push's, and its run's verdict then reads that
 shard cancelled, red: its tree was not tested on its own. Tag the newer commit once its own run
-is green instead. The tagging workflow refuses any other. A run re-run to green counts as green,
-since its conclusion is its latest attempt's: tagging a commit whose run went green only on a
-re-run of a flaky job is a choice, so make it on purpose, after reading the attempt that failed.
+is green instead. The tagging workflow refuses any other. A re-run of a push run cannot clear a
+flaky red: the verdict reads every attempt, on a push to `main` as on a pull request's run, so a
+job whose tests failed on an earlier attempt stays red however its re-run ends (it reads
+`red on an earlier attempt` once the re-run is green), and the run still concludes failure. A
+commit whose push run is red on a flaky test cannot be tagged: land a new pull request and tag
+its merge once that merge's own run is green.
 
 Its pull request's `merge-verdict` must be green as well: the merge controller's newest verdict
 on the head of the pull request that landed the commit, with a receipt naming the commit's own
