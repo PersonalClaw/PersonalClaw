@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 from personalclaw import session_keys
 from personalclaw.guardrails.autonomy import RUNG_AUTO_WITH_UNDO, RUNG_AUTONOMOUS, RUNG_ONE_TAP
 from personalclaw.guardrails.budgets import Budget
+from personalclaw.session_keys import _judged
 
 if TYPE_CHECKING:
     from personalclaw.llm_helpers import ToolApprovalPolicy
@@ -152,18 +153,30 @@ def unattended_dispatch_key(origin: str) -> str:
     return session_keys.UNATTENDED.key((origin or "unknown").strip())
 
 
-def is_unattended_session(session_key: str) -> bool:
-    """True when nobody watches the work ``session_key`` names — the keys that resolve through
-    HEADLESS by construction: a trigger's run, a subagent, an Unattended loop's sessions, a caller
-    from outside the dashboard, a webhook's turn, a Home tile's refresh, an app's own work, a
-    sessionless dispatch, and every other kind ``session_keys`` marks unattended.
+def is_unattended_session(key: str) -> bool:
+    """True when nobody watches the work *key* names — the keys that resolve through HEADLESS by
+    construction: a trigger's run, a subagent, an Unattended loop's sessions, a caller from outside
+    the dashboard, a webhook's turn, a Home tile's refresh, an app's own work, a sessionless
+    dispatch, and every other kind ``session_keys`` marks unattended.
 
-    The answer is :func:`personalclaw.session_keys.is_unattended`, which also reads a kind's
-    dashboard-wrapped provider form where its work runs as a dashboard chat, so the posture does not
-    depend on which layer is asking, and reads a loop's Mode for its sessions. A chat's own name is
+    What its kind's row says (:func:`personalclaw.session_keys.judged_kind`, which also reads a
+    kind's dashboard-wrapped provider form where its work runs as a dashboard chat, so the posture
+    does not depend on which layer is asking), and for a loop's own session what its loop's Mode
+    says, read now (``loop.posture.unattended_by_key``). A chat's own name, which no row names, is
     watched, and so is an Attended loop's session.
+
+    It is here rather than in ``session_keys`` so that the table of kinds imports nothing else of
+    the package (the loop's Mode is read through ``loop.posture``), and so stays outside the
+    package's biggest import cycle.
     """
-    return session_keys.is_unattended(session_key)
+    kind, own = _judged(key)
+    if kind is None:
+        return False
+    if kind.by_mode:
+        from personalclaw.loop.posture import unattended_by_key
+
+        return unattended_by_key(own)
+    return kind.unattended
 
 
 def profile_for_session(session_key: str) -> SafetyProfile:

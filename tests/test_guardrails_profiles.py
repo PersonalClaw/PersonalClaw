@@ -39,22 +39,56 @@ def test_headless_is_read_only_by_construction():
     assert INTERACTIVE.tool_grants == "read_write"
 
 
-@pytest.mark.parametrize(
-    "session_key,unattended",
-    [
-        ("cron:job1", True),
-        ("subagent:abc", True),
-        ("channel:slack:c1", True),
-        ("inbox:item1", True),
-        ("side:x", True),
-        ("loop-goal-1", True),
-        ("loop:code:2", True),
-        ("chat:main", False),
-        ("", False),
-    ],
-)
+UNATTENDED_CASES = [
+    ("cron:job1", True),
+    ("subagent:abc", True),
+    ("channel:slack:c1", True),
+    ("inbox:item1", True),
+    ("side:x", True),
+    ("loop-goal-1", True),
+    ("loop:code:2", True),
+    ("unattended:workflow:run1", True),
+    ("inbound:caller", True),
+    ("hook:w1", True),
+    ("tile:t1", True),
+    ("app:a1", True),
+    ("judge:j1", True),
+    ("eval_1", True),
+    ("dashboard:inbound:caller", True),
+    ("dashboard:loop-goal-1", True),
+    ("dashboard:loop:code:2", True),
+    ("chat-1-2", False),
+    ("cron-job1", False),
+    ("dashboard:my-notes", False),
+    ("dashboard:ui", False),
+    ("dashboard_my-notes", False),
+    ("room:r1:m1", False),
+    ("workflow:run1:node1", False),
+    ("_optimizer:x", False),
+    ("agent_marketplace_test:x", False),
+    ("cli:trigger", False),
+    ("dashboard:cron:job1", False),
+    ("dashboard:subagent:abc", False),
+    ("chat:main", False),
+    ("my notes", False),
+    ("", False),
+]
+
+
+@pytest.mark.parametrize("session_key,unattended", UNATTENDED_CASES)
 def test_is_unattended_session(session_key, unattended):
     assert is_unattended_session(session_key) is unattended
+
+
+def test_the_unattended_cases_name_every_kind_and_each_wrapped_form():
+    # closest: test_is_unattended_session; not extended because it asserts one key per row
+    from personalclaw import session_keys
+
+    keys = [key for key, _ in UNATTENDED_CASES]
+    assert set(session_keys.KINDS) <= {session_keys.kind_of(key) for key in keys}
+    dashboard = [key for key in keys if session_keys.DASHBOARD.names(key)]
+    wrapped = {kind for kind in session_keys.KINDS if kind.wrapped}
+    assert wrapped <= {session_keys.judged_kind(key) for key in dashboard}
 
 
 def test_profile_for_session_by_construction():

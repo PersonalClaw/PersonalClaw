@@ -2,16 +2,17 @@
 
 A session key says whose work something is: a chat's turn, a subagent's tool call, a trigger's
 fire, a Home tile's refresh, an app's request. Two questions are asked of it on the paths that
-gate work, and both are answered here:
+gate work, and both are answered from the rows here:
 
 * **Is anybody watching?** The safety profile a run resolves (``guardrails.policy``), the
   approval posture of a run nobody can be asked in, the dollar caps an unattended image, video,
   speech or transcription is held to, the check that refuses an unattended command that would
   stop PersonalClaw, the rules a subagent's report is handed back under, and the autonomy
-  ladder's ceiling all read the one answer :func:`is_unattended` gives. For most kinds the row
-  says it. For a loop's own sessions the loop's Mode says it, read from the loop each time it is
-  asked: an Attended loop's work is watched and an Unattended loop's is not, under either form of
-  its key.
+  ladder's ceiling all read the one answer ``guardrails.policy.is_unattended_session`` gives.
+  For most kinds the row says it. For a loop's own sessions the loop's Mode says it, read from the
+  loop each time it is asked: an Attended loop's work is watched and an Unattended loop's is not,
+  under either form of its key. That answer is not given here because the loop's Mode is read
+  through ``loop.posture``, and this module imports nothing else of the package.
 * **Is its runtime reset after each use?** A key of a stateless kind never resumes a provider
   session (``session.SessionManager``).
 
@@ -37,8 +38,8 @@ class SessionKind:
     ``wrapped`` — also judged in the ``dashboard:`` form the provider layer wraps a dashboard
     chat's key in, for a kind whose work runs as a dashboard chat but is not a chat's.
     ``by_mode`` — whether anybody watches is not the kind's to say but the Mode of the loop the
-    key names, read when it is asked (:func:`is_unattended`). ``unattended`` is then the reading
-    for a key whose loop's Mode cannot be read.
+    key names, read when it is asked (``guardrails.policy.is_unattended_session``). ``unattended``
+    is then the reading for a key whose loop's Mode cannot be read.
     ``who`` — who is running, as the subject of a sentence a person reads ("A subagent asked to
     run …").
     """
@@ -250,20 +251,6 @@ def judged_kind(key: str) -> SessionKind | None:
     wrapped form of a :attr:`~SessionKind.wrapped` kind's key is judged as that kind, so the
     answer does not depend on which layer asks."""
     return _judged(key)[0]
-
-
-def is_unattended(key: str) -> bool:
-    """Whether nobody watches the work *key* names (:func:`judged_kind`): what its kind's row
-    says, and for a loop's own session what its loop's Mode says, read now
-    (``loop.posture.unattended_by_key``). A chat's own name, which no row names, is watched."""
-    kind, own = _judged(key)
-    if kind is None:
-        return False
-    if kind.by_mode:
-        from personalclaw.loop.posture import unattended_by_key
-
-        return unattended_by_key(own)
-    return kind.unattended
 
 
 def is_loop_work(key: str) -> bool:

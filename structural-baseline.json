@@ -219,6 +219,7 @@
       "changelog_fragments",
       "chat_log",
       "chat_text",
+      "chat_threads",
       "check_work",
       "cli",
       "cli_app_new",
@@ -238,6 +239,7 @@
       "command_senders",
       "command_shell",
       "command_unsplit",
+      "constants",
       "context_gauge",
       "context_segmentation",
       "core_tool_names",
@@ -310,6 +312,7 @@
       "schedule_trigger",
       "search_snippets",
       "security_audit",
+      "session_keys",
       "session_restrictions",
       "shell_syntax",
       "signing",
@@ -700,12 +703,6 @@
           "foundation-imports-only-foundation -> personalclaw.memory_writes"
         ]
       },
-      "src/personalclaw/session_keys.py": {
-        "edges": 1,
-        "violations": [
-          "foundation-imports-only-foundation -> personalclaw.loop.posture"
-        ]
-      },
       "src/personalclaw/session_organize.py": {
         "edges": 3,
         "violations": [
@@ -869,12 +866,12 @@
         "core-must-not-import-its-own-published-facade": 5,
         "core-must-not-import-the-http-surface": 27,
         "documents-imports-only-documents": 0,
-        "foundation-imports-only-foundation": 71,
+        "foundation-imports-only-foundation": 70,
         "ledger-is-a-leaf": 0,
         "nothing-below-the-entry-points-imports-them": 2
       },
-      "edges": 105,
-      "files": 42
+      "edges": 104,
+      "files": 41
     }
   },
   "structural-size": {

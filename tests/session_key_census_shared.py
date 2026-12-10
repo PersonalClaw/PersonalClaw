@@ -54,7 +54,7 @@ KEY_POSITIONAL = {
 
 
 #: A keyword a call above also takes the key by.
-KEY_KEYWORD_OF = {"get_or_create_session": "name"}
+KEY_KEYWORD_OF = {"get_or_create_session": "name", "is_unattended_session": "key"}
 
 
 #: Records of who did something. The key labels the row and nothing judges it.

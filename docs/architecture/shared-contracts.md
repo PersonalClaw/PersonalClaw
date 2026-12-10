@@ -1874,7 +1874,7 @@ transcript: two small atomic writes per turn.
 | `message_id` | str | yes | the user message whose turn runs, or was cut |
 | `agent` | str | yes | |
 | `model_ref` | str | yes | as asked |
-| `origin` | `dashboard` \| `channel` \| `inbound` \| `app` \| `worker` \| `unattended` | yes | whose chat it is, which decides eligibility; derived once, when the record is made: `unattended` when `session_keys.is_unattended(key)` or the session's own unattended flag says so, `worker` for a loop's, campaign's or planner's session (its own engine resumes it), `inbound` for an `inbound:` key, `app` for a chat an app started (`created_by_app`), `channel` when the turn's `source` names a `source_channel`, otherwise `dashboard` |
+| `origin` | `dashboard` \| `channel` \| `inbound` \| `app` \| `worker` \| `unattended` | yes | whose chat it is, which decides eligibility; derived once, when the record is made: `unattended` when `guardrails.policy.is_unattended_session(key)` or the session's own unattended flag says so, `worker` for a loop's, campaign's or planner's session (its own engine resumes it), `inbound` for an `inbound:` key, `app` for a chat an app started (`created_by_app`), `channel` when the turn's `source` names a `source_channel`, otherwise `dashboard` |
 | `cut_at` | instant \| null | yes | when the turn was cut; null while it runs |
 | `cut_by` | `restart` \| `shutdown` \| `crash` \| null | yes | `restart_request.stopping_for()`; `crash` when the start-up pass finds the record still `running` |
 | `state` | §5.4 | yes | |
