@@ -8,6 +8,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
+## [0.4.4] — 2026-12-10
+
+A security release: an unattended task now refuses every call that only a person may answer. It also carries the changes made since 0.4.3.
+
 ### Added
 
 - **For apps, the approval brief a channel reads (`personalclaw.sdk.channel.approval_brief_for`) has `action` and `why_asked`, and so do `GET /api/approvals` rows and the `approval` frame. `action` is the call as one question, with the facts to check and, for a file change, the change: `{sentence, rows: [{label, value}]}`, plus `change: {files: [{path, kind}], diff, diff_kind, truncated}` for an edit ("Run a command in ~/code/app?", "Change 2 files?", "Fetch a page from example.org?"). The diff is a unified diff of at most 400 lines, masked; a sensitive file's contents are never shown. `why_asked` is `{sentence, where}`: why the call is asked, and the settings link that changes it, `""` when no setting does. Both fields are additive; a channel app that ignores them needs no change.**
@@ -25,6 +29,10 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **A release can carry an Android APK of the companion shell, signed with the project's one release key, so a phone installs it from the release's page and each later release installs over it in place.**
 - **Every Python test is quick or deep. `make quick` (`python -m tools.ci quick`) runs the quick ones, the tier every change runs; `make deep-changed` and `make deep M=<module>` run the deep tests of what a change touches, once before it is done; and `python -m tools.ci deep --since <tag>` runs a release cut's: the deep tests of everything changed since that tag, and every deep rail. A rail refuses a test module with no tier, or two, and a quick one that waits on a fixed sleep, sets a longer timeout, holds a quarantined test, asserts on how long something took, runs a large property test or starts a nested pytest, and a session stops on a test that reaches collection with no tier, or two.**
 - **CI runs the security-marked deep tests on every pull request and queue run, in a `security-deep` job of their own: the ones no change can be said to reach every time, and the rest when the change reaches what they import. When the job cannot tell what a change reaches, it runs them all.**
+- **When a command an agent runs, an MCP server, an app's backend or a scheduled script stops because it ran out of open files, its error now says the limit it hit and where to raise it: Settings › Security › Child process ceilings › Max open files. Doctor lists each one from the last day.**
+- **An app's manifest can declare how its account signs in to a service, in `settings.signIn`: the service's addresses, the scopes it asks for and the features they serve. Validation refuses one it may not declare, naming the field, and until this core can sign an app in, an app that declares one is refused at install.**
+- **`make quick` runs the web, desktop and browser quick tests beside the Python ones, and `make deep-changed` runs the deep tests a change can reach, through the web's imports, the gateway's web-facing routes and the files the desktop loads, and every test that reads the source tree on any change. A suite whose tools are not installed, or a stale web build, stops with the command to run; nothing installs.**
+- **Every web, desktop and browser test is quick or deep, by one list per suite or a tag line of its own: `npm run test:web:quick` and `npm run test:desktop:quick` run the quick tests, the `:deep` scripts the deep ones, and a run of one tier refuses to start while a test file has no tier or two.**
 
 ### Changed
 
@@ -41,6 +49,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 - **YOLO says how long it lasts. The corner's chip says "On until you turn it off" when it's on from Settings, or the time a chat's day ends; Settings' YOLO mode says when a chat has it on for a day; a chat's YOLO says it lasts a day. The first start with YOLO on from Settings leaves one Inbox note saying where to turn it off.**
 - **The CI catalogue refuses a merge tier, entry tier or every-push list that leaves out the `security-deep` job, as it does one that leaves out the security corpus.**
 - **A pull request's checks and the merge queue run the quick tier of the Python suite on Linux and macOS (`pytest -m quick`), plus the deep security tests a change reaches, on both, and the nightly breadth still runs every test. So a change waits on the tests every change needs, and the slow and wide ones still run every night.**
+- **filelock moves to 4.3.0, which takes the upstream fixes to its file locks.**
 
 ### Fixed
 
@@ -58,8 +67,21 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ### Security
 
+- **An unattended task, a heartbeat task included, refuses every call only a person may answer, whatever grant it holds: reading a project secret file, reaching a host off your allowed hosts, deleting a protected folder, or setting a commit's identity.**
 - **An agent can no longer choose where your repositories' remotes point: `git remote add`, `set-url`, `rename`, `remove` and `set-branches`, and making a repository with settings of its own (`git init --template`, `git clone -c`, `--config` or `--template`, or git settings handed in by a variable, an export or a file the command sources), change a repository's git settings, which only you change, as `git config` already did.**
 - **DOMPurify moves to 3.5.0.**
+- **The install scanner reads install instructions in time linear in their length, and a skill or pack install scans on a worker thread: a file as large as the scanner reads, 16 MB, scans in seconds, and the gateway answers other requests meanwhile.**
+- **cross-spawn moves to 7.1.2.**
+
+### For maintainers
+
+- **A change writes its CHANGELOG line in a file of its own under `changelog.d/`, and the release folds them into CHANGELOG.md, so merging one change no longer makes the others behind it conflict. Settings › Updates on a source checkout, and the update check's list of what an update brings, read the files as the release will print them.**
+- **A test that sends a hostile value, or checks that a file is absent, names a file under its own temporary folder, and a rail refuses a test that checks a shared `/tmp` path or names one as the attacker's file. A stray `/tmp/pwned` on the machine no longer fails the suite, and a payload that ran can no longer pass the check meant to catch it.**
+- **A test that reads the gateway's status no longer starts a real update check in the background. Every test starts with no automatic check due, and a test that wants one sets the last check's time itself. The first status read in a run used to reach GitHub, so a status test passed or failed by which test ran before it.**
+- **Four quick tests that skipped on every Linux pull request now run there. The macOS driver resolves on any host. The Mach-O link check runs end to end through a stand-in `otool`, including the case where `otool` fails and the bundle is refused. The process table's `ps` fallback runs with `/proc` faked away. The settled-decisions comparison is now a rail (`tests/rails/test_product_decisions_are_superseded_not_rewritten_tree.py`), where the rails job has the change's base, and it also refuses any file in `docs/decisions/` other than a decision or the README.**
+- **The table of session-key kinds (`session_keys`) imports nothing else of the package: whether anybody watches a session's work is now answered in `guardrails.policy`, which reads the table and the loop's Mode. `session_keys`, `constants` and `chat_threads` leave the biggest import cycle, which drops from 277 units to 274.**
+- **A test run whose `TMPDIR` names a folder that is gone, or one it can't write in, stops before its first test and names it, instead of writing every temporary file to the machine's shared `/tmp`. A nested run's temporary folder is checked to be the one its parent gave it.**
+- **The desktop and mobile build tools unpack with tar 8.0.2, which fixes every archive advisory the dependency audit waived for their tar 7, so those waivers are gone.**
 
 ## [0.4.3] — 2026-11-29
 
