@@ -44,12 +44,14 @@ import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from personalclaw.hooks import HooksConfig
 
 logger = logging.getLogger(__name__)
+
+_Relay = TypeVar("_Relay")
 
 # ── Who decided (the `decided_by` of an audit row, and `refs.retry_by` on an Inbox note) ──────
 
@@ -92,9 +94,11 @@ LOOP_MODE = "loop_mode"
 #: covers the start only; the agent's own calls ask as any agent's do
 #: (`triggers.grants.allows_its_agent`).
 TRIGGER = "trigger_grant"
-#: The owner allowed this heartbeat task (the Triggers page's Allow, or her own save of it in the
-#: Files editor): it runs with her agent's tools, with nobody watching (``heartbeat.consent``), and
-#: each call it makes is approved on that yes, once the deny-list and her blocking hooks let it.
+#: The owner allowed this heartbeat task (the Triggers page's Allow, or the owner's own save of it
+#: in the Files editor): it runs with the owner's agent's tools, with nobody watching
+#: (``heartbeat.consent``). Each call it makes is approved on that yes once the deny-list and the
+#: operator's blocking hooks let it, except a call only a person may answer
+#: (``run_bounds.put_to_a_person``), which nobody is there to answer, so it is refused.
 HEARTBEAT_TASK = "heartbeat_task"
 #: The owner's Settings → Agent defaults → Approval mode "Auto", for an agent no chat started. The
 #: mode ships asking, so this stands only once the owner has chosen it (:func:`setting_grant`).
@@ -306,12 +310,36 @@ def decision_of(answer: object) -> ToolDecision:
     """An approval callback's answer as a :class:`ToolDecision`.
 
     A relay that knows how its approval ended returns one; a plain ``bool`` (a caller's own
-    callback) is a person's answer and is recorded as that.
+    callback) is a person's answer and is recorded as that. Which is why a call only a person may
+    answer is never handed to a callback that is not a person's relay (:func:`person_relay`).
     """
     if isinstance(answer, ToolDecision):
         return answer
     ok = bool(answer)
     return ToolDecision(ok, "approved" if ok else "rejected", YOU)
+
+
+#: The attribute :func:`person_relay` marks a callback with.
+_PERSON_RELAY = "personalclaw_person_relay"
+
+
+def person_relay(callback: _Relay) -> _Relay:
+    """*callback*, declared a person's relay: an approval callback that puts the call it is handed
+    to a person (a chat's card, the Inbox, a channel, a room's approver) and answers with what they
+    said, or refuses it when there is nobody to put it to. Returns *callback* itself.
+
+    A call only a person may answer (``run_bounds.put_to_a_person``) is handed to such a callback
+    alone (``llm_helpers.stream_and_collect``, ``subagent.SubagentManager``). Any other callback
+    answers as a grant does, by itself, and no grant answers that call: it is refused before that
+    callback is asked, as it is when there is no callback at all."""
+    setattr(callback, _PERSON_RELAY, True)
+    return callback
+
+
+def relays_to_a_person(callback: object) -> bool:
+    """Whether *callback* was declared a person's relay (:func:`person_relay`). Only that mark says
+    so: ``None``, a callback without it, and a stand-in whose every attribute answers are not."""
+    return callback is not None and getattr(callback, _PERSON_RELAY, False) is True
 
 
 def stands(

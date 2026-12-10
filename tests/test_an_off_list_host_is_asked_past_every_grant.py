@@ -270,6 +270,7 @@ async def test_a_hooks_refusal_still_answers_it_before_anyone_is_asked(tmp_path)
     CLI's request) answers a call to an unlisted host first, so nobody is asked about a command
     nothing could let run. With no refusal, the same call goes to the person, not to the hook's
     auto-approve."""
+    from personalclaw.approval_grants import person_relay
     from personalclaw.llm_helpers import ToolApprovalPolicy, _resolve_permission
 
     _allow_hosts()
@@ -278,7 +279,7 @@ async def test_a_hooks_refusal_still_answers_it_before_anyone_is_asked(tmp_path)
     hooks.on_tool_call = MagicMock(
         return_value=ToolHookResult.refuse("denied", control="shell_denylist", rule="curl")
     )
-    asked, provider = AsyncMock(return_value=True), AsyncMock()
+    asked, provider = person_relay(AsyncMock(return_value=True)), AsyncMock()
 
     approved = await _resolve_permission(
         provider, call, ToolApprovalPolicy.HOOK_BASED, hooks, on_tool_approval=asked
@@ -289,7 +290,7 @@ async def test_a_hooks_refusal_still_answers_it_before_anyone_is_asked(tmp_path)
     provider.reject_tool.assert_awaited_once()
 
     hooks.on_tool_call = MagicMock(return_value=ToolHookResult.auto_approve())
-    asked, provider = AsyncMock(return_value=False), AsyncMock()
+    asked, provider = person_relay(AsyncMock(return_value=False)), AsyncMock()
 
     approved = await _resolve_permission(
         provider, call, ToolApprovalPolicy.HOOK_BASED, hooks, on_tool_approval=asked
@@ -322,7 +323,9 @@ async def _background(request: LLMEvent):
     ctx = _mock_ctx_builder()
     ctx.hooks.on_tool_call = MagicMock(return_value=ToolHookResult.allow())
     ctx.hooks.auto_approve_subagent_tools = False
-    relayed = AsyncMock(return_value=False)
+    from personalclaw.approval_grants import person_relay
+
+    relayed = person_relay(AsyncMock(return_value=False))  # the gateway's relay, to a person
     manager = SubagentManager(
         sessions=sessions, ctx_builder=ctx, is_yolo=lambda: False, on_tool_approval=relayed
     )

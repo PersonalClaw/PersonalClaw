@@ -88,6 +88,7 @@ from personalclaw.subagent_sizing import (  # noqa: F401 (re-exported)
 from personalclaw.subagent_tier import (
     CAPABILITY_TEXT,
     CallBudget,
+    SubagentTier,
     give_up_files_on_a_cli,
     refuse_unheld,
     refuse_without_tools,
@@ -403,6 +404,11 @@ def _is_native(client: object) -> "TypeGuard[NativeAgentRuntime]":
 
 
 class ToolApprovalCallback(Protocol):
+    """Answers a subagent's tool call that no grant answered (``on_tool_approval``, and what
+    ``on_tool_approval_factory`` returns). A call only a person may answer
+    (``run_bounds.put_to_a_person``) is handed only to a person's relay
+    (``approval_grants.person_relay``); with any other callback it is refused unasked."""
+
     async def __call__(
         self, event: LLMEvent, parent_session_key: str = ""
     ) -> "bool | ToolDecision":
@@ -702,6 +708,53 @@ class SubagentManager:
         if to_a_person:
             return ""
         return self._batch_task_grant(info, event) or self._grant_now(info, audit=True)
+
+    async def _asked_about(
+        self,
+        info: SubagentInfo,
+        event: LLMEvent,
+        call_id: str,
+        tier: SubagentTier,
+        refuse: Callable[..., Awaitable[None]],
+        *,
+        to_a_person: bool,
+    ) -> ToolDecision | None:
+        """What was said of *event*, a call of *info*'s agent no grant answered, by the callback
+        ``on_tool_approval_factory`` makes for *info*, else by ``on_tool_approval``, which is shown
+        the call under an id that names this subagent (the client is still answered on the agent's
+        own raw id). ``None`` when it is refused here, unasked, with *refuse*: there is no
+        callback, or the call is one only a person may answer (*to_a_person*) and the callback is
+        no person's relay (``approval_grants.person_relay``), which answers by itself as a grant
+        does."""
+        factory = self._on_tool_approval_factory
+        approve_cb = factory(info) if factory else None
+        asker = approve_cb if approve_cb is not None else self._on_tool_approval
+        if to_a_person and asker is not None and not approval_grants.relays_to_a_person(asker):
+            tier.refused(
+                call_id,
+                event.title or "",
+                "only a person may allow it, and nobody was there to ask",
+                limit=True,
+            )
+            await refuse(
+                decided_by="run_bounds",
+                error="run_bounds",
+                metadata={"subagent_id": info.id, "reason": "run_bounds"},
+            )
+            return None
+        if approve_cb is not None:
+            with self._waiting_for_owner(info, event.title or ""):
+                return decision_of(await approve_cb(event))
+        if self._on_tool_approval:
+            listed = replace(event, request_id=tool_approval_id(info.id, event.request_id))
+            with self._waiting_for_owner(info, event.title or ""):
+                return decision_of(await self._on_tool_approval(listed, info.parent_session_key))
+        tier.refused(call_id, event.title or "", "nobody could approve it", limit=True)
+        await refuse(
+            decided_by="no_approval_mechanism",
+            metadata={"subagent_id": info.id, "reason": "no_policy_deny_default"},
+        )
+        return None
 
     @staticmethod
     def _batch_task_grant(info: SubagentInfo, event: LLMEvent) -> str:
@@ -2158,32 +2211,10 @@ class SubagentManager:
                         )
                         await self._fire_granted(info, event, grant, call_inputs)
                         continue
-                    if self._on_tool_approval_factory:
-                        approve_cb = self._on_tool_approval_factory(info)
-                        with self._waiting_for_owner(info, event.title or ""):
-                            decision = decision_of(await approve_cb(event))
-                    elif self._on_tool_approval:
-                        # The callback lists the call under an id that names THIS subagent; the
-                        # client is still answered on the agent's own raw id (`event` below).
-                        with self._waiting_for_owner(info, event.title or ""):
-                            decision = decision_of(
-                                await self._on_tool_approval(
-                                    replace(
-                                        event,
-                                        request_id=tool_approval_id(info.id, event.request_id),
-                                    ),
-                                    info.parent_session_key,
-                                )
-                            )
-                    else:
-                        # No callback, no auto policy — deny by default
-                        tier.refused(
-                            call_id, event.title or "", "nobody could approve it", limit=True
-                        )
-                        await refuse(
-                            decided_by="no_approval_mechanism",
-                            metadata={"subagent_id": info.id, "reason": "no_policy_deny_default"},
-                        )
+                    decision = await self._asked_about(
+                        info, event, call_id, tier, refuse, to_a_person=to_a_person
+                    )
+                    if decision is None:
                         continue
                     if not decision:
                         tier.declined(call_id, event, decision)

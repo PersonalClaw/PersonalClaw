@@ -655,7 +655,8 @@ def approval_channel(
             record(ToolRefusal(member.name, title, _not_approved(answer)))
         return answer
 
-    return ToolApprovalPolicy.HOOK_BASED, gate
+    # A person's relay: past the tier and what a call declares, only the human answers.
+    return ToolApprovalPolicy.HOOK_BASED, approval_grants.person_relay(gate)
 
 
 def member_approval_id(key: str, request_id: object) -> str:

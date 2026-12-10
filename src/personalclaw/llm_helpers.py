@@ -108,7 +108,7 @@ async def stream_and_collect(
         hooks: The HookManager the deny-list is read from (the gateway's own when ``None``), and
             whose auto-approve patterns answer a call under HOOK_BASED.
         on_chunk: Optional callback invoked with each text chunk (for progress).
-        on_tool_approval: Optional async callback for interactive approval.
+        on_tool_approval: Optional async callback asked to approve a call (``_resolve_permission``).
         on_complete: Optional callback invoked with the terminal ``EVENT_COMPLETE`` event (which
             carries the turn's token counts + cost) just before the text is returned — the seam the
             cost/token ledger's non-``run_chat`` write-sites use. A turn that ends in an error hands
@@ -339,11 +339,12 @@ async def _resolve_permission(
     The refusals come first, in the order every gate asks them. The deny-list, whatever *policy*
     says: a call the hook chain refuses, read on the command that would run as well as on its
     title (``screen_tool_call``, with *hooks*, or the gateway's own when none is handed over).
-    Then a policy that lets nothing run (``reject_all``), and a call past the run's bounds with
-    nobody to ask. Then the operator's blocking hooks, bound to the agent *agent* the turn runs as
-    (``pre_tool_hooks``): a hook that blocks the call or fails to run refuses it, before anything
-    approves it or anyone is asked. *on_refused* is told of a refusal by the deny-list or a hook,
-    with its reason.
+    Then a policy that lets nothing run (``reject_all``), and a call only a person may answer
+    (``run_bounds.put_to_a_person``) when *on_tool_approval* is not a person's relay
+    (``approval_grants.person_relay``). Then the operator's blocking hooks, bound to the agent
+    *agent* the turn runs as (``pre_tool_hooks``): a hook that blocks the call or fails to run
+    refuses it, before anything approves it or anyone is asked. *on_refused* is told of a refusal
+    by the deny-list or a hook, with its reason.
 
     Then who approves it. Under ``hook_based``, an operator's pattern (*hooks*); a callback, when
     one is given; and with nobody to ask, the run's own policy. ``auto_approve`` approves.
@@ -396,9 +397,11 @@ async def _resolve_permission(
             on_refused(event, tool_result.reason or "a hook refused it")
         return False
 
-    # A command reaching a host off the allowed hosts, or deleting the owner's home folder, the
-    # filesystem root or the folder the turn runs in, is answered by a person or not at all
-    # (`run_bounds`): no hook pattern and no policy approves it.
+    # A call only a person may answer (`run_bounds.put_to_a_person`: a project secret file, a host
+    # off the allowed hosts, a delete of a protected folder, a commit's identity set by the call)
+    # is answered by a person or not at all: no hook pattern and no policy approves it, and no
+    # callback but a person's relay (`approval_grants.person_relay`) is asked about it. Any other
+    # callback answers by itself, as a grant does, so the call is refused as with nobody to ask.
     from personalclaw.run_bounds import put_to_a_person, runtime_folder
 
     to_a_person = put_to_a_person(event, session_key=session_key, cwd=runtime_folder(provider))
@@ -409,7 +412,7 @@ async def _resolve_permission(
         )
         return False
 
-    if to_a_person and on_tool_approval is None:
+    if to_a_person and not approval_grants.relays_to_a_person(on_tool_approval):
         await provider.reject_tool(event.request_id)
         _log("denied", metadata={"reason": "run_bounds", "decided_by": "run_bounds"})
         return False

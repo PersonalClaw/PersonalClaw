@@ -1348,7 +1348,10 @@ do is never the question — only the owner's yes is. An allowed task's calls ar
 approved on that yes (`approval_grants.HEARTBEAT_TASK`, which its audit rows
 name), held to the operator ceiling, once the deny-list and the blocking hooks
 bound to the owner's agent let them; an operator's pattern still approves what
-it names first.
+it names first. A call only a person may answer (`run_bounds.put_to_a_person`:
+a project secret file, a host off the allowed hosts, a protected folder's
+delete, a commit's identity the call sets) is refused: the task's Allow is no
+person's relay (`approval_grants.person_relay`), and nobody is there to ask.
 
 **A pass takes out only what it finished.** Its turns can take minutes, and the
 owner may save the file in the Files editor, or the agent write to it, while
