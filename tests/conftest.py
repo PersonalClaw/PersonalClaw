@@ -1466,16 +1466,14 @@ def _reset_sel_singleton():
     tests (doctor STT, ACP-died recovery, auto-skill audit, …) failed nondeterministically.
     Clearing the class-level state before + after each test gives every test a fresh SEL
     bound to its own isolated home — the same discipline as ``_reset_trust_mode`` above.
+    Each reset first waits for the rows already handed to the log's own thread, so a row a
+    test queued lands in that test's log, not the next one's (``reset_sel``).
     """
-    from personalclaw.sel import SecurityEventLog as _SEL
+    from a_queued_security_row_lands_in_its_tests_own_home_shared import reset_sel
 
-    def _clear() -> None:
-        _SEL._instance = None
-        _SEL._initialized = False
-
-    _clear()
+    reset_sel()
     yield
-    _clear()
+    reset_sel()
 
 
 @pytest.fixture(autouse=True)

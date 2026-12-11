@@ -364,6 +364,10 @@ _JUDGED_CONCLUSIONS = ("success", "failure")
 #: public repository anyone may open an issue under that title, and theirs owns nothing.
 _ISSUE_BOT = "github-actions[bot]"
 _MAINTAINERS = ("OWNER", "MEMBER", "COLLABORATOR")
+#: Pages of 100 open issues and pull requests (the listing serves both) read at most when looking
+#: for the issue that owns a red: a lookup that stops short of the last page cannot say there is
+#: none.
+ISSUE_PAGES = 30
 
 
 def _release_findings(
@@ -606,30 +610,35 @@ def _owning_issue(repository: str, leg: str, get: Get) -> str | None:
 
 def _open_issue_titled(repository: str, title: str, get: Get) -> str | None:
     """The open issue titled exactly *title*, filed by the workflow's account or a maintainer:
-    on a public repository anyone may open an issue under any title, and theirs owns nothing."""
-    query = urllib.parse.urlencode(
-        {"q": f'repo:{repository} is:issue is:open in:title "{title}"', "per_page": 100}
+    on a public repository anyone may open an issue under any title, and theirs owns nothing.
+
+    It reads the repository's open issues page by page to the last one. The issue search finds
+    no match for some exact titles (a test id's ``::`` among them), and a match it misses would
+    read as an issue that is not there."""
+    for page in range(1, ISSUE_PAGES + 1):
+        what = f"the open issues of {repository} (page {page})"
+        listed = _ask(get, f"/repos/{repository}/issues?state=open&per_page=100&page={page}", what)
+        if not isinstance(listed, list):
+            raise trust.Refused(f"cannot read {what}: {listed!r}")
+        for item in listed:
+            user = item.get("user") if isinstance(item, dict) else None
+            if (
+                isinstance(user, dict)
+                and item.get("title") == title
+                and item.get("state") == "open"
+                and "pull_request" not in item
+                and (
+                    (user.get("login") == _ISSUE_BOT and user.get("type") == "Bot")
+                    or item.get("author_association") in _MAINTAINERS
+                )
+            ):
+                return f"#{item.get('number')}"
+        if len(listed) < 100:
+            return None
+    raise trust.Refused(
+        f"cannot read the issues titled {title!r}: {ISSUE_PAGES * 100} or more issues and pull"
+        " requests are open, so one may be unseen"
     )
-    answer = _ask(get, f"/search/issues?{query}", f"the issues titled {title!r}")
-    items = answer.get("items") if isinstance(answer, dict) else None
-    if not isinstance(items, list) or (
-        isinstance(answer, dict) and answer.get("incomplete_results")
-    ):
-        raise trust.Refused(f"cannot read the issues titled {title!r}: {answer!r}")
-    for item in items:
-        user = item.get("user") if isinstance(item, dict) else None
-        if (
-            isinstance(user, dict)
-            and item.get("title") == title
-            and item.get("state") == "open"
-            and "pull_request" not in item
-            and (
-                (user.get("login") == _ISSUE_BOT and user.get("type") == "Bot")
-                or item.get("author_association") in _MAINTAINERS
-            )
-        ):
-            return f"#{item.get('number')}"
-    return None
 
 
 def _breadth_red(
