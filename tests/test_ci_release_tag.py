@@ -12,7 +12,6 @@ import io
 import json
 import os
 import subprocess
-import urllib.parse
 import zipfile
 from pathlib import Path
 
@@ -567,6 +566,7 @@ class BreadthApi:
         self.zips: dict[int, bytes] = {}
         self.issues: list[dict[str, object]] = []
         self.history: list[dict[str, object]] = []
+        self.answers: dict[str, object] = {}
         self.fail = ""
         self.paths: list[str] = []
 
@@ -579,18 +579,28 @@ class BreadthApi:
         kind: str = "Bot",
         association: str = "NONE",
         title: str = "",
+        state: str = "open",
+        pull: bool = False,
     ) -> "BreadthApi":
-        """An open issue, as breadth's report files one for a red leg."""
+        """An issue, open unless *state* says otherwise, as breadth's report files one for a red
+        leg (or a pull request, with *pull*)."""
         self.issues.append(
             {
                 "number": number,
                 "title": title or breadth_evidence.issue_title(leg),
-                "state": "open",
+                "state": state,
                 "user": {"login": login, "type": kind},
                 "author_association": association,
                 "html_url": f"https://github.com/{REPOSITORY}/issues/{number}",
+                **({"pull_request": {"url": f"/pulls/{number}"}} if pull else {}),
             }
         )
+        return self
+
+    def others(self, count: int) -> "BreadthApi":
+        """*count* open issues of other titles, by someone else, listed before the next one."""
+        for n in range(count):
+            self.issue("unused", 100_000 + n, login="someone", kind="User", title=f"other {n}")
         return self
 
     def run(
@@ -652,6 +662,8 @@ class BreadthApi:
         self.paths.append(path)
         if self.fail and self.fail in path:
             raise OSError("HTTP Error 502: Bad Gateway")
+        if path in self.answers:
+            return self.answers[path]
         if path == (
             f"/repos/{REPOSITORY}/actions/workflows/breadth.yml/runs?status=completed&per_page=100"
         ):
@@ -665,13 +677,16 @@ class BreadthApi:
         for run_id, listed in self.artifacts.items():
             if path == f"/repos/{REPOSITORY}/actions/runs/{run_id}/artifacts?per_page=100&page=1":
                 return {"total_count": len(listed), "artifacts": listed}
+        listing = f"/repos/{REPOSITORY}/issues?state=open&per_page=100&page="
+        if path.startswith(listing):
+            # Pages of 100, pull requests among them, as the REST listing serves them. It
+            # serves every item planted, whatever its state: the gate reads each one's itself.
+            page = int(path[len(listing) :])
+            return self.issues[(page - 1) * 100 : page * 100]
         if path.startswith("/search/issues?"):
-            query = urllib.parse.parse_qs(path.split("?", 1)[1])["q"][0]
-            assert query.startswith(f"repo:{REPOSITORY} is:issue is:open in:title "), query
-            phrase = query.split("in:title ", 1)[1].strip('"')
-            # The search matches words, not the exact title: the gate reads the title again.
-            found = [i for i in self.issues if phrase.split(":")[0] in str(i["title"])]
-            return {"total_count": len(found), "incomplete_results": False, "items": found}
+            # The issue search finds no match for the titles these tests use, as it found none
+            # for a test id's ``::``: a gate that asked it would read every owner as missing.
+            return {"total_count": 0, "incomplete_results": False, "items": []}
         raise OSError(f"HTTP Error 404: Not Found ({path})")
 
     def download(self, path: str) -> bytes:
@@ -1019,8 +1034,28 @@ def test_an_issue_an_outsider_opened_owns_nothing(planted: dict[str, object]) ->
     assert "breadth: canary is red" in _breadth_refusal(planted, api)
     owned = BreadthApi(planted)
     owned.run(70, _record(70, owned.tree, **{"canary/1": _red("canary/1")}))
-    owned.issue("canary", 9003, login="keyurgolani", kind="User", association="OWNER")
+    owned.issue("canary", 9003, login="the-owner", kind="User", association="OWNER")
     assert "#9003" in _breadth(planted, owned)
+
+
+@pytest.mark.parametrize(
+    "what",
+    [
+        {"pull": True},
+        {"state": "closed"},
+        {"login": "someone", "kind": "User", "association": "CONTRIBUTOR"},
+    ],
+    ids=["a pull request", "a closed issue", "a contributor's issue"],
+)
+def test_only_an_open_issue_a_maintainer_or_the_bot_filed_owns_a_red(
+    planted: dict[str, object], what: dict[str, object]
+) -> None:
+    # closest: test_an_issue_an_outsider_opened_owns_nothing; not extended: it plants its issues together, these each alone  # noqa: E501
+    api = BreadthApi(planted)
+    api.run(70, _record(70, api.tree, **{"canary/1": _red("canary/1")}))
+    api.issue("canary", 9004, **what)  # type: ignore[arg-type]
+    said = _breadth_refusal(planted, api)
+    assert "no open issue titled 'breadth: canary is red' to own it" in said, said
 
 
 def test_an_advisory_leg_that_did_not_run_refuses(planted: dict[str, object]) -> None:
@@ -1053,12 +1088,56 @@ def test_an_earlier_attempts_red_counts_as_its_leg_does(planted: dict[str, objec
     assert "ubuntu-24.04-3.13/1" in _breadth_refusal(planted, gating)
 
 
-def test_an_issue_search_the_gate_cannot_read_refuses(planted: dict[str, object]) -> None:
+@pytest.mark.parametrize(
+    ("page", "answer"),
+    [(1, None), (2, None), (1, {"message": "Not Found"})],
+    ids=["page 1 unreadable", "page 2 unreadable", "page 1 not a list"],
+)
+def test_an_issue_page_the_gate_cannot_read_refuses(
+    planted: dict[str, object], page: int, answer: object
+) -> None:
     api = BreadthApi(planted)
     api.run(70, _record(70, api.tree, **{"canary/1": _red("canary/1")}))
+    api.others(100)
     api.issue("canary", 4768)
-    api.fail = "/search/issues"
-    assert "cannot read" in _breadth_refusal(planted, api)
+    path = f"/repos/{REPOSITORY}/issues?state=open&per_page=100&page={page}"
+    if answer is None:
+        api.fail = path
+    else:
+        api.answers[path] = answer
+    said = _breadth_refusal(planted, api)
+    assert f"cannot read the open issues of {REPOSITORY} (page {page})" in said, said
+
+
+def test_an_issue_on_a_later_page_owns_its_red(planted: dict[str, object]) -> None:
+    # closest: test_an_advisory_red_with_its_open_issue_passes_and_is_listed; not extended: its issues fill no page  # noqa: E501
+    api = BreadthApi(planted)
+    api.run(70, _record(70, api.tree, **{"canary/1": _red("canary/1")}))
+    api.others(100)
+    api.issue("canary", 4768)
+    assert "#4768" in _breadth(planted, api)
+    assert f"/repos/{REPOSITORY}/issues?state=open&per_page=100&page=2" in api.paths
+
+
+def test_issues_past_the_pages_the_gate_reads_refuse(planted: dict[str, object]) -> None:
+    """A lookup that stops at a full page cannot say that no issue owns the red."""
+    # closest: test_an_issue_on_a_later_page_owns_its_red; not extended: it reads to a short page
+    pages = release_tag.ISSUE_PAGES
+
+    def api(others: int, *, owned: bool) -> BreadthApi:
+        made = BreadthApi(planted)
+        made.run(70, _record(70, made.tree, **{"canary/1": _red("canary/1")}))
+        made.others(others)
+        return made.issue("canary", 4768) if owned else made
+
+    # Every page the gate reads is full, and the issue is on the page after them.
+    said = _breadth_refusal(planted, api(100 * pages, owned=True))
+    assert f"{100 * pages} or more issues and pull requests are open, so one may be unseen" in said
+    # The issue is the last item of the last page the gate reads.
+    assert "#4768" in _breadth(planted, api(100 * pages - 1, owned=True))
+    # The last page the gate reads is short, so it has read them all, and none owns the red.
+    said = _breadth_refusal(planted, api(100 * pages - 1, owned=False))
+    assert "no open issue titled 'breadth: canary is red' to own it" in said, said
 
 
 def test_a_dispatch_on_a_rehearsal_tag_re_measures_only_an_excused_red(
@@ -1550,6 +1629,50 @@ def test_a_one_order_red_its_rule_holds_is_passed_over_and_said(
         f" {breadth_evidence.REPLAY_PASSED} (gw2); passed in"
         f" https://github.com/{REPOSITORY}/actions/runs/79; its row #5"
     ) in said
+
+
+#: A test whose row's exact title the issue search finds no match for.
+CEILING_OFF = (
+    "tests/test_a_child_that_runs_out_of_open_files_says_where_to_raise_it.py"
+    "::test_with_the_ceiling_off_it_says_nothing"
+)
+
+
+def test_a_one_order_reds_row_is_found_under_a_title_the_search_misses(
+    planted: dict[str, object],
+) -> None:
+    """🔴 Before: the gate asked the issue search for the row's exact title. The search finds no
+    match for some titles, this one among them, so a maintainer's open row read as missing and
+    the release was refused. The gate reads the open issues themselves, and asks no search."""
+    # closest: test_a_one_order_red_its_rule_holds_is_passed_over_and_said; not extended: its row is the bot's and alone, and it checks no search  # noqa: E501
+    api = _flaky_release(planted, _flaky(test=CEILING_OFF))
+    _green(api, 79, created_at="2026-11-24T02:00:00Z")
+    api.others(3)
+    api.issue(
+        "unused",
+        6692,
+        login="a-maintainer",
+        kind="User",
+        association="MEMBER",
+        title=f"Flaky test: {CEILING_OFF}",
+    )
+    said = _breadth(planted, api)
+    assert f"one-order flake {CEILING_OFF}: failed under seed 801" in said, said
+    assert "its row #6692" in said, said
+    assert not [p for p in api.paths if p.startswith("/search/")], api.paths
+
+
+def test_a_one_order_reds_row_on_a_page_the_gate_cannot_read_refuses(
+    planted: dict[str, object],
+) -> None:
+    # closest: test_an_issue_page_the_gate_cannot_read_refuses; not extended: it reads a leg's owner, this a flake's row  # noqa: E501
+    api = _flaky_release(planted, _flaky())
+    _green(api, 79, created_at="2026-11-24T02:00:00Z")
+    api.others(100)
+    api.issue("unused", 5, title=f"Flaky test: {FLAKY}")
+    api.fail = "/issues?state=open&per_page=100&page=2"
+    said = _breadth_refusal(planted, api)
+    assert f"cannot read the open issues of {REPOSITORY} (page 2)" in said, said
 
 
 def test_a_one_order_red_whose_evidence_is_not_accepted_stays_red(
