@@ -50,6 +50,30 @@ later release installs over it in place.
   release manifest stages `PersonalClaw-<version>.apk`, its `.sha256` and its SBOM. The GitHub
   Release attaches them, and `attest-apk` gives the APK build provenance after the release's
   approval.
+- **It updates the app a phone has.** Android installs an update over an installed app only
+  when the update is signed by the same key and its versionCode is larger; a phone refuses any
+  other, and only an uninstall, which loses the app's data, gets past it. So the sign job pins
+  the release key's certificate (`PINNED_CERT_SHA256`, the key that signed v0.4.5's APK): a
+  variable naming any other certificate signs nothing. The build job reads the APK it made for
+  the release's app id and name, the version and its versionCode, and not debuggable, on every
+  rehearsal too. Before anything publishes, the release manifest reads the staged APK for all of
+  that and one signer with the pinned certificate, then downloads, from its release page, the
+  APK of the highest release below this one that published one, and requires the same app id, a
+  lower versionCode and the pinned certificate on it too (`scripts/check_android_release.py`;
+  `tests/rails/test_a_release_apk_updates_the_installed_app_tree.py`). A run again of a release
+  leaves its own tag out and compares with the release before. A higher release, such as a
+  later line's when a back-patch is cut, is passed over with a warning: phones that installed it
+  take no update from the back-patch. A release after 0.4.5, the first to publish an APK, that
+  finds no APK below it stops, since the release list was misread.
+- **A dev build beside the release.** Every `mobile/android` that `cap add` makes is a dev build:
+  its copy hook (`mobile/scripts/androidDevIdentity.mjs`, after `androidOriginRules.mjs`) gives
+  it the release's app id with `.dev` after it and the name PersonalClaw Dev, so a build made
+  from a checkout, signed by its machine's key, installs beside the release app and never stands
+  in the way of its update. Only the stamp gives a build the release identity back
+  (`dev.personalclaw.companion`, PersonalClaw), from the config the copy wrote, and it marks
+  `app/build.gradle` so a later `cap sync` keeps it. A test build installed before 0.4.5, or a
+  build made from a checkout before 0.4.6, has the release's id and another key, and has to be
+  uninstalled once.
 - **No key, no APK.** Without the key, the `sign` job says so in a notice and signs nothing. The
   manifest notes the release has no APK, and the release goes on without one. Nothing unsigned
   or debug-signed is ever uploaded under the signed name, and
@@ -179,7 +203,10 @@ branch runs.
    ```
 
    The sign job compares it as apksigner prints a digest: it drops keytool's colons and
-   lowercases it.
+   lowercases it. It also holds it to the digest it pins (`PINNED_CERT_SHA256` in
+   `android-apk.yml`, `RELEASE_CERT_SHA256` in `scripts/check_android_release.py`), so another
+   key changes both, in a reviewed change. A new key is a new app to every phone that has the
+   old one: each would have to uninstall it.
 
 **Turning it on** (an admin, last): the repository variable `ANDROID_APK` set to `on`. Until
 then a release runs no Android build and signs nothing.
@@ -298,8 +325,17 @@ Regeneration checklist:
    `mobile/android/app/`. The generated `app/build.gradle` applies the
    `google-services` plugin only when that file is present, and logs *"Push
    Notifications won't work"* when it is absent (verified in the generated
-   gradle). Keep the file out of the repo.
-2. **Version stamp** per the table above.
+   gradle). Keep the file out of the repo. That is the release's package, so it serves a stamped
+   build (step 2); a dev build's is `dev.personalclaw.companion.dev`, which needs a Firebase app
+   of its own.
+2. **The release identity and version.** `python3 -I scripts/stamp_android.py mobile/android
+   <version>` gives the project the release's app id and name, the version and its versionCode
+   ([A release's APK](#a-releases-apk)), and the Gradle wrapper's checksum. Without it the bundle
+   is a dev build, `dev.personalclaw.companion.dev`, which Play takes as another app. The
+   `cap sync` that `npm run build:android` runs first keeps the stamped identity, and says so on
+   every copy. After the bundle, regenerate the project (`npm run add:android` in `mobile/`
+   after removing `mobile/android`): a build from a stamped project signed by your own key has
+   the release's id, so it blocks the release app on any phone it is installed on.
 
 Signing — once, **OWNER**: create an upload keystore and keep it (plus its
 passwords) out of the repo; opt the app into **Play App Signing** at first

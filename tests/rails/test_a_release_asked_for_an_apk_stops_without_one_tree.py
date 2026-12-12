@@ -5,7 +5,8 @@ went on green, and the manifest staged the release without its app, so the run r
 ``release`` approval with nothing red. Now:
 
 - ``sign`` (android-apk.yml), which runs only when it was asked to sign, fails red when the key
-  does not arrive: both secrets and the certificate variable;
+  does not arrive: both secrets and the certificate variable; and when the variable names any
+  certificate but the pinned release key's, since no installed app takes an update of another key;
 - the manifest's staging step (release-artifacts.yml) fails when the release asked for an APK
   (a ``v*`` tag with ``ANDROID_APK`` on, the android call's own ``sign`` expression) and no signed
   APK, checksum and SBOM arrived. Its job failing fails ``artifacts``, which every publishing job
@@ -49,30 +50,53 @@ def _run(script: str, env: dict[str, str], cwd: Path) -> subprocess.CompletedPro
 # ── sign: a key that does not arrive is red ────────────────────────────────────────────────────
 
 
+#: The release key's certificate as keytool prints it, which the variable holds.
+RELEASE_CERT = (
+    "3E:82:42:33:48:1B:CA:AB:89:00:4B:A0:50:F7:CE:5A"
+    ":B9:8E:B9:13:C9:D4:4A:69:CC:29:2F:EC:0E:B8:3A:B2"
+)
+
+
 def _key_step(tmp_path: Path, keystore: str, password: bool, cert: str):
     step = _step("android-apk.yml", "sign", "The release key, or no APK")
     out = tmp_path / "output"
-    out.touch()
+    out.write_text("", encoding="utf-8")
     env = {
         "KEYSTORE_B64": keystore,
         "HAS_PASSWORD": "true" if password else "false",
         "CERT_SHA256": cert,
+        "PINNED_CERT_SHA256": step["env"]["PINNED_CERT_SHA256"],
         "GITHUB_OUTPUT": str(out),
         "RUNNER_TEMP": str(tmp_path),
     }
     return _run(step["run"], env, tmp_path), out.read_text(encoding="utf-8")
 
 
+#: A certificate that is not the release key's, as a new key's or a debug one's would be.
+OTHER_CERT = "6F:9E:8F:DB:78:22:3A:78:E0:86:45:CB:27:10:BA:EA:4E:8A:20:C7:B4:CE:9E:00:58:7E:D4:D1"
+
+
 def test_a_sign_job_whose_key_does_not_arrive_fails(tmp_path: Path) -> None:
-    for keystore, password, cert in (("", False, "ab"), ("", True, "ab"), ("QUJD", False, "ab")):
+    for keystore, password, cert, said in (
+        ("", False, RELEASE_CERT, "the release key did not arrive"),
+        ("", True, RELEASE_CERT, "the release key did not arrive"),
+        ("QUJD", False, RELEASE_CERT, "the release key did not arrive"),
+        ("QUJD", True, "", "the release key did not arrive"),
+        # Android takes an update only from the key that signed the installed app.
+        ("QUJD", True, OTHER_CERT, "not the release key's 3e824233"),
+        ("QUJD", True, RELEASE_CERT[:-3], "not the release key's 3e824233"),
+        ("QUJD", True, RELEASE_CERT + ":00", "not the release key's 3e824233"),
+    ):
         proc, output = _key_step(tmp_path, keystore, password, cert)
         assert proc.returncode != 0, (keystore, password, cert)
         assert "::error title=No Android APK::" in proc.stdout, proc.stdout
-        assert "key=none" in output
+        assert said in proc.stdout, proc.stdout
+        assert "key=none" in output and "key=held" not in output
+        assert not (tmp_path / "release.keystore").exists()
 
 
 def test_a_sign_job_whose_key_arrives_goes_on_to_sign(tmp_path: Path) -> None:
-    proc, output = _key_step(tmp_path, "QUJD", True, "ab:cd")  # base64 of ABC
+    proc, output = _key_step(tmp_path, "QUJD", True, RELEASE_CERT)  # base64 of ABC
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "key=held" in output
     assert (tmp_path / "release.keystore").read_bytes() == b"ABC"

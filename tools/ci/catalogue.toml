@@ -885,6 +885,7 @@ inputs = [
   "mobile/",
   "package-lock.json",
   "package.json",
+  "scripts/stamp_android.py",
   "web/package.json",
 ]
 external_inputs = []
