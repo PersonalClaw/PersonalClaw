@@ -4,6 +4,7 @@ as versionName, a versionCode that only grows, and the Gradle wrapper held to it
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -14,29 +15,60 @@ assert _spec and _spec.loader
 stamp_android = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(stamp_android)
 
-#: The lines of Capacitor 8.6's Android template the stamp rewrites, as `cap add` writes them.
+#: The lines of Capacitor 8.6's Android template the stamp rewrites, as `cap add` and its copy hook
+#: (`mobile/scripts/androidDevIdentity.mjs`) leave them: a dev build's id and name.
 _BUILD_GRADLE = """apply plugin: 'com.android.application'
 
 android {
+    namespace = "dev.personalclaw.companion"
     defaultConfig {
-        applicationId "dev.personalclaw.companion"
+        applicationId "dev.personalclaw.companion.dev"
         versionCode 1
         versionName "1.0"
     }
 }
 """
+_STRINGS = """<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PersonalClaw Dev</string>
+    <string name="title_activity_main">PersonalClaw Dev</string>
+    <string name="package_name">dev.personalclaw.companion.dev</string>
+    <string name="custom_url_scheme">dev.personalclaw.companion.dev</string>
+</resources>
+"""
+#: The config `cap copy` writes into the project's assets: the app's own, the release identity.
+_CONFIG = '{\n\t"appId": "dev.personalclaw.companion",\n\t"appName": "PersonalClaw"\n}\n'
 _WRAPPER = """distributionBase=GRADLE_USER_HOME
 distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-all.zip
 validateDistributionUrl=true
 """
 
 
-def _android(tmp_path: Path, gradle: str = _BUILD_GRADLE, wrapper: str = _WRAPPER) -> Path:
-    (tmp_path / "app").mkdir()
+def _android(
+    tmp_path: Path,
+    gradle: str = _BUILD_GRADLE,
+    wrapper: str = _WRAPPER,
+    strings: str = _STRINGS,
+    config: str | None = _CONFIG,
+) -> Path:
+    main = tmp_path / "app" / "src" / "main"
+    (main / "res" / "values").mkdir(parents=True)
+    (main / "assets").mkdir()
     (tmp_path / "app" / "build.gradle").write_text(gradle)
+    (main / "res" / "values" / "strings.xml").write_text(strings)
+    if config is not None:
+        (main / "assets" / "capacitor.config.json").write_text(config)
     (tmp_path / "gradle" / "wrapper").mkdir(parents=True)
     (tmp_path / "gradle" / "wrapper" / "gradle-wrapper.properties").write_text(wrapper)
     return tmp_path
+
+
+def _files(android: Path) -> dict[str, str]:
+    return {
+        str(p.relative_to(android)): p.read_text()
+        for p in sorted(android.rglob("*"))
+        if p.is_file()
+    }
 
 
 def test_each_release_in_order_has_a_larger_version_code():
@@ -109,22 +141,81 @@ def test_the_stamp_writes_the_version_and_the_wrappers_checksum(tmp_path):
     )
 
 
+def test_the_stamp_gives_a_dev_build_the_release_identity(tmp_path, capsys):
+    """Only a release build takes the release's id and name: every other build is a dev build,
+    so it installs beside the release app and can never stand in the way of its update."""
+    android = _android(tmp_path)
+    assert stamp_android.main([str(android), "0.4.5"]) == 0
+    gradle = (android / "app" / "build.gradle").read_text()
+    assert (
+        f"        {stamp_android.RELEASE_MARK}\n"
+        '        applicationId "dev.personalclaw.companion"\n'
+    ) in gradle
+    assert ".dev" not in gradle and '    namespace = "dev.personalclaw.companion"\n' in gradle
+    strings = (android / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text()
+    assert strings == _STRINGS.replace("PersonalClaw Dev", "PersonalClaw").replace(
+        "companion.dev", "companion"
+    )
+    assert "applicationId dev.personalclaw.companion" in capsys.readouterr().out
+
+
+def test_the_stamp_writes_a_name_as_capacitor_escapes_it(tmp_path):
+    name = "Tom & Jerry's"
+    xml = "Tom &amp; Jerry\\'s"
+    android = _android(
+        tmp_path,
+        strings=_STRINGS.replace("PersonalClaw Dev", f"{xml} Dev"),
+        config=_CONFIG.replace('"PersonalClaw"', json.dumps(name)),
+    )
+    assert stamp_android.main([str(android), "0.4.5"]) == 0
+    strings = (android / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text()
+    assert f'<string name="app_name">{xml}</string>' in strings
+
+
 @pytest.mark.parametrize(
-    ("gradle", "wrapper", "said"),
+    ("change", "said"),
     [
-        (_BUILD_GRADLE.replace("        versionCode 1\n", ""), _WRAPPER, "one versionCode line"),
+        ({"gradle": _BUILD_GRADLE.replace("        versionCode 1\n", "")}, "one versionCode line"),
         (
-            _BUILD_GRADLE.replace("versionName", 'versionName "2"\n        versionName'),
-            _WRAPPER,
+            {
+                "gradle": _BUILD_GRADLE.replace(
+                    "versionName", 'versionName "2"\n        versionName'
+                )
+            },
             "one versionName line",
         ),
-        (_BUILD_GRADLE, _WRAPPER.replace("8.14.3", "8.99.0"), "no checksum"),
-        (_BUILD_GRADLE, _WRAPPER + "distributionSha256Sum=00\n", "already holds"),
+        ({"wrapper": _WRAPPER.replace("8.14.3", "8.99.0")}, "no checksum"),
+        ({"wrapper": _WRAPPER + "distributionSha256Sum=00\n"}, "already holds"),
+        # `cap add` with no copy hook: the release's id on a build that is not a release's.
+        ({"gradle": _BUILD_GRADLE.replace("companion.dev", "companion")}, "a dev build"),
+        ({"strings": _STRINGS.replace("PersonalClaw Dev", "PersonalClaw")}, "a dev build"),
+        (
+            {
+                "gradle": _BUILD_GRADLE.replace(
+                    "        applicationId",
+                    f"        {stamp_android.RELEASE_MARK}\n        applicationId",
+                )
+            },
+            "already stamped",
+        ),
+        ({"config": None}, "capacitor.config.json"),
+        ({"config": '{"appId": "dev.personalclaw.companion"}'}, "no appId and appName"),
     ],
-    ids=["no versionCode", "two versionNames", "an unknown distribution", "a checksum already"],
+    ids=[
+        "no versionCode",
+        "two versionNames",
+        "an unknown distribution",
+        "a checksum already",
+        "the release id unstamped",
+        "the release name unstamped",
+        "stamped already",
+        "no copied config",
+        "a config with no name",
+    ],
 )
-def test_a_template_the_stamp_does_not_know_stops_the_build(
-    tmp_path, capsys, gradle, wrapper, said
-):
-    assert stamp_android.main([str(_android(tmp_path, gradle, wrapper)), "0.4.3"]) == 1
+def test_a_template_the_stamp_does_not_know_stops_the_build(tmp_path, capsys, change, said):
+    android = _android(tmp_path, **change)
+    before = _files(android)
+    assert stamp_android.main([str(android), "0.4.3"]) == 1
     assert said in capsys.readouterr().err
+    assert _files(android) == before, "a refused stamp writes nothing"

@@ -1,0 +1,235 @@
+"""The release's APK check (``scripts/check_android_release.py``): the release's app, at the
+release's version, signed by the pinned release key alone, and newer than the last APK a release
+published, since Android updates an installed app only with an APK of the same key and a larger
+versionCode.
+
+The outputs are what ``aapt2 dump badging`` and ``apksigner verify --verbose --print-certs``
+(build-tools 35.0.0) printed for v0.4.5's published APK, cut to the lines the check reads and
+their neighbours: certificate digests and a DN, no secret.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import stat
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.quick
+
+_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_android_release.py"
+_spec = importlib.util.spec_from_file_location("check_android_release", _SCRIPT)
+assert _spec and _spec.loader
+check = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(check)
+
+PINNED = "3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2"
+BADGING_045 = """\
+package: name='dev.personalclaw.companion' versionCode='400599' versionName='0.4.5' \
+platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' \
+compileSdkVersionCodename='16'
+minSdkVersion:'24'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='dev.personalclaw.companion.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'PersonalClaw'
+application-label-af:'PersonalClaw'
+application-icon-160:'res/BW.xml'
+application: label='PersonalClaw' icon='res/BW.xml'
+launchable-activity: name='dev.personalclaw.companion.MainActivity'  label='PersonalClaw' icon=''
+supports-any-density: 'true'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+"""
+_PUBLIC_KEY_045 = "e3786e1ce31663a62f61a9a6f500ecaf7a590ebee7c6e56907f08c3091e89681"
+CERTS_045 = f"""\
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate DN: CN=PersonalClaw
+Signer #1 certificate SHA-256 digest: {PINNED}
+Signer #1 certificate SHA-1 digest: b207005c4f3b77a7001d25b8b306c1f433e6e48a
+Signer #1 key algorithm: RSA
+Signer #1 public key SHA-256 digest: {_PUBLIC_KEY_045}
+"""
+#: A release's APK one version on: what a 0.4.6 build of the same app would print.
+BADGING_046 = BADGING_045.replace("versionCode='400599'", "versionCode='400699'").replace(
+    "versionName='0.4.5'", "versionName='0.4.6'"
+)
+#: A dev build's (mobile/scripts/androidDevIdentity.mjs).
+BADGING_DEV = BADGING_046.replace("companion'", "companion.dev'").replace(
+    "'PersonalClaw'", "'PersonalClaw Dev'"
+)
+#: Build-tools 37's label for the signer, and a debug key's DN.
+CERTS_37 = CERTS_045.replace("Signer #1 certificate", "V3.0 Signer: certificate")
+CERTS_DEBUG = CERTS_045.replace("CN=PersonalClaw", "C=US, O=Android, CN=Android Debug")
+
+
+def test_the_pin_is_the_release_key_that_signed_every_published_apk():
+    assert check.RELEASE_CERT_SHA256 == PINNED
+    assert check.release_identity() == ("dev.personalclaw.companion", "PersonalClaw")
+
+
+def test_the_published_apk_reads_as_the_release_at_its_version():
+    read = check.badging(BADGING_045)
+    assert read == {
+        "package": "dev.personalclaw.companion",
+        "version_code": 400599,
+        "version_name": "0.4.5",
+        "label": "PersonalClaw",
+        "debuggable": False,
+    }
+    assert check.identity_problems(read, "0.4.5") == []
+    assert check.signer_problems(CERTS_045) == []
+    assert check.signer_problems(CERTS_37) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "version", "said"),
+    [
+        (BADGING_DEV, "0.4.6", "dev.personalclaw.companion.dev"),
+        (BADGING_DEV, "0.4.6", "PersonalClaw Dev"),
+        (BADGING_046, "0.4.5", "versionName 0.4.6"),
+        (BADGING_046.replace("400699", "400700"), "0.4.6", "versionCode 400700"),
+        (BADGING_046 + "application-debuggable\n", "0.4.6", "debuggable"),
+        ("ERROR: dump failed\n", "0.4.6", "no package line"),
+    ],
+    ids=["a dev id", "a dev name", "another version", "another code", "debuggable", "no badging"],
+)
+def test_an_apk_that_is_not_the_releases_app_at_its_version_is_refused(text, version, said):
+    problems = check.identity_problems(check.badging(text), version)
+    assert any(said in p for p in problems), problems
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (CERTS_045.replace(PINNED, "6f" * 32), "6f6f"),
+        (CERTS_DEBUG, "debug certificate"),
+        (CERTS_045.replace("Number of signers: 1", "Number of signers: 2"), "2 signer"),
+        (CERTS_045 + CERTS_045.replace("#1", "#2").replace(PINNED, "ab" * 32), "abab"),
+        ("DOES NOT VERIFY\n", "an unstated number of"),
+    ],
+    ids=["another key", "a debug key", "two signers", "a second certificate", "unverified"],
+)
+def test_an_apk_not_signed_by_the_pinned_release_key_alone_is_refused(text, said):
+    problems = check.signer_problems(text)
+    assert any(said in p for p in problems), problems
+
+
+def test_an_apk_must_be_newer_than_the_last_published():
+    published = check.badging(BADGING_045)
+    assert check.newer_problems(check.badging(BADGING_046), published) == []
+    for same_or_older in (BADGING_045, BADGING_045.replace("400599", "400499")):
+        problems = check.newer_problems(check.badging(same_or_older), published)
+        assert problems and "not above" in problems[0] and "400599" in problems[0], problems
+
+
+def test_the_last_published_release_is_the_highest_version_but_this_one():
+    tags = ["v0.4.3", "v0.4.5", "v0.4.4", "v0.4.6-rc.1", "nightly", "v0.10.0-beta.2"]
+    assert check.last_published(tags, exclude="v0.10.0-beta.2") == "v0.4.6-rc.1"
+    assert check.last_published(tags, exclude="v0.4.6") == "v0.10.0-beta.2"
+    assert check.last_published(["v0.4.6"], exclude="v0.4.6") is None
+    assert check.last_published([], exclude="v0.4.6") is None
+
+
+# ── the command, with tools that print the recorded outputs ────────────────────────────────────
+
+
+def _tool(tmp_path: Path, name: str, text: str) -> Path:
+    """A stand-in for *name* that prints *text* for any APK, and for a ``published`` one what
+    ``$PUBLISHED_<NAME>`` names."""
+    out = tmp_path / f"{name}.out"
+    out.write_text(text, encoding="utf-8")
+    path = tmp_path / name
+    path.write_text(
+        "#!/bin/sh\n"
+        f'for a in "$@"; do last="$a"; done\n'
+        f'case "${{last##*/}}" in published*) cat "$PUBLISHED_{name.upper()}" ;;'
+        f' *) cat "{out}" ;; esac\n'
+        'echo "WARNING: a line on stderr" >&2\n',
+        encoding="utf-8",
+    )
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return path
+
+
+def _run(tmp_path, monkeypatch, capsys, *, badging, certs, published=None, version="0.4.6"):
+    apk = tmp_path / "PersonalClaw-0.4.6.apk"
+    apk.write_bytes(b"apk")
+    args = [
+        "signed",
+        "--apk",
+        str(apk),
+        "--version",
+        version,
+        "--aapt2",
+        str(_tool(tmp_path, "aapt2", badging)),
+        "--apksigner",
+        str(_tool(tmp_path, "apksigner", certs)),
+    ]
+    if published is not None:
+        old = tmp_path / "published.apk"
+        old.write_bytes(b"old")
+        (tmp_path / "published-badging").write_text(published, encoding="utf-8")
+        monkeypatch.setenv("PUBLISHED_AAPT2", str(tmp_path / "published-badging"))
+        args += ["--published", str(old)]
+    rc = check.main(args)
+    return rc, capsys.readouterr()
+
+
+def test_the_command_passes_the_release_and_says_what_it_read(tmp_path, monkeypatch, capsys):
+    rc, out = _run(
+        tmp_path, monkeypatch, capsys, badging=BADGING_046, certs=CERTS_37, published=BADGING_045
+    )
+    assert rc == 0, out.out + out.err
+    assert "dev.personalclaw.companion 0.4.6 (400699)" in out.out
+    assert PINNED in out.out and "400599" in out.out
+
+
+@pytest.mark.parametrize(
+    ("badging", "certs", "published", "said"),
+    [
+        (BADGING_DEV, CERTS_045, BADGING_045, "dev.personalclaw.companion.dev"),
+        (BADGING_046, CERTS_DEBUG, BADGING_045, "debug certificate"),
+        (BADGING_045, CERTS_045, BADGING_045, "not above"),
+    ],
+    ids=["a dev build", "a debug key", "not newer"],
+)
+def test_the_command_refuses_and_names_why(
+    tmp_path, monkeypatch, capsys, badging, certs, published, said
+):
+    version = "0.4.5" if badging is BADGING_045 else "0.4.6"
+    rc, out = _run(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        badging=badging,
+        certs=certs,
+        published=published,
+        version=version,
+    )
+    assert rc == 1
+    assert "::error" in out.out and said in out.out, out.out
+
+
+def test_the_identity_command_reads_the_built_apk(tmp_path, capsys):
+    apk = tmp_path / "PersonalClaw-0.4.6-unsigned.apk"
+    apk.write_bytes(b"apk")
+    aapt2 = _tool(tmp_path, "aapt2", BADGING_046)
+    argv = ["identity", "--apk", str(apk), "--version", "0.4.6", "--aapt2", str(aapt2)]
+    assert check.main(argv) == 0
+    assert check.main([*argv[:4], "0.4.5", *argv[5:]]) == 1
+    assert "versionName 0.4.6" in capsys.readouterr().out
+
+
+def test_last_reads_tags_one_a_line(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO("v0.4.4\nv0.4.5\n\n"))
+    assert check.main(["last", "--exclude", "v0.4.6"]) == 0
+    assert capsys.readouterr().out == "v0.4.5\n"
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert check.main(["last", "--exclude", "v0.4.6"]) == 0
+    assert capsys.readouterr().out == ""

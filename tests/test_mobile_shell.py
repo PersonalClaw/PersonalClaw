@@ -30,6 +30,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 from mobile_shell_shared import MOBILE, REPO_ROOT
@@ -38,6 +39,8 @@ SHELL = MOBILE / "www" / "shell"
 CAP_CONFIG = MOBILE / "capacitor.config.json"
 NETWORK_MJS = SHELL / "network.mjs"
 ORIGIN_RULES_MJS = MOBILE / "scripts" / "androidOriginRules.mjs"
+DEV_IDENTITY_MJS = MOBILE / "scripts" / "androidDevIdentity.mjs"
+STAMP_PY = REPO_ROOT / "scripts" / "stamp_android.py"
 REGISTRY_MJS = SHELL / "registry.mjs"
 ENDPOINTS_TS = REPO_ROOT / "web" / "src" / "lib" / "endpoints.ts"
 APP_TSX = REPO_ROOT / "web" / "src" / "app" / "App.tsx"
@@ -222,8 +225,10 @@ def test_the_android_list_holds_exactly_the_hosts_android_accepts():
 
 def test_every_copy_runs_the_hook_that_holds_android_to_its_list():
     scripts = json.loads((MOBILE / "package.json").read_text(encoding="utf-8"))["scripts"]
-    assert scripts.get("capacitor:copy:after") == "node scripts/androidOriginRules.mjs", scripts
-    assert ORIGIN_RULES_MJS.is_file()
+    assert scripts.get("capacitor:copy:after") == (
+        "node scripts/androidOriginRules.mjs && node scripts/androidDevIdentity.mjs"
+    ), scripts
+    assert ORIGIN_RULES_MJS.is_file() and DEV_IDENTITY_MJS.is_file()
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -259,6 +264,87 @@ def test_after_a_copy_the_android_config_holds_exactly_the_accepted_list(tmp_pat
         ["node", str(ORIGIN_RULES_MJS)], cwd=MOBILE, env=env, capture_output=True, text=True
     )
     assert gone.returncode == 1, "a copy that wrote no Android config fails loudly"
+
+
+# ── a dev build never stands in a release's way ─────────────────────────────
+#
+# Android updates an installed app only with one signed by the same key, and a build made from a
+# checkout is signed by its machine's key. So every Android build but a release's has an id and a
+# name of its own (``mobile/scripts/androidDevIdentity.mjs``), and installs beside the release
+# app; the release stamp (``scripts/stamp_android.py``) alone gives a build the release identity.
+
+
+def _added_android(root, config: dict):
+    """``app/build.gradle``, ``strings.xml`` and the copied config as ``cap add`` writes them."""
+    app = root / "android" / "app"
+    (app / "src" / "main" / "res" / "values").mkdir(parents=True)
+    (app / "src" / "main" / "assets").mkdir()
+    (app / "build.gradle").write_text(
+        "android {\n"
+        f'    namespace = "{config["appId"]}"\n'
+        "    defaultConfig {\n"
+        f'        applicationId "{config["appId"]}"\n'
+        "        versionCode 1\n"
+        '        versionName "1.0"\n'
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (app / "src" / "main" / "res" / "values" / "strings.xml").write_text(
+        "<resources>\n"
+        f'    <string name="app_name">{config["appName"]}</string>\n'
+        f'    <string name="title_activity_main">{config["appName"]}</string>\n'
+        f'    <string name="package_name">{config["appId"]}</string>\n'
+        f'    <string name="custom_url_scheme">{config["appId"]}</string>\n'
+        "</resources>\n",
+        encoding="utf-8",
+    )
+    (app / "src" / "main" / "assets" / "capacitor.config.json").write_text(
+        json.dumps(config, indent="\t"), encoding="utf-8"
+    )
+    (root / "android" / "gradle" / "wrapper").mkdir(parents=True)
+    (root / "android" / "gradle" / "wrapper" / "gradle-wrapper.properties").write_text(
+        "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-all.zip\n",
+        encoding="utf-8",
+    )
+    return app
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_a_build_is_a_dev_build_until_the_release_stamp_and_stays_stamped(tmp_path):
+    config = _config()
+    app = _added_android(tmp_path, config)
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("CAPACITOR_")},
+        "CAPACITOR_PLATFORM_NAME": "android",
+        "CAPACITOR_ROOT_DIR": str(tmp_path),
+        "CAPACITOR_CONFIG": json.dumps(config),
+    }
+
+    def copy_hook():
+        done = subprocess.run(
+            ["node", str(DEV_IDENTITY_MJS)], cwd=MOBILE, env=env, capture_output=True, text=True
+        )
+        assert done.returncode == 0, done.stderr
+        gradle = (app / "build.gradle").read_text(encoding="utf-8")
+        strings = (app / "src" / "main" / "res" / "values" / "strings.xml").read_text("utf-8")
+        return gradle, strings
+
+    gradle, strings = copy_hook()
+    assert 'applicationId "dev.personalclaw.companion.dev"' in gradle
+    assert '<string name="app_name">PersonalClaw Dev</string>' in strings
+
+    stamped = subprocess.run(
+        [sys.executable, "-I", str(STAMP_PY), str(tmp_path / "android"), "0.4.6"],
+        capture_output=True,
+        text=True,
+    )
+    assert stamped.returncode == 0, stamped.stderr
+    # A copy after the stamp (`npm run build:android` syncs first) keeps the release identity.
+    gradle, strings = copy_hook()
+    assert 'applicationId "dev.personalclaw.companion"\n' in gradle and ".dev" not in gradle
+    assert '<string name="app_name">PersonalClaw</string>' in strings and " Dev" not in strings
+    assert "versionCode 400699" in gradle
 
 
 # ── native safe areas ───────────────────────────────────────────────────────

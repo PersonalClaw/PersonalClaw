@@ -145,6 +145,18 @@ jobs:
             exit 1
           fi
           sha256sum "$out"
+      - name: It is the release's app, at the release's version
+        # Read from the APK the build made: the release's applicationId and name, not a dev
+        # build's (mobile/scripts/androidDevIdentity.mjs; the stamp gives them back), the version
+        # and its versionCode, and not debuggable (scripts/check_android_release.py). On every
+        # rehearsal too, so the check meets the runner's aapt2 before a release does.
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          python3 -I scripts/check_android_release.py identity --apk "apk/PersonalClaw-${VERSION:?}-unsigned.apk" \
+            --version "$VERSION" --aapt2 "$tools/aapt2"
       - name: SBOM of the mobile workspace (SPDX)
         # What the shell is built from on the npm side, read from the lockfile the install used:
         # the install is the mobile workspace's alone, so in node_modules npm counts the other
@@ -229,15 +241,26 @@ jobs:
         # chain having passed none, and went on green with no APK. On a release the job's
         # continue-on-error still lets the release go on, and the manifest refuses a release with
         # ANDROID_APK on that has no APK (release-artifacts.yml), before anything publishes.
+        # The certificate is pinned too: Android updates an installed app only with an APK signed
+        # by the same key, so an APK of any other key, the variable changed to name it or not,
+        # would be an update no phone with the app installs. A new key is the owner's call alone
+        # (scripts/check_android_release.py RELEASE_CERT_SHA256 holds the same digest).
         id: key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
           CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          PINNED_CERT_SHA256: 3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] || [ "$HAS_PASSWORD" != true ] || [ -z "$CERT_SHA256" ]; then
             echo "::error title=No Android APK::asked to sign, but the release key did not arrive (the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD secrets of android-signing, passed down by each call, and its ANDROID_CERT_SHA256 variable): nothing is signed"
+            echo "key=none" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          named=$(printf '%s' "$CERT_SHA256" | tr -d ': \t' | tr 'A-F' 'a-f')
+          if [ "$named" != "${PINNED_CERT_SHA256:?}" ]; then
+            echo "::error title=No Android APK::the ANDROID_CERT_SHA256 variable of android-signing names certificate $named, not the release key's $PINNED_CERT_SHA256: nothing is signed, since no installed app would take an APK of another key as its update"
             echo "key=none" >> "$GITHUB_OUTPUT"
             exit 1
           fi

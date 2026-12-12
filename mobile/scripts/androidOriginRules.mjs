@@ -75,7 +75,7 @@ export function androidNavigation(entries) {
 }
 
 /** The Android project's folder, as the config names it (`android.path`), else `android`. */
-function androidFolder(config) {
+export function androidFolder(config) {
   const path = config?.android?.path
   return typeof path === 'string' && path ? path : 'android'
 }
