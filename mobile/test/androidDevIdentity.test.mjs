@@ -78,6 +78,8 @@ test('a dev build is the release app with .dev on its id and Dev on its name', (
   assert.equal(DEV_ID_SUFFIX, '.dev')
   assert.equal(DEV_NAME_SUFFIX, ' Dev')
   assert.throws(() => identities({ appId: 'x' }), /appId and appName/)
+  // Capacitor writes a backslash into strings.xml as it is, and Android reads it as an escape.
+  assert.throws(() => identities({ appId: 'x.y', appName: 'Claw\\Box' }), /backslash/)
 })
 
 test("after cap add, Android's project is a dev build: its own id and a Dev name", () => {
@@ -137,6 +139,8 @@ test('the release stamp writes the mark this hook reads, and the same suffixes',
 test('a name is written as Capacitor escapes it in strings.xml', () => {
   const config = { ...CONFIG, appName: `Tom & Jerry's "<App>"` }
   assert.equal(xmlName(config.appName), `Tom &amp; Jerry\\'s \\"&lt;App>\\"`)
+  // A backslash is escaped before the quotes are, so a quote's escape stays one.
+  assert.equal(xmlName('a\\"b'), 'a\\\\\\"b')
   const p = project(config)
   devIdentity(env(p.root, 'android', config), () => {})
   const line = `<string name="app_name">Tom &amp; Jerry\\'s \\"&lt;App>\\" Dev</string>`

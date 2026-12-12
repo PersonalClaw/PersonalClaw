@@ -174,6 +174,8 @@ def test_the_stamp_writes_a_name_as_capacitor_escapes_it(tmp_path):
     assert stamp_android.main([str(android), "0.4.5"]) == 0
     strings = (android / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text()
     assert f'<string name="app_name">{xml}</string>' in strings
+    # A backslash is escaped before the quotes are, so a quote's escape stays one.
+    assert stamp_android.xml_name('a\\"b') == 'a\\\\\\"b'
 
 
 @pytest.mark.parametrize(
@@ -204,6 +206,11 @@ def test_the_stamp_writes_a_name_as_capacitor_escapes_it(tmp_path):
         ),
         ({"config": None}, "capacitor.config.json"),
         ({"config": '{"appId": "dev.personalclaw.companion"}'}, "no appId and appName"),
+        # Capacitor writes a backslash into strings.xml as it is; Android reads it as an escape.
+        (
+            {"config": '{"appId": "dev.personalclaw.companion", "appName": "Claw\\\\Box"}'},
+            "backslash",
+        ),
     ],
     ids=[
         "no versionCode",
@@ -215,6 +222,7 @@ def test_the_stamp_writes_a_name_as_capacitor_escapes_it(tmp_path):
         "stamped already",
         "no copied config",
         "a config with no name",
+        "a name with a backslash",
     ],
 )
 def test_a_template_the_stamp_does_not_know_stops_the_build(tmp_path, capsys, change, said):

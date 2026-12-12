@@ -30,9 +30,15 @@ export const DEV_NAME_SUFFIX = ' Dev'
 /** The line the release stamp leaves in `app/build.gradle` (`scripts/stamp_android.py`). */
 export const RELEASE_MARK = '// The release identity, written by scripts/stamp_android.py'
 
-/** *name* as Capacitor writes it into `strings.xml` (`editProjectSettingsAndroid`). */
+/**
+ * *name* as Capacitor writes it into `strings.xml` (`editProjectSettingsAndroid`), which escapes
+ * `&`, `<` and both quotes. Capacitor leaves a backslash as it is, which Android reads as an
+ * escape, so {@link identities} refuses a name with one; it is escaped first here all the same, so
+ * the quotes' escapes stay escapes whatever the name.
+ */
 export function xmlName(name) {
   return String(name)
+    .replace(/\\/g, '\\\\')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/"/g, '\\"')
@@ -44,6 +50,9 @@ export function identities(config) {
   const { appId, appName } = config ?? {}
   if (typeof appId !== 'string' || !appId || typeof appName !== 'string' || !appName) {
     throw new Error('the config names no appId and appName')
+  }
+  if (appName.includes('\\')) {
+    throw new Error('the appName has a backslash, which strings.xml reads as an escape')
   }
   return {
     release: { id: appId, name: appName },

@@ -88,12 +88,20 @@ def release_identity(android: Path) -> tuple[str, str]:
     app_name = config.get("appName") if isinstance(config, dict) else None
     if not (isinstance(app_id, str) and app_id and isinstance(app_name, str) and app_name):
         raise ValueError(f"{path}: names no appId and appName")
+    if "\\" in app_name:
+        raise ValueError(
+            f"{path}: its appName has a backslash, which strings.xml reads as an escape"
+        )
     return app_id, app_name
 
 
 def xml_name(name: str) -> str:
-    """*name* as Capacitor writes it into ``strings.xml`` (``editProjectSettingsAndroid``)."""
-    return name.replace("&", "&amp;").replace("<", "&lt;").replace('"', '\\"').replace("'", "\\'")
+    """*name* as Capacitor writes it into ``strings.xml`` (``editProjectSettingsAndroid``), which
+    escapes ``&``, ``<`` and both quotes. Capacitor leaves a backslash as it is, which Android
+    reads as an escape, so ``release_identity`` refuses a name with one; it is escaped first here
+    all the same, as ``mobile/scripts/androidDevIdentity.mjs`` does."""
+    escaped = name.replace("\\", "\\\\").replace("&", "&amp;").replace("<", "&lt;")
+    return escaped.replace('"', '\\"').replace("'", "\\'")
 
 
 def _string_lines(app_id: str, name: str) -> list[str]:
