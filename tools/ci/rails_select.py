@@ -52,10 +52,10 @@ whatever the record says. No rails leg records what it reads.
 
 **The census rail.** The job-inputs rail (:data:`JOB_INPUTS_RAIL`) lists the tracked tree and
 reads each job's code and configs itself, so its record says little of what can break it. It is
-selected, whatever the record says, by a change to code, a config or a root file its census
-reads, and by any path added or removed (:func:`job_inputs_counted`). Its own reason comes first,
-even when no record is at hand and every rail is chosen, and the command says on stderr to keep
-it, so a set trimmed from that list can.
+selected, whatever the record says, by a change to code or a config its census reads, to any
+file at the root, and by any path added or removed (:func:`job_inputs_counted`). Its own reason
+comes first, even when no record is at hand and every rail is chosen, and the command says on
+stderr to keep it, so a set trimmed from that list can.
 
 **What is always selected:**
 
@@ -133,10 +133,10 @@ CENSUS_TESTS: dict[str, Callable[[str], bool]] = {
 #: The rail that holds each catalogue job's declared inputs to a census of what the job reads.
 JOB_INPUTS_RAIL = "tests/rails/test_ci_job_inputs_tree.py"
 
-#: What the job-inputs census reads in a file, wherever it sits: code (Python, JavaScript,
-#: TypeScript; a test file of any runner is one), TOML (the catalogue, ``tools/ci/areas.toml``,
-#: the audit's baseline, a ``pyproject.toml``), the npm and TypeScript configs and npm's locks,
-#: and the Python packaging files.
+#: The kinds of file the job-inputs census reads, matched wherever the file sits: code (Python,
+#: JavaScript, TypeScript, pytest's and the JS runners' test files among them), TOML (the
+#: catalogue, ``tools/ci/areas.toml``, the audit's baseline, a ``pyproject.toml``), the npm and
+#: TypeScript configs and npm's locks, and the Python packaging files.
 _CENSUS_READS = re.compile(
     r"\.(?:py|[cm]?[jt]sx?|toml)$"
     r"|(?:^|/)(?:package|package-lock|tsconfig[^/]*)\.json$"
@@ -147,8 +147,9 @@ _CENSUS_READS = re.compile(
 def job_inputs_counted(
     paths: Sequence[str], tree: frozenset[str] | None, exists: Callable[[str], bool]
 ) -> tuple[str, str] | None:
-    """The first of *paths* whose change can change what the job-inputs census finds, with the
-    reason it selects the rail, or ``None``.
+    """A path of *paths* whose change can change what the job-inputs census finds, with the
+    reason it selects the rail, or ``None``: the first the census reads or at the root, else the
+    first added or removed.
 
     The census lists the tracked tree, follows the paths each job's code names (a path through a
     new top-level folder among them), and reads root files by name and by glob (the default
@@ -166,7 +167,8 @@ def job_inputs_counted(
             moved = path
     if moved is None:
         return None
-    return moved, f"lists the tracked tree for its census, where {moved} was added or removed"
+    was = "may have been" if tree is None else "was"
+    return moved, f"lists the tracked tree for its census, where {moved} {was} added or removed"
 
 
 #: How old a record may be before it names nothing and every rail runs.
