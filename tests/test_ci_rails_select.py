@@ -739,3 +739,188 @@ def test_main_names_the_structural_baseline_beside_the_rails(tmp_path, capsys) -
         BASELINE: f"counts {changed} in its census of the tree",
     }
     assert "1 of 3 rails, and 1 census test," in err
+
+
+# ── census rails: the job-inputs rail ───────────────────────────────────────────────────────
+
+JOB_INPUTS = "tests/rails/test_ci_job_inputs_tree.py"
+WITH_JOB_INPUTS = [*RAILS, JOB_INPUTS]
+#: Root files the census reads by name or glob: licence files, the toolchain's settings, the readme.
+ROOT_FILES = ("LICENSE", "NOTICE", "AUTHORS.md", ".nvmrc", ".python-version", "README.md")
+#: The planted tree with those root files in it, so an edit of one is an edit in place.
+TREE_WITH_ROOT = TREE | set(ROOT_FILES)
+
+
+def _select_job_inputs(
+    paths: list[str],
+    *,
+    tree: frozenset[str] | None = TREE_WITH_ROOT,
+    present: frozenset[str] = TREE_WITH_ROOT,
+) -> dict[str, str]:
+    """The selection with the job-inputs rail among the rails, on a record that holds it with no
+    reads (as a record whose census ran in another rail's process would), in a checkout that
+    holds *present*."""
+    record = rails_select.load(_record({A: _reads(), B: _reads(), JOB_INPUTS: _reads()}))
+    return rails_select.select(
+        paths, WITH_JOB_INPUTS, record, now=NOW, tree=tree, exists=lambda p: p in present
+    )
+
+
+def _counts(path: str) -> str:
+    return f"counts {path} in its census of each job's reads"
+
+
+def _lists(path: str, *, may: bool = False) -> str:
+    moved = "may have been" if may else "was"
+    return f"lists the tracked tree for its census, where {path} {moved} added or removed"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # 2026-12-11: a new mobile test read scripts/stamp_android.py, which mobile-unit's inputs
+        # did not name, and only CI ran the rail.
+        "mobile/test/androidDevIdentity.test.mjs",
+        "tools/ci/catalogue.toml",
+        "tools/ci/areas.toml",
+        "tools/ci/audit-baseline.toml",
+        "package.json",
+        "deploy/docker/agent-clis/package-lock.json",
+        "packages/c/pyproject.toml",
+        "mobile/scripts/androidDevIdentity.mjs",
+        "web/src/App.test.tsx",
+        "desktop/tsconfig.json",
+        "tests/test_other.py",
+        "src/pkg/a.py",
+    ],
+)
+def test_a_path_the_job_inputs_census_reads_selects_its_rail(path: str) -> None:
+    """Test list first: the closest existing test is
+    ``test_a_path_the_structural_baseline_counts_selects_it``, which drives ``census_selected``.
+    That function names tests outside ``tests/rails`` beside the rails; this rule is a rail's,
+    held in ``select`` so its reason stands even when every rail is chosen (below). Each path is
+    an edit in place, so only what it is selects the rail."""
+    held = TREE_WITH_ROOT | {path}
+    chosen = _select_job_inputs([path], tree=held, present=held)
+    assert set(chosen) == {CONTRACT, JOB_INPUTS}
+    assert chosen[JOB_INPUTS] == _counts(path)
+
+
+@pytest.mark.parametrize("path", [*ROOT_FILES, "pyproject.toml", "MANIFEST.in", "uv.lock"])
+def test_a_root_file_changed_in_place_selects_the_job_inputs_rail(path: str) -> None:
+    """The census reads root files by name and by glob (the default licence files, uv's and
+    Node's settings, what ``pyproject.toml`` and ``MANIFEST.in`` add), so an edit of any of them
+    in place counts, not only of code."""
+    held = TREE_WITH_ROOT | {path}
+    chosen = _select_job_inputs([path], tree=held, present=held)
+    assert set(chosen) == {CONTRACT, JOB_INPUTS}
+    assert chosen[JOB_INPUTS] == _counts(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/new.md",
+        # a new top-level folder: code that names sdk/signatures.json reads it through sdk
+        "sdk/README.md",
+        "mobile/test/fixtures/config.txt",
+    ],
+)
+def test_a_path_added_selects_the_job_inputs_rail(path: str) -> None:
+    """The census lists the tracked tree, so a new file can change what it finds, whatever kind
+    of file it is: in this checkout, not in the record's commit."""
+    chosen = _select_job_inputs([path], present=TREE_WITH_ROOT | {path})
+    assert set(chosen) == {CONTRACT, JOB_INPUTS}
+    assert chosen[JOB_INPUTS] == _lists(path)
+
+
+def test_a_path_removed_selects_the_job_inputs_rail() -> None:
+    """In the record's commit, gone from this checkout."""
+    gone = "data/listed/x.txt"
+    chosen = _select_job_inputs([gone], present=TREE_WITH_ROOT - {gone})
+    assert set(chosen) == {CONTRACT, JOB_INPUTS}
+    assert chosen[JOB_INPUTS] == _lists(gone)
+
+
+def test_the_census_reason_comes_before_an_added_path_given_first() -> None:
+    """Two paths: an added one, then one the census reads. The rail is named for what it reads."""
+    paths = ["docs/new.md", "src/pkg/a.py"]
+    chosen = _select_job_inputs(paths, present=TREE_WITH_ROOT | {"docs/new.md"})
+    assert chosen[JOB_INPUTS] == _counts("src/pkg/a.py")
+
+
+def test_without_the_commits_tree_any_path_selects_the_job_inputs_rail() -> None:
+    """Without the record's commit no path can be told added from changed, so each may have
+    been either, as for every rail that lists a folder."""
+    chosen = _select_job_inputs(["docs/one.md"], tree=None)
+    assert chosen[JOB_INPUTS] == _lists("docs/one.md", may=True)
+
+
+@pytest.mark.parametrize("path", ["docs/one.md", "data/other/y.txt", "src/pkg/data.json"])
+def test_a_path_the_job_inputs_census_does_not_read_leaves_its_rail_out(path: str) -> None:
+    """Controls: a file below the root, changed in place, that is neither code nor a config the
+    census reads."""
+    assert set(_select_job_inputs([path])) == {CONTRACT}
+
+
+def test_with_no_record_the_job_inputs_rail_still_says_its_own_reason() -> None:
+    """With no record every rail is chosen, each saying so, and on 2026-12-11 a set trimmed by
+    hand from that list left the job-inputs rail out. Its own reason comes first, so a trimmed
+    set can keep it."""
+    changed = "mobile/test/androidDevIdentity.test.mjs"
+    chosen = _select([changed], None, rails=WITH_JOB_INPUTS)
+    assert set(chosen) == set(WITH_JOB_INPUTS)
+    assert chosen[A] == "there is no record"
+    assert chosen[JOB_INPUTS] == _counts(changed)
+
+
+def test_changed_paths_given_as_an_iterator_are_each_read() -> None:
+    """The census rule reads the paths before the record's rules do; an iterator read twice
+    would leave those rules a path short."""
+    record = rails_select.load(
+        _record({A: _reads(files=["src/pkg/a.py"]), B: _reads(), JOB_INPUTS: _reads()})
+    )
+    chosen = rails_select.select(
+        iter(["src/pkg/a.py"]),
+        WITH_JOB_INPUTS,
+        record,
+        now=NOW,
+        tree=TREE,
+        exists=lambda p: p in TREE,
+    )
+    assert chosen[A] == "reads src/pkg/a.py"
+    assert chosen[JOB_INPUTS] == _counts("src/pkg/a.py")
+
+
+def test_main_says_on_stderr_that_the_job_inputs_rail_is_kept(tmp_path, capsys) -> None:
+    """Without ``--why`` the list is rail names only, so the rule's line on stderr is what tells
+    a set trimmed from it to keep the rail; a path the rule leaves out prints no such line."""
+    root, head = _clone(tmp_path, extra=(JOB_INPUTS, "docs/one.md"))
+    record = _record(
+        {A: _reads(), B: _reads(), JOB_INPUTS: _reads()}, recorded_at=_recent(), commit=head
+    )
+    path = tmp_path / "record.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    for changed, kept in (("src/pkg/a.py", True), ("docs/one.md", False)):
+        code = rails_select.main(["--paths", changed, "--map", str(path), "--root", str(root)])
+        out, err = capsys.readouterr()
+        assert code == 0, err
+        assert (JOB_INPUTS in out.split()) is kept
+        said = f"rails select: keep {JOB_INPUTS} in any set taken from this list:"
+        assert (f"{said} {_counts(changed)}" in err.splitlines()) is kept, err
+
+
+def test_the_job_inputs_rail_and_the_root_files_it_reads_are_in_this_tree() -> None:
+    """Vacuity: the rail, and those of the root files the tests above plant that this tree
+    tracks (it has no ``NOTICE`` or ``AUTHORS.md``), are this tree's."""
+    from pathlib import Path
+
+    from tools.ci import catalogue
+
+    root = Path(__file__).resolve().parents[1]
+    assert rails_select.JOB_INPUTS_RAIL == JOB_INPUTS
+    assert (root / JOB_INPUTS).is_file()
+    tracked = (catalogue.CATALOGUE, "LICENSE", ".nvmrc", ".python-version", "MANIFEST.in")
+    for rel in (*tracked, "README.md"):
+        assert (root / rel).is_file(), rel
+    assert _select_job_inputs([catalogue.CATALOGUE])[JOB_INPUTS] == _counts(catalogue.CATALOGUE)

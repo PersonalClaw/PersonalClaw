@@ -50,6 +50,13 @@ other run is never read. ``--map`` reads files instead, a leg's record or severa
 (:data:`CENSUS_TESTS`: the structural baseline) is named when a changed path is one it counts,
 whatever the record says. No rails leg records what it reads.
 
+**The census rail.** The job-inputs rail (:data:`JOB_INPUTS_RAIL`) lists the tracked tree and
+reads each job's code and configs itself, so its record says little of what can break it. It is
+selected, whatever the record says, by a change to code or a config its census reads, to any
+file at the root, and by any path added or removed (:func:`job_inputs_counted`). Its own reason
+comes first, even when no record is at hand and every rail is chosen, and the command says on
+stderr to keep it, so a set trimmed from that list can.
+
 **What is always selected:**
 
 - ``tests/rails/test_ci_contract.py`` (:data:`ALWAYS`);
@@ -122,6 +129,47 @@ def _structural_baseline_counts(path: str) -> bool:
 CENSUS_TESTS: dict[str, Callable[[str], bool]] = {
     "tests/test_structural_baseline.py": _structural_baseline_counts,
 }
+
+#: The rail that holds each catalogue job's declared inputs to a census of what the job reads.
+JOB_INPUTS_RAIL = "tests/rails/test_ci_job_inputs_tree.py"
+
+#: The kinds of file the job-inputs census reads, matched wherever the file sits: code (Python,
+#: JavaScript, TypeScript, pytest's and the JS runners' test files among them), TOML (the
+#: catalogue, ``tools/ci/areas.toml``, the audit's baseline, a ``pyproject.toml``), the npm and
+#: TypeScript configs and npm's locks, and the Python packaging files.
+_CENSUS_READS = re.compile(
+    r"\.(?:py|[cm]?[jt]sx?|toml)$"
+    r"|(?:^|/)(?:package|package-lock|tsconfig[^/]*)\.json$"
+    r"|(?:^|/)(?:MANIFEST\.in|setup\.cfg|uv\.lock)$"
+)
+
+
+def job_inputs_counted(
+    paths: Sequence[str], tree: frozenset[str] | None, exists: Callable[[str], bool]
+) -> tuple[str, str] | None:
+    """A path of *paths* whose change can change what the job-inputs census finds, with the
+    reason it selects the rail, or ``None``: the first the census reads or at the root, else the
+    first added or removed.
+
+    The census lists the tracked tree, follows the paths each job's code names (a path through a
+    new top-level folder among them), and reads root files by name and by glob (the default
+    licence files, uv's and Node's settings, the readme ``pyproject.toml`` names). So a path
+    counts when it is one :data:`_CENSUS_READS` matches, when it sits at the root, or when it was
+    added or removed: not in *tree*, the record's commit's files, or not in this checkout
+    (*exists*). Without *tree* every path may have been added or removed. On 2026-12-11 a new
+    mobile test read ``scripts/stamp_android.py``, which ``mobile-unit``'s inputs did not name; a
+    set trimmed by hand from a list with no record left this rail out, and only CI ran it."""
+    moved = None
+    for path in paths:
+        if _CENSUS_READS.search(path) or "/" not in path:
+            return path, f"counts {path} in its census of each job's reads"
+        if moved is None and (tree is None or path not in tree or not exists(path)):
+            moved = path
+    if moved is None:
+        return None
+    was = "may have been" if tree is None else "was"
+    return moved, f"lists the tracked tree for its census, where {moved} {was} added or removed"
+
 
 #: How old a record may be before it names nothing and every rail runs.
 MAX_AGE = datetime.timedelta(days=1)
@@ -322,6 +370,7 @@ def select(
 
     *tree* holds the files of the record's commit, or is ``None`` when that commit is not at
     hand; *exists* says whether a path is in this checkout."""
+    paths = list(paths)
     every = sorted(set(rails))
     chosen: dict[str, str] = {}
 
@@ -331,6 +380,10 @@ def select(
     for rail in ALWAYS:
         if rail in every:
             pick(rail, "always selected")
+    # Before the record is read, so the census rail's own reason stands when every rail is chosen.
+    counted = job_inputs_counted(paths, tree, exists)
+    if JOB_INPUTS_RAIL in every and counted is not None:
+        pick(JOB_INPUTS_RAIL, counted[1])
     if record is None:
         for rail in every:
             pick(rail, why_none)
@@ -793,6 +846,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name in sorted({**chosen, **census}):
         why = chosen.get(name) or census[name]
         print(f"{name}\t{why}" if args.why else name)
+    kept = job_inputs_counted(paths, tree, exists) if JOB_INPUTS_RAIL in rails else None
+    if kept is not None:
+        # Without --why the list is names only, and a set trimmed by hand from a list of every
+        # rail once left this one out.
+        print(
+            f"rails select: keep {JOB_INPUTS_RAIL} in any set taken from this list: {kept[1]}",
+            file=sys.stderr,
+        )
     if record is None:
         said = why_none
     else:
