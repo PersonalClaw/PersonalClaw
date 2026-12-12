@@ -124,9 +124,13 @@ const chosen = (el: HTMLElement) => within(el).queryAllByRole('button', { presse
 
 // ── The call site ────────────────────────────────────────────────────────────────────────
 describe('the filters are drawn by the page a user reaches', () => {
-  it('#/apps is routed to AppsSection, the component every test below mounts', () => {
+  it('#/store and #/apps draw AppsSection, the component every test below mounts', () => {
     const app = readFileSync(join(SRC, 'app/App.tsx'), 'utf8')
-    expect(app, "the shell's own route table").toMatch(/case 'apps': return <AppsSection/)
+    expect(app, "the shell's own route table").toMatch(/case 'store': return <StorePage/)
+    expect(app).toMatch(/case 'apps': return <InstalledAppsPage/)
+    const pages = readFileSync(join(SRC, 'pages/apps/appRoutes.tsx'), 'utf8')
+    expect(pages, 'both pages are AppsSection').toMatch(/return <AppsSection \{\.\.\.props\} query=\{shown\}/)
+    expect(pages).toMatch(/return <AppsSection \{\.\.\.props\} setQuery=\{setQuery\} \/>/)
   })
 
   it('no rail sits beside the grid, at either width', async () => {

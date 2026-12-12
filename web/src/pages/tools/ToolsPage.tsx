@@ -27,7 +27,7 @@ import { useQueryParam, useQueryFlag, type RouteProps } from '../../app/useQuery
 import { useQuery, invalidateKeys } from '../../lib/data'
 import { refreshKinds, useChatSocket } from '../../lib/useChatSocket'
 import { readableErrText } from '../../lib/errText'
-import { api, hasApiCode, ApiError, type ToolItem, type McpServer, type McpServerDefinition, type McpTransport, type ImportableMcpServer, type ImportableMcpList, type ImportableTool, type ToolLoadFailure, type McpPoolStats, type ToolGroupsData, type McpSignInClientNeeded } from '../../lib/api'
+import { api, hasApiCode, ApiError, type ToolItem, type McpServer, type McpServerDefinition, type McpTransport, type ImportableMcpServer, type ImportableMcpList, type ImportableTool, type ToolLoadFailure, type ToolGroupsData, type McpSignInClientNeeded } from '../../lib/api'
 import { isKnownTrustTier, trustTierHint, trustTierLabel } from '../../lib/trustTier'
 import { schemaProps } from './schema'
 import { serverHealth } from './serverHealth'
@@ -41,7 +41,6 @@ import { ToolInspector } from './ToolInspector'
 import { ToolGroupsTile } from './ToolGroupsTile'
 import { ReadOnlyTrustReview, trustChangeSentence, trustChanges, trustQuestion } from './ReadOnlyTrustReview'
 import { PageTitle } from '../../ui/PageTitle'
-import { TOUCH_TARGET } from '../../ui/Toggle'
 
 /** Tools = the capability catalog agents invoke. Grouped by provider — native
  *  built-in providers plus connected MCP servers (shown with health + inline
@@ -82,13 +81,13 @@ export { serverHealth }
  *  or whose host has no name to look up, did not fail to respond, and the reason after the dash is
  *  the gateway's own sentence. Exported for test. */
 export function noToolsLine(server: McpServer | undefined, healthState: string | undefined, signInState: string | undefined): string {
-  if (!server?.enabled) return 'Server disabled.'
+  if (!server?.enabled) return 'Turned off.'
   if (healthState === 'error') return `Not connected — ${(server.error || 'no tools available').replace(/[.\s]+$/, '')}.`
   if (server.status === 'probing') {
     return server.error ? `Checking the server — ${server.error.replace(/[.\s]+$/, '')}.` : 'Checking the server…'
   }
   if (signInState && signInState !== 'signed_in') return 'Its tools show here once you sign in.'
-  return 'No tools exposed yet.'
+  return 'No tools yet.'
 }
 
 /** What a server wrote to its error output when its last start failed, behind Details: the headline
@@ -136,8 +135,6 @@ interface ToolsIndexData {
   /** Every tool the import list can look in, and whether this read did: only those turned on in
    *  Settings › Security, since this read names none. Absent from a copy cached before it existed. */
   importTools?: ImportableTool[]
-  /** `null` when the pool could not be read: the tile is then not drawn at all. */
-  poolStats: McpPoolStats | null
   groups: ToolGroupsData | null
   // The names of servers granted `elicitation/create` — the per-server right to
   // interrupt a tool call and ask the user a question. Empty on a fresh install; `null` when
@@ -147,8 +144,8 @@ interface ToolsIndexData {
 
 export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQuery'>) {
   const { data, error: loadErr, refresh } = useQuery<ToolsIndexData>('tools:index', async () => {
-    const [idx, importable, poolStats, groups, elicitationServers] = await Promise.all([
-      // 🔴 The reads below are tolerated on purpose — a dead MCP server or an unreachable pool
+    const [idx, importable, groups, elicitationServers] = await Promise.all([
+      // 🔴 The reads below are tolerated on purpose — a dead MCP server or an unreadable list
       // must not hide the built-in tools, and `load_failures` makes per-tool breakage first-class on
       // this surface. The INDEX is different in kind: it IS the collection, so substituting `[]` for
       // its rejection made a failed read render "No tools · Tools are the capabilities agents can
@@ -162,9 +159,8 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
       // Names no tool to look in: another tool's setup is read only for her Look in press below,
       // or on every visit once she turned it on in Settings › Security.
       api.importableMcp().catch(failedRead),
-      api.mcpPoolStats().catch(() => null),
       api.toolGroups().catch(() => null),
-      // Tolerated like the four above — an unreadable config must not hide the tool list — but
+      // Tolerated like the three above — an unreadable config must not hide the tool list — but
       // with `null`, never `[]`. `[]` was defended here as the fail-closed answer, and for the
       // DISPLAY it was: every grant rendered off. But a fabricated `[]` also paints a granted
       // server as not granted, so its switch would offer to grant what is already granted and
@@ -176,7 +172,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
       importable: isFailedRead(importable) ? null : importable.servers, importableError: isFailedRead(importable) ? importable.failed : '',
       importUnreadable: isFailedRead(importable) ? [] : importable.unreadable,
       importTools: isFailedRead(importable) ? [] : (importable.tools ?? []),
-      poolStats, groups, elicitationServers,
+      groups, elicitationServers,
     }
   }, { persist: true })
   // 🔴 THE SERVER CARDS ARE THEIR OWN READ, AND THE GATEWAY SAYS WHEN TO READ THEM AGAIN. They were
@@ -203,7 +199,6 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
   const importableError = data?.importableError ?? ''
   const importUnreadable = data?.importUnreadable ?? []
   const importTools = data?.importTools ?? []
-  const poolStats = data?.poolStats ?? null
   /** `null` while unread or unreadable: no grant can be written from it. */
   const elicitationServers = data?.elicitationServers ?? null
   const groupsInfo = data?.groups ?? null
@@ -260,7 +255,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
     // silently 'refreshing'". A swallowed reprobe did exactly that — the spinner ran, the list
     // reloaded unchanged, and nothing said the probe had not happened.
     try {
-      if (await reportingWrite('re-probe the MCP servers', () => api.probeMcp())) load()
+      if (await reportingWrite('re-probe the tool servers', () => api.probeMcp())) load()
     } finally { setProbing(false) }
   }
 
@@ -328,9 +323,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
     const granted = elicitationServers.includes(s.name)
     if (!granted && !(await confirm({
       title: `Let "${s.name}" ask you questions?`,
-      body: 'This MCP server will be able to interrupt its own tool calls to ask you something. '
-        + 'Each question appears as an approval card you answer yourself — the server never gets a default answer. '
-        + 'No other server is affected.',
+      body: 'It can pause a tool call to ask you something, as an approval card. It never gets an answer you didn\'t give.',
       confirmLabel: 'Allow questions',
     }))) return
     // A grant was just consented to in the dialog above; the flag says so, so the gateway's own
@@ -423,8 +416,8 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
   async function signOut(s: McpServer) {
     if (!(await confirm({
       title: `Sign out of "${s.name}"?`,
-      body: 'PersonalClaw deletes the tokens it holds for this server, and its tools stop working until you sign in again. '
-        + 'Your account there may still list PersonalClaw as allowed; remove it there to take the access back.',
+      body: 'PersonalClaw deletes the tokens it holds, and its tools stop until you sign in again. '
+        + 'To take back access fully, remove PersonalClaw from your account there too.',
       confirmLabel: 'Sign out',
     }))) return
     const ok = await reportingWrite(`sign out of "${s.name}"`, () => api.signOutMcp(s.name))
@@ -453,7 +446,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
     // The body names the whole blast radius: the delete takes the server out of mcp.json AND the
     // agent config, which deletes every value it owns in the credential store (`remove_mcp_servers`).
     // It never touches another tool's config, so a server imported from Claude Code stays there.
-    if (!(await confirm({ title: `Remove MCP server "${s.name}"?`, body: 'Its tools will no longer be available, and the values saved for it are deleted from your credential store.', danger: true, confirmLabel: 'Remove' }))) return
+    if (!(await confirm({ title: `Remove tool server "${s.name}"?`, body: 'Its tools go, and its saved secrets are deleted.', danger: true, confirmLabel: 'Remove' }))) return
     try {
       await api.removeMcpServer(s.name)
     } catch (e) {
@@ -605,7 +598,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
                   ],
                 }]} />
               )}
-              <HeaderControl icon={probing ? Loader2 : RefreshCw} label={probing ? 'Re-probing MCP servers…' : 'Re-probe MCP servers'}
+              <HeaderControl icon={probing ? Loader2 : RefreshCw} label={probing ? 'Re-probing tool servers…' : 'Re-probe tool servers'}
                 inOverflow onClick={reprobe} disabled={probing} disabledReason={probing ? 'A re-probe is running; it can run again once it ends.' : undefined} />
               <HeaderControl icon={Plus} label="Add tool server" priority="primary" onClick={() => setAddOpen(true)} />
             </HeaderActions>
@@ -635,7 +628,7 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
             // body on every no-match search. Import suggestions still render underneath,
             // so on a genuinely empty install adding a server stays one click away.
             <div className="flex flex-col gap-2xl">
-              <EmptyState icon={Wrench} title={filtered ? 'No matching tools' : 'No tools'} hint={filtered ? (risk !== 'all' && !q ? `No ${risk} tools.` : 'Try a different search term.') : 'Tools are the capabilities agents can invoke — built-in actions plus anything from connected MCP servers.'} />
+              <EmptyState icon={Wrench} title={filtered ? 'No matching tools' : 'No tools'} hint={filtered ? (risk !== 'all' && !q ? `No ${risk} tools.` : 'Try a different search term.') : 'Add a tool server to give agents more tools.'} />
               {!filtered && serversUnread && <ServersUnread error={serversError} onRetry={load} />}
               {importSection}
             </div>
@@ -644,7 +637,6 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
               {!filtered && loadFailures.length > 0 && <LoadFailures failures={loadFailures} />}
               {!filtered && serversUnread && <ServersUnread error={serversError} onRetry={load} />}
               {!filtered && groupsInfo && <ToolGroupsTile data={groupsInfo} onChanged={load} />}
-              {!filtered && <McpPoolTile stats={poolStats} />}
               {groups?.map((g) => <GroupBlock key={g.key} g={g} openName={openName} onOpen={setOpenName} onToggleServer={toggleServer} onEditServer={(sv) => setEditing(sv.name)} onRemoveServer={removeServer} onToggleTool={toggleTool} onToggleProvider={toggleProvider} onReconnect={reconnectServer} reconnecting={reconnecting} elicitationGranted={!g.server ? false : elicitationServers ? elicitationServers.includes(g.server.name) : null} onToggleElicitation={toggleElicitation} onToggleReadOnlyTrust={toggleReadOnlyTrust} onReviewReadOnlyTrust={(sv) => { void reviewReadOnlyTrust(sv) }} onSignIn={(sv) => { void signIn(sv) }} onSignOut={signOut} pendingSignIn={pendingSignIn?.name === g.server?.name ? pendingSignIn : null} onAllow={(sv) => { void allowServer(sv) }} allowing={allowing} />)}
               {importSection}
             </div>
@@ -660,60 +652,6 @@ export function ToolsPage({ query, setQuery }: Pick<RouteProps, 'query' | 'setQu
   )
 }
 
-/** The MCP connection-pool observability tile — surfaces the live pool snapshot
- *  (shared vs per-session connections) + lifetime spawn/reuse counters so the user can
- *  see pooling working. Hidden when the pool could not be read or knows no server yet
- *  (no pool activity → no tile clutter). */
-/** Exported for test: the gate (which pool states render at all) and the conditional Evicted cell
- *  are only observable by rendering the tile against a stubbed stats object — jsdom reports every
- *  box as 0, so nothing about them is measurable from layout. */
-export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
-  const [open, setOpen] = useState(false)
-  // `configured_servers` joins the gate: the old condition was `live_connections || spawns`, so a
-  // pool with servers CONFIGURED but none spawned yet rendered nothing — exactly the state where
-  // "the pool knows about N servers and has opened none" is the useful fact. A configured pool with
-  // no activity is a real answer; an empty pool is the only thing worth hiding.
-  if (!stats) return null
-  if (!(stats.live_connections || stats.spawns || stats.configured_servers)) return null
-  const cells: Array<{ label: string; value: number | undefined; hint: string }> = [
-    // Configured leads: it is the denominator the other numbers are read against — 0 live out of 1
-    // configured means something different from 0 live out of 6.
-    { label: 'Configured', value: stats.configured_servers, hint: 'MCP servers the pool knows about, whether or not a connection is open' },
-    { label: 'Live', value: stats.live_connections, hint: 'Open MCP connections right now' },
-    { label: 'Shared', value: stats.shared_conns, hint: 'Poolable servers shared across sessions (one process each)' },
-    { label: 'Per-session', value: stats.session_conns, hint: 'Stateful servers isolated to one session' },
-    { label: 'Reused', value: stats.reused, hint: 'Calls served by an existing connection instead of a new spawn' },
-    { label: 'Spawns', value: stats.spawns, hint: 'Connections started this process lifetime' },
-    { label: 'Reaped', value: stats.reaps, hint: 'Idle connections swept to reclaim memory' },
-    // Evicted is the ONLY counter here tied to session lifecycle rather than pooling: session
-    // expiry drops that session's isolated connections (shared ones are untouched). Shown only
-    // when non-zero — on the common single-session install it is permanently 0, and a zero cell
-    // beside six live ones reads as a metric that is broken rather than one that has not happened.
-    ...(stats.evicted ? [{ label: 'Evicted', value: stats.evicted, hint: 'Per-session connections dropped when their session expired (shared connections are untouched)' }] : []),
-  ]
-  // Above the Tools list, so at rest one line: how many servers the pool knows and how many are live.
-  // Details holds the rest of its counters.
-  return (
-    <div>
-      <div className="flex flex-wrap items-center gap-s">
-        <Server size={14} className="text-on-surface-low" />
-        <span data-type="caption" className="text-on-surface-low uppercase tracking-wide">MCP connection pool</span>
-        <span data-type="caption" className="text-on-surface-low">· {stats.configured_servers ?? 0} configured, {stats.live_connections ?? 0} live</span>
-        <Button size="xs" variant="ghost" onClick={() => setOpen((v) => !v)} ariaExpanded={open} className={`ml-auto ${TOUCH_TARGET}`}>{open ? 'Hide details' : 'Details'}</Button>
-      </div>
-      {open && <div className="mt-s grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
-        {cells.map((c) => (
-          <div key={c.label} title={c.hint}
-            className="rounded-lg border border-outline-variant/40 bg-surface-container/50 px-3 py-2">
-            <div className="text-on-surface text-[1.25rem] tabular-nums leading-tight">{c.value ?? 0}</div>
-            <div data-type="caption" className="text-on-surface-low">{c.label}</div>
-          </div>
-        ))}
-      </div>}
-    </div>
-  )
-}
-
 /** THE PROVENANCE BADGE on a native provider group — THREE states, not two (#2627).
  *
  *  🔑 IT USED TO BE A BINARY, AND THE BINARY WAS WRONG IN THE REASSURING DIRECTION.
@@ -726,7 +664,8 @@ export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
  *
  *  So the third state derives from WHERE THE PROVIDER CAME FROM (`tier`, off the wire) rather than
  *  from whether it happens to be locked:
- *    • `platform`   — provider-locked core. Still the strongest statement, so it still wins.
+ *    • `platform`   — provider-locked core. Still the strongest statement, so it still wins. It is
+ *                     the group's one chip: a second `required` chip beside it said the same.
  *    • `built-in`   — core, unlocked. `tier === 'builtin'`, which is what the catalog reports for a
  *                     provider no installed app contributed.
  *    • the tier     — an installed bundle, spelled by `lib/trustTier` — the SAME map the install
@@ -738,9 +677,13 @@ export function McpPoolTile({ stats }: { stats: McpPoolStats | null }) {
  *  the platform's own providers. Exported for test: the three states are only observable by
  *  rendering, and the whole point of the fix is which word comes out.
  */
+/** What the platform's own provider says, on its one badge and on each of its tools' switches. Its word stays
+ *  `platform`, as `lib/provenance` says it: `built-in` is the unlocked tier's word on this same page. */
+const LOCKED_TITLE = "Part of PersonalClaw, so it can't be turned off."
+
 export function providerBadge(g: Pick<Group, 'providerLocked' | 'tier'>): { label: string; title: string } | null {
   if (g.providerLocked) {
-    return { label: 'platform', title: "Ships with PersonalClaw and is required by platform features — it can't be disabled" }
+    return { label: 'platform', title: LOCKED_TITLE }
   }
   if (!isKnownTrustTier(g.tier)) return null
   return { label: trustTierLabel(g.tier), title: trustTierHint(g.tier) }
@@ -772,7 +715,7 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
           : health && <span data-type="caption" className="inline-flex items-center gap-1" style={{ color: health.tone }} title={health.detail}><Circle size={7} fill="currentColor" stroke="none" /> {health.state}</span>}
         {signInState === 'signed_in' && (
           <span data-type="caption" className="rounded-pill bg-surface-high px-2 h-5 inline-flex items-center gap-1 text-on-surface-low"
-            title="Signed in with OAuth. PersonalClaw renews the sign-in by itself, and says so here if it ends.">
+            title="Signed in. It renews by itself, and this row says if it ends.">
             <KeyRound size={11} /> signed in
           </span>
         )}
@@ -811,8 +754,8 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
               title={elicitationGranted === null
                 ? `Whether ${g.server.name} may ask you questions`
                 : elicitationGranted
-                  ? 'This server may interrupt a tool call to ask you a question. Each one comes to you as an approval card.'
-                  : 'This server cannot ask you questions. PersonalClaw does not advertise the capability to it, and refuses if it asks anyway.'}
+                  ? 'It can ask you questions during a tool call, as approval cards.'
+                  : "It can't ask you questions. If it tries, it's refused."}
               disabled={elicitationGranted === null}
               disabledReason="couldn't read which servers may ask you questions, so none can be changed. Reload the page to try again."
               on={!!elicitationGranted} iconSize={13} onClick={() => onToggleElicitation(g.server!)}>
@@ -838,7 +781,7 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
                 what it keeps by hand, the client its authorization server may have forgotten too. */}
             {(signInState === 'signed_in' || signInState === 'signed_out') && (
               <SquareIconButton icon={LogOut} iconSize={13} label={`Sign out of ${g.server.name}`}
-                title="Sign out: PersonalClaw deletes the tokens it holds for this server" onClick={() => onSignOut(g.server!)} />
+                title="Sign out" onClick={() => onSignOut(g.server!)} />
             )}
             {/* Reconnect just THIS server (re-probe) — recover a timed-out/errored
                 provider without re-probing all. Spins while in flight. */}
@@ -856,7 +799,7 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
                 deletable here. Show a "via app" marker (delete = uninstall the app)
                 instead of a Trash button that would 409 + look broken. */}
             {g.server.name.includes(':') ? (
-              <span data-type="caption" className="text-on-surface-low" title={`Provided by the '${g.server.name.split(':')[0]}' app — uninstall it from the Store to remove this server.`}>via app</span>
+              <span data-type="caption" className="text-on-surface-low" title={`From the ${g.server.name.split(':')[0]} app. Uninstall the app to remove it.`}>via app</span>
             ) : (<>
               {/* Edit reads the server's definition from the gateway: names, plain values, and for a
                   stored value only that one is saved — for a command and for a URL alike. A server
@@ -875,9 +818,6 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
               <Toggle on={!g.providerDisabled} />
             </button>
           </div>
-        )}
-        {g.providerLocked && (
-          <span data-type="caption" className="ml-auto text-on-surface-low" title="Required by platform features — can't be disabled">required</span>
         )}
       </div>
       {/* The header's state is a caption with its reason in a `title`, which a touch screen never
@@ -929,8 +869,8 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
           {pendingSignIn ? <SignInPending name={g.server.name} pending={pendingSignIn} /> : (<>
             <span className="min-w-0 flex-1">
               {signInState === 'required'
-                ? <><span className="text-on-surface">{g.server.name}</span> asks you to sign in before its tools can be used.</>
-                : <>You are signed out of <span className="text-on-surface">{g.server.name}</span>. Its tools cannot be used until you sign in again.</>}
+                ? <>Sign in to use <span className="text-on-surface">{g.server.name}</span>'s tools.</>
+                : <>Signed out of <span className="text-on-surface">{g.server.name}</span>. Sign in again to use its tools.</>}
             </span>
             <Button size="sm" onClick={() => onSignIn(g.server!)}>{signInState === 'required' ? 'Sign in' : 'Sign in again'}</Button>
           </>)}
@@ -1041,7 +981,7 @@ function GroupBlock({ g, openName, onOpen, onToggleServer, onEditServer, onRemov
                 <button
                   onClick={() => { if (!t.locked) onToggleTool(g, t) }}
                   disabled={t.locked}
-                  title={t.locked ? 'Required by platform features — can’t be disabled' : off ? 'Enable this tool' : 'Disable this tool'}
+                  title={t.locked ? LOCKED_TITLE : off ? 'Enable this tool' : 'Disable this tool'}
                   aria-label={`${off ? 'Enable' : 'Disable'} ${t.name}`}
                   className={`shrink-0 mt-0.5 ${t.locked ? 'cursor-not-allowed opacity-40' : ''}`}>
                   <Toggle on={!off} />
@@ -1099,7 +1039,7 @@ function ReadFailed({ children, details, onRetry }: {
 function ServersUnread({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
     <ReadFailed onRetry={onRetry}>
-      {asSentence(`Couldn't read your MCP servers${error ? `: ${error}` : ''}`)} Their tools are left out of
+      {asSentence(`Couldn't read your tool servers${error ? `: ${error}` : ''}`)} Their tools are left out of
       this list until it loads, and nothing about the servers changed.
     </ReadFailed>
   )
@@ -1112,7 +1052,7 @@ function ImportUnread({ error, onRetry }: { error: string; onRetry: () => void }
     <ReadFailed onRetry={onRetry}>
       {error
         ? <>{asSentence(error)} Nothing was imported or changed. Fix what it names, then try again.</>
-        : <>Couldn't check your other tools for MCP servers to import: the gateway did not answer. Nothing was imported or changed.</>}
+        : <>Couldn't look in your other tools: PersonalClaw didn't answer. Nothing changed.</>}
     </ReadFailed>
   )
 }
@@ -1125,7 +1065,7 @@ function ImportFilesUnread({ files, onRetry }: { files: ImportableMcpList['unrea
     const [file] = files
     return (
       <ReadFailed onRetry={onRetry}>
-        Couldn't read {file.backend}'s {file.path}: {file.why}. The MCP servers it holds are not listed
+        Couldn't read {file.backend}'s {file.path}: {file.why}. The tool servers it holds are not listed
         until it can be read, and nothing was imported or changed. Fix the file, then try again.
       </ReadFailed>
     )
@@ -1179,11 +1119,10 @@ function Toggle({ on }: { on: boolean }) {
 const TRANSPORT_OPTIONS: Array<{ key: McpTransport; label: string }> = [
   { key: 'stdio', label: 'Command' },
   { key: 'http', label: 'HTTP' },
-  { key: 'sse', label: 'SSE' },
+  { key: 'sse', label: 'SSE (older servers)' },
 ]
 const transportLabel = (t: McpTransport) => TRANSPORT_OPTIONS.find((o) => o.key === t)?.label ?? t
-const TRANSPORT_HINT = 'How PersonalClaw reaches the server: it starts a command, or connects to a URL over Streamable HTTP or the older SSE transport.'
-const URL_HINT = "The server's MCP endpoint, e.g. https://mcp.example.com/mcp."
+const URL_HINT = "The server's address, e.g. https://mcp.example.com/mcp."
 const HEADERS_HINT = 'One Name: value per line (optional), sent with every request. Each value is kept in your credential store, never in mcp.json or an export.'
 const EDIT_HEADERS_HINT = `One Name: value per line, sent with every request. ${STORED_VALUE_MASK} is a value already in your credential store: leave it to keep that value, or type over it to replace it. Delete a line to stop sending the header.`
 
@@ -1228,7 +1167,7 @@ function OtherToolsImport({ list, pressed, looking, lookFailed, onLook, onRetry,
       {list.servers.length > 0 && <ImportSuggestions key={pressed.join('\n')} servers={list.servers} startOpen={pressed.length > 0} onImported={onImported} />}
       {empty.length > 0 && (
         <p role="status" data-type="body-s" className="text-on-surface-low">
-          Nothing to import from {empty.map((t) => t.name).join(' or ')}: {empty.length === 1 ? 'it has' : 'they have'} no MCP server PersonalClaw doesn't already have.
+          Nothing to import from {empty.map((t) => t.name).join(' or ')}: {empty.length === 1 ? 'it has' : 'they have'} no tool server PersonalClaw doesn't already have.
         </p>
       )}
       {unlooked.length > 0 && <LookInOtherTools tools={unlooked} looking={looking} failed={lookFailed} onLook={onLook} />}
@@ -1251,9 +1190,8 @@ function LookInOtherTools({ tools, looking, failed, onLook }: {
         <Eyebrow as="span" id={headingId}>Import from other tools</Eyebrow>
       </div>
       <p data-type="body-s" className="text-on-surface-var">
-        PersonalClaw has not looked in {tools.map((t) => t.name).join(' or ')} for MCP servers to import. It
-        reads another tool's settings only when you ask, or on every visit once you turn that tool on
-        in <TextLink href="#/settings/security" ink="emphasis">Settings › Security</TextLink>.
+        Look in {tools.map((t) => t.name).join(' or ')} for tool servers to import. PersonalClaw reads their
+        settings only when you ask, or always once you allow it in <TextLink href="#/settings/security" ink="emphasis">Settings › Security</TextLink>.
       </p>
       <div className="flex flex-wrap items-center gap-s">
         {tools.map((t) => (
@@ -1302,9 +1240,8 @@ function ImportSuggestions({ servers, startOpen, onImported }: { servers: Import
       {open && (
         <>
           <p data-type="caption" className="mb-2 text-on-surface-low leading-snug">
-            These MCP servers are configured in another backend but not in PersonalClaw. Import one to copy its
-            configuration here. It does not run until you allow it on its row, which shows exactly what it runs.
-            The values it sets go to your credential store, and the other backend's own configuration is left as it is.
+            Found in your other tools. Importing copies one here, and it won't run until you allow it on its row.
+            Its secrets are saved here; the other tool isn't changed.
           </p>
           <div className="flex flex-col gap-2">
             {servers.map((s) => (
@@ -1314,7 +1251,7 @@ function ImportSuggestions({ servers, startOpen, onImported }: { servers: Import
                   <div className="flex items-center gap-2">
                     <span className="truncate font-mono text-on-surface text-[0.8125rem]" title={s.name}>{s.name}</span>
                     <span data-type="caption" className="rounded-pill bg-surface-high px-1.5 py-0.5 text-on-surface-low">{s.backend}</span>
-                    <span data-type="caption" className="rounded-pill bg-surface-high px-1.5 py-0.5 text-on-surface-low" title={TRANSPORT_HINT}>{transportLabel(s.transport)}</span>
+                    <span data-type="caption" className="rounded-pill bg-surface-high px-1.5 py-0.5 text-on-surface-low">{transportLabel(s.transport)}</span>
                   </div>
                   {/* Which of the tool's scopes it is in: yours everywhere, yours in one project,
                       or a project's own file. Empty for a tool with one place for them (Codex's
@@ -1351,8 +1288,9 @@ function ImportSuggestions({ servers, startOpen, onImported }: { servers: Import
 /** The Arguments hint, one sentence for both forms: they parse the field the same way (`parseArgs`). */
 const ARGS_HINT = 'Space-separated args passed to the command (optional). Put an argument with a space in "double quotes".'
 /** The two environment hints, shared by the Add and Edit forms so one field reads one way. */
-const ENV_HINT = 'One KEY=value per line (optional). Each value is kept in your credential store, never in mcp.json or an export.'
-const PLAIN_HINT = 'Settings that are not secret, one KEY=value per line (optional). Kept readable in mcp.json, so they travel with an export. A name ending in TOKEN, SECRET, PASSWORD or API_KEY goes to the credential store anyway.'
+const ENV_HINT = 'One KEY=value per line. Saved as secrets, never in mcp.json or an export.'
+// why: docs/architecture/web.md#the-other-variables-hint-keeps-secrets-out
+const PLAIN_HINT = 'Readable as written in mcp.json and in every export, so keep secrets out of here. Names ending in TOKEN, SECRET, PASSWORD or API_KEY are saved as secrets anyway.'
 
 /** Add a tool server — either an MCP server, started with a command or reached at a URL (→ PUT
  *  /api/mcp/servers/{name}, writes ~/.personalclaw/mcp.json) OR an OpenAI-compatible REST tool
@@ -1416,7 +1354,7 @@ function AddToolServerModal({ onClose, onAdded }: { onClose: () => void; onAdded
   }
 
   const submitOpenai = async () => {
-    if (!endpoint.trim()) { setErr('Endpoint URL is required (e.g. https://tools.example.com).'); return }
+    if (!endpoint.trim()) { setErr('URL is required (e.g. https://tools.example.com).'); return }
     setSaving(true); setErr('')
     try {
       await api.createProviderInstance('openai-tools', {
@@ -1441,10 +1379,10 @@ function AddToolServerModal({ onClose, onAdded }: { onClose: () => void; onAdded
           options={[{ key: 'mcp', label: 'MCP server' }, { key: 'openai', label: 'OpenAI tool server' }]} />
 
         {kind === 'mcp' ? (<>
-          <Field label="Name" hint="A unique handle (letters, digits, dashes, underscores).">
+          <Field label="Name" hint="Letters, digits, dashes and underscores.">
             <TextInput value={name} onChange={setName} placeholder="filesystem-mcp" size="md" surface="high" />
           </Field>
-          <Field label="Transport" hint={TRANSPORT_HINT}>
+          <Field label="Connects by">
             <Segmented value={transport} onChange={(t) => { setTransport(t as McpTransport); setErr('') }} options={TRANSPORT_OPTIONS} />
           </Field>
           {remote ? (<>
@@ -1455,13 +1393,13 @@ function AddToolServerModal({ onClose, onAdded }: { onClose: () => void; onAdded
               <TextArea value={headers} onChange={setHeaders} rows={2} placeholder="Authorization: Bearer …" mono size="md" />
             </Field>
           </>) : (<>
-            <Field label="Command" hint="The executable that starts the server over stdio.">
+            <Field label="Command" hint="The program that starts the server.">
               <TextInput value={command} onChange={setCommand} placeholder="npx" size="md" surface="high" mono />
             </Field>
             <Field label="Arguments" hint={ARGS_HINT}>
               <TextInput value={args} onChange={setArgs} placeholder="-y @modelcontextprotocol/server-filesystem /path" size="md" surface="high" mono />
             </Field>
-            <Field label="Environment" hint={ENV_HINT}>
+            <Field label="Secret variables" hint={ENV_HINT}>
               {/* The one raw control left in this modal after the Field migration. A raw element
                   cannot read FieldLabelCtx, so it stayed unnamed while its seven TextInput siblings
                   were fixed. `TextArea` claims the Field label the same way they do — and this also
@@ -1469,21 +1407,21 @@ function AddToolServerModal({ onClose, onAdded }: { onClose: () => void; onAdded
                   class string to undo a height the primitive never sets. */}
               <TextArea value={env} onChange={setEnv} rows={2} placeholder="API_KEY=sk-…" mono size="md" />
             </Field>
-            <Field label="Plain values" hint={PLAIN_HINT}>
+            <Field label="Other variables" hint={PLAIN_HINT}>
               <TextArea value={plainEnv} onChange={setPlainEnv} rows={2} placeholder="LOG_LEVEL=info" mono size="md" />
             </Field>
           </>)}
         </>) : (<>
-          <Field label="Name" hint="A label for this tool server (optional — defaults to the endpoint).">
+          <Field label="Name" hint="Optional. Defaults to the URL.">
             <TextInput value={oaName} onChange={setOaName} placeholder="my-tools" size="md" surface="high" />
           </Field>
-          <Field label="Endpoint URL" hint="Base URL of an OpenAI-compatible tool server (GET /tools, POST /tools/{name}).">
+          <Field label="URL" hint="An OpenAI-compatible tool server.">
             <TextInput value={endpoint} onChange={setEndpoint} placeholder="https://tools.example.com" size="md" surface="high" mono />
           </Field>
-          <Field label="API Key" hint="Optional bearer token for authentication.">
+          <Field label="API key (optional)">
             <TextInput value={apiKey} onChange={setApiKey} placeholder="sk-…" type="password" size="md" surface="high" mono />
           </Field>
-          <Field label="Tool filter" hint="Comma-separated tool names to expose. Empty = all.">
+          <Field label="Only these tools" hint="Comma-separated. Empty: all.">
             <TextInput value={toolFilter} onChange={setToolFilter} placeholder="search, fetch" size="md" surface="high" mono />
           </Field>
         </>)}
@@ -1504,15 +1442,15 @@ function AddToolServerModal({ onClose, onAdded }: { onClose: () => void; onAdded
 }
 
 /** The Environment hint on the EDIT form: what the mask is and the three things a line can do. */
-const EDIT_ENV_HINT = `One KEY=value per line. ${STORED_VALUE_MASK} is a value already in your credential store: leave it to keep that value, type over it to replace it, or move the line to Plain values to keep it readable in mcp.json. Delete a line to remove the variable.`
+const EDIT_ENV_HINT = `${STORED_VALUE_MASK} is a saved secret: leave it, or type over it. Move a line to Other variables to make it readable. Delete a line to remove it.`
 
 /** The EDIT form's hints for a command line or an address the gateway sent with a credential in it
  *  masked (`mcp_discovery.masked_args`, the Allow question's mask). A credential the gateway can
  *  place (after a flag that names it, in a header or an address, or in a key's format) is in the
  *  credential store and mcp.json holds a reference (`mcp_argument_secrets`); one masked only for its
  *  shape, and anything in the command itself, is kept in mcp.json as written. These say which. */
-const EDIT_ARGS_MASK_HINT = `${STORED_VALUE_MASK} hides a value that looks like a credential, which this page is not shown: leave it to keep that value, or type over it to replace it. A key or token after a flag that names it, in a header or an address, or in a known key format is kept in your credential store, and mcp.json holds a reference to it; one hidden only for its shape is kept in mcp.json as written, so put that one in Environment instead.`
-const EDIT_COMMAND_MASK_HINT = `${STORED_VALUE_MASK} hides a value that looks like a credential, which this page is not shown: leave it to keep that value, or type over it to replace it. The command is kept in mcp.json as written; put a token in Environment instead.`
+const EDIT_ARGS_MASK_HINT = `${STORED_VALUE_MASK} hides a value that looks like a credential, which this page is not shown: leave it to keep that value, or type over it to replace it. A key or token after a flag that names it, in a header or an address, or in a known key format is kept in your credential store, and mcp.json holds a reference to it; one hidden only for its shape is kept in mcp.json as written, so put that one in Secret variables instead.`
+const EDIT_COMMAND_MASK_HINT = `${STORED_VALUE_MASK} hides a value that looks like a credential, which this page is not shown: leave it to keep that value, or type over it to replace it. The command is kept in mcp.json as written; put a token in Secret variables instead.`
 const EDIT_URL_MASK_HINT = `${STORED_VALUE_MASK} hides a part of the address that can carry a credential, which this page is not shown. Leave the URL as it is to keep it; to change it, type it in full, the credential included. A login, key or token in it is kept in your credential store, and mcp.json holds a reference to it.`
 
 /** A field's hint, with what its mask means when the value it was seeded with holds one. */
@@ -1593,7 +1531,7 @@ function EditToolServerModal({ name, onClose, onSaved }: { name: string; onClose
           <p data-type="body-s" className="text-on-surface-low">{def.reason}</p>
         ) : form && (<>
           <HeldChange guard={guard}>
-            <Field label="Transport" hint={TRANSPORT_HINT}>
+            <Field label="Connects by">
               <Segmented value={transport} onChange={(t) => { set('transport', t as McpTransport); setErr('') }} options={TRANSPORT_OPTIONS} />
             </Field>
             {remote ? (<>
@@ -1610,10 +1548,10 @@ function EditToolServerModal({ name, onClose, onSaved }: { name: string; onClose
               <Field label="Arguments" hint={maskedHint(ARGS_HINT, base?.value.args, EDIT_ARGS_MASK_HINT)}>
                 <TextInput value={form.args} onChange={(v) => set('args', v)} placeholder="-y @modelcontextprotocol/server-filesystem /path" size="md" surface="high" mono />
               </Field>
-              <Field label="Environment" hint={EDIT_ENV_HINT}>
+              <Field label="Secret variables" hint={EDIT_ENV_HINT}>
                 <TextArea value={form.env} onChange={(v) => set('env', v)} rows={3} placeholder="API_KEY=sk-…" mono size="md" />
               </Field>
-              <Field label="Plain values" hint={PLAIN_HINT}>
+              <Field label="Other variables" hint={PLAIN_HINT}>
                 <TextArea value={form.plainEnv} onChange={(v) => set('plainEnv', v)} rows={2} placeholder="LOG_LEVEL=info" mono size="md" />
               </Field>
             </>)}

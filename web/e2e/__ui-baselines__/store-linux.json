@@ -1,0 +1,46 @@
+{
+  "dark": {
+    "targets": {
+      "320": [
+        "button \"Install\""
+      ],
+      "390": [
+        "button \"Install\""
+      ],
+      "412": [
+        "button \"Install\""
+      ],
+      "768": [
+        "button \"Install\""
+      ]
+    },
+    "known": {
+      "200% text zoom": [
+        "<nav> \"PersonalClawChatProjectsLibraryNew chatN\" clips at #%: #x# in #x#",
+        "<p> \"Connect OpenAI-compatible tool servers t\" clips at #%: #x# in #x#"
+      ]
+    }
+  },
+  "light": {
+    "targets": {
+      "320": [
+        "button \"Install\""
+      ],
+      "390": [
+        "button \"Install\""
+      ],
+      "412": [
+        "button \"Install\""
+      ],
+      "768": [
+        "button \"Install\""
+      ]
+    },
+    "known": {
+      "200% text zoom": [
+        "<nav> \"PersonalClawChatProjectsLibraryNew chatN\" clips at #%: #x# in #x#",
+        "<p> \"Connect OpenAI-compatible tool servers t\" clips at #%: #x# in #x#"
+      ]
+    }
+  }
+}

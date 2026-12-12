@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ANSWERS_AT_THE_EDGE, TEXT_BESIDE_ANSWERS } from '../../ui/cardAnswers'
 import { AlertTriangle, Ban, Check, CheckCircle2, Play, X } from 'lucide-react'
 import { api, ApiError, hasApiCode, isSwitchedOff, type AgentQuestion, type LoopMergeConflict, type LoopMergeWaiting, type OrganizeProposal, type WorkflowContinuation } from '../../lib/api'
 import { useQuery } from '../../lib/data'
@@ -79,7 +80,7 @@ export interface OutcomeLink { href: string; label: string }
 export function failureText(verb: string, err: unknown): string {
   const detail = err instanceof Error && err.message ? err.message : String(err ?? 'unknown error')
   // A server sentence ends in its own full stop; this one adds the next sentence's.
-  return `Could not ${verb}: ${detail.replace(/[.\s]+$/, '')}. Nothing was recorded, so it still needs you; try again.`
+  return `Couldn't ${verb}: ${detail.replace(/[.\s]+$/, '')}. Nothing changed, so it still needs you.`
 }
 
 /** What Learning being off means for a learning card: nothing here can decide it. */
@@ -128,16 +129,16 @@ export function endedText(err: unknown): string | null {
 
 /** What a card says once what it asked was decided or ended somewhere else: a proposal is decided,
  *  an ask answered, a run ended. */
-export const ENDED_ELSEWHERE = 'It is no longer waiting: it was decided or ended somewhere else.'
+export const ENDED_ELSEWHERE = 'It was decided or ended somewhere else.'
 
 /** What a gate's or a park's answer did, in words. */
 export function answeredText(q: CardQuestion, value: string | boolean): string {
   if (q.event) return 'Woken. The run is moving again.'
   if (!q.approval) return `Answered “${String(value)}”. The run is moving again.`
   if (q.triggerId) {
-    return value === true ? 'Approved. It is running again.' : 'Declined. It asks again the next time it stops.'
+    return value === true ? 'Allowed. It\'s running again.' : 'Denied. It asks again next time it stops.'
   }
-  return value === true ? 'Approved. The run is moving again.' : 'Declined. The run ends here.'
+  return value === true ? 'Allowed. The run continues.' : 'Denied. The run ends here.'
 }
 
 /** An approval's title is a tool's name or the command itself: it stays as written wherever it is
@@ -194,8 +195,8 @@ export function rowKey(row: NeedsYouRow): string {
 }
 
 /** What Needs you says of the sources it could not read: their names, then, when nothing else is
- *  listed, "Nothing else is waiting on you." It never says nothing waits while a source is unread.
- *  On a project's page *project* names it: "Nothing else in Garden is waiting on you." Renders
+ *  listed, "Nothing else needs you." It never says nothing waits while a source is unread.
+ *  On a project's page *project* names it: "Nothing else in Garden needs you." Renders
  *  nothing while every source was read. */
 export function NeedsUnreadable({ unreadable, nothingElse, project }: {
   /** The kinds the waiting list could not read (`GET /api/waiting`'s `unreadable`). */
@@ -213,7 +214,7 @@ export function NeedsUnreadable({ unreadable, nothingElse, project }: {
       </p>
       {nothingElse ? (
         <p data-type="body-s" className="text-on-surface-low">
-          {project ? `Nothing else in ${project} is waiting on you.` : 'Nothing else is waiting on you.'}
+          {project ? `Nothing else in ${project} needs you.` : 'Nothing else needs you.'}
         </p>
       ) : null}
     </>
@@ -229,7 +230,7 @@ export interface CardActions {
   proposal: (key: string, id: string, action: 'accept' | 'reject', done?: string) => void
   /** A learning proposal's answer, through the learning routes; *done* as above. */
   learning?: (key: string, id: string, action: 'accept' | 'reject', done?: string) => void
-  /** An app's proposal: Approve applies it (the Inbox's apply), Reject dismisses its row. */
+  /** An app's proposal: Accept applies it (the Inbox's apply), Decline dismisses its row. */
   appProposal?: (key: string, itemId: string, action: 'approve' | 'reject') => void
   /** A chat to file: Accept or Decline, the proposal rebuilt from its row. */
   organize?: (key: string, session: string, proposal: OrganizeProposal, action: 'accept' | 'decline') => void
@@ -524,14 +525,28 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
   const answerable = !!(proposal || answersHere || question || cardReply || trustsFolder || chatQ || plan || loopChoice
     || ((item?.kind === 'browse_grant' || item?.kind === 'bridge_confirmation') && answerId)
     || (item?.kind === 'declined_wait' && runOf) || inboxRow)
-  return (
-    <div className="flex min-w-0 flex-col gap-xs">
-      {panel ? null : <NeedTagRow row={row} chip={chip} now={now} />}
+  // A card's reply field takes the card's width, under its text; in the panel it is the decide bar's.
+  const replyField = cardReply ? (
+    <ReplyField subject={subject} busy={busy} off={off} onCard
+      onSend={(text) => actions.reply(row.key, cardReply, text)} />
+  ) : null
+  // On a card the reply field is under the text, across the card, so it is the card's answers there:
+  // measured while it waits (`useHeldHeight`), and what replaces it takes its place at its height,
+  // so the cards under it do not move up when the answer lands.
+  const replyRow = cardReply && !panel ? (
+    replaced && (settled || answerable) ? (
+      <div data-held-answers="" style={held ? { minHeight: held } : undefined}>{replaced}</div>
+    ) : expired || settled || !answerable || hostsAnswers ? null : (
+      <div ref={answersRef} className="min-w-0">{replyField}</div>
+    )
+  ) : null
+  const lines = (
+    <>
       {/* What an agent, a loop or a person wrote renders as its line; an approval's title is a tool's
           name, and a browse grant's second line is ours, so both stay text. In the panel it is the
           pane's heading. */}
       {panel ? null : <p data-type="title-m" className={`min-w-0 break-words text-on-surface${clamped ? ' line-clamp-2' : ''}`}>{item?.kind === 'approval' ? row.title : <MarkdownLine text={row.title} tooltip={false} />}</p>}
-      {row.subtitle ? <p data-type="body-s" className={`min-w-0 break-words text-on-surface${clamped ? ' line-clamp-1' : ''}`}>{item?.kind === 'browse_grant' ? row.subtitle : <MarkdownLine text={row.subtitle} tooltip={false} />}</p> : null}
+      {row.subtitle ? <p data-card-summary="" data-type="body-s" className={`min-w-0 break-words text-on-surface${clamped ? ' line-clamp-1' : ''}`}>{item?.kind === 'browse_grant' ? row.subtitle : <MarkdownLine text={row.subtitle} tooltip={false} />}</p> : null}
       {appPreview ? <AppPreview preview={appPreview} /> : null}
       {/* A gate's or a trigger's prompt is a body, with any widget block left out. */}
       {question?.prompt && question.prompt !== row.title ? (
@@ -560,14 +575,18 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
           Open it in the Inbox
         </TextLink>
       ) : null}
-
+    </>
+  )
+  const answers = (
+    <>
       {/* Settled or expired, the verbs are GONE, not disabled: a second answer on a settled item
           is a real action. A FAILED card keeps them: retrying is the point of being told. */}
       {panel ? beforeAnswers : null}
-      {replaced && (settled || answerable) ? (
-        <div data-held-answers="" style={held ? { minHeight: held } : undefined}>{replaced}</div>
+      {cardReply && !panel ? null : replaced && (settled || answerable) ? (
+        <div data-held-answers="" data-card-answers={panel ? undefined : ''} className={panel ? undefined : ANSWERS_AT_THE_EDGE} style={held ? { minHeight: held } : undefined}>{replaced}</div>
       ) : expired || settled || !answerable || hostsAnswers ? null : (
-        <div ref={answersRef} className={panel ? `${DECIDE_BAR} gap-xs` : 'flex min-w-0 flex-col gap-xs'} data-decide-bar={panel ? '' : undefined}>
+        <div ref={answersRef} className={panel ? `${DECIDE_BAR} gap-xs` : `flex min-w-0 flex-col gap-xs ${ANSWERS_AT_THE_EDGE}`}
+          data-decide-bar={panel ? '' : undefined} data-card-answers={panel ? undefined : ''}>
           {cardReply || !answerable ? null : (
             <div className="flex min-w-0 flex-wrap items-start gap-xs">
               {proposal ? (
@@ -579,7 +598,7 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
                   onAnswer={(action, done) => actions.learning?.(row.key, answersHere.pid, action, done)} />
               ) : null}
               {answersHere?.kind === 'app' && actions.appProposal ? (
-                <YesNo subject={subject} busy={busy} off={off} yes="Approve" no="Reject"
+                <YesNo subject={subject} busy={busy} off={off} yes="Accept" no="Decline"
                   onYes={() => actions.appProposal?.(row.key, answersHere.itemId, 'approve')}
                   onNo={() => actions.appProposal?.(row.key, answersHere.itemId, 'reject')} />
               ) : null}
@@ -638,7 +657,7 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
                   onAnswer={(value) => actions.question(row.key, question, value)} />
               ) : null}
               {item?.kind === 'browse_grant' && answerId ? (
-                <YesNo subject={subject} busy={busy} off={off} yes="Allow" no="Refuse"
+                <YesNo subject={subject} busy={busy} off={off} yes="Allow" no="Deny"
                   onYes={() => actions.grant(row.key, answerId, 'approve')}
                   onNo={() => actions.grant(row.key, answerId, 'reject')} />
               ) : null}
@@ -652,12 +671,30 @@ function NeedBody({ row, outcome, actions, now, chip, selected = false, off, pan
               ) : null}
             </div>
           )}
-          {cardReply ? (
-            <ReplyField subject={subject} busy={busy} off={off} onCard
-              onSend={(text) => actions.reply(row.key, cardReply, text)} />
-          ) : null}
+          {cardReply && panel ? replyField : null}
         </div>
       )}
+    </>
+  )
+  if (panel) {
+    return (
+      <div className="flex min-w-0 flex-col gap-xs">
+        {lines}
+        {answers}
+        {outcome?.state === 'failed' ? <CardOutcome outcome={outcome} /> : null}
+      </div>
+    )
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-xs">
+      <NeedTagRow row={row} chip={chip} now={now} />
+      {/* Its text and its answers side by side while the list is 48rem wide or more, the answers
+          at the right edge; stacked below that, as beside an open panel. */}
+      <div className={`flex min-w-0 flex-col gap-xs ${TEXT_BESIDE_ANSWERS}`}>
+        <div className="flex min-w-0 flex-1 flex-col gap-xs">{lines}</div>
+        {answers}
+      </div>
+      {replyRow}
       {outcome?.state === 'failed' ? <CardOutcome outcome={outcome} /> : null}
     </div>
   )
@@ -671,7 +708,7 @@ function appProposalPreview(row: NeedsYouRow): { text: string; diff: boolean } |
   return text.trim() ? { text, diff: proposal?.preview_kind === 'diff' } : null
 }
 
-/** All of what an app proposes, on its card before its one-press Approve: a diff as a diff, else
+/** All of what an app proposes, on its card before its one-press Accept: a diff as a diff, else
  *  its markdown. A long one scrolls inside its box, named so a keyboard reaches and reads it. */
 function AppPreview({ preview }: { preview: { text: string; diff: boolean } }) {
   return (
@@ -1081,7 +1118,7 @@ function DeclinedAnswers({ subject, busy, off, onResume, onCancel }: {
   // asks again (`InlineConfirm`).
   const confirm = asking ? (
     <div className="basis-full">
-        <InlineConfirm sentence="Cancel this run? In-flight steps are stopped. Completed work is kept." verb="cancel run"
+        <InlineConfirm sentence="Cancel this run? Steps in progress stop; finished work is kept." verb="cancel run"
           onBack={() => setAsking(false)} onYes={() => { setAsking(false); onCancel() }} />
     </div>
   ) : null
@@ -1137,7 +1174,7 @@ function EscalatedAnswers({ runId, subject, busy, off, now, onRetry, onDismiss }
       {window_ && opensAt > now ? (
         <p data-type="caption" className="basis-full text-on-surface-low">It can be retried from {clockTime(new Date(opensAt).toISOString())}.</p>
       ) : capStop && !canRetry ? (
-        <p data-type="caption" className="basis-full text-on-surface-low">It can be retried once the day's spend caps have room.</p>
+        <p data-type="caption" className="basis-full text-on-surface-low">You can retry once today's budget has room.</p>
       ) : null}
     </>
   )
@@ -1196,8 +1233,9 @@ function YesNo({ subject, busy, yes, no, onYes, onNo, yesVariant = 'secondary', 
   /** Why it can't be sent now: both are off, saying it. */
   off?: string
 }) {
+  // why: docs/architecture/web.md#the-yes-no-pair-is-marked
   return (
-    <>
+    <span data-yes-no="" className="contents">
       <Button size="xs" variant={yesVariant} loading={busy} disabled={!!off} disabledReason={off}
         ariaLabel={`${yes}: ${subject}`} onClick={onYes} className={ANSWER}>
         <Check size={13} aria-hidden="true" /> {yes}
@@ -1206,7 +1244,7 @@ function YesNo({ subject, busy, yes, no, onYes, onNo, yesVariant = 'secondary', 
         ariaLabel={`${no}: ${subject}`} onClick={onNo} className={ANSWER}>
         <X size={13} aria-hidden="true" /> {no}
       </Button>
-    </>
+    </span>
   )
 }
 
@@ -1261,7 +1299,7 @@ function QuestionActions({ question, subject, busy, onAnswer, off }: {
     )
   }
   if (question.approval) {
-    return <YesNo subject={subject} busy={busy} off={off} yes="Approve" no="Deny" onYes={() => onAnswer(true)} onNo={() => onAnswer(false)} />
+    return <YesNo subject={subject} busy={busy} off={off} yes="Allow" no="Deny" onYes={() => onAnswer(true)} onNo={() => onAnswer(false)} />
   }
   // A text gate takes its one line on the card (`ReplyField`); a form, or a choice gate that
   // names no choices, is answered in its panel.

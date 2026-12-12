@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { IconButton } from './IconButton'
 import { useFocusTrap } from './useFocusTrap'
-import { spring, physics, expr } from '../design/motion'
+import { spring, expr, samePath } from '../design/motion'
 import { SURFACE_WIDTHS } from '../app/appearance'
 import { useFramesMayHaveMovedWhenGone } from './framesMayHaveMoved'
 import { PhoneSheetRows } from './PhoneSheet'
@@ -17,9 +17,10 @@ import { useIsMobile } from '../app/useIsMobile'
  *  animated/transformed ancestor (composer, glow) would otherwise become the
  *  containing block and push the modal off-center.
  *
- *  Redesign-v2: the sheet rises with an expressiveness-scaled overshoot (bold →
- *  a springy lift, refined/reduced → a clean settle), and the scrim's blur eases
- *  in with it for depth. Pass `layoutId` to morph the sheet OUT of the element
+ *  The sheet rises from an expressiveness-scaled lift (bold rises from further, refined
+ *  barely) and comes to rest on `spring.settle`, critically damped, so it never grows past
+ *  its size; it leaves the way it came (`samePath`), and the scrim's blur eases in with it
+ *  for depth. Pass `layoutId` to morph the sheet OUT of the element
  *  that opened it (a shared-element "grow from the trigger" transition) — the
  *  trigger must render a `motion.*` with the same `layoutId`. */
 export function Modal({ title, icon, onClose, children, layoutId, size = 'sheet', describedBy, phoneSheet = false }: {
@@ -49,7 +50,7 @@ export function Modal({ title, icon, onClose, children, layoutId, size = 'sheet'
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
   }, [onClose])
-  // Entrance overshoot + lift scale with expressiveness; reduced-motion → static fade.
+  // The lift scales with expressiveness; reduced-motion → static fade.
   const enterScale = reduce ? 1 : 1 - expr(0.04, 0.5)
   const enterY = reduce ? 0 : expr(10, 0.4)
   return createPortal(
@@ -64,8 +65,8 @@ export function Modal({ title, icon, onClose, children, layoutId, size = 'sheet'
         data-phone-sheet={asSheet ? '' : undefined}
         className={asSheet ? 'relative flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-xl bg-surface shadow-sheet' : 'squircle relative flex max-h-full w-full flex-col overflow-hidden bg-surface shadow-sheet'}
         style={asSheet ? undefined : { maxWidth: size === 'compact' ? SURFACE_WIDTHS.compactModal : SURFACE_WIDTHS.modal }}
-        initial={{ opacity: 0, scale: enterScale, y: enterY }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, y: 6 }}
-        transition={reduce ? spring.effects : physics.playful}>
+        {...samePath({ scale: enterScale, y: enterY })}
+        transition={reduce ? spring.effects : spring.settle}>
         <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between border-b border-outline-variant/40 bg-surface/95 px-l py-m">
           <div className="flex min-w-0 items-center gap-s">{icon}<span data-type="title-l" className={size === 'compact' ? 'min-w-0 text-on-surface [overflow-wrap:anywhere]' : 'truncate text-on-surface'}>{title}</span></div>
           <div className="flex shrink-0 items-center gap-xs">

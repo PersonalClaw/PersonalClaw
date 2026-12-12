@@ -93,7 +93,7 @@ describe('a server that asks for a sign-in', () => {
     mockModules()
     await mount()
     expect(screen.getByText('sign-in needed')).toBeInTheDocument()
-    expect(screen.getByText(/asks you to sign in before its tools can be used/)).toBeInTheDocument()
+    expect(screen.getByText(/^Sign in to use\s*'s tools\.$/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign out of linear' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -119,7 +119,7 @@ describe('a server that asks for a sign-in', () => {
     servers = [{ ...asking, error: 'You are signed out of linear.', auth: { method: 'oauth', state: 'signed_out' } }]
     mockModules()
     await mount()
-    expect(screen.getByText(/You are signed out of/)).toBeInTheDocument()
+    expect(screen.getByText(/^Signed out of\s*\. Sign in again to use its tools\.$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
     // The sign-in is still stored (its client among it), so it can be signed out of: the one way
     // to drop what it keeps by hand.
@@ -300,7 +300,8 @@ describe('a signed-in server', () => {
     await waitFor(() => expect(signOutMcp).toHaveBeenCalledWith('linear'))
     const asked = confirm.mock.calls[0][0] as { body: string }
     expect(asked.body).toMatch(/deletes the tokens/)
-    expect(asked.body).toMatch(/remove it there/)
+    expect(asked.body).toMatch(/its tools stop until you sign in again/)
+    expect(asked.body).toMatch(/remove PersonalClaw from your account there/)
   })
 
   it('draws no sign-in line for a server that never asked for one', async () => {

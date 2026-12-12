@@ -2,6 +2,7 @@ import { api, type LibrarySettings } from '../../lib/api'
 import { invalidateKeys, useMutation, useQuery, writeQuery } from '../../lib/data'
 import { peekQuery } from '../../lib/data/store'
 import { reportActionFailure } from '../../app/reportingWrite'
+import { MORE_VIEW, isPowerTab, type PowerTab } from './libraryTabs'
 
 // ── The Power user view's setting ─────────────────────────────────────────────────────────────────
 //
@@ -11,11 +12,9 @@ import { reportActionFailure } from '../../app/reportingWrite'
 
 export const LIBRARY_SETTINGS_KEY = 'knowledge:library-settings'
 
-/** The power-user tabs, in the tab list's order, Library settings pinned last. */
-export const POWER_TABS = ['graph', 'items', 'tags', 'conflicts', 'decisions', 'settings'] as const
-export type PowerTab = (typeof POWER_TABS)[number]
-
-export const isPowerTab = (v: string | undefined): v is PowerTab => (POWER_TABS as readonly string[]).includes(v ?? '')
+// The Power user tabs are the More tab's (`libraryTabs.ts`), so the shell reads them without
+// loading the page.
+export { POWER_TABS, isPowerTab, type PowerTab } from './libraryTabs'
 
 export function usePowerUserView(): {
   /** The stored setting. */
@@ -44,14 +43,14 @@ export function usePowerUserView(): {
   }
 }
 
-/** Where the page is, from the address and the stored setting: the tab it shows (none in the
- *  regular view), and whether the view is on for this visit only, because the address names a tab
- *  while the setting is off. Any library filter key opens Items. */
-export function powerUserPlace(query: Record<string, string>, stored: boolean, filtered: boolean): { tab: PowerTab | null; visit: boolean } {
-  const named = isPowerTab(query.view) ? query.view : null
-  if (named) return { tab: named, visit: !stored }
-  if (!stored) return { tab: null, visit: false }
-  return { tab: filtered || query.q?.trim() ? 'items' : 'graph', visit: false }
+/** Where the page is, from the address and the stored setting: whether it is the More tab, the Power
+ *  user tab it shows there (none on Artifacts, and none on More while the view is off), and whether
+ *  the view is on for this visit only, because the address names a tab while the setting is off.
+ *  More with the view on opens on its first tab, the Graph. */
+export function powerUserPlace(query: Record<string, string>, stored: boolean): { more: boolean; tab: PowerTab | null; visit: boolean } {
+  if (isPowerTab(query.view)) return { more: true, tab: query.view, visit: !stored }
+  if (query.view === MORE_VIEW) return { more: true, tab: stored ? 'graph' : null, visit: false }
+  return { more: false, tab: null, visit: false }
 }
 
 /** The stored setting as this browser last read it, without a read of its own: the palette's row

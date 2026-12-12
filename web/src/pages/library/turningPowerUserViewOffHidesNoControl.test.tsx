@@ -63,7 +63,12 @@ describe('turning the Power user view off hides no control', () => {
     resetDataStore()
     mount(false)
     const off = await controls()
-    expect(on.filter((c) => !off.includes(c)), 'controls only the view has').toEqual([])
+    // The view's own switch is More's: with the view off, Artifacts' header draws none (#6490), and
+    // More still offers it, so turning the view off hides it from no one.
+    expect(on.filter((c) => !off.includes(c)), 'controls only the view has').toEqual(['Power user view'])
+    resetDataStore()
+    mount(false, { view: 'more' })
+    expect(await screen.findByRole('button', { name: 'Power user view' }), 'More offers the switch with the view off').toHaveAttribute('aria-pressed', 'false')
   })
 
   it("🔑 each of Library settings' actions has its place in the regular view", async () => {

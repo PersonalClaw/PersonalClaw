@@ -27,23 +27,23 @@ describe('the palette and the Power user view', () => {
     await vi.waitFor(() => expect(calls.saveLibrarySettings).toEqual([[{ power_user_view: true }]]))
   })
 
-  it('🔑 on, it offers Turn off, which writes the setting and opens the list', async () => {
+  it('🔑 on, it offers Turn off, which writes the setting and opens More, where the switch is', async () => {
     writeQuery(LIBRARY_SETTINGS_KEY, { power_user_view: true })
     const navigate = vi.fn()
     const row = powerUserCommands(navigate).find((c) => c.id === 'act:power-user-view')!
     expect(row.label).toBe('Turn off Power user view')
     row.run()
-    expect(navigate).toHaveBeenCalledWith('library')
+    expect(navigate).toHaveBeenCalledWith('library?view=more')
     await vi.waitFor(() => expect(calls.saveLibrarySettings).toEqual([[{ power_user_view: false }]]))
   })
 
   it('🔑 a Go to row for each tab opens it at its own address', () => {
     const navigate = vi.fn()
     const rows = powerUserCommands(navigate).filter((c) => c.hint === 'Go to')
-    expect(rows.map((r) => r.label)).toEqual(['Library › Graph', 'Library › Tags', 'Library › Conflicts', 'Library › Decisions', 'Library settings'])
+    expect(rows.map((r) => r.label)).toEqual(['Library › More', 'Library › Graph', 'Library › Tags', 'Library › Conflicts', 'Library › Decisions', 'Library settings'])
     for (const r of rows) r.run()
     expect(navigate.mock.calls.map(([to]) => to)).toEqual([
-      'library?view=graph', 'library?view=tags', 'library?view=conflicts', 'library?view=decisions', 'library?view=settings',
+      'library?view=more', 'library?view=graph', 'library?view=tags', 'library?view=conflicts', 'library?view=decisions', 'library?view=settings',
     ])
   })
 })

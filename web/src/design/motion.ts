@@ -72,6 +72,11 @@ function gated(t: Transition): Transition {
 const SPATIAL_DEFAULT: Transition = { type: 'spring', stiffness: 380, damping: 30, mass: 1 }
 const SPATIAL_FAST: Transition = { type: 'spring', stiffness: 800, damping: 34, mass: 1 }
 const SPATIAL_SLOW: Transition = { type: 'spring', stiffness: 200, damping: 26, mass: 1 }
+/** A raised surface coming to rest: critically damped (damping ratio 1.0), response 0.3 s, so it
+ *  reaches its place in about 0.4 s and never passes it. Stiffness (2π / 0.3)² ≈ 439, damping
+ *  2√stiffness ≈ 41.9: the values the side-by-side review page showed before this was built. */
+const SETTLE_STIFFNESS = (2 * Math.PI / 0.3) ** 2
+const SETTLE: Transition = { type: 'spring', stiffness: SETTLE_STIFFNESS, damping: 2 * Math.sqrt(SETTLE_STIFFNESS), mass: 1 }
 const EFFECTS_EASE: [number, number, number, number] = [0.2, 0, 0, 1]
 /** The effects tween, rebuilt only when `--duration-effects` moves: its length is read per call,
  *  and the reference stays the same between moves, as the spatial tiers' do. */
@@ -146,6 +151,12 @@ export const spring = {
   get spatialFast(): Transition { return gated(SPATIAL_FAST) },
   /** slow.spatial — soft, expressive */
   get spatialSlow(): Transition { return gated(SPATIAL_SLOW) },
+  /** settle — a dialog, a confirm, a toast or a switch coming to rest: critically damped,
+   *  response 0.3 s, no overshoot (the UI review's F1). `physics.playful` overshoots by about a
+   *  third, which is right for something the person threw and wrong for a sheet that just
+   *  appeared: a confirm that wobbles undercuts a delete. Fixed, like the tiers above: at damping
+   *  1.0 there is no overshoot for `--bounciness` to scale. */
+  get settle(): Transition { return gated(SETTLE) },
   /** effects — critically damped, no bounce (opacity/color/content).
    *
    *  A TWEEN, not a spring, so `--bounciness` has no overshoot to scale here and must
@@ -196,7 +207,9 @@ export const physics = {
   /** liquid, generous settle — large surfaces, layout shifts, morphs */
   get fluid(): Transition { return bouncy(180, 26, 34) },
   /** the most overshoot at bounciness=1 — the ~3-4 earned personality moments (the buddy's
-   *  done flourish, a sheet). Never a menu, a list or a count: those repeat too often to bounce.
+   *  done flourish, something the person threw or dragged). Never a menu, a list or a count: those
+   *  repeat too often to bounce, and never a dialog, a confirm or a toast: those settle
+   *  (`spring.settle`).
    *  Two keyframes at most: motion springs between two values only, and throws on three. */
   get playful(): Transition { return bouncy(420, 14, 41) },
 }
@@ -246,6 +259,24 @@ export const fadeEnter: Variants = {
 export const overlayEnter: Variants = {
   ...fadeEnter,
   exit: () => ({ opacity: 0, transition: spring.effects }),
+}
+
+/** A raised sheet's way in and its way out, along one path: it rises from `from` and leaves to
+ *  the very same values, so closing retraces opening. Modal, DialogShell, SnipOverlay and the
+ *  update sheet spread it on the sheet; each keeps its own `transition`. They used to leave to
+ *  `scale: 0.98, y: 6` whatever they rose from, so the way out was not the way in. Values only,
+ *  no transition in them, so nothing here reads the reduced-motion gate at import (see
+ *  `overlayEnter`). */
+export function samePath(from: { scale: number; y: number }): {
+  initial: { opacity: number; scale: number; y: number }
+  animate: { opacity: number; scale: number; y: number }
+  exit: { opacity: number; scale: number; y: number }
+} {
+  return {
+    initial: { opacity: 0, scale: from.scale, y: from.y },
+    animate: { opacity: 1, scale: 1, y: 0 },
+    exit: { opacity: 0, scale: from.scale, y: from.y },
+  }
 }
 
 /** Thinking glow — slow opacity/scale pulse, one `duration.breath` per cycle. */

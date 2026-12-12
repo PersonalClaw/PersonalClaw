@@ -849,7 +849,7 @@ describe('three more bodies, checked against their handlers', () => {
     expect(py('providers/mcp_instances.py'), 'the provider card deletes through it too')
       .toMatch(/return bool\(remove_mcp_servers\(\[instance_id\]\)\)/)
     expect(web('pages/tools/ToolsPage.tsx'), 'so the body names the values')
-      .toContain('Its tools will no longer be available, and the values saved for it are deleted from your credential store.')
+      .toContain('Its tools go, and its saved secrets are deleted.')
   })
   // 🪤 THIS ASSERTION WAS COUPLED TO A LOCATION, NOT A PROPERTY — the second rail in this campaign to
   // fail that way (the project-delete case above was the first). It required the literal

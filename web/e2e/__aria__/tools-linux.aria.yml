@@ -30,7 +30,6 @@
     - radio "Learning"
     - radio "Tools" [checked]
     - radio "Prompts"
-    - radio "Apps"
     - radio "Store"
   - heading "Tools" [level=#]
   - searchbox "Search tools"
@@ -349,7 +348,7 @@
     - paragraph: Type text into the element at this index. Refuses secure/password destinations, fields whose label names a secret, and fields already holding credential-shaped text — a refusal you cannot talk it out of.
     - text: # params
   - button "Disable computer_type"
-  - text: personalclaw-filesystem platform · # required
+  - text: personalclaw-filesystem platform · #
   - button:
     - text: bash
     - img "Asks for approval before it runs"
@@ -919,7 +918,7 @@
   - group "Import from other tools":
     - text: Import from other tools
     - paragraph:
-      - text: PersonalClaw has not looked in Claude Code or Codex for MCP servers to import. It reads another tool's settings only when you ask, or on every visit once you turn that tool on in
+      - text: Look in Claude Code or Codex for tool servers to import. PersonalClaw reads their settings only when you ask, or always once you allow it in
       - link "Settings › Security":
         - /url: "#/settings/security"
       - text: .

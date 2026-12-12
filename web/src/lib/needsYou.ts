@@ -147,6 +147,18 @@ export function waitingSubtitle(item: WaitingItem): string {
   }
 }
 
+/** A note's one line under its headline, where its card has none (a row filed before cards): its
+ *  message's next line (an Inbox row's message is its title, then its body), else its context when
+ *  that says something other than the headline. */
+function noteLine(note: NoteInput, title: string): string {
+  const rest = typeof note.message === 'string' ? note.message.trim() : ''
+  const cut = rest.indexOf('\n')
+  const next = cut === -1 ? '' : firstLine(rest.slice(cut + 1))
+  if (next && next !== title) return next
+  const context = firstLine(note.context_summary)
+  return context && context !== title ? context : ''
+}
+
 /** Every row of Needs you: the waiting items in the list's order, then the skill proposals and your
  *  notes, oldest first. Defended as if each argument came off a failed read: a non-array or a
  *  non-object element is skipped, never thrown on, since this runs on a render path. */
@@ -196,12 +208,13 @@ export function needsYou(
     // filed before it reads its message's first line, as it did.
     const card = record(record(note.refs).card)
     const learned = typeof card.headline === 'string' && card.headline !== ''
+    const title = learned ? String(card.headline) : firstLine(note.message) || firstLine(note.context_summary) || '(no message)'
     asks.push({
       key: `note:${note.id}`,
       origin: 'note',
-      title: learned ? String(card.headline) : firstLine(note.message) || firstLine(note.context_summary) || '(no message)',
+      title,
       raisedBy: note.item_kind === 'user_note' ? 'Your note' : inboxRaisedBy(note),
-      subtitle: learned && typeof card.detail === 'string' ? card.detail : '',
+      subtitle: learned && typeof card.detail === 'string' ? card.detail : noteLine(note, title),
       at: typeof note.created_at === 'number' && Number.isFinite(note.created_at) ? note.created_at : null,
       note,
     })

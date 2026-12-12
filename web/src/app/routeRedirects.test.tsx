@@ -242,6 +242,9 @@ describe('a redirect keeps the substate the new page reads', () => {
 /** The catalogue's entries that land somewhere else by their page's own code, not by a retirement,
  *  and why their page owns the landing. A move that retires an address goes into the table instead. */
 const PAGE_LANDINGS: readonly { route: string; home?: ShippedRoute['home']; why: string }[] = [
+  { route: 'apps?view=store', why: 'the Store\'s old address: the installed apps\' page sends its store view to #/store, replacing the history entry (appRoutes.tsx)' },
+  { route: 'apps?view=store&stag=search', why: 'the Store\'s old address with its tag: the installed apps\' page sends it to #/store with the rest of its query (appRoutes.tsx)' },
+  { route: 'apps?view=store&stag=ocr', why: 'the Store\'s old address with its tag: the installed apps\' page sends it to #/store with the rest of its query (appRoutes.tsx)' },
   { route: 'loops', why: 'the loop composer, unless a draft is under review there: the address is still the plan review\'s' },
   { route: 'code', why: 'the code loop composer, unless a draft is under review there: the address is still the plan review\'s' },
   { route: 'chat/room', why: 'no room is named, so the list of rooms' },

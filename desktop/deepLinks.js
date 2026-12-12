@@ -48,6 +48,7 @@ const ROUTES = new Set([
   "prompts",
   "workflows",
   "apps",
+  "store",
   "settings",
   "notifications",
   "discover",

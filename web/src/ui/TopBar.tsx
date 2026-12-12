@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Sun, Moon, Monitor, type LucideIcon } from 'lucide-react'
 import { IconButton } from './IconButton'
 import { useMode } from '../app/theme'
+import { useNarrowerThan } from '../app/useIsMobile'
 
 /** Reactively track whether a docked right side panel is open (SidePanel sets a
  *  ref-counted `--rightpanel-open` on :root). When it is, the shell's
@@ -89,6 +90,13 @@ export const CornersClearedAbove = createContext(false)
  *  is laid out, so the stacking decision never reads its own result. Read by `HeaderActions`. */
 export const TOP_BAR_BAND = '[data-top-bar-band]'
 
+/** Narrower than this, a phone: every bar's row goes below the shell corners, and a title keeps
+ *  `PHONE_TITLE_SHARE` of its row before the cluster's controls fold into its `…` (the UI review's
+ *  F10). Between the corners at 390 px Home's greeting read "Goo…" and a chat's title "A plan
+ *  for …": the corner cluster (more, Needs you, the bell, the buddy) floats over the row's right,
+ *  so the band left the page's own title three letters. */
+export const PHONE_MAX = 640
+
 /** App top bar — sparse NE chrome. Left slot for context (model pill / page
  *  title), right slot for actions. Theme + width controls are NOT here — they
  *  live in the persistent shell CORNERS (see ShellCorners), which float above
@@ -105,6 +113,7 @@ export const TOP_BAR_BAND = '[data-top-bar-band]'
  *  and the row lays out under them across the full width, the way `SidePanel` already docks below
  *  the corner band. Only a bar with a cluster can stack, and only when the band cannot hold what the
  *  title slot cannot shed, a legible title and the cluster's floor side by side.
+ *  On a phone (under `PHONE_MAX`) the row is always below them, with a cluster or without one.
  *
  *  `below` is a context line under the row: facts about the page (who started it, where it came
  *  from, what it cost) that wrap onto more lines instead of competing with the actions for the
@@ -141,7 +150,9 @@ export function TopBar({ left, right, below, keepCornerPadding = false, contentA
   // Stacked, the row is under BOTH corners (the left tab is the taller one), so only the page's
   // own edge is kept on either side.
   const edge = 'var(--spacing-l, 16px)'
-  const underCorners = stacked && !cleared
+  // why: docs/architecture/web.md#a-phone-title-has-its-row
+  const phone = useNarrowerThan(PHONE_MAX)
+  const underCorners = (stacked || phone) && !cleared
   const padding = underCorners
     ? { paddingLeft: edge, paddingRight: edge, paddingTop: 'max(var(--shell-corner-lh, 52px), var(--shell-corner-rh, 44px))' }
     : { paddingLeft: bandL, paddingRight: bandR }

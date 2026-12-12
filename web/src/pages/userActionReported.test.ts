@@ -51,7 +51,7 @@ const FIXED: Array<[string, string, string]> = [
   ['pages/chat/history/useChatHistory.ts', 'setSessionLifecycle', 'this chat'],
   ['pages/chat/history/useChatHistory.ts', 'createChatFolder', 'create the folder'],
   ['pages/agents/AgentsListPage.tsx', 'setDefaultAgent', 'the default agent'],
-  ['pages/tools/ToolsPage.tsx', 'probeMcp', 're-probe the MCP servers'],
+  ['pages/tools/ToolsPage.tsx', 'probeMcp', 're-probe the tool servers'],
   ['pages/dashboard/PinnedTiles.tsx', 'refreshTile', 'refresh this tile'],
   // Three header actions the census missed, caught by the 2026-09-05 product-surface audit —
   // all predate `reportingWrite`. Restart and sync also answer with an {ok,…} envelope instead

@@ -110,7 +110,7 @@ describe('the line a card shows in place of tools', () => {
       'Not connected — gh refused the connection but does not publish how to sign in. If it takes an API key, add it to the server as a header instead.')
     expect(noToolsLine({ ...refused, error: '' }, 'error', undefined)).toBe('Not connected — no tools available.')
     expect(noToolsLine({ ...refused, status: 'probing', error: '' }, 'checking', undefined)).toBe('Checking the server…')
-    expect(noToolsLine({ ...refused, enabled: false }, 'disabled', undefined)).toBe('Server disabled.')
+    expect(noToolsLine({ ...refused, enabled: false }, 'disabled', undefined)).toBe('Turned off.')
   })
 
   it('says why a server still starting is still being checked', async () => {

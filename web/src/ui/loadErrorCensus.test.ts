@@ -964,7 +964,8 @@ const SWALLOW_BUDGET: Record<string, number> = {
   // 4 → 3: the read of whose read-only labels the owner trusts left. The trust is sealed to each tool
   // she saw, and each server's row carries it (`readOnlyTrust`), so there is no second read to stand
   // in for when it fails.
-  'pages/tools/ToolsPage.tsx': 3,
+  // why: docs/architecture/testing.md#the-pool-read-left-the-tools-page
+  'pages/tools/ToolsPage.tsx': 2,
   'pages/triggers/TriggersListPage.tsx': 1,
   // TWO swallows fixed here, and the second is the reason a line citation is a poor spec: the ledger
   // read (`:150`, the line #532 and #2940 both name) said "No runs recorded yet", and the VERSION read
@@ -974,8 +975,9 @@ const SWALLOW_BUDGET: Record<string, number> = {
   'pages/workflows/WorkflowDefDetail.tsx': 2,
   // A SECONDARY read on a page whose primary run fetch has a real error branch: the continuations list
   // is rendered only when non-empty, so a failed read costs a section, not a claim — and the page has
-  // already told the user if the run itself could not be read.
-  'pages/workflows/WorkflowRunDetail.tsx': 1,
+  // already told the user if the run itself could not be read. The run page's read, in the hook it
+  // shares with the Workflows list's run panel.
+  'pages/workflows/useRunControls.ts': 1,
   // Documented at the site: the freshness column is decoration on a row whose identity came from the
   // list read. An unreadable timestamp renders as unknown freshness, which is what it is.
   'pages/workflows/WorkflowsListPage.tsx': 1,
@@ -1790,8 +1792,7 @@ const SAYS_IT_ANOTHER_WAY: Record<string, string> = {
   // The machine's strip, shared with the dashboard, says each failed read with `InlineError` and
   // a retry ("Couldn't read the gateway's status.").
   'settings/system': "the strip it shares with the dashboard says each failed read with InlineError",
-  // An unread log level selects no level; the live tail says when its stream is disconnected.
-  'settings/diagnostics': 'an unread log level selects none, and the tail says when it is disconnected',
+  // (settings/diagnostics left this list: its tool server connections say a failed read with LoadError.)
   // It writes LoadError's headline itself, inside an `InlineError` with a Retry.
   'settings/tool-output': "it writes LoadError's headline itself, in an InlineError with a Retry",
 }

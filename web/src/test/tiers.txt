@@ -778,7 +778,6 @@ deep  src/pages/dashboard/needsYouIsOneList.test.tsx
 quick src/pages/dashboard/needsYouKeys.test.tsx  # security
 deep  src/pages/dashboard/needsYouNamesOneSet.test.tsx
 deep  src/pages/dashboard/needsYouPanelIsTheProposal.test.tsx
-deep  src/pages/dashboard/needsYouUsesTheWidth.test.tsx
 deep  src/pages/dashboard/overviewHoldsWhatAttentionHeld.test.tsx
 deep  src/pages/dashboard/pinnedTileLiquid.test.tsx
 quick src/pages/dashboard/pinnedTilesSafeMode.test.tsx  # security
@@ -1445,7 +1444,6 @@ deep  src/pages/tools/failedMcpReadsAreSaid.test.tsx
 deep  src/pages/tools/fieldAccessibleName.test.tsx
 deep  src/pages/tools/harnessFillsToolArgs.test.tsx
 quick src/pages/tools/importLooksInAToolOnlyWhenAsked.test.tsx  # security
-deep  src/pages/tools/mcpPoolStats.test.tsx
 quick src/pages/tools/mcpReadOnlyTrust.test.tsx  # security
 deep  src/pages/tools/mcpServerCardFollowsItsProbe.test.tsx
 deep  src/pages/tools/mcpServerCardFollowsTheGateway.test.tsx

@@ -157,11 +157,11 @@ describe('physics presets', () => {
 // decision and not an accident: reduced motion binds (a11y off-switch), bounciness
 // does NOT (taste dial, owned by `physics`). Both directions are asserted so widening
 // the personality later is a deliberate edit to a red test.
-const SPATIAL = ['spatialDefault', 'spatialFast', 'spatialSlow'] as const
+const SPATIAL = ['spatialDefault', 'spatialFast', 'spatialSlow', 'settle'] as const
 const SPRING_KEYS = [...SPATIAL, 'effects'] as const
 
 describe('spring tiers — the fixed-damping family', () => {
-  it('is a closed set of four, and every member is a GETTER', () => {
+  it('is a closed set of five, and every member is a GETTER', () => {
     expect(Object.keys(spring).sort()).toEqual([...SPRING_KEYS].sort())
     // The structural half of the fix, and the one worth a rail: a member declared as a
     // VALUE cannot consult the gate at animation time, which is exactly the shape this
@@ -349,11 +349,27 @@ function harvestTransitions(): { path: string; t: Record<string, unknown> }[] {
  *   • `swipeDismiss` is the one genuine transition producer here — it needs a velocity,
  *     and both its branches are pinned by name in `gesture helpers` below.
  *   • `viewTransition` returns void; `expr`/`exprHeavy`/`dragElastic`/
- *     `prefersReducedMotion` return scalars; `ease`/`duration` are raw token bags. */
+ *     `prefersReducedMotion` return scalars; `ease`/`duration` are raw token bags.
+ *   • `samePath` returns a sheet's start and rest values and no transition (each caller
+ *     keeps its own), and needs the values it is handed. */
 const NOT_WALKED = [
   'duration', 'dragElastic', 'ease', 'expr', 'exprHeavy', 'prefersReducedMotion',
-  'swipeDismiss', 'viewTransition',
+  'samePath', 'swipeDismiss', 'viewTransition',
 ]
+
+describe('samePath is values only, which is why the walk leaves it out', () => {
+  // why: docs/architecture/testing.md#same-path-holds-no-transition
+  it('🔴 no value it returns, at any depth, carries a transition', () => {
+    const hasTransition = (o: unknown): boolean =>
+      !!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => k === 'transition' || hasTransition(v))
+    for (const from of [{ scale: 0.96, y: 8 }, { scale: 1, y: 0 }, { scale: 0.9, y: -12 }]) {
+      const path = motion.samePath(from)
+      expect(Object.keys(path).sort()).toEqual(['animate', 'exit', 'initial'])
+      expect(hasTransition(path), `samePath(${JSON.stringify(from)})`).toBe(false)
+      expect(path.exit).toEqual({ ...path.initial })
+    }
+  })
+})
 
 describe('the reduced-motion off-switch, enumerated over the module', () => {
   it('finds every family — the vacuity guard on the walk itself', () => {
