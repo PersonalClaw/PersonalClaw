@@ -100,7 +100,7 @@ def _bin(tmp_path: Path) -> dict[str, str]:
         "done\n"
         "n=0\n"
         'case "$path" in\n'
-        '  */releases) cat "$OUT/gh/releases" ;;\n'
+        '  */releases) if [ -e "$OUT/gh/fail" ]; then exit 1; fi; cat "$OUT/gh/releases" ;;\n'
         '  */releases/tags/*) [ "${path##*/}" = "$(cat "$OUT/gh/tag")" ] || exit 4\n'
         '    for f in "$OUT"/gh/assets/*; do [ -f "$f" ] || continue\n'
         '      n=$((n + 1)); echo "$n ${f##*/}"; done ;;\n'
@@ -146,11 +146,14 @@ def _manifest(
     code: int,
     cert: str = PINNED,
     published: list[tuple[str, int]] | None = None,
+    asset: tuple[str, int] | None = None,
     apks: int = 1,
+    listing_fails: bool = False,
 ):
     """The manifest's APK step over a staged APK of *version* and *code*, signed by *cert*,
-    with *published* the releases (tag, versionCode) whose APK is on GitHub, the highest first
-    to be downloaded *apks* times over."""
+    with *published* the releases (tag, versionCode) whose APK is on GitHub. The one the step
+    may download, *apks* times over, is *asset*, else the highest below *code*. With
+    *listing_fails*, listing the releases fails."""
     _, step = _step(
         "release-artifacts.yml", "manifest", "The APK updates the last one a release published"
     )
@@ -165,8 +168,12 @@ def _manifest(
     (out / "gh" / "releases").write_text(
         "".join(f"{tag}\n" for tag, _ in published or []), encoding="utf-8"
     )
-    if published:
-        tag, old = max(published, key=lambda p: p[1])
+    if listing_fails:
+        (out / "gh" / "fail").write_text("", encoding="utf-8")
+    below = [p for p in published or [] if p[1] < code]
+    asset = asset or (max(below, key=lambda p: p[1]) if below else None)
+    if asset:
+        tag, old = asset
         (out / "gh" / "tag").write_text(tag, encoding="utf-8")
         for n in range(apks):
             name = f"PersonalClaw-{tag[1:]}{'-' + str(n) if n else ''}.apk"
@@ -200,8 +207,17 @@ def test_an_apk_newer_than_the_last_published_goes_on(tmp_path: Path) -> None:
             None,
         ),  # a run again of the published release compares with the one before: none
         (
-            {"version": "0.4.6", "code": 400699, "published": [("v0.4.7", 400799)]},
+            {
+                "version": "0.4.6",
+                "code": 400699,
+                "published": [("v0.4.5", 400799)],
+                "asset": ("v0.4.5", 400799),
+            },
             "is not above 400799",
+        ),  # the release before published an APK that reads newer than this one
+        (
+            {"version": "0.4.6", "code": 400699, "published": [("v0.4.5", 400599)], "apks": 0},
+            "published 0 APKs, not one",
         ),
         (
             {
@@ -217,7 +233,13 @@ def test_an_apk_newer_than_the_last_published_goes_on(tmp_path: Path) -> None:
             "published 2 APKs, not one",
         ),
     ],
-    ids=["its own release left out", "older than published", "another key", "two published"],
+    ids=[
+        "its own release left out",
+        "older than published",
+        "none published",
+        "another key",
+        "two published",
+    ],
 )
 def test_an_apk_that_would_not_update_the_installed_app_stops(tmp_path, kwargs, said) -> None:
     proc = _manifest(tmp_path, **kwargs)
@@ -233,6 +255,37 @@ def test_a_first_apk_has_nothing_to_be_newer_than(tmp_path: Path) -> None:
     proc = _manifest(tmp_path, version="0.4.6", code=400699, published=[])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "::notice title=First Android APK::" in proc.stdout
+
+
+def test_a_release_list_that_cannot_be_read_stops_rather_than_skip_the_comparison(
+    tmp_path: Path,
+) -> None:
+    # Without pipefail the check would read an empty list and take this for a first APK.
+    proc = _manifest(
+        tmp_path,
+        version="0.4.6",
+        code=400699,
+        published=[("v0.4.5", 400599)],
+        listing_fails=True,
+    )
+    assert proc.returncode != 0, proc.stdout
+    assert "First Android APK" not in proc.stdout
+    assert "above 400599" not in proc.stdout
+
+
+def test_a_back_patch_updates_the_release_before_it_and_names_the_later_one(
+    tmp_path: Path,
+) -> None:
+    proc = _manifest(
+        tmp_path,
+        version="0.4.6",
+        code=400699,
+        published=[("v0.4.5", 400599), ("v0.5.0-rc.1", 500067)],
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "v0.4.5's, PersonalClaw-0.4.5.apk" in proc.stdout
+    assert "above 400599, the last published APK's" in proc.stdout
+    assert "v0.5.0-rc.1 published a higher APK" in proc.stderr, proc.stderr
 
 
 @pytest.mark.skipif(shutil.which("jq") is None, reason="needs jq")

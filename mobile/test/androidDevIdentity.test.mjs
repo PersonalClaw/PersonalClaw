@@ -109,16 +109,19 @@ test('a later copy of a dev build changes nothing', () => {
   assert.deepEqual(said, [])
 })
 
-test('a copy after the release stamp keeps the release identity', () => {
+test('a copy after the release stamp keeps the release identity, and says how to get a dev build', () => {
   const files = added(CONFIG)
   const gradle = files.gradle.replace(
     '        applicationId',
     `        ${RELEASE_MARK}\n        applicationId`,
   )
   const p = project(CONFIG, { ...files, gradle })
-  assert.deepEqual(devIdentity(env(p.root), () => {}), { changed: false, stamped: true })
+  const said = []
+  assert.deepEqual(devIdentity(env(p.root), (line) => said.push(line)), { changed: false, stamped: true })
   assert.equal(p.gradle(), gradle)
   assert.equal(p.strings(), files.strings)
+  assert.equal(said.length, 1)
+  assert.match(said[0], /holds the release identity \(dev\.personalclaw\.companion\).*npm run add:android/)
 })
 
 test('the release stamp writes the mark this hook reads, and the same suffixes', () => {

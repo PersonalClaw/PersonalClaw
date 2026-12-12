@@ -68,8 +68,11 @@ CERTS_37 = CERTS_045.replace("Signer #1 certificate", "V3.0 Signer: certificate"
 CERTS_DEBUG = CERTS_045.replace("CN=PersonalClaw", "C=US, O=Android, CN=Android Debug")
 
 
-def test_the_pin_is_the_release_key_that_signed_every_published_apk():
+def test_the_pin_is_the_certificate_the_published_045_apk_reads_with():
+    # PINNED is the digest apksigner printed for the APK v0.4.5 published (CERTS_045, recorded
+    # from that release's asset), so the check accepts the key that signed it.
     assert check.RELEASE_CERT_SHA256 == PINNED
+    assert check.signer_problems(CERTS_045) == []
     assert check.release_identity() == ("dev.personalclaw.companion", "PersonalClaw")
 
 
@@ -126,14 +129,23 @@ def test_an_apk_must_be_newer_than_the_last_published():
     for same_or_older in (BADGING_045, BADGING_045.replace("400599", "400499")):
         problems = check.newer_problems(check.badging(same_or_older), published)
         assert problems and "not above" in problems[0] and "400599" in problems[0], problems
+    other = check.newer_problems(check.badging(BADGING_046), check.badging(BADGING_DEV))
+    assert other and "takes it as another app" in other[0], other
 
 
-def test_the_last_published_release_is_the_highest_version_but_this_one():
+def test_the_last_published_release_is_the_highest_below_this_one(capsys):
     tags = ["v0.4.3", "v0.4.5", "v0.4.4", "v0.4.6-rc.1", "nightly", "v0.10.0-beta.2"]
-    assert check.last_published(tags, exclude="v0.10.0-beta.2") == "v0.4.6-rc.1"
-    assert check.last_published(tags, exclude="v0.4.6") == "v0.10.0-beta.2"
-    assert check.last_published(["v0.4.6"], exclude="v0.4.6") is None
-    assert check.last_published([], exclude="v0.4.6") is None
+    assert check.last_published(tags, "0.10.0-beta.2") == "v0.4.6-rc.1"
+    assert check.last_published(tags, "0.10.0") == "v0.10.0-beta.2"
+    assert check.last_published(tags, "0.4.6") == "v0.4.6-rc.1"
+    assert check.last_published(["v0.4.6"], "0.4.6") is None, "a run again leaves its own tag out"
+    assert check.last_published([], "0.4.6") is None
+    capsys.readouterr()
+    # A back-patch cut after a later line's release: it updates the release before it on its
+    # own line, and the later one is named, not held against it.
+    assert check.last_published(tags, "0.4.5") == "v0.4.4"
+    said = capsys.readouterr().err
+    assert "v0.4.6-rc.1 published a higher APK" in said and "v0.10.0-beta.2" in said, said
 
 
 # ── the command, with tools that print the recorded outputs ────────────────────────────────────
@@ -228,8 +240,8 @@ def test_the_identity_command_reads_the_built_apk(tmp_path, capsys):
 
 def test_last_reads_tags_one_a_line(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("v0.4.4\nv0.4.5\n\n"))
-    assert check.main(["last", "--exclude", "v0.4.6"]) == 0
+    assert check.main(["last", "--version", "0.4.6"]) == 0
     assert capsys.readouterr().out == "v0.4.5\n"
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
-    assert check.main(["last", "--exclude", "v0.4.6"]) == 0
+    assert check.main(["last", "--version", "0.4.6"]) == 0
     assert capsys.readouterr().out == ""

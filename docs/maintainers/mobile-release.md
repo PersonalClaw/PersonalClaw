@@ -328,7 +328,10 @@ Regeneration checklist:
    <version>` gives the project the release's app id and name, the version and its versionCode
    ([A release's APK](#a-releases-apk)), and the Gradle wrapper's checksum. Without it the bundle
    is a dev build, `dev.personalclaw.companion.dev`, which Play takes as another app. The
-   `cap sync` that `npm run build:android` runs first keeps the stamped identity.
+   `cap sync` that `npm run build:android` runs first keeps the stamped identity, and says so on
+   every copy. After the bundle, regenerate the project (`npm run add:android` in `mobile/`
+   after removing `mobile/android`): a build from a stamped project signed by your own key has
+   the release's id, so it blocks the release app on any phone it is installed on.
 
 Signing — once, **OWNER**: create an upload keystore and keep it (plus its
 passwords) out of the repo; opt the app into **Play App Signing** at first

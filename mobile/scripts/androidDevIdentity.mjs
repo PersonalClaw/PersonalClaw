@@ -86,7 +86,16 @@ export function devIdentity(env = process.env, log = console.log) {
   const stringsFile = join(app, 'src', 'main', 'res', 'values', 'strings.xml')
   const gradle = readFileSync(gradleFile, 'utf8')
   const strings = readFileSync(stringsFile, 'utf8')
-  if (gradle.includes(RELEASE_MARK)) return { changed: false, stamped: true }
+  if (gradle.includes(RELEASE_MARK)) {
+    // A project the release stamp wrote keeps the release identity, so a build from it signed
+    // by this machine's key would stand in the release's way again: say so on every copy.
+    log(
+      `android: ${gradleFile} holds the release identity (${release.id}), written by the release` +
+        ' stamp, so this copy keeps it. A build from it signed by any key but the release key' +
+        ' blocks the release app on a phone: regenerate android/ (npm run add:android) for a dev build',
+    )
+    return { changed: false, stamped: true }
+  }
 
   const devGradle = once(gradle, `applicationId "${release.id}"`, `applicationId "${dev.id}"`, gradleFile)
   const [from, to] = [stringLines(release), stringLines(dev)]

@@ -12,18 +12,19 @@ So, read from the APK itself:
     one ``scripts/stamp_android.py`` derives from it, and not debuggable. The build job runs it on
     every build, rehearsals included.
 ``signed``
-    All of that, and one signer, whose certificate is ``RELEASE_CERT_SHA256`` (the key that
-    signed every published APK) and not a debug one, and, given ``--published``, a versionCode
-    above that APK's: the last one a release published. The release manifest runs it before
-    anything publishes.
+    All of that, and one signer, whose certificate is ``RELEASE_CERT_SHA256`` (the release key)
+    and not a debug one, and, given ``--published``, the same app id and a versionCode above that
+    APK's: the one this release's updates. The release manifest runs it before anything
+    publishes.
 ``last``
-    Of the release tags on stdin, one a line, the highest version but ``--exclude``'s: the
-    release whose APK the next must be newer than. It prints nothing when there is none.
+    Of the release tags on stdin, one a line, the highest version below ``--version``: the
+    release whose APK this one must be newer than. It prints nothing when there is none, and
+    names on stderr any higher release, whose phones take no update from this one.
 
     python3 -I scripts/check_android_release.py identity --apk APK --version V --aapt2 AAPT2
     python3 -I scripts/check_android_release.py signed --apk APK --version V --aapt2 AAPT2 \\
         --apksigner APKSIGNER [--published APK]
-    python3 -I scripts/check_android_release.py last --exclude vV < tags
+    python3 -I scripts/check_android_release.py last --version V < tags
 
 Each problem is printed as a GitHub ``::error::`` line, and any makes the exit status 1.
 """
@@ -46,7 +47,7 @@ assert _spec and _spec.loader
 stamp_android = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(stamp_android)
 
-#: The SHA-256 of the release key's certificate, which signed every APK a release has published.
+#: The SHA-256 of the release key's certificate, which has signed every release APK since 0.4.5.
 #: The sign job (``.github/workflows/android-apk.yml``) pins the same digest. A new key would be a
 #: new app to every phone that has the old one, so a change here is the owner's alone.
 RELEASE_CERT_SHA256 = "3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2"
@@ -123,28 +124,45 @@ def signer_problems(text: str) -> list[str]:
 
 def newer_problems(read: dict, published: dict) -> list[str]:
     """Why an APK read as *read* would not install over the last published one."""
+    problems = []
+    if published["package"] != read["package"]:
+        problems.append(
+            f"the last published APK is {published['package']}, not {read['package']}: Android"
+            " takes it as another app"
+        )
     if published["version_code"] is None:
-        return ["the last published APK reads with no versionCode"]
+        return problems + ["the last published APK reads with no versionCode"]
     if read["version_code"] is None or read["version_code"] <= published["version_code"]:
-        return [
+        problems.append(
             f"versionCode {read['version_code']} is not above {published['version_code']}, the"
             " last published APK's: Android installs no update that is not newer"
-        ]
-    return []
+        )
+    return problems
 
 
-def last_published(tags: list[str], exclude: str) -> str | None:
-    """The release tag of the highest version among *tags*, *exclude* aside."""
+def last_published(tags: list[str], version: str) -> str | None:
+    """The tag, among *tags*, of the highest release below *version*: the one this release's
+    APK updates. This release's own tag is left out, so a run again of it compares with the
+    release before. So is a higher release (a back-patch cut after a later line, or a later
+    line's release candidate): phones that installed it take no update from this one, as
+    Android's rule has it, and the step says so rather than stop the release."""
+    ceiling = stamp_android.version_code(version)
     best: tuple[int, str] | None = None
     for tag in tags:
-        if tag == exclude or not tag.startswith("v"):
+        if not tag.startswith("v"):
             continue
         try:
             code = stamp_android.version_code(tag[1:])
         except ValueError:
             print(f"last: {tag} is no release version, so it is passed over", file=sys.stderr)
             continue
-        if best is None or code > best[0]:
+        if code > ceiling:
+            print(
+                f"last: {tag} published a higher APK, and phones that installed it take no"
+                f" update from {version}",
+                file=sys.stderr,
+            )
+        elif code < ceiling and (best is None or code > best[0]):
             best = (code, tag)
     return best[1] if best else None
 
@@ -165,11 +183,11 @@ def main(argv: list[str]) -> int:
         if name == "signed":
             command.add_argument("--apksigner", required=True)
             command.add_argument("--published")
-    commands.add_parser("last").add_argument("--exclude", required=True)
+    commands.add_parser("last").add_argument("--version", required=True)
     args = parser.parse_args(argv)
 
     if args.command == "last":
-        tag = last_published([t.strip() for t in sys.stdin if t.strip()], args.exclude)
+        tag = last_published([t.strip() for t in sys.stdin if t.strip()], args.version)
         if tag:
             print(tag)
         return 0

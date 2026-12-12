@@ -10,7 +10,7 @@
 # written and verified, with a planted mismatch that must fail.
 #
 # It publishes nothing: no environment, no registry login, no push, no token beyond reading the
-# tree and, in the manifest job, this run's own job logs. The images build to an OCI layout on the runner, and every file goes up only as a
+# tree and, in the manifest job, this run's own job logs and, with GET calls alone, the APK a release published. The images build to an OCI layout on the runner, and every file goes up only as a
 # workflow artifact, kept the days the caller names, never to a registry or a release
 # (tests/rails/test_release_rehearsal_tree.py holds all of it).
 #
@@ -1007,10 +1007,11 @@ jobs:
       - name: The APK updates the last one a release published
         # Android installs an update over an installed app only when it is signed by the same key
         # and its versionCode is larger: the staged APK is read for the release's app at its
-        # version, one signer, the pinned release key's, and a versionCode above the APK of the
-        # highest release that published one (scripts/check_android_release.py), before
-        # anything publishes. This release's own tag is left out, so a run again of it compares
-        # with the release before.
+        # version, one signer, the pinned release key's, and the same app id and a versionCode
+        # above the APK of the highest release below this one that published an APK
+        # (scripts/check_android_release.py), before anything publishes. This release's own tag
+        # is left out, so a run again of it compares with the release before, and so is a higher
+        # release (a back-patch cut after a later line), which the log names.
         if: needs.android.outputs.apk == 'signed'
         env:
           VERSION: ${{ needs.build.outputs.version }}
@@ -1020,7 +1021,7 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
             --jq '.[] | select(.draft | not) | select(any(.assets[]; .name | test("^PersonalClaw-[A-Za-z0-9._+-]+\\.apk$"))) | .tag_name' \
-            | python3 -I scripts/check_android_release.py last --exclude "v${VERSION:?}")
+            | python3 -I scripts/check_android_release.py last --version "${VERSION:?}")
           published=()
           if [ -n "$last" ]; then
             # Read with GET alone: this job publishes nothing (tests/rails/test_release_rehearsal_tree.py).
