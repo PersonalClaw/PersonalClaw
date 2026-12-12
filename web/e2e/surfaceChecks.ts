@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import type { Theme } from './routes'
+import type { Theme, WalkLimit } from './routes'
 import { MOUSE_ONLY, CLIPPED_RING } from './nonAxeA11yScripts'
 import { PALETTE_SEARCH_LABEL } from '../src/app/paletteSearchLabel'
 import { realpathSync } from 'node:fs'
@@ -89,7 +89,8 @@ const PHONE_HEIGHT = 844
 export const MIN_TARGET_PX = 44
 /** WCAG 1.4.11: a focus indicator and a text field's boundary against what is behind them. */
 export const MIN_NON_TEXT_CONTRAST = 3
-/** How many Tab presses a walk takes at most. The walk REPORTS when it stops here. */
+/** How many Tab presses a walk takes at most, unless the surface's entry sets its own `walk` limit
+ *  with a reason. A walk that stops here is a coverage finding, never a quiet pass. */
 export const TAB_CAP = 60
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
@@ -107,6 +108,7 @@ export const STEPS = {
   motion: 'reduced motion',
   zoom: '200% text zoom',
   keyboard: 'keyboard-only',
+  coverage: 'Tab walk coverage',
   order: 'focus order',
   contrast: 'rendered contrast',
 } as const
@@ -161,6 +163,7 @@ export const STEP_NAMES: readonly string[] = [
   STEPS.motion,
   STEPS.zoom,
   STEPS.keyboard,
+  STEPS.coverage,
   STEPS.order,
   STEPS.contrast,
   ...WIDTHS.flatMap((w) => (isCompact(w) ? [overflowStep(w), targetStep(w)] : [overflowStep(w)])),
@@ -174,6 +177,8 @@ export interface SurfaceContext {
   route: string
   /** The opener's label, which the keyboard allowances are keyed by. */
   opener?: string
+  /** The surface's own Tab walk limit, from its entry, when it needs more stops than `TAB_CAP`. */
+  walkLimit?: WalkLimit
 }
 
 export interface Baselines {
@@ -617,32 +622,112 @@ export interface Stop {
   tag: string
 }
 
-/** Tab through the focus ring once, from the top of the page, reading every stop. Stops at the
- *  first repeat (the ring wrapped) or at TAB_CAP, and says which. */
-export async function tabWalk(page: Page): Promise<{ stops: Stop[]; capped: boolean }> {
+/** One Tab walk: the stops it read, in order, and how it ended. */
+export interface Walk {
+  stops: Stop[]
+  /** Tab presses taken, the presses inside a frame included. */
+  presses: number
+  /** The press limit it ran under: `TAB_CAP`, or the surface's own `walk` limit. */
+  cap: number
+  /** It stopped at `cap`, with the ring not yet wrapped. */
+  capped: boolean
+  /** The control a Tab press left focus on, when one did (a keyboard trap), else null. */
+  trapped: string | null
+  /** Focus held in a ring that no dialog declares: a script's focus trap with no dialog role, the
+   *  element holding the ring, how many tab stops lie outside it (out of reach once focus is in it,
+   *  whether or not the walk read them on its way in), and which `KNOWN_FOCUS_TRAPS`
+   *  selectors it sits inside. Null when the walk left the page, or wrapped inside a modal. */
+  held: { box: string; outside: number; within: string[] } | null
+  /** The page's tab stops at rest the walk never reached, each named once, a repeat of a name
+   *  numbered (`button "Copy" #2`). */
+  unreached: string[]
+}
+
+/** Tab through the focus ring once, from the top of the page, reading every stop. It ends when
+ *  focus comes back to a control it has already read (the ring wrapped), stays on one control (a
+ *  trap) or reaches the cap, and says which. Focus that leaves the page past its last stop comes
+ *  back at the top on the next press, so the walk goes on round; only a page where nothing takes
+ *  focus ends it there.
+ *
+ *  A repeat is the same ELEMENT again, never a look-alike. It once ended at the first stop whose
+ *  description matched an earlier one, so an answer's Copy, drawn as the user turn's Copy above it,
+ *  ended the walk on an opened chat, and the composer, the helper and the inspector after it were
+ *  never read: a check that reported less than it said. Inside a frame the page sees the frame as
+ *  the focused element on every press, so the walk keeps pressing until focus leaves it.
+ *
+ *  Before the first press it takes a census of the page's tab stops (scoped to the topmost open
+ *  modal, whose focus trap keeps the rest out of reach by design); after the walk, every stop that
+ *  is still one and that it did not reach is `unreached`. A native radio group is one stop. */
+export async function tabWalk(page: Page, cap: number = TAB_CAP, trapSelectors: readonly string[] = KNOWN_FOCUS_TRAPS.map((k) => k.within)): Promise<Walk> {
   await page.evaluate(install)
   // Start the walk at the top of the page. 🪤 A blur is not enough: Chromium keeps the sequential
   // focus starting point where the blurred element was, and the clipped-ring detector has just
   // focused every control in turn, leaving it on the LAST one. From there the first Tab leaves the
   // page and the walk reads nothing (measured: 155 of 189 surfaces). A `tabindex=-1` sentinel at
   // the start of <body>, focused and then left, puts the starting point before every stop.
-  await page.evaluate(() => {
+  await page.evaluate((traps) => {
     const s = document.createElement('span')
     s.id = 'pcq-walk-start'
     s.tabIndex = -1
     document.body.prepend(s)
+    // 🪤 Under a native `dialog:modal` the rest of the page is inert, so this focus would not take
+    // and the walk would start part way round the dialog's ring. The app opens no dialog with
+    // showModal today; one that does needs its own start inside the dialog.
     s.focus({ preventScroll: true })
-  })
+    const q = (window as unknown as { __pcq: Pcq }).__pcq
+    // The census, at rest, before any stop's focus opens a pill or a menu. Shown, in the tab order,
+    // enabled and not inert; an anchor only with an href, as only then can it take focus.
+    const TABBABLE = 'a[href],area[href],button,input:not([type=hidden]),select,textarea,iframe,summary,' +
+      'audio[controls],video[controls],[tabindex],[contenteditable]'
+    const modal = (sel: string) => {
+      const all = Array.from(document.querySelectorAll(sel)).filter((d) => q.shown(d))
+      return all.length ? all[all.length - 1] : null
+    }
+    const scope = modal('dialog:modal') ?? modal('[aria-modal="true"]') ?? document.body
+    const census = Array.from(scope.querySelectorAll(TABBABLE)).filter((c) => {
+      const h = c as HTMLElement
+      return h !== s && h.tabIndex >= 0 && !c.matches(':disabled') && !c.closest('[inert]') && q.shown(c)
+    })
+    ;(window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk = { seen: new WeakSet(), order: [], last: null, wrapTo: null, census, traps }
+  }, [...trapSelectors])
   const stops: Stop[] = []
-  const seen = new Set<string>()
+  let trapped: string | null = null
   let presses = 0
-  for (; presses < TAB_CAP; presses++) {
+  let ended = false
+  // Focus that leaves the page (past its last stop) comes back at the top on the next press, as a
+  // user's next Tab does: the walk goes on round, and ends on a repeat. So a page whose first press
+  // a script takes (an open slash menu takes Tab to choose its command) is still read from the top.
+  let left = false
+  let leftEver = false
+  while (presses < cap) {
     await page.keyboard.press('Tab')
+    presses++
     const s = await page.evaluate(async () => {
       const el = document.activeElement
-      if (!el || el === document.body) return null
+      const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
+      if (!el || el === document.body) {
+        walk.last = null
+        return null
+      }
       const q = (window as unknown as { __pcq: Pcq }).__pcq
       const e = el as HTMLElement
+      const again = el === walk.last
+      walk.last = el
+      if (again && el.tagName === 'IFRAME') return { end: 'inside' as const }
+      // A modal's own focus trap holding its one control is its ring wrapping, not a trap: Escape
+      // closes it, and the census reads only the modal. So is a declared focus trap's
+      // (`KNOWN_FOCUS_TRAPS`): the ring is then held, and declared, rather than a keyboard trap.
+      if (again && (el.closest('dialog[open],[aria-modal="true"]') || walk.traps.some((sel) => el.closest(sel)))) {
+        walk.wrapTo = el
+        return { end: 'wrapped' as const }
+      }
+      if (again) return { end: 'trapped' as const, desc: q.desc(el) }
+      if (walk.seen.has(el)) {
+        walk.wrapTo = el
+        return { end: 'wrapped' as const }
+      }
+      walk.seen.add(el)
+      walk.order.push(el)
       // The EFFECTIVE indicator: an outline with style none or zero width paints nothing, though
       // tokens.css's `:focus-visible` still sets its width under Tailwind's `outline-none`.
       const effective = (cs: CSSStyleDeclaration) => {
@@ -673,6 +758,19 @@ export async function tabWalk(page: Page): Promise<{ stops: Stop[]; capped: bool
         desc: q.desc(el), name: q.name(el), region: q.region(el), tag: el.tagName.toLowerCase(),
         rect: { left: r.left + sx, top: r.top + sy, right: r.right + sx, bottom: r.bottom + sy },
         lines: e.getClientRects().length,
+      }
+      // What focus or a blur set moving on the stop, its three nearest ancestors and its descendants,
+      // waited out, at most `ms`: with nothing moving there is no wait past two frames. A fixed delay
+      // here was most of a long walk's time, spent on stops whose treatment had long finished. The
+      // two frames come first: a component's focus handler sets its class when its update commits,
+      // a microtask later, and a motion starts on the next frame, so a look at once sees nothing yet.
+      const settled = async (ms: number) => {
+        const cap = new Promise<void>((res) => setTimeout(res, ms))
+        await Promise.race([new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res()))), cap])
+        const near = [e.parentElement, e.parentElement?.parentElement, e.parentElement?.parentElement?.parentElement]
+        const moving = [...e.getAnimations({ subtree: true }), ...near.flatMap((a) => (a ? a.getAnimations() : []))]
+          .filter((a) => a.playState === 'running')
+        if (moving.length) await Promise.race([Promise.all(moving.map((a) => a.finished.catch(() => undefined))), cap])
       }
       // Read while focused: the ring, and a text field's border.
       const cs = getComputedStyle(e)
@@ -705,7 +803,7 @@ export async function tabWalk(page: Page): Promise<{ stops: Stop[]; capped: bool
       // is fading in from (measured: 1.00:1 and 1.11:1 on a run, the settled ring on the next).
       // Only a ring still under the bar once settled is a finding.
       if (ring !== null && ring < 3) {
-        await new Promise((res) => setTimeout(res, 300))
+        await settled(300)
         ring = readRing()
       }
       let boundary: number | null = null
@@ -716,7 +814,7 @@ export async function tabWalk(page: Page): Promise<{ stops: Stop[]; capped: bool
         if (q.contrast(own, behind) < 3) boundary = q.contrast(q.over(q.rgba(cs.borderTopColor), behind), behind)
       }
       if (e.isContentEditable && cs.caretColor !== 'transparent') return { ...base, announced: true, credited: true, ring, boundary }
-      const settle = () => new Promise((res) => setTimeout(res, 260))
+      const settle = () => settled(260)
       const focused = sig()
       e.blur()
       const resting = sig()
@@ -732,22 +830,145 @@ export async function tabWalk(page: Page): Promise<{ stops: Stop[]; capped: bool
       e.focus()
       return { ...base, announced: focusedSettled !== restingSettled, credited: false, ring, boundary }
     })
-    if (!s) break
-    if (seen.has(s.desc)) break
-    seen.add(s.desc)
+    if (!s) {
+      // Twice running: nothing on the page takes focus at all.
+      if (left) {
+        ended = true
+        break
+      }
+      left = leftEver = true
+      continue
+    }
+    left = false
+    if ('end' in s) {
+      if (s.end === 'inside') continue
+      if (s.end === 'trapped') trapped = s.desc
+      ended = true
+      break
+    }
     stops.push(s)
   }
-  await page.evaluate(() => document.getElementById('pcq-walk-start')?.remove())
-  return { stops, capped: presses >= TAB_CAP }
+  const { unreached, held } = await page.evaluate(([selectors, ordinary]) => {
+    const q = (window as unknown as { __pcq: Pcq }).__pcq
+    const walk = (window as unknown as { __pcqWalk: PcqWalk }).__pcqWalk
+    const out: string[] = []
+    const named = new Map<string, number>()
+    // A native radio group is one stop: reached when any of its radios was.
+    const groups = new Map<string, { reached: boolean; name: string }>()
+    const forms = new Map<Element | null, number>()
+    // A stop counts only if it is one in both censuses, at rest before the walk and as the walk
+    // ends: focus scrolls containers and opens and closes things, so a control that appeared on the
+    // way ("Jump to latest message") or went (a list that re-rendered, a row a scroll hid) is not a
+    // stop the walk owed a visit, and reporting it would vary from run to run.
+    const still = (el: Element) => el.isConnected && (el as HTMLElement).tabIndex >= 0 && !el.matches(':disabled') &&
+      !el.closest('[inert]') && q.shown(el)
+    // Focus that comes back to a stop already read, without leaving the page, is a script's focus
+    // trap holding its ring (the command palette keeps one, with no dialog role by design). What lies
+    // outside the ring is out of reach while it is open, as behind a modal, so only stops inside the
+    // ring's container are owed a visit: the nearest element holding every stop of the ring.
+    // A wrap after focus went round past the end of the page is the browser's own: no trap.
+    let ringBox: Element | null = null
+    if (walk.wrapTo && !ordinary) {
+      const ring = walk.order.slice(walk.order.indexOf(walk.wrapTo))
+      ringBox = ring[0]
+      while (ringBox && !ring.every((r) => ringBox!.contains(r))) ringBox = ringBox.parentElement
+    }
+    // A ring no dialog declares is reported (keyboard-only), unless KNOWN_FOCUS_TRAPS names it: the
+    // scope above keeps what it shuts out from reading as gaps, and this keeps it from going quiet.
+    const box = ringBox
+    const outside = box ? walk.census.filter((el) => still(el) && !box.contains(el)).length : 0
+    const held = box && outside > 0 && !box.closest('dialog[open],[aria-modal="true"]')
+      ? { box: q.desc(box), outside, within: selectors.filter((sel) => !!box.closest(sel)) }
+      : null
+    for (const el of walk.census) {
+      if (!still(el)) continue
+      if (ringBox && !ringBox.contains(el)) continue
+      const d = q.desc(el)
+      const n = (named.get(d) ?? 0) + 1
+      named.set(d, n)
+      const name = n > 1 ? `${d} #${n}` : d
+      if (el instanceof HTMLInputElement && el.type === 'radio' && el.name) {
+        if (!forms.has(el.form)) forms.set(el.form, forms.size)
+        const key = `${forms.get(el.form)}:${el.name}`
+        const g = groups.get(key) ?? { reached: false, name }
+        g.reached ||= walk.seen.has(el)
+        groups.set(key, g)
+        continue
+      }
+      if (!walk.seen.has(el)) out.push(name)
+    }
+    for (const g of groups.values()) if (!g.reached) out.push(g.name)
+    document.getElementById('pcq-walk-start')?.remove()
+    return { unreached: out, held }
+  }, [[...trapSelectors], leftEver] as const)
+  return { stops, presses, cap, capped: !ended && presses >= cap, trapped, held, unreached }
 }
 
-export function keyboardFindings(walk: { stops: Stop[]; capped: boolean }, ctx: SurfaceContext): string[] {
+/** What the walk keeps in the page between its presses. */
+interface PcqWalk {
+  /** The `KNOWN_FOCUS_TRAPS` selectors this walk was given. */
+  traps: string[]
+  seen: WeakSet<Element>
+  /** The stops read, in order. */
+  order: Element[]
+  last: Element | null
+  /** The stop focus came back to, when the walk ended that way. */
+  wrapTo: Element | null
+  census: Element[]
+}
+
+/** How many of a walk's unreached stops are named one by one; the rest are counted. */
+const UNREACHED_NAMED = 15
+
+/** What the walk did not cover. Held to zero, never baselined: a baselined entry would read "this
+ *  walk may skip controls", the silent gap this step exists to close. Each finding is fixed in the
+ *  page (a control no keyboard can reach is a bug of its own) or, for a surface that really has
+ *  more stops than `TAB_CAP`, by a `walk` limit in its entry, with the reason. That limit clears
+ *  itself: once the walk fits the cap, the step says to delete it. */
+export function coverageFindings(walk: Walk, ctx: SurfaceContext): string[] {
+  const out: string[] = []
+  if (walk.capped) {
+    out.push(`the Tab walk stopped at its limit of ${walk.cap} presses before the ring wrapped: shorten the tab order, or give the surface's entry a \`walk\` limit with its reason`)
+  }
+  out.push(...walk.unreached.slice(0, UNREACHED_NAMED).map((d) => `the Tab walk never reached a tab stop: ${d}`))
+  if (walk.unreached.length > UNREACHED_NAMED) {
+    out.push(`… and ${walk.unreached.length - UNREACHED_NAMED} more tab stops the Tab walk never reached`)
+  }
+  if (ctx.walkLimit && !walk.capped && walk.presses < TAB_CAP) {
+    out.push(`${ctx.where} sets a walk limit of ${ctx.walkLimit.stops} (${ctx.walkLimit.why}), but its walk took ${walk.presses} presses, within the ${TAB_CAP} cap: delete the limit`)
+  }
+  return out
+}
+
+/** Focus traps with no dialog role that a surface keeps on purpose, each with the reason. A ring
+ *  whose element sits inside `within` on that route or opener is not a finding. SELF-CLEARING: an
+ *  entry whose surface no longer holds focus there is a finding until the entry goes. */
+export const KNOWN_FOCUS_TRAPS: { route?: string; opener?: string; within: string; why: string }[] = [
+  {
+    opener: 'command palette',
+    within: '[data-command-palette]',
+    why: "app/CommandPalette.tsx keeps ui/useFocusTrap on its card with no dialog role or aria-modal, on purpose: announcing it means routing it through ui/Modal, its own refactor (Backlog: the command palette's focus trap has no dialog role)",
+  },
+]
+
+export function keyboardFindings(
+  walk: Pick<Walk, 'stops' | 'trapped' | 'held'>,
+  ctx: SurfaceContext,
+  traps: readonly { route?: string; opener?: string; within: string; why: string }[] = KNOWN_FOCUS_TRAPS,
+): string[] {
   if (walk.stops.length === 0) {
     return [`the Tab walk reached NO focusable element on ${ctx.where}: the walk broke, it did not find a clean surface`]
   }
   const allowed = KNOWN_UNANNOUNCED.filter((k) => (ctx.kind === 'opener' ? k.opener === ctx.opener : k.route === ctx.route))
+  const mine = traps.filter((k) => (ctx.kind === 'opener' ? k.opener === ctx.opener : k.route === ctx.route))
   const silent = walk.stops.filter((s) => !s.announced)
   return [
+    ...(walk.trapped ? [`Tab leaves focus where it is on ${walk.trapped}: a keyboard trap (WCAG 2.1.2)`] : []),
+    ...(walk.held && !mine.some((k) => walk.held!.within.includes(k.within))
+      ? [`focus is held inside ${walk.held.box}: a script's focus trap with no dialog role, and the ${walk.held.outside} tab stops outside it are out of reach once focus is inside`]
+      : []),
+    ...mine.filter((k) => !walk.held?.within.includes(k.within))
+      .map((k) => `KNOWN_FOCUS_TRAPS names ${k.within} here, but the walk is not held there: delete the entry (${k.why})`),
     ...silent.filter((s) => !allowed.some((k) => k.name === s.name))
       .map((s) => `focus changes nothing visible (WCAG 2.4.7): ${s.desc}`),
     ...allowed.filter((k) => !silent.some((s) => s.name === k.name))
@@ -960,11 +1181,12 @@ export async function runMatrix(page: Page, ctx: SurfaceContext, baselines: Base
   }, true)
   await step(STEPS.motion, () => reducedMotionFindings(page, { theme: ctx.theme, emulate: true }), false)
   await baselined(STEPS.zoom, () => zoomFindings(page))
-  let walk: { stops: Stop[]; capped: boolean } = { stops: [], capped: false }
+  let walk: Walk = { stops: [], presses: 0, cap: TAB_CAP, capped: false, trapped: null, held: null, unreached: [] }
   await step(STEPS.keyboard, async () => {
-    walk = await tabWalk(page)
+    walk = await tabWalk(page, ctx.walkLimit?.stops)
     return keyboardFindings(walk, ctx)
   }, false)
+  await step(STEPS.coverage, async () => coverageFindings(walk, ctx), false)
   await baselined(STEPS.order, async () => focusOrderFindings(walk))
   await baselined(STEPS.contrast, async () => contrastFindings(walk))
   // Close whatever the walk opened (a mode pill opens on focus, and closes 120 ms after a blur)
