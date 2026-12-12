@@ -294,23 +294,24 @@ def _chat(tmp_path: Path, tool: str, args: dict[str, Any]):
     return state, tools
 
 
+async def _asked(session, chat: asyncio.Future) -> str:
+    while not chat.done():
+        pending = [k for k, f in session._approval_futures.items() if not f.done()]
+        if pending:
+            return pending[0]
+        await asyncio.sleep(0.01)
+    chat.result()
+    raise AssertionError(f"the chat never asked: {session.messages}")
+
+
 async def _chat_turn(state, session, *, answer: str = "") -> None:
     from personalclaw.dashboard.chat_runner import run_chat
 
-    async def answering() -> None:
-        for _ in range(400):
-            pending = [k for k, f in session._approval_futures.items() if not f.done()]
-            if pending:
-                state.decide_session_approval(session, pending[0], answer, by=YOU)
-                return
-            await asyncio.sleep(0.01)
-        raise AssertionError("the chat never asked")
-
     session.append("user", "go", "msg msg-u")
-    waiter = asyncio.ensure_future(answering()) if answer else None
-    await asyncio.wait_for(run_chat(state, session, "go"), timeout=20)
-    if waiter is not None:
-        await waiter
+    chat = asyncio.ensure_future(asyncio.wait_for(run_chat(state, session, "go"), timeout=20))
+    if answer:
+        state.decide_session_approval(session, await _asked(session, chat), answer, by=YOU)
+    await chat
 
 
 @pytest.mark.asyncio
@@ -521,17 +522,10 @@ async def test_chat_an_agent_cli_call_a_person_allowed(tmp_path):
     session = _session(task_mode="agent", trust=False)
     _set_stream(client, [request, LLMEvent(kind=EVENT_COMPLETE, stop_reason="end_turn")])
 
-    async def answering() -> None:
-        for _ in range(400):
-            fut = session._approval_futures.get("req-1")
-            if fut and not fut.done():
-                fut.set_result("approved")
-                return
-            await asyncio.sleep(0.01)
-
-    waiter = asyncio.ensure_future(answering())
-    await asyncio.wait_for(run_chat(state, session, "hello"), timeout=20)
-    await waiter
+    chat = asyncio.ensure_future(asyncio.wait_for(run_chat(state, session, "hello"), timeout=20))
+    assert await _asked(session, chat) == "req-1"
+    session._approval_futures["req-1"].set_result("approved")
+    await chat
     client.approve_tool.assert_awaited_once_with("req-1")
     rows = [(r["operation"], r["outcome"], r["resources"]) for r in _tool_rows()]
     assert rows == [(f"`{SHOWN}`", "approved", SHOWN)]

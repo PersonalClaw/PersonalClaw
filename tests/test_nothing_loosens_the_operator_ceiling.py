@@ -314,12 +314,12 @@ async def test_a_card_s_wider_scope_is_refused_and_the_call_still_asks(tmp_path,
 
 async def _asked_and_declined(state: Any, session: Any) -> None:
     """Run one turn whose call must ask; decline it when it does."""
-    session.append("user", "go", "msg msg-u")
-    answering = asyncio.ensure_future(_answer_when_asked(state, session, "rejected"))
     from personalclaw.dashboard.chat_runner import run_chat
 
-    await asyncio.wait_for(run_chat(state, session, "go"), timeout=20)
-    await asyncio.wait_for(answering, timeout=5)
+    session.append("user", "go", "msg msg-u")
+    chat = asyncio.ensure_future(asyncio.wait_for(run_chat(state, session, "go"), timeout=20))
+    await _answer_when_asked(state, session, "rejected", chat)
+    await chat
 
 
 @pytest.mark.asyncio
