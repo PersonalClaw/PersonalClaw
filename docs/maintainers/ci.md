@@ -2788,12 +2788,15 @@ runs them beside its own tests rather than all of `tests/rails` (#3920).
   (nothing a child reads is recorded), a rail the record does not hold or left unrecorded, and
   every rail when no commit of the last day has a record or it is older than a day.
 - **What a path selects whatever the record says:** `tests/rails/test_ci_job_inputs_tree.py`,
-  for a change to `tools/ci/catalogue.toml`, the root's `package.json`, a test file of any
-  runner, or code (Python, JavaScript, TypeScript, an npm or TypeScript config). Its census lists
-  the tree and reads each job's code itself, so its record says little of what can break it. Its
-  own reason is the one printed, even with no record, when every rail is chosen: on 2026-12-11 a
-  set trimmed by hand from such a list left it out, and a new mobile test that read a path
-  outside `mobile-unit`'s inputs went red only in CI.
+  for a change to code (Python, JavaScript, TypeScript: a test file of any runner is one), a TOML
+  file (`tools/ci/catalogue.toml`, `tools/ci/areas.toml`, a `pyproject.toml`), an npm or
+  TypeScript config or npm lock, `MANIFEST.in`, `setup.cfg` or `uv.lock`, any file at the root,
+  or any path added or removed (every path, without the record's commit). Its census lists the
+  tracked tree and reads each job's code and configs itself, so its record says little of what
+  can break it. Its own reason comes first even with no record, when every rail is chosen, and
+  stderr says to keep it in any set taken from the list: on 2026-12-11 a set trimmed by hand
+  from such a list left it out, and a new mobile test that read a path outside `mobile-unit`'s
+  inputs went red only in CI.
 - **A record of a commit this clone does not have** is refused: the command prints no rail,
   exits 2 and names `git fetch origin`, since without that commit's tree no path can be told
   added from changed. `--allow-fallback` selects anyway, every path counted as added or removed,

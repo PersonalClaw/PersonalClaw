@@ -50,10 +50,12 @@ other run is never read. ``--map`` reads files instead, a leg's record or severa
 (:data:`CENSUS_TESTS`: the structural baseline) is named when a changed path is one it counts,
 whatever the record says. No rails leg records what it reads.
 
-**The census rail.** The job-inputs rail (:data:`JOB_INPUTS_RAIL`), which lists the tree and
-reads each job's code, is selected by a change to what its census counts
-(:func:`_job_inputs_census_counts`), whatever the record says. Its own reason comes first, even
-when no record is at hand and every rail is chosen, so a set trimmed from that list can keep it.
+**The census rail.** The job-inputs rail (:data:`JOB_INPUTS_RAIL`) lists the tracked tree and
+reads each job's code and configs itself, so its record says little of what can break it. It is
+selected, whatever the record says, by a change to code, a config or a root file its census
+reads, and by any path added or removed (:func:`job_inputs_counted`). Its own reason comes first,
+even when no record is at hand and every rail is chosen, and the command says on stderr to keep
+it, so a set trimmed from that list can.
 
 **What is always selected:**
 
@@ -131,28 +133,40 @@ CENSUS_TESTS: dict[str, Callable[[str], bool]] = {
 #: The rail that holds each catalogue job's declared inputs to a census of what the job reads.
 JOB_INPUTS_RAIL = "tests/rails/test_ci_job_inputs_tree.py"
 
-#: The catalogue, which declares each job's inputs and steps.
-CATALOGUE = "tools/ci/catalogue.toml"
-
-#: A test file of any runner: one in a test folder, or named as a test.
-_TEST_FILE = re.compile(
-    r"(?:^|/)(?:tests?|__tests__)/|(?:^|/)test_[^/]*\.py$|_test\.py$"
-    r"|\.(?:test|spec)\.[cm]?[jt]sx?$"
+#: What the job-inputs census reads in a file, wherever it sits: code (Python, JavaScript,
+#: TypeScript; a test file of any runner is one), TOML (the catalogue, ``tools/ci/areas.toml``,
+#: the audit's baseline, a ``pyproject.toml``), the npm and TypeScript configs and npm's locks,
+#: and the Python packaging files.
+_CENSUS_READS = re.compile(
+    r"\.(?:py|[cm]?[jt]sx?|toml)$"
+    r"|(?:^|/)(?:package|package-lock|tsconfig[^/]*)\.json$"
+    r"|(?:^|/)(?:MANIFEST\.in|setup\.cfg|uv\.lock)$"
 )
-#: Code the census reads for the paths it names: Python, JavaScript, TypeScript, and the npm and
-#: TypeScript configs (the root's ``package.json`` among them, whose scripts name the workspaces
-#: a job's steps run in).
-_CENSUS_CODE = re.compile(r"\.(?:py|[cm]?[jt]sx?)$|(?:^|/)(?:package|tsconfig[^/]*)\.json$")
 
 
-def _job_inputs_census_counts(path: str) -> bool:
-    """Whether a change of *path* can change what the job-inputs census finds: the catalogue, a
-    test file of any runner, or code it reads. The census lists the tracked tree and reads every
-    code file of the web, desktop and mobile workspaces and the Python a job runs, so a new file
-    or a new path one names can break it whatever main's record says. On 2026-12-11 a new mobile
-    test read ``scripts/stamp_android.py``, which ``mobile-unit``'s inputs did not name; a set
-    trimmed by hand from a list with no record left this rail out, and only CI ran it."""
-    return path == CATALOGUE or bool(_TEST_FILE.search(path) or _CENSUS_CODE.search(path))
+def job_inputs_counted(
+    paths: Sequence[str], tree: frozenset[str] | None, exists: Callable[[str], bool]
+) -> tuple[str, str] | None:
+    """The first of *paths* whose change can change what the job-inputs census finds, with the
+    reason it selects the rail, or ``None``.
+
+    The census lists the tracked tree, follows the paths each job's code names (a path through a
+    new top-level folder among them), and reads root files by name and by glob (the default
+    licence files, uv's and Node's settings, the readme ``pyproject.toml`` names). So a path
+    counts when it is one :data:`_CENSUS_READS` matches, when it sits at the root, or when it was
+    added or removed: not in *tree*, the record's commit's files, or not in this checkout
+    (*exists*). Without *tree* every path may have been added or removed. On 2026-12-11 a new
+    mobile test read ``scripts/stamp_android.py``, which ``mobile-unit``'s inputs did not name; a
+    set trimmed by hand from a list with no record left this rail out, and only CI ran it."""
+    moved = None
+    for path in paths:
+        if _CENSUS_READS.search(path) or "/" not in path:
+            return path, f"counts {path} in its census of each job's reads"
+        if moved is None and (tree is None or path not in tree or not exists(path)):
+            moved = path
+    if moved is None:
+        return None
+    return moved, f"lists the tracked tree for its census, where {moved} was added or removed"
 
 
 #: How old a record may be before it names nothing and every rail runs.
@@ -365,9 +379,9 @@ def select(
         if rail in every:
             pick(rail, "always selected")
     # Before the record is read, so the census rail's own reason stands when every rail is chosen.
-    counted = next((p for p in paths if _job_inputs_census_counts(p)), None)
+    counted = job_inputs_counted(paths, tree, exists)
     if JOB_INPUTS_RAIL in every and counted is not None:
-        pick(JOB_INPUTS_RAIL, f"counts {counted} in its census of each job's reads")
+        pick(JOB_INPUTS_RAIL, counted[1])
     if record is None:
         for rail in every:
             pick(rail, why_none)
@@ -830,6 +844,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name in sorted({**chosen, **census}):
         why = chosen.get(name) or census[name]
         print(f"{name}\t{why}" if args.why else name)
+    kept = job_inputs_counted(paths, tree, exists) if JOB_INPUTS_RAIL in rails else None
+    if kept is not None:
+        # Without --why the list is names only, and a set trimmed by hand from a list of every
+        # rail once left this one out.
+        print(
+            f"rails select: keep {JOB_INPUTS_RAIL} in any set taken from this list: {kept[1]}",
+            file=sys.stderr,
+        )
     if record is None:
         said = why_none
     else:
