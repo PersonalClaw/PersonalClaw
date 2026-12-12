@@ -225,9 +225,11 @@ async def test_an_agent_s_always_allow_taken_back_takes_its_chat_back_to_asking(
 
     floor["mode"] = ""  # the owner takes "Always allow for this agent" back
     session.append("user", "again", "msg msg-u2")
-    answering = asyncio.ensure_future(_answer_when_asked(state, session, "rejected"))
-    await asyncio.wait_for(chat_runner.run_chat(state, session, "again"), timeout=20)
-    await asyncio.wait_for(answering, timeout=5)
+    chat = asyncio.ensure_future(
+        asyncio.wait_for(chat_runner.run_chat(state, session, "again"), timeout=20)
+    )
+    await _answer_when_asked(state, session, "rejected", chat)
+    await chat
     assert tools.ran == [ASKS]
     assert session._trust is False
 

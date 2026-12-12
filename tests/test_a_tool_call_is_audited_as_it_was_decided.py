@@ -146,25 +146,29 @@ async def _chat(
     return state, sessions, tools
 
 
-async def _answer_when_asked(state: DashboardState, session, action: str) -> None:
-    """A person answers the chat's approval card, once it is asked."""
-    for _ in range(400):
+async def _asked(session, chat: asyncio.Future) -> str:
+    while not chat.done():
         pending = [k for k, f in session._approval_futures.items() if not f.done()]
         if pending:
-            state.decide_session_approval(session, pending[0], action, by=YOU)
-            return
+            return pending[0]
         await asyncio.sleep(0.01)
-    raise AssertionError("the chat never asked")
+    chat.result()
+    raise AssertionError(f"the chat never asked: {session.messages}")
+
+
+async def _answer_when_asked(
+    state: DashboardState, session, action: str, chat: asyncio.Future
+) -> None:
+    """A person answers the chat's approval card, once it is asked."""
+    state.decide_session_approval(session, await _asked(session, chat), action, by=YOU)
 
 
 async def _turn(state: DashboardState, session, *, answer: str = "") -> None:
     session.append("user", "go", "msg msg-u")
-    answering = (
-        asyncio.ensure_future(_answer_when_asked(state, session, answer)) if answer else None
-    )
-    await asyncio.wait_for(run_chat(state, session, "go"), timeout=20)
-    if answering is not None:
-        await answering
+    chat = asyncio.ensure_future(asyncio.wait_for(run_chat(state, session, "go"), timeout=20))
+    if answer:
+        await _answer_when_asked(state, session, answer, chat)
+    await chat
 
 
 @pytest.mark.asyncio
@@ -210,21 +214,11 @@ async def test_a_channel_s_answer_is_a_person_s_too(tmp_path):
     state, _, tools = await _chat(tmp_path, ASKS)
     session = state.get_or_create_session("c-channel")
 
-    async def from_the_channel() -> None:
-        for _ in range(400):
-            pending = [k for k, f in session._approval_futures.items() if not f.done()]
-            if pending:
-                assert state.resolve_approval(
-                    chat_approval_id(session.key, pending[0]), True, by=YOU
-                )
-                return
-            await asyncio.sleep(0.01)
-        raise AssertionError("the chat never asked")
-
     session.append("user", "go", "msg msg-u")
-    answering = asyncio.ensure_future(from_the_channel())
-    await asyncio.wait_for(run_chat(state, session, "go"), timeout=20)
-    await answering
+    chat = asyncio.ensure_future(asyncio.wait_for(run_chat(state, session, "go"), timeout=20))
+    asked = await _asked(session, chat)
+    assert state.resolve_approval(chat_approval_id(session.key, asked), True, by=YOU)
+    await chat
     assert tools.ran == [ASKS]
     assert [_decided(r) for r in _rows(ASKS)] == [("approved", "you")], _rows(ASKS)
 

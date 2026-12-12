@@ -646,18 +646,17 @@ class TestUnattendedFailFast:
         )
         session = _session("chat-1-unattended")
 
-        async def _answer():
-            for _ in range(400):
-                fut = session._approval_futures.get("req-1")
-                if fut and not fut.done():
-                    fut.set_result("approved")
-                    return True
-                await asyncio.sleep(0.01)
-            return False
-
-        task = asyncio.get_event_loop().create_task(_answer())
-        await asyncio.wait_for(_drive(state, session), timeout=15)
-        assert await task, "the turn never rendered an approval card to answer"
+        drive = asyncio.ensure_future(asyncio.wait_for(_drive(state, session), timeout=15))
+        while not drive.done():
+            fut = session._approval_futures.get("req-1")
+            if fut and not fut.done():
+                fut.set_result("approved")
+                break
+            await asyncio.sleep(0.01)
+        else:
+            drive.result()
+            raise AssertionError(f"the turn never rendered an approval card: {_texts(session)}")
+        await drive
         client.approve_tool.assert_awaited_with("req-1")
         assert not any("auto-denied" in t for t in _texts(session))
 

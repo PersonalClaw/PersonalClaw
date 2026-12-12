@@ -52,11 +52,12 @@ async def _waiting(state: Any) -> tuple[Any, asyncio.Task, str]:
     """Her turn asks to save *ASKED* and waits for her answer: its session, its task, its ask."""
     session = state.get_or_create_session("diet-plans")
     session.append("user", ASKED, "msg msg-u")
-    task = asyncio.create_task(run_chat(state, session, ASKED))
-    for _ in range(400):
-        if session._approval_futures:
-            break
+    task = asyncio.create_task(asyncio.wait_for(run_chat(state, session, ASKED), timeout=20))
+    while not session._approval_futures and not task.done():
         await asyncio.sleep(0.005)
+    if not session._approval_futures:
+        task.result()
+        raise AssertionError(f"the chat never asked: {session.messages}")
     (request_id,) = list(session._approval_futures)
     return session, task, request_id
 

@@ -90,12 +90,14 @@ async def test_an_iterate_chat_waiting_on_its_allow_outlives_the_sweep(tmp_path)
 
     try:
         with patch("personalclaw.dashboard.chat_runner.sel", MagicMock()):
-            turn = asyncio.create_task(run_chat(state, chat, "Make the bubbles blue."))
-            for _ in range(400):
+            turn = asyncio.create_task(
+                asyncio.wait_for(run_chat(state, chat, "Make the bubbles blue."), timeout=20)
+            )
+            while "req-1" not in chat._approval_futures and not turn.done():
                 await asyncio.sleep(0.005)
-                if "req-1" in chat._approval_futures:
-                    break
-            assert "req-1" in chat._approval_futures, "vacuity floor: the turn never asked"
+            if "req-1" not in chat._approval_futures:
+                turn.result()
+            assert "req-1" in chat._approval_futures, f"the turn never asked: {chat.messages}"
             assert sessions.has_session(key), "vacuity floor: the turn runs on its own runtime"
 
             # The orphan rule alone (a high idle timeout), then the idle rule too: the runtime has

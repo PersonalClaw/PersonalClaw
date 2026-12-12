@@ -154,13 +154,14 @@ def _chat(tmp_path: Path, tools: _Tools) -> tuple[DashboardState, Any]:
     return state, session
 
 
-async def _pending(session) -> str:
-    for _ in range(400):
-        waiting = [k for k, f in session._approval_futures.items() if not f.done()]
-        if waiting:
-            return waiting[0]
+async def _pending(session, chat: asyncio.Future) -> str:
+    while not chat.done():
+        pending = [k for k, f in session._approval_futures.items() if not f.done()]
+        if pending:
+            return pending[0]
         await asyncio.sleep(0.01)
-    raise AssertionError("the chat never asked")
+    chat.result()
+    raise AssertionError(f"the chat never asked: {session.messages}")
 
 
 async def _turn(state, session, answer=None) -> None:
@@ -169,21 +170,23 @@ async def _turn(state, session, answer=None) -> None:
     from personalclaw.turn_source import arrived_on
 
     session.append("user", "go", "msg msg-u", source=arrived_on("thread-1", "U0SENDER", PROVIDER))
-    answering = asyncio.ensure_future(answer(state, session)) if answer else None
-    await asyncio.wait_for(run_chat(state, session, "go", arrived_from_channel=True), timeout=20)
-    if answering is not None:
-        await answering
+    chat = asyncio.ensure_future(
+        asyncio.wait_for(run_chat(state, session, "go", arrived_from_channel=True), timeout=20)
+    )
+    if answer:
+        await answer(state, session, chat)
+    await chat
 
 
 def _decide(action: str):
-    async def answer(state, session) -> None:
-        state.decide_session_approval(session, await _pending(session), action, by=YOU)
+    async def answer(state, session, chat) -> None:
+        state.decide_session_approval(session, await _pending(session, chat), action, by=YOU)
 
     return answer
 
 
-async def _stop_the_turn(state, session) -> None:
-    await _pending(session)
+async def _stop_the_turn(state, session, chat) -> None:
+    await _pending(session, chat)
     assert state.cancel_turn_approvals(f"dashboard:{session.key}") == 1
 
 
