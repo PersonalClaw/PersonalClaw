@@ -13,12 +13,15 @@ release's id would block every later release on that phone until it was uninstal
   (``test_a_release_asked_for_an_apk_stops_without_one``), and
   ``scripts/check_android_release.py`` pins the same digest;
 - the release manifest, before anything publishes, reads the staged APK for that app and version,
-  one signer, the pinned key, and a versionCode above the APK of the highest release that
-  published one.
+  one signer and the pinned key, then the APK of the highest release below this one that
+  published one: the same app id, a lower versionCode, and the pinned key on it too. A higher
+  release (a back-patch cut after a later line) is passed over with a warning, and a release
+  after 0.4.5, the first to publish an APK, that finds none below it stops.
 
 Each step's own ``run:`` is run here, as the runner runs it (``bash -e``), in a planted checkout
 holding the scripts it runs, with ``gh``, ``aapt2`` and ``apksigner`` that print what v0.4.5's
-published APK printed (aapt2 and apksigner of build-tools 35.0.0, cut to the lines read).
+published APK printed (aapt2 and apksigner of build-tools 35.0.0, cut to the lines read), for the
+bytes of the APK they are given, and refuse any other way of being called.
 """
 
 from __future__ import annotations
@@ -77,16 +80,46 @@ def _checkout(tmp_path: Path) -> Path:
     return work
 
 
+#: The write forms of ``gh api``, each of which the fake ``gh`` refuses (exit 3).
+GH_WRITES = (
+    ["-X", "POST"],
+    ["-XPOST"],
+    ["--method", "PATCH"],
+    ["--method=DELETE"],
+    ["-f", "k=v"],
+    ["-fk=v"],
+    ["-F", "k=v"],
+    ["--field", "k=v"],
+    ["--field=k=v"],
+    ["--raw-field", "k=v"],
+    ["--input", "body.json"],
+    ["--input=body.json"],
+)
+
+
 def _bin(tmp_path: Path) -> dict[str, str]:
-    """``gh``, and a build-tools folder with ``aapt2`` and ``apksigner``, each printing the
-    recorded output for the APK it is given: ``$OUT/<tool>/<the APK's name>``."""
+    """``gh``, and a build-tools folder with ``aapt2`` and ``apksigner``. Each tool prints the
+    recorded output for the bytes of the APK it is given, ``$OUT/<tool>/<those bytes>``: every
+    planted APK holds its own file name, so a step that read the wrong file, or downloaded the
+    wrong asset under the right name, reads the wrong output. Each also fails unless asked the
+    way the check asks (``dump badging``; ``verify`` with ``--print-certs``)."""
     sdk = tmp_path / "sdk" / "build-tools" / "35.0.0"
     sdk.mkdir(parents=True)
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    tool = '#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncat "$OUT/{0}/${{last##*/}}"\n'
-    # GET reads alone: the releases, the assets of the tag in $OUT/gh/tag (numbered in name
-    # order), and one asset's bytes, asked for as bytes. Anything else fails the step.
+    read = 'for a in "$@"; do last="$a"; done\nkey=$(cat "$last")\n'
+    aapt2 = (
+        "#!/bin/sh\n" '[ "$1 $2" = "dump badging" ] || exit 6\n' f'{read}cat "$OUT/aapt2/$key"\n'
+    )
+    apksigner = (
+        "#!/bin/sh\n"
+        '[ "$1" = verify ] || exit 6\n'
+        'case " $* " in *" --print-certs "*) ;; *) exit 6 ;; esac\n'
+        f'{read}cat "$OUT/apksigner/$key"\n'
+    )
+    # GET reads alone: the releases, the assets of the tag in $OUT/gh/tag (ids from 101, in
+    # name order), and one asset's bytes, asked for as bytes. Any write form (GH_WRITES) or any
+    # other path fails the step.
     gh = (
         "#!/bin/sh\n"
         '[ "$1" = api ] || exit 2\n'
@@ -95,10 +128,10 @@ def _bin(tmp_path: Path) -> dict[str, str]:
         '  case "$a" in\n'
         "    repos/*) path=$a ;;\n"
         "    'Accept: application/octet-stream') bytes=1 ;;\n"
-        "    -X|--method|-f|-F|--field|--raw-field|--input) exit 3 ;;\n"
+        "    -X*|--method*|-f*|-F*|--field*|--raw-field*|--input*) exit 3 ;;\n"
         "  esac\n"
         "done\n"
-        "n=0\n"
+        "n=100\n"
         'case "$path" in\n'
         '  */releases) if [ -e "$OUT/gh/fail" ]; then exit 1; fi; cat "$OUT/gh/releases" ;;\n'
         '  */releases/tags/*) [ "${path##*/}" = "$(cat "$OUT/gh/tag")" ] || exit 4\n'
@@ -111,8 +144,8 @@ def _bin(tmp_path: Path) -> dict[str, str]:
         "esac\n"
     )
     for path, text in (
-        (sdk / "aapt2", tool.format("aapt2")),
-        (sdk / "apksigner", tool.format("apksigner")),
+        (sdk / "aapt2", aapt2),
+        (sdk / "apksigner", apksigner),
         (bindir / "gh", gh),
     ):
         path.write_text(text, encoding="utf-8")
@@ -147,13 +180,14 @@ def _manifest(
     cert: str = PINNED,
     published: list[tuple[str, int]] | None = None,
     asset: tuple[str, int] | None = None,
+    asset_cert: str = PINNED,
     apks: int = 1,
     listing_fails: bool = False,
 ):
     """The manifest's APK step over a staged APK of *version* and *code*, signed by *cert*,
     with *published* the releases (tag, versionCode) whose APK is on GitHub. The one the step
-    may download, *apks* times over, is *asset*, else the highest below *code*. With
-    *listing_fails*, listing the releases fails."""
+    may download, *apks* times over, is *asset*, else the highest below *code*, signed by
+    *asset_cert*. With *listing_fails*, listing the releases fails."""
     _, step = _step(
         "release-artifacts.yml", "manifest", "The APK updates the last one a release published"
     )
@@ -162,7 +196,7 @@ def _manifest(
     out = Path(env["OUT"])
     (work / "staged").mkdir()
     apk = f"PersonalClaw-{version}.apk"
-    (work / "staged" / apk).write_text("apk", encoding="utf-8")
+    (work / "staged" / apk).write_text(apk, encoding="utf-8")
     (out / "aapt2" / apk).write_text(_badging(version, code), encoding="utf-8")
     (out / "apksigner" / apk).write_text(CERTS.format(cert=cert), encoding="utf-8")
     (out / "gh" / "releases").write_text(
@@ -177,8 +211,9 @@ def _manifest(
         (out / "gh" / "tag").write_text(tag, encoding="utf-8")
         for n in range(apks):
             name = f"PersonalClaw-{tag[1:]}{'-' + str(n) if n else ''}.apk"
-            (out / "gh" / "assets" / name).write_text("old", encoding="utf-8")
+            (out / "gh" / "assets" / name).write_text(name, encoding="utf-8")
             (out / "aapt2" / name).write_text(_badging(tag[1:], old), encoding="utf-8")
+            (out / "apksigner" / name).write_text(CERTS.format(cert=asset_cert), "utf-8")
     runner = tmp_path / "runner"
     runner.mkdir()
     env |= {
@@ -232,6 +267,15 @@ def test_an_apk_newer_than_the_last_published_goes_on(tmp_path: Path) -> None:
             {"version": "0.4.6", "code": 400699, "published": [("v0.4.5", 400599)], "apks": 2},
             "published 2 APKs, not one",
         ),
+        (
+            {
+                "version": "0.4.6",
+                "code": 400699,
+                "published": [("v0.4.5", 400599)],
+                "asset_cert": "6f" * 32,
+            },
+            "the last published APK: ",
+        ),  # the pin is held to the key on the published APK, read from it
     ],
     ids=[
         "its own release left out",
@@ -239,22 +283,53 @@ def test_an_apk_newer_than_the_last_published_goes_on(tmp_path: Path) -> None:
         "none published",
         "another key",
         "two published",
+        "the published APK by another key",
     ],
 )
 def test_an_apk_that_would_not_update_the_installed_app_stops(tmp_path, kwargs, said) -> None:
     proc = _manifest(tmp_path, **kwargs)
     if said is None:
         assert proc.returncode == 0, proc.stdout + proc.stderr
-        assert "no release has published an APK yet" in proc.stdout
+        assert "no release below this one published an APK" in proc.stdout
         return
     assert proc.returncode != 0, proc.stdout
     assert said in proc.stdout, proc.stdout + proc.stderr
 
 
-def test_a_first_apk_has_nothing_to_be_newer_than(tmp_path: Path) -> None:
-    proc = _manifest(tmp_path, version="0.4.6", code=400699, published=[])
+def test_the_first_release_with_an_apk_has_nothing_to_be_newer_than(tmp_path: Path) -> None:
+    proc = _manifest(tmp_path, version="0.4.5", code=400599, published=[])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "::notice title=First Android APK::" in proc.stdout
+
+
+def test_a_later_release_that_finds_no_apk_below_it_stops(tmp_path: Path) -> None:
+    # 0.4.5 published an APK, so a later release that reads none below it is reading the
+    # release list wrong: it stops rather than skip the comparison as a first APK.
+    proc = _manifest(tmp_path, version="0.4.6", code=400699, published=[])
+    assert proc.returncode != 0, proc.stdout
+    assert "::error title=No Android APK to update::" in proc.stderr, proc.stderr
+    assert "First Android APK" not in proc.stdout
+
+
+def test_the_fake_tools_answer_only_the_reads_the_check_makes(tmp_path: Path) -> None:
+    env = _bin(tmp_path)
+    apk = tmp_path / "x.apk"
+    apk.write_text("x.apk", encoding="utf-8")
+    out = Path(env["OUT"])
+    (out / "aapt2" / "x.apk").write_text("badging", encoding="utf-8")
+    (out / "apksigner" / "x.apk").write_text("certs", encoding="utf-8")
+    tools = Path(env["ANDROID_HOME"]) / "build-tools" / "35.0.0"
+    for argv, rc in (
+        ([tools / "aapt2", "dump", "badging", apk], 0),
+        ([tools / "aapt2", "dump", "xmltree", apk], 6),
+        ([tools / "apksigner", "verify", "--verbose", "--print-certs", apk], 0),
+        ([tools / "apksigner", "verify", "--verbose", apk], 6),
+        (["gh", "api", "repos/o/r/releases"], 0),
+        *((["gh", "api", *write, "repos/o/r/releases"], 3) for write in GH_WRITES),
+    ):
+        (out / "gh" / "releases").write_text("", encoding="utf-8")
+        done = _run(" ".join(f"'{a}'" for a in argv), env, tmp_path)
+        assert done.returncode == rc, (argv, done.returncode, done.stderr)
 
 
 def test_a_release_list_that_cannot_be_read_stops_rather_than_skip_the_comparison(
@@ -369,7 +444,8 @@ def _identity(tmp_path: Path, badging: str):
     work = _checkout(tmp_path)
     env = _bin(tmp_path)
     (work / "apk").mkdir()
-    (work / "apk" / "PersonalClaw-0.4.6-unsigned.apk").write_text("apk", encoding="utf-8")
+    unsigned = "PersonalClaw-0.4.6-unsigned.apk"
+    (work / "apk" / unsigned).write_text(unsigned, encoding="utf-8")
     (Path(env["OUT"]) / "aapt2" / "PersonalClaw-0.4.6-unsigned.apk").write_text(badging, "utf-8")
     return _run(step["run"], env | {"VERSION": "0.4.6"}, work)
 

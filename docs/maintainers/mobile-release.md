@@ -57,19 +57,23 @@ later release installs over it in place.
   variable naming any other certificate signs nothing. The build job reads the APK it made for
   the release's app id and name, the version and its versionCode, and not debuggable, on every
   rehearsal too. Before anything publishes, the release manifest reads the staged APK for all of
-  that, one signer with the pinned certificate, and a versionCode above the APK of the highest
-  release that published one, downloaded from its release page
-  (`scripts/check_android_release.py`;
+  that and one signer with the pinned certificate, then downloads, from its release page, the
+  APK of the highest release below this one that published one, and requires the same app id, a
+  lower versionCode and the pinned certificate on it too (`scripts/check_android_release.py`;
   `tests/rails/test_a_release_apk_updates_the_installed_app_tree.py`). A run again of a release
-  leaves its own tag out and compares with the release before.
+  leaves its own tag out and compares with the release before. A higher release, such as a
+  later line's when a back-patch is cut, is passed over with a warning: phones that installed it
+  take no update from the back-patch. A release after 0.4.5, the first to publish an APK, that
+  finds no APK below it stops, since the release list was misread.
 - **A dev build beside the release.** Every `mobile/android` that `cap add` makes is a dev build:
   its copy hook (`mobile/scripts/androidDevIdentity.mjs`, after `androidOriginRules.mjs`) gives
   it the release's app id with `.dev` after it and the name PersonalClaw Dev, so a build made
   from a checkout, signed by its machine's key, installs beside the release app and never stands
   in the way of its update. Only the stamp gives a build the release identity back
   (`dev.personalclaw.companion`, PersonalClaw), from the config the copy wrote, and it marks
-  `app/build.gradle` so a later `cap sync` keeps it. A test build installed before 0.4.5, with
-  the release's id and another key, has to be uninstalled once.
+  `app/build.gradle` so a later `cap sync` keeps it. A test build installed before 0.4.5, or a
+  build made from a checkout before 0.4.6, has the release's id and another key, and has to be
+  uninstalled once.
 - **No key, no APK.** Without the key, the `sign` job says so in a notice and signs nothing. The
   manifest notes the release has no APK, and the release goes on without one. Nothing unsigned
   or debug-signed is ever uploaded under the signed name, and

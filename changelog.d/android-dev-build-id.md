@@ -8,4 +8,4 @@
 
 ### Notes
 
-- **If your phone has a test build of the Android app from before 0.4.5, uninstall it once before you install this release's APK: the two are signed by different keys, so Android refuses one as an update of the other. Later releases install over this one in place.**
+- **If your phone has a test build of the Android app from before 0.4.5, or one you built yourself from a checkout before 0.4.6, uninstall it once before you install this release's APK: the two are signed by different keys, so Android refuses one as an update of the other. Later releases install over this one in place.**

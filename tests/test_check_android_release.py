@@ -42,18 +42,21 @@ launchable-activity: name='dev.personalclaw.companion.MainActivity'  label='Pers
 supports-any-density: 'true'
 native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
 """
-_PUBLIC_KEY_045 = "e3786e1ce31663a62f61a9a6f500ecaf7a590ebee7c6e56907f08c3091e89681"
-CERTS_045 = f"""\
+#: Recorded as apksigner printed it, digests written out rather than taken from PINNED, so a pin
+#: changed to another key fails here.
+CERTS_045 = """\
 Verifies
 Verified using v1 scheme (JAR signing): false
 Verified using v2 scheme (APK Signature Scheme v2): true
 Verified using v3 scheme (APK Signature Scheme v3): true
 Number of signers: 1
 Signer #1 certificate DN: CN=PersonalClaw
-Signer #1 certificate SHA-256 digest: {PINNED}
+Signer #1 certificate SHA-256 digest: \
+3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2
 Signer #1 certificate SHA-1 digest: b207005c4f3b77a7001d25b8b306c1f433e6e48a
 Signer #1 key algorithm: RSA
-Signer #1 public key SHA-256 digest: {_PUBLIC_KEY_045}
+Signer #1 public key SHA-256 digest: \
+e3786e1ce31663a62f61a9a6f500ecaf7a590ebee7c6e56907f08c3091e89681
 """
 #: A release's APK one version on: what a 0.4.6 build of the same app would print.
 BADGING_046 = BADGING_045.replace("versionCode='400599'", "versionCode='400699'").replace(
@@ -69,10 +72,11 @@ CERTS_DEBUG = CERTS_045.replace("CN=PersonalClaw", "C=US, O=Android, CN=Android 
 
 
 def test_the_pin_is_the_certificate_the_published_045_apk_reads_with():
-    # PINNED is the digest apksigner printed for the APK v0.4.5 published (CERTS_045, recorded
-    # from that release's asset), so the check accepts the key that signed it.
+    # CERTS_045 is what apksigner printed for the APK v0.4.5 published, recorded from that
+    # release's asset with its digest written out: the check's pin must accept the key on it.
     assert check.RELEASE_CERT_SHA256 == PINNED
     assert check.signer_problems(CERTS_045) == []
+    assert f"SHA-256 digest: {check.RELEASE_CERT_SHA256}\n" in CERTS_045
     assert check.release_identity() == ("dev.personalclaw.companion", "PersonalClaw")
 
 
@@ -146,6 +150,11 @@ def test_the_last_published_release_is_the_highest_below_this_one(capsys):
     assert check.last_published(tags, "0.4.5") == "v0.4.4"
     said = capsys.readouterr().err
     assert "v0.4.6-rc.1 published a higher APK" in said and "v0.10.0-beta.2" in said, said
+    warned = [line for line in said.splitlines() if "published a higher APK" in line]
+    assert len(warned) == 2, said
+    assert all(
+        line.startswith("::warning title=A later release has a higher APK::") for line in warned
+    )
 
 
 # ── the command, with tools that print the recorded outputs ────────────────────────────────────
@@ -169,7 +178,17 @@ def _tool(tmp_path: Path, name: str, text: str) -> Path:
     return path
 
 
-def _run(tmp_path, monkeypatch, capsys, *, badging, certs, published=None, version="0.4.6"):
+def _run(
+    tmp_path,
+    monkeypatch,
+    capsys,
+    *,
+    badging,
+    certs,
+    published=None,
+    published_certs=CERTS_045,
+    version="0.4.6",
+):
     apk = tmp_path / "PersonalClaw-0.4.6.apk"
     apk.write_bytes(b"apk")
     args = [
@@ -188,6 +207,8 @@ def _run(tmp_path, monkeypatch, capsys, *, badging, certs, published=None, versi
         old.write_bytes(b"old")
         (tmp_path / "published-badging").write_text(published, encoding="utf-8")
         monkeypatch.setenv("PUBLISHED_AAPT2", str(tmp_path / "published-badging"))
+        (tmp_path / "published-certs").write_text(published_certs, encoding="utf-8")
+        monkeypatch.setenv("PUBLISHED_APKSIGNER", str(tmp_path / "published-certs"))
         args += ["--published", str(old)]
     rc = check.main(args)
     return rc, capsys.readouterr()
@@ -200,6 +221,25 @@ def test_the_command_passes_the_release_and_says_what_it_read(tmp_path, monkeypa
     assert rc == 0, out.out + out.err
     assert "dev.personalclaw.companion 0.4.6 (400699)" in out.out
     assert PINNED in out.out and "400599" in out.out
+    assert "the last published APK's, which the same key signed" in out.out
+
+
+def test_the_command_reads_the_key_on_the_published_apk_too(tmp_path, monkeypatch, capsys):
+    # The pin is held to the key on the APK a release published, read from that APK: a pin
+    # changed to a key no published APK carries passes no release.
+    other = CERTS_045.replace(PINNED, "6f" * 32)
+    rc, out = _run(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        badging=BADGING_046,
+        certs=CERTS_045,
+        published=BADGING_045,
+        published_certs=other,
+    )
+    assert rc == 1
+    errors = [line for line in out.out.splitlines() if line.startswith("::error")]
+    assert any("the last published APK: " in e and "6f6f" in e for e in errors), out.out
 
 
 @pytest.mark.parametrize(
@@ -242,6 +282,14 @@ def test_last_reads_tags_one_a_line(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("v0.4.4\nv0.4.5\n\n"))
     assert check.main(["last", "--version", "0.4.6"]) == 0
     assert capsys.readouterr().out == "v0.4.5\n"
-    monkeypatch.setattr("sys.stdin", io.StringIO(""))
-    assert check.main(["last", "--version", "0.4.6"]) == 0
-    assert capsys.readouterr().out == ""
+    # None below: right for the first release with an APK, a misread list for any later one.
+    for version in ("0.4.5", "0.4.4"):
+        monkeypatch.setattr("sys.stdin", io.StringIO(""))
+        assert check.main(["last", "--version", version]) == 0
+        assert capsys.readouterr().out == ""
+    assert check.FIRST_APK_VERSION == "0.4.5"
+    monkeypatch.setattr("sys.stdin", io.StringIO("v0.4.6\nv0.5.0\n"))
+    assert check.main(["last", "--version", "0.4.6"]) == 1
+    said = capsys.readouterr()
+    assert said.out == ""
+    assert said.err.splitlines()[-1].startswith("::error title=No Android APK to update::"), said

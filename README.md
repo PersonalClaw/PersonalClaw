@@ -309,8 +309,8 @@ release key, so each later release installs over it in place.
 2. Open the file. Android asks you to allow installs from the app that downloaded it (your
    browser, or Files). Allow it for that app, then install.
 3. If Android says the app is not installed, an older copy signed with another key is in the way:
-   the 0.1.0 build, or a test build from before 0.4.5. Uninstall the older copy once, then install
-   this one. The app's settings on the phone go with the older copy. A build you make from a
+   the 0.1.0 build, a test build from before 0.4.5, or one you built yourself before 0.4.6.
+   Uninstall the older copy once, then install this one. The app's settings on the phone go with the older copy. A build you make from a
    checkout is named PersonalClaw Dev and has an app id of its own, so it installs beside the
    release app and is never in the way of its update.
 

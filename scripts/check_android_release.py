@@ -13,13 +13,16 @@ So, read from the APK itself:
     every build, rehearsals included.
 ``signed``
     All of that, and one signer, whose certificate is ``RELEASE_CERT_SHA256`` (the release key)
-    and not a debug one, and, given ``--published``, the same app id and a versionCode above that
-    APK's: the one this release's updates. The release manifest runs it before anything
-    publishes.
+    and not a debug one, and, given ``--published``, the APK this release's updates: the same app
+    id, a versionCode below this one's, and the release key alone on it too, read from that APK
+    rather than taken from the pin. The release manifest runs it before anything publishes.
 ``last``
     Of the release tags on stdin, one a line, the highest version below ``--version``: the
-    release whose APK this one must be newer than. It prints nothing when there is none, and
-    names on stderr any higher release, whose phones take no update from this one.
+    release whose APK this one must be newer than. It names any higher release in a
+    ``::warning::`` line on stderr, since phones that installed it take no update from this one.
+    When there is none below, it prints nothing for a release no later than
+    ``FIRST_APK_VERSION``, the first to publish an APK, and fails for a later one, which has one
+    below it to find.
 
     python3 -I scripts/check_android_release.py identity --apk APK --version V --aapt2 AAPT2
     python3 -I scripts/check_android_release.py signed --apk APK --version V --aapt2 AAPT2 \\
@@ -51,6 +54,10 @@ _spec.loader.exec_module(stamp_android)
 #: The sign job (``.github/workflows/android-apk.yml``) pins the same digest. A new key would be a
 #: new app to every phone that has the old one, so a change here is the owner's alone.
 RELEASE_CERT_SHA256 = "3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2"
+
+#: The first release that published an APK. A later release that finds no lower release with an
+#: APK is reading the release list wrong, not shipping the first APK.
+FIRST_APK_VERSION = "0.4.5"
 
 _PACKAGE = re.compile(
     r"^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'", re.MULTILINE
@@ -145,7 +152,8 @@ def last_published(tags: list[str], version: str) -> str | None:
     APK updates. This release's own tag is left out, so a run again of it compares with the
     release before. So is a higher release (a back-patch cut after a later line, or a later
     line's release candidate): phones that installed it take no update from this one, as
-    Android's rule has it, and the step says so rather than stop the release."""
+    Android's rule has it, and a ``::warning::`` says so rather than stop the release, which may
+    be a security fix for the line below."""
     ceiling = stamp_android.version_code(version)
     best: tuple[int, str] | None = None
     for tag in tags:
@@ -158,8 +166,8 @@ def last_published(tags: list[str], version: str) -> str | None:
             continue
         if code > ceiling:
             print(
-                f"last: {tag} published a higher APK, and phones that installed it take no"
-                f" update from {version}",
+                f"::warning title=A later release has a higher APK::{tag} published a higher APK,"
+                f" and phones that installed it take no update from {version}",
                 file=sys.stderr,
             )
         elif code < ceiling and (best is None or code > best[0]):
@@ -190,6 +198,16 @@ def main(argv: list[str]) -> int:
         tag = last_published([t.strip() for t in sys.stdin if t.strip()], args.version)
         if tag:
             print(tag)
+        elif stamp_android.version_code(args.version) > stamp_android.version_code(
+            FIRST_APK_VERSION
+        ):
+            print(
+                f"::error title=No Android APK to update::no release below {args.version} reads"
+                f" as having published an APK, but {FIRST_APK_VERSION} did: the release list, or"
+                " the filter that picks the releases with an APK, is not what this check expects",
+                file=sys.stderr,
+            )
+            return 1
         return 0
 
     rc, text = _run(args.aapt2, "dump", "badging", args.apk)
@@ -209,7 +227,17 @@ def main(argv: list[str]) -> int:
             old = badging(old_text)
             problems += [] if rc == 0 else [f"aapt2 dump badging of {args.published} exited {rc}"]
             problems += newer_problems(read, old)
-            said += f", above {old['version_code']}, the last published APK's"
+            rc, old_certs = _run(
+                args.apksigner, "verify", "--verbose", "--print-certs", args.published
+            )
+            print(f"{args.published}:")
+            print(old_certs, end="" if old_certs.endswith("\n") else "\n")
+            problems += [] if rc == 0 else [f"apksigner verify of {args.published} exited {rc}"]
+            problems += [f"the last published APK: {p}" for p in signer_problems(old_certs)]
+            said += (
+                f", above {old['version_code']}, the last published APK's, which the same key"
+                " signed"
+            )
     for problem in problems:
         print(f"::error title=Not the release's APK::{args.apk}: {problem}")
     if problems:

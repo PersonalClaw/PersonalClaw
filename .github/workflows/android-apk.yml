@@ -250,7 +250,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
           CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
-          PINNED_CERT_SHA256: 3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2
+          PINNED_CERT_SHA256: "3e824233481bcaab89004ba050f7ce5ab98eb913c9d44a69cc292fec0eb83ab2"
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] || [ "$HAS_PASSWORD" != true ] || [ -z "$CERT_SHA256" ]; then

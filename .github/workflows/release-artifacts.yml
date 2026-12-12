@@ -1007,11 +1007,12 @@ jobs:
       - name: The APK updates the last one a release published
         # Android installs an update over an installed app only when it is signed by the same key
         # and its versionCode is larger: the staged APK is read for the release's app at its
-        # version, one signer, the pinned release key's, and the same app id and a versionCode
-        # above the APK of the highest release below this one that published an APK
-        # (scripts/check_android_release.py), before anything publishes. This release's own tag
-        # is left out, so a run again of it compares with the release before, and so is a higher
-        # release (a back-patch cut after a later line), which the log names.
+        # version, one signer, the pinned release key's, then the APK of the highest release
+        # below this one that published an APK: the same app id, a lower versionCode, and the
+        # pinned key on it too (scripts/check_android_release.py), before anything publishes.
+        # This release's own tag is left out, so a run again of it compares with the release
+        # before, and so is a higher release (a back-patch cut after a later line), which a
+        # warning names. A release after the first with an APK that finds none below it stops.
         if: needs.android.outputs.apk == 'signed'
         env:
           VERSION: ${{ needs.build.outputs.version }}
@@ -1042,7 +1043,7 @@ jobs:
             echo "the last APK a release published: $last's, $name"
             published=(--published "$RUNNER_TEMP/published/$name")
           else
-            echo "::notice title=First Android APK::no release has published an APK yet, so there is none this one must be newer than"
+            echo "::notice title=First Android APK::no release below this one published an APK, so there is none this one must be newer than"
           fi
           python3 -I scripts/check_android_release.py signed --apk "staged/PersonalClaw-$VERSION.apk" \
             --version "$VERSION" --aapt2 "$tools/aapt2" --apksigner "$tools/apksigner" ${published[@]+"${published[@]}"}
