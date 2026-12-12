@@ -50,6 +50,11 @@ other run is never read. ``--map`` reads files instead, a leg's record or severa
 (:data:`CENSUS_TESTS`: the structural baseline) is named when a changed path is one it counts,
 whatever the record says. No rails leg records what it reads.
 
+**The census rail.** The job-inputs rail (:data:`JOB_INPUTS_RAIL`), which lists the tree and
+reads each job's code, is selected by a change to what its census counts
+(:func:`_job_inputs_census_counts`), whatever the record says. Its own reason comes first, even
+when no record is at hand and every rail is chosen, so a set trimmed from that list can keep it.
+
 **What is always selected:**
 
 - ``tests/rails/test_ci_contract.py`` (:data:`ALWAYS`);
@@ -122,6 +127,33 @@ def _structural_baseline_counts(path: str) -> bool:
 CENSUS_TESTS: dict[str, Callable[[str], bool]] = {
     "tests/test_structural_baseline.py": _structural_baseline_counts,
 }
+
+#: The rail that holds each catalogue job's declared inputs to a census of what the job reads.
+JOB_INPUTS_RAIL = "tests/rails/test_ci_job_inputs_tree.py"
+
+#: The catalogue, which declares each job's inputs and steps.
+CATALOGUE = "tools/ci/catalogue.toml"
+
+#: A test file of any runner: one in a test folder, or named as a test.
+_TEST_FILE = re.compile(
+    r"(?:^|/)(?:tests?|__tests__)/|(?:^|/)test_[^/]*\.py$|_test\.py$"
+    r"|\.(?:test|spec)\.[cm]?[jt]sx?$"
+)
+#: Code the census reads for the paths it names: Python, JavaScript, TypeScript, and the npm and
+#: TypeScript configs (the root's ``package.json`` among them, whose scripts name the workspaces
+#: a job's steps run in).
+_CENSUS_CODE = re.compile(r"\.(?:py|[cm]?[jt]sx?)$|(?:^|/)(?:package|tsconfig[^/]*)\.json$")
+
+
+def _job_inputs_census_counts(path: str) -> bool:
+    """Whether a change of *path* can change what the job-inputs census finds: the catalogue, a
+    test file of any runner, or code it reads. The census lists the tracked tree and reads every
+    code file of the web, desktop and mobile workspaces and the Python a job runs, so a new file
+    or a new path one names can break it whatever main's record says. On 2026-12-11 a new mobile
+    test read ``scripts/stamp_android.py``, which ``mobile-unit``'s inputs did not name; a set
+    trimmed by hand from a list with no record left this rail out, and only CI ran it."""
+    return path == CATALOGUE or bool(_TEST_FILE.search(path) or _CENSUS_CODE.search(path))
+
 
 #: How old a record may be before it names nothing and every rail runs.
 MAX_AGE = datetime.timedelta(days=1)
@@ -322,6 +354,7 @@ def select(
 
     *tree* holds the files of the record's commit, or is ``None`` when that commit is not at
     hand; *exists* says whether a path is in this checkout."""
+    paths = list(paths)
     every = sorted(set(rails))
     chosen: dict[str, str] = {}
 
@@ -331,6 +364,10 @@ def select(
     for rail in ALWAYS:
         if rail in every:
             pick(rail, "always selected")
+    # Before the record is read, so the census rail's own reason stands when every rail is chosen.
+    counted = next((p for p in paths if _job_inputs_census_counts(p)), None)
+    if JOB_INPUTS_RAIL in every and counted is not None:
+        pick(JOB_INPUTS_RAIL, f"counts {counted} in its census of each job's reads")
     if record is None:
         for rail in every:
             pick(rail, why_none)

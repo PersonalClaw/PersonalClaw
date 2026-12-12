@@ -739,3 +739,63 @@ def test_main_names_the_structural_baseline_beside_the_rails(tmp_path, capsys) -
         BASELINE: f"counts {changed} in its census of the tree",
     }
     assert "1 of 3 rails, and 1 census test," in err
+
+
+# ── census rails: the job-inputs rail ───────────────────────────────────────────────────────
+
+JOB_INPUTS = "tests/rails/test_ci_job_inputs_tree.py"
+WITH_JOB_INPUTS = [*RAILS, JOB_INPUTS]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # 2026-12-11: a new mobile test read scripts/stamp_android.py, which mobile-unit's inputs
+        # did not name, and only CI ran the rail.
+        "mobile/test/androidDevIdentity.test.mjs",
+        "tools/ci/catalogue.toml",
+        "package.json",
+        "mobile/scripts/androidDevIdentity.mjs",
+        "web/src/App.test.tsx",
+        "desktop/tsconfig.json",
+        "tests/test_other.py",
+        "src/pkg/a.py",
+        "mobile/test/fixtures/config.txt",
+    ],
+)
+def test_a_path_the_job_inputs_census_reads_selects_its_rail(path: str) -> None:
+    """Test list first: the closest existing test is
+    ``test_a_path_the_structural_baseline_counts_selects_it``, which drives ``census_selected``.
+    That function names tests outside ``tests/rails`` beside the rails; this rule is a rail's,
+    held in ``select`` so its reason stands even when every rail is chosen (below). The record
+    holds the rail with no reads, as a record whose census ran in another rail's process would."""
+    data = _record({A: _reads(), B: _reads(), JOB_INPUTS: _reads()})
+    chosen = _select([path], data, rails=WITH_JOB_INPUTS)
+    assert set(chosen) == {CONTRACT, JOB_INPUTS}
+    assert chosen[JOB_INPUTS] == f"counts {path} in its census of each job's reads"
+
+
+@pytest.mark.parametrize("path", ["docs/one.md", "docs/new.md", "data/listed/x.txt", "LICENSE"])
+def test_a_path_the_job_inputs_census_does_not_read_leaves_its_rail_out(path: str) -> None:
+    data = _record({A: _reads(), B: _reads(), JOB_INPUTS: _reads()})
+    assert set(_select([path], data, rails=WITH_JOB_INPUTS)) == {CONTRACT}
+
+
+def test_with_no_record_the_job_inputs_rail_still_says_its_own_reason() -> None:
+    """With no record every rail is chosen, each saying so, and on 2026-12-11 a set trimmed by
+    hand from that list left the job-inputs rail out. Its own reason comes first, so a trimmed
+    set can keep it."""
+    changed = "mobile/test/androidDevIdentity.test.mjs"
+    chosen = _select([changed], None, rails=WITH_JOB_INPUTS)
+    assert set(chosen) == set(WITH_JOB_INPUTS)
+    assert chosen[A] == "there is no record"
+    assert chosen[JOB_INPUTS] == f"counts {changed} in its census of each job's reads"
+
+
+def test_the_job_inputs_rail_is_a_rail_of_this_tree() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    assert rails_select.JOB_INPUTS_RAIL == JOB_INPUTS
+    assert (root / JOB_INPUTS).is_file()
+    assert (root / rails_select.CATALOGUE).is_file()
