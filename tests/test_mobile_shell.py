@@ -312,6 +312,8 @@ def _added_android(root, config: dict):
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
 def test_a_build_is_a_dev_build_until_the_release_stamp_and_stays_stamped(tmp_path):
+    # closest: test_after_a_copy_the_android_config_holds_exactly_the_accepted_list; not extended
+    # because it runs one hook over the copied config, and this runs the identity hook and the stamp
     config = _config()
     app = _added_android(tmp_path, config)
     env = {

@@ -10,8 +10,9 @@
 # written and verified, with a planted mismatch that must fail.
 #
 # It publishes nothing: no environment, no registry login, no push, no token beyond reading the
-# tree and, in the manifest job, this run's own job logs and, with GET calls alone, the APK a release published. The images build to an OCI layout on the runner, and every file goes up only as a
-# workflow artifact, kept the days the caller names, never to a registry or a release
+# tree and, in the manifest job, this run's own job logs and, with GET calls alone, the APK a
+# release published. The images build to an OCI layout on the runner, and every file goes up only
+# as a workflow artifact, kept the days the caller names, never to a registry or a release
 # (tests/rails/test_release_rehearsal_tree.py holds all of it).
 #
 # Two callers, so there is one copy of every build: release.yml, on a release tag, which then

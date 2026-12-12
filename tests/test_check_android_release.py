@@ -1,3 +1,5 @@
+# closest: tests/rails/test_the_sign_check_reads_each_apksigner_output_tree.py; not extended because
+# it runs the sign job's own shell step, and this is a Python module the build and the manifest call
 """The release's APK check (``scripts/check_android_release.py``): the release's app, at the
 release's version, signed by the pinned release key alone, and newer than the last APK a release
 published, since Android updates an installed app only with an APK of the same key and a larger
@@ -5,7 +7,8 @@ versionCode.
 
 The outputs are what ``aapt2 dump badging`` and ``apksigner verify --verbose --print-certs``
 (build-tools 35.0.0) printed for v0.4.5's published APK, cut to the lines the check reads and
-their neighbours: certificate digests and a DN, no secret.
+their neighbours, and apksigner's whole output from build-tools 35.0.0 and 37.0.0 as the sign
+job's rail records it: certificate digests and a DN, no secret.
 """
 
 from __future__ import annotations
@@ -66,8 +69,16 @@ BADGING_046 = BADGING_045.replace("versionCode='400599'", "versionCode='400699'"
 BADGING_DEV = BADGING_046.replace("companion'", "companion.dev'").replace(
     "'PersonalClaw'", "'PersonalClaw Dev'"
 )
-#: Build-tools 37's label for the signer, and a debug key's DN.
-CERTS_37 = CERTS_045.replace("Signer #1 certificate", "V3.0 Signer: certificate")
+#: apksigner's whole output as build-tools 35.0.0 and 37.0.0 printed it for an APK signed with a
+#: throwaway key (the files the sign job's rail reads), and each one's certificate digest.
+_RECORDED = Path(__file__).resolve().parent / "fixtures" / "apksigner"
+CERTS_35_THROWAWAY = (_RECORDED / "print-certs-35.0.0.txt").read_text(encoding="utf-8")
+CERTS_37_THROWAWAY = (_RECORDED / "print-certs-37.0.0.txt").read_text(encoding="utf-8")
+THROWAWAY_35 = "6f9e8fdb78223a78e08645cb2710baea4e8a20c7b4ce9e00587ed4d1523e1c4f"
+THROWAWAY_37 = "3e1a81d7720b5fc2c6eafed21afd96209975d75931b37ab2768ed0b581276056"
+#: What a build-tools 37 runner prints for a release APK: its recorded output, release key's digest.
+CERTS_37 = CERTS_37_THROWAWAY.replace(THROWAWAY_37, PINNED)
+#: A debug key's DN.
 CERTS_DEBUG = CERTS_045.replace("CN=PersonalClaw", "C=US, O=Android, CN=Android Debug")
 
 
@@ -91,7 +102,9 @@ def test_the_published_apk_reads_as_the_release_at_its_version():
     }
     assert check.identity_problems(read, "0.4.5") == []
     assert check.signer_problems(CERTS_045) == []
+    assert THROWAWAY_37 in CERTS_37_THROWAWAY and THROWAWAY_37 not in CERTS_37
     assert check.signer_problems(CERTS_37) == []
+    assert check.signer_problems(CERTS_35_THROWAWAY.replace(THROWAWAY_35, PINNED)) == []
 
 
 @pytest.mark.parametrize(
@@ -119,8 +132,18 @@ def test_an_apk_that_is_not_the_releases_app_at_its_version_is_refused(text, ver
         (CERTS_045.replace("Number of signers: 1", "Number of signers: 2"), "2 signer"),
         (CERTS_045 + CERTS_045.replace("#1", "#2").replace(PINNED, "ab" * 32), "abab"),
         ("DOES NOT VERIFY\n", "an unstated number of"),
+        (CERTS_35_THROWAWAY, THROWAWAY_35),
+        (CERTS_37_THROWAWAY, THROWAWAY_37),
     ],
-    ids=["another key", "a debug key", "two signers", "a second certificate", "unverified"],
+    ids=[
+        "another key",
+        "a debug key",
+        "two signers",
+        "a second certificate",
+        "unverified",
+        "35.0.0's throwaway key",
+        "37.0.0's throwaway key",
+    ],
 )
 def test_an_apk_not_signed_by_the_pinned_release_key_alone_is_refused(text, said):
     problems = check.signer_problems(text)

@@ -1,3 +1,5 @@
+# closest: tests/rails/test_a_release_asked_for_an_apk_stops_without_one_tree.py; not extended
+# because it plants only staged files, and these steps read APKs with gh, aapt2 and apksigner
 """A release's APK installs as an update over the app a phone already has.
 
 Android updates an installed app only with an APK signed by the same key, with a larger
@@ -473,10 +475,21 @@ def test_the_build_stops_on_an_apk_that_is_not_the_releases(tmp_path, badging, s
     assert said in proc.stdout, proc.stdout + proc.stderr
 
 
-def test_the_sign_job_and_the_check_pin_one_certificate() -> None:
+#: The two patterns that read apksigner's signers, as the sign job and the check each write them.
+SIGNER_PATTERNS = (
+    r'r"Number of signers: (\d+)"',
+    r'r".*\bSigner\b.*? certificate SHA-256 digest: ([0-9a-fA-F]{64})"',
+)
+
+
+def test_the_sign_job_and_the_check_pin_one_certificate_and_read_it_alike() -> None:
     _, key = _step("android-apk.yml", "sign", "The release key, or no APK")
     assert key["env"]["PINNED_CERT_SHA256"] == PINNED
-    (pinned,) = re.findall(
-        r'^RELEASE_CERT_SHA256 = "([0-9a-f]{64})"$', CHECK.read_text(encoding="utf-8"), re.MULTILINE
-    )
+    check = CHECK.read_text(encoding="utf-8")
+    (pinned,) = re.findall(r'^RELEASE_CERT_SHA256 = "([0-9a-f]{64})"$', check, re.MULTILINE)
     assert pinned == PINNED
+    # The sign job's patterns meet each build-tools' recorded output in its own rail
+    # (test_the_sign_check_reads_each_apksigner_output); a change to one copy fails here.
+    _, sign = _step("android-apk.yml", "sign", "Sign, and check the signature is the release key's")
+    for pattern in SIGNER_PATTERNS:
+        assert sign["run"].count(pattern) == 1 and check.count(pattern) == 1, pattern

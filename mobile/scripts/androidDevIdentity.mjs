@@ -24,9 +24,8 @@ import { fileURLToPath } from 'node:url'
 
 import { androidFolder } from './androidOriginRules.mjs'
 
-/** What a dev build's applicationId adds to the release's. */
+/** Added to the release's id and name; `scripts/stamp_android.py` takes the same two off. */
 export const DEV_ID_SUFFIX = '.dev'
-/** What a dev build's name adds to the release's. */
 export const DEV_NAME_SUFFIX = ' Dev'
 /** The line the release stamp leaves in `app/build.gradle` (`scripts/stamp_android.py`). */
 export const RELEASE_MARK = '// The release identity, written by scripts/stamp_android.py'

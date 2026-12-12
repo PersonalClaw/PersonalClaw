@@ -1,3 +1,7 @@
+// The dev identity hook (scripts/androidDevIdentity.mjs): every Android build is a dev build,
+// with its own id and a Dev name, until the release stamp gives it the release's.
+// closest: test/androidOriginRules.test.mjs; not extended because that hook rewrites the copied
+// capacitor.config.json, and this one writes the Android project's build.gradle and strings.xml
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

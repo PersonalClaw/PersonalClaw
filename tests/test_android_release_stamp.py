@@ -144,6 +144,8 @@ def test_the_stamp_writes_the_version_and_the_wrappers_checksum(tmp_path):
 def test_the_stamp_gives_a_dev_build_the_release_identity(tmp_path, capsys):
     """Only a release build takes the release's id and name: every other build is a dev build,
     so it installs beside the release app and can never stand in the way of its update."""
+    # closest: test_the_stamp_writes_the_version_and_the_wrappers_checksum; not extended because
+    # it reads the version and wrapper lines, and this the id, the name and what the stamp says
     android = _android(tmp_path)
     assert stamp_android.main([str(android), "0.4.5"]) == 0
     gradle = (android / "app" / "build.gradle").read_text()
@@ -160,6 +162,8 @@ def test_the_stamp_gives_a_dev_build_the_release_identity(tmp_path, capsys):
 
 
 def test_the_stamp_writes_a_name_as_capacitor_escapes_it(tmp_path):
+    # closest: test_the_stamp_gives_a_dev_build_the_release_identity; not extended because that
+    # compares the whole strings.xml for the plain name, and this plants a name that needs escaping
     name = "Tom & Jerry's"
     xml = "Tom &amp; Jerry\\'s"
     android = _android(

@@ -72,17 +72,26 @@ def _key_step(tmp_path: Path, keystore: str, password: bool, cert: str):
     return _run(step["run"], env, tmp_path), out.read_text(encoding="utf-8")
 
 
+#: A certificate that is not the release key's, as a new key's or a debug one's would be.
+OTHER_CERT = "6F:9E:8F:DB:78:22:3A:78:E0:86:45:CB:27:10:BA:EA:4E:8A:20:C7:B4:CE:9E:00:58:7E:D4:D1"
+
+
 def test_a_sign_job_whose_key_does_not_arrive_fails(tmp_path: Path) -> None:
-    for keystore, password, cert in (
-        ("", False, RELEASE_CERT),
-        ("", True, RELEASE_CERT),
-        ("QUJD", False, RELEASE_CERT),
-        ("QUJD", True, ""),
+    for keystore, password, cert, said in (
+        ("", False, RELEASE_CERT, "the release key did not arrive"),
+        ("", True, RELEASE_CERT, "the release key did not arrive"),
+        ("QUJD", False, RELEASE_CERT, "the release key did not arrive"),
+        ("QUJD", True, "", "the release key did not arrive"),
+        # Android takes an update only from the key that signed the installed app.
+        ("QUJD", True, OTHER_CERT, "not the release key's 3e824233"),
+        ("QUJD", True, RELEASE_CERT[:-3], "not the release key's 3e824233"),
+        ("QUJD", True, RELEASE_CERT + ":00", "not the release key's 3e824233"),
     ):
         proc, output = _key_step(tmp_path, keystore, password, cert)
         assert proc.returncode != 0, (keystore, password, cert)
         assert "::error title=No Android APK::" in proc.stdout, proc.stdout
-        assert "key=none" in output
+        assert said in proc.stdout, proc.stdout
+        assert "key=none" in output and "key=held" not in output
         assert not (tmp_path / "release.keystore").exists()
 
 
@@ -91,19 +100,6 @@ def test_a_sign_job_whose_key_arrives_goes_on_to_sign(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "key=held" in output
     assert (tmp_path / "release.keystore").read_bytes() == b"ABC"
-
-
-def test_a_sign_job_told_of_another_certificate_signs_nothing(tmp_path: Path) -> None:
-    """Android takes an update only from the key that signed the installed app, so a variable
-    naming any other certificate, a new key's or a debug one's, stops the job before the key
-    is written."""
-    other = "6F:9E:8F:DB:78:22:3A:78:E0:86:45:CB:27:10:BA:EA:4E:8A:20:C7:B4:CE:9E:00:58:7E:D4:D1"
-    for cert in (other, RELEASE_CERT[:-3], RELEASE_CERT + ":00"):
-        proc, output = _key_step(tmp_path, "QUJD", True, cert)
-        assert proc.returncode != 0, cert
-        assert "not the release key's 3e824233" in proc.stdout, proc.stdout
-        assert "key=none" in output and "key=held" not in output
-        assert not (tmp_path / "release.keystore").exists()
 
 
 # ── the manifest: a release that asked for an APK and has none stops ───────────────────────────

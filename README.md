@@ -310,9 +310,9 @@ release key, so each later release installs over it in place.
    browser, or Files). Allow it for that app, then install.
 3. If Android says the app is not installed, an older copy signed with another key is in the way:
    the 0.1.0 build, a test build from before 0.4.5, or one you built yourself before 0.4.6.
-   Uninstall the older copy once, then install this one. The app's settings on the phone go with the older copy. A build you make from a
-   checkout is named PersonalClaw Dev and has an app id of its own, so it installs beside the
-   release app and is never in the way of its update.
+   Uninstall the older copy once, then install this one. The app's settings on the phone go with
+   the older copy. A build you make from a checkout is named PersonalClaw Dev and has an app id of
+   its own, so it installs beside the release app and is never in the way of its update.
 
 The release APK has no push notifications: push needs a Firebase project, and the release build
 carries none. Everything else in the companion works while the app is open. A release made before
