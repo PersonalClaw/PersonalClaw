@@ -237,7 +237,7 @@ export const TITLE_MIN = 48
 /** On a phone (under `PHONE_MAX`), the share of the row the title slot keeps before the cluster's
  *  controls fold into its `…`. The phone row is under the shell corners, so the row is the whole
  *  width, and a third of it ("A plan for …" at 390 px) left a chat's title unread while four icons
- *  beside it stayed: on a phone the page's name is what the row is for (the UI review's F10). */
+ *  beside it stayed: on a phone the page's name is what the row is for. */
 export const PHONE_TITLE_SHARE = 0.6
 
 /** A view switch folded to its pill at the compact widths: `TOUCH_TARGET`'s 44 px box. */

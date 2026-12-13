@@ -7,7 +7,7 @@ import { Section } from './settingsUI'
  *  snapshot (shared against per-chat connections) and its lifetime counters.
  *
  *  It was a tile above the Tools list, and a diagnostic there: the person on that page wants their
- *  tools (the UI review's wording list, T2). Here it is one of the gateway's own readings, beside its
+ *  tools. Here it is one of the gateway's own readings, beside its
  *  waits and its log, in people's words rather than the pool's (spawn, reap, evict). */
 export function ToolServerConnectionsSection() {
   // why: docs/architecture/web.md#the-pool-section-keeps-its-read-failure

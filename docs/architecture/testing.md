@@ -40,8 +40,8 @@ From `web/src/design/reduceTransparencyDropsEveryFrost.test.ts:7`, the file's he
 `prefers-reduced-transparency` appeared nowhere in web/src, so someone who turned on Reduce
 Transparency (System Settings › Accessibility › Display) still got every frosted layer: the
 dialog scrims, the slash and mention menus, the glass surfaces and the chips over the memory
-graph (the UI review's F3; Apple's HIG on materials: materials "can differ in response to …
-accessibility settings that reduce transparency").
+graph (Apple's HIG on materials: materials "can differ in response to … accessibility
+settings that reduce transparency").
 
 Now one `@media (prefers-reduced-transparency: reduce)` block in design/tokens.css answers it:
 no element whose classes carry a `backdrop-blur` utility blurs what is behind it, and `.glass`
@@ -76,8 +76,8 @@ block's `[class*='backdrop-blur']` selector does not reach it, so the tree may n
 
 From `web/src/ui/aPhoneTitleHasItsRow.test.tsx:7`, the file's header:
 
-At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (the UI review's F10,
-seen on screen). The shell's corner cluster (more, Needs you, the bell, the buddy) floats over the
+At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (as seen on
+screen). The shell's corner cluster (more, Needs you, the bell, the buddy) floats over the
 right of the header row, so a bar that stayed between the corners left its title the band's
 leftover; and where the row did go below them, the title was owed a third of it while four icons
 beside it kept their places.
@@ -91,7 +91,7 @@ nothing out, so the split is read off its own function and the stacking off the 
 
 From `web/e2e/aPhoneTitleHasItsRow.spec.ts:6`, the file's header:
 
-At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (the UI review's F10):
+At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …":
 the shell's corner cluster floats over the right of the header row, so a row between the corners
 left the title the band's leftover, and a row below them owed the title a third of it.
 
@@ -124,7 +124,7 @@ From `web/src/ui/aDialogComesToRestWithoutOvershoot.test.tsx:6`, the file's head
 Dialogs and destructive confirms entered on `physics.playful` (stiffness 420, damping 14: ratio
 0.34), so at the default bounciness they grew about 32% past their size and rang before they
 settled; the toasts rose on 380/30 (ratio 0.77) or `playful`, and a switch's knob ran on 800/34
-(ratio 0.60). The UI review's F1, shown side by side before it was built.
+(ratio 0.60). The calmer motion was shown side by side before it was built.
 
 Now each enters on `spring.settle`: critically damped (ratio 1.0), response 0.3 s (stiffness
 (2π / 0.3)² ≈ 439, damping 2√439 ≈ 41.9), at rest in about 0.4 s and never past it. Their start
@@ -136,8 +136,8 @@ was handed is recorded: `framer-motion` is wrapped so every `motion.*` logs its 
 From `web/src/ui/aDialogLeavesTheWayItCame.test.tsx:6`, the file's header:
 
 Every raised sheet rose from one place and sank to another: it entered from `scale: 0.96–0.97`
-and 9–18 px low, and left to `scale: 0.98, y: 6`, so the way out was not the way in (the UI
-review's F2). Now each sheet spreads `samePath` (design/motion.ts) and leaves to the values it
+and 9–18 px low, and left to `scale: 0.98, y: 6`, so the way out was not the way in.
+Now each sheet spreads `samePath` (design/motion.ts) and leaves to the values it
 rose from.
 
 The sheets are Modal, DialogShell (every confirm, prompt and alert), SnipOverlay and the update
