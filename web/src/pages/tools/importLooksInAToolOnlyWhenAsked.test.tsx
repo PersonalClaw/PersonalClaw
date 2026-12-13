@@ -95,7 +95,7 @@ beforeEach(() => {
 describe('the import list on a visit', () => {
   it('names no tool, says it has not looked in them, and offers the press for each', async () => {
     await mount()
-    expect(await screen.findByText(/PersonalClaw has not looked in Claude Code or Codex for MCP servers to import/)).toBeInTheDocument()
+    expect(await screen.findByText(/Look in Claude Code or Codex for tool servers to import/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Look in Claude Code/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Look in Codex/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings › Security' })).toHaveAttribute('href', '#/settings/security')
@@ -122,13 +122,13 @@ describe('the Look in press', () => {
     expect(await screen.findByText(WEATHER.name)).toBeInTheDocument()
     expect(named().filter((places) => places.length > 0)).toEqual([[CLAUDE.place]])
     expect(screen.queryByRole('button', { name: /Look in Claude Code/ })).toBeNull()
-    expect(screen.getByText(/PersonalClaw has not looked in Codex for MCP servers to import/)).toBeInTheDocument()
+    expect(screen.getByText(/Look in Codex for tool servers to import/)).toBeInTheDocument()
   })
 
   it('says so when the tool it looked in has nothing to import', async () => {
     await mount()
     fireEvent.click(await screen.findByRole('button', { name: /Look in Codex/ }))
-    expect(await screen.findByText(/Nothing to import from Codex: it has no MCP server PersonalClaw doesn't already have/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nothing to import from Codex: it has no tool server PersonalClaw doesn't already have/)).toBeInTheDocument()
     expect(named().filter((places) => places.length > 0)).toEqual([[CODEX.place]])
   })
 
@@ -139,7 +139,7 @@ describe('the Look in press', () => {
     const before = importableMcp.mock.calls.length
     // Re-probe is in the list's More menu: the header holds only Add tool server (#3817).
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Re-probe MCP servers' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Re-probe tool servers' }))
     await waitFor(() => expect(importableMcp.mock.calls.length).toBeGreaterThan(before))
     await settle()
     expect(named().slice(before).every((places) => places.length === 0)).toBe(true)

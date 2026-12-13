@@ -25,10 +25,12 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Library":
-    - radio "Library" [checked]
+    - radio "Artifacts"
     - radio "Memory"
     - radio "Files"
-  - heading "Library" [level=#]
+    - radio "Apps"
+    - radio "More" [checked]
+  - heading "More" [level=#]
   - button "Power user view" [pressed]
   - button "More actions"
   - button "Add"

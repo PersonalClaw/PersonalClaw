@@ -48,7 +48,7 @@ const ARMED: { rel: string; setter: string; what: string }[] = [
   { rel: 'pages/loops/LoopCockpitPage.tsx', setter: 'setConfirmDelete', what: "the loop's findings, deliverable and history" },
   { rel: 'pages/loops/LoopProgressStrip.tsx', setter: 'setStopArmed', what: 'a run that then cannot resume' },
   { rel: 'pages/loops/LoopsListPage.tsx', setter: 'setConfirmDelete', what: 'a loop, from its row' },
-  { rel: 'pages/workflows/WorkflowsListPage.tsx', setter: 'setArmed', what: 'a workflow run and its artifacts' },
+  { rel: 'pages/workflows/WorkflowRunPanel.tsx', setter: 'setArmed', what: 'a workflow run and its artifacts, from its panel' },
   { rel: 'pages/tasks/formControls.tsx', setter: 'setArmed', what: 'a checklist row the user typed' },
 ]
 

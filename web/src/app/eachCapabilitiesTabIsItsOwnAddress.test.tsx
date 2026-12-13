@@ -1,10 +1,10 @@
 /** Capabilities is one destination, and each of its tabs is its own address (#3817).
  *
- *  Agents, Skills, Learning, Tools, Prompts and Apps were six sidebar rows, and the Store a view of
- *  the last one. They are the seven tabs of Capabilities, Learning beside the Skills whose proposals
- *  it links to, and each tab keeps the address its page always had, so a bookmark, a reload, Back
- *  and a copied link open the tab they opened before: no address is retired, and none goes through
- *  the redirect table.
+ *  Agents, Skills, Learning, Tools and Prompts were five sidebar rows. They are tabs of Capabilities,
+ *  Learning beside the Skills whose proposals it links to, and each tab keeps the address its page
+ *  always had, so a bookmark, a reload, Back and a copied link open the tab they opened before. The
+ *  Store, the last tab, has its own address (`#/store`), and its old one (`#/apps?view=store`) lands
+ *  there; the apps you installed (`#/apps`) are the Library's Apps tab.
  *
  *  The real shell is booted as `main.tsx` boots it, on a set-up home whose reads are still on their
  *  way (what a page shows while it waits is that page), at each address, and asserted on what a
@@ -86,8 +86,7 @@ const TABS = [
   ['Learning', 'learning', 'Learning'],
   ['Tools', 'tools', 'Tools'],
   ['Prompts', 'prompts', 'Prompts'],
-  ['Apps', 'apps', 'Apps'],
-  ['Store', 'apps?view=store', 'Store'],
+  ['Store', 'store', 'Store'],
 ] as const
 
 /** The deeper addresses the issue names, each with the tab it belongs to and the heading of what
@@ -97,7 +96,7 @@ const DEEPER = [
   ['skills?mode=proposals', 'Skills', 'Skill proposals'],
   ['tools?add=1', 'Tools', 'Tools'],
   ['prompts/view?kind=user&name=greeting', 'Prompts', 'greeting'],
-  ['apps?view=store&stag=search', 'Store', 'Store'],
+  ['store?stag=search', 'Store', 'Store'],
 ] as const
 
 /** Boot the shell fresh at `address`, as a copied link or a reload opens it, and wait until it has
@@ -210,7 +209,7 @@ describe('each tab of Capabilities is its own address', () => {
 
     fireEvent.click(within(strip()!).getByRole('radio', { name: 'Store' }))
     await settle()
-    expect(location.hash).toBe('#/apps?view=store')
+    expect(location.hash).toBe('#/store')
     expect(checkedTab()).toBe('Store')
 
     // A reload is the shell booted again on the address the bar holds.
@@ -237,12 +236,22 @@ describe('Learning sits beside the skill proposals', () => {
   })
 })
 
-describe('the Store is a tab of its own', () => {
-  it('the Apps tab toggles Native and Library only, and the Store tab draws no toggle of its own', async () => {
+describe('the Store is a tab of its own, and the apps you installed are the Library\'s', () => {
+  it('the installed apps open in the Library, toggling Native and Library only', async () => {
     await open('apps')
+    expect(strip(), 'no Capabilities strip over them').toBeNull()
+    const library = screen.getByRole('radiogroup', { name: 'Library' })
+    expect(within(library).getByRole('radio', { name: 'Apps' })).toHaveAttribute('aria-checked', 'true')
     const views = screen.getByRole('radiogroup', { name: 'Native or Library' })
     expect(within(views).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Native', 'Library'])
+  })
+
+  it('the Store\'s old address lands on its own, with the rest of its query, and draws no toggle of its own', async () => {
+    await open('apps?view=store&stag=search')
+    expect(location.hash).toBe('#/store?stag=search')
     await open('apps?view=store')
+    expect(location.hash).toBe('#/store')
+    expect(checkedTab()).toBe('Store')
     expect(screen.queryByRole('radiogroup', { name: 'Native or Library' })).toBeNull()
     expect(screen.getAllByRole('radio', { name: 'Store' }), 'only the strip names the Store').toHaveLength(1)
   })
@@ -343,8 +352,7 @@ describe('the palette and the catalogue cover every tab', () => {
     ['go:learning', 'Learning', 'learning'],
     ['go:tools', 'Tools', 'tools'],
     ['go:prompts', 'Prompts', 'prompts'],
-    ['go:apps', 'Apps', 'apps'],
-    ['go:store', 'Store', 'apps?view=store'],
+    ['go:store', 'Store', 'store'],
     ['act:add-tool-server', 'Add a tool server', 'tools?add=1'],
   ] as const
 

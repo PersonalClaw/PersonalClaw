@@ -1,4 +1,4 @@
-/** The Power user view's switch stays in the header.
+/** The Power user view's switch stays in the header of More, the Library tab that holds the view.
  *
  *  It is a toggle button named "Power user view" that announces `aria-pressed`, and never sheds into
  *  the "…" (`keep="row"`). From 769 px it draws its switch inside the pill (`asSwitch`, a decorative
@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); atWidth(1280) })
 
 const mount = (query: Record<string, string> = {}) => {
-  const r = route(query)
+  const r = route({ view: 'more', ...query })
   render(<LibraryPage sub="" navEpoch={0} query={r.state.query} setQuery={r.setQuery} navigate={r.navigate} />)
   return r
 }
@@ -45,7 +45,7 @@ describe('the Power user view switch', () => {
   it('🔑 is a toggle button named "Power user view", drawn with its switch from 769 px', async () => {
     atWidth(1280)
     mount()
-    await screen.findByRole('button', { name: /^Router manual/ })
+    await screen.findByRole('heading', { level: 1, name: 'More' })
     expect(theSwitch().getAttribute('aria-pressed')).toBe('false')
     expect(drawsSwitch(theSwitch()), 'the pill draws its switch').toBe(true)
   })
@@ -53,7 +53,7 @@ describe('the Power user view switch', () => {
   it('🔑 is never in the "…" at a desktop width', async () => {
     atWidth(1280)
     mount()
-    await screen.findByRole('button', { name: /^Router manual/ })
+    await screen.findByRole('heading', { level: 1, name: 'More' })
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
     await screen.findByText('Feeds, intents and reports')
     expect(screen.getAllByRole('button', { name: /Power user view/ }), 'the header\'s own, and no row').toHaveLength(1)
@@ -77,7 +77,7 @@ describe('the Power user view switch', () => {
   it('🔴 a "…" row without checked stays a plain row', async () => {
     atWidth(390)
     mount()
-    await screen.findByRole('button', { name: /^Router manual/ })
+    await screen.findByRole('heading', { level: 1, name: 'More' })
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
     const plain = (await screen.findByText('Feeds, intents and reports')).closest('button')!
     expect(plain.hasAttribute('aria-pressed')).toBe(false)

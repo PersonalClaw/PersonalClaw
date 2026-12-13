@@ -39,7 +39,7 @@ describe('the edit form’s fields', () => {
     })
   })
 
-  it('a masked line moved to Plain values keeps the value and marks it plain', () => {
+  it('a masked line moved to Other variables keeps the value and marks it plain', () => {
     expect(buildMcpEdit('', `REGION=${STORED_VALUE_MASK}`)).toEqual({
       env: undefined, plainEnv: ['REGION'], keepEnv: ['REGION'],
     })
@@ -184,9 +184,9 @@ describe('Edit on an MCP server', () => {
     })
     await mount()
     fireEvent.click(screen.getByRole('button', { name: 'Edit gh' }))
-    const envField = await screen.findByRole('textbox', { name: 'Environment' })
+    const envField = await screen.findByRole('textbox', { name: 'Secret variables' })
     expect((envField as HTMLTextAreaElement).value).toBe(`GITHUB_TOKEN=${STORED_VALUE_MASK}`)
-    expect((screen.getByRole('textbox', { name: 'Plain values' }) as HTMLTextAreaElement).value).toBe('LOG_LEVEL=debug')
+    expect((screen.getByRole('textbox', { name: 'Other variables' }) as HTMLTextAreaElement).value).toBe('LOG_LEVEL=debug')
     expect((screen.getByRole('textbox', { name: 'Arguments' }) as HTMLInputElement).value).toBe('-y gh-mcp "/My Repos"')
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Command' }), { target: { value: 'uvx' } })
@@ -287,7 +287,7 @@ describe('Add tool server', () => {
     await mount()
     fireEvent.click(screen.getByRole('button', { name: 'Add tool server' }))
     fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: 'hosted' } })
-    fireEvent.click(screen.getByRole('radio', { name: 'SSE' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'SSE (older servers)' }))
     expect(screen.queryByRole('textbox', { name: 'Command' })).toBeNull()
     fireEvent.change(screen.getByRole('textbox', { name: 'URL' }), { target: { value: ' https://mcp.example.com/sse ' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'Headers' }), { target: { value: 'Authorization: Bearer t0k' } })

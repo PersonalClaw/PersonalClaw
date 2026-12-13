@@ -37,7 +37,7 @@ export function ToolInspector({ tool, serverStatus, permissions }: {
         <span data-type="body-s" className="rounded-pill px-m h-7 inline-flex items-center bg-surface-high text-on-surface-var">{tool.provider}</span>
         <RiskPill risk={tool.risk_level} />
         {tool.requires_approval && <span data-type="body-s" className="inline-flex items-center gap-1.5 rounded-pill px-m h-7" style={{ background: 'color-mix(in srgb, var(--color-warn) 16%, transparent)', color: 'var(--color-warn)' }}><ShieldAlert size={13} /> needs approval</span>}
-        {tool.disabled && <span data-type="body-s" className="rounded-pill px-m h-7 inline-flex items-center bg-surface-high text-on-surface-low" title="Disabled in the tools list — the agent doesn't see it and Try it can't run it">Disabled</span>}
+        {tool.disabled && <span data-type="body-s" className="rounded-pill px-m h-7 inline-flex items-center bg-surface-high text-on-surface-low" title="Turned off: agents don't see it, and Try it can't run it.">Disabled</span>}
         {serverStatus && <span data-type="body-s" className="inline-flex items-center gap-1.5" style={{ color: serverStatus.state === 'ready' ? 'var(--color-ok)' : 'var(--color-danger)' }}><span className="size-1.5 rounded-pill" style={{ background: 'currentColor' }} /> {serverStatus.state}</span>}
       </div>
 
@@ -136,7 +136,7 @@ function RunPanel({ tool }: { tool: ToolItem }) {
   async function typedConfirm(): Promise<boolean> {
     const typed = await promptInput({
       title: `Run ${tool.name} for real?`,
-      body: `${tool.name} is classified DESTRUCTIVE — it can delete data or execute arbitrary commands on this machine. There is no undo.`,
+      body: `${tool.name} can delete data or run any command on this computer. There's no undo.`,
       label: `Type ${tool.name} to confirm`,
       placeholder: tool.name,
       confirmLabel: `Run ${tool.name}`,
@@ -210,7 +210,7 @@ function RunPanel({ tool }: { tool: ToolItem }) {
     }
     const ok = await confirm({
       title: `Run ${tool.name}?`,
-      body: `This invokes ${tool.name} for real with the arguments above — it is not a dry run.`,
+      body: `This runs ${tool.name} with the arguments above. It's not a dry run.`,
       confirmLabel: `Run ${tool.name}`,
     })
     if (ok) await run()
@@ -225,7 +225,7 @@ function RunPanel({ tool }: { tool: ToolItem }) {
       </button>
       {open && (
         <div className="px-m pb-m flex flex-col gap-m border-t border-outline-variant/30 pt-m">
-          {props.length === 0 ? <p data-type="body-s" className="text-on-surface-low">No inputs — runs as-is.</p> : (
+          {props.length === 0 ? <p data-type="body-s" className="text-on-surface-low">No inputs.</p> : (
             <div className="flex flex-col gap-m">
               <SchemaFields
                 fields={props}
@@ -254,7 +254,7 @@ function RunPanel({ tool }: { tool: ToolItem }) {
             <div className="rounded-md px-m py-2.5" style={{ background: 'color-mix(in srgb, var(--color-warn) 10%, transparent)' }}>
               <div data-type="label-s" className="flex items-center gap-1.5 text-warn mb-2" style={fvs(500)}><AlertTriangle size={14} /> This runs <span className="font-mono">{tool.name}</span> for real.</div>
               <div className="flex gap-s">
-                <Button size="sm" onClick={run} loading={running} loadingLabel="Running…"><Check size={15} /> Confirm & run</Button>
+                <Button size="sm" onClick={run} loading={running} loadingLabel="Running…"><Check size={15} /> Run {tool.name}</Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={running} disabledReason={BUSY_REASON}>Cancel</Button>
               </div>
             </div>

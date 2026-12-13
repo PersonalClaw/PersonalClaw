@@ -10,7 +10,7 @@ import { chat, mountPage, navigate, PID, running, waiting } from '../../test/pro
 // waiting for launch and a run at a gate show once, in Needs you. Nothing shows in two groups, and an
 // empty group is not drawn. The all-clear line shows only when both reads succeeded and nothing is
 // unreadable. An unreadable source draws Home's line in Needs you, and with nothing else waiting in
-// Garden, "Nothing else in Garden is waiting on you." under it, never Home's line for every project.
+// Garden, "Nothing else in Garden needs you." under it, never Home's line for every project.
 
 beforeEach(() => { resetDataStore(); localStorage.clear(); navigate.mockReset() })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); resetDataStore() })
@@ -60,8 +60,8 @@ describe("a project's page", () => {
     const needs = await screen.findByRole('heading', { level: 2, name: 'Needs you' })
     const section = needs.closest('section')!
     expect(within(section).getByText(/^Could not read /)).toBeTruthy()
-    expect(within(section).getByText('Nothing else in Garden is waiting on you.')).toBeTruthy()
-    expect(screen.queryByText('Nothing else is waiting on you.')).toBeNull()
+    expect(within(section).getByText('Nothing else in Garden needs you.')).toBeTruthy()
+    expect(screen.queryByText('Nothing else needs you.')).toBeNull()
     expect(screen.queryByText('Nothing needs you in Garden, and nothing is running.')).toBeNull()
   })
 

@@ -109,8 +109,7 @@ describe('Go to path', () => {
   it('🔴 opens a file given its own path, on the folder that holds it', async () => {
     render(<Page />)
     await goTo(FILE)
-    const tab = await screen.findByRole('tab', { name: /NOTES\.md/ })
-    expect(tab).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('region', { name: /NOTES\.md/ })).toBeInTheDocument()
     await waitFor(() => expect(lastQuery.dir).toBe(FOLDER))
     expect(screen.queryByText('That path does not exist.')).toBeNull()
     // Nothing was asked to list a file, so nothing answered an error.
@@ -120,7 +119,7 @@ describe('Go to path', () => {
   it('🔴 reads a relative path against the folder the box shows', async () => {
     render(<Page />)
     await goTo('memory/instructions/NOTES.md')
-    expect(await screen.findByRole('tab', { name: /NOTES\.md/ })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: /NOTES\.md/ })).toBeTruthy()
     expect(mocks.fileComplete).toHaveBeenCalledWith(FILE)
     expect(screen.queryByText(/outside the folders PersonalClaw can browse/)).toBeNull()
   })
@@ -130,14 +129,14 @@ describe('Go to path', () => {
     await goTo('./memory/instructions/')
     await waitFor(() => expect(lastQuery.dir).toBe(FOLDER))
     expect(await screen.findByText('NOTES.md')).toBeTruthy()
-    expect(screen.queryByRole('tab', { name: /NOTES\.md/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: /NOTES\.md/ })).toBeNull()
   })
 
   it('still says a path with nothing there does not exist', async () => {
     render(<Page />)
     await goTo(`${ROOT}/nothing-here`)
     expect(await screen.findByText('That path does not exist.')).toBeTruthy()
-    expect(screen.queryByRole('tab')).toBeNull()
+    expect(document.querySelector('[data-list-panel]'), 'no file opened').toBeNull()
   })
 
   it('says a ?dir link to a file is a file, not that nothing is there', async () => {
@@ -153,6 +152,6 @@ describe('Go to path', () => {
     fireEvent.change(box, { target: { value: 'memory/instructions/NO' } })
     await waitFor(() => expect(mocks.fileComplete).toHaveBeenCalledWith(`${FOLDER}/NO`))
     fireEvent.click(await screen.findByRole('button', { name: 'NOTES.md' }))
-    expect(await screen.findByRole('tab', { name: /NOTES\.md/ })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: /NOTES\.md/ })).toBeTruthy()
   })
 })

@@ -88,3 +88,35 @@ describe("a browser grant's card", () => {
     expect(row.subtitle).toBe('It acts as you in your own browser, and names no site. Not answering refuses it.')
   })
 })
+
+describe('a note to review has one line under its headline', () => {
+  it('a learning proposal reads its card\'s line', () => {
+    const [row] = needsYou(list(), [note({ id: 'lp', item_kind: 'proposal', message: 'New template proposed\n\nNew template proposed · 3 steps',
+      refs: { learning_proposal: 'p1', card: { headline: 'Draft the Friday status email', detail: '3 steps: Fetch → Group → Draft' } } })])
+    expect(row.title).toBe('Draft the Friday status email')
+    expect(row.subtitle).toBe('3 steps: Fetch → Group → Draft')
+  })
+
+  it('a row filed before cards reads its message\'s next line, its body', () => {
+    const [row] = needsYou(list(), [note({ id: 'old', item_kind: 'proposal', message: 'Lessons to review\n\n3 lessons about git and Slack replies', refs: { learning_proposal: 'p2' } })])
+    expect(row.title).toBe('Lessons to review')
+    expect(row.subtitle).toBe('3 lessons about git and Slack replies')
+  })
+
+  it('one whose message is a single line reads its context, when that says something else', () => {
+    const [row] = needsYou(list(), [note({ id: 'c', item_kind: 'proposal', message: 'Keep a weekly digest', context_summary: 'From your Monday chats' })])
+    expect(row.subtitle).toBe('From your Monday chats')
+    const [same] = needsYou(list(), [note({ id: 's', message: 'Call the bank', context_summary: 'Call the bank' })])
+    expect(same.subtitle).toBe('')
+  })
+
+  it('🔴 one whose next line repeats its headline reads its context instead, or nothing when that repeats too', () => {
+    // The next line says nothing the headline did not: the line under it is the context, when that
+    // says something else, and else none, so the card never says one thing twice.
+    const [row] = needsYou(list(), [note({ id: 'r', message: 'Call the bank\nCall the bank', context_summary: 'About the mortgage' })])
+    expect(row.title).toBe('Call the bank')
+    expect(row.subtitle).toBe('About the mortgage')
+    const [both] = needsYou(list(), [note({ id: 'b', message: 'Call the bank\nCall the bank', context_summary: 'Call the bank' })])
+    expect(both.subtitle).toBe('')
+  })
+})

@@ -19,6 +19,7 @@ import { HOLD_MS } from './NeedsYouPage'
 
 const waiting = vi.fn()
 const resolveApproval = vi.fn()
+const uLoopNudge = vi.fn()
 vi.mock('../../lib/api', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   api: {
@@ -27,6 +28,7 @@ vi.mock('../../lib/api', async (orig) => ({
     skillProposals: () => Promise.resolve({ proposals: [], lastReview: null }),
     projects: () => Promise.resolve([]),
     resolveApproval: (...a: unknown[]) => resolveApproval(...a),
+    uLoopNudge: (...a: unknown[]) => uLoopNudge(...a),
   },
 }))
 const frames: Array<(m: WsMessage) => void> = []
@@ -77,7 +79,7 @@ describe('while the pointer is over the list', () => {
     fireEvent.pointerEnter(list())
     await nextRead(waitingList([ask(2), ask(3)]))
     expect(shown()).toEqual(['tool-1', 'tool-2', 'tool-3'])
-    expect(within(list()).getByText('It is no longer waiting: it was decided or ended somewhere else.')).toBeInTheDocument()
+    expect(within(list()).getByText('It was decided or ended somewhere else.')).toBeInTheDocument()
   })
 
   it('a new ask waits behind the header’s "1 new ask · Show them", and moves no card', async () => {
@@ -149,6 +151,39 @@ describe('the other ways it holds', () => {
     await act(async () => { vi.advanceTimersByTime(400) })
     expect(shown()).toEqual(['tool-1', 'tool-2', 'tool-3'])
     expect(within(list()).queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('a card answered by a reply', () => {
+  const loopAsk = waitingItem({
+    id: 'loop_question:l1', kind: 'loop_question', work: 'loop:l1', session: '', consequence: 'asks', risk: '',
+    brief: { name: 'Docs', question: 'Keep the old page?' },
+    answer: { method: 'POST', path: '/api/loops/l1/nudge', takes: ['text'], body: {} }, route: '#/loops/l1',
+  })
+
+  it('🔴 keeps its reply field’s height once the answer lands, so the cards under it stay put', async () => {
+    // jsdom lays nothing out, so every box measures the reply field's height: what the card held is
+    // what `useHeldHeight` read off the field, and its outcome keeps that height in the field's place.
+    const REPLY_H = 52
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() =>
+      ({ x: 0, y: 0, top: 0, left: 0, right: 320, bottom: REPLY_H, width: 320, height: REPLY_H, toJSON: () => ({}) }) as DOMRect)
+    try {
+      uLoopNudge.mockResolvedValue({ ok: true })
+      waiting.mockResolvedValue(waitingList([loopAsk, ask(2)]))
+      render(<NeedsYouHarness />)
+      const field = await within(list()).findByRole('textbox', { name: /^Reply to / })
+      fireEvent.pointerEnter(list())
+      waiting.mockResolvedValue(waitingList([ask(2)]))
+      fireEvent.change(field, { target: { value: 'Keep it' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      await waitFor(() => expect(uLoopNudge).toHaveBeenCalledWith('l1', 'Keep it'))
+      const said = await within(list()).findByText('Sent to the loop.')
+      const held = said.closest<HTMLElement>('[data-held-answers]')
+      expect(held, 'the outcome takes the reply field’s place').not.toBeNull()
+      expect(held!.style.minHeight, 'at the reply field’s height').toBe(`${REPLY_H}px`)
+    } finally {
+      rect.mockRestore()
+    }
   })
 })
 

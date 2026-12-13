@@ -15,6 +15,7 @@ import { CollectionPicker } from './CollectionPicker'
 import { PowerUserTabs, panelId, tabId } from './PowerUserTabs'
 import { PowerTabPanel } from './PowerTabPanel'
 import { isPowerTab, powerUserPlace, usePowerUserView, type PowerTab } from './powerUserView'
+import { MORE_VIEW } from './libraryTabs'
 import { LibraryBulkBar } from './LibraryBulkBar'
 import { LibraryAddForm, LibraryAddMenu, uploadFiles, type AddForm } from '../../ui/LibraryAddMenu'
 import type { RouteProps } from '../../app/useQueryState'
@@ -38,6 +39,7 @@ import { countLine, failedStoreNotice, n, noRows, partialWords, type LineAction 
 import { isNarrowed, itemRefOf, LIBRARY_SORT_KEY, libraryParamsOf, mappedQuery, readLibraryCollections, readLibraryProjects, readLibraryStats, useLibrary, useLibraryContext, useWriteUps } from './useLibrary'
 import { fileInto, moreRows, LAST_PROJECT_KEY, readLast, useInChatGroups, type ActionInputs } from './libraryActions'
 import { LibraryPreview } from '../../ui/LibraryPreview'
+import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
 import { ProjectPickerDialog } from '../../ui/ProjectPicker'
 import { useSyncedDraft } from '../../ui/forms'
 import { ChatPicker } from '../chat/ChatPicker'
@@ -219,9 +221,11 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   ]
   // The Power user view: on by the stored setting, or for this visit when the address names one of
   // its tabs (`powerUserView.ts`).
-  const place = powerUserPlace(raw, power.stored, narrowed)
+  const place = powerUserPlace(raw, power.stored)
   const powerOn = !!place.tab
-  const onItems = !place.tab || place.tab === 'items'
+  // The setting adds its detail rows wherever the list shows, Artifacts included.
+  const details = power.stored || powerOn
+  const onItems = !place.more || place.tab === 'items'
   // The open item, from the list, else the copy the pane last showed while a search or filter leaves
   // it out of the list: narrowing the list does not take the item out of the library.
   const listed = selected ? rows.find((r) => r.ref === selected) : undefined
@@ -234,7 +238,7 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const setupPane = adding ? (
     <LibraryAddForm key={adding} form={adding} project={into} onClose={() => setQuery({ open: null })}
       onAdded={(ref) => setQuery({ open: null, item: ref || null })} />
-  ) : setup ? <SetupPane setup={setup} nav={setupNav} onClose={closeSetup} detail={powerOn} />
+  ) : setup ? <SetupPane setup={setup} nav={setupNav} onClose={closeSetup} detail={details} />
     // Manage tags: the tag tree in the pane, each count opening the list filtered by it.
     : query.manage === 'tags' ? <TagsPane onClose={() => setQuery({ manage: null })} onFilter={(tag) => setQuery({ manage: null, tag })} />
     // Compare: two items that disagree, reached from either one's notice line.
@@ -246,9 +250,10 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const togglePower = async () => {
     const next = !powerOn
     // The setting moves first (at once, optimistically), so the address below never reads as a
-    // visit. Turning it on opens the Graph; turning it off returns to the list with what was selected.
+    // visit. Turning it on opens the Graph; turning it off stays on More, which then says what the
+    // view adds.
     const saved = power.save(next)
-    setQuery(next ? { view: 'graph', entity: null } : { view: null, entity: null })
+    setQuery(next ? { view: 'graph', entity: null } : { view: MORE_VIEW, entity: null })
     await saved
   }
   const openTab = (tab: PowerTab) => setQuery({ view: tab })
@@ -256,18 +261,19 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const header = (
     <TopBar
       keepCornerPadding
-      left={<PageTitle>Library</PageTitle>}
+      left={<PageTitle>{place.more ? 'More' : 'Artifacts'}</PageTitle>}
       right={(
         <HeaderActions overflowClassName={TOUCH_TARGET} overflowWidth={360} overflowPhoneSheet>
-          {(!emptyHome || !!query.q) && <HeaderSearch value={words} onChange={onSearch} placeholder="Search your library" />}
+          {(!emptyHome || !!query.q) && (!place.more || powerOn) && <HeaderSearch value={words} onChange={onSearch} placeholder="Search your library" />}
           {!emptyHome && onItems && <HeaderFilter sections={sections} prefix="Filter" panel phoneSheet foot={data ? `Show ${n(data.total)} items` : undefined} />}
           {!emptyHome && !phone && onItems && (
             <HeaderSegmented ariaLabel="Show as" markCurrent value={layout} onChange={(k) => setLayout(k === 'grid' ? 'grid' : 'list')}
               options={[{ key: 'list', label: 'List', icon: List }, { key: 'grid', label: 'Grid', icon: LayoutGrid }]} />
           )}
-          <HeaderControl icon={Gauge} label="Power user view" title={POWER_TIP} asSwitch keep="row" active={powerOn} onClick={() => void togglePower()} />
-          {/* On a phone the gauge stands alone; the "…" holds its words and its switch. */}
-          {phone && <HeaderControl icon={Gauge} label="Power user view" hint="Adds the graph, counts and other details." asSwitch inOverflow active={powerOn} onClick={() => void togglePower()} group="view" />}
+          {/* The Power user view's switch is More's. On a phone the gauge stands alone; the "…"
+              holds its words and its switch. */}
+          {place.more && <HeaderControl icon={Gauge} label="Power user view" title={POWER_TIP} asSwitch keep="row" active={powerOn} onClick={() => void togglePower()} />}
+          {place.more && phone && <HeaderControl icon={Gauge} label="Power user view" hint="Adds the graph, counts and other details." asSwitch inOverflow active={powerOn} onClick={() => void togglePower()} group="view" />}
           {!emptyHome && rows.length > 0 && onItems && (
             <HeaderControl icon={ListChecks} label="Select items" onClick={() => { setBulk(true); setChecked(new Set()) }} inOverflow group="list" />
           )}
@@ -342,22 +348,45 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   })()
 
   const failed = data ? failedStoreNotice(data.failed) : ''
-  // The list and its pane: the regular view, and the Power user view's Items tab.
+  // What the panel beside the list shows: an add form, the set-up, the tag tree or a compare, each
+  // with its own heading and way back; else the selected item's preview, named in the panel's header.
+  const closeOpen = () => setQuery({ item: null, compare: null })
+  const paneOfSetup: CapabilityDetail | null = !setupPane ? null : {
+    id: adding ? `add:${adding}` : setup ? `setup:${setup}` : query.manage === 'tags' ? 'tags' : `compare:${query.compare}`,
+    title: adding ? 'Add to your library' : setup ? 'Feeds, intents and reports' : query.manage === 'tags' ? 'Manage tags' : 'Compare',
+    ownHeader: true,
+    onClose: adding ? () => setQuery({ open: null }) : setup ? closeSetup : query.manage === 'tags' ? () => setQuery({ manage: null }) : () => setQuery({ compare: null }),
+    body: setupPane,
+  }
+  const detail: CapabilityDetail | null = paneOfSetup ?? (!selected ? null
+    : previewed ? {
+      id: previewed.ref, title: titleOf(previewed), onClose: closeOpen,
+      body: <>{hiddenNote}<LibraryPreview key={previewed.ref} item={previewed} actions={actions} phoneSheet foot={phone} detail={details} titled={false} /></>,
+    }
+    : data && !loading ? {
+      id: selected, title: hidden ? 'Left out of the list' : 'Not in your library', onClose: closeOpen,
+      body: hidden ? hiddenNote : <p data-type="body-m" className="text-on-surface-low">Nothing in your library has this address.</p>,
+    }
+    : null)
+  // The list and its panel: the regular view, and the Power user view's Items tab.
   const listAndPane = (
-      <div className="flex min-h-0 flex-1">
-        <section role="region" aria-label="Library items" className="flex min-h-0 w-full flex-col md:w-[440px] md:shrink-0">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ListBesideDetail header={null} noun="your library" panelKey="artifacts" detail={detail} expandable>
+        <section role="region" aria-label="Library items" className="flex min-h-full w-full flex-col">
           {bulk && (
-            <LibraryBulkBar checked={checked} rows={rows} total={rows.length} collections={collections ?? []}
-              collectionsReason={collections ? undefined : collectionsErr ? "Couldn't load your collections." : 'Your collections are loading.'}
-              collection={collection && collection.kind !== 'smart' ? { id: collection.id, name: collection.name } : null}
-              offReason={offline ? "Can't reach PersonalClaw." : undefined}
-              onSelectAll={() => setChecked(new Set(rows.map((r) => r.ref)))}
-              onClear={() => { setBulk(false); setChecked(new Set()) }} />
+            <div className="sticky top-0 z-10 bg-canvas">
+              <LibraryBulkBar checked={checked} rows={rows} total={rows.length} collections={collections ?? []}
+                collectionsReason={collections ? undefined : collectionsErr ? "Couldn't load your collections." : 'Your collections are loading.'}
+                collection={collection && collection.kind !== 'smart' ? { id: collection.id, name: collection.name } : null}
+                offReason={offline ? "Can't reach PersonalClaw." : undefined}
+                onSelectAll={() => setChecked(new Set(rows.map((r) => r.ref)))}
+                onClear={() => { setBulk(false); setChecked(new Set()) }} />
+            </div>
           )}
           <div className="px-l pb-s">
             {data && (
               <ListStatus results={{ count: data.total, noun: 'items', active: narrowed }} stale={stale}
-                lead={line?.lead} line={line ? (powerOn && !narrowed && stats ? [line.line, ...detailParts(stats, data.facets?.state)].filter(Boolean).join(' · ') : line.line) : undefined}
+                lead={line?.lead} line={line ? (details && !narrowed && stats ? [line.line, ...detailParts(stats, data.facets?.state)].filter(Boolean).join(' · ') : line.line) : undefined}
                 actions={line?.actions.map((a) => ({ label: a.label, onSelect: lineAction(a.key) }))} />
             )}
             {failed && (
@@ -368,24 +397,10 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
                 detail={`${partialWords(data.sort, rows.length, data.total)} Search or filter to reach the rest.`} />
             )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {/* A phone opens the item full screen (push, so Back returns to the row). */}
-            {phone && setupPane ? setupPane
-              : phone && previewed ? <LibraryPreview key={previewed.ref} item={previewed} actions={actions} phoneSheet foot detail={powerOn} /> : body}
-          </div>
+          <div className="min-h-0 flex-1">{body}</div>
         </section>
-        {!phone && (
-          <div className="m-m hidden min-w-0 flex-1 overflow-y-auto rounded-xl bg-surface-low md:block">
-            {setupPane}
-            {!setupPane && !selected && <p data-type="body-m" className="p-xl text-on-surface-low">Pick an item to see it here.</p>}
-            {!setupPane && selected && (previewed || (hidden && data && !loading)) && hiddenNote}
-            {!setupPane && selected && previewed && <LibraryPreview key={previewed.ref} item={previewed} actions={actions} phoneSheet detail={powerOn} />}
-            {!setupPane && selected && data && !previewed && !loading && !hidden && (
-              <p data-type="body-m" className="p-xl text-on-surface-low">Nothing in your library has this address.</p>
-            )}
-          </div>
-        )}
-      </div>
+      </ListBesideDetail>
+    </div>
   )
   return (
     // The whole page is a drop target: files dropped anywhere are added, into the project the
@@ -409,7 +424,11 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
           <p data-type="body-s" className="text-on-surface-var">Files stay on this computer.</p>
         </div>
       )}
-      {place.tab ? (
+      {place.more && !place.tab ? (
+        // More with the view off: what it adds, and the way to turn it on.
+        <EmptyState icon={Gauge} title="Power user view" hint={POWER_TIP}
+          action={{ label: 'Turn on', icon: Gauge, onClick: () => void togglePower(), className: TOUCH_TARGET }} />
+      ) : place.tab ? (
       <div className={`flex min-h-0 flex-1 ${phone ? 'flex-col' : ''}`}>
         <PowerUserTabs tab={place.tab} onOpen={openTab} visit={place.visit} onKeepOn={() => void power.save(true)} strip={phone} />
         <div role="tabpanel" id={panelId(place.tab)} aria-labelledby={tabId(place.tab)} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">

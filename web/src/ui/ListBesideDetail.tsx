@@ -41,6 +41,9 @@ export interface CapabilityDetail {
   /** The detail follows a selection moved in the list (↑↓ with the pane open), so it takes no
    *  focus, whatever `focusOnOpen` says: the focus stays in the list. */
   followsSelection?: boolean
+  /** The body is a region of its own, with its own heading and its own way out (a form with Back or
+   *  Close), so the pane adds no header row and names no region. Escape still closes it. */
+  ownHeader?: boolean
 }
 
 /** The opt-ins a page passes for its own panel; a page that passes none gets the plain panel. */
@@ -64,6 +67,9 @@ export interface PaneOptions {
   /** The panel offers Expand, which gives it the page's whole room (the list stays mounted under
    *  it); Collapse or Escape takes it back beside the list. */
   expandable?: boolean
+  /** The body fills the pane under its header and scrolls itself (a file's editor), rather than
+   *  sitting padded in the pane's scroller. */
+  bodyFills?: boolean
 }
 
 /** Whether `box` is narrower than `BESIDE_FROM`, and its width. It is read before the first paint
@@ -267,6 +273,13 @@ function DetailPane({ detail, compact, noun, options, expanded, onExpand }: {
     ? <div className="flex flex-col gap-l px-l py-l">{heading}{detail.body}</div>
     : <div className="mx-auto px-l py-l">{detail.body}</div>
   const grow = expanded ? 'Collapse' : 'Expand'
+  if (detail.ownHeader) {
+    return (
+      <div ref={focusReturnRef as RefObject<HTMLDivElement>} className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+        <div className="min-h-0 flex-1 overflow-y-auto">{detail.body}</div>
+      </div>
+    )
+  }
   return (
     <section ref={focusReturnRef} role="region" aria-labelledby={titleId} className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
       <div className="flex shrink-0 items-center gap-s border-b border-outline-variant/40 px-l py-m">
@@ -276,9 +289,11 @@ function DetailPane({ detail, compact, noun, options, expanded, onExpand }: {
         {!compact && onExpand && <IconButton icon={expanded ? Minimize2 : Maximize2} label={grow} tip={options.compactTargets ? grow : undefined} size={34} iconSize={18} onClick={onExpand} />}
         {!compact && <IconButton icon={X} label="Close" tip={options.compactTargets ? 'Close' : undefined} size={34} iconSize={18} onClick={detail.onClose} />}
       </div>
-      {options.edgeFade
-        ? <ScrollFade ground="surface" style={options.decideBar ? { containerType: 'size' } : undefined}>{body}</ScrollFade>
-        : <div className="min-h-0 flex-1 overflow-y-auto" style={options.decideBar ? { containerType: 'size' } : undefined}>{body}</div>}
+      {options.bodyFills
+        ? <div className="flex min-h-0 flex-1 flex-col">{detail.body}</div>
+        : options.edgeFade
+          ? <ScrollFade ground="surface" style={options.decideBar ? { containerType: 'size' } : undefined}>{body}</ScrollFade>
+          : <div className="min-h-0 flex-1 overflow-y-auto" style={options.decideBar ? { containerType: 'size' } : undefined}>{body}</div>}
     </section>
   )
 }

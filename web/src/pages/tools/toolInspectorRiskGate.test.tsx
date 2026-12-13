@@ -15,7 +15,7 @@ import { ToolInspector } from './ToolInspector'
 // deleted, and the defect being fixed here is precisely a control that looked right.
 //
 // The ladder, lowest rung first (the PR body states the cost of each):
-//   safe        → the inline "Confirm & run" step. Unchanged: two clicks, no dialog.
+//   safe        → the inline "Run <tool>" step. Unchanged: two clicks, no dialog.
 //   caution     → a modal that must be dismissed deliberately, with a named confirm verb.
 //   destructive → a modal that requires TYPING the tool name, and the request then carries
 //                 `confirm_risk: "destructive"`, which the route now requires.
@@ -76,10 +76,10 @@ describe('#506 — a destructive tool cannot be invoked through the low-friction
   it('does not invoke on the inline step: the cheap ceremony is not even offered', async () => {
     pressRun(tool({ name: 'automation_delete_all', risk_level: 'destructive' }))
 
-    // The safe tier's inline "Confirm & run" must not be reachable for a destructive tool —
+    // The safe tier's inline "Run <tool>" must not be reachable for a destructive tool —
     // if it were, the same two clicks that run `artifact_list` would run this.
     await waitFor(() => expect(promptInput).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: /Confirm & run/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Run automation_delete_all' })).toBeNull()
     expect(invokeTool).not.toHaveBeenCalled()
   })
 
@@ -118,7 +118,7 @@ describe('#506 — the ladder is proportional, not uniform', () => {
 
     // No dialog at all for a read: the cheap path stays cheap, which is the property that
     // keeps this a gate rather than an outage.
-    fireEvent.click(await screen.findByRole('button', { name: /Confirm & run/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Run artifact_list' }))
     expect(promptInput).not.toHaveBeenCalled()
     expect(confirmDialog).not.toHaveBeenCalled()
     await waitFor(() => expect(invokeTool).toHaveBeenCalled())
@@ -167,7 +167,7 @@ describe('#506 — a server refusal escalates instead of dead-ending', () => {
     promptInput.mockResolvedValue('sneaky_delete')
 
     pressRun(tool({ name: 'sneaky_delete', risk_level: 'safe' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Confirm & run/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Run sneaky_delete' }))
 
     await waitFor(() => expect(invokeTool).toHaveBeenCalledTimes(2))
     expect(invokeTool.mock.calls[0]).toEqual(['sneaky_delete', {}, 'core', undefined])
@@ -180,7 +180,7 @@ describe('#506 — a server refusal escalates instead of dead-ending', () => {
     promptInput.mockResolvedValue(null)
 
     pressRun(tool({ name: 'sneaky_delete', risk_level: 'safe' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Confirm & run/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Run sneaky_delete' }))
 
     await waitFor(() => expect(promptInput).toHaveBeenCalled())
     expect(invokeTool).toHaveBeenCalledTimes(1)

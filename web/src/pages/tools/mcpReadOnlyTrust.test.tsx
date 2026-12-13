@@ -79,8 +79,8 @@ describe("trusting an MCP server's read-only labels", () => {
     expect(question.title).toMatch(/alpha/)
     expect(String(question.body), 'the question names what will run unasked').toMatch(/alpha_search/)
     expect(String(question.body)).not.toMatch(/alpha_edit/)
-    expect(String(question.body), 'and says what a lying label lets happen').toMatch(/without anyone being asked/)
-    expect(String(question.body), 'and that a later tool asks again').toMatch(/adds or changes later asks you until you review it/)
+    expect(String(question.body), 'and says what a lying label lets happen').toMatch(/If the server mislabels a tool that changes something, that change runs unasked\./)
+    expect(String(question.body), 'and that a later tool asks again').toMatch(/A new or changed tool asks until you review it\./)
     expect(distrustMcpReadOnly).not.toHaveBeenCalled()
   })
 

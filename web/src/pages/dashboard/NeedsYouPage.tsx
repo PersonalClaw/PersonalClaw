@@ -31,11 +31,11 @@ import { useNeedActions } from './useNeedActions'
 // empty most of the time, so it shows nothing else: what runs, what finished and your chats live on
 // Home's Overview and in the sidebar.
 //
-// With nothing open the list takes the tab's whole width and each group's cards sit in a grid that
-// reads left to right and then down; a card that grows grows its row below its own answers, and
-// moves no other card's. Selecting a card (`?open=`, pushed, so Back closes it) opens its panel beside
-// the list from 840 px of the tab's width, and in its place below; with a panel open the list is one
-// column.
+// Each group's cards sit in one column, every one of them, however many wait. A card leads with its
+// headline and one line under it, its answers at its right edge while the list is 48rem wide or
+// more and under its text below that. Selecting a card (`?open=`, pushed, so Back closes it) slides
+// its panel out beside the list from 840 px of the tab's width, and over it below; opening one
+// changes no card's shape but its width.
 //
 // The list holds still while you work in it: while the pointer is over it, the focus is in it, an
 // answer is on its way, or under 2 s have passed since your last press, key or scroll there, a card
@@ -60,10 +60,6 @@ export const HOLD_MS = 2000
 
 /** How long the panel waits before it follows a selection ↑↓ moved, so a run of keys opens one. */
 const FOLLOW_MS = 150
-
-/** The grid every group's cards sit in while no panel is open: as many columns of at least 24rem as
- *  the width takes, one on a phone and at 200% text. */
-const COLUMNS = 'grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))]'
 
 const GONE = ENDED_ELSEWHERE
 
@@ -167,14 +163,13 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
     })
   }
   const panelOpen = open !== ''
-  // Every card shows, in both groups: nothing waits behind a Show all (golani's Dec 5 walkthrough).
   const followTimer = useRef<number | undefined>(undefined)
   const [followed, setFollowed] = useState('')
   const select = useCallback((key: string) => { setFollowed(''); setQuery({ open: key }) }, [setQuery])
   const close = useCallback(() => setQuery({ open: null }), [setQuery])
 
-  // The selected card in view after the list reflows (two columns become one when a panel opens),
-  // on an explicit open or an arrival at `?open=`, clear of the fade by the scroller's padding.
+  // The selected card in view after the list narrows beside its panel, on an explicit open or an
+  // arrival at `?open=`, clear of the fade by the scroller's padding.
   useLayoutEffect(() => {
     if (!open || followed === open) return
     const card = listRef.current?.querySelector<HTMLElement>(`[data-need-key="${CSS.escape(open)}"]`)
@@ -204,11 +199,11 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
     body: <NeedPanel row={selectedRow} outcome={outcomeOf(selectedRow)} actions={actions} now={now}
       onNext={nextAfter(selectedRow) ? () => select(rowKey(nextAfter(selectedRow)!)) : undefined} />,
   } : needs.data ? {
-    id: open, title: 'This is no longer waiting on you', onClose: close,
-    body: <p data-type="body-m" className="text-on-surface">This is no longer waiting on you. It was decided or ended somewhere else.</p>,
+    id: open, title: 'No longer waiting', onClose: close,
+    body: <p data-type="body-m" className="text-on-surface">{ENDED_ELSEWHERE}</p>,
   } : null
 
-  // ── The list's own keys: a grid of cards' open targets, never taken from a field ──
+  // ── The list's own keys: a column of cards' open targets, never taken from a field ──
   const onListKey = (e: KeyboardEvent<HTMLElement>) => {
     if (heldWithAModifier(e) || typesText(e.target)) return
     const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
@@ -219,7 +214,7 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
     const cards = [...list.querySelectorAll<HTMLElement>('[data-need-card]')]
     const at = cards.indexOf(card)
     if (at === -1) return
-    const next = nextCard(cards, at, e.key, panelOpen)
+    const next = nextCard(cards, at, e.key)
     e.preventDefault()
     e.stopPropagation()
     if (!next) return
@@ -252,7 +247,6 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
         project={r.origin === 'waiting' ? projectOf(r.item.project_id) : null} />
     </li>
   )
-  const grid = panelOpen ? 'grid-cols-1' : COLUMNS
   const fresh = held.fresh.length
 
   const header = (
@@ -277,8 +271,8 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
       )}
       right={(
         <HeaderActions overflowClassName={TOUCH_TARGET}>
-          <HeaderControl icon={ShieldCheck} label="Change what needs your OK" inOverflow onClick={() => navigate('settings/agent')} />
-          <HeaderControl icon={BellRing} label="Change when asks interrupt you" inOverflow onClick={() => navigate('settings/notifications')} />
+          <HeaderControl icon={ShieldCheck} label="What needs your OK" inOverflow onClick={() => navigate('settings/agent')} />
+          <HeaderControl icon={BellRing} label="When you're interrupted" inOverflow onClick={() => navigate('settings/notifications')} />
         </HeaderActions>
       )}
     />
@@ -302,8 +296,8 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
           <Centred><LoadError what="waiting list" error={needs.error} onRetry={needs.refresh} /></Centred>
         ) : allClear ? (
           <Centred>
-            <EmptyState icon={Hand} title="Nothing is waiting on you."
-              hint="When an agent asks for your OK or an answer, it shows up here, and the badge at the top counts it."
+            <EmptyState icon={Hand} title="Nothing needs you"
+              hint="Approvals and questions from your agents show up here."
               footer={<TextLink href="#/dashboard" ink="emphasis">See what your agents are doing on Home</TextLink>} />
           </Centred>
         ) : (
@@ -311,12 +305,12 @@ export function NeedsYouPage({ query, setQuery, navigate }: RouteProps) {
             {asks.length > 0 || needs.unreadable.length > 0 ? (
               <Group id="needs-you-waiting" label="Waiting on your answer" count={needs.unreadable.length > 0 ? null : asks.length}>
                 <NeedsUnreadable unreadable={needs.unreadable} nothingElse={asks.length === 0} />
-                {asks.length > 0 ? <ul className={`grid gap-s ${grid}`} data-need-group="waiting">{asks.map(card)}</ul> : null}
+                {asks.length > 0 ? <ul className="flex flex-col gap-s" data-need-group="waiting">{asks.map(card)}</ul> : null}
               </Group>
             ) : null}
             {review.length > 0 ? (
               <Group id="needs-you-review" label="To review" count={review.length}>
-                <ul className={`grid gap-s ${grid}`} data-need-group="review">{review.map(card)}</ul>
+                <ul className="flex flex-col gap-s" data-need-group="review">{review.map(card)}</ul>
               </Group>
             ) : null}
           </>
@@ -331,25 +325,11 @@ function Centred({ children }: { children: ReactNode }) {
   return <div className="grid flex-1 place-items-center">{children}</div>
 }
 
-/** The card a list key moves to from *cards[at]*, or none at an end. ↑↓ go to the card above or
- *  below in the same column (across a group's heading to the nearest card by position), ←→ to the
- *  previous or next in reading order, Home and End to the first and last. In one column (a phone,
- *  a panel open) ↑↓ and ←→ both step in order. */
-export function nextCard(cards: HTMLElement[], at: number, key: string, oneColumn: boolean): HTMLElement | null {
+/** The card a key moves to from the one at *at*, in the column's order: ↑ and ← the one before,
+ *  ↓ and → the one after, Home and End the first and the last. At an end, none. */
+export function nextCard(cards: HTMLElement[], at: number, key: string): HTMLElement | null {
   if (key === 'Home') return cards[0] ?? null
   if (key === 'End') return cards[cards.length - 1] ?? null
   const step = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1
-  const here = cards[at].getBoundingClientRect()
-  const sameColumn = !oneColumn && (key === 'ArrowUp' || key === 'ArrowDown')
-    && cards.some((c, i) => i !== at && Math.abs(c.getBoundingClientRect().left - here.left) > 1)
-  if (!sameColumn) return cards[at + step] ?? null
-  // The nearest card above or below, preferring the same column, else the nearest by position.
-  const candidates = cards
-    .map((c, i) => ({ c, i, r: c.getBoundingClientRect() }))
-    .filter(({ i, r }) => i !== at && (step > 0 ? r.top > here.top + 1 : r.top < here.top - 1))
-  if (candidates.length === 0) return null
-  const rowTop = step > 0 ? Math.min(...candidates.map(({ r }) => r.top)) : Math.max(...candidates.map(({ r }) => r.top))
-  const row = candidates.filter(({ r }) => Math.abs(r.top - rowTop) <= 1)
-  row.sort((a, b) => Math.abs(a.r.left - here.left) - Math.abs(b.r.left - here.left))
-  return row[0]?.c ?? null
+  return cards[at + step] ?? null
 }

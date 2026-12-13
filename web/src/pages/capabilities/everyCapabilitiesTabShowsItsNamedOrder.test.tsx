@@ -51,7 +51,7 @@ function Capabilities() {
     : r.route === 'prompts' ? <PromptsSection {...r} />
     : r.route === 'apps' ? <AppsSection {...r} />
     : <AgentsSection {...r} />
-  return <CapabilitiesSection route={r.route} query={r.query} navigate={r.navigate} fallback={<p>Loading</p>}>{page}</CapabilitiesSection>
+  return <CapabilitiesSection route={r.route} navigate={r.navigate} fallback={<p>Loading</p>}>{page}</CapabilitiesSection>
 }
 
 beforeEach(() => {

@@ -73,9 +73,9 @@ afterEach(() => { vi.restoreAllMocks() })
 const page = () => screen.getByRole('region', { name: 'Needs you' })
 const asks = () => screen.getByRole('region', { name: /^Waiting on your answer/ })
 const review = () => screen.getByRole('region', { name: /^To review/ })
+const cards = (group: HTMLElement) => within(group).getAllByRole('button', { name: /^Show the details of / })
 /** The first group, once the list has been read and drawn. */
 const asksDrawn = () => screen.findByRole('region', { name: /^Waiting on your answer/ })
-const cards = (group: HTMLElement) => within(group).getAllByRole('button', { name: /^Show the details of / })
 
 describe('one page, one list', () => {
   it('has one h1, and nothing but what waits: no greeting, View switch, New chat, runs, chats or suggestions', async () => {
@@ -144,14 +144,14 @@ describe('every state', () => {
     const busy = await within(page()).findByRole('status', { busy: true })
     expect(busy).toHaveAttribute('aria-busy', 'true')
     await waitFor(() => expect(waiting).toHaveBeenCalled())
-    expect(screen.queryByText('Nothing is waiting on you.'), 'the waiting list alone is not the whole set').toBeNull()
+    expect(screen.queryByText('Nothing needs you'), 'the waiting list alone is not the whole set').toBeNull()
     await act(async () => { answer([]) })
-    expect(await screen.findByText('Nothing is waiting on you.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing needs you')).toBeInTheDocument()
   })
 
   it('all clear: says so, centred, with the way to Home, and draws no group', async () => {
     render(<NeedsYouHarness />)
-    expect(await screen.findByText('Nothing is waiting on you.')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing needs you')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See what your agents are doing on Home' })).toHaveAttribute('href', '#/dashboard')
     expect(screen.queryByRole('region', { name: /^Waiting on your answer|^To review/ })).toBeNull()
   })
@@ -160,7 +160,7 @@ describe('every state', () => {
     waiting.mockRejectedValue(new Error('gateway unreachable'))
     render(<NeedsYouHarness />)
     expect(await within(page()).findByRole('alert')).toHaveTextContent(/gateway unreachable/)
-    expect(screen.queryByText('Nothing is waiting on you.')).toBeNull()
+    expect(screen.queryByText('Nothing needs you')).toBeNull()
   })
 
   it('recovered: Try again reads it again, and the list comes back', async () => {
@@ -176,8 +176,8 @@ describe('every state', () => {
     waiting.mockResolvedValue(waitingList([], ['gate', 'approval']))
     render(<NeedsYouHarness />)
     expect(await within(await asksDrawn()).findByText(/Could not read workflow runs, approvals: what they hold may be waiting on you/)).toBeInTheDocument()
-    expect(within(asks()).getByText('Nothing else is waiting on you.')).toBeInTheDocument()
-    expect(screen.queryByText('Nothing is waiting on you.')).toBeNull()
+    expect(within(asks()).getByText('Nothing else needs you.')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing needs you')).toBeNull()
     // A count that leaves out what could not be read is no count.
     expect(within(asks()).queryByText(/\d/, { selector: '[data-group-count]' })).toBeNull()
   })
@@ -187,7 +187,7 @@ describe('every state', () => {
     render(<NeedsYouHarness />)
     expect(await within(await asksDrawn()).findByText(/Could not read workflow runs: what they hold may be waiting on you/)).toBeInTheDocument()
     expect(within(asks()).getByRole('group', { name: /Permission needed to run/ })).toBeInTheDocument()
-    expect(within(asks()).queryByText('Nothing else is waiting on you.')).toBeNull()
+    expect(within(asks()).queryByText('Nothing else needs you.')).toBeNull()
   })
 
   it('offline: says what it shows was loaded before, and turns every answer off with why', async () => {
@@ -205,7 +205,7 @@ describe('every state', () => {
     waiting.mockResolvedValue(waitingList([waitingItem()]))
     render(<NeedsYouHarness />)
     await userEvent.click(await within(page()).findByRole('button', { name: /^Allow/ }))
-    expect(await within(page()).findByText('It is no longer waiting: it was decided or ended somewhere else.')).toBeInTheDocument()
+    expect(await within(page()).findByText('It was decided or ended somewhere else.')).toBeInTheDocument()
     expect(within(page()).queryByRole('button', { name: /^Allow/ })).toBeNull()
   })
 
@@ -222,13 +222,13 @@ describe('every state', () => {
 
   it('a gone ?open= says it is no longer waiting, in the panel', async () => {
     render(<NeedsYouHarness query={{ open: 'waiting:approval:gone' }} />)
-    const pane = await screen.findByRole('region', { name: 'This is no longer waiting on you' })
+    const pane = await screen.findByRole('region', { name: 'No longer waiting' })
     expect(within(pane).getByText(/It was decided or ended somewhere else/)).toBeInTheDocument()
   })
 
   it('a frame that something waits reads the list again, and the new ask shows', async () => {
     render(<NeedsYouHarness />)
-    await screen.findByText('Nothing is waiting on you.')
+    await screen.findByText('Nothing needs you')
     waiting.mockResolvedValue(waitingList([waitingItem()]))
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {

@@ -95,7 +95,7 @@ describe('a server that waits for your Allow', () => {
     expect(screen.getByRole('button', { name: 'Allow notes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enable server notes' })).toBeInTheDocument()
     // One sentence says why it has no tools: the line above, not a second box beneath it.
-    expect(screen.queryByText('No tools exposed yet.')).toBeNull()
+    expect(screen.queryByText('No tools yet.')).toBeNull()
   })
 
   it('asks with what the server runs, and sends the yes only after it', async () => {

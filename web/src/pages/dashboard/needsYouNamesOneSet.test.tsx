@@ -95,23 +95,23 @@ describe('§1 "nothing waiting on you" is said only by the surface that read the
 
   it('and its all-clear sentence is the only one, said only when no source went unread', () => {
     const src = page()
-    expect(src).toMatch(/["']Nothing is waiting on you\.["']/)
+    expect(src).toMatch(/["']Nothing needs you["']/)
     // The sentence for a list some source of which could not be read is a narrower one, said by
     // the one component that names the unread sources, and it can name a project, for a project's page.
     expect(src).toMatch(/<NeedsUnreadable unreadable=\{needs\.unreadable\}/)
     const unread = cards()
     expect(unread).toMatch(/if \(unreadable\.length === 0\) return null/)
-    expect(unread).toMatch(/project \? `Nothing else in \$\{project\} is waiting on you\.` : 'Nothing else is waiting on you\.'/)
+    expect(unread).toMatch(/project \? `Nothing else in \$\{project\} needs you\.` : 'Nothing else needs you\.'/)
     expect(
-      phraseSites(/nothing (is )?waiting on you/i).filter((rel) => rel.startsWith('pages/dashboard/')),
+      phraseSites(/nothing (is )?waiting on you|nothing needs you/i).filter((rel) => rel.startsWith('pages/dashboard/')),
       'a dashboard surface that did not read the whole set claims nothing waits',
     ).toEqual(['pages/dashboard/NeedsYouPage.tsx'])
     expect(
-      phraseSites(/nothing (is )?waiting on you/i).filter((rel) => rel.startsWith('app/')),
+      phraseSites(/nothing (is )?waiting on you|nothing needs you/i).filter((rel) => rel.startsWith('app/')),
       'the shell says it only for ⌘⌥A, from the whole read',
     ).toEqual(['app/App.tsx'])
     // ⌘⌥A says nothing waits only when every source was read: an unread one is said first.
-    expect(app()).toMatch(/unreadNeedsYou\(read\) \|\| 'Nothing is waiting on you\.'/)
+    expect(app()).toMatch(/unreadNeedsYou\(read\) \|\| 'Nothing needs you\.'/)
   })
 })
 

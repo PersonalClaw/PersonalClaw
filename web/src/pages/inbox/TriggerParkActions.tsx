@@ -46,12 +46,12 @@ export function TriggerParkActions({ item, onChanged }: { item: InboxItem; onCha
       setDone(
         held
           ? !approved
-            ? 'Declined. That fire did not run.'
+            ? 'Denied. That fire did not run.'
             : res.ok
               ? 'Ran it — see its history for what it did.'
               : `Ran it, and it ${res.result ?? 'did not finish'}.`
           : !approved
-          ? 'Declined. It asks again the next time it stops.'
+          ? 'Denied. It asks again next time it stops.'
           : res.waiting
             ? 'Ran it again, and it stopped for you again — its new question is in your Inbox.'
             : res.ok

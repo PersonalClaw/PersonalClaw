@@ -273,6 +273,8 @@ export const SHIPPED_ROUTES: readonly ShippedRoute[] = [
   { route: 'library?q=backup', from: ['documented'] },
   { route: 'library?layout=grid', from: ['documented'] },
   // The Power user view's tabs, each at its own address (a link shows its tab whatever the setting).
+  // More: the Power user view's switch and its tabs (each tab below opens it).
+  { route: 'library?view=more', from: ['documented'] },
   { route: 'library?view=graph', from: ['documented'] },
   { route: 'library?view=tags', from: ['documented'] },
   { route: 'library?view=conflicts', from: ['documented'] },
@@ -348,7 +350,7 @@ export const SHIPPED_ROUTES: readonly ShippedRoute[] = [
   { route: 'memory?tab=settings&pref=pref.tone', from: ['documented'] },
 
   // ── Capabilities ──────────────────────────────────────────────────────────────────────────────
-  // Each tab keeps its page's address; the Store is the Apps page's store view (below).
+  // Each tab keeps its page's address; the Store is the Apps page's store view at `#/store` (below).
   { route: 'agents/new', from: ['documented'] },
   { route: `agents?open=native%3A${S.agent}`, from: ['documented'] },
   { route: `tools?q=${S.server}`, from: ['gateway'] },
@@ -368,10 +370,13 @@ export const SHIPPED_ROUTES: readonly ShippedRoute[] = [
   { route: `workflows/defs/${S.workflow}/edit?from=2`, from: ['documented'] },
 
   // ── Apps ──────────────────────────────────────────────────────────────────────────────────────
-  { route: 'apps?view=store', from: ['palette', 'documented'] },
+  // The Store left the Apps page's address for its own; the old one lands there (`appRoutes.tsx`).
+  { route: 'apps?view=store', from: ['documented'], lands: 'store' },
   { route: 'apps?view=native', from: ['documented'] },
-  { route: 'apps?view=store&stag=search', from: ['documented'] },
-  { route: 'apps?view=store&stag=ocr', from: ['gateway'] },
+  { route: 'apps?view=store&stag=search', from: ['documented'], lands: 'store?stag=search' },
+  { route: 'apps?view=store&stag=ocr', from: ['gateway'], lands: 'store?stag=ocr' },
+  { route: 'store', from: ['router', 'palette', 'deep-link'], since: UNRELEASED },
+  { route: 'store?stag=search', from: ['documented'] },
   { route: `app/${S.app}`, from: ['palette', 'documented'] },
 
   // ── Loops and code ────────────────────────────────────────────────────────────────────────────

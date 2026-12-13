@@ -25,9 +25,11 @@
   - 'button "Theme: <theme> — switch to <theme>"'
   - button "Choose a model"
   - radiogroup "Library":
-    - radio "Library"
+    - radio "Artifacts"
     - radio "Memory" [checked]
     - radio "Files"
+    - radio "Apps"
+    - radio "More"
   - heading "Memory" [level=#]
   - radiogroup "Memory view":
     - radio "Studio"

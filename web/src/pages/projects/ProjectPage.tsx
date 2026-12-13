@@ -32,7 +32,7 @@ import { TOUCH_TARGET } from '../../ui/Toggle'
 import { TopBar } from '../../ui/TopBar'
 import { WorkspacePicker } from '../code/WorkspacePicker'
 import { useNeedActions } from '../dashboard/useNeedActions'
-import { NeedDetail, needName, rowKey } from '../dashboard/NeedCards'
+import { ENDED_ELSEWHERE, NeedDetail, needName, rowKey } from '../dashboard/NeedCards'
 import { TaskList } from '../tasks/TasksSection'
 import { TaskCreateForm } from '../tasks/TaskCreatePage'
 import { TaskDetail } from '../tasks/TaskDetail'
@@ -398,7 +398,7 @@ function ProjectOverview({ id, project, cached, projects, navigate, query, setQu
         const row = needRows.find((r) => rowKey(r) === `need:${detail.key}` || r.key === detail.key)
         return { id: `need:${detail.key}`, title: row ? needName(row) : 'Needs you', label: 'detail', onClose: closeDetail,
           body: row ? <NeedDetail row={row} outcome={outcomes[row.key]} actions={actions} now={now} />
-            : <Gone text="This is no longer waiting on you." onClose={closeDetail} /> }
+            : <Gone text={ENDED_ELSEWHERE} onClose={closeDetail} /> }
       }
       case 'task': {
         // Only one of this project's own tasks opens here: another project's would draw its Edit and

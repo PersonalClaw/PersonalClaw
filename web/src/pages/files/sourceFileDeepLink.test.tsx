@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 describe('Files source-file deep link (#351)', () => {
-  it('opens the file named by ?file as the active tab', async () => {
+  it('opens the file named by ?file in the panel', async () => {
     render(
       <FilesSection
         sub=""
@@ -53,8 +53,8 @@ describe('Files source-file deep link (#351)', () => {
       />,
     )
 
-    const tab = await screen.findByRole('tab', { name: /q3 review\.md/i })
-    expect(tab).toHaveAttribute('aria-selected', 'true')
+    // One file open: the panel beside the explorer is named by it (a strip of tabs shows from two).
+    expect(await screen.findByRole('region', { name: /q3 review\.md/i })).toBeInTheDocument()
     await waitFor(() => expect(mocks.fileRead).toHaveBeenCalledWith(SOURCE, true))
   })
 })

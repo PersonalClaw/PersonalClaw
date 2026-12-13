@@ -196,7 +196,7 @@ export function Toaster({ children }: { children?: ReactNode } = {}) {
               // A flicked toast leaves on the gesture's own accelerating curve; one that
               // simply timed out keeps the calmer spring.
               exit={{ opacity: 0, x: 80, scale: 0.9, transition: flicked?.id === t.id ? flicked.transition : spring.spatialFast }}
-              transition={spring.spatialDefault}
+              transition={spring.settle}
               className="glass pointer-events-auto flex cursor-grab items-start gap-s rounded-lg px-m py-s active:cursor-grabbing"
             >
               <Icon size={16} className={`mt-0.5 shrink-0 ${TONES[t.level]}`} />

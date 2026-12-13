@@ -88,16 +88,13 @@ export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onCh
 
       {open && <div className="mt-s rounded-lg bg-surface-container px-m py-m">
         <p data-type="body-s" className="text-on-surface-low leading-relaxed">
-          Every tool schema an agent carries costs context on every turn. Groups let a
-          session load only the groups it needs and pick up the rest on demand — the
-          agent activates them itself mid-task.{' '}
+          Fewer tools loaded means less context used on every turn.{' '}
           {data.enabled
-            ? 'Chat keeps every group loaded; background, autonomous, and subagent runs start focused.'
-            : 'Currently off: every session loads every group.'}
+            ? 'Chats load every group. Background runs and subagents start with fewer and load more as they need them.'
+            : 'Off: everything loads every group.'}
         </p>
         <p data-type="caption" className="mt-2 text-on-surface-low leading-relaxed">
-          Nothing is ever unavailable — a tool stays callable by name even when its
-          group is not loaded, and the agent can search across all of them.
+          Every tool stays available.
         </p>
 
         <div className="mt-m flex flex-wrap gap-1.5">
@@ -128,8 +125,7 @@ export function ToolGroupsTile({ data, onChanged }: { data: ToolGroupsData; onCh
             </div>
             {!data.enabled && (
               <p className="mb-s text-on-surface-low" data-type="caption">
-                Groups are off, so every surface currently starts with every group. Turning them on
-                would apply the defaults below.
+                Off: everything loads every group. Turning groups on applies the defaults below.
               </p>
             )}
             <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>

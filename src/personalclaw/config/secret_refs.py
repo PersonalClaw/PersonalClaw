@@ -742,7 +742,7 @@ def resolve_provider_records(records: Any) -> list[dict[str, Any]]:
 # ``DATABASE_URL`` carries a password, ``NOTION_INTEGRATION`` is a token, ``GH_PAT`` matches no
 # credential noun. A name rule that misses leaves the secret in plaintext in every export, silently;
 # storing a value that was not secret costs only that it stays on this machine. So every value is
-# stored, except a variable named in the spec's ``plainEnv`` list (the Add form's "Plain values"
+# stored, except a variable named in the spec's ``plainEnv`` list (the Add form's "Other variables"
 # field), which stays inline and travels with an export — unless its name is credential-shaped,
 # which no marking overrides. Header values are always stored: headers are how a remote server
 # authenticates, and nothing in the product writes a plain one.

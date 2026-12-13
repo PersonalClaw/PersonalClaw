@@ -212,4 +212,6 @@ def test_the_tile_no_longer_hides_the_defaults_while_disabled():
     # …and the tense is carried by the heading, so the disabled state does not read as a claim
     # about what is happening now.
     assert "What each surface would start with" in tile
-    assert "Groups are off, so every surface currently starts with every group" in tile
+    assert (
+        "Off: everything loads every group. Turning groups on applies the defaults below." in tile
+    )

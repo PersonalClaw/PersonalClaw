@@ -35,7 +35,7 @@ import { nextRun } from '../pages/library/setup/reportDraft'
  *  `back=project:<id>`, and for an item in that project About's Project row is the name alone and
  *  More has no Open project row. Ask about this stays an unbound investigate chat in both places.
  *  `phoneSheet` opens its Use in chat and More menus as phone sheets from 320 to 768 px. */
-export function LibraryPreview({ item, actions, phoneSheet = false, foot = false, detail }: {
+export function LibraryPreview({ item, actions, phoneSheet = false, foot = false, detail, titled = true }: {
   /** The thing, as `GET /api/library` answers it. */
   item: LibraryItem
   /** What its menus do, and where they go (`libraryActions.ActionInputs`): the host's navigation,
@@ -49,6 +49,9 @@ export function LibraryPreview({ item, actions, phoneSheet = false, foot = false
   /** The Power user view's detail rows in About. Unset, the preview reads the library's own setting,
    *  so a project's page shows them while the view is on, as the library does. */
   detail?: boolean
+  /** The preview draws its title and its own padding. Off where a host's panel already names it in
+   *  its header and pads its body (the Library's side panel). */
+  titled?: boolean
 }) {
   const power = usePowerUserView()
   const details = detail ?? power.stored
@@ -73,12 +76,16 @@ export function LibraryPreview({ item, actions, phoneSheet = false, foot = false
     </div>
   )
   return (
-    <section aria-labelledby={`lib-preview-${item.ref}`} className="flex min-h-0 flex-col gap-m p-l">
+    // Untitled, it is part of the host's named region, so it names no region of its own.
+    <section aria-labelledby={titled ? `lib-preview-${item.ref}` : undefined}
+      className={`flex min-h-0 flex-col gap-m${titled ? ' p-l' : ''}`}>
       <header className="flex flex-col gap-xs">
-        <div className="flex items-start gap-s">
-          <h2 id={`lib-preview-${item.ref}`} data-type="title-l" className="min-w-0 flex-1 text-on-surface">{title}</h2>
-          {foot && <MoreMenu title={title} rows={more} phoneSheet={phoneSheet} />}
-        </div>
+        {titled || foot ? (
+          <div className="flex items-start gap-s">
+            {titled && <h2 id={`lib-preview-${item.ref}`} data-type="title-l" className="min-w-0 flex-1 text-on-surface">{title}</h2>}
+            {foot && <MoreMenu title={title} rows={more} phoneSheet={phoneSheet} />}
+          </div>
+        ) : null}
         {meta && <p data-type="caption" className="text-on-surface-low">{meta}</p>}
         {!foot && bar}
       </header>

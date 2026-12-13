@@ -45,11 +45,13 @@ export function PathBar({ value, onNavigate }: { value: string; onNavigate: (pat
 
   return (
     <div ref={boxRef} className="relative">
-      <div className="flex items-center gap-1.5 rounded-md bg-surface-high px-2.5 h-8 focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary">
+      {/* 44 px tall under 1024 px, where Files is the page on a tablet or a phone; the input fills it, so the
+          whole bar is what a finger presses. */}
+      <div className="flex items-center gap-1.5 rounded-md bg-surface-high px-2.5 h-8 max-lg:h-11 focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary">
         <Folder size={13} className="shrink-0 text-on-surface-low" />
         <input value={draft} onChange={(e) => { setDraft(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={onKey}
           name="workspace-path" aria-label="Go to path"
-          placeholder="Go to path…" className="min-w-0 flex-1 bg-transparent font-mono text-[0.75rem] text-on-surface placeholder:text-on-surface-low outline-none" />
+          placeholder="Go to path…" className="min-w-0 flex-1 self-stretch bg-transparent font-mono text-[0.75rem] text-on-surface placeholder:text-on-surface-low outline-none" />
         <CornerDownLeft size={12} className="shrink-0 text-on-surface-low opacity-50" />
       </div>
       {open && suggestions.length > 0 && (

@@ -20,7 +20,7 @@ is "how should this move?" and not "what am I in?".
 | `physics.snappy` | controls, chevrons, press + hover feedback, small state flips | quick, barely overshoots | 520 / 30 → 46 |
 | `physics.smooth` | **the default.** Anything where nothing argues for another tier | critically damped, no wobble | 320 / 34 → 38 |
 | `physics.fluid` | large surfaces, layout shifts, cards promoting, morphs | liquid, generous settle | 180 / 26 → 34 |
-| `physics.playful` | the ~3–4 *earned* personality moments — a success bloom, a sheet. Never a menu, a list or a count: those repeat too often to bounce | the most overshoot | 420 / 14 → 41 |
+| `physics.playful` | the ~3–4 *earned* personality moments — a success bloom, something the person threw or dragged. Never a menu, a list or a count: those repeat too often to bounce. Never a dialog, a confirm or a toast: those settle (`spring.settle`, below) | the most overshoot | 420 / 14 → 41 |
 
 ```tsx
 import { physics } from '../design/motion'
@@ -33,7 +33,9 @@ playful moment, the next one on that surface is `snappy` or `smooth`.
 
 ### The other family, and there are only two
 
-`spring` holds the raw tiers: `spatialDefault` / `spatialFast` / `spatialSlow`, and
+`spring` holds the raw tiers: `spatialDefault` / `spatialFast` / `spatialSlow`, `settle` (a dialog,
+a confirm, a toast or a switch coming to rest: critically damped, response 0.3 s, never past its
+place; the UI review's F1), and
 `spring.effects` — the critically damped transition for **opacity, colour, and content**. A
 fade never springs, so a fade never takes a `physics` preset.
 

@@ -101,7 +101,7 @@ describe('an approval', () => {
     render(<NeedsYouHarness />)
     await userEvent.click(within(await card('write_file')).getByRole('button', { name: /^Allow write_file/ }))
     await waitFor(() => expect(resolveApproval).toHaveBeenCalledWith('loop-0a1b2c3d:req-1', 'approve'))
-    expect(await within(needsYou()).findByText('Approved.')).toBeTruthy()
+    expect(await within(needsYou()).findByText('Allowed.')).toBeTruthy()
   })
 
   it('Deny sends the reject', async () => {
@@ -118,7 +118,7 @@ describe('an approval', () => {
     const allow = () => within(needsYou()).getByRole('button', { name: /^Allow write_file/ })
     await card('write_file')
     await userEvent.click(allow())
-    expect(await within(needsYou()).findByText(/Could not approve this: the gateway is restarting\. Nothing was recorded/)).toBeTruthy()
+    expect(await within(needsYou()).findByText(/Couldn't allow this: the gateway is restarting\. Nothing changed/)).toBeTruthy()
     await userEvent.click(allow())
     await waitFor(() => expect(resolveApproval).toHaveBeenCalledTimes(2))
   })
@@ -156,7 +156,7 @@ describe('a run’s gate', () => {
     waiting.mockResolvedValue(waitingList([gateItem()]))
     render(<NeedsYouHarness />)
     await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Hold: / }))
-    expect(await within(needsYou()).findByText(/Could not send that answer: the run moved on/)).toBeTruthy()
+    expect(await within(needsYou()).findByText(/Couldn't send that answer: the run moved on/)).toBeTruthy()
     expect(within(needsYou()).getByRole('button', { name: /^Hold: / })).toBeEnabled()
   })
 
@@ -183,7 +183,7 @@ describe('a run’s gate', () => {
   it('a confirmation is answered at its confirm route, with a verb', async () => {
     waiting.mockResolvedValue(waitingList([gateItem({ kind: 'approval', prompt: 'Send the email?' })]))
     render(<NeedsYouHarness />)
-    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Approve/ }))
+    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Allow/ }))
     await waitFor(() => expect(confirmWorkflowRun).toHaveBeenCalledWith('run-77', { verb: 'approve', resume_token: 'tok-9' }))
     expect(resumeWorkflowRun).not.toHaveBeenCalled()
   })
@@ -207,19 +207,19 @@ describe('the other asks', () => {
     })]))
     render(<NeedsYouHarness />)
     expect(await within(needsYou()).findByText('Check my balance')).toBeTruthy()
-    await userEvent.click(within(needsYou()).getByRole('button', { name: /^Approve/ }))
+    await userEvent.click(within(needsYou()).getByRole('button', { name: /^Allow/ }))
     await waitFor(() => expect(answerTriggerPark).toHaveBeenCalledWith('t1', { resume_token: 'pk', answer: true }))
-    expect(await within(needsYou()).findByText(/Could not send that answer: the trigger was edited since it asked/)).toBeTruthy()
-    expect(within(needsYou()).getByRole('button', { name: /^Approve/ })).toBeEnabled()
+    expect(await within(needsYou()).findByText(/Couldn't send that answer: the trigger was edited since it asked/)).toBeTruthy()
+    expect(within(needsYou()).getByRole('button', { name: /^Allow/ })).toBeEnabled()
   })
 
-  it('a browser grant is allowed or refused at its own route', async () => {
+  it('a browser grant is allowed or denied at its own route', async () => {
     waiting.mockResolvedValue(waitingList([waitingItem({
       id: 'browse_grant:g1', kind: 'browse_grant', work: '', session: '', brief: { task: 'Order the groceries', scope: 'shop.example' },
       answer: { method: 'POST', path: '/api/browse/grants/g1/{answer}', takes: ['approve', 'reject'], body: {} }, route: '#/dashboard',
     })]))
     render(<NeedsYouHarness />)
-    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Refuse: Order the groceries/ }))
+    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Deny: Order the groceries/ }))
     await waitFor(() => expect(browseGrantResolve).toHaveBeenCalledWith('g1', 'reject'))
   })
 
@@ -251,6 +251,7 @@ describe('the other asks', () => {
     expect(within(needsYou()).getByRole('button', { name: /^Skip: Which branch\?/ })).toBeTruthy()
     expect(within(needsYou()).getByRole('button', { name: /^Launch: / })).toBeTruthy()
     expect(within(needsYou()).queryAllByRole('button', { name: /^(Approve|Allow|Deny)/ })).toEqual([])
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
   })
 })
 
@@ -292,7 +293,7 @@ describe('a skill proposal and a note, after every waiting item', () => {
     skillProposals.mockResolvedValue({ proposals: [WRITEUP], lastReview: null })
     render(<NeedsYouHarness />)
     await userEvent.click(await within(needsYou()).findByRole('button', { name: new RegExp(`^Accept: ${proposalTitle(WRITEUP)}`) }))
-    expect(await within(needsYou()).findByText(/Could not accept this proposal: the skill folder is read-only/)).toBeTruthy()
+    expect(await within(needsYou()).findByText(/Couldn't accept this proposal: the skill folder is read-only/)).toBeTruthy()
     expect(within(needsYou()).getByRole('button', { name: new RegExp(`^Reject: ${proposalTitle(WRITEUP)}`) })).toBeEnabled()
   })
 
@@ -311,7 +312,7 @@ describe('a skill proposal and a note, after every waiting item', () => {
 
     acceptSkillProposal.mockRejectedValueOnce(new ApiError('This proposal was already answered somewhere else.', 404, 'skill_proposal_gone'))
     await userEvent.click(await accept())
-    expect(await within(needsYou()).findByText('It is no longer waiting: it was decided or ended somewhere else.')).toBeTruthy()
+    expect(await within(needsYou()).findByText('It was decided or ended somewhere else.')).toBeTruthy()
   })
 })
 
@@ -333,6 +334,7 @@ describe('an item is answered on its own route alone', () => {
     for (const verb of [/^Allow/, /^Deny/, /^Approve/, /^Decline/, /^Confirm/]) {
       expect(within(needsYou()).queryByRole('button', { name: verb })).toBeNull()
     }
+    expect(needsYou().querySelectorAll('[data-yes-no]'), 'no yes/no pair, whatever its words').toHaveLength(0)
     expect(resolveApproval).not.toHaveBeenCalled()
     expect(browseGrantResolve).not.toHaveBeenCalled()
     expect(confirmWorkflowRun).not.toHaveBeenCalled()

@@ -47,7 +47,7 @@ function Capabilities() {
     : r.route === 'prompts' ? <PromptsSection {...r} />
     : r.route === 'apps' ? <AppsSection {...r} />
     : <AgentsSection {...r} />
-  return <CapabilitiesSection route={r.route} query={r.query} navigate={r.navigate} fallback={<p>Loading</p>}>{page}</CapabilitiesSection>
+  return <CapabilitiesSection route={r.route} navigate={r.navigate} fallback={<p>Loading</p>}>{page}</CapabilitiesSection>
 }
 
 const DISCLOSURE: AppDisclosure = {
@@ -268,7 +268,7 @@ describe('the header holds the tab’s controls, the one that adds last', () => 
   it('the Tools header’s `…` holds Re-probe', async () => {
     await open('tools')
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-    expect(screen.getByRole('button', { name: 'Re-probe MCP servers' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Re-probe tool servers' })).toBeTruthy()
   })
 
   it('the Store header’s `…` holds Manage Sources, and opens them', async () => {

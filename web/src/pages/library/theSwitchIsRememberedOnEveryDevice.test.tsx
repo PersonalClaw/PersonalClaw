@@ -40,13 +40,14 @@ const mount = (query: Record<string, string> = {}) => {
 
 describe('the switch is remembered on every device', () => {
   it('🔑 pressing it writes the setting, and a second browser reads it', async () => {
-    mount()
-    await screen.findByRole('button', { name: /^Router manual/ })
+    // The switch is More's (the Library's More tab), so it is pressed there.
+    mount({ view: 'more' })
+    await screen.findByRole('heading', { level: 1, name: 'More' })
     await userEvent.click(screen.getByRole('button', { name: 'Power user view' }))
     await waitFor(() => expect(calls.saveLibrarySettings).toEqual([[{ power_user_view: true }]]))
     // A second browser: nothing kept here, the same gateway.
     cleanup(); resetDataStore(); localStorage.clear(); sessionStorage.clear()
-    mount()
+    mount({ view: 'more' })
     expect(await screen.findByRole('button', { name: 'Power user view', pressed: true })).toBeTruthy()
     expect(screen.getByRole('tablist', { name: 'Library views' })).toBeTruthy()
   })
@@ -67,11 +68,11 @@ describe('the switch is remembered on every device', () => {
     await waitFor(() => expect(screen.queryByText('On for this visit. Your setting is off.')).toBeNull())
   })
 
-  it('🔑 pressing the switch in a visit turns the view off and returns to the list', async () => {
+  it('🔑 pressing the switch in a visit turns the view off and returns to More', async () => {
     const r = mount({ view: 'conflicts' })
     await screen.findByRole('heading', { level: 2, name: 'Conflicts' })
     await userEvent.click(screen.getByRole('button', { name: 'Power user view' }))
-    await waitFor(() => expect(r.state.query.view).toBeUndefined())
+    await waitFor(() => expect(r.state.query.view).toBe('more'))
     expect(calls.saveLibrarySettings).toEqual([[{ power_user_view: false }]])
   })
 })

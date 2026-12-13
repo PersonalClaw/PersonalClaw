@@ -61,14 +61,14 @@ describe('#/tools says a failed MCP read instead of drawing an empty one', () =>
     mockApi({ importableMcp: () => Promise.reject(new TypeError('Failed to fetch')) })
     await mount()
     expect(await screen.findByText(
-      "Couldn't check your other tools for MCP servers to import: the gateway did not answer. Nothing was imported or changed.",
+      "Couldn't look in your other tools: PersonalClaw didn't answer. Nothing changed.",
     )).toBeInTheDocument()
   })
 
   it('a failed server list says so, and draws no MCP server as a native provider', async () => {
     mockApi({ mcpServers: () => Promise.reject(new Error('gateway down')) })
     await mount()
-    expect(await screen.findByText(/^Couldn't read your MCP servers: gateway down\./)).toBeInTheDocument()
+    expect(await screen.findByText(/^Couldn't read your tool servers: gateway down\./)).toBeInTheDocument()
     expect(screen.getByText('read_file')).toBeInTheDocument()
     // With the list unread, `notes` would otherwise be drawn as a native provider group — offering a
     // native provider's switch for an MCP server.
@@ -88,7 +88,7 @@ describe('#/tools says a failed MCP read instead of drawing an empty one', () =>
     await mount()
     const said = await screen.findByText(/^Couldn't read Claude Code's ~\/\.claude\.json/)
     expect(said.textContent).toBe(
-      "Couldn't read Claude Code's ~/.claude.json: it is not valid JSON (line 1, column 91). The MCP servers it holds are not listed until it can be read, and nothing was imported or changed. Fix the file, then try again.",
+      "Couldn't read Claude Code's ~/.claude.json: it is not valid JSON (line 1, column 91). The tool servers it holds are not listed until it can be read, and nothing was imported or changed. Fix the file, then try again.",
     )
     expect(said.closest('[role="status"]'), 'a part of the page, not a page failure').not.toBeNull()
     expect(screen.getByText(/Discovered in other tools \(1\)/), 'what was read is still offered').toBeInTheDocument()

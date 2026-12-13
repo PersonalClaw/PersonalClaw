@@ -102,7 +102,7 @@ describe("a loop's line, on its card with the panel closed", () => {
     render(<NeedsYouHarness />)
     const field = await screen.findByRole('textbox', { name: /^Reply to/ })
     await userEvent.type(field, 'Use the staging key{Enter}')
-    expect(await screen.findByText(/Could not send that answer: the loop is not running/)).toBeInTheDocument()
+    expect(await screen.findByText(/Couldn't send that answer: the loop is not running/)).toBeInTheDocument()
     expect(field).toHaveValue('Use the staging key')
   })
 
@@ -177,7 +177,7 @@ describe('a free-text ask, answered from its peek', () => {
     const pane = await peek('Keep the old page?')
     const field = within(pane).getByRole('textbox', { name: /^Reply to/ })
     await userEvent.type(field, 'Keep it{Enter}')
-    expect(await within(pane).findByText(/Could not send that answer: the loop is not running/)).toBeInTheDocument()
+    expect(await within(pane).findByText(/Couldn't send that answer: the loop is not running/)).toBeInTheDocument()
     expect(field).toHaveValue('Keep it')
   })
 

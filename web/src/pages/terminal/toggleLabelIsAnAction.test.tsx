@@ -18,8 +18,8 @@ import { persistToggleCopy } from '../../lib/persistClaim'
 // user heard the current state plus an instruction rather than an action; "Persistent sessions on" does
 // not say whether activating turns it off.
 //
-// The app's own answer is the verb flip, with `active` carrying the state visually: `FilesSection` renders
-// `label={explorerOpen ? 'Hide explorer' : 'Show explorer'}`. After: **217px** (-44%), and the explanation
+// The app's own answer is the verb flip, with `active` carrying the state visually, as the Files header's
+// explorer toggle did ("Hide explorer" / "Show explorer"). After: **217px** (-44%), and the explanation
 // moved to `hint`, which is what the overflow menu shows as its secondary line.
 //
 // 🔑 THE STRINGS MOVED TO `lib/persistClaim`, so this rail asserts in two places instead of one — the
@@ -68,11 +68,5 @@ describe('the terminal persistence toggle is labelled as an action', () => {
     expect(src, 'the lit state may not be read off the config flag').not.toMatch(/active=\{persist\}/)
     expect(persistToggleCopy(true, true).active).toBe(true)
     expect(persistToggleCopy(false, true).active).toBe(false)
-  })
-
-  it('matches the shape the Files header already uses', () => {
-    // The precedent, asserted so a future "simplification" of either one shows up against the other.
-    const files = readFileSync(join(process.cwd(), 'src', 'pages', 'files', 'FilesSection.tsx'), 'utf8')
-    expect(files).toMatch(/label=\{explorerOpen \? 'Hide explorer' : 'Show explorer'\}/)
   })
 })

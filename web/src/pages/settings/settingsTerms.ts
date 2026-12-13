@@ -66,7 +66,7 @@ export const SETTINGS_TERMS: Readonly<Record<string, readonly string[]>> = {
   audit: ['Caller', 'Downstream service', 'From', 'To'],
   system: ['Health'],
   doctor: ['Subsystem probes', 'The Doctor is off', 'Simulators', 'Maintenance'],
-  diagnostics: ['Backend log level', 'Live logs'],
+  diagnostics: ['Tool server connections', 'Backend log level', 'Live logs'],
   'tool-output': ['Custom rules'],
   feedback: ['Judgment sources', 'Tuning', 'Collect feedback', 'Minimum verdicts',
     'Attribution window (days)', 'Retire threshold'],

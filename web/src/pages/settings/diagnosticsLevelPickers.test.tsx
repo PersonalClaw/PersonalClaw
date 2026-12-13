@@ -32,6 +32,7 @@ const logsUrl = vi.fn()
 vi.mock('../../lib/api', () => ({
   api: {
     logLevel: (...a: unknown[]) => logLevel(...a),
+    mcpPoolStats: () => Promise.resolve({}),
     setLogLevel: (...a: unknown[]) => setLogLevel(...a),
     logsUrl: (...a: unknown[]) => logsUrl(...a),
     // The panel's wait section reads the gateway's gauge; it waits here, which this test never reads.

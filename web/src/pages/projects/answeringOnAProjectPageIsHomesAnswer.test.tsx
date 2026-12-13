@@ -59,7 +59,7 @@ describe('answering on a project page', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, ARM_MS + 100)) })
     await userEvent.click(within(card).getByRole('button', { name: /^Yes, run it/ }))
     await waitFor(() => expect(resolve).toHaveBeenCalledWith('ap-1', 'approve'))
-    expect(await within(await needs()).findByText('Approved.')).toBeTruthy()
+    expect(await within(await needs()).findByText('Allowed.')).toBeTruthy()
   })
 
   it('Deny sends the reject, and an ask answered elsewhere says so, not "try again"', async () => {
@@ -69,7 +69,7 @@ describe('answering on a project page', () => {
     await userEvent.click(within(card).getByRole('button', { name: /^Deny bash/ }))
     await waitFor(() => expect(resolve).toHaveBeenCalledWith('ap-1', 'reject'))
     // Home's own sentence for any ask or proposal decided elsewhere (`ENDED_ELSEWHERE`).
-    expect(await within(await needs()).findByText('It is no longer waiting: it was decided or ended somewhere else.')).toBeTruthy()
+    expect(await within(await needs()).findByText('It was decided or ended somewhere else.')).toBeTruthy()
     expect(within(await needs()).queryByText(/try again/)).toBeNull()
   })
 

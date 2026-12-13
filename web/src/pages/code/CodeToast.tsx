@@ -4,17 +4,18 @@ import { motion, type Variants } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, HelpCircle, X, XCircle } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { IconButton } from '../../ui/IconButton'
-import { physics, spring } from '../../design/motion'
+import { spring } from '../../design/motion'
 import { fvs } from '../../design/fontWeight'
 import { clipWords } from '../../lib/clipWords'
 
-/** The toast's own entrance: it rises and scales in on `playful`, the weight `overlayEnter`
- *  carried before menus went to opacity alone. A toast arrives unasked and rarely, so it keeps the
- *  motion that says "something happened"; a menu the owner opened herself does not need it.
+/** The toast's own entrance: it rises and scales in, the weight `overlayEnter` carried before
+ *  menus went to opacity alone. A toast arrives unasked and rarely, so it keeps the motion that says
+ *  "something happened"; a menu the owner opened herself does not need it. It comes to rest on
+ *  `spring.settle`, critically damped: arriving is the news, and a wobble adds none.
  *  A function so the presets are read per animation, never frozen at import. */
 const toastEnter = (): Variants => ({
   initial: { opacity: 0, scale: 0.96, y: 4 },
-  animate: () => ({ opacity: 1, scale: 1, y: 0, transition: physics.playful }),
+  animate: () => ({ opacity: 1, scale: 1, y: 0, transition: spring.settle }),
   exit: () => ({ opacity: 0, scale: 0.98, transition: spring.effects }),
 })
 

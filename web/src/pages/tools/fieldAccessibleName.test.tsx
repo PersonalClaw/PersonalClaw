@@ -108,8 +108,8 @@ describe('ToolsPage uses the shared Field', () => {
   it('still wraps its inputs in Field, so the labels are published', () => {
     // Deleting the local Field without importing the shared one would ALSO remove the label text —
     // this pins that the fields survived the swap. Twelve in the Add form: the MCP server's Name and
-    // Transport, then URL and Headers for a server at a URL, or Command, Arguments, Environment and
-    // Plain values for one started with a command, and the OpenAI tool server's four. Seven in the
+    // Connects by, then URL and Headers for a server at a URL, or Command, Arguments, Secret variables
+    // and Other variables for one started with a command, and the OpenAI tool server's four. Seven in the
     // Edit form: the same MCP fields but Name. Three in the sign-in form for an authorization server
     // that will not register PersonalClaw: the redirect URL to register, the client ID and secret.
     expect((src.match(/<Field label=/g) ?? []).length).toBe(22)

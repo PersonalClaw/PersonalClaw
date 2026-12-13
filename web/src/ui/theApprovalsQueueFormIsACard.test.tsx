@@ -24,7 +24,7 @@ function seg(over: Partial<ApprovalSegment> = {}): ApprovalSegment {
   }
 }
 
-function card(form: 'chat' | 'queue', over: Partial<ApprovalSegment> = {}) {
+function card(form: 'chat' | 'queue' | 'hosted', over: Partial<ApprovalSegment> = {}) {
   const onAct = vi.fn(() => Promise.resolve(true))
   const view = render(
     <ApprovalCard seg={seg(over)} onAct={onAct} answers="once" form={form}
@@ -118,6 +118,17 @@ describe("an approval's queue form", () => {
     fireEvent.click(choice(/^Allow/))
     expect(container.querySelector('[data-inline-confirm]')).toBeNull()
     expect(screen.getByRole('button', { name: /^Yes, run it: / })).toBeTruthy()
+  })
+
+  it('🔴 holds its answers beside its text from a 48rem list; the panel\'s hosted form keeps them under it', () => {
+    // The row that holds the text and the answers: the purpose line's box, then that box's row.
+    const row = () => screen.getByText('Clear the old build').parentElement!.parentElement!
+    const { unmount } = card('queue')
+    expect(row().className.split(/\s+/), 'the queue card: answers beside its text at @3xl').toContain('@3xl:flex-row')
+    unmount()
+    card('hosted')
+    expect(row().className, 'the panel: answers under its text, in its decide bar, at every width').not.toMatch(/@3xl:flex-row/)
+    expect(screen.getByRole('button', { name: /^Allow/ }).closest('[class*="@3xl:ml-auto"]'), 'and not at the edge').toBeNull()
   })
 
   it('sizes its risk and reach chips by their text, on both forms', () => {

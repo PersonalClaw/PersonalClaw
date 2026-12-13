@@ -42,13 +42,13 @@
           - button "Show the details of Ship v#.#?"
           - text: Workflow release
           - paragraph: Ship v#.#?
-          - 'button "Approve: Ship v#.#?, release"': Approve
+          - 'button "Allow: Ship v#.#?, release"': Allow
           - 'button "Deny: Ship v#.#?, release"': Deny
         - listitem:
           - button "Show the details of Sign in to the bank’s site"
           - text: Automation Bank statements
           - paragraph: Sign in to the bank’s site
-          - 'button "Approve: Sign in to the bank’s site, Bank statements"': Approve
+          - 'button "Allow: Sign in to the bank’s site, Bank statements"': Allow
           - 'button "Deny: Sign in to the bank’s site, Bank statements"': Deny
         - listitem:
           - button "Show the details of May I archive last year’s mail?"

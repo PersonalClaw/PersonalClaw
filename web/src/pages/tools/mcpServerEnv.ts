@@ -32,7 +32,7 @@ export const STORED_VALUE_MASK = '••••••••'
 
 /** The edit form's fields, prefilled from `GET /api/mcp/servers/{name}`: a stored variable as
  *  `NAME=<mask>` in Environment (`NAME=` when nothing is saved for it), a plain one as `NAME=value`
- *  in Plain values — the same two fields, read the same way, as the Add form. */
+ *  in Other variables — the same two fields, read the same way, as the Add form. */
 export function envFormFields(env: McpEnvEntry[]): { secretText: string; plainText: string } {
   const secret: string[] = []
   const plain: string[] = []
@@ -44,7 +44,7 @@ export function envFormFields(env: McpEnvEntry[]): { secretText: string; plainTe
 }
 
 /** The edit form's two fields as the body `PUT /api/mcp/servers/{name}` takes. A line still holding
- *  the mask keeps its saved value (`keepEnv`); in Plain values that moves the value into the file.
+ *  the mask keeps its saved value (`keepEnv`); in Other variables that moves the value into the file.
  *  A deleted line removes the variable. Otherwise the Add form's rules (`buildMcpEnv`). */
 export function buildMcpEdit(secretText: string, plainText: string): { env?: Record<string, string>; plainEnv?: string[]; keepEnv?: string[] } {
   const secret = parseEnvLines(secretText)

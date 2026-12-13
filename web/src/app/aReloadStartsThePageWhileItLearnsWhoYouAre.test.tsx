@@ -115,7 +115,7 @@ describe('a reload of Needs you', () => {
     // Nothing of the page shows before identity answers.
     expect(view.container.querySelector('section[aria-label="Needs you"]')).toBeNull()
     expect(view.queryByText('Loading waiting list…')).toBeNull()
-    expect(view.queryByText('Nothing is waiting on you.')).toBeNull()
+    expect(view.queryByText('Nothing needs you')).toBeNull()
 
     // From here the page's own reads never answer: what it paints is what the prefetch read.
     holdNeedsReads = true
@@ -216,7 +216,7 @@ describe('what a failed read of who you are leaves', () => {
     await settle(300)
 
     expect(peekQuery(NEEDS_YOU_KEY), 'the page joined the forgotten read, which writes nothing').toBeDefined()
-    expect(view.queryByText('Nothing is waiting on you.'), 'the page still waits for a read').not.toBeNull()
+    expect(view.queryByText('Nothing needs you'), 'the page still waits for a read').not.toBeNull()
   })
 })
 

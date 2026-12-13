@@ -215,7 +215,7 @@ describe('a learning proposal is decided on its card', () => {
     const save = () => within(needsYou()).findByRole('button', { name: /^Save template: / })
     await userEvent.click(await save())
     expect((await within(needsYou()).findByRole('alert')).textContent)
-      .toBe('Could not read this proposal: the gateway is restarting. Nothing was recorded, so it still needs you; try again.')
+      .toBe('Couldn\'t read this proposal: the gateway is restarting. Nothing changed, so it still needs you.')
     expect(acceptLearningProposal).not.toHaveBeenCalled()
     learningProposalReview.mockResolvedValue(review('template.named'))
     await userEvent.click(await save())
@@ -304,7 +304,7 @@ describe('a skill proposal is decided on its card', () => {
     skillProposalDetail.mockRejectedValue(new ApiError('This proposal is gone.', 404, 'skill_proposal_gone'))
     render(<NeedsYouHarness />)
     await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Add refinement: / }))
-    expect(await within(needsYou()).findByText('It is no longer waiting: it was decided or ended somewhere else.')).toBeTruthy()
+    expect(await within(needsYou()).findByText('It was decided or ended somewhere else.')).toBeTruthy()
     expect(within(needsYou()).queryByRole('button', { name: /^Add refinement: / })).toBeNull()
     expect(acceptSkillProposal).not.toHaveBeenCalled()
   })
@@ -316,27 +316,27 @@ describe('an app’s proposal and a chat to file are decided on their cards', ()
     session: 's-9', session_organize: 'session_organize:s-9:f-2:work', folder_id: 'f-2', tags: 'work,ops',
   }, { message: '“Release notes”: folder “Work”' })
 
-  it('Approve applies an app’s proposal through the Inbox’s apply', async () => {
+  it('Accept applies an app’s proposal through the Inbox’s apply', async () => {
     inboxOpen.mockResolvedValue([app()])
     render(<NeedsYouHarness />)
-    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Approve: / }))
+    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Accept: / }))
     await waitFor(() => expect(applyInboxProposal).toHaveBeenCalledWith('row-app'))
-    expect(await within(needsYou()).findByText('Approved. It was applied.')).toBeTruthy()
+    expect(await within(needsYou()).findByText('Accepted. It was applied.')).toBeTruthy()
   })
 
   it('an apply that answers not ok says why and keeps the card', async () => {
     inboxOpen.mockResolvedValue([app()])
     applyInboxProposal.mockResolvedValue({ ok: false, error: 'the app is not running' })
     render(<NeedsYouHarness />)
-    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Approve: / }))
-    expect((await within(needsYou()).findByRole('alert')).textContent).toMatch(/^Could not approve this: the app is not running\./)
-    expect(within(needsYou()).getByRole('button', { name: /^Approve: / })).toBeEnabled()
+    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Accept: / }))
+    expect((await within(needsYou()).findByRole('alert')).textContent).toMatch(/^Couldn't accept this: the app is not running\./)
+    expect(within(needsYou()).getByRole('button', { name: /^Accept: / })).toBeEnabled()
   })
 
-  it('Reject dismisses an app’s proposal’s row', async () => {
+  it('Decline dismisses an app’s proposal’s row', async () => {
     inboxOpen.mockResolvedValue([app()])
     render(<NeedsYouHarness />)
-    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Reject: / }))
+    await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Decline: / }))
     await waitFor(() => expect(updateInboxItem).toHaveBeenCalledWith('row-app', { status: 'dismissed' }))
   })
 
@@ -544,7 +544,7 @@ describe('what only the Inbox asked is answered on its card', () => {
     waiting.mockResolvedValue(waitingList([inboxAsk('declined_wait', { workflow: 'run-5' })]))
     render(<NeedsYouHarness />)
     await userEvent.click(await within(needsYou()).findByRole('button', { name: /^Cancel it: / }))
-    expect(within(needsYou()).getByRole('group', { name: 'Cancel this run? In-flight steps are stopped. Completed work is kept.' })).toBeTruthy()
+    expect(within(needsYou()).getByRole('group', { name: 'Cancel this run? Steps in progress stop; finished work is kept.' })).toBeTruthy()
     expect(cancelWorkflowRun).not.toHaveBeenCalled()
     await yes('Yes, cancel run')
     await waitFor(() => expect(cancelWorkflowRun).toHaveBeenCalledWith('run-5'))
@@ -698,7 +698,7 @@ describe('a second confirmation opens under the pressed control, which stays whe
   })
 })
 
-describe('an app’s proposal shows all of what it proposes on its card, before its one-press Approve', () => {
+describe('an app’s proposal shows all of what it proposes on its card, before its one-press Accept', () => {
   const LONG = Array.from({ length: 12 }, (_, i) => `- Move charge ${i + 1} to Health`).join('\n')
 
   it('its whole preview and its lines unclamped; another proposal keeps its clamp', async () => {
@@ -711,7 +711,7 @@ describe('an app’s proposal shows all of what it proposes on its card, before 
     expect(within(preview).getByText('Move charge 12 to Health')).toBeInTheDocument()
     const appCard = preview.closest('[data-need-card]') as HTMLElement
     expect(appCard.querySelector('.line-clamp-2, .line-clamp-1')).toBeNull()
-    expect(within(appCard).getByRole('button', { name: /^Approve: / })).toBeInTheDocument()
+    expect(within(appCard).getByRole('button', { name: /^Accept: / })).toBeInTheDocument()
     const other = within(needsYou()).getByRole('button', { name: /^Save template: / }).closest('[data-need-card]') as HTMLElement
     expect(other.querySelector('.line-clamp-2')).not.toBeNull()
   })
