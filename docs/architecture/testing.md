@@ -31,6 +31,31 @@ What it rules out:
 - A planned JavaScript step that installs or fetches a package
   ([why](tooling.md#only-what-the-clone-has-installed)).
 
+### The public-text rail reads new lines for pronouns
+
+`tests/rails/test_public_text_names_no_review_round_and_no_gendered_pronoun_tree.py` reads every
+tracked file's public text: comments and docstrings, and every line of a doc.
+
+Why:
+
+- A review round's names (the round, a reviewer's handle, an item's id) mean nothing to a reader
+  who was not there, so the tree holds none.
+- The tree still has lines written before the pronoun rule. Until a sweep rewords them, the rail
+  reads a pronoun only on the lines a change adds or edits: `git diff -M` against `BASE_SHA`, or
+  else the merge base with `origin/main`. Once the sweep is done, the rule reads the whole tree.
+- A base the rail cannot find, or a diff it cannot read, fails the rail. A rail that passed on no
+  diff would pass on anything.
+- The words it looks for are spelled backwards in its source, so its own lines hold none of them.
+- `CHANGELOG.md` keeps the names it was written with, and `web/public/THIRD_PARTY_NOTICES.txt` is
+  not this repository's text to reword, so neither is read.
+- Below 8,000 files read, the walk has broken, and the rail fails rather than passing on nothing.
+
+What it rules out:
+
+- A new or edited comment, docstring or doc line that names a review round or uses a gendered
+  pronoun.
+- A revert that brings an old pronoun line back.
+
 ## Notes: web
 
 ### reduce-transparency-turns-every-frost-solid
