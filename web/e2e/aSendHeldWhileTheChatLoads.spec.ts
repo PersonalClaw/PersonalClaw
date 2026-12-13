@@ -1,3 +1,4 @@
+// @tier deep — a browser journey: a Send held across a reopened chat's load in the built app
 import { test, expect, type Page } from '@playwright/test'
 import { gotoRoute } from './helpers'
 import { SCRIPTED } from '../playwright.config'
