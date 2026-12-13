@@ -172,23 +172,39 @@ describe('the Projects page', () => {
     expect((row.closest('[data-project-card]') as HTMLElement).className).toContain('@container/card')
   })
 
-  it('says its folder by its last two segments, in mono, and its brief by its first sentence', async () => {
+  it('says what it is by its brief\'s first sentence, then when it moved and its folder by its last two segments, in mono', async () => {
     mountList({ projects: [GARDEN] })
     const garden = await card('Garden')
     const line = garden.querySelector('[data-line-two]') as HTMLElement
-    expect(line.textContent).toBe('code/garden · Plan and grow the spring beds.')
-    expect(within(line).getByText('code/garden').className).toBe('font-mono text-on-surface-var')
-    expect(line.querySelector('[aria-hidden]')?.textContent).toBe('·')
-    expect(line.firstElementChild?.className, 'two lines at most on a phone').toContain('max-md:line-clamp-2')
+    expect(line.textContent).toBe('Plan and grow the spring beds.')
+    expect(line.className, 'two lines at most on a phone').toContain('max-md:line-clamp-2')
+    const meta = garden.querySelector('[data-card-meta]') as HTMLElement
+    expect(meta.textContent).toMatch(/^Active .+ · code\/garden$/)
+    expect(within(meta).getByText('code/garden').className).toBe('font-mono text-on-surface-var')
+    expect(meta.querySelector('[aria-hidden]')?.textContent).toBe('·')
     expect(garden.textContent).not.toMatch(/no workspace|lists?\b/)
   })
 
-  it('says its latest row with no folder and no brief, and after a built-in\'s purpose', async () => {
+  it('counts its chats, shows its last two, and says when it has no folder', async () => {
     const trip = project('p-trip', 'Trip')
     const personal = project('p-personal', 'Personal', { is_builtin: true })
-    mountList({ projects: [trip, personal], sessions: [chat('c-1', 'Book the ferry', 'p-trip'), chat('c-2', 'Renew the passport', 'p-personal')] })
-    await waitFor(async () => expect((await card('Trip')).querySelector('[data-line-two]')?.textContent).toBe('Last: Book the ferry'))
-    expect((await card('Personal')).querySelector('[data-line-two]')?.textContent).toBe('Tasks with no other project go here. · Last: Renew the passport')
+    const sessions = [
+      chat('c-1', 'Book the ferry', 'p-trip', { last_activity_ts: new Date(NOW - 5 * 60_000).toISOString() }),
+      chat('c-2', 'Pack the tent', 'p-trip', { last_activity_ts: new Date(NOW - 15 * 60_000).toISOString() }),
+      chat('c-3', 'Pick the campsite', 'p-trip', { last_activity_ts: new Date(NOW - 90 * 60_000).toISOString() }),
+      chat('c-4', 'Renew the passport', 'p-personal'),
+    ]
+    mountList({ projects: [trip, personal], sessions })
+    const tripCard = await card('Trip')
+    await waitFor(() => expect(tripCard.querySelector('[data-card-meta]')?.textContent).toContain('3 chats'))
+    expect(tripCard.querySelector('[data-card-meta]')?.textContent).toContain('no folder')
+    expect(within(tripCard).getByText('Book the ferry')).toBeInTheDocument()
+    expect(within(tripCard).getByText('Pack the tent')).toBeInTheDocument()
+    expect(within(tripCard).queryByText('Pick the campsite'), 'its last two, not every chat').toBeNull()
+    expect(tripCard.querySelector('[data-line-two]'), 'no brief, so nothing to say what it is').toBeNull()
+    const personalCard = await card('Personal')
+    expect(personalCard.querySelector('[data-line-two]')?.textContent).toBe('Tasks with no other project go here.')
+    expect(personalCard.querySelector('[data-card-meta]')?.textContent, 'a built-in never takes a folder').not.toContain('no folder')
   })
 
   it("keeps an unreadable folder's path, and calls only a gone one missing", async () => {
@@ -290,5 +306,52 @@ describe('the Projects page', () => {
     const garden = await card('Garden')
     expect(within(garden).getByText('Folder missing')).toBeInTheDocument()
     expect(garden.textContent).not.toContain('gone/garden')
+    expect(garden.querySelector('[data-card-meta]')?.textContent, 'a gone folder is not "no folder"').not.toContain('no folder')
+  })
+
+  it('lists a thread that is live once, among its live rows, and its last two past it', async () => {
+    const trip = project('p-trip', 'Trip')
+    const sessions = [
+      chat('c-1', 'Book the ferry', 'p-trip', { last_activity_ts: new Date(NOW - 5 * 60_000).toISOString() }),
+      chat('c-2', 'Pack the tent', 'p-trip', { last_activity_ts: new Date(NOW - 15 * 60_000).toISOString() }),
+      chat('c-3', 'Pick the campsite', 'p-trip', { last_activity_ts: new Date(NOW - 90 * 60_000).toISOString() }),
+    ]
+    mountList({ projects: [trip], sessions, running: [running('chat:c-1', 'Book the ferry', 'p-trip', { route: 'chat/c-1', loop_kind: '' })] })
+    const tripCard = await card('Trip')
+    await waitFor(() => expect(within(tripCard).getByText('Pick the campsite')).toBeInTheDocument())
+    expect(within(tripCard).getAllByText('Book the ferry'), 'live, so not listed again').toHaveLength(1)
+    expect(within(tripCard).getByText('Pack the tent')).toBeInTheDocument()
+  })
+
+  it("never says a loop's project has no folder: like a built-in's, it never takes one", async () => {
+    const gate = project('p-gate', 'Fix the gate', { made_for: { work: 'loop:c0ffee01', kind: 'code', name: 'Fix the gate' } })
+    mountList({ projects: [project('p-trip', 'Trip'), gate] })
+    await waitFor(async () => expect((await card('Trip')).querySelector('[data-card-meta]')?.textContent, 'premise: a project of your own says it').toContain('no folder'))
+    fireEvent.click(await screen.findByRole('button', { name: /^Made for goal loops/ }))
+    const gateCard = await card('Fix the gate')
+    expect(gateCard.querySelector('[data-card-meta]')?.textContent ?? '').not.toContain('no folder')
+  })
+
+  it('counts only its chats as chats, one as "1 chat", and not its goal loops or code sessions', async () => {
+    const trip = project('p-trip', 'Trip')
+    const loop = (id: string, kind: 'goal' | 'code', name: string) => ({
+      id, kind, name, task: name.toLowerCase(), status: 'running', total_cycles: 1, max_cycles: 10, started_at: NOW - 60_000, project_id: 'p-trip',
+    })
+    mountList({
+      projects: [trip],
+      sessions: [chat('c-1', 'Book the ferry', 'p-trip', { last_activity_ts: new Date(NOW - 2 * 60_000).toISOString() })],
+      loops: [loop('a1b2c3d4', 'goal', 'Plan the route'), loop('e5f6a7b8', 'code', 'Fix the map app')],
+    })
+    const tripCard = await card('Trip')
+    await waitFor(() => expect(tripCard.querySelector('[data-card-meta]')?.textContent).toMatch(/\b1 chat\b/))
+    expect(tripCard.querySelector('[data-card-meta]')?.textContent).not.toMatch(/chats/)
+    expect(within(tripCard).queryAllByText(/Plan the route|Fix the map app/).length, 'premise: its loops are its threads').toBeGreaterThan(0)
+  })
+
+  it('goes two cards to a row from 56rem and three from 80rem', async () => {
+    mountList({ projects: [GARDEN, TRIP] })
+    await card('Garden')
+    expect(screen.getByRole('list', { name: 'Projects' }).className.split(' '))
+      .toEqual(expect.arrayContaining(['grid-cols-1', '@4xl:grid-cols-2', '@7xl:grid-cols-3']))
   })
 })

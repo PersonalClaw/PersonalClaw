@@ -39,24 +39,24 @@
     - listitem "Garden, # needs you, # running, active <when>":
       - button "Garden"
       - heading "Garden, # needs you, # running, active <when>" [level=#]: Garden
-      - text: # needs you # running Active <when> code/garden Plan and grow the spring beds, and keep the soil sensors working.
+      - text: # needs you # running Plan and grow the spring beds, and keep the soil sensors working. Active <when> code/garden
       - button "More actions for Garden"
       - list:
         - listitem:
           - 'button "Goal loop: bash(npm run sensor:calibrate), waiting on you"'
-          - text: Waiting on you bash(npm run sensor:calibrate) Calibrate the soil sensors after the rain Goal loop · # min
+          - text: Waiting on you bash(npm run sensor:calibrate) Goal loop · # min
         - listitem:
           - 'button "Code session: Fix the irrigation sensor tests, working"'
-          - text: Working Fix the irrigation sensor tests # of # passed Code session · # min
+          - text: Working Fix the irrigation sensor tests Code session · # min
     - listitem "Personal, active yesterday":
       - button "Personal"
       - heading "Personal, active yesterday" [level=#]: Personal
-      - text: Built-in Active yesterday Tasks with no other project go here.
+      - text: Built-in Tasks with no other project go here. Active yesterday
       - button "More actions for Personal"
     - listitem "Repeatable, active yesterday":
       - button "Repeatable"
       - heading "Repeatable, active yesterday" [level=#]: Repeatable
-      - text: Built-in Active yesterday Task lists you reset and run again.
+      - text: Built-in Task lists you reset and run again. Active yesterday
       - button "More actions for Repeatable"
 - contentinfo "Status":
   - button "<theme> status — Gateway connected"

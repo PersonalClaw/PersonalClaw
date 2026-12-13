@@ -38,12 +38,12 @@
     - listitem "Personal, active <when>":
       - button "Personal"
       - heading "Personal, active <when>" [level=#]: Personal
-      - text: Built-in Active <when> Tasks with no other project go here.
+      - text: Built-in Tasks with no other project go here. Active <when>
       - button "More actions for Personal"
     - listitem "Repeatable, active <when>":
       - button "Repeatable"
       - heading "Repeatable, active <when>" [level=#]: Repeatable
-      - text: Built-in Active <when> Task lists you reset and run again.
+      - text: Built-in Task lists you reset and run again. Active <when>
       - button "More actions for Repeatable"
   - paragraph: Projects keep related work together. Each one shows what needs you, what is running and what its work made.
   - button "New project"
