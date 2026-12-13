@@ -1,3 +1,4 @@
+// @tier quick
 import { describe, it, expect, vi } from 'vitest'
 import { act, render, screen, within } from '@testing-library/react'
 
