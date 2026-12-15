@@ -55,74 +55,145 @@
     - text: All systems healthy · checked <when>
     - button "Re-run"
     - heading "Subsystem probes" [level=#]
-    - text: Core
-    - button "Investigate in chat"
-    - text: Gateway process alive gateway process alive
-    - group: Gateway port listening port # listening
-    - group: Status snapshot readable status snapshot ok
-    - text: Durability
-    - button "Investigate in chat"
-    - group: Every state path is claimed by the manifest all # state paths claimed
-    - group: Sync is sending and receiving sync is off
-    - group: Scheduled snapshots and exports are working last snapshot <when>
-    - text: Store files that could not be read Every store file this gateway read could be read. Each chat's record beside its transcript Every chat's record is beside its transcript. Memory
-    - button "Investigate in chat"
-    - group: Memory store + faiss consistency memory.db healthy
-    - group: Memory keyword search Keyword search over memory is working.
-    - text: Channels
-    - button "Investigate in chat"
-    - group: Channel transports reachable # transport ok
-    - text: Local models
-    - button "Investigate in chat"
-    - group: Local model providers + bindings # local provider ok
-    - text: Apps
-    - button "Investigate in chat"
-    - group: App backends + interrupted updates # app backends ok
-    - group: Each app's capabilities # apps running the capabilities switched on
-    - text: Speech
-    - button "Investigate in chat"
-    - text: Speech model No speech model is chosen. Serving fs
-    - button "Investigate in chat"
-    - group: SPA symlink + lock/PID leftovers serving/fs healthy
-    - text: Model providers
-    - button "Investigate in chat"
-    - group: Model provider health (breakers/latency) # providers, none failing
-    - text: Memory pipeline
-    - button "Investigate in chat"
-    - group: Memory extraction pipeline no staging log yet (nothing captured on this home)
-    - text: Crashes
-    - button "Investigate in chat"
-    - group: Recent crash artifacts no crash artifacts
-    - text: Remote
-    - button "Investigate in chat"
-    - group: Remote reachability (tailnet / exposure) local-only; see docs/guides/remote-access.md to reach it from a phone
-    - text: Knowledge
-    - button "Investigate in chat"
-    - group: Knowledge chunk ANN index (sqlite-vec) chunk ANN index active (# chunk vectors indexed)
-    - group: Items search cannot fully reach every ingested item is fully reachable by search
-    - group: "Markdown projection: pages waiting on you no markdown projection on disk"
-    - text: Security
-    - button "Investigate in chat"
-    - group: Baseline command denylist integrity baseline v# verified — # patterns enforced
-    - group: Active credential backend (keychain / .env #) no credentials stored yet — there is no .env file; the dotenv backend creates it at mode # on the first write
-    - text: credentials.json moved into the credential store no credential is waiting in credentials.json to be moved
-    - group: Sign-ins last no longer than the #-day limit a sign-in lasts # days, within the #-day limit
-    - group: "Agents no chat started ask before they act Approval mode is Ask each time: an agent no chat started (a trigger's Invoke Agent agent, a subagent started outside a chat) asks you in your Inbox before each call that needs approval, unless its automation or loop was allowed to run on its own."
-    - text: Every incident is kept in its history Every incident so far is in its history. Sandbox
-    - button "Investigate in chat"
-    - group: Sandbox pids/RSS enforcement pids and RSS ceilings are NOT enforced on this host — no live systemd user bus (DBUS_SESSION_BUS_ADDRESS unset and $XDG_RUNTIME_DIR/bus absent) — 'systemd-run --user' cannot connect. The NOFILE limit still applies to every spawn. No pids or RSS ceiling is configured, so nothing is being silently dropped.
-    - group: POSIX resource-limits (rlimit) availability POSIX resource limits (rlimit) available — the gateway raises its own NOFILE ceiling at boot and the sandbox shim can apply rlimit ceilings.
-    - text: A child that ran out of open files No child ran out of open files in the last day. Scheduling
-    - button "Investigate in chat"
-    - group: Wall-clock timezone for timed triggers timed triggers resolve to Etc/UTC (from machine, UTC+#)
-    - text: Automations
-    - button "Investigate in chat"
-    - group: The automations file The automations file can be read.
-    - group: Fires parked for the next tick Every fire parked for the next tick could be read.
-    - text: A legacy automation file back after its import no legacy automation file is waiting to be read Tools
-    - button "Investigate in chat"
-    - text: MCP servers left in the legacy settings/mcp.json no MCP server is left in the legacy settings/mcp.json
-    - group: PersonalClaw's server in the agent config PersonalClaw's server in agents/personalclaw.json starts <repo>/.venv/bin/personalclaw mcp-core
+    - region "Core":
+      - heading "Core" [level=#]
+      - button "Investigate Core in chat"
+      - list:
+        - listitem: Gateway process alive gateway process alive
+        - listitem:
+          - group: Gateway port listening port # listening
+        - listitem:
+          - group: Status snapshot readable status snapshot ok
+    - region "Durability":
+      - heading "Durability" [level=#]
+      - button "Investigate Durability in chat"
+      - list:
+        - listitem:
+          - group: Every state path is claimed by the manifest all # state paths claimed
+        - listitem:
+          - group: Sync is sending and receiving sync is off
+        - listitem:
+          - group: Scheduled snapshots and exports are working last snapshot <when>
+        - listitem: Store files that could not be read Every store file this gateway read could be read.
+        - listitem: Each chat's record beside its transcript Every chat's record is beside its transcript.
+    - region "Memory":
+      - heading "Memory" [level=#]
+      - button "Investigate Memory in chat"
+      - list:
+        - listitem:
+          - group: Memory store + faiss consistency memory.db healthy
+        - listitem:
+          - group: Memory keyword search Keyword search over memory is working.
+    - region "Channels":
+      - heading "Channels" [level=#]
+      - button "Investigate Channels in chat"
+      - list:
+        - listitem:
+          - group: Channel transports reachable # transport ok
+    - region "Local models":
+      - heading "Local models" [level=#]
+      - button "Investigate Local models in chat"
+      - list:
+        - listitem:
+          - group: Local model providers + bindings # local provider ok
+    - region "Apps":
+      - heading "Apps" [level=#]
+      - button "Investigate Apps in chat"
+      - list:
+        - listitem:
+          - group: App backends + interrupted updates # app backends ok
+        - listitem:
+          - group: Each app's capabilities # apps running the capabilities switched on
+    - region "Speech":
+      - heading "Speech" [level=#]
+      - button "Investigate Speech in chat"
+      - list:
+        - listitem: Speech model No speech model is chosen.
+    - region "Serving fs":
+      - heading "Serving fs" [level=#]
+      - button "Investigate Serving fs in chat"
+      - list:
+        - listitem:
+          - group: SPA symlink + lock/PID leftovers serving/fs healthy
+    - region "Model providers":
+      - heading "Model providers" [level=#]
+      - button "Investigate Model providers in chat"
+      - list:
+        - listitem:
+          - group: Model provider health (breakers/latency) # providers, none failing
+    - region "Memory pipeline":
+      - heading "Memory pipeline" [level=#]
+      - button "Investigate Memory pipeline in chat"
+      - list:
+        - listitem:
+          - group: Memory extraction pipeline no staging log yet (nothing captured on this home)
+    - region "Crashes":
+      - heading "Crashes" [level=#]
+      - button "Investigate Crashes in chat"
+      - list:
+        - listitem:
+          - group: Recent crash artifacts no crash artifacts
+    - region "Remote":
+      - heading "Remote" [level=#]
+      - button "Investigate Remote in chat"
+      - list:
+        - listitem:
+          - group: Remote reachability (tailnet / exposure) local-only; see docs/guides/remote-access.md to reach it from a phone
+    - region "Knowledge":
+      - heading "Knowledge" [level=#]
+      - button "Investigate Knowledge in chat"
+      - list:
+        - listitem:
+          - group: Knowledge chunk ANN index (sqlite-vec) chunk ANN index active (# chunk vectors indexed)
+        - listitem:
+          - group: Items search cannot fully reach every ingested item is fully reachable by search
+        - listitem:
+          - group: "Markdown projection: pages waiting on you no markdown projection on disk"
+    - region "Security":
+      - heading "Security" [level=#]
+      - button "Investigate Security in chat"
+      - list:
+        - listitem:
+          - group: Baseline command denylist integrity baseline v# verified — # patterns enforced
+        - listitem:
+          - group: Active credential backend (keychain / .env #) no credentials stored yet — there is no .env file; the dotenv backend creates it at mode # on the first write
+        - listitem: credentials.json moved into the credential store no credential is waiting in credentials.json to be moved
+        - listitem:
+          - group: Sign-ins last no longer than the #-day limit a sign-in lasts # days, within the #-day limit
+        - listitem:
+          - group: "Agents no chat started ask before they act Approval mode is Ask each time: an agent no chat started (a trigger's Invoke Agent agent, a subagent started outside a chat) asks you in your Inbox before each call that needs approval, unless its automation or loop was allowed to run on its own."
+        - listitem: Every incident is kept in its history Every incident so far is in its history.
+    - region "Sandbox":
+      - heading "Sandbox" [level=#]
+      - button "Investigate Sandbox in chat"
+      - list:
+        - listitem:
+          - group: Sandbox pids/RSS enforcement pids and RSS ceilings are NOT enforced on this host — no live systemd user bus (DBUS_SESSION_BUS_ADDRESS unset and $XDG_RUNTIME_DIR/bus absent) — 'systemd-run --user' cannot connect. The NOFILE limit still applies to every spawn. No pids or RSS ceiling is configured, so nothing is being silently dropped.
+        - listitem:
+          - group: POSIX resource-limits (rlimit) availability POSIX resource limits (rlimit) available — the gateway raises its own NOFILE ceiling at boot and the sandbox shim can apply rlimit ceilings.
+        - listitem: A child that ran out of open files No child ran out of open files in the last day.
+    - region "Scheduling":
+      - heading "Scheduling" [level=#]
+      - button "Investigate Scheduling in chat"
+      - list:
+        - listitem:
+          - group: Wall-clock timezone for timed triggers timed triggers resolve to Etc/UTC (from machine, UTC+#)
+    - region "Automations":
+      - heading "Automations" [level=#]
+      - button "Investigate Automations in chat"
+      - list:
+        - listitem:
+          - group: The automations file The automations file can be read.
+        - listitem:
+          - group: Fires parked for the next tick Every fire parked for the next tick could be read.
+        - listitem: A legacy automation file back after its import no legacy automation file is waiting to be read
+    - region "Tools":
+      - heading "Tools" [level=#]
+      - button "Investigate Tools in chat"
+      - list:
+        - listitem: MCP servers left in the legacy settings/mcp.json no MCP server is left in the legacy settings/mcp.json
+        - listitem:
+          - group: PersonalClaw's server in the agent config PersonalClaw's server in agents/personalclaw.json starts <repo>/.venv/bin/personalclaw mcp-core
     - heading "Simulators" [level=#]
     - paragraph: Ask the <theme> what it WOULD do, before it does it. Nothing here runs an action, spends a token, or changes any state.
     - text: Skill surfacing Which skills a message would surface, and — for the ones it wouldn't — why not.

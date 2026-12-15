@@ -130,6 +130,10 @@ describe("Discover's area headings sit one rung under the page title", () => {
     //     review shown before Resume ("Before you resume") and the summary after it ("Unattended work
     //     runs again") each head their own region with an h3 (`H1 > H2 > H3`). Panel-level, correctly
     //     nested.
+    // 2026-11-29, re-done again:
+    //   · `settings/DoctorPanel` JOINED it: under the panel's "Subsystem probes" h2, each probe
+    //     card is a section headed by its name with an h3 (`H1 > H2 > H3`), so a screen reader can
+    //     walk from card to card. Panel-level, correctly nested.
     expect(withH3.sort(), 'files still using h3').toEqual([
       'pages/chat/beside/LoopBeside.tsx',
       'pages/chat/transcript/SourcesRow.tsx',
@@ -138,6 +142,8 @@ describe("Discover's area headings sit one rung under the page title", () => {
       'pages/library/PowerTabPanel.tsx',
       'pages/library/setup/SetupPanel.tsx',
       'pages/projects/ProjectAbout.tsx',
+      // Each probe card's name, under the panel's Subsystem probes h2.
+      'pages/settings/DoctorPanel.tsx',
       // The incident review and resumed summary, sub-regions of the Incident kill switch section.
       'pages/settings/GuardrailsPanel.tsx',
       'pages/settings/VoicePanel.tsx',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { RefreshCw, ChevronRight, CheckCircle2, AlertTriangle, XCircle, Wrench, FlaskConical } from 'lucide-react'
 import {
   api, isSwitchedOff, type DoctorReport, type DoctorCapability, type DoctorProbe, type DoctorFix,
@@ -669,14 +669,22 @@ function StatusBanner({ report }: { report: DoctorReport }) {
 }
 
 // ── one capability card ────────────────────────────────────────────────────
+// A section headed by its name (an h3 under the panel's "Subsystem probes" h2), its checks a list,
+// and its Investigate button named for it: a screen-reader user walks the cards by heading, a row
+// with no evidence ends where its card does instead of running into the next card's title, and the
+// cards' buttons are told apart by what they ask about. Each row is the only child of its item,
+// so the item draws the line between checks, on every item but the last, and the row draws none
+// of its own (`bare`): its own `last:` would match every row there.
 function CapabilityCard({ name, cap, onFixed }: { name: string; cap: DoctorCapability; onFixed: () => void }) {
   const Icon = cap.ok ? CheckCircle2 : cap.tier <= 2 ? XCircle : AlertTriangle
   const color = cap.ok ? 'var(--color-success)' : cap.tier <= 2 ? 'var(--color-error)' : 'var(--color-warning)'
+  const headingId = useId()
+  const title = capLabel(name)
   return (
-    <div className="rounded-lg bg-surface-container px-4 py-3">
+    <section aria-labelledby={headingId} className="rounded-lg bg-surface-container px-4 py-3">
       <div className="flex items-center gap-s">
-        <Icon size={16} style={{ color }} />
-        <span data-type="body-m" className="text-on-surface">{capLabel(name)}</span>
+        <Icon size={16} style={{ color }} aria-hidden />
+        <h3 id={headingId} data-type="body-m" className="text-on-surface">{title}</h3>
         {!cap.ok && (
           <span data-type="caption" className="text-on-surface-low">· failed at tier {cap.tier}</span>
         )}
@@ -684,13 +692,18 @@ function CapabilityCard({ name, cap, onFixed }: { name: string; cap: DoctorCapab
             opens a chat with the findings + any offered fix's dry-run preview —
             discussing a fix, never applying one. */}
         <span className="ml-auto">
-          <InvestigateButton kind="doctor_finding" id={name} backLink="#/settings/health?section=doctor" size={28} />
+          <InvestigateButton kind="doctor_finding" id={name} backLink="#/settings/health?section=doctor" size={28}
+            label={`Investigate ${title} in chat`} />
         </span>
       </div>
-      <div className="mt-s flex flex-col gap-1.5">
-        {cap.probes.map((p) => <ProbeRow key={p.id} probe={p} onFixed={onFixed} />)}
-      </div>
-    </div>
+      <ul className="mt-s flex flex-col gap-1.5">
+        {cap.probes.map((p, i) => (
+          <li key={p.id} className={i < cap.probes.length - 1 ? PROBE_SEPARATOR : undefined}>
+            <ProbeRow probe={p} onFixed={onFixed} bare />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -744,7 +757,13 @@ function FixButton({ fixId, onFixed }: { fixId: string; onFixed: () => void }) {
 // platform, and not a bespoke button element (design-system primitive discipline).
 // Exported for the one other page that shows a check where its subject lives: Memory › Health
 // shows the memory index check as this same row, with this same Fix.
-export function ProbeRow({ probe, onFixed }: { probe: DoctorProbe; onFixed: () => void }) {
+/** The line under a check that has another after it, and the room above that line. */
+const PROBE_SEPARATOR = 'border-b border-outline-variant/30 pb-1.5'
+
+/** One probe's row. Among sibling rows (Memory › Health's) it draws the line under itself, and the
+ *  last draws none; `bare`, it draws none at all, for a list whose items draw it (a Doctor card's). */
+export function ProbeRow({ probe, onFixed, bare = false }: { probe: DoctorProbe; onFixed: () => void; bare?: boolean }) {
+  const separated = bare ? '' : ` ${PROBE_SEPARATOR} last:border-0 last:pb-0`
   const hasEvidence = probe.evidence && Object.keys(probe.evidence).length > 0
   const dot = probe.ok ? 'var(--color-success)' : probe.tier <= 2 ? 'var(--color-error)' : 'var(--color-warning)'
   // A failed probe offers its Fix, or says there is none and what to do. The page header promises
@@ -768,13 +787,13 @@ export function ProbeRow({ probe, onFixed }: { probe: DoctorProbe; onFixed: () =
   )
   if (!hasEvidence) {
     return (
-      <div className="flex items-start gap-s border-b border-outline-variant/30 pb-1.5 last:border-0 last:pb-0">
+      <div className={`flex items-start gap-s${separated}`}>
         {head}
       </div>
     )
   }
   return (
-    <details className="group border-b border-outline-variant/30 pb-1.5 last:border-0 last:pb-0">
+    <details className={`group${separated}`}>
       <summary className="flex cursor-pointer list-none items-start gap-s">
         {head}
         <ChevronRight
