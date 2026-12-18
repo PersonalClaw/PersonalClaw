@@ -6,7 +6,7 @@
 # Platform manifests:
 #   linux/amd64 sha256:08b493e9c2f92a0f84e45062338a1503d0f585d63ba8783baad5a24cdf200894
 #   linux/arm64 sha256:ff089de2ebe52f328c4834221097e20eae7f7e4148ea06ac42bd8440d3c79094
-FROM mirror.gcr.io/library/python:3.13.16-slim@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f AS base
+FROM mirror.gcr.io/library/python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 
 # ── Stage 1: install dependencies only (cached until pyproject.toml or uv.lock changes) ─
 FROM base AS deps
