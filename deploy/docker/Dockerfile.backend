@@ -67,7 +67,7 @@ RUN uv export --locked --no-emit-project --emit-index-url \
 # node:24.22.3-alpine, the Node `.nvmrc` names, as its multi-arch index. Platform manifests:
 #   linux/amd64 sha256:d8d97e479cdc64f052f81f129362168717c59783ade8dcc1abd22e1cca8dbd7c
 #   linux/arm64 sha256:f44b069ce4b5d00cb4f7dff81821a4a6953e3790420040abf300139b1d317c6c
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS web
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web
 
 WORKDIR /app
 
@@ -121,7 +121,7 @@ RUN rm -rf build/ *.egg-info && \
 # node:24.22.3-trixie-slim, as its multi-arch index. Platform manifests:
 #   linux/amd64 sha256:60587baa7c895cf438d44f691e4ac8248b36c13b26be77332f874bebb3a64201
 #   linux/arm64 sha256:510b934906506f9bdc870448de519d4a403af85cc5cd7cc37521ad598782e8f4
-FROM mirror.gcr.io/library/node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS node-runtime
+FROM mirror.gcr.io/library/node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS node-runtime
 
 # ── Stage 4: runtime ─────────────────────────────────────────────────────────
 FROM base AS runtime
