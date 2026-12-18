@@ -167,6 +167,31 @@ _EXPECTED = {
 }
 
 
+#: A planted module whose every test starts with one projection rule installed: the module
+#: installs it as it is imported, before any test's fence reads the layer. It runs on its own,
+#: apart from :data:`_LEAKS`, whose leaker is the first to import projection at all, so each pins
+#: one way the fence can go wrong: this one a fence that restores an empty layer instead of the one
+#: the test found, :data:`_LEAKS` one that skips a module the test imported first.
+_STARTS_WITH_A_RULE = """
+    from personalclaw.tool_providers import projection
+
+    projection.set_user_rules(
+        [projection.ProjectionRule(name="kept", match_regex=r"^\\[K\\]", strategy="log")]
+    )
+    KEPT = projection._USER_RULES
+
+
+    def test_replaces_the_projection_rule_it_started_with():
+        projection.set_user_rules(
+            [projection.ProjectionRule(name="a", match_regex=r"^\\[A\\]", strategy="log")]
+        )
+
+
+    def test_finds_the_projection_rule_it_started_with():
+        assert KEPT and projection._USER_RULES == KEPT
+"""
+
+
 def _pytest(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """This suite's conftest, as a plugin, over the planted files in *tmp_path*."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "PERSONALCLAW_"))}
@@ -241,6 +266,21 @@ def test_report_mode_names_each_leaker_and_fails_none(tmp_path: Path) -> None:
         assert leaks[0]["position"] == order.index(name) + 1, (name, leaks[0])
     assert report["tests"] == 19 and report["guard_seconds"] >= 0
     assert "state leaks: 11 recorded over 19 tests, 5 strict (5 kinds)," in proc.stdout, out
+
+
+def test_the_projection_fence_puts_back_the_layer_a_test_found(tmp_path: Path) -> None:
+    """A test that replaces the rules it started with leaves the next test finding them again:
+    the fence puts back what each test found, so a fence that restored an empty layer instead
+    fails the reader (:data:`_STARTS_WITH_A_RULE`)."""
+    (tmp_path / "test_starts_with_a_rule.py").write_text(textwrap.dedent(_STARTS_WITH_A_RULE))
+    proc = _pytest(tmp_path, "-p", "no:xdist", "-p", "no:randomly", "test_starts_with_a_rule.py")
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 0, out
+    assert "2 passed" in proc.stdout and "error" not in proc.stdout.lower(), out
+    found = _by_test(_report(tmp_path))
+    [leak] = found["test_replaces_the_projection_rule_it_started_with"]
+    assert leak["fenced"] is True and "projection_user_rules" in leak["detail"], leak
+    assert "test_finds_the_projection_rule_it_started_with" not in found
 
 
 def _names_in(source: str) -> list[str]:
