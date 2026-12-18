@@ -8,6 +8,36 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
+## [0.4.6] — 2026-12-16
+
+Four pages open what you pick beside their lists. Needs you, Files, the Library and Workflows keep their list in view and slide the item you open out beside it, and each project on the Projects list is a card. Dialogs settle without bouncing, and an Android build made from a checkout installs beside the release app.
+
+### Changed
+
+- **Each project on the Projects list is a card: what it is, when it last moved, how many chats it holds, its folder and its last two chats, two or three cards to a row on a wide screen.**
+- **Needs you is one column of every card, each with a one-line summary and its answers at the right edge, which wrap under it when a panel is open.**
+- **Files opens on the explorer, and a file you open slides out beside it, with Expand for a full view.**
+- **The Library's list takes the page, and the item you open slides out in the side panel with Expand; nothing stands in an empty pane any more.**
+- **The Library has five tabs: Artifacts (what the Library tab was), Memory, Files, Apps (the apps you installed, moved from Capabilities) and More (the Power user view and its switch); the Store is at `#/store`, and its old address opens it.**
+- **A workflow run or definition opens beside the Workflows list instead of leaving it. Each row is one line, and a run waiting on you shows its question. You can answer it or retry a failed run in the panel, just as on the run's page. A definition's panel leads with Run, Edit and Delete.**
+- **A dialog closes the way it opened: it sinks back to the size and place it rose from. This holds for every dialog and confirm, the screen-snip crop and the update sheet.**
+- **Dialogs, confirms, toasts and switches come to rest without bouncing. A dialog or a delete confirm used to grow about a third past its size and wobble before it settled. Now each one stops at its place in about 0.4 s.**
+
+### Fixed
+
+- **An Android build made from a checkout installs beside the release app, as PersonalClaw Dev with an app id of its own, so it can never stand in the way of a release's update: Android updates an installed app only with an APK signed by the same key, and a build made by hand carries its machine's key.**
+- **On Settings › Health, a screen reader finds each card by its heading, hears its checks as a list, and hears which card each Investigate button asks about.**
+- **With Reduce Transparency on (System Settings › Accessibility › Display), nothing frosts what is behind it. Dialog backdrops keep their dim without the blur, and glass menus and panels are solid.**
+- **On a phone, a page's title has its own row under the top-right controls. Home's greeting and a chat's title read whole, or nearly, instead of "Goo…" and "A plan for …".**
+
+### For maintainers
+
+- **A release's Android APK must be signed by the release key and be newer than the last APK a release published: the sign job pins the key's certificate, and the release manifest reads the APK's app id, version, signer and versionCode before anything publishes. Every build also reads its APK for the release's app id and version, rehearsals included.**
+
+### Notes
+
+- **If your phone has a test build of the Android app from before 0.4.5, or one you built yourself from a checkout before 0.4.6, uninstall it once before you install this release's APK: the two are signed by different keys, so Android refuses one as an update of the other. Later releases install over this one in place.**
+
 ## [0.4.5] — 2026-12-10
 
 A security release: an unattended task now refuses every call that only a person may answer. It also carries the changes made since 0.4.3.
