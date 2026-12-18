@@ -47,6 +47,11 @@ GAPS: dict[str, str] = {
 REACHES: dict[str, tuple[str, ...]] = {
     # Its runner, in a child of its own so a test can signal it as a terminal would, runs run.py.
     "tests/test_ci_run_stops_real_process_groups.py": ("tools/ci/run.py",),
+    # Its child runs the push rule on a 1 MB line, the denylist's push pattern put back.
+    "tests/test_the_push_rule_reads_a_long_line_within_its_cpu_bar.py": (
+        "src/personalclaw/security.py",
+        "src/personalclaw/shell_denylist.py",
+    ),
 }
 
 
