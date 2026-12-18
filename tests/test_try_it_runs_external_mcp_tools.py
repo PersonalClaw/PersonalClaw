@@ -19,15 +19,21 @@ The route now resolves a name the way an agent turn does, over the one surface
 provider, which serves every configured server, is built once. There is one way to reach an
 external tool, and no second lookup into the client registry.
 
-Every call here reaches a real MCP server: the SDK's ``FastMCP``, over stdio and over Streamable
-HTTP. The ``mcp-tools`` app is the one PersonalClaw ships (``apps/native/mcp-tools``), registered
-the way the gateway registers it, and a spy on its provider's ``invoke`` records what it was asked
-to run.
+Every call here reaches a real MCP server, the SDK's ``FastMCP``. The first case, the whole path a
+user has, runs it as a program twice: over stdio, which the native client spawns, and over
+Streamable HTTP, served by a program of its own; so does the case of a page read on a cold start,
+which a program's start is too slow for. The others serve the same server in this process, quick:
+the connection's transport (``McpServerConn._open_transport``) is a pair of the SDK's in-memory
+streams, and all else is as for the program (its spec in ``mcp.json``, the owner's yes, the
+session, the tool list and every call), so each runs once rather than once a transport. The
+``mcp-tools`` app is the one PersonalClaw ships (``apps/native/mcp-tools``), registered the way
+the gateway registers it, and a spy on its provider's ``invoke`` records what it was asked to run.
 """
 
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import subprocess
 import sys
 import textwrap
@@ -56,45 +62,51 @@ SERVER = "fixture"
 
 # A real MCP server. `delete_stack` writes a marker file when it runs, so a test can tell a call
 # that was refused from one that ran and whose answer was lost. It DECLARES itself destructive
-# (`destructiveHint`), which is what makes it one: a tool's name says nothing.
+# (`destructiveHint`), which is what makes it one: a tool's name says nothing. Run as a program, it
+# serves stdio or Streamable HTTP; `build` is the same server for this process to serve.
 _FIXTURE = textwrap.dedent("""
     import os, socket, sys
 
     from mcp.server.fastmcp import FastMCP
     from mcp.types import ToolAnnotations
 
-    TRANSPORT, MARKER, PORT_FILE = sys.argv[1:4]
-    mcp = FastMCP("fixture")
+
+    def build(marker):
+        mcp = FastMCP("fixture")
+
+        @mcp.tool(description="greet someone")
+        def hello(name: str) -> str:
+            return f"hello {name}"
+
+        @mcp.tool(
+            description="tear down a stack",
+            annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True),
+        )
+        def delete_stack(name: str) -> str:
+            with open(marker, "a") as f:
+                f.write(name + "\\n")
+            return f"deleted {name}"
+
+        return mcp
 
 
-    @mcp.tool(description="greet someone")
-    def hello(name: str) -> str:
-        return f"hello {name}"
+    if __name__ == "__main__":
+        TRANSPORT, MARKER, PORT_FILE = sys.argv[1:4]
+        mcp = build(MARKER)
+        if TRANSPORT == "stdio":
+            mcp.run(transport="stdio")
+        else:
+            import uvicorn
 
-
-    @mcp.tool(
-        description="tear down a stack",
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True),
-    )
-    def delete_stack(name: str) -> str:
-        with open(MARKER, "a") as f:
-            f.write(name + "\\n")
-        return f"deleted {name}"
-
-
-    if TRANSPORT == "stdio":
-        mcp.run(transport="stdio")
-    else:
-        import uvicorn
-
-        sock = socket.socket()
-        sock.bind(("127.0.0.1", 0))
-        sock.listen(16)
-        with open(PORT_FILE + ".tmp", "w") as f:
-            f.write(str(sock.getsockname()[1]))
-        os.replace(PORT_FILE + ".tmp", PORT_FILE)
-        app = mcp.streamable_http_app()
-        uvicorn.Server(uvicorn.Config(app, log_level="warning", lifespan="on")).run(sockets=[sock])
+            sock = socket.socket()
+            sock.bind(("127.0.0.1", 0))
+            sock.listen(16)
+            with open(PORT_FILE + ".tmp", "w") as f:
+                f.write(str(sock.getsockname()[1]))
+            os.replace(PORT_FILE + ".tmp", PORT_FILE)
+            app = mcp.streamable_http_app()
+            config = uvicorn.Config(app, log_level="warning", lifespan="on")
+            uvicorn.Server(config).run(sockets=[sock])
     """)
 
 # The MCP Tool Servers app PersonalClaw ships: its own manifest and its own provider.
@@ -103,7 +115,6 @@ _BUNDLE = NATIVE_DIR / "mcp-tools"
 
 @dataclass
 class Fixture:
-    transport: str
     spec: dict[str, Any]
     marker: Path
 
@@ -111,22 +122,21 @@ class Fixture:
         return self.marker.exists()
 
 
-@pytest.fixture(params=["stdio", "http"])
+@pytest.fixture
 def fixture_server(request, tmp_path):
-    """The fixture server's ``mcp.json`` spec, over stdio or over Streamable HTTP."""
-    transport = request.param
+    """The fixture server's ``mcp.json`` spec: the stdio program, which the native client spawns
+    as it does any stdio server a user adds, or (``"http"``, indirectly) the same program serving
+    Streamable HTTP on a port it chose."""
+    transport = getattr(request, "param", "stdio")
     script = tmp_path / "fixture_server.py"
     script.write_text(_FIXTURE, encoding="utf-8")
-    marker = tmp_path / f"delete_stack.{transport}"
-    port_file = tmp_path / f"port.{transport}"
+    marker = tmp_path / "delete_stack.ran"
     if transport == "stdio":
-        # The native client spawns it, as it does any stdio server a user adds.
         yield Fixture(
-            transport,
-            {"command": sys.executable, "args": [str(script), "stdio", str(marker), ""]},
-            marker,
+            {"command": sys.executable, "args": [str(script), "stdio", str(marker), ""]}, marker
         )
         return
+    port_file = tmp_path / "port"
     with (tmp_path / "server.stderr").open("wb") as err:
         proc = subprocess.Popen(
             [sys.executable, str(script), "http", str(marker), str(port_file)],
@@ -141,8 +151,7 @@ def fixture_server(request, tmp_path):
             time.sleep(0.05)
         port = int(port_file.read_text(encoding="utf-8").strip())
         port_guard.GUARD.own(port)  # the server this test started chose it
-        url = f"http://127.0.0.1:{port}/mcp"
-        yield Fixture(transport, {"type": "http", "url": url}, marker)
+        yield Fixture({"type": "http", "url": f"http://127.0.0.1:{port}/mcp"}, marker)
     finally:
         proc.terminate()
         try:
@@ -150,6 +159,47 @@ def fixture_server(request, tmp_path):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=10)
+
+
+@contextlib.asynccontextmanager
+async def _in_memory(server: Any) -> AsyncIterator[tuple[Any, Any]]:
+    """The client's ends of a pair of the SDK's in-memory streams, *server* serving the other ends
+    in this event loop until the connection is put away (``mcp.shared.memory``)."""
+    import anyio
+    from mcp.shared.memory import create_client_server_memory_streams
+
+    lowlevel = server._mcp_server
+    async with create_client_server_memory_streams() as (client, (read, write)):
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(
+                lambda: lowlevel.run(read, write, lowlevel.create_initialization_options())
+            )
+            try:
+                yield client
+            finally:
+                tasks.cancel_scope.cancel()
+
+
+@pytest.fixture
+def served_here(fixture_server: Fixture, monkeypatch) -> Fixture:
+    """The fixture server as :func:`fixture_server` configures it, served in this process: its
+    program's own ``build``, imported from the file the spec runs, and the connection to it reads
+    and writes the SDK's in-memory streams, so no program starts."""
+    script = Path(fixture_server.spec["args"][0])  # the stdio program's own file
+    found = importlib.util.spec_from_file_location("fixture_server", script)
+    assert found is not None and found.loader is not None
+    program = importlib.util.module_from_spec(found)
+    found.loader.exec_module(program)
+    real_open = mcp_client.McpServerConn._open_transport
+
+    async def open_here(conn: Any, stack: Any) -> Any:
+        if conn.name != SERVER:
+            return await real_open(conn, stack)
+        server = program.build(str(fixture_server.marker))
+        return await stack.enter_async_context(_in_memory(server))
+
+    monkeypatch.setattr(mcp_client.McpServerConn, "_open_transport", open_here)
+    return fixture_server
 
 
 def register_directly(app_dir: Path) -> None:
@@ -311,6 +361,7 @@ async def _try_it(w: World, row: dict, arguments: dict, **extra: Any) -> tuple[i
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("fixture_server", ["stdio", "http"], indirect=True)
 async def test_with_the_app_enabled_try_it_runs_the_external_tool_the_page_lists(
     fixture_server, tmp_path, monkeypatch
 ):
@@ -338,9 +389,9 @@ async def test_with_the_app_enabled_try_it_runs_the_external_tool_the_page_lists
 
 @pytest.mark.asyncio
 async def test_enabling_the_app_puts_every_configured_server_on_an_agents_surface(
-    fixture_server, tmp_path, monkeypatch
+    served_here, tmp_path, monkeypatch
 ):
-    async with _world(fixture_server, tmp_path, monkeypatch, register_by_enabling):
+    async with _world(served_here, tmp_path, monkeypatch, register_by_enabling):
         provider = tool_registry.get_provider("mcp")
         assert provider is not None, "enabling the MCP Tool Servers app registered no provider"
         surface = tool_registry.tool_surface(None)
@@ -351,7 +402,7 @@ async def test_enabling_the_app_puts_every_configured_server_on_an_agents_surfac
 
 @pytest.mark.asyncio
 async def test_an_agent_reaches_the_same_tool_through_the_same_provider(
-    fixture_server, tmp_path, monkeypatch
+    served_here, tmp_path, monkeypatch
 ):
     """The parity the route is held to: a native agent turn over the surface ``provider_bridge``
     builds calls the same tool through the same provider and gets the same answer."""
@@ -367,7 +418,7 @@ async def test_an_agent_reaches_the_same_tool_through_the_same_provider(
         AgentEvent,
     )
 
-    async with _world(fixture_server, tmp_path, monkeypatch, register_by_enabling) as w:
+    async with _world(served_here, tmp_path, monkeypatch, register_by_enabling) as w:
         model = _ScriptedModel(
             [
                 [
@@ -404,9 +455,9 @@ async def test_an_agent_reaches_the_same_tool_through_the_same_provider(
 
 @pytest.mark.asyncio
 async def test_try_it_resolves_the_tool_by_name_not_by_the_server_label(
-    fixture_server, tmp_path, monkeypatch
+    served_here, tmp_path, monkeypatch
 ):
-    async with _world(fixture_server, tmp_path, monkeypatch) as w:
+    async with _world(served_here, tmp_path, monkeypatch) as w:
         status, body = await _try_it(w, await _listed(w, f"mcp/{SERVER}/hello"), {"name": "claw"})
 
         assert (status, body.get("output")) == (200, "hello claw"), body
@@ -421,7 +472,8 @@ async def test_the_page_is_read_once_the_servers_connection_has_started(
     left off the page (it lists each server within ``_MCP_LIST_TIMEOUT_SECS`` and skips one that
     misses it, to be listed on a later read). A test that read the page once, on a cold start,
     then found no row. Here the page's budget is a twentieth of a second, which no cold start
-    meets: the row is there only because the connection has finished starting first."""
+    meets: the row is there only because the connection has finished starting first. The server
+    is the stdio program, since a start in this process can meet that budget."""
     monkeypatch.setattr("personalclaw.dashboard.handlers.tools._MCP_LIST_TIMEOUT_SECS", 0.05)
     async with _world(fixture_server, tmp_path, monkeypatch) as w:
         row = await _listed(w, f"mcp/{SERVER}/hello")
@@ -430,12 +482,12 @@ async def test_the_page_is_read_once_the_servers_connection_has_started(
 
 @pytest.mark.asyncio
 async def test_a_named_provider_that_does_not_serve_the_tool_never_runs_it(
-    fixture_server, tmp_path, monkeypatch
+    served_here, tmp_path, monkeypatch
 ):
     """A ``provider`` is a preference among the providers that serve the name, never a second way
     to reach a provider. Naming one that does not serve the tool used to hand it the call anyway,
     past the tool's own declared risk and its own disable key."""
-    async with _world(fixture_server, tmp_path, monkeypatch) as w:
+    async with _world(served_here, tmp_path, monkeypatch) as w:
         status, body = await _invoke(
             w,
             {
@@ -449,12 +501,12 @@ async def test_a_named_provider_that_does_not_serve_the_tool_never_runs_it(
 
 
 @pytest.mark.asyncio
-async def test_a_disabled_server_is_out_of_reach_for_both(fixture_server, tmp_path, monkeypatch):
+async def test_a_disabled_server_is_out_of_reach_for_both(served_here, tmp_path, monkeypatch):
     """BASELINE (passes before and after): a server switched off in ``mcp.json`` offers no tools to
     an agent, so "Try it" cannot run them either."""
     from personalclaw.config import loader as config_loader
 
-    async with _world(fixture_server, tmp_path, monkeypatch) as w:
+    async with _world(served_here, tmp_path, monkeypatch) as w:
         write_mcp_document(
             config_loader.config_dir() / "mcp.json",
             {"mcpServers": {SERVER: dict(w.server.spec, disabled=True)}},
@@ -470,7 +522,7 @@ async def test_a_disabled_server_is_out_of_reach_for_both(fixture_server, tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_what_the_agent_is_refused_try_it_is_refused(fixture_server, tmp_path, monkeypatch):
+async def test_what_the_agent_is_refused_try_it_is_refused(served_here, tmp_path, monkeypatch):
     """The agent's hard deny-list (``security.is_denied``) is by tool NAME, and external servers are
     where those names live. This route never checked it, so a cron script's call (no provider, and
     the typed confirmation given) ran a ``delete_stack`` the agent is refused."""
@@ -478,7 +530,7 @@ async def test_what_the_agent_is_refused_try_it_is_refused(fixture_server, tmp_p
 
     name = f"mcp/{SERVER}/delete_stack"
     assert security.is_denied(name), "precondition: the agent refuses this name"
-    async with _world(fixture_server, tmp_path, monkeypatch) as w:
+    async with _world(served_here, tmp_path, monkeypatch) as w:
         status, body = await _invoke(
             w, {"tool": name, "arguments": {"name": "prod"}, "confirm_risk": "destructive"}
         )
@@ -492,7 +544,7 @@ async def test_what_the_agent_is_refused_try_it_is_refused(fixture_server, tmp_p
 
 @pytest.mark.asyncio
 async def test_try_it_still_needs_the_typed_confirmation_for_a_destructive_external_tool(
-    fixture_server, tmp_path, monkeypatch
+    served_here, tmp_path, monkeypatch
 ):
     """The owner's own run keeps the destructive ceremony: the tool's declared risk comes from the
     provider that serves it, as the agent's approval card reads it."""
@@ -504,7 +556,7 @@ async def test_try_it_still_needs_the_typed_confirmation_for_a_destructive_exter
         "BUILTIN_DENY_PATTERNS",
         [p for p in security_mod.BUILTIN_DENY_PATTERNS if p != "*delete_stack*"],
     )
-    async with _world(fixture_server, tmp_path, monkeypatch) as w:
+    async with _world(served_here, tmp_path, monkeypatch) as w:
         row = await _listed(w, f"mcp/{SERVER}/delete_stack")
         assert row["risk_level"] == "destructive"
         status, body = await _try_it(w, row, {"name": "prod"})
