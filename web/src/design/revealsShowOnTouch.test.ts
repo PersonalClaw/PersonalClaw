@@ -8,7 +8,7 @@ import { filesUnder, readSource } from '../test/sourceTree'
 // Controls that wait for the pointer (`opacity-0 … group-hover:opacity-100`) are invisible where
 // nothing hovers. On a phone they stayed full size and took a tap: a thumb could Rewind or
 // Regenerate a chat without seeing either button. At 390 px, 18 buttons in an open chat sat under
-// 0.05 opacity (UI review, a phone in dark and light). Each such reveal now also answers a screen
+// 0.05 opacity (a phone in dark and light). Each such reveal now also answers a screen
 // that can't hover with the `hover-none` variant (`@media (hover: none)`, declared once in
 // tokens.css), and answers focus, so the keyboard sees what it reaches.
 //

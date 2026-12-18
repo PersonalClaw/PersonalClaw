@@ -10,7 +10,7 @@ import { tokenValue } from './tokenSheet'
 // 4.42:1 in dark (#9a9b9c on #333537), under the 4.5:1 that 12 px text needs; light passes at
 // 7.77:1. That pairing painted five chips at rest: Apps' "Default" and "First-party", the prompt
 // palette's variables count, the inbox triage digest's resting chip and a triage rule's "cooling
-// off" (UI review, dark mode). Those chips' text is now `text-on-surface-var`, 7.23:1 in dark,
+// off" (in dark mode). Those chips' text is now `text-on-surface-var`, 7.23:1 in dark,
 // on the same fill. The rows below measure the pair the chips use in both modes, and refuse a
 // class string that puts the muted ink on the highest surface at rest again. A `hover:` fill
 // doesn't count: every one of those also switches to `hover:text-on-surface`.

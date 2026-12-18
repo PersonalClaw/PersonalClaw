@@ -91,8 +91,8 @@ export const CornersClearedAbove = createContext(false)
 export const TOP_BAR_BAND = '[data-top-bar-band]'
 
 /** Narrower than this, a phone: every bar's row goes below the shell corners, and a title keeps
- *  `PHONE_TITLE_SHARE` of its row before the cluster's controls fold into its `…` (the UI review's
- *  F10). Between the corners at 390 px Home's greeting read "Goo…" and a chat's title "A plan
+ *  `PHONE_TITLE_SHARE` of its row before the cluster's controls fold into its `…`.
+ *  Between the corners at 390 px Home's greeting read "Goo…" and a chat's title "A plan
  *  for …": the corner cluster (more, Needs you, the bell, the buddy) floats over the row's right,
  *  so the band left the page's own title three letters. */
 export const PHONE_MAX = 640

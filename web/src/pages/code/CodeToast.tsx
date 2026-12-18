@@ -10,7 +10,7 @@ import { clipWords } from '../../lib/clipWords'
 
 /** The toast's own entrance: it rises and scales in, the weight `overlayEnter` carried before
  *  menus went to opacity alone. A toast arrives unasked and rarely, so it keeps the motion that says
- *  "something happened"; a menu the owner opened herself does not need it. It comes to rest on
+ *  "something happened"; a menu the person opened does not need it. It comes to rest on
  *  `spring.settle`, critically damped: arriving is the news, and a wobble adds none.
  *  A function so the presets are read per animation, never frozen at import. */
 const toastEnter = (): Variants => ({

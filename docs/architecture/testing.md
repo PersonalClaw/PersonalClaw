@@ -31,6 +31,31 @@ What it rules out:
 - A planned JavaScript step that installs or fetches a package
   ([why](tooling.md#only-what-the-clone-has-installed)).
 
+### The public-text rail reads new lines for pronouns
+
+`tests/rails/test_public_text_names_no_review_round_and_no_gendered_pronoun_tree.py` reads every
+tracked file's public text: comments and docstrings, and every line of a doc.
+
+Why:
+
+- A review round's names (the round, a reviewer's handle, an item's id) mean nothing to a reader
+  who was not there, so the tree holds none.
+- The tree still has lines written before the pronoun rule. Until a sweep rewords them, the rail
+  reads a pronoun only on the lines a change adds or edits: `git diff -M` against `BASE_SHA`, or
+  else the merge base with `origin/main`. Once the sweep is done, the rule reads the whole tree.
+- A base the rail cannot find, or a diff it cannot read, fails the rail. A rail that passed on no
+  diff would pass on anything.
+- The words it looks for are spelled backwards in its source, so its own lines hold none of them.
+- `CHANGELOG.md` keeps the names it was written with, and `web/public/THIRD_PARTY_NOTICES.txt` is
+  not this repository's text to reword, so neither is read.
+- Below 8,000 files read, the walk has broken, and the rail fails rather than passing on nothing.
+
+What it rules out:
+
+- A new or edited comment, docstring or doc line that names a review round or uses a gendered
+  pronoun.
+- A revert that brings an old pronoun line back.
+
 ## Notes: web
 
 ### reduce-transparency-turns-every-frost-solid
@@ -40,8 +65,8 @@ From `web/src/design/reduceTransparencyDropsEveryFrost.test.ts:7`, the file's he
 `prefers-reduced-transparency` appeared nowhere in web/src, so someone who turned on Reduce
 Transparency (System Settings › Accessibility › Display) still got every frosted layer: the
 dialog scrims, the slash and mention menus, the glass surfaces and the chips over the memory
-graph (the UI review's F3; Apple's HIG on materials: materials "can differ in response to …
-accessibility settings that reduce transparency").
+graph (Apple's HIG on materials: materials "can differ in response to … accessibility
+settings that reduce transparency").
 
 Now one `@media (prefers-reduced-transparency: reduce)` block in design/tokens.css answers it:
 no element whose classes carry a `backdrop-blur` utility blurs what is behind it, and `.glass`
@@ -76,8 +101,8 @@ block's `[class*='backdrop-blur']` selector does not reach it, so the tree may n
 
 From `web/src/ui/aPhoneTitleHasItsRow.test.tsx:7`, the file's header:
 
-At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (the UI review's F10,
-seen on screen). The shell's corner cluster (more, Needs you, the bell, the buddy) floats over the
+At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (as seen on
+screen). The shell's corner cluster (more, Needs you, the bell, the buddy) floats over the
 right of the header row, so a bar that stayed between the corners left its title the band's
 leftover; and where the row did go below them, the title was owed a third of it while four icons
 beside it kept their places.
@@ -91,7 +116,7 @@ nothing out, so the split is read off its own function and the stacking off the 
 
 From `web/e2e/aPhoneTitleHasItsRow.spec.ts:6`, the file's header:
 
-At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …" (the UI review's F10):
+At 390 px Home's greeting read "Goo…" and a chat's title "A plan for …":
 the shell's corner cluster floats over the right of the header row, so a row between the corners
 left the title the band's leftover, and a row below them owed the title a third of it.
 
@@ -124,7 +149,7 @@ From `web/src/ui/aDialogComesToRestWithoutOvershoot.test.tsx:6`, the file's head
 Dialogs and destructive confirms entered on `physics.playful` (stiffness 420, damping 14: ratio
 0.34), so at the default bounciness they grew about 32% past their size and rang before they
 settled; the toasts rose on 380/30 (ratio 0.77) or `playful`, and a switch's knob ran on 800/34
-(ratio 0.60). The UI review's F1, shown side by side before it was built.
+(ratio 0.60). The calmer motion was shown side by side before it was built.
 
 Now each enters on `spring.settle`: critically damped (ratio 1.0), response 0.3 s (stiffness
 (2π / 0.3)² ≈ 439, damping 2√439 ≈ 41.9), at rest in about 0.4 s and never past it. Their start
@@ -136,8 +161,8 @@ was handed is recorded: `framer-motion` is wrapped so every `motion.*` logs its 
 From `web/src/ui/aDialogLeavesTheWayItCame.test.tsx:6`, the file's header:
 
 Every raised sheet rose from one place and sank to another: it entered from `scale: 0.96–0.97`
-and 9–18 px low, and left to `scale: 0.98, y: 6`, so the way out was not the way in (the UI
-review's F2). Now each sheet spreads `samePath` (design/motion.ts) and leaves to the values it
+and 9–18 px low, and left to `scale: 0.98, y: 6`, so the way out was not the way in.
+Now each sheet spreads `samePath` (design/motion.ts) and leaves to the values it
 rose from.
 
 The sheets are Modal, DialogShell (every confirm, prompt and alert), SnipOverlay and the update
