@@ -55,8 +55,9 @@ later release installs over it in place.
   other, and only an uninstall, which loses the app's data, gets past it. So the sign job pins
   the release key's certificate (`PINNED_CERT_SHA256`, the key that signed v0.4.5's APK): a
   variable naming any other certificate signs nothing. The build job reads the APK it made for
-  the release's app id and name, the version and its versionCode, and not debuggable, on every
-  rehearsal too. Before anything publishes, the release manifest reads the staged APK for all of
+  the release's app id and name, the version and its versionCode, not debuggable, and a built
+  manifest that sets `usesCleartextTraffic` to false on its `<application>` (the copy hook
+  writes it) and names no network security config, on every rehearsal too. Before anything publishes, the release manifest reads the staged APK for all of
   that and one signer with the pinned certificate, then downloads, from its release page, the
   APK of the highest release below this one that published one, and requires the same app id, a
   lower versionCode and the pinned certificate on it too (`scripts/check_android_release.py`;

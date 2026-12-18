@@ -9,8 +9,9 @@ So, read from the APK itself:
     It is the release's app at the release's version: the release's applicationId and name (the
     app's config, ``mobile/capacitor.config.json``; a dev build's id and name end in ``.dev`` and
     `` Dev``, ``mobile/scripts/androidDevIdentity.mjs``), versionName the version, versionCode the
-    one ``scripts/stamp_android.py`` derives from it, and not debuggable. The build job runs it on
-    every build, rehearsals included.
+    one ``scripts/stamp_android.py`` derives from it, and not debuggable; and its built manifest
+    turns cleartext traffic off on its ``<application>`` and names no network security config
+    (``manifest_problems``). The build job runs it on every build, rehearsals included.
 ``signed``
     All of that, and one signer, whose certificate is ``RELEASE_CERT_SHA256`` (the release key)
     and not a debug one, and, given ``--published``, the APK this release's updates: the same app
@@ -68,6 +69,16 @@ _SIGNERS = re.compile(r"Number of signers: (\d+)")
 #: ``Signer #1 certificate SHA-256 digest:`` and 37's ``V3.0 Signer: certificate ...`` (the sign
 #: job's own pattern).
 _DIGEST = re.compile(r".*\bSigner\b.*? certificate SHA-256 digest: ([0-9a-fA-F]{64})")
+#: An ``android:`` attribute as ``aapt2 dump xmltree`` prints it: its name and its value.
+_ATTRIBUTE = re.compile(
+    r"^\s*A: http://schemas\.android\.com/apk/res/android:(\w+)\(0x[0-9a-f]+\)=(.*)$"
+)
+_APPLICATION = re.compile(r"^\s*E: application \(")
+#: What the app's copy hook (``mobile/scripts/androidOwnerGateway.mjs``) sets on its
+#: ``<application>``, as aapt2 prints it. Android 7.0 to 8.1 let an app send cleartext traffic
+#: unless it says otherwise, and WebView honours this for an app that targets API level 26 or
+#: later. A library's manifest merges into the app's, so the check reads the APK, not the source.
+CLEARTEXT_OFF = ("usesCleartextTraffic", "false")
 
 
 def release_identity() -> tuple[str, str]:
@@ -108,6 +119,44 @@ def identity_problems(read: dict, version: str) -> list[str]:
         problems.append(f"versionCode {read['version_code']}, not {want} ({version}'s)")
     if read["debuggable"]:
         problems.append("it is debuggable")
+    return problems
+
+
+def manifest_problems(text: str) -> list[str]:
+    """Why an APK whose built manifest ``aapt2 dump xmltree --file AndroidManifest.xml`` printed
+    as *text* is not the release's: its ``<application>`` does not set ``CLEARTEXT_OFF`` once,
+    or it names a network security config, which Android then reads in its place."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if _APPLICATION.match(line)]
+    if not starts:
+        return ["aapt2 printed no application element: it read no manifest"]
+    if len(starts) > 1:
+        return [f"aapt2 printed {len(starts)} application elements, where a manifest has one"]
+    # The element's own attributes are the A: lines right after it; its children's come later.
+    own = []
+    for line in lines[starts[0] + 1 :]:
+        if not line.lstrip().startswith("A: "):
+            break
+        own.append(line)
+    name, off = CLEARTEXT_OFF
+    values = [m[2].strip() for line in own if (m := _ATTRIBUTE.match(line)) and m[1] == name]
+    problems = []
+    if not values:
+        problems.append(
+            f"its <application> sets no android:{name}, so Android 7.0 to 8.1 let the app send"
+            f" cleartext traffic: the copy hook sets it to {off}"
+        )
+    elif values != [off]:
+        problems.append(
+            f"its <application> sets android:{name}={', '.join(values)}, not {off} once: the"
+            " app sends no cleartext traffic"
+        )
+    problems += [
+        f"its manifest sets android:networkSecurityConfig={m[2].strip()}: Android then ignores"
+        f" {name}, and the app sets no network security config"
+        for line in lines
+        if (m := _ATTRIBUTE.match(line)) and m[1] == "networkSecurityConfig"
+    ]
     return problems
 
 
@@ -214,7 +263,13 @@ def main(argv: list[str]) -> int:
     read = badging(text)
     problems = [] if rc == 0 else [f"aapt2 dump badging exited {rc}"]
     problems += identity_problems(read, args.version)
-    said = f"{read['package']} {read['version_name']} ({read['version_code']})"
+    rc, tree = _run(args.aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", args.apk)
+    problems += [] if rc == 0 else [f"aapt2 dump xmltree exited {rc}"]
+    problems += manifest_problems(tree)
+    said = (
+        f"{read['package']} {read['version_name']} ({read['version_code']}), with cleartext"
+        " traffic off and no network security config in its manifest"
+    )
     if args.command == "signed":
         rc, certs = _run(args.apksigner, "verify", "--verbose", "--print-certs", args.apk)
         # What apksigner said, in the log: certificate digests and DNs, and no secret.

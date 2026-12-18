@@ -86,7 +86,7 @@ public internet, so it needs TLS, a password, and the hardening below.
 > to "a service someone can knock on". Everything below is about making that a deliberate,
 > bounded decision rather than an accident. PersonalClaw does **not** terminate TLS itself and
 > does not open a port for you — you bring a tunnel. (Tailscale can also do this via *Tailscale
-> Serve/Funnel* — but if you're using Tailscale, prefer the private-tailnet path above.)
+> Funnel* — but if you're using Tailscale, prefer the private-tailnet path above.)
 
 ### The shape of it
 
@@ -97,7 +97,7 @@ your phone ──https──▶ your tunnel (terminates TLS) ──http──▶
 
 Three things you provide, in order:
 
-1. **A tunnel that terminates TLS.** cloudflared, Tailscale Serve, Traefik, Caddy, nginx — any
+1. **A tunnel that terminates TLS.** cloudflared, Tailscale Funnel, Traefik, Caddy, nginx — any
    of them. Plain http across the internet would put your session cookie on the wire in
    cleartext, so TLS is a precondition, not a nice-to-have.
 2. **A password**, so a stranger who finds the URL cannot walk in.
@@ -298,6 +298,14 @@ On the phone, open your public URL, tap **Use a device code instead**, and enter
 
 Losing a code costs nothing — run the command again. `personalclaw auth enroll --clear`
 invalidates any outstanding ones.
+
+In the Android app, enter your public URL with its `https://`. The app names the host in the
+phone's own dialog and opens it in the app only once you confirm it, and it opens no other public
+host. A Tailscale Funnel name (`https://box.tailnet.ts.net`) is confirmed the same way. Then sign
+in, or use a device code, as above. A sign-in at another address in front of the gateway, such as
+a single sign-on page, opens outside the app and does not sign the app in. The iOS app opens a
+public URL in the browser.
+See [the mobile app's README](../../mobile/README.md#your-own-gateway-at-a-public-address).
 
 ### Sessions, and ending them
 

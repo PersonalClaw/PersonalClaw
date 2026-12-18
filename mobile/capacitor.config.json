@@ -33,6 +33,8 @@
     "contentInset": "always"
   },
   "android": {
-    "adjustMarginsForEdgeToEdge": "force"
+    "adjustMarginsForEdgeToEdge": "force",
+    "resolveServiceWorkerRequests": false,
+    "minWebViewVersion": 80
   }
 }

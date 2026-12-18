@@ -19,13 +19,23 @@
     -->
     <main id="shell">
       <h1>PersonalClaw</h1>
+      <p id="old-webview" role="alert" hidden>
+        PersonalClaw could not start in this phone's web view. On Android it needs Android System
+        WebView 80 or newer: update Android System WebView in Google Play (on Android 7 to 9, update
+        Chrome instead), then open the app again.
+      </p>
       <p class="lede">Connect this device to your gateway.</p>
       <form id="connect">
         <label for="gateway">Gateway address</label>
+        <!--
+          type="text", not "url": a url field refuses a bare `192.168.1.10:10000` or
+          `claw.example.com` before the shell can read it. `inputmode` still brings up the URL
+          keyboard, and `shell/network.mjs` checks the address.
+        -->
         <input
           id="gateway"
           name="gateway"
-          type="url"
+          type="text"
           inputmode="url"
           autocomplete="url"
           autocapitalize="off"
@@ -39,9 +49,13 @@
       <button id="open-outside" type="button" hidden>Open in browser</button>
       <p class="hint">
         Run <code>personalclaw status</code> on the machine running your gateway to see its
-        address, or pair this device from Settings &rsaquo; Devices.
+        address, or pair this device from Settings &rsaquo; Devices. A gateway you reach over the
+        internet takes its https address, such as <code>https://claw.example.com</code>. On Android the
+        app asks you to confirm it once where the phone can keep it in the app; otherwise, and on iOS,
+        it opens in your browser.
       </p>
     </main>
+    <script src="shell/notice.js"></script>
     <script type="module" src="shell/boot.mjs"></script>
   </body>
 </html>

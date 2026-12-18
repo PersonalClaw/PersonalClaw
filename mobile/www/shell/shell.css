@@ -41,6 +41,7 @@ body {
   flex-direction: column;
   gap: 1rem;
   justify-content: center;
+  min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
   max-width: 28rem;
@@ -112,4 +113,14 @@ button {
 
 code {
   font-family: ui-monospace, monospace;
+}
+
+[data-shell="old"] #old-webview {
+  display: block;
+}
+
+[data-shell="old"] .lede,
+[data-shell="old"] #connect,
+[data-shell="old"] .hint {
+  display: none;
 }

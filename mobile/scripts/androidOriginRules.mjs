@@ -8,6 +8,11 @@
  * by (`network.mjs`, `PRIVATE_HOST_PATTERNS`) cannot be in Android's list: there, a gateway at
  * such an address opens outside the app, and the shell says so first (`boot.mjs`).
  *
+ * Nor does Android's list keep an entry Android accepts that is not one of the shell's in-app
+ * hosts (`ANDROID_IN_APP_PATTERNS`): `*.ts.net` is one, since anyone can publish a name under it
+ * (Tailscale Funnel), and a leading `*.` matches at any depth, so its rule would hand Capacitor's
+ * bridge to such a page. iOS keeps the whole list.
+ *
  * `android/` is generated and never committed, so every Android build is of a copy this hook
  * wrote: `npm run build:android` is `cap sync android` first. A build from an `android/` folder
  * synced before this hook existed keeps the earlier list until it is synced again.
@@ -15,13 +20,15 @@
  * Run by the Capacitor CLI as the `capacitor:copy:after` hook (`package.json`), once it has
  * written each platform's `capacitor.config.json`, with `CAPACITOR_PLATFORM_NAME`,
  * `CAPACITOR_ROOT_DIR` and `CAPACITOR_CONFIG` set. On Android it writes the list again with only
- * the entries Android accepts, says which it took out, and fails if the file is not where a copy
- * writes it. On any other platform it does nothing.
+ * the shell's in-app hosts among the entries Android accepts, says which it took out, and fails if
+ * the file is not where a copy writes it. On any other platform it does nothing.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { ANDROID_IN_APP_PATTERNS } from '../www/shell/network.mjs'
 
 /** The origin rule Capacitor makes of a navigation entry (`Bridge.setAllowedOriginRules`). */
 export function originRuleOf(entry) {
@@ -66,12 +73,20 @@ function hostOf(hostAndPort) {
   return parts[0] || null
 }
 
-/** The navigation entries Android can keep, in their order, and those it cannot. */
-export function androidNavigation(entries) {
+/**
+ * The navigation entries Android keeps, in their order: those it accepts that are among *inApp*.
+ * `refused` are those it would not accept as origin rules, and `published` those it would accept
+ * but that are not among *inApp*.
+ */
+export function androidNavigation(entries, inApp = ANDROID_IN_APP_PATTERNS) {
   const kept = []
   const refused = []
-  for (const entry of entries ?? []) (androidAccepts(originRuleOf(entry)) ? kept : refused).push(entry)
-  return { kept, refused }
+  const published = []
+  for (const entry of entries ?? []) {
+    if (!androidAccepts(originRuleOf(entry))) refused.push(entry)
+    else (inApp.includes(entry) ? kept : published).push(entry)
+  }
+  return { kept, refused, published }
 }
 
 /** The Android project's folder, as the config names it (`android.path`), else `android`. */
@@ -81,8 +96,9 @@ export function androidFolder(config) {
 }
 
 /**
- * The hook: on Android, write the copied config's `server.allowNavigation` again with only what
- * Android accepts. Returns what it took out; throws when the copied config cannot be read.
+ * The hook: on Android, write the copied config's `server.allowNavigation` again with only the
+ * shell's in-app hosts among the entries Android accepts. Returns what it took out; throws when
+ * the copied config cannot be read.
  */
 export function rewriteAndroidConfig(env = process.env, log = console.log) {
   if (env.CAPACITOR_PLATFORM_NAME !== 'android') return { refused: [] }
@@ -90,16 +106,16 @@ export function rewriteAndroidConfig(env = process.env, log = console.log) {
   const config = env.CAPACITOR_CONFIG ? JSON.parse(env.CAPACITOR_CONFIG) : {}
   const file = join(root, androidFolder(config), 'app', 'src', 'main', 'assets', 'capacitor.config.json')
   const copied = JSON.parse(readFileSync(file, 'utf8'))
-  const { kept, refused } = androidNavigation(copied?.server?.allowNavigation)
-  if (refused.length) {
+  const { kept, refused, published } = androidNavigation(copied?.server?.allowNavigation)
+  if (refused.length || published.length) {
     copied.server.allowNavigation = kept
     writeFileSync(file, `${JSON.stringify(copied, null, '\t')}\n`)
-    log(
-      `android: left out of server.allowNavigation, since Android refuses them as origin rules: ` +
-        `${refused.join(', ')}. A gateway at one of these opens outside the app.`,
-    )
+    const why = []
+    if (refused.length) why.push(`since Android refuses them as origin rules: ${refused.join(', ')}`)
+    if (published.length) why.push(`since anyone can publish a name under them: ${published.join(', ')}`)
+    log(`android: left out of server.allowNavigation, ${why.join('; and, ')}. A gateway at one of these opens outside the app.`)
   }
-  return { refused }
+  return { refused, published }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

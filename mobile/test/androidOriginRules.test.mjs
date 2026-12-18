@@ -28,10 +28,26 @@ test('Android takes a wildcard only as a leading *., as Chromium parses an origi
 })
 
 test("Android's list is exactly the shell's in-app hosts, and every rule of it is accepted", () => {
-  const { kept, refused } = androidNavigation(CONFIG.server.allowNavigation)
+  const { kept, refused, published } = androidNavigation(CONFIG.server.allowNavigation)
   assert.deepEqual(kept, [...ANDROID_IN_APP_PATTERNS])
-  assert.deepEqual(refused, PRIVATE_HOST_PATTERNS.filter((p) => !ANDROID_IN_APP_PATTERNS.includes(p)))
+  assert.deepEqual([...refused, ...published].sort(),
+    PRIVATE_HOST_PATTERNS.filter((p) => !ANDROID_IN_APP_PATTERNS.includes(p)).sort())
   for (const entry of kept) assert.ok(androidAccepts(originRuleOf(entry)), entry)
+})
+
+// closest: Android's list is exactly the shell's in-app hosts, and every rule of it is accepted; not extended because
+//   that holds what the list keeps, and this a rule Android accepts that the list still leaves out
+test('Android leaves out *.ts.net, which it accepts: anyone can publish a name under it', () => {
+  // Funnel serves any tailnet's machine.tailnet.ts.net publicly, and Chromium's `*.` matches at
+  // any depth, so the rule would hand Capacitor's bridge to such a page. iOS keeps it.
+  assert.ok(CONFIG.server.allowNavigation.includes('*.ts.net'))
+  assert.ok(androidAccepts(originRuleOf('*.ts.net')))
+  const { kept, refused, published } = androidNavigation(CONFIG.server.allowNavigation)
+  assert.deepEqual(published, ['*.ts.net'])
+  assert.ok(!kept.includes('*.ts.net') && !refused.includes('*.ts.net'))
+  // Any accepted rule not among the shell's in-app hosts is left out the same way.
+  assert.deepEqual(androidNavigation(['localhost', '*.example.dev', '10.*']),
+    { kept: ['localhost'], refused: ['10.*'], published: ['*.example.dev'] })
 })
 
 function copiedProject(config) {
@@ -58,7 +74,11 @@ test("after a copy, Android's config holds exactly the in-app hosts and nothing 
   assert.ok(written.server.allowNavigation.every((e) => androidAccepts(originRuleOf(e))))
   assert.deepEqual({ ...written, server: { ...written.server, allowNavigation: null } },
     { ...CONFIG, server: { ...CONFIG.server, allowNavigation: null } })
-  assert.ok(refused.includes('10.*') && said.length === 1 && said[0].includes('opens outside the app'))
+  assert.ok(refused.includes('10.*') && !refused.includes('*.ts.net'))
+  assert.equal(said.length, 1)
+  assert.match(said[0], /Android refuses them as origin rules: [^.]*10\.\*/)
+  assert.match(said[0], /anyone can publish a name under them: \*\.ts\.net\./)
+  assert.ok(said[0].endsWith('A gateway at one of these opens outside the app.'), said[0])
 })
 
 test('on iOS the copy is left as written, IP ranges and all', () => {
