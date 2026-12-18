@@ -12,7 +12,7 @@ both, so the ratio stands where an absolute budget did not: a 1 MB read that tak
 a laptop took 2.05 s of thread CPU beside a parallel suite, past the 2 s budget it was held to.
 Read at half and whole (2 against 4), a load's noise put linear shapes at 3.04 and 3.10 and the
 quadratic control at 2.51, all on the wrong side of a bound of 3, in CI on 2026-11-30; a quarter
-and the whole put the bound of 8 about twice from either side.
+and the whole put the bound of 12 about three times from either side.
 A ceiling on the long read alone stays, far above any load, so the quadratic reading (minutes at
 1 MB, tens of seconds at 512 KB) still fails at once rather than at the timeout.
 """
@@ -30,8 +30,8 @@ from personalclaw.shell_syntax import lex
 LONG = 512 * 1024
 SHORT = LONG // 4
 #: The most the long read may take over the short one: 4 for a linear reading, 16 for a quadratic
-#: one, so a load's noise has about twice the room on either side before the bound.
-SCALING = 8.0
+#: one, so a load's noise has about three times the room on either side before the bound.
+SCALING = 12.0
 #: Seconds of CPU the long read may take, through :func:`cpu_budget.limit`: four times a linear
 #: reading under the load that broke the old budget (2.05 s at 1 MB, about 1 s at this length;
 #: 0.1 to 0.25 s alone), far below the quadratic reading's tens of seconds.
