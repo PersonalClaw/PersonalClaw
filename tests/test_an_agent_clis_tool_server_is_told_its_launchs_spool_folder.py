@@ -22,10 +22,17 @@ from personalclaw.acp.client import AcpClient
 from personalclaw.acp.mcp_servers import core_mcp_servers
 from personalclaw.acp.session import AcpConnection
 from personalclaw.acp.transport import AcpProcess
+from personalclaw.config.loader import config_dir
 from personalclaw.llm.acp_session_provider import open_acp_session_provider
 from personalclaw.owner_only import AUDIT_SPOOL_LAUNCH_ENV
 
 pytestmark = pytest.mark.quick
+
+
+@pytest.fixture(autouse=True)
+def _a_home_that_is_there():
+    """Each test starts in a home that is there, since a launch gets a folder in no other."""
+    config_dir()
 
 
 class _Opened(Exception):
