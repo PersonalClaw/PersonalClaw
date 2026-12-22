@@ -70,6 +70,7 @@ _PROBE = "a host probe with fixed arguments"
 
 
 _RUNS_NO_WRITTEN_COMMAND: dict[str, str] = {
+    "_launch_lock.py::main::os.execve": "a wrapped launch's lock: execs the argv its wrap made",
     "_spawn_exec_shim.py::main::os.execvp": "the ceiling shim: execs the argv its spawner chose",
     "acp/cli_resolve.py::_npm_global_root::subprocess.run": _COMPOSED,
     "acp/cli_resolve.py::provision_acp_adapter::subprocess.run": _COMPOSED,

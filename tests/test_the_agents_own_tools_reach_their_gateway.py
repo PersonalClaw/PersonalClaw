@@ -3,7 +3,8 @@
 Recall, the project's context, the triage rules, a prompt's render, a batch of subagents, the
 self-nudge stop and an artifact's bound project are each served by one of the gateway's own routes.
 The tool calls it over loopback with the internal credential the gateway wrote to
-``<home>/.local_secret`` when it started, and the gateway admits that credential only on the routes
+``<home>/.internal_secret`` when it started, and the gateway admits that credential only on the
+routes
 it lists (``server.INTERNAL_ROUTES`` / ``MIXED_INTERNAL_ROUTES``). ``GET /api/memory/recall`` was
 not listed, so on a gateway that asks for a sign-in, which is every install (only the development
 server's local-network bypass skips it), ``memory_recall`` failed every time. What it said was the
@@ -60,7 +61,13 @@ class _Gateway:
 
     @property
     def secret_path(self) -> Path:
+        """The local secret the gateway wrote, which signs the owner in."""
         return self.home / ".local_secret"
+
+    @property
+    def internal_path(self) -> Path:
+        """The internal secret the gateway wrote, which its agents' tools send."""
+        return self.home / ".internal_secret"
 
     async def owner_token(self) -> str:
         """What `personalclaw token` does: trade `.local_secret` for a session token."""
@@ -264,15 +271,15 @@ async def test_a_credential_this_gateway_did_not_issue_is_named_as_such(tmp_path
     cannot prove it holds a secret the home no longer has, so the tool now sends it nothing and
     says so, with what to do."""
     async with _gateway(tmp_path, monkeypatch) as gw:
-        issued = gw.secret_path.read_text()
-        gw.secret_path.write_text("0" * 32)
+        issued = gw.internal_path.read_text()
+        gw.internal_path.write_text("0" * 32)
         try:
             ok, text = await _call("memory_recall", {"query": "coffee order"})
         finally:
-            gw.secret_path.write_text(issued)
+            gw.internal_path.write_text(issued)
 
         assert not ok
-        assert "with a proof this home's local secret did not make" in text, text
+        assert "with a proof this home's internal secret did not make" in text, text
         assert "the home's secret was replaced since it started" in text, text
 
 
@@ -282,12 +289,12 @@ async def test_a_tool_that_cannot_read_the_credential_says_where_it_looked(tmp_p
     sentence (on a listed route, "Forbidden"). Now it sends nothing, and says which home holds
     no credential."""
     async with _gateway(tmp_path, monkeypatch) as gw:
-        away = gw.secret_path.with_name(".local_secret.away")
-        gw.secret_path.rename(away)
+        away = gw.internal_path.with_name(".internal_secret.away")
+        gw.internal_path.rename(away)
         try:
             ok, text = await _call("memory_recall", {"query": "coffee order"})
         finally:
-            away.rename(gw.secret_path)
+            away.rename(gw.internal_path)
 
         assert not ok
         assert SIGN_IN not in text and "Forbidden" not in text

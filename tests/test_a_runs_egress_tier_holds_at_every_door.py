@@ -194,9 +194,11 @@ def _in_run(session_key: str = CHAT):
 
 
 def _egress_rows(outcome: str) -> list[tuple[str, str]]:
+    """The guard's rows as it wrote them: the address each names, its query included. A row as it
+    leaves the log has each query value masked."""
     return [
         (row.get("caller_identity", ""), row.get("resources", ""))
-        for row in reversed(sel().recent(300))
+        for row in reversed(sel()._stored_rows(300))
         if row.get("operation") == "egress_fetch" and row.get("outcome") == outcome
     ]
 

@@ -307,16 +307,22 @@ class NativeArtifactProvider(ArtifactProvider):
         self, source_path: str, places: Sequence[str] | None = None
     ) -> tuple[str | None, str]:
         """:meth:`_try_read_source_path`'s text, and why it is None
-        (``Artifact.source_unfollowed``): ``outside`` for a refused pointer, ``missing`` for no
-        regular file, ``unreadable``."""
+        (``Artifact.source_unfollowed``): ``outside`` for a refused pointer, one of the security
+        log's files among them (``file_scope.is_audit_file``, asked of the opened file before a
+        byte is read, so a hard link to one is refused) and what else PersonalClaw keeps for
+        itself (``file_scope.Kept``), ``missing`` for no regular file, ``unreadable``."""
+        from personalclaw.file_scope import is_audit_file, kept_for_itself
+
         admitted = source_files.admitted(source_path, places)
-        if admitted is None:
+        if admitted is None or kept_for_itself().holds(os.path.realpath(admitted)):
             return None, "outside"
         resolved = Path(admitted)
         if not resolved.is_file():
             return None, "missing"
         try:
             with open(resolved, "r", encoding="utf-8", errors="replace") as f:
+                if is_audit_file(f.fileno()):
+                    return None, "outside"
                 return f.read(MAX_CONTENT_BYTES + 1)[:MAX_CONTENT_BYTES], ""
         except (OSError, ValueError):
             return None, "unreadable"

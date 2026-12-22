@@ -407,7 +407,7 @@ four variables the supervisor **computes**:
 |---|---|
 | `PORT` | always — the resolved backend port |
 | `PERSONALCLAW_APP_NAME` | always |
-| `PERSONALCLAW_APP_SECRET` | always (the proxy-signature secret; fail-closed) |
+| `PERSONALCLAW_APP_SECRET_FD` | always: `0`, the stdin the proxy secret is written to once |
 | `PERSONALCLAW_APP_DATA_DIR` | only when the app declares the `storage` capability |
 
 **Why.** An app backend is the least-trusted long-lived child in the tree —
@@ -484,11 +484,16 @@ and neither sends a request unsigned when the app has no secret:
 - **Window:** `ts` is an integer unix second; a signature more than **±60s**
   from now is refused (replay protection). The compare is constant-time
   (`hmac.compare_digest`).
-- **Secret:** a per-app 256-bit key at `apps_dir()/<app>/.app_secret`, minted
-  0600 afresh every time the backend starts and injected into the child via
-  `PERSONALCLAW_APP_SECRET`, so it lasts as long as that backend: a copy stops
-  working the next time it starts (`apps/app_secret.mint_app_secret`). It is
-  never logged.
+- **Secret:** a per-app 256-bit key, minted afresh in the gateway's memory every
+  time the backend starts and written once to the backend's standard input (the
+  descriptor `PERSONALCLAW_APP_SECRET_FD` names). It is in no file and no
+  environment, lasts as long as that backend
+  (`apps/app_secret.mint_app_secret`), and is never logged. A backend not on the
+  SDK must read that descriptor to its end at start; the SDK reads it only from a
+  pipe or a socket, and a missing key is a start error. A `.app_secret` file an
+  older version left in an app's folder is removed at start; anything else at
+  that name is left in place with a log line. A running backend that answers a
+  signed request `401` is marked on its panel until it stops.
 - **Verifier:** `personalclaw.sdk.security.require_proxy_signature()`, an
   aiohttp middleware every first-party backend installs (and every third-party
   backend should). It reads the body once and stashes it on
@@ -499,9 +504,9 @@ and neither sends a request unsigned when the app has no secret:
   must not require a signature — otherwise a direct health probe could never
   succeed.
 
-**Fail-closed, both ends.** The mint is fail-closed: a backend that cannot
-write/read its secret does **not** start (better missing than unprotected). The
-verify is fail-closed: no secret in the environment, or an absent / malformed /
+**Fail-closed, both ends.** The mint is fail-closed: a backend with no
+secret does **not** start (better missing than unprotected). The
+verify is fail-closed: no secret handed to it, or an absent / malformed /
 stale / mismatched signature, returns `401` and the route body never runs.
 
 **What this does and does not buy.** It proves a request *came from the gateway

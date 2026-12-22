@@ -97,6 +97,11 @@ class IncidentReasonRequired(ValueError):
     """An incident started with no reason, or one longer than :data:`REASON_MAX`."""
 
 
+class NoteRefused(ValueError):
+    """A note that is empty, or longer than :data:`NOTE_MAX`, once trimmed. Its sentence is this
+    module's own, so a route may answer it; no other error's text is an answer."""
+
+
 def empty_suppressed() -> dict[str, dict[str, Any]]:
     """Each of :data:`SUPPRESSED_COUNTERS` at nothing held back."""
     return {name: {"count": 0, "refs": []} for name in SUPPRESSED_COUNTERS}
@@ -349,12 +354,13 @@ def history(cursor: str = "") -> tuple[list[dict[str, Any]], str]:
 
 def add_note(incident_id: str, note: str) -> dict[str, Any] | None:
     """Append the owner's *note* on the incident *incident_id* to the history, and return its line;
-    None when the history holds no such incident. Raises ``ValueError`` for a note that is empty
-    or longer than :data:`NOTE_MAX` characters once trimmed, and ``OSError`` when the line cannot
-    be written. A note is kept as data: nothing hands it to an agent."""
+    None when the history holds no such incident. Raises :class:`NoteRefused` (a ``ValueError``)
+    for a note that is empty or longer than :data:`NOTE_MAX` characters once trimmed, and
+    ``OSError`` when the line cannot be written. A note is kept as data: nothing hands it to an
+    agent."""
     text = str(note or "").strip()
     if not text or len(text) > NOTE_MAX:
-        raise ValueError(f"A note is 1 to {NOTE_MAX} characters.")
+        raise NoteRefused(f"A note is 1 to {NOTE_MAX} characters.")
     incidents, _notes = _read_history()
     if incident_id not in incidents:
         return None
@@ -371,10 +377,18 @@ def add_note(incident_id: str, note: str) -> dict[str, Any] | None:
     why = _append(line)
     if why:
         raise OSError(why)
-    with _locked():
-        current = _read_file()
-        if current.history_unwritten:
-            _write(replace(current, history_unwritten=""))
+    # The note is kept from here on. A Doctor's flag that can't be cleared is only logged: an
+    # error now would say the note wasn't kept, and a retry would add it twice. The next line
+    # written clears the flag.
+    try:
+        with _locked():
+            current = _read_file()
+            if current.history_unwritten:
+                _write(replace(current, history_unwritten=""))
+    except OSError:
+        logger.warning(
+            "an incident note was kept, but the Doctor's flag could not be cleared", exc_info=True
+        )
     _audit("incident_reviewed", reason=incident_id)
     return line
 
@@ -416,8 +430,10 @@ def _append(line: dict[str, Any]) -> str:
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(line, ensure_ascii=False) + "\n")
     except OSError as exc:
-        why = f"The incident history could not be written: {exc.strerror or exc}."
-        logger.warning("%s", why)
+        # The OS's words or the error class, never the error's text, which can carry the path:
+        # a Resume answers this to a browser. The log keeps the whole error.
+        why = f"The incident history could not be written: {exc.strerror or type(exc).__name__}."
+        logger.warning("%s", why, exc_info=True)
         return why
     try:
         bounded_log.trim_jsonl(path, HISTORY_KEEP, at=line_time)
@@ -434,11 +450,13 @@ def line_time(row: Any) -> Any:
 
 
 def _read_history() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """The history's incidents by id, and each incident's newest note, by the incident's id."""
+    """The history's incidents by id, and each incident's newest note, by the incident's id. A
+    byte that isn't UTF-8 reads as U+FFFD, as ``bounded_log`` reads the file when it trims it: a
+    line it breaks is skipped like any line that isn't JSON, and the rest still read."""
     incidents: dict[str, dict[str, Any]] = {}
     notes: dict[str, dict[str, Any]] = {}
     try:
-        text = _history_path().read_text(encoding="utf-8")
+        text = _history_path().read_text(encoding="utf-8", errors="replace")
     except OSError:
         return incidents, notes
     for raw in text.splitlines():

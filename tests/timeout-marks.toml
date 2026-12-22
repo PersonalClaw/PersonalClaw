@@ -943,3 +943,18 @@ reason = "a planted pattern that backtracks, read until the check reports it: th
 site = "tests/rails/test_every_scanner_pattern_reads_in_linear_time.py::PLANT_TIMEOUTS[the-archive-password-rule-unbounded]"
 cap = 60
 reason = "a planted pattern that backtracks, read until the check reports it: the check itself bounds the case, 14 reads at each length, about 15 s where the longer read lands just under SLOW's second and 21 s of wall time at most on the slower CI runner class; 60 s is about twice that bound with room for the 1.33 between runner classes (60 / 2 / 1.33 = 22.5 s); 10.8 s on CI at worst (a merge run's rails leg 3, 2026-12-06)"
+
+[[mark]]
+site = "tests/test_the_home_fence_holds_its_names.py::test_a_sandboxed_child_reads_no_copy_a_home_holds"
+cap = 130
+reason = "about a hundred sandboxed commands one after another for each level, one for each way to read each copy in each home; over 30 s on a loaded Mac (2026-12-22)"
+
+[[mark]]
+site = "tests/test_a_sandboxed_tool_server_reaches_its_restarted_gateway_or_says_why.py::test_a_gateway_that_came_back_on_another_port_is_not_called"
+cap = 130
+reason = "a real gateway started twice and a real tool server in the sandbox, whose own waits are 60 s each"
+
+[[mark]]
+site = "tests/test_a_sandboxed_tool_server_reaches_its_restarted_gateway_or_says_why.py::test_a_gateway_that_came_back_on_its_port_is_reached_again"
+cap = 130
+reason = "a real gateway started twice and a real tool server in the sandbox, whose own waits are 60 s each"

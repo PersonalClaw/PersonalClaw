@@ -50,6 +50,8 @@ from personalclaw.dashboard import origin, token_auth
 from personalclaw.dashboard.handlers.core import api_logout, api_token_local
 
 THIS_HOMES_SECRET = "this-homes-local-secret-for-the-test"
+#: The internal secret this home's gateway wrote beside the local one, a value of its own.
+THIS_HOMES_INTERNAL = "this-homes-internal-secret-for-the-test"
 OTHER_HOMES_SECRET = "another-homes-local-secret-for-the-test"
 
 #: The variables that would point a request somewhere else: a port named, a proxy, a proxy bypass.
@@ -80,6 +82,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unset_env) -> Path:
     monkeypatch.setenv("PERSONALCLAW_HOME", str(home))
     (home / "config.json").write_text(json.dumps({"dashboard": {"url": ""}}), encoding="utf-8")
     (home / ".local_secret").write_text(THIS_HOMES_SECRET, encoding="utf-8")
+    (home / ".internal_secret").write_text(THIS_HOMES_INTERNAL, encoding="utf-8")
     token_auth.use_ephemeral_secret(secrets.token_bytes(32))
     token_auth.revoke_all_sessions()
     yield home
@@ -541,13 +544,16 @@ def test_every_command_reaches_its_homes_gateway_on_its_own_port_and_never_a_pro
     assert [s for s in gateway.requests if (s.method, s.path.split("?", 1)[0]) == (method, path)]
     assert proxy.requests == [], "a proxy from the environment is never a gateway's transport"
     for seen in gateway.requests:
-        if "x-local-secret" in seen.headers or "x-internal-secret" in seen.headers:
-            assert THIS_HOMES_SECRET in seen.headers.values()
+        # Each header carries the secret it names, and only that one.
+        if "x-local-secret" in seen.headers:
+            assert seen.headers["x-local-secret"] == THIS_HOMES_SECRET
+        if "x-internal-secret" in seen.headers:
+            assert seen.headers["x-internal-secret"] == THIS_HOMES_INTERNAL
 
 
 # ── a gateway's own children ────────────────────────────────────────────────────────────────────
 #
-# What a gateway starts calls it back with the same secret, in ``X-Internal-Secret``: the core
+# What a gateway starts calls it back with its internal secret, in ``X-Internal-Secret``: the core
 # tools an agent CLI runs (``mcp_core``, and ``mcp_shared``'s read of the session's tool policy)
 # and a scheduled script's launcher. They call the port the gateway exported to them, and each call
 # went through urllib's default opener, which hands even a loopback request to a proxy the
@@ -634,7 +640,7 @@ def test_a_core_tool_calls_its_gateway_back_and_never_through_a_proxy(
     assert proxy.requests == [], [(s.method, s.path, s.credentials()) for s in proxy.requests]
     assert [
         s.headers.get("x-internal-secret") for s in gateway.asked(path) if s.method == method
-    ] == [THIS_HOMES_SECRET], [(s.method, s.path) for s in gateway.requests]
+    ] == [THIS_HOMES_INTERNAL], [(s.method, s.path) for s in gateway.requests]
     expected = set(answer["exclude"]) if path == "/api/session-tool-policy" else answer
     assert got == expected
 
@@ -673,7 +679,7 @@ def test_a_scheduled_scripts_call_back_reaches_its_gateway_and_never_a_proxy(
     assert proxy.requests == [], [(s.method, s.path, s.credentials()) for s in proxy.requests]
     assert result == {"status": "ok", "message": "ok=True status=200"}, result
     sent = gateway.asked("/api/send-message")
-    assert [s.headers.get("x-internal-secret") for s in sent] == [THIS_HOMES_SECRET]
+    assert [s.headers.get("x-internal-secret") for s in sent] == [THIS_HOMES_INTERNAL]
 
 
 def test_a_scheduled_scripts_call_back_does_not_follow_a_redirect(
@@ -826,11 +832,18 @@ def test_a_busy_gateway_that_answers_a_later_read_is_reached(home, monkeypatch):
     monkeypatch.setattr(home_gateway, "ANSWER_TIMEOUT_SECS", 0.3)
 
     def answer(request: bytes, port: int) -> bytes:
-        """This home's gateway's answer, with the proof the read's nonce asks for."""
+        """This home's gateway's answer, with the proofs the read's nonce asks for."""
         nonce = request.split(b" ", 2)[1].decode().partition("nonce=")[2]
         said = {"status": "ok", "pid": os.getpid(), "home_id": home_fingerprint(home)}
         said["proof"] = home_gateway.gateway_proof(
             THIS_HOMES_SECRET, nonce, port, address="127.0.0.1"
+        )
+        said["internal_proof"] = home_gateway.gateway_proof(
+            THIS_HOMES_INTERNAL,
+            nonce,
+            port,
+            address="127.0.0.1",
+            context=home_gateway.INTERNAL_PROOF_CONTEXT,
         )
         body = json.dumps(said)
         return (
@@ -876,7 +889,8 @@ async def test_the_gateways_own_healthz_route_shows_it_is_this_homes(home):
     from personalclaw.dashboard.handlers_system import api_healthz
 
     app = web.Application()
-    app["local_secret"] = THIS_HOMES_SECRET  # the secret it wrote to the home, which it proves
+    app["local_secret"] = THIS_HOMES_SECRET  # the secrets it wrote to the home, which it proves
+    app["internal_secret"] = THIS_HOMES_INTERNAL
     app.router.add_get("/api/healthz", api_healthz)
     async with TestServer(app, host="127.0.0.1") as server:
         port = server.port

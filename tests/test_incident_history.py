@@ -161,6 +161,70 @@ def test_resume_is_honoured_when_its_line_cannot_be_written(home) -> None:
     assert probe_ok() is True, "the next written line clears it"
 
 
+# closest: test_resume_is_honoured_when_its_line_cannot_be_written; not extended because that row's error has the OS's words, and here its text names the history's path  # noqa: E501
+def test_a_history_that_cannot_be_written_is_answered_without_its_path(home, monkeypatch) -> None:
+    from personalclaw import bounded_log
+
+    incident.activate("A stop whose line is kept", by="owner")
+    kept = incident.resume(by="owner").incident
+    incident.activate("A stop whose line fails", by="owner")
+    appending = bounded_log.appending
+
+    def full(path, *args, **kwargs):
+        if Path(path).name == incident.HISTORY_FILENAME:
+            raise OSError(f"no room left for {path}")
+        return appending(path, *args, **kwargs)
+
+    monkeypatch.setattr(bounded_log, "appending", full)
+    status, done = _call("POST", "/api/incident/resume", {"confirm": True})
+    assert status == 200 and done["recorded"] is False
+    assert done["why"] == "The incident history could not be written: OSError."
+    status, refused = _call("POST", f"/api/incidents/{kept['id']}/note", {"note": "Found it."})
+    assert status == 503 and refused["error"]["code"] == "incident_history_unwritten"
+    assert str(home) not in json.dumps([done, refused]), "an answer named the history's path"
+
+
+# closest: test_the_next_written_line_clears_the_doctors_flag; not extended because there the flag clears, and here it can't once the note is written  # noqa: E501
+def test_a_note_is_kept_once_when_the_doctors_flag_cannot_be_cleared(
+    home, monkeypatch, caplog
+) -> None:
+    incident.activate("A stop to review", by="owner")
+    kept = incident.resume(by="owner").incident
+
+    def held(*_args, **_kwargs):
+        raise OSError("the incident's lock is held")
+
+    monkeypatch.setattr(incident, "_locked", held)
+    with caplog.at_level(logging.WARNING, logger=incident.__name__):
+        status, note = _call("POST", f"/api/incidents/{kept['id']}/note", {"note": "Kept once."})
+    assert status == 201 and note["note"] == "Kept once.", "the note was kept, so it says so"
+    assert [line["type"] for line in _lines(home)] == ["incident", "note"]
+    assert any("flag could not be cleared" in r.getMessage() for r in caplog.records)
+
+
+# closest: test_a_history_that_cannot_be_written_is_answered_without_its_path; not extended because there the history can't be written, and here a line of it isn't UTF-8 text  # noqa: E501
+def test_a_history_line_that_isnt_text_is_read_past_and_never_answered(home, monkeypatch) -> None:
+    incident.activate("A stop to review", by="owner")
+    kept = incident.resume(by="owner").incident
+    with (home / incident.HISTORY_FILENAME).open("ab") as fh:
+        fh.write(b'{"type": "note", "incident": "\xff\xfe", "note": "half"}\n')
+    status, note = _call("POST", f"/api/incidents/{kept['id']}/note", {"note": "Read past it."})
+    assert status == 201 and note["note"] == "Read past it.", note
+    status, page = _call("GET", "/api/incidents")
+    assert status == 200 and [item["id"] for item in page["items"]] == [kept["id"]], page
+
+    def undecodable() -> None:
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    monkeypatch.setattr(incident, "_read_history", undecodable)
+    status, refused = _call("POST", f"/api/incidents/{kept['id']}/note", {"note": "Not kept."})
+    assert (status, refused["error"]["code"]) == (503, "incident_history_unwritten"), refused
+    said = json.dumps(refused).lower()
+    assert "codec" not in said and "utf-8" not in said and "byte" not in said, said
+    status, short = _call("POST", f"/api/incidents/{kept['id']}/note", {"note": " "})
+    assert (status, short["error"]["code"]) == (400, "invalid_request"), short
+
+
 def test_an_apps_stop_is_recorded_with_its_name(home) -> None:
     status, started = _call(
         "POST", "/api/incident", {"reason": "It saw a token in a log"}, as_app="log-watch"

@@ -120,8 +120,9 @@ NEVER_CAPTURE_GLOBS: tuple[str, ...] = (
     "secrets.json",
     "secrets.yaml",
     "secrets.yml",
-    # PersonalClaw's own gateway secret
+    # PersonalClaw's own gateway secrets
     ".local_secret",
+    ".internal_secret",
 )
 
 #: Directory names never walked for the identity set (phase 1). Keeps a `begin_turn` on a

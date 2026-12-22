@@ -747,10 +747,10 @@ def main() -> int:
         for sidecar in sorted(home.rglob("*.db-wal")) + sorted(home.rglob("*.db-shm")):
             sidecar.unlink()
         # Machine-local, process-lifetime state a fixture must never carry: the bound
-        # socket + pid, the machine identity, the gateway's local auth secret, and the
+        # socket + pid, the machine identity, the gateway's two auth secrets, and the
         # advisory lock files the JSONL writers create (a lock is a live-process artifact,
         # not state, and a committed one would ship as a zero-byte file with no reader).
-        for stray in ("gateway.runtime.json", "machine_id", ".local_secret"):
+        for stray in ("gateway.runtime.json", "machine_id", ".local_secret", ".internal_secret"):
             with contextlib.suppress(FileNotFoundError):
                 (home / stray).unlink()
         for lock in sorted(home.rglob("*.lock")):

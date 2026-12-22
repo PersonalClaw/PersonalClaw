@@ -156,6 +156,22 @@ async def test_the_microphone_says_why_a_transcription_could_not_run(home, monke
     assert (status, body) == (502, {"error": REASON}), "no code: the composer names it a failure"
 
 
+# closest: test_the_microphone_says_why_a_transcription_could_not_run; not extended because that row's body parses, and here it doesn't  # noqa: E501
+@pytest.mark.asyncio
+async def test_a_body_that_does_not_parse_is_refused_with_the_class_only(home):
+    """The parser's own words are the log's: an answer carries no raw error."""
+    with _bind(_Bound(available=True)):
+        async with TestClient(TestServer(_app(home))) as client:
+            resp = await client.post(
+                "/api/stt/transcribe",
+                data=b"not a multipart body",
+                headers={"Content-Type": "multipart/form-data"},
+            )
+            status, body = resp.status, await resp.json()
+
+    assert (status, body) == (400, {"error": "failed to parse multipart body (ValueError)"})
+
+
 class _GivesBackNothing(_Bound):
     """Available, and then answers ``None``: it could not transcribe and did not say why."""
 

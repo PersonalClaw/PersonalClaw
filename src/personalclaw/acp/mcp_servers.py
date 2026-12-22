@@ -24,8 +24,8 @@ Two shapes, one spec:
 Env is declared explicitly rather than relied upon by inheritance. The CLI starts
 from the child allowlist (``transport.py``, ``sandbox.build_child_env``) and its MCP
 children would normally inherit that in turn, but a CLI is free to spawn MCP servers
-with a filtered environment. Two variables decide whether the server answers
-correctly at all, so neither may be left to inheritance:
+with a filtered environment. Three variables decide whether the server answers
+correctly, or records what it did, so none may be left to inheritance:
 
 ``PERSONALCLAW_HOME``
     ``mcp_core`` resolves ``config_dir()`` for the IPC secret, the gateway port
@@ -37,6 +37,12 @@ correctly at all, so neither may be left to inheritance:
     var and only falls back to walking the process tree for a
     ``session_pid_<pid>.txt`` file. Declaring it makes inject-back exact instead
     of dependent on an ancestor walk through the CLI's own process tree.
+
+``PERSONALCLAW_SEL_SPOOL``
+    the launch the CLI was started as (``owner_only.AUDIT_SPOOL_LAUNCH_ENV``), whose own folder
+    of the security log's spool is the only one the sandbox lets the server write. A row the
+    gateway does not take is left there for it (``sel.spool_row``); a server not told it writes
+    into the spool itself, which the sandbox refuses, and the row reaches only its own log.
 """
 
 from __future__ import annotations
@@ -218,7 +224,10 @@ def core_tool_declaration(title: str, tool_kind: str, tool_input: object) -> Cor
 
 
 def core_mcp_servers(
-    *, session_key: str | None = None, env: Mapping[str, str] | None = None
+    *,
+    session_key: str | None = None,
+    env: Mapping[str, str] | None = None,
+    spool_launch: str = "",
 ) -> list[dict[str, Any]]:
     """Return the ACP ``mcpServers`` array carrying ``personalclaw-core``.
 
@@ -232,6 +241,10 @@ def core_mcp_servers(
     declared to the server as well, since a CLI is free to start it without the environment the
     CLI itself was given, and without the tier the server would list a read-only subagent every
     tool.
+
+    ``spool_launch`` is the launch the CLI was started as (``AcpProcess.spool_launch``): its
+    folder of the security log's spool is declared to the server when it names one, and nothing
+    is declared for any other value.
 
     Returns an empty list when the spec cannot be rendered, which reproduces the
     behaviour from before core was passed to sessions rather than failing a session open.
@@ -270,6 +283,11 @@ def core_mcp_servers(
     from personalclaw.mcp_shared import leaf_lineage
 
     declared.extend({"name": key, "value": value} for key, value in leaf_lineage(env).items())
+    from personalclaw.owner_only import AUDIT_SPOOL_LAUNCH_ENV
+    from personalclaw.owner_only import spool_launch as launch_named
+
+    if isinstance(spool_launch, str) and launch_named(spool_launch):
+        declared.append({"name": AUDIT_SPOOL_LAUNCH_ENV, "value": spool_launch})
 
     return [
         {

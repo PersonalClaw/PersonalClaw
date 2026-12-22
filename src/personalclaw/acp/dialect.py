@@ -422,6 +422,12 @@ class ACPDialect:
         the orphan-cleanup allowlist so they aren't leaked."""
         return ()
 
+    def signs_in_through_the_keychain(self) -> bool:
+        """Whether this dialect's CLI keeps its own sign-in in the macOS login keychain and reads
+        it there at each start, so its session's sandbox lets it reach the keychain
+        (``sandbox.wrap_program_argv``). No by default: every other session is refused it."""
+        return False
+
 
 class DefaultDialect(ACPDialect):
     """The baseline ACP protocol shape, used when no dialect is supplied.
@@ -589,6 +595,11 @@ class ClaudeCodeDialect(ZedAdapterDialect):
 
     def child_process_names(self) -> tuple[str, ...]:
         return ("claude",)
+
+    def signs_in_through_the_keychain(self) -> bool:
+        """Claude Code keeps its sign-in in the login keychain on macOS, and reads it by running
+        ``/usr/bin/security``."""
+        return True
 
 
 class CodexDialect(ZedAdapterDialect):

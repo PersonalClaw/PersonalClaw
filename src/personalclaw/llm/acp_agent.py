@@ -578,6 +578,20 @@ class AcpAgentProvider(AcpToolOutcomesMixin, AcpTurnMeter, ModelProvider, AgentP
         """Expose the underlying protocol client (for is_ready / readiness checks)."""
         return self._client
 
+    def runs_in_the_sandbox(self) -> bool:
+        """Whether this runtime's CLI is launched in a sandbox, decided as its launch decides it
+        (``AcpProcess.spawn``): a tier other than ``none`` is a sandbox of its own, and the
+        builtin one wraps the CLI (``sandbox.wrap_program_argv``) unless
+        :func:`personalclaw.sandbox.detect_backend` answers ``"none"`` for its mode, the answer
+        ``sandbox._wrapped`` launches it by. A check that has not answered refuses the launch, so
+        it counts as the sandbox too. Read by the warm pool, which starts no CLI in a sandbox
+        (``SessionManager.start_pool``)."""
+        from personalclaw import sandbox
+
+        if self._sandbox != "none":
+            return True
+        return sandbox.detect_backend(config_mode=self._sandbox_mode) != "none"
+
     def steer_capable(self) -> bool:
         """Whether a mid-turn message reaches the turn this provider is running.
 

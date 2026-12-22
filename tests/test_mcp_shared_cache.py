@@ -84,9 +84,9 @@ def patch_session_setup(monkeypatch, tmp_path):
     # One home, holding the credential its gateway wrote: the session-pid walk and the
     # credential's one reader (`mcp_core._internal_secret`) both resolve it.
     monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path))
-    (tmp_path / ".local_secret").write_text("test-secret")
+    (tmp_path / ".internal_secret").write_text("test-secret")
     # The gateway on that port proves it serves this home, so the credential may go to it.
-    monkeypatch.setattr(home_gateway, "_healthz", answers_as_this_home("test-secret"))
+    monkeypatch.setattr(home_gateway, "_healthz", answers_as_this_home("", "test-secret"))
     return tmp_path
 
 

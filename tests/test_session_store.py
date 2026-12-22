@@ -17,6 +17,9 @@ local account.
 from __future__ import annotations
 
 import json
+import os
+import stat
+import threading
 import time
 
 import pytest
@@ -72,6 +75,93 @@ def test_rotation_changes_the_key(home):
     second = ss.write_new_key()
     assert first != second
     assert ss.load_or_create_key() == second
+
+
+# closest: test_rotation_changes_the_key; not extended because that one reads the key back, and this one the file it is kept in  # noqa: E501
+def test_a_rotation_writes_the_new_key_into_the_same_file(home):
+    """A rotation writes the new key into the file the old one is in: the same file, still 0600,
+    with nothing else made beside it."""
+    old = ss.load_or_create_key()
+    before = ss.key_path().stat()
+    names = sorted(p.name for p in home.iterdir())
+
+    new = ss.write_new_key()
+
+    after = ss.key_path().stat()
+    assert after.st_ino == before.st_ino, "the key file was replaced, not written in place"
+    assert oct(after.st_mode)[-3:] == "600"
+    assert ss.key_path().read_bytes() == new != old
+    assert sorted(p.name for p in home.iterdir()) == names
+
+
+# closest: test_a_loosened_key_is_tightened_on_read; not extended because that one checks the mode after a read, and this one the mode each byte of a new key is written at  # noqa: E501
+def test_a_new_key_is_written_only_while_its_file_is_0600(home, monkeypatch):
+    """A rotation into a key file whose mode was widened writes no byte of the new key until the
+    file is 0600 again."""
+    ss.load_or_create_key()
+    path = ss.key_path()
+    path.chmod(0o644)
+    kept = (path.stat().st_dev, path.stat().st_ino)
+    modes: set[int] = set()
+    real_write = os.write
+
+    def _write(fd, data):
+        info = os.fstat(fd)
+        if (info.st_dev, info.st_ino) == kept:
+            modes.add(stat.S_IMODE(info.st_mode))
+        return real_write(fd, data)
+
+    monkeypatch.setattr(ss.os, "write", _write)
+    ss.write_new_key()
+
+    assert modes == {0o600}, f"the key file's modes while it was written: {sorted(map(oct, modes))}"
+
+
+# closest: test_a_truncated_key_is_regenerated_not_used; not extended because that one finds the key short under the lock too, and this one finds it full there  # noqa: E501
+def test_a_full_key_found_once_the_lock_is_held_is_kept(home, monkeypatch):
+    """A key read short without the lock but found full once the exclusive lock is held is kept
+    and returned, and the file still holds it."""
+    held = ss.load_or_create_key()
+    real_read = ss._read_key
+
+    def _read(path, *, locked=False):
+        return real_read(path, locked=True) if locked else b""
+
+    monkeypatch.setattr(ss, "_read_key", _read)
+
+    assert ss.load_or_create_key() == held, "a full key found under the lock was not kept"
+    assert ss.key_path().read_bytes() == held, "a full key found under the lock was written over"
+
+
+# closest: test_a_rotation_writes_the_new_key_into_the_same_file; not extended because that one writes into a regular file, and this one meets a FIFO at the key's name  # noqa: E501
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs os.mkfifo (macOS and Linux)")
+def test_a_fifo_at_the_key_path_is_refused_with_an_error(home):
+    """A FIFO at the key's name is refused with an error by the key's read, the first start's
+    write and a rotation; none of them waits on it."""
+    path = ss.key_path()
+    os.mkfifo(path, 0o600)
+
+    def _capture(call, result):
+        try:
+            call()
+        except OSError as exc:
+            result.append(exc)
+        else:
+            result.append(None)
+
+    calls = {
+        "read": lambda: ss._read_key(path),
+        "first start": ss.load_or_create_key,
+        "rotation": ss.write_new_key,
+    }
+    for name, call in calls.items():
+        result: list[OSError | None] = []
+        worker = threading.Thread(target=_capture, args=(call, result), daemon=True)
+        worker.start()
+        worker.join(timeout=5)
+        assert result, f"the {name} waited on the FIFO"
+        assert isinstance(result[0], OSError), f"the {name} was not refused"
+    assert stat.S_ISFIFO(path.lstat().st_mode), "the FIFO was replaced"
 
 
 def test_retiring_the_key_ends_every_session_and_remembers_why(home):

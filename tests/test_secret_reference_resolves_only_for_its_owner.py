@@ -75,9 +75,11 @@ def _denials(key: str) -> list[dict]:
 
 
 def _all_audit_text() -> str:
+    """The security log's rows as written: `recent` masks what it hands out, so only these show
+    a value was never logged."""
     from personalclaw.sel import sel
 
-    return json.dumps(sel().recent(500))
+    return json.dumps(sel()._stored_rows(500))
 
 
 # ── resolve: the same owner resolves, another owner's key does not ─────────────────────────

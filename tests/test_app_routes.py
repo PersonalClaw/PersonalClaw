@@ -305,10 +305,10 @@ async def test_call_app_route_404_reports_drift(tmp_path, monkeypatch):
     from personalclaw.apps.app_secret import mint_app_secret
 
     _install(tmp_path)
-    mint_app_secret("demo")
 
     class _RB:
         base_url = "http://127.0.0.1:65500"
+        secret = mint_app_secret("demo")
 
     monkeypatch.setattr(
         "personalclaw.apps.backend_runtime.get_backend_supervisor",
@@ -337,10 +337,10 @@ async def test_call_app_route_success_returns_body(tmp_path, monkeypatch):
     from personalclaw.apps.app_secret import mint_app_secret
 
     _install(tmp_path)
-    mint_app_secret("demo")
 
     class _RB:
         base_url = "http://127.0.0.1:65500"
+        secret = mint_app_secret("demo")
 
     captured: dict = {}
 
@@ -377,6 +377,7 @@ async def test_call_app_route_is_refused_unsigned_rather_than_sent(tmp_path, mon
 
     class _RB:
         base_url = "http://127.0.0.1:65500"
+        secret = ""
 
     sent: list[str] = []
 
@@ -409,8 +410,8 @@ async def test_call_app_route_reaches_a_backend_that_requires_the_proxy_signatur
     from personalclaw.sdk.security import require_proxy_signature
 
     _install(tmp_path)
-    secret = mint_app_secret("demo")
-    assert secret
+    minted = mint_app_secret("demo")
+    assert minted
 
     async def _list(request: web.Request) -> web.Response:
         return web.json_response({"items": [request.query.get("limit")]})
@@ -418,7 +419,7 @@ async def test_call_app_route_reaches_a_backend_that_requires_the_proxy_signatur
     async def _create(request: web.Request) -> web.Response:
         return web.json_response({"created": json.loads(request["body_bytes"])})
 
-    backend = web.Application(middlewares=[require_proxy_signature(secret)])
+    backend = web.Application(middlewares=[require_proxy_signature(minted)])
     backend.router.add_get("/items", _list)
     backend.router.add_post("/items", _create)
     server = TestServer(backend, host="127.0.0.1")
@@ -427,6 +428,7 @@ async def test_call_app_route_reaches_a_backend_that_requires_the_proxy_signatur
 
         class _RB:
             base_url = str(server.make_url("")).rstrip("/")
+            secret = minted
 
         monkeypatch.setattr(
             "personalclaw.apps.backend_runtime.get_backend_supervisor",

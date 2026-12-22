@@ -170,6 +170,9 @@ def build_docker_argv(
     for port in spec.expose_ports:
         argv += ["-p", f"127.0.0.1:{int(port)}:{int(port)}"]
 
+    if spec.reads_stdin:
+        argv.append("--interactive")
+
     argv.append(sandbox_image())
     argv += list(inner_argv)
     return argv

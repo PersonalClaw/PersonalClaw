@@ -228,7 +228,10 @@ class AcpProcess:
 
     Owns spawn/kill/PID-tree tracking/stderr drain/liveness and the raw stdin
     ``write`` + stdout ``readline`` primitives. The turn loop (client or session)
-    layers on top; a FrameRouter can take :meth:`readline` as its line source."""
+    layers on top; a FrameRouter can take :meth:`readline` as its line source.
+
+    *keychain* lets the CLI's sandbox reach the macOS login keychain, for a CLI that keeps its
+    sign-in there (``acp.dialect.ACPDialect.signs_in_through_the_keychain``)."""
 
     def __init__(
         self,
@@ -241,8 +244,10 @@ class AcpProcess:
         channel_id: str | None = None,
         ceiling_profile: str = "session_host",
         sandbox: str = "none",
+        keychain: bool = False,
     ) -> None:
         self._command = list(command) if command else []
+        self._keychain = keychain
         self._work_dir = Path(work_dir)
         self._sandbox_mode = sandbox_mode
         # Resource-ceiling profile. An ACP backend is a session HOST: it forks
@@ -280,6 +285,17 @@ class AcpProcess:
     @property
     def pid(self) -> int | None:
         return self._pid
+
+    @property
+    def spool_launch(self) -> str:
+        """The launch this process was started as, whose own folder of the security log's spool
+        its sandbox lets it write (``sandbox.held_launch``), or ``""`` for none: the tool server
+        the CLI starts is told it (``acp.mcp_servers.core_mcp_servers``), since a CLI is free to
+        start it without the environment the launch gave the CLI."""
+        from personalclaw.sandbox import held_launch
+
+        handle = self._sandbox_handle
+        return held_launch(list(getattr(handle, "argv", None) or [])) if handle is not None else ""
 
     # ── liveness ────────────────────────────────────────────────────────────────
     def is_alive(self) -> bool:
@@ -368,14 +384,18 @@ class AcpProcess:
         # that is not installed refuses, it never becomes ``none``) and wrap the command. The
         # provider composes the OS path sandbox (``sandbox_mode``) here; the resource ceilings
         # (``ceiling_profile``) are applied post-exec in ``handle.exec``.
+        from personalclaw import sandbox_writes
         from personalclaw.sandbox_providers import resolve_provider
         from personalclaw.sandbox_providers.base import SandboxSpec
 
         provider = resolve_provider(self._sandbox)
-        handle = provider.wrap(
-            SandboxSpec(mode=self._sandbox_mode, profile=self._ceiling_profile),
-            list(self._command),
-        )
+        with sandbox_writes.serving_tools():
+            handle = provider.wrap(
+                SandboxSpec(
+                    mode=self._sandbox_mode, profile=self._ceiling_profile, keychain=self._keychain
+                ),
+                list(self._command),
+            )
         self._sandbox_handle = handle
         argv = handle.argv
 
@@ -388,13 +408,14 @@ class AcpProcess:
         # declares (`extra_env`: a config folder, an engine path), the session it answers for,
         # and what the owner granted by name in `sandbox.env_passthrough`; one launched through
         # `npx` also gets npm's own settings. The credential floor holds even for a declared name.
-        # A Node CLI also keeps its compile cache in the home, not the temp folder
-        # (`_installer.node_cli_env`); the variables its app declares still have the last word.
-        from personalclaw._installer import node_cli_env
+        # A Node CLI keeps its compile cache in the home (`_installer.sandboxed_node_cli_env` in
+        # the sandbox); what its app declares has the last word.
+        from personalclaw._installer import node_cli_env, sandboxed_node_cli_env
         from personalclaw.acp.cli_resolve import is_npx_fallback
         from personalclaw.sandbox import build_child_env
 
-        computed = {**node_cli_env(), **(self._extra_env or {})}
+        cache = sandboxed_node_cli_env() if argv != list(self._command) else node_cli_env()
+        computed = {**cache, **(self._extra_env or {})}
         computed["PATH"] = augmented_path(computed.get("PATH") or startup_path() or "")
         for name, value in (
             ("PERSONALCLAW_SESSION_KEY", self._session_key),

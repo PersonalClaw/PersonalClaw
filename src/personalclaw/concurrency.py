@@ -62,15 +62,21 @@ def _locks_dir() -> Path:
     return d
 
 
-def lock_path(job_key: str) -> Path:
-    """The lock file backing ``job_key``.
+def lock_name(job_key: str) -> str:
+    """The file name of ``job_key``'s lock in the home's locks folder.
 
-    The filename is a sanitized, readable prefix plus a short digest of the full
-    key, so two keys that sanitize to the same prefix never collide on one file.
+    A sanitized, readable prefix plus a short digest of the full key, so two keys
+    that sanitize to the same prefix never collide on one file. It makes no
+    folder, so a sandbox profile can name the file without touching the home.
     """
     safe = _UNSAFE.sub("_", job_key)[:48]
     digest = hashlib.sha256(job_key.encode("utf-8")).hexdigest()[:8]
-    return _locks_dir() / f"{safe}.{digest}.lock"
+    return f"{safe}.{digest}.lock"
+
+
+def lock_path(job_key: str) -> Path:
+    """The lock file backing ``job_key`` (:func:`lock_name` in the locks folder)."""
+    return _locks_dir() / lock_name(job_key)
 
 
 @contextmanager

@@ -327,7 +327,7 @@ async def test_a_temporary_agent_clis_tools_make_no_automation_and_register_no_c
 
 async def _internal(gw: SimpleNamespace, path: str, body: dict[str, Any]) -> tuple[int, Any]:
     """A call an agent CLI's process makes with the internal credential, naming its chat."""
-    secret = (gw.home / ".local_secret").read_text(encoding="utf-8").strip()
+    secret = (gw.home / ".internal_secret").read_text(encoding="utf-8").strip()
     async with aiohttp.ClientSession() as http:
         resp = await http.post(
             f"http://127.0.0.1:{gw.port}{path}",

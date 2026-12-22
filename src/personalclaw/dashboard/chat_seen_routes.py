@@ -107,6 +107,22 @@ def _said(state: Any, moved: Mapping[str, float]) -> None:
         state.broadcast_ws(SEEN_FRAME, {"session": chat, "seen_through": utc_iso(at)})
 
 
+def _unread(request: web.Request, exc: Any) -> web.Response:
+    """The answer to a seen-marks file that cannot be read: its own sentence, which names the
+    file, to this machine only (``request_boundary.answer_unread``)."""
+    from personalclaw.dashboard.request_boundary import answer_unread
+
+    return answer_unread(
+        request,
+        exc,
+        code="seen_unreadable",
+        status=409,
+        file=str(exc.path),
+        here=str(exc),
+        then="Nothing was marked seen.",
+    )
+
+
 async def api_chat_session_seen(request: web.Request) -> web.Response:
     """POST /api/chat/sessions/{session}/seen — you have seen the chat through ``through`` (now
     when absent); its unread mark clears on every window. Monotonic: an older ``through`` changes
@@ -128,7 +144,7 @@ async def api_chat_session_seen(request: web.Request) -> web.Response:
     try:
         moved = await asyncio.to_thread(chat_seen.advance_all, [chat], at)
     except chat_seen.record_files.Unreadable as exc:
-        return json_error("seen_unreadable", message=str(exc), status=409)
+        return _unread(request, exc)
     _said(state, moved)
     return web.json_response({"ok": True, "moved": sorted(moved)})
 
@@ -150,7 +166,7 @@ async def api_chat_seen_all(request: web.Request) -> web.Response:
     try:
         moved = await asyncio.to_thread(chat_seen.advance_every, at)
     except chat_seen.record_files.Unreadable as exc:
-        return json_error("seen_unreadable", message=str(exc), status=409)
+        return _unread(request, exc)
     if moved is not None:
         # Every chat at once, named as no chat is (`EVERY_CHAT`): your own windows hear it, and no
         # app's, which hears of its own conversations only.

@@ -454,7 +454,7 @@ def test_a_headless_gateway_serves_no_dashboard_page_and_answers_its_clients(sta
     # An agent's tools reach the gateway with the internal credential it writes in its home,
     # naming the chat they work for, and its routes answer nobody who brings no credential, as
     # the full gateway's do.
-    secret = (home.pc / ".local_secret").read_text(encoding="utf-8").strip()
+    secret = (home.pc / ".internal_secret").read_text(encoding="utf-8").strip()
     tool_call = {"X-Internal-Secret": secret, "X-Session-Key": "dashboard:chat-1"}
     assert gateway.get("/api/lessons", tool_call)[0] == 200, gateway.evidence()
     status, _type, body = gateway.get("/api/lessons")

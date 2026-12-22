@@ -901,6 +901,7 @@ def test_every_refusal_the_redeem_path_can_return_has_copy_on_the_page() -> None
         devices_h.ERR_CODE_EXPIRED,
         devices_h.ERR_LOCKED_OUT,
         devices_h.ERR_ORIGIN,
+        devices_h.ERR_PAIRING_UNSAVED,
     ):
         assert f"{code}:" in devices_h._PAIR_SCRIPT, f"{code} has no copy on the redeem page"
 
@@ -954,6 +955,11 @@ async def test_a_session_that_cannot_be_attributed_is_retracted(_isolated, monke
         )
         resp = await _complete(client, data["code"])
         assert resp.status == 503
+        error = (await resp.json())["error"]
+        assert (error["code"], error["message"]) == (
+            devices_h.ERR_PAIRING_UNSAVED,
+            devices_h.PAIRING_NOT_SAVED,
+        ), "the answer says the code didn't verify"
         token = resp.cookies.get(f"pc_token_{PORT}")
     assert token is None, "no cookie for a session that was retracted"
     assert ss.load_session_records() == {}, "the unattributable session was retracted"

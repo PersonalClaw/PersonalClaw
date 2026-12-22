@@ -3,10 +3,12 @@
 import copy
 import fcntl
 import hashlib
+import io
 import logging
 import os
 import re
 import shutil
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -218,11 +220,48 @@ def skills_dir() -> Path:
 #: The skills library's lock (``concurrency.lock_path``), in the home's ``locks/``.
 _LIBRARY_LOCK = "skills-library"
 
+#: How long :func:`hold_library` waits for the library's lock before it gives up
+#: (:class:`SkillsLibraryBusy`). Every hold is file work alone, with no network, model call,
+#: child process or sleep under it; the longest is ``shipped.sync`` bringing in every skill
+#: PersonalClaw ships on a first start or an upgrade, a few small folders, well under a second.
+#: Ten seconds is many times that on a slow disk, and bounds how long a save made on the
+#: dashboard's event loop can hold up the gateway behind a holder that never lets go.
+LIBRARY_WAIT_SECONDS = 10.0
+
+#: How often a wait for the library's lock tries it again.
+_LIBRARY_RETRY_SECONDS = 0.05
+
+
+class SkillsLibraryBusy(TimeoutError):
+    """The skills library's lock was held past :data:`LIBRARY_WAIT_SECONDS`, so nothing was read
+    or written under it. A ``TimeoutError``, so an ``OSError``: a caller that takes a file it
+    cannot write as nothing written takes this the same way. Its text is the one a person is
+    shown."""
+
+    def __init__(self) -> None:
+        super().__init__("The skills library is busy. Try again in a moment.")
+
+
+def _open_library_lock() -> io.FileIO:
+    """The skills library's lock file, opened for :func:`hold_library` (``open_lock``).
+
+    Opened where it is first, and its folder made (``concurrency.lock_path``) only when that is
+    not there: making a folder that is there reads what it is (``Path.mkdir(exist_ok=True)``),
+    and an agent CLI's sandbox on macOS shows the tool server the lock file alone, not its folder
+    (``sandbox_writes.lock_files_shown``), so that read is refused there."""
+    from personalclaw.concurrency import LOCKS_DIR_NAME, lock_name, lock_path
+    from personalclaw.durability.home_paths import open_lock
+
+    try:
+        return open_lock(config_dir() / LOCKS_DIR_NAME / lock_name(_LIBRARY_LOCK))
+    except FileNotFoundError:
+        return open_lock(lock_path(_LIBRARY_LOCK))
+
 
 @contextmanager
 def hold_library() -> Iterator[None]:
-    """Hold the skills library's lock, waiting for it, while a skill's ``SKILL.md`` or its
-    accepted refinements are read and written.
+    """Hold the skills library's lock, waiting for it up to :data:`LIBRARY_WAIT_SECONDS`, while a
+    skill's ``SKILL.md`` or its accepted refinements are read and written.
 
     Every writer of either holds it across its read and its write: :meth:`SkillsLoader`'s one
     writer of a ``SKILL.md`` (the Skills page's save, the curator, a consolidation's rewrite, a
@@ -232,12 +271,30 @@ def hold_library() -> Iterator[None]:
     for this hold: it excludes another thread as it does another process, and the OS frees it if
     the holder dies. Not re-entrant: nothing done while it is held may take it again. A program
     that edits the file itself takes no lock.
-    """
-    from personalclaw.concurrency import lock_path
-    from personalclaw.durability.home_paths import open_lock
 
-    with open_lock(lock_path(_LIBRARY_LOCK)) as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    The wait is a try that does not block (``LOCK_NB``), again every
+    :data:`_LIBRARY_RETRY_SECONDS` until the deadline, so a holder that never lets go, in this
+    process or another, holds up no writer for longer: past it this raises
+    :class:`SkillsLibraryBusy` and the body never runs, so nothing is written.
+
+    The lock is opened as :func:`_open_library_lock` opens it.
+    """
+    with _open_library_lock() as handle:
+        deadline = time.monotonic() + LIBRARY_WAIT_SECONDS
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    logger.warning(
+                        "The skills library's lock was not free within %.0f s; nothing was"
+                        " read or written under it",
+                        LIBRARY_WAIT_SECONDS,
+                    )
+                    raise SkillsLibraryBusy() from None
+                time.sleep(min(_LIBRARY_RETRY_SECONDS, left))
         try:
             yield
         finally:
@@ -539,7 +596,8 @@ class SkillsLoader:
 
     A default loader builds that library's copy of the skills PersonalClaw ships first
     (``install_builtins``, :func:`personalclaw.skills.shipped.sync`), which never overwrites a
-    copy the owner changed.
+    copy the owner changed. When the library is busy (:class:`SkillsLibraryBusy`) it leaves that
+    for the next loader and loads the library as it is.
     """
 
     def __init__(
@@ -565,7 +623,16 @@ class SkillsLoader:
         if install_builtins:
             from personalclaw.skills import shipped
 
-            shipped.sync(self._dir)
+            try:
+                shipped.sync(self._dir)
+            except SkillsLibraryBusy:
+                # Nothing was brought in or retired; the library loads as it is on disk, so the
+                # gateway still starts and a skill tool still loads, and the next loader that
+                # builds the copy tries again.
+                logger.warning(
+                    "The skills library was busy, so the skills PersonalClaw ships were not"
+                    " brought up to date this time; the library loads as it is"
+                )
         # Cache: path → (mtime, parsed_frontmatter)
         self._fm_cache: dict[str, tuple[float, dict[str, str]]] = {}
         # The skills this loader sees of the shared library, when it is one agent's view of it
@@ -770,13 +837,17 @@ class SkillsLoader:
 
         return overlays.own_text(name, skill_file.read_text(encoding="utf-8"))
 
-    def _repair(self, name: str, skill_file: Path, own: str) -> None:
+    def _repair(self, name: str, skill_file: Path, own: str, *, revert: bool = False) -> None:
         """Put a file an earlier save doubled back to its author's text *own*, the first time it
         loads. Idempotent: once the copies are out, nothing is left to remove.
 
         Only this library's own copy of the skill, the one file the old writers wrote, and only
         while it still reads as *own* once its copies are left out (:meth:`_write_skill_md`), so a
-        save made since is never undone. A file that cannot be written loads the same either way.
+        save made since is never undone. A load leaves it for a later load when the library is
+        busy or the file cannot be written, and loads the same either way. A *revert*, which takes
+        the copies out while the overlay still says what they are, fails then
+        (:class:`SkillsLibraryBusy`, or the write's :class:`OSError`), so it never reverts the
+        overlay with the copies left in.
         """
         if skill_file != self._dir / name / "SKILL.md":
             return
@@ -787,7 +858,17 @@ class SkillsLoader:
                     "(an earlier save wrote it there); kept only its own text",
                     name,
                 )
+        except SkillsLibraryBusy:
+            if revert:
+                raise
+            logger.warning(
+                "Skill %s: the skills library was busy, so its file was left as it is for a later"
+                " load to put back to its own text",
+                name,
+            )
         except OSError:
+            if revert:
+                raise
             logger.warning("Skill %s: could not put its file back to its own text", name)
 
     def _write_skill_md(
@@ -830,7 +911,11 @@ class SkillsLoader:
 
         A copy of one that an earlier save wrote into this library's ``SKILL.md`` is taken out of
         the file first, while the overlay still says what it is, so the refinement leaves the
-        skill completely. The overlay itself is the only other thing changed.
+        skill completely. The overlay itself is the only other thing changed. A library busy for
+        either fails the revert (:class:`SkillsLibraryBusy`) with the overlay as it was: busy for
+        the first, nothing is written; busy for the overlay alone, the file is as any load of the
+        skill puts it back, and the skill loads as it did. A file that cannot be written fails it
+        too (:class:`OSError`), with nothing changed.
         """
         from personalclaw.skills import overlays
 
@@ -839,7 +924,7 @@ class SkillsLoader:
             content = skill_file.read_text(encoding="utf-8")
             own = overlays.own_text(name, content)
             if own != content:
-                self._repair(name, skill_file, own)
+                self._repair(name, skill_file, own, revert=True)
         if refinement:
             return 1 if overlays.revert_refinement(name, refinement) else 0
         return overlays.revert_overlay(name)

@@ -2,8 +2,9 @@
 
 ``personalclaw token``, ``status``, ``logout``, ``auth revoke`` and ``auth rotate-key``, ``chat``,
 ``run``, ``spawn``, ``cron trigger`` and ``doctor`` each talk to a running gateway, and all but
-``status`` hand it this home's local secret (``.local_secret``), the credential that signs the
-owner in. They found the gateway by a port: the ``--port`` typed, ``PERSONALCLAW_PORT``, the port
+``status`` hand it one of this home's secrets: the local secret (``.local_secret``), the
+credential that signs the owner in, or the internal one (``.internal_secret``) for an internal
+route. They found the gateway by a port: the ``--port`` typed, ``PERSONALCLAW_PORT``, the port
 in ``dashboard.url``, else 10000, and never asked who answered there. Nothing a gateway started
 with ``--port`` or ``--port auto`` writes is any of those, so for a home whose gateway listened
 anywhere else the command sent the secret to whatever listened on 10000: another home's gateway,
@@ -33,9 +34,11 @@ So a command asks here, once, and gets a :class:`HomeGateway` or a sentence that
   (:func:`open_loopback`).
 
 A child of the gateway (the ``mcp-core`` server an agent CLI runs, the MCP servers' tool-policy
-read) is handed the port its gateway listens on and sends the same secret there, and may outlive
-that gateway. It asks the same question, proof included, before every call, at
-:func:`child_base`.
+read) is handed the port its gateway listens on and sends the home's internal secret there
+(``.internal_secret``: another file, with another value, that opens the internal routes and
+nothing else; a sandbox shows a child that one alone), and may outlive that gateway. It asks the
+same question before every call, at :func:`child_base`, and the gateway proves it holds each
+secret the child reads (``proof``, ``internal_proof``).
 
 Only :func:`reach` makes a :class:`HomeGateway`, and only a :class:`HomeGateway` reads the
 home's secret to send it: ``tests/test_a_command_reaches_only_its_own_homes_gateway.py`` holds
@@ -44,6 +47,7 @@ the tree to both, and drives every command against another home's gateway.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import hmac
 import http.client
@@ -60,6 +64,7 @@ from urllib.parse import quote, urlsplit
 
 from personalclaw import gateway_base
 from personalclaw.config import loader as config_loader
+from personalclaw.owner_only import INTERNAL_SECRET, LOCAL_SECRET
 
 #: The one address a command reaches its gateway at. The identity read and every request after it
 #: go to the same socket: ``localhost`` can resolve to ``::1``, where another program may listen.
@@ -174,6 +179,20 @@ def _decoded(raw: bytes) -> dict[str, Any]:
 #: caller sent and the address and port it was asked at (:func:`gateway_proof`).
 PROOF_CONTEXT = "personalclaw-gateway-proof"
 
+#: The same for its proof that it holds the home's internal secret (``internal_proof``), so a
+#: proof under one secret never passes for the other.
+INTERNAL_PROOF_CONTEXT = "personalclaw-gateway-internal-proof"
+
+#: Each secret a command sends, by the header it goes in: the file its gateway writes it to at
+#: each start (``owner_only``), the field of the identity answer that proves the gateway holds it,
+#: and the context that proof is made in. The local secret signs the owner in or out; the
+#: internal one opens the internal routes alone. They are two files with two values, and a
+#: command reads only the one its header names.
+_SECRETS: dict[str, tuple[str, str, str]] = {
+    "X-Local-Secret": (LOCAL_SECRET, "proof", PROOF_CONTEXT),
+    "X-Internal-Secret": (INTERNAL_SECRET, "internal_proof", INTERNAL_PROOF_CONTEXT),
+}
+
 
 def new_nonce() -> str:
     """A fresh nonce for one identity read: 32 hex characters, never sent twice."""
@@ -197,32 +216,68 @@ def proof_address(address: str) -> str:
     return str(ip)
 
 
-def gateway_proof(secret: str, nonce: str, port: int, *, address: str) -> str:
+def gateway_proof(
+    secret: str, nonce: str, port: int, *, address: str, context: str = PROOF_CONTEXT
+) -> str:
     """What a gateway holding the local secret *secret* answers an identity read carrying *nonce*
-    with, asked at *address* and *port*: HMAC-SHA256 under the secret, over :data:`PROOF_CONTEXT`,
-    the nonce, the address (:func:`proof_address`) and the port. The nonce makes each proof good
-    for one read only, and the address and port bind it to the socket the caller reached: a program
+    with, asked at *address* and *port*: HMAC-SHA256 under the secret, over *context*
+    (:data:`PROOF_CONTEXT`, or :data:`INTERNAL_PROOF_CONTEXT` for the internal secret), the
+    nonce, the address (:func:`proof_address`) and the port. The nonce makes each proof good for
+    one read only, and the address and port bind it to the socket the caller reached: a program
     at one address or port cannot ask the real gateway at another for a proof and pass it on."""
-    message = f"{PROOF_CONTEXT}\n{nonce}\n{proof_address(address)}\n{port}".encode()
+    message = f"{context}\n{nonce}\n{proof_address(address)}\n{port}".encode()
     return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
-def _proved(said: dict[str, Any], secret: str, nonce: str, port: int) -> bool:
+def _proved(
+    said: dict[str, Any],
+    secret: str,
+    nonce: str,
+    port: int,
+    *,
+    field: str = "proof",
+    context: str = PROOF_CONTEXT,
+) -> bool:
     """Whether *said*, the answer to an identity read carrying *nonce* at ``127.0.0.1``:*port*,
-    proves its gateway holds *secret*, and was asked there."""
-    proof = said.get("proof")
+    proves in its *field* that its gateway holds *secret*, and was asked there."""
+    proof = said.get(field)
     if not isinstance(proof, str):
         return False
-    expected = gateway_proof(secret, nonce, port, address=LOOPBACK_HOST)
+    expected = gateway_proof(secret, nonce, port, address=LOOPBACK_HOST, context=context)
     return hmac.compare_digest(proof.encode(), expected.encode())
 
 
-def _home_secret(home: Path) -> str:
-    """This home's local secret, which its gateway writes as it starts, or ``""`` for none."""
+def _home_secret(home: Path, name: str = LOCAL_SECRET) -> str:
+    """This home's secret *name* (:data:`_SECRETS`), which its gateway writes as it starts, or
+    ``""`` for none, or for one this process cannot read."""
     try:
-        return (home / ".local_secret").read_text(encoding="utf-8").strip()
+        return (home / name).read_text(encoding="utf-8").strip()
     except OSError:
         return ""
+
+
+def _shown_none(home: Path, name: str) -> bool:
+    """Whether this home's secret *name* is there and this process is shown none of it, as a
+    sandbox shows it (``sandbox``): macOS refuses its read (EPERM), and the Linux launcher binds
+    an empty file over it. A secret that is not there was hidden by no sandbox: a process on the
+    host reads none before its gateway writes it."""
+    try:
+        return not (home / name).read_text(encoding="utf-8").strip()
+    except PermissionError as exc:
+        return exc.errno == errno.EPERM
+    except OSError:
+        return False
+
+
+def _unproved_secret(said: dict[str, Any], home: Path, nonce: str, port: int) -> str:
+    """The field of *said* that fails to prove its gateway holds one of this home's secrets that
+    this process reads, or ``""`` when every such proof holds. A secret this process cannot read
+    (the local one, in a sandbox) is not one it would send, so it asks for no proof of it."""
+    for name, field, context in _SECRETS.values():
+        secret = _home_secret(home, name)
+        if secret and not _proved(said, secret, nonce, port, field=field, context=context):
+            return field
+    return ""
 
 
 def _healthz(
@@ -309,9 +364,10 @@ class HomeGateway:
         bearer: str = "",
         timeout: float = 5.0,
     ) -> tuple[int, dict[str, Any]]:
-        """POST *body* to *path* with this home's local secret in *secret_header*:
-        ``X-Local-Secret`` for a route that signs the owner in or out, ``X-Internal-Secret`` for
-        one of the internal routes, which also needs the *work* the call does, sent as
+        """POST *body* to *path* with the home's secret *secret_header* names in it:
+        ``X-Local-Secret`` (the local secret) for a route that signs the owner in or out,
+        ``X-Internal-Secret`` (the internal secret, another file and value) for one of the
+        internal routes, which also needs the *work* the call does, sent as
         ``X-Session-Key``. With *bearer* (a sign-in from :meth:`sign_in`), a signed-in route
         that asks for the owner's presence takes the local secret as that presence.
 
@@ -341,20 +397,48 @@ class HomeGateway:
             f"on port {self.port}. Start it with: {_start_command()}"
         )
 
-    def _secret(self) -> str:
-        """The home's local secret, which its gateway writes each time it starts."""
-        path = self.home / ".local_secret"
+    def _secret(self, header: str) -> str:
+        """The home's secret that *header* carries (:data:`_SECRETS`), which its gateway writes
+        each time it starts: the local secret for ``X-Local-Secret``, the internal one for
+        ``X-Internal-Secret``, and no other."""
+        name = _SECRETS[header][0]
+        path = self.home / name
+        which = "local" if name == LOCAL_SECRET else "internal"
+        if (
+            name == LOCAL_SECRET
+            and not _home_secret(self.home)
+            and _home_secret(self.home, INTERNAL_SECRET)
+        ):
+            # Only a sandbox shows the internal secret and not the local one (`sandbox`).
+            raise GatewayError(
+                "This command signs the owner in or out, which a command run inside "
+                "PersonalClaw's sandbox cannot do, so run it in your own terminal instead."
+            )
+        if (
+            name == INTERNAL_SECRET
+            and _shown_none(self.home, INTERNAL_SECRET)
+            and _shown_none(self.home, LOCAL_SECRET)
+        ):
+            # Only a sandbox shows neither secret of a gateway that answers: the sandbox of a
+            # step, a hook or a schedule's command, which serves no agent CLI's tools
+            # (`sandbox_writes.serving_tools`). A restart writes nothing it can read.
+            raise GatewayError(
+                "This command uses PersonalClaw's internal sign-in, which a step, hook or "
+                "schedule run inside PersonalClaw's sandbox cannot use, so run it in your own "
+                "terminal, the default dashboard terminal or an agent's shell, or set that "
+                "step's sandbox to off."
+            )
         try:
             secret = path.read_text(encoding="utf-8").strip()
         except OSError as exc:
             raise GatewayError(
-                f"This home's gateway answers on port {self.port}, but its local secret cannot be "
-                f"read ({path}: {exc.strerror or exc}), so this command cannot sign in to it."
+                f"This home's gateway answers on port {self.port}, but its {which} secret cannot "
+                f"be read ({path}: {exc.strerror or exc}), so this command cannot sign in to it."
             ) from exc
         if not secret:
             raise GatewayError(
-                f"This home's gateway answers on port {self.port}, but its local secret ({path}) "
-                f"is empty. The gateway writes it as it starts: restart it with: "
+                f"This home's gateway answers on port {self.port}, but its {which} secret "
+                f"({path}) is empty. The gateway writes it as it starts: restart it with: "
                 f"{_start_command()}"
             )
         return secret
@@ -370,7 +454,7 @@ class HomeGateway:
         bearer: str = "",
         body: dict[str, Any] | None = None,
     ) -> tuple[int, dict[str, Any]]:
-        headers = {secret_header: self._secret()}
+        headers = {secret_header: self._secret(secret_header)}
         if work:
             headers["X-Session-Key"] = work
         if bearer:
@@ -452,7 +536,7 @@ def reach(port: int | None = None, *, handed: bool = False) -> HomeGateway:
         if recorded is not None and named is not None and recorded.port != target:
             raise NotThisHomesGateway(
                 f"Nothing listens on port {target}, {words}, so nothing was sent there. This "
-                f"home's gateway ({home}) listens on port {recorded.port}."
+                f"home's gateway listens on port {recorded.port}."
             )
         raise NoGatewayRunning(
             f"No gateway is running for this home ({home}): nothing listens on port {target}, "
@@ -466,9 +550,9 @@ def reach(port: int | None = None, *, handed: bool = False) -> HomeGateway:
             "moment."
         )
     if said.get("home_id") == home_id(home):
-        secret = _home_secret(home)
-        if secret and not _proved(said, secret, nonce, target):
-            raise NotThisHomesGateway(_unproved(target, words, home, said))
+        field = _unproved_secret(said, home, nonce, target)
+        if field:
+            raise NotThisHomesGateway(_unproved(target, words, home, said, field))
         pid = said.get("pid")
         return HomeGateway(home=home, port=target, pid=pid if isinstance(pid, int) else 0)
     whose = (
@@ -488,19 +572,23 @@ def reach(port: int | None = None, *, handed: bool = False) -> HomeGateway:
     )
 
 
-def _unproved(target: int, words: str, home: Path, said: dict[str, Any]) -> str:
+def _unproved(
+    target: int, words: str, home: Path, said: dict[str, Any], field: str = "proof"
+) -> str:
     """The sentence for a port answered by something that says it is this home's gateway and
-    did not prove it holds this home's local secret: an older gateway gives no proof at all."""
-    if "proof" not in said:
+    did not prove, in its *field*, it holds this home's secret: an older gateway gives no proof
+    at all, and one from before the internal secret gives no ``internal_proof``."""
+    which = "local secret" if field == "proof" else "internal secret"
+    if field not in said:
         return (
             f"Port {target}, {words}, is answered by a gateway that says it serves this home "
-            f"({home}) but did not prove it holds this home's local secret, so the secret was not "
+            f"({home}) but did not prove it holds this home's {which}, so the secret was not "
             "sent to it. If it is this home's gateway from an older PersonalClaw, restart it: "
             f"{_start_command()}"
         )
     return (
         f"Port {target}, {words}, is answered by a program that says it serves this home ({home}) "
-        f"with a proof this home's local secret did not make at {LOOPBACK_HOST}, so the secret was "
+        f"with a proof this home's {which} did not make at {LOOPBACK_HOST}, so the secret was "
         "not sent to it. If it is this home's gateway from an older PersonalClaw, or "
         "the home's secret was replaced since it started (another gateway was started on this "
         f"home), restart it: {_start_command()}"

@@ -39,6 +39,7 @@ IGNORED: tuple[str, ...] = (
     "*-wal",  # sqlite sidecars: checkpointed, never copied standalone
     "*-shm",
     "*.tmp",
+    "sandbox-tmp",
     ".DS_Store",
     "session_pids.txt",
     "session_pids.lock",
@@ -92,9 +93,11 @@ IGNORED: tuple[str, ...] = (
     # name, not `cache`, because an ignored name is ignored at every depth and would hide a
     # database in any folder called `cache`.
     "installer-cache",
-    # The home's own tmux server socket (`tmux_substrate.server_flags`), which the home's
-    # persistent terminals and durable workers run in. MACHINE-LOCAL and process-scoped: a
+    "installer-cache-host",
+    # The home's tmux server socket folder (`tmux-server`) and its earlier socket (`tmux.sock`),
+    # which the home's terminals and durable workers run in. MACHINE-LOCAL and process-scoped: a
     # snapshot cannot carry a socket, and a restored home starts its own server on first use.
+    "tmux-server",
     "tmux.sock",
     # The home's claim (`gateway_base.LOCK_FILE`): the lock its gateway holds for as long as it
     # runs, so no second gateway starts on the home. MACHINE-LOCAL and process-scoped: what a

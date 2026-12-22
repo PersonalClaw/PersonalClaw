@@ -72,17 +72,20 @@ should refuse to pretend otherwise.
 from __future__ import annotations
 
 import base64
+import errno
+import fcntl
 import hashlib
 import json
 import logging
 import os
 import secrets
+import stat
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from personalclaw.atomic_write import atomic_write, atomic_write_bytes
+from personalclaw.atomic_write import atomic_write
 from personalclaw.auth.lifetimes import MAX_LIFETIME_SECS
 from personalclaw.config import loader as config_loader
 
@@ -104,6 +107,9 @@ SESSIONS_FILE = "sessions.json"
 #: Signing-key length. 32 bytes matches the HMAC-SHA256 block security and the previous
 #: `os.urandom(32)`, so the bump changes durability without changing strength.
 KEY_BYTES = 32
+#: How the key file is opened, to read or to write: never through a link, and never waiting on
+#: the other end, so a FIFO at its name is refused rather than waited on.
+_KEY_OPEN_FLAGS = os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 
 #: Backstop on stored session records, far above what the per-kind limits allow. A record is
 #: ~200 bytes; this bounds the file at ~400 KB even if something mints for many apps in a loop.
@@ -239,6 +245,61 @@ RETIRED_KEY_RETENTION_SECS = MAX_LIFETIME_SECS + ENDED_RETENTION_SECS
 LAST_SEEN_THROTTLE_SECS = 60.0
 
 
+class SignOutNotSaved(OSError):
+    """The store could not take an ending, so nothing was ended.
+
+    The store is the one record every process reads (the gateway on every token it doesn't hold,
+    the CLI with no gateway, a start), so an ending only counts once it is written there. When the
+    write fails, the sessions stay signed in for every reader, this process included, and the
+    caller says so.
+    """
+
+
+class StoreUnread(OSError):
+    """A strict read found a store file that reads but isn't a store; *why* is its error class.
+
+    Every other reader loads such a file as empty, but this process may still admit sign-ins it
+    holds in memory, so a caller that must know what was signed in refuses, as it does for a file
+    that can't be read at all.
+    """
+
+    def __init__(self, why: str) -> None:
+        super().__init__(f"the session store couldn't be parsed ({why})")
+        self.why = why
+
+
+def _error_class(exc: OSError) -> str:
+    """What a log line names of a failed read: the error class, never what the file holds."""
+    return exc.why if isinstance(exc, StoreUnread) else type(exc).__name__
+
+
+#: What a sign-out answers when the store file can't be read or parsed: the file as PersonalClaw's
+#: own and the error class, never its path, since a remote browser gets it (the log names the path).
+STORE_UNREAD = (
+    "Nobody was signed out, and every device is still signed in: PersonalClaw couldn't read its "
+    "session store, sessions.json in its home folder ({why}). Fix: on the PersonalClaw machine, "
+    "check that file's owner and permissions, or move it aside, which signs every device out, "
+    "then try again."
+)
+
+
+def unread_store() -> str:
+    """Why the store file can't be read or parsed (its error class), or ``""`` when it can, or
+    when there is none yet: for a door that refuses rather than sign in on such a file."""
+    try:
+        _load_state(strict=True)
+    except OSError as exc:
+        return _error_class(exc)
+    return ""
+
+
+def sign_out_unread() -> str | None:
+    """:data:`STORE_UNREAD` for a ``503 sign_out_unsaved`` when the store can't be read or parsed
+    now, or ``None`` when it reads, and the code's own sentence (the disk, the folder) stands."""
+    why = unread_store()
+    return STORE_UNREAD.format(why=why) if why else None
+
+
 def key_path() -> Path:
     return config_dir() / KEY_FILE
 
@@ -257,7 +318,7 @@ def load_or_create_key() -> bytes:
     path = key_path()
     try:
         if path.is_file():
-            raw = path.read_bytes()
+            raw = _read_key(path)
             if len(raw) >= KEY_BYTES:
                 _ensure_owner_only(path)
                 return raw
@@ -268,11 +329,10 @@ def load_or_create_key() -> bytes:
     except OSError:
         logger.warning("session key unreadable at %s", path, exc_info=True)
 
-    key = os.urandom(KEY_BYTES)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # mode=0o600 from creation: a key that is briefly world-readable has already leaked.
-    atomic_write_bytes(path, key, mode=0o600)
-    logger.info("created a persistent session signing key at %s", path)
+    fresh = os.urandom(KEY_BYTES)
+    key = _write_key(path, fresh, unless_full=True)
+    if key == fresh:
+        logger.info("created a persistent session signing key at %s", path)
     return key
 
 
@@ -280,12 +340,61 @@ def write_new_key() -> bytes:
     """Replace the signing key on disk with a fresh one, and return it. Every token signed with
     the old key stops verifying — end the sessions first (:func:`retire_key`), so each one is
     remembered as ended rather than left in the store as a row nothing can use."""
-    key = os.urandom(KEY_BYTES)
-    path = key_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(path, key, mode=0o600)
+    key = _write_key(key_path(), os.urandom(KEY_BYTES))
     logger.info("replaced the session signing key; every token signed with the old one is refused")
     return key
+
+
+def _read_key(path: Path, *, locked: bool = False) -> bytes:
+    """The bytes of the key file, read under a shared lock on it unless the caller holds the
+    exclusive one. A link, or anything but a regular file, at *path* is refused (``OSError``)."""
+    fd = os.open(path, os.O_RDONLY | _KEY_OPEN_FLAGS)
+    try:
+        _refuse_unless_regular(fd, path)
+        if not locked:
+            fcntl.flock(fd, fcntl.LOCK_SH)
+        chunks = []
+        while chunk := os.read(fd, 4096):
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _write_key(path: Path, key: bytes, *, unless_full: bool = False) -> bytes:
+    """Write *key* into the key file in place, made 0600, under an exclusive lock on it, and
+    return the key the file then holds. With *unless_full*, a full key found there once the lock
+    is held is kept and returned instead. A link, or anything but a regular file, at *path* is
+    refused (``OSError``).
+
+    A write cut short leaves a short key, which the next read replaces with a new one: every
+    session is signed out, as on a rotation."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | _KEY_OPEN_FLAGS, 0o600)
+    try:
+        _refuse_unless_regular(fd, path)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        # 0600 before a byte is written: a key that is briefly world-readable has already leaked.
+        os.fchmod(fd, 0o600)
+        held = _read_key(path, locked=True) if unless_full else b""
+        if len(held) >= KEY_BYTES:
+            key = held
+        else:
+            os.ftruncate(fd, 0)
+            view = memoryview(key)
+            while view:
+                view = view[os.write(fd, view) :]
+            os.fsync(fd)
+    finally:
+        os.close(fd)
+    _ensure_owner_only(path)
+    return key
+
+
+def _refuse_unless_regular(fd: int, path: Path) -> None:
+    """Refuse (``OSError``) a key file *fd* opened that is not a regular file, such as a FIFO."""
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        raise OSError(errno.EINVAL, "the session key is not a regular file", str(path))
 
 
 def _ensure_owner_only(path: Path) -> None:
@@ -660,6 +769,10 @@ class _State:
     #: (:func:`retire_key`). Empty when there has been no rotation, or its time has passed.
     retired_key: bytes = b""
     retired_at: float = 0.0
+    #: Why the file this state was loaded from couldn't be read or parsed (its error class), or
+    #: ``""``. Such a file may still hold sign-ins and endings, so :func:`_save_state` never
+    #: writes this state over it: the file stays where and as it is.
+    unread: str = ""
 
 
 def _parse_retired(raw: Any, now: float) -> tuple[bytes, float]:
@@ -682,26 +795,46 @@ def _load_state(*, strict: bool = False) -> _State:
 
     Returns an empty state on any read failure. Fail-CLOSED in effect: an unreadable store
     means no nonce validates, so tokens are rejected rather than blanket-accepted. A file that
-    reads but isn't a store always loads as empty: nothing in it can be used, and the next save
-    writes a store over it. *strict* re-raises a failure to read the file at all (``OSError``),
-    for a caller that must know what was signed in: such a file may still hold sign-ins.
+    can't be read, or reads but isn't a store, loads as empty and *unread*: it may still hold
+    sign-ins and endings, so no save writes over it (:func:`_save_state`), and nothing moves it.
+    A file of zero bytes holds nothing to lose, and loads as an empty store that a save writes;
+    the log says so, by the store's path.
+    *strict* raises instead of loading a file as unread, for a caller that must know what was
+    signed in: ``OSError`` when it can't be read at all, :class:`StoreUnread` when it reads but
+    isn't a store. Either may still hold sign-ins, and this process may still admit them.
     """
     path = sessions_path()
     if not path.is_file():
         return _State({}, {})
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except OSError:
+        text = path.read_text(encoding="utf-8")
+        if not text:
+            # Size 0 at this read: nothing to lose, so an empty store a save may write.
+            # Whitespace or a cut-off copy is not this, and stays unread below.
+            logger.warning("session store %s: zero-byte store treated as empty", path)
+        raw = json.loads(text) if text else {}
+    except OSError as exc:
         if strict:
             raise
         logger.warning("session store unreadable — treating every session as absent")
-        return _State({}, {})
-    except ValueError:
+        return _State({}, {}, unread=type(exc).__name__)
+    except ValueError as exc:
         # JSONDecodeError, UnicodeDecodeError and json's integer-digit limit are all ValueError.
+        if strict:
+            raise StoreUnread(type(exc).__name__) from exc
         logger.warning("session store is not one — treating every session as absent")
-        return _State({}, {})
+        return _State({}, {}, unread=type(exc).__name__)
     if not isinstance(raw, dict):
-        return _State({}, {})
+        why = "not a JSON object"
+    else:
+        # A JSON object whose sessions or endings are there but aren't an object is no store
+        # either; `{}` and `{"sessions": {}, "ended": {}}` are an empty one.
+        odd = [k for k in ("sessions", "ended") if k in raw and not isinstance(raw[k], dict)]
+        why = f"its {odd[0]} isn't a JSON object" if odd else ""
+    if why:
+        if strict:
+            raise StoreUnread(why)
+        return _State({}, {}, unread=why)
     now = time.time()
     records: dict[str, SessionRecord] = {}
     expired: dict[str, EndedSession] = {}
@@ -745,8 +878,14 @@ def _expired(record: SessionRecord) -> EndedSession:
 def _save_state(state: _State) -> bool:
     """Persist *state*: expired rows dropped, both maps capped. Returns whether it WROTE.
 
-    Never raises: a store that cannot be written costs durability, not the request.
+    Never raises: a store that cannot be written costs durability, not the request. A write that
+    ends a session is the exception's business, not this one's: :func:`end_sessions` and
+    :func:`retire_key` raise :class:`SignOutNotSaved` when it returns False. A state loaded from
+    a file that couldn't be read or parsed (``unread``) is never written: it returns False.
     """
+    if state.unread:
+        _left_as_it_is(state.unread)
+        return False
     now = time.time()
     live = {n: r for n, r in state.records.items() if r.expiry > now}
     for nonce, record in state.records.items():
@@ -781,6 +920,16 @@ def _save_state(state: _State) -> bool:
         return False
 
 
+def _left_as_it_is(why: str) -> None:
+    """Log a save not made over a store file that couldn't be read: its path and *why* (an error
+    class), never a session, nonce or token."""
+    logger.warning(
+        "session store %s couldn't be read (%s): nothing was saved, and the file is left as it is",
+        sessions_path(),
+        why,
+    )
+
+
 def load_session_records(*, strict: bool = False) -> dict[str, SessionRecord]:
     """``{nonce: SessionRecord}`` for every live stored session (*strict*: :func:`_load_state`)."""
     return _load_state(strict=strict).records
@@ -797,9 +946,11 @@ def load_sessions() -> dict[str, float]:
 
 def save_session_records(records: dict[str, SessionRecord]) -> None:
     """Persist *records* as the live set, keeping the remembered endings (and the key that can
-    explain them)."""
+    explain them). Over a store file that couldn't be read, nothing (:func:`_save_state`)."""
     state = _load_state()
-    _save_state(_State(dict(records), state.ended, state.retired_key, state.retired_at))
+    _save_state(
+        _State(dict(records), state.ended, state.retired_key, state.retired_at, state.unread)
+    )
 
 
 def pool_of(record: SessionRecord) -> str:
@@ -875,11 +1026,19 @@ def remember_session(
     ``persisted``. The write itself is best-effort (see :func:`_save_state`). *spare* is the
     session this one replaces, which the caller ends next: it isn't counted against the limit.
     *scope* is a scoped pairing's (``token_auth.mint_session`` checks it); no other door has one.
+    A store file that can't be read or parsed is left as it is, and the session isn't saved, as
+    on a store that can't be written: it lives in this process's memory only.
     """
     if not nonce:
         return Remembered()
     now = time.time()
-    state = _load_state()
+    try:
+        # Strict: a state read as empty from a file that may still hold every other sign-in and
+        # ending would be saved over them.
+        state = _load_state(strict=True)
+    except OSError as exc:
+        _left_as_it_is(_error_class(exc))
+        return Remembered()
     record = SessionRecord(
         expiry=float(expiry),
         issuer=issuer if issuer in ISSUERS else ISSUER_UNKNOWN,
@@ -964,7 +1123,9 @@ def note_client(
         after_pool = pool_of(record)
         if after_pool != before_pool:
             evicted = _enforce_limit(state, after_pool, nonce, stamp)
-        _save_state(state)
+        if not _save_state(state):
+            # The limit's evictions stay signed in, as the store still says.
+            return ClientNote()
         return ClientNote(wrote=True, evicted=tuple(evicted))
     except Exception:  # noqa: BLE001 — best-effort by contract; see the docstring
         logger.debug("could not note the client of an authorized session", exc_info=True)
@@ -1064,25 +1225,31 @@ def paired_sessions() -> dict[str, SessionRecord]:
     return {n: r for n, r in load_session_records().items() if r.issuer == ISSUER_PAIR}
 
 
-def nonces_for_session(session_id: str) -> list[str]:
-    """Every live nonce whose device block carries *session_id*.
+def nonces_for_session(session_id: str, *, strict: bool = False) -> list[str]:
+    """Every live nonce whose device block carries *session_id* (*strict*: :func:`_load_state`).
 
     A list, not one nonce: a handle is written once per row, but an owner reading the list
     must be able to trust that "sign out" left nothing behind under that name.
     """
     if not session_id:
         return []
-    return [n for n, r in load_session_records().items() if r.device.id == session_id]
+    records = load_session_records(strict=strict)
+    return [n for n, r in records.items() if r.device.id == session_id]
 
 
 def end_sessions(
     nonces: list[str], reason: str, *, now: float | None = None
 ) -> list[tuple[str, SessionRecord]]:
-    """End each of *nonces* that is live, remembering *reason*. Returns what it ended."""
+    """End each of *nonces* that is live, remembering *reason*. Returns what it ended.
+
+    Raises :class:`SignOutNotSaved` when the store can't take the endings, and ``OSError`` when
+    it can't be read or parsed (:class:`StoreUnread`): a store that may still list them can't be
+    told it ended none. Either way nothing was ended, and the store still lists every one of them.
+    """
     if reason not in END_REASONS or reason == END_EXPIRED:
         raise ValueError(f"unknown end reason {reason!r}")
     stamp = time.time() if now is None else float(now)
-    state = _load_state()
+    state = _load_state(strict=True)
     ended: list[tuple[str, SessionRecord]] = []
     for nonce in dict.fromkeys(nonces):
         record = state.records.pop(nonce, None)
@@ -1092,8 +1259,8 @@ def end_sessions(
             reason, stamp, record.issuer, record.device.kind, record.expiry
         )
         ended.append((nonce, record))
-    if ended:
-        _save_state(state)
+    if ended and not _save_state(state):
+        raise SignOutNotSaved(f"the session store couldn't take {len(ended)} sign-out(s)")
     return ended
 
 
@@ -1107,6 +1274,8 @@ def ended_session(nonce: str) -> EndedSession | None:
 def retire_key(key: bytes, *, now: float | None = None) -> list[tuple[str, SessionRecord]]:
     """End every session because *key*, the key they were signed with, is being replaced — and
     keep *key* beside those endings. Returns what it ended. Call before the new key is written.
+    Raises :class:`SignOutNotSaved` when the store can't take it, or couldn't be read (its file is
+    left as it is), so the key is never replaced while the store still lists the sessions it signed.
 
     Under a new key no old token's signature verifies, so without the old key the gateway could
     not tell a device that really held a session from a stranger — and every device signed out
@@ -1130,7 +1299,8 @@ def retire_key(key: bytes, *, now: float | None = None) -> list[tuple[str, Sessi
         ended.append((nonce, record))
     state.records = {}
     state.retired_key, state.retired_at = bytes(key), stamp
-    _save_state(state)
+    if not _save_state(state):
+        raise SignOutNotSaved("the session store couldn't take the key's replacement")
     return ended
 
 

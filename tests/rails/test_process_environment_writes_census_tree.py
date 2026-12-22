@@ -40,6 +40,10 @@ _AS_A_COMMAND_STARTS: dict[str, str] = {
         "a run marker of this home the gateway was started with, dropped as it starts: it is no "
         "run's, and the children it starts with its own environment must not carry it"
     ),
+    "sdk/security.py::_handed_secret": (
+        "in an app's backend, the name of the descriptor its key was handed on, taken out as the "
+        "key is read: no child of the backend may carry it on"
+    ),
 }
 
 

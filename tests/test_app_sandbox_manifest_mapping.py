@@ -109,7 +109,7 @@ def boxed_backend(tmp_path, monkeypatch):
     system_temp.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(system_temp))
 
-    def wrap_that_leaves_a_file(argv, mode="auto"):
+    def wrap_that_leaves_a_file(argv, mode="auto", *, keychain=False):
         fd, path = tempfile.mkstemp(prefix="personalclaw_sandbox_", suffix=".sb")
         os.close(fd)
         return list(argv), path

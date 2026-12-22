@@ -934,9 +934,11 @@
         "mobile/www/index.html",
         "mobile/www/shell/boot.mjs",
         "mobile/www/shell/network.mjs",
+        "mobile/www/shell/notice.js",
         "mobile/www/shell/registry.mjs",
         "mobile/www/shell/safeArea.mjs",
-        "mobile/www/shell/shell.css"
+        "mobile/www/shell/shell.css",
+        "mobile/www/shell/started.mjs"
       ]
     },
     {

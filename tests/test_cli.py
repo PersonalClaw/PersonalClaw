@@ -763,15 +763,26 @@ class TestLogout:
         assert exited.value.code == 1
         assert "No gateway is running for this home" in capsys.readouterr().err
 
-    def test_logout_http_error(self, gateway_home, capsys):
+    @pytest.mark.parametrize(
+        ("answer", "said"),
+        [
+            ((403, {"error": "invalid secret"}), "Failed to revoke sessions: HTTP 403"),
+            (
+                (503, {"error": {"code": "sign_out_unsaved", "message": "isn't finished."}}),
+                "❌ isn't finished.",
+            ),
+        ],
+        ids=["refused", "not saved"],
+    )
+    def test_logout_http_error(self, gateway_home, capsys, answer, said):
         """HTTP error from gateway is handled."""
         from personalclaw.cli_server import _logout
 
-        with _running(gateway_home, {("POST", "/api/logout"): (403, {"error": "invalid secret"})}):
+        with _running(gateway_home, {("POST", "/api/logout"): answer}):
             with pytest.raises(SystemExit) as exited:
                 _logout(None)
         assert exited.value.code == 1
-        assert "Failed to revoke sessions: HTTP 403" in capsys.readouterr().err
+        assert said in capsys.readouterr().err
 
     def test_logout_connection_error(self, gateway_home, capsys):
         """Nothing listening where the home's gateway said it listens: it is not running."""

@@ -20,6 +20,23 @@ from personalclaw.stale_write import revision_of, stale_write_refusal
 
 logger = logging.getLogger(__name__)
 
+
+def _policy_unread(request: web.Request, exc: Exception, *, status: int, then: str) -> web.Response:
+    """The answer to a routing table that cannot be read: its own sentence, which names the file,
+    to this machine only (``request_boundary.answer_unread``); *then* says what that means."""
+    from personalclaw.dashboard.request_boundary import answer_unread
+
+    return answer_unread(
+        request,
+        exc,
+        code="routing_policy_unreadable",
+        status=status,
+        file="routing_policy.json",
+        here=f"{exc} {then}",
+        then=then,
+    )
+
+
 # Bound the JSONL tail read for percentile derivation — recent forensic window, not the whole log.
 _AUDIT_TAIL = 2000
 
@@ -114,12 +131,8 @@ async def api_routing_policy(request: web.Request) -> web.Response:
             rows.append(table)
         return web.json_response({"enabled": master_enabled(), "use_cases": rows})
     except PolicyUnreadable as exc:
-        logger.warning("routing table unreadable: %s", exc)
-        return json_error(
-            "routing_policy_unreadable",
-            message=f"{exc} Until it can be read, routing does not use the orders recorded in it.",
-            status=500,
-        )
+        then = "Until it can be read, routing does not use the orders recorded in it."
+        return _policy_unread(request, exc, status=500, then=then)
     except Exception as exc:  # noqa: BLE001 — the failure is the answer, never an empty table
         logger.warning("routing policy read failed", exc_info=True)
         return json_error(
@@ -208,14 +221,11 @@ async def api_routing_policy_put(request: web.Request) -> web.Response:
         try:
             read_policy()
         except PolicyUnreadable as exc:
-            return json_error(
-                "routing_policy_unreadable",
-                message=(
-                    f"{exc} Nothing was changed: saving this order would replace the whole "
-                    "table. Fix or remove the file, then try again."
-                ),
-                status=409,
+            then = (
+                "Nothing was changed: saving this order would replace the whole table. Fix or "
+                "remove the file, then try again."
             )
+            return _policy_unread(request, exc, status=409, then=then)
         # 🔴 AN ORDER IS WRITTEN ONLY OVER THE COPY IT WAS BUILT FROM. The tab's reorder swaps two
         # entries of the order it painted, so after another tab's reorder — or an accepted routing
         # proposal — it put its own stale order back over that change. Refused here, while nothing
@@ -313,14 +323,11 @@ async def api_routing_proposal_accept(request: web.Request) -> web.Response:
         applied = accept(proposal_id)
         record = find(proposal_id)
     except PolicyUnreadable as exc:
-        return json_error(
-            "routing_policy_unreadable",
-            message=(
-                f"{exc} The proposal was not applied and is still waiting: applying it would "
-                "replace the whole table. Fix or remove the file, then try again."
-            ),
-            status=409,
+        then = (
+            "The proposal was not applied and is still waiting: applying it would replace the "
+            "whole table. Fix or remove the file, then try again."
         )
+        return _policy_unread(request, exc, status=409, then=then)
     except record_files.Unreadable:
         # The queue cannot be read, so nothing was written: the request boundary says so (409).
         raise

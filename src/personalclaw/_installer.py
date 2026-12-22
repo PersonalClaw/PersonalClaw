@@ -45,7 +45,9 @@ from __future__ import annotations
 import importlib.metadata
 import importlib.util
 import logging
+import os
 import shutil
+import stat
 import sys
 import sysconfig
 import tomllib
@@ -67,29 +69,51 @@ _NO_CACHE_ENV = MappingProxyType(
     {"PIP_NO_CACHE_DIR": "1", "UV_NO_CACHE": "1", "NODE_DISABLE_COMPILE_CACHE": "1"}
 )
 
-#: The folder in the home for what those runs keep. npm cannot run without a cache, so its cache
-#: (and the logs it keeps there) is ``npm``. ``tmp`` is the temp folder they run with: what one of
-#: them leaves in its temp folder stays in the home (uv never removes the lock it takes to build
-#: a setuptools project, ``uv-setuptools-<digest>.lock``). The durability inventory ignores the
+#: The folder in the home a sandboxed run writes in. The durability inventory ignores the
 #: folder as a cache.
 INSTALLER_CACHE_DIRNAME = "installer-cache"
+
+#: The folder in the home for what pip, uv and npm keep in a run outside the sandbox. npm cannot run
+#: without a cache, so its cache (and the logs it keeps there) is ``npm``. ``tmp`` is the temp
+#: folder they run with: what one of them leaves in its temp folder stays in the home (uv never
+#: removes the lock it takes to build a setuptools project, ``uv-setuptools-<digest>.lock``). No
+#: sandbox is shown it or writes in it (``sandbox.home_view_holds``). The durability inventory
+#: ignores the folder as a cache.
+HOST_INSTALLER_CACHE_DIRNAME = "installer-cache-host"
+
+
+def host_installer_cache() -> Path:
+    """The home's :data:`HOST_INSTALLER_CACHE_DIRNAME`, made owner-only when there is none. One
+    that is a link, or not a folder of this user's, is refused (:class:`RuntimeError`), and no
+    run outside the sandbox uses it."""
+    from personalclaw.config.loader import config_dir
+
+    root = config_dir() / HOST_INSTALLER_CACHE_DIRNAME
+    root.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        root.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    info = os.lstat(root)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise RuntimeError(f"{root} is not a folder of this user's, so no install runs with it")
+    return root
 
 
 def installer_cache_env() -> dict[str, str]:
     """The settings every pip, uv and npm run PersonalClaw starts carries, over whatever else its
-    environment holds: no pip, uv or node cache, npm's cache in the home, and a temp folder in
-    the home, made here because a ``TMPDIR`` that does not exist is passed over for ``/tmp``.
+    environment holds: no pip, uv or node cache, npm's cache and a temp folder in the home's
+    :func:`host_installer_cache`, made here because a ``TMPDIR`` that does not exist is passed
+    over for ``/tmp``.
 
     A child that runs code PersonalClaw did not write gets them on top of the child allowlist
     (``sandbox.build_child_env(..., extra=installer_cache_env())``); PersonalClaw's own installs
     through :func:`installer_env`. ``tests/test_installer_resolution.py`` holds every spawn of
     pip, uv or npm to one of the two.
     """
-    from personalclaw.config.loader import config_dir
-
-    root = config_dir() / INSTALLER_CACHE_DIRNAME
+    root = host_installer_cache()
     tmp = root / "tmp"
-    tmp.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp.mkdir(mode=0o700, exist_ok=True)
     return {**_NO_CACHE_ENV, "npm_config_cache": str(root / "npm"), "TMPDIR": str(tmp)}
 
 
@@ -102,9 +126,18 @@ NODE_COMPILE_CACHE_DIRNAME = "node-compile-cache"
 
 
 def node_cli_env() -> dict[str, str]:
-    """What every Node CLI PersonalClaw starts carries (an ACP agent, an MCP server, an app's
-    backend or worker, the artifact bundler): its compile cache in ``<home>/installer-cache``,
-    made here, owner-only, before the CLI looks for it."""
+    """What every Node CLI PersonalClaw starts outside the sandbox carries (an MCP server, an
+    app's backend or worker, the artifact bundler): its compile cache in the home's
+    :func:`host_installer_cache`, made here, owner-only, before the CLI looks for it."""
+    cache = host_installer_cache() / NODE_COMPILE_CACHE_DIRNAME
+    cache.mkdir(mode=0o700, exist_ok=True)
+    return {"NODE_COMPILE_CACHE": str(cache)}
+
+
+def sandboxed_node_cli_env() -> dict[str, str]:
+    """:func:`node_cli_env` for a Node CLI that runs in the sandbox (an ACP agent): its compile
+    cache in ``<home>/installer-cache``, which a sandbox writes in, made here, owner-only, before
+    the CLI looks for it."""
     from personalclaw.config.loader import config_dir
 
     cache = config_dir() / INSTALLER_CACHE_DIRNAME / NODE_COMPILE_CACHE_DIRNAME

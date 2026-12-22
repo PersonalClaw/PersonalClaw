@@ -319,7 +319,7 @@ async def test_the_bundler_is_handed_a_compile_cache_in_the_home(tmp_path, home,
     )
     await build_react_artifact(slug="w", source=JSX, files_root=tmp_path / "out")
 
-    assert report.read_text() == str(home / "installer-cache" / "node-compile-cache")
+    assert report.read_text() == str(home / "installer-cache-host" / "node-compile-cache")
 
 
 _NODE_BUNDLER = """#!{node}
@@ -352,7 +352,7 @@ async def test_a_node_bundler_compiles_into_the_home_not_the_temp_folder(
     monkeypatch.setenv(TOOLCHAIN_ROOT_ENV, str(root))
     await build_react_artifact(slug="w", source=JSX, files_root=tmp_path / "out")
 
-    cache = home / "installer-cache" / "node-compile-cache"
+    cache = home / "installer-cache-host" / "node-compile-cache"
     assert report.read_text().startswith(str(cache)), report.read_text()
     assert any(cache.rglob("*")), "Node wrote no compile cache into the home"
     assert not (temp / "node-compile-cache").exists(), "the compile cache went to the temp folder"

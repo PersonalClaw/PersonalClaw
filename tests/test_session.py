@@ -34,6 +34,15 @@ def _mock_provider_factory():
     return factory
 
 
+@pytest.fixture
+def no_sandbox_backend_for_the_pool(monkeypatch):
+    """The warm pool runs where this machine has no sandbox backend: the backend check stands in
+    as ``none``, so a pool provider of any type, these mocks included, fills the pool. Each class
+    whose tests fill, start, refill, claim from or health-check the pool asks for it by name. The
+    pool kept off for the sandbox has its own tests."""
+    monkeypatch.setattr("personalclaw.session._no_sandbox_backend", lambda: True)
+
+
 class TestSessionManager:
     @pytest.mark.asyncio
     async def test_creates_session(self, cfg):
@@ -179,6 +188,7 @@ class TestSessionManager:
         provider.shutdown.assert_awaited_once()
 
 
+@pytest.mark.usefixtures("no_sandbox_backend_for_the_pool")
 class TestWarmPool:
     """Tests for the warm session pool."""
 
@@ -1585,6 +1595,7 @@ class TestContextInfo:
         assert result == "opus-5"
 
 
+@pytest.mark.usefixtures("no_sandbox_backend_for_the_pool")
 class TestWarmPoolInternals:
     """Tests for _fill_warm_pool, _claim_from_pool, _drain_and_claim."""
 
@@ -1695,6 +1706,7 @@ class TestWarmPoolInternals:
         await mgr.close_all()
 
 
+@pytest.mark.usefixtures("no_sandbox_backend_for_the_pool")
 class TestPoolHealthLoop:
     """Tests for _pool_health_loop periodic sweep."""
 
@@ -2049,6 +2061,7 @@ class TestRegisterDashboardSessions:
         await mgr.close_all()
 
 
+@pytest.mark.usefixtures("no_sandbox_backend_for_the_pool")
 class TestStartPoolNonBlocking:
     """Tests for start_pool's fill of the warm pool."""
 
@@ -2071,6 +2084,7 @@ class TestStartPoolNonBlocking:
         assert mgr.count == 0
 
 
+@pytest.mark.usefixtures("no_sandbox_backend_for_the_pool")
 class TestScheduleReplenish:
     """Tests for _schedule_replenish fire-and-forget pool refill."""
 
@@ -2273,6 +2287,7 @@ class TestExpireIdleOrphans:
         await mgr.close_all()
 
 
+@pytest.mark.usefixtures("no_sandbox_backend_for_the_pool")
 class TestGetOrCreatePoolClaim:
     """Test get_or_create claiming from warm pool."""
 

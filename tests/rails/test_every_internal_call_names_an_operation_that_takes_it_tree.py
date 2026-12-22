@@ -41,16 +41,15 @@ SAMPLE = "x"
 SENDERS = {
     ("mcp_core.py", "_internal_headers"): "mcp_core's _get/_post/_delete, and every call of them",
     ("mcp_shared.py", "_resolve_excluded_tools"): "an MCP server's read of its tool policy",
-    ("auth/cli.py", "_rotate_key_cmd"): "`personalclaw auth rotate-key`",
     ("schedule_trigger.py", "trigger_schedule_job"): "`personalclaw cron trigger`",
     (LAUNCHER, "_post"): "a scheduled script's ctx.notify and ctx.call_tool",
 }
 
 
 #: How many calls the census reads: 28 when it was written, 27 since `subagent_run` hands a batch
-#: to the gateway in one call rather than saving and starting it in two. Fewer means a reader
-#: stopped reading.
-CALL_FLOOR = 27
+#: to the gateway in one call rather than saving and starting it in two, 26 since
+#: `personalclaw auth rotate-key` signs in as the owner. Fewer means a reader stopped reading.
+CALL_FLOOR = 26
 
 
 @dataclass(frozen=True)
@@ -247,7 +246,6 @@ def _census() -> dict[tuple[str, str], list[Call]]:
         ("mcp_shared.py", "_resolve_excluded_tools"): _request_calls(
             "mcp_shared.py", "_resolve_excluded_tools"
         ),
-        ("auth/cli.py", "_rotate_key_cmd"): _named_header_calls("auth/cli.py", "_rotate_key_cmd"),
         ("schedule_trigger.py", "trigger_schedule_job"): _named_header_calls(
             "schedule_trigger.py", "trigger_schedule_job"
         ),
@@ -255,11 +253,30 @@ def _census() -> dict[tuple[str, str], list[Call]]:
     }
 
 
+def _header_table() -> ast.Dict:
+    """``home_gateway._SECRETS``, the table of the two headers and the secret each carries: it
+    names the credential, and its senders are the calls that pass ``secret_header=``."""
+    tables = [
+        node.value
+        for node in _trees()["home_gateway.py"].body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "_SECRETS"
+        and isinstance(node.value, ast.Dict)
+    ]
+    assert len(tables) == 1, "home_gateway.py has no one module-level _SECRETS table"
+    return tables[0]
+
+
 def test_the_census_knows_every_place_the_credential_is_sent():
-    """A header dict or a ``secret_header=`` argument naming the credential is a sender."""
+    """A header dict or a ``secret_header=`` argument naming the credential is a sender, but for
+    the one header table (:func:`_header_table`)."""
+    table = _header_table()
     found = set()
     for rel, tree in _trees().items():
         for node, function in _walk(tree):
+            if node is table:
+                continue
             if isinstance(node, ast.Dict) and any(_is_header(key) for key in node.keys):
                 found.add((rel, function))
             elif isinstance(node, ast.keyword) and _is_header(node.value):
@@ -268,6 +285,18 @@ def test_the_census_knows_every_place_the_credential_is_sent():
         "the internal credential is sent from a place this census does not read; add it to "
         f"SENDERS and teach _census() its calls: {sorted(found ^ set(SENDERS))}"
     )
+
+
+# closest: test_the_census_knows_every_place_the_credential_is_sent; not extended because that one reads where the credential is sent, and this one pins the one table it passes over  # noqa: E501
+def test_the_header_table_the_census_passes_over_holds_the_two_headers():
+    """The table the census passes over holds the two headers and nothing else, in the source
+    and in the module, so a third entry fails here and a module-level send anywhere else still
+    fails the census."""
+    from personalclaw import home_gateway
+
+    keys = [key.value if isinstance(key, ast.Constant) else key for key in _header_table().keys]
+    assert keys == ["X-Local-Secret", HEADER], keys
+    assert list(home_gateway._SECRETS) == keys
 
 
 def test_mcp_cores_helpers_all_carry_the_credential():

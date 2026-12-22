@@ -501,6 +501,177 @@ class TestAuditResolver:
         monkeypatch.setattr(sel_mod, "sel", lambda: log)
         assert await inv.resolve("audit_event", "nosuchid", None) is None
 
+    # closest: test_resolves_entry_and_request_neighbours; not extended because that row reads the resolver, and here the route's answer, the envelope it stages, the chat's first turn and the Audit page are read  # noqa: E501
+    @pytest.mark.asyncio
+    async def test_a_row_opened_from_the_route_reads_as_the_audit_page_shows_it(
+        self, tmp_path, monkeypatch
+    ):
+        """The answer, the envelope staged for the chat, the chat's first turn and the Audit page
+        hold the row as it may leave the process: a key in its URL, its error or its metadata is
+        masked in each. So is a browse park's row, whose URL is the page's as the run left it: a
+        value of no known shape in its query or its fragment, or a login in front of its host,
+        while the page's host, path and parameter names stay. So is the row of a browser request
+        the render refused for its scheme, an ``ftp://`` address or an app's own, and of a fetch
+        refused for one written without ``//`` (``data:``, ``about:``)."""
+        import json
+        import re
+        from collections.abc import Callable
+        from types import SimpleNamespace
+        from uuid import uuid4
+
+        from aiohttp import web
+        from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
+
+        import personalclaw.sel as sel_mod
+        from personalclaw.browse.loop import SEL_OPERATION_PARK, _audit_park
+        from personalclaw.dashboard.handlers import security_audit
+        from personalclaw.dashboard.handlers.investigate import register_investigate_routes
+        from personalclaw.dashboard.referenced_content import _inject_investigate_context
+        from personalclaw.net.client import EgressBlocked, fetch_as
+        from personalclaw.net.policy import STRICT
+        from personalclaw.web import render
+
+        sel_mod.SecurityEventLog._instance = None
+        log = sel_mod.SecurityEventLog(tmp_path)
+        monkeypatch.setattr(sel_mod, "sel", lambda: log)
+        fresh = uuid4().hex
+        keys = ("ghp_" + fresh, "AKIA" + fresh[:16].upper(), "xoxb-" + fresh)
+        log.log_api_access(
+            caller="dashboard:main",
+            operation="page.opened",
+            outcome="denied",
+            resources=f"url=https://example.com/?token={keys[0]}",
+            error=f"refused with {keys[1]}",
+            metadata={"header": f"Authorization: token {keys[2]}"},
+        )
+        token, password = uuid4().hex, uuid4().hex[:12]
+        # Values of no known shape, each too short for the exfiltration check's blob rule, as a
+        # page puts them in the link it hands out.
+        sizes = {"token": 32, "key": 24, "code": 20, "sig": 16, "auth_token": 16, "id_token": 16}
+        values = {name: uuid4().hex[:size] for name, size in {**sizes, "fragment": 16}.items()}
+        queried = {
+            "search.example.com": f"/find?token={values['token']}",
+            "maps.example.com": f"/tiles?key={values['key']}",
+            "login.example.com": f"/callback?code={values['code']}",
+            "files.example.com": f"/get?sig={values['sig']}#token={values['fragment']}",
+            "auth.example.com": f"/session?auth_token={values['auth_token']}",
+            "accounts.example.com": f"/signin?id_token={values['id_token']}",
+        }
+        parked = {
+            "docs.example.com": f"https://docs.example.com/guide?access_token={token}&user=ada",
+            "intranet.example.com": f"https://ada:{password}@intranet.example.com/wiki",
+            **{host: f"https://{host}{rest}" for host, rest in queried.items()},
+        }
+        for url in parked.values():
+            _audit_park(reason="stuck", detail="the page did not change", url=url, notes=0)
+        # The render refuses every scheme but http and https, and audits the request it refused
+        # with its whole address.
+        schemed = {name: uuid4().hex[:16] for name in ("ftp", "code", "fragment", "part", "anchor")}
+        denied = {
+            "files.example.net": f"ftp://files.example.net/f?token={schemed['ftp']}",
+            "cb.example.net": (
+                f"app-x://cb.example.net/cb?code={schemed['code']}#{schemed['fragment']}"
+            ),
+        }
+        aborted: list[str] = []
+
+        async def abort(reason: str) -> None:
+            aborted.append(reason)
+
+        for url in denied.values():
+            await render._route(
+                SimpleNamespace(abort=abort), SimpleNamespace(url=url), policy=STRICT, resolver=None
+            )
+        assert aborted == ["blockedbyclient"] * len(denied)
+        # So does a fetch, for an address written without `//`; each ends in its value.
+        opaque = {
+            "data:text/plain,notes": f"data:text/plain,notes?part={schemed['part']}",
+            "about:blank": f"about:blank#{schemed['anchor']}",
+        }
+        for url in opaque.values():
+            with pytest.raises(EgressBlocked):
+                await fetch_as("net.fetch", url)
+        hidden = (*keys, token, password, *values.values(), *schemed.values())
+        rows = log._stored_rows(20)
+        # Each row to open, by what its answer shows: the page's operation, or the park's host.
+        to_open = [("page.opened", r) for r in rows if r.get("operation") == "page.opened"]
+        to_open += [
+            (host, r)
+            for host in parked
+            for r in rows
+            if r.get("operation") == SEL_OPERATION_PARK and host in str(r.get("resources"))
+        ]
+        to_open += [
+            (host, r)
+            for host in (*denied, *opaque)
+            for r in rows
+            if r.get("operation") == "egress_fetch" and host in str(r.get("resources"))
+        ]
+        # As stored, the rows hold every secret, so the checks below can fail; and the credential
+        # masking alone keeps each value in a query or a fragment, so only the web address mask
+        # can pass them.
+        assert [shows for shows, _ in to_open] == ["page.opened", *parked, *denied, *opaque]
+        assert all(secret in json.dumps([r for _, r in to_open]) for secret in hidden)
+        masked_alone = json.dumps([sel_mod.redact_event(r) for _, r in to_open])
+        unmasked = (*values.values(), *schemed.values())
+        assert all(value in masked_alone for value in unmasked), masked_alone
+        # The address pattern read for http, https, ws and wss only lets both refused rows through,
+        # and read for `//` only, both fetched ones.
+        narrowings = (
+            (r"(?i:https?|wss?)://\S*", denied, ("ftp", "code", "fragment")),
+            (r"[A-Za-z][A-Za-z0-9+.-]*://\S*", opaque, ("part", "anchor")),
+        )
+        for pattern, made, names in narrowings:
+            with monkeypatch.context() as narrowed:
+                narrowed.setattr(sel_mod, "_WEB_ADDRESS_RE", re.compile(pattern))
+                through = json.dumps(
+                    [sel_mod.row_for_outside(r) for shows, r in to_open if shows in made]
+                )
+            assert all(schemed[name] in through for name in names), through
+
+        page = await security_audit.api_security_audit(
+            make_mocked_request("GET", "/api/security/audit")
+        )
+        listed = page.text or ""
+        assert page.status == 200, listed
+        session = SimpleNamespace(key="chat-1", _task_mode="agent", _investigate_ctx=None)
+        state = SimpleNamespace(
+            get_or_create_session=lambda *a, **kw: session,
+            sessions=SimpleNamespace(set_task_mode=lambda key, mode: None),
+        )
+        app = web.Application()
+        app["state"] = state
+        register_investigate_routes(app)
+        inject: Callable[..., str] = _inject_investigate_context
+        opened: list[tuple[str, str, str, str]] = []
+        async with TestClient(TestServer(app)) as client:
+            for shows, row in to_open:  # noqa: F402
+                answer = await client.post(
+                    "/api/investigate", json={"kind": "audit_event", "id": row["event_id"]}
+                )
+                assert answer.status == 200
+                staged = json.dumps(session._investigate_ctx)
+                first_turn = inject(state, session, "What happened here?")
+                opened.append((shows, await answer.text(), staged, first_turn))
+        said = {shows: texts for shows, *texts in opened}
+        for shows, texts in said.items():
+            assert all(shows in text for text in texts), f"the row opened was not {shows}'s"
+        for host, rest in queried.items():
+            kept = host + rest.partition("=")[0] + "="  # search.example.com/find?token=
+            assert kept in listed and all(kept in text for text in said[host]), kept
+        for host, url in denied.items():
+            kept = url.partition("=")[0] + "="  # ftp://files.example.net/f?token=
+            assert kept in listed and all(kept in text for text in said[host]), kept
+        for marker, url in opaque.items():
+            kept = url[:-16]  # data:text/plain,notes?part=
+            assert kept in listed and all(kept in text for text in said[marker]), kept
+        for secret in hidden:
+            assert secret not in listed, "the Audit page"
+            for shows, body, staged, first_turn in opened:
+                assert secret not in body, f"the answer for {shows}"
+                assert secret not in staged, f"the staged envelope for {shows}"
+                assert secret not in first_turn, f"the first turn for {shows}"
+
 
 class TestTriggerRunResolver:
     @pytest.mark.asyncio

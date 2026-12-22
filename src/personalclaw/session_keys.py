@@ -99,10 +99,9 @@ OPTIMIZER = SessionKind("_optimizer:", unattended=False, who="The prompt optimiz
 AGENT_TEST = SessionKind("agent_marketplace_test:", unattended=False, who="An agent's test chat")
 
 #: Your own command, made at this computer: ``cli:<command>``, which ``personalclaw cron
-#: trigger`` names when you type it at a terminal (``schedule_trigger``) and ``personalclaw auth
-#: rotate-key`` names on its call (``auth.cli``). You are there, so its run is yours
-#: (``triggers.run_source``). The same command run by a script names a dispatch with no session
-#: instead (:data:`UNATTENDED`).
+#: trigger`` names when you type it at a terminal (``schedule_trigger``). You are there, so its
+#: run is yours (``triggers.run_source``). The same command run by a script names a dispatch with
+#: no session instead (:data:`UNATTENDED`).
 CLI = SessionKind("cli:", unattended=False, who="Your own command")
 
 # ── work its loop's Mode decides ──────────────────────────────────────────────────────────────

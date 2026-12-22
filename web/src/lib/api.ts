@@ -1186,6 +1186,9 @@ export interface AppSummary {
   /** While the backend is not running because its last run ended on its own: how, and the last
    *  lines it printed. Absent for a core app, which has no backend. */
   backendExit?: AppProcessExit | null
+  /** While the running backend refuses the requests the gateway signs for it: one sentence that
+   *  says so; `""` (or absent) otherwise. */
+  backendRefused?: string
   /** Its background workers (an app that holds `backgroundTasks`); absent for a core app. */
   workers?: AppWorkerStatus[]
   /** Why the gateway does not run this app here, as one sentence, `""` (or absent) while it can:
@@ -1248,6 +1251,7 @@ export interface AppDetail {
   configSchema: Record<string, unknown>
   backendRunning: boolean; backendPort: number | null
   backendExit: AppProcessExit | null
+  backendRefused?: string
   workers: AppWorkerStatus[]
   /** The same digest `AppSummary.uiRevision` carries: the app page versions its bundle URL. */
   uiRevision?: string

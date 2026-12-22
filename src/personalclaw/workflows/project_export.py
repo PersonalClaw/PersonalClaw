@@ -135,7 +135,14 @@ def secret_basenames() -> frozenset[str]:
         # Fail CLOSED on the historical literals: an export that cannot read the inventory must not
         # therefore include credentials.
         return frozenset(
-            {".env", ".local_secret", "credentials", "sel_hmac.key", "session_map.json"}
+            {
+                ".env",
+                ".local_secret",
+                ".internal_secret",
+                "credentials",
+                "sel_hmac.key",
+                "session_map.json",
+            }
         )
 
 

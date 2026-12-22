@@ -64,6 +64,10 @@ class SandboxSpec:
     ``sandbox.*`` config at exec time" — the same fail-open-to-defaults behaviour a raw
     ``create_subprocess_limited`` has, so a broken config never blocks a spawn.
 
+    ``keychain`` lets the OS sandbox open the macOS login keychain to the program, for a CLI
+    that keeps its sign-in there (:func:`personalclaw.sandbox.wrap_program_argv`); every other
+    launch is refused it.
+
     The remaining fields are the **confinement policy** a container/VM tier (``docker``,
     ``lima``) translates to its native knobs; the in-core ``none`` provider ignores them,
     so every existing caller that constructs ``SandboxSpec(mode=…, profile=…)`` is unchanged.
@@ -96,6 +100,9 @@ class SandboxSpec:
     safety_profile: str = ""
     expose_ports: tuple[int, ...] = ()
     grant_paths: tuple[str, ...] = ()
+    keychain: bool = False
+    #: The program reads its standard input, so the tier passes it through.
+    reads_stdin: bool = False
 
 
 class SandboxHandle(ABC):

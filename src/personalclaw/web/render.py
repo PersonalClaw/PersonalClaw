@@ -34,6 +34,7 @@ unavailable result so ``web_fetch`` degrades to the plain HTTP fetch rather than
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -213,7 +214,8 @@ async def render_url(
 async def _dead_end(policy: EgressPolicy) -> Any:
     """The browser's own network for one render: a listener on 127.0.0.1 this render holds, so no
     other program can, that refuses every connection reaching it and audits it as a
-    ``web.render`` refusal naming its request line, cut short. The render closes it as it ends."""
+    ``web.render`` refusal naming its request line, cut short, its query and fragment masked
+    (:func:`_request_line_masked`). The render closes it as it ends."""
 
     async def refuse(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
@@ -221,10 +223,30 @@ async def _dead_end(policy: EgressPolicy) -> Any:
         except Exception:  # noqa: BLE001 - a connection that says nothing is refused all the same
             line = b""
         said = line.decode("latin-1", "replace").strip()[:120] or "(a connection with no request)"
-        audit(said, policy, outcome="denied", reason=_PAST_THE_ROUTE, door=_DOOR)
+        audit(
+            _request_line_masked(said), policy, outcome="denied", reason=_PAST_THE_ROUTE, door=_DOOR
+        )
         writer.close()
 
     return await asyncio.start_server(refuse, host="127.0.0.1", port=0)
+
+
+#: Where one part of a request line ends and the next begins, kept by the split.
+_SPACES_RE = re.compile(r"(\s+)")
+
+
+def _request_line_masked(line: str) -> str:
+    """*line*, what a connection to the render's listener said first, with the query values and the
+    fragment of each of its parts masked (``sel.address_masked``) before it is written. Any program
+    on this machine may connect to the listener, not only the browser, so the target may be in the
+    origin form a proxy is not sent (``GET /p?token=... HTTP/1.1``): an address with no scheme,
+    which the log's reader does not mask, since it finds an address by its scheme. A part with a
+    scheme is masked as the reader masks it, so it reads the same outside."""
+    from personalclaw.sel import address_masked
+
+    return "".join(
+        part if part.isspace() else address_masked(part) for part in _SPACES_RE.split(line)
+    )
 
 
 def _is_the_page(request: Any) -> bool:

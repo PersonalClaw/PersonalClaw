@@ -85,6 +85,11 @@ from personalclaw.sel import sel as _sel_fn
 
 logger = logging.getLogger(__name__)
 
+#: Which rows the update to pair-bound sign-ins owes and couldn't end: set by a start that found
+#: a store it couldn't parse (``sign_in_update.pair_sign_ins``), for the process. A miss never
+#: adopts such a row (:meth:`TokenStateManager.is_nonce_valid`), should the file be mended.
+_UPDATE_OWED: Callable[[SessionRecord], bool] | None = None
+
 
 def _sel_reason_kwargs(outcome: str, reason: str) -> dict[str, Any]:
     """Route an auth decision's explanatory text to the SEL field it belongs in.
@@ -280,6 +285,11 @@ class TokenStateManager:
                 return False, "no active sessions" if not self._nonces else "session not found"
         if record.expiry <= now:
             return False, "session expired"
+        owed = _UPDATE_OWED
+        if owed is not None and owed(record):
+            # A row the update would have ended, read from a store mended since this start.
+            with self._lock:
+                return False, "no active sessions" if not self._nonces else "session not found"
         last_used = record.device.last_seen or record.device.minted_at
         verdict = scoped_sessions.judged(claimed, record.scope, last_used, now)
         if verdict:
@@ -728,7 +738,9 @@ def mint_session(
             scope=scope,
         )
         persisted = remembered.persisted
-        _signed_out(remembered.evicted, END_LIMIT, actor=user_id)
+        if persisted:
+            # Unsaved, the limit's evictions are still in the store, so they stay signed in.
+            _signed_out(remembered.evicted, END_LIMIT, actor=user_id)
     except Exception:  # noqa: BLE001
         logger.debug("could not persist the minted session", exc_info=True)
 
@@ -1692,22 +1704,39 @@ def _signed_out(ended: Any, reason: str, *, actor: str) -> int:
     return count
 
 
-def _keep_the_browser_s_pushes(previous_nonce: str, nonce: str) -> None:
-    """A browser that swaps its sign-in for a newer link is the same browser: the pushes it
-    turned on move to its new sign-in, before the old one is signed out and ends them."""
+def _keep_the_browser_s_pushes(ended: Any, nonce: str) -> None:
+    """A browser that swaps its sign-in for a newer one is the same browser: the pushes it
+    turned on move to its new sign-in *nonce*. Only once the store has ended the old one
+    (*ended*, ``(nonce, record)`` pairs), and before :func:`_signed_out` would end its pushes."""
     try:
         from personalclaw import push
         from personalclaw.dashboard.session_store import load_session_records
 
-        records = load_session_records()
-        old, new = records.get(previous_nonce), records.get(nonce)
-        if old is not None and new is not None:
+        new = load_session_records().get(nonce)
+        if new is None:
+            return
+        for _old_nonce, old in ended:
             push.move_to_session(old.device.id, new.device.id, until=new.expiry)
     except Exception:  # noqa: BLE001 — the browser turns push on again; say why it has to
         logger.warning("could not move the browser's pushes to its new sign-in", exc_info=True)
 
 
-def sign_out(nonces: list[str], reason: str, *, actor: str) -> int:
+def take_back(nonce: str) -> None:
+    """End *nonce*, a sign-in no device received because its answer failed after the mint.
+
+    Through :func:`sign_out` when the store lists it, and from this process's memory either way:
+    nobody holds its token. A store that can't take that ending either keeps the row listed, and
+    this process owes the store the ending (:func:`retry_owed_endings`) until it next saves.
+    """
+    try:
+        sign_out([nonce], END_SIGNED_OUT, actor="system")
+    except OSError:
+        logger.warning("could not save the end of a sign-in no device received", exc_info=True)
+        _OWED_ENDINGS[nonce] = (END_SIGNED_OUT, "system")
+    _state.revoke_nonce(nonce)
+
+
+def sign_out(nonces: list[str], reason: str, *, actor: str, pushes_to: str = "") -> int:
     """End each of *nonces*, remembering *reason* for the device that held it. Returns how
     many were live.
 
@@ -1718,19 +1747,24 @@ def sign_out(nonces: list[str], reason: str, *, actor: str) -> int:
     next restart, the store alone lets it keep working until then. And each is remembered with
     its reason, which is what lets the device that held it be told why on its next request
     instead of reading a bare 403.
+
+    The store goes first, and memory follows only what it took. When the store can't take the
+    endings it raises ``session_store.SignOutNotSaved``, and any other error reading it rises
+    too. Then nothing was ended, here or on disk: every one of them keeps working in every
+    process, so none can be let back in by a process that never saw the ending, and the caller
+    says that nobody was signed out.
+
+    *pushes_to* names the sign-in that replaces them, for a browser that signed in again: their
+    pushes move to it once the store has taken the endings, so an ending that fails moves none.
     """
     if reason not in END_REASONS:
         raise ValueError(f"unknown end reason {reason!r}")
     from personalclaw.dashboard.session_store import end_sessions
 
     live = [n for n in nonces if n]
-    try:
-        ended = end_sessions(live, reason)
-    except Exception:  # noqa: BLE001 — memory must still forget them; say that it could not
-        logger.warning("could not end the sessions in the durable store", exc_info=True)
-        for nonce in live:
-            _state.revoke_nonce(nonce)
-        return 0
+    ended = end_sessions(live, reason)
+    if pushes_to:
+        _keep_the_browser_s_pushes(ended, pushes_to)
     return _signed_out(ended, reason, actor=actor)
 
 
@@ -1770,8 +1804,13 @@ def renew_sign_in(
         subject, ttl_seconds, issuer=issuer, device=device, bound=True, spare=previous_nonce
     )
     if previous_nonce:
-        _keep_the_browser_s_pushes(previous_nonce, minted.nonce)
-        sign_out([previous_nonce], END_REPLACED, actor=owner)
+        try:
+            sign_out([previous_nonce], END_REPLACED, actor=owner, pushes_to=minted.nonce)
+        except OSError:
+            # The previous sign-in still works everywhere and keeps its pushes, so the new one is
+            # not handed out: neither the mint nor the push move stands.
+            take_back(minted.nonce)
+            raise
     return minted
 
 
@@ -1792,11 +1831,46 @@ def retire_startup_links() -> int:
     except Exception:  # noqa: BLE001 — a start must not fail on its predecessor's link
         logger.warning("could not read the earlier startup links", exc_info=True)
         return 0
-    return sign_out(earlier, END_SUPERSEDED, actor="local-startup") if earlier else 0
+    for nonce in earlier:
+        _OWED_ENDINGS[nonce] = (END_SUPERSEDED, "local-startup")
+    return retry_owed_endings()
 
 
-def revoke_all_sessions() -> None:
+#: The endings this process owes the store, nonce -> (reason, actor): earlier starts' links a
+#: start couldn't retire, and sign-ins taken back after their mint was saved (:func:`take_back`).
+#: Not a tombstone: nothing refuses a session for being here. Each stays live in every process, as
+#: the store says, until :func:`retry_owed_endings` saves its ending.
+_OWED_ENDINGS: dict[str, tuple[str, str]] = {}
+
+
+def owes_an_ending(nonce: str) -> bool:
+    """Whether this process owes the store *nonce*'s ending (:data:`_OWED_ENDINGS`)."""
+    return nonce in _OWED_ENDINGS
+
+
+def retry_owed_endings() -> int:
+    """Save the endings this process owes the store, now that it may take them. Returns how many
+    were live. Run where the idle sweep runs (the devices list), and before a link owed its ending
+    is opened (``link_exchange``), so an earlier start's link never opens once the store can save.
+    One the store still can't take stays owed, and stays live everywhere, as the store says."""
+    owed: dict[tuple[str, str], list[str]] = {}
+    for nonce, why in list(_OWED_ENDINGS.items()):
+        owed.setdefault(why, []).append(nonce)
+    ended = 0
+    for (reason, actor), nonces in owed.items():
+        try:
+            ended += sign_out(nonces, reason, actor=actor)
+        except OSError:
+            logger.warning("could not save the endings this gateway owes the store", exc_info=True)
+            continue
+        for nonce in nonces:
+            _OWED_ENDINGS.pop(nonce, None)
+    return ended
+
+
+def revoke_all_sessions() -> bool:
     """Sign every session out, everywhere (``personalclaw logout``; also test isolation).
+    Returns whether it did.
 
     **Ends them in the DURABLE store too, not just memory**. This is the security half of
     persisting sessions: with only the in-memory clear, a revoked token would be rejected
@@ -1805,18 +1879,32 @@ def revoke_all_sessions() -> None:
     revoke at all — you would believe you had cut access off. Caught by
     `test_token_rejected_when_no_nonces_registered`, which is exactly the assertion that
     should notice.
-    """
-    try:
-        from personalclaw.dashboard.session_store import load_session_records
 
-        nonces = list(load_session_records())
-    except Exception:  # noqa: BLE001
-        logger.warning("could not read the durable session store during revoke", exc_info=True)
-        nonces = []
-    sign_out(nonces, END_SIGNED_OUT_EVERYWHERE, actor="system")
+    A store it can't read may still list sessions, and one that can't take the endings keeps
+    them (``session_store.SignOutNotSaved``). Either way nothing is ended, memory included, and it
+    returns False: every device stays signed in, in every process, and the caller says so.
+    """
+    from personalclaw.dashboard.session_store import load_session_records
+
+    try:
+        nonces = list(load_session_records(strict=True))
+        sign_out(nonces, END_SIGNED_OUT_EVERYWHERE, actor="system")
+    except Exception:  # noqa: BLE001 — nothing was ended; the caller says so
+        logger.warning("could not sign every session out in the durable store", exc_info=True)
+        return False
     _state.clear_all()
     with _APP_TOKENS_LOCK:
         _APP_TOKENS.clear()
+    return True
+
+
+class KeyNotReplaced(OSError):
+    """The store took the rotation's endings, so every session is signed out, but the new key
+    couldn't be written: the old one still signs new sign-ins. *signed_out* is how many ended."""
+
+    def __init__(self, message: str, *, signed_out: int) -> None:
+        super().__init__(message)
+        self.signed_out = signed_out
 
 
 def rotate_signing_key(*, actor: str) -> int:
@@ -1832,15 +1920,27 @@ def rotate_signing_key(*, actor: str) -> int:
     tokens it signed (``session_store.retire_key``); then the new key is written — or, on an
     ephemeral key (tests, ``--test-mode``), a new one is drawn; then this process forgets
     everything it cached under the old one. Written to the SEL, per session and once for the key.
+
+    A store that can't take the endings raises ``session_store.SignOutNotSaved`` before the key
+    is touched, and nobody is signed out. A new key that can't be written once the store has
+    taken them raises :class:`KeyNotReplaced`: the sessions are ended, here as on disk, since no
+    process may keep one the store says ended, and the caller says the key is still the old one.
     """
     global _EPHEMERAL_SECRET
     from personalclaw.dashboard.session_store import retire_key, write_new_key
 
     ended = retire_key(_secret())
-    if _EPHEMERAL_SECRET is not None:
-        _EPHEMERAL_SECRET = os.urandom(32)
-    else:
-        write_new_key()
+    try:
+        if _EPHEMERAL_SECRET is not None:
+            _EPHEMERAL_SECRET = os.urandom(32)
+        else:
+            write_new_key()
+    except OSError as exc:
+        signed_out = _signed_out(ended, END_KEY_REPLACED, actor=actor)
+        _state.clear_all()
+        with _APP_TOKENS_LOCK:
+            _APP_TOKENS.clear()
+        raise KeyNotReplaced(str(exc), signed_out=signed_out) from exc
     reset_secret_cache()
     count = _signed_out(ended, END_KEY_REPLACED, actor=actor)
     _state.clear_all()
@@ -1890,8 +1990,10 @@ def revoke_token(token: str, *, actor: str = "owner") -> bool:
     nonce = token_nonce(token)
     if not nonce:
         return False  # a malformed token has no session to revoke
+    # The store first (:func:`sign_out`); this copy of the token goes only once it has taken it.
+    live = sign_out([nonce], END_SIGNED_OUT, actor=actor) > 0
     _state.revoke_nonce(nonce, token)
-    return sign_out([nonce], END_SIGNED_OUT, actor=actor) > 0
+    return live
 
 
 def revoke_nonce(nonce: str) -> bool:
@@ -2000,7 +2102,8 @@ def token_auth_middleware(
     *internal_routes* are the operations (:class:`InternalRoute`) that
     PersonalClaw's own processes (an agent's tools, a scheduled script, the
     CLI) call with the gateway's internal credential: loopback AND a matching
-    ``X-Internal-Secret`` header, read from ``<home>/.local_secret``.
+    ``X-Internal-Secret`` header, read from ``<home>/.internal_secret`` (the local secret,
+    ``<home>/.local_secret``, is another value and is refused here).
     Non-loopback access to these is always denied.
 
     *mixed_internal_routes* are operations called by BOTH those processes
@@ -2450,9 +2553,9 @@ def _deny(
     # to "run personalclaw token in your terminal" is useless advice when the whole reason
     # they are here is that they are not at the terminal.
     #
-    # Deliberately narrow: only non-API GETs, and never /login itself (that would loop). The
-    # `?token=` path never reaches here at all — a valid token is authorized upstream — so the
-    # local flow is untouched, and the gate remains the fallback whenever login is not offered.
+    # Deliberately narrow: only non-API GETs, and never /login itself (that would loop). A link
+    # refused on a page (`?token=`) lands there too, so its own sentence shows only where login is
+    # not offered; the gate remains the fallback then.
     if request.method == "GET" and request.path != "/login" and _login_offered():
         return web.Response(
             status=302,

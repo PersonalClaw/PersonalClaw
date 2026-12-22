@@ -27,13 +27,16 @@ Environment: a backend does **not** inherit the gateway's environment. It receiv
 ``sandbox.build_child_env(site="app-backend")`` — the ``CHILD_ENV_BASE_NAMES``
 allowlist plus whatever the operator declared in ``sandbox.env_passthrough`` — layered
 with the four variables this module computes (``PORT``, ``PERSONALCLAW_APP_NAME``,
-``PERSONALCLAW_APP_SECRET``, and ``PERSONALCLAW_APP_DATA_DIR`` when the app holds the
+``PERSONALCLAW_APP_SECRET_FD``, and ``PERSONALCLAW_APP_DATA_DIR`` when the app holds the
 ``storage`` capability), plus a read-only ``PERSONALCLAW_APP_SHARED_DIR_<SHARER>``
-for every app it holds a ``storageRead`` grant on. See ``docs/architecture/app-platform.md``.
+for every app it holds a ``storageRead`` grant on. Its proxy secret is in none of them: it is
+written to the backend's standard input once (``_hand_over``). See
+``docs/architecture/app-platform.md``.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import signal
@@ -41,6 +44,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -56,9 +60,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _TERM_TIMEOUT = 5  # seconds to wait for graceful termination before kill
+#: How often :meth:`BackendSupervisor.reap_orphans` looks again for the processes it stopped.
+_REAP_POLL = 0.1
 #: Set by a harness that must not have app backends spawned (or orphans reaped) underneath it —
 #: the test suite. Honoured by every start the platform makes: a load's and the watchdog's.
 SKIP_ENV = "PERSONALCLAW_SKIP_APP_BACKENDS"
+#: What the app's panel says while its running backend refuses the requests PersonalClaw signs
+#: (``BackendSupervisor.refusing``). It says what was seen, not why.
+REFUSED_TEXT = (
+    "The app's backend refused PersonalClaw's signed requests and may need an update or a restart."
+)
 
 
 def _sel_capability_grant(*, consumer: str, sharer: str) -> None:
@@ -142,7 +153,8 @@ def build_backend_sandbox_spec(
     ``expose_ports`` carries the backend's port so the tier maps it to the host's loopback only
     (the gateway reaches the backend at ``127.0.0.1``). ``env`` becomes the container/guest
     environment verbatim — it is already the allowlisted, secret-filtered child env the launcher
-    built.
+    built. ``reads_stdin``: the tier passes the backend its standard input, which carries its
+    proxy secret.
     """
     from personalclaw.sandbox import PROFILE_TOOL
     from personalclaw.sandbox_providers import SandboxSpec
@@ -155,7 +167,18 @@ def build_backend_sandbox_spec(
         egress_tier="all" if can_network else "off",
         env=dict(env),
         expose_ports=(int(port),),
+        reads_stdin=True,
     )
+
+
+def _hand_over(proc: subprocess.Popen, secret: str) -> None:
+    """Write *secret* to *proc*'s standard input and close it. A backend that has already gone
+    gets nothing, and the pipe is closed all the same."""
+    stdin = proc.stdin
+    if stdin is None:
+        return
+    with contextlib.suppress(OSError), stdin:
+        stdin.write(secret.encode("ascii") + b"\n")
 
 
 @dataclass
@@ -171,6 +194,8 @@ class RunningBackend:
     sandbox: SandboxHandle | None = field(default=None, repr=False)
     #: What it prints, relayed into the gateway's log, and how it ended (``child_output``).
     output: ChildOutput | None = field(default=None, repr=False)
+    #: The proxy secret this launch was handed (``apps.app_secret``); held here only.
+    secret: str = field(default="", repr=False)
 
     @property
     def base_url(self) -> str:
@@ -196,6 +221,9 @@ class BackendSupervisor:
         #: Each app's latest backend run, kept after it ends so its panel can say why it is not
         #: running, until the backend is stopped on purpose.
         self._last_runs: dict[str, ChildOutput] = {}
+        #: Each app's running backend that refused a request PersonalClaw signed (:meth:`refused`),
+        #: until the next start or stop.
+        self._refused: dict[str, RunningBackend] = {}
 
     # -- holds ------------------------------------------------------------
     def hold(self, name: str) -> None:
@@ -227,6 +255,28 @@ class BackendSupervisor:
     def list_running(self) -> list[RunningBackend]:
         with self._lock:
             return [rb for rb in self._procs.values() if rb.is_alive()]
+
+    def refused(self, name: str, rb: RunningBackend) -> bool:
+        """Record that *rb*, the backend that answered, refused a request PersonalClaw signed
+        (it answered 401). Recorded only while *rb* is still *name*'s running backend, read after
+        the answer: a 401 from a backend that has exited or been replaced since is the ordinary
+        not-running case. ``True`` when recorded."""
+        with self._lock:
+            if self._procs.get(name) is not rb or not rb.is_alive():
+                return False
+            first = self._refused.get(name) is not rb
+            self._refused[name] = rb
+        if first:
+            logger.warning("app %s backend: refused a signed request (401)", name)
+        return True
+
+    def refusing(self, name: str) -> str:
+        """:data:`REFUSED_TEXT` while *name*'s running backend is one that refused a signed
+        request (:meth:`refused`), else ``""``."""
+        with self._lock:
+            rb = self._refused.get(name)
+            live = rb is not None and self._procs.get(name) is rb and rb.is_alive()
+        return REFUSED_TEXT if live else ""
 
     def last_exit(self, name: str) -> dict[str, Any] | None:
         """How *name*'s latest backend run ended and the last lines it printed, when it ended
@@ -301,12 +351,13 @@ class BackendSupervisor:
             storage_ok = checker is not None and checker.can_use_storage()
             data_dir = app_data_dir(name) if storage_ok else None
 
-            # Mint the per-app proxy secret for THIS launch and hand it to the backend via env:
+            # Mint the per-app proxy secret for THIS launch and write it to the backend's stdin:
             # a new one each start, so it lasts as long as the backend it protects. Fail-closed:
             # a backend that cannot obtain a verifiable secret does NOT start — an unprotected
             # backend (no inbound signature check) is worse than a missing one. The value is
-            # 0600 on disk and never logged (see apps/app_secret.py).
+            # held in memory only and never logged (see apps/app_secret.py).
             from personalclaw.apps.app_secret import mint_app_secret
+            from personalclaw.proxy_signature import SECRET_FD_ENV
             from personalclaw.sdk.security import APP_SECRET_ENV
 
             proxy_secret = mint_app_secret(name)
@@ -323,7 +374,7 @@ class BackendSupervisor:
             # `dict(os.environ)` handed them every variable the gateway had grown to carry,
             # including the `.env` credentials `config/loader.py` seeds into `os.environ` so
             # "trusted children" inherit them. The variables below (PORT, APP_NAME, the
-            # proxy secret, the app's own DATA_DIR when held, plus any shared-storage
+            # secret's descriptor, the app's own DATA_DIR when held, plus any shared-storage
             # read-only PERSONALCLAW_APP_SHARED_DIR_<SHARER> mounts) are the ones this
             # site COMPUTES; everything else arrives only if it is in
             # `CHILD_ENV_BASE_NAMES` or the operator declared it by name in
@@ -338,7 +389,7 @@ class BackendSupervisor:
                 **node_cli_env(),
                 "PORT": str(port),
                 "PERSONALCLAW_APP_NAME": name,
-                APP_SECRET_ENV: proxy_secret,
+                SECRET_FD_ENV: "0",
             }
             if data_dir is not None:
                 extra["PERSONALCLAW_APP_DATA_DIR"] = str(data_dir)
@@ -353,6 +404,7 @@ class BackendSupervisor:
 
                 extra.update(app_python.child_env())
             env = build_child_env(site="app-backend", extra=extra)
+            env.pop(APP_SECRET_ENV, None)
             if data_dir is None:
                 # Storage not declared → don't hand the backend a data dir. The allowlist
                 # cannot inherit this name (it is not in the base), but an operator CAN
@@ -419,6 +471,7 @@ class BackendSupervisor:
                     launch_cmd,
                     cwd=str(root),
                     env=env,
+                    stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
@@ -427,9 +480,15 @@ class BackendSupervisor:
                 if handle is not None:
                     handle.cleanup()
                 return None
+            _hand_over(proc, proxy_secret)
             from personalclaw.child_output import ChildOutput, relay
 
-            output = ChildOutput(app=name, process="backend", pid=proc.pid, env=env)
+            output = ChildOutput(
+                app=name,
+                process="backend",
+                pid=proc.pid,
+                env={**env, APP_SECRET_ENV: proxy_secret},
+            )
             relay(proc, output)
             rb = RunningBackend(
                 name=name,
@@ -439,9 +498,11 @@ class BackendSupervisor:
                 proc=proc,
                 sandbox=handle,
                 output=output,
+                secret=proxy_secret,
             )
             self._procs[name] = rb
             self._last_runs[name] = output
+            self._refused.pop(name, None)
             logger.info("app %s backend started: pid=%s port=%s", name, proc.pid, port)
             return rb
 
@@ -452,6 +513,7 @@ class BackendSupervisor:
         with self._lock:
             rb = self._procs.pop(name, None)
             self._last_runs.pop(name, None)
+            self._refused.pop(name, None)
         if rb is None:
             return False
         if rb.output is not None and rb.is_alive():
@@ -501,21 +563,91 @@ class BackendSupervisor:
         Only processes re-parented to init/launchd (PPID 1) are reaped — a
         process whose parent is still alive belongs to a live supervisor
         (this gateway, another gateway instance, or a test run) and must not
-        be killed out from under it. Returns the count reaped. Best-effort."""
+        be killed out from under it. Returns the count reaped. Best-effort.
+
+        Returns only once each one has exited, or has been killed after :data:`_TERM_TIMEOUT`
+        seconds, so the start that follows never runs beside it: a backend still holding a fixed
+        port would answer in the new one's place. Each process is known by its start time as well
+        as its pid, read before the first signal in the one ``ps`` call that also rechecks its
+        parent and its command line (:meth:`_record`); one whose record can't be read, or no longer
+        shows parent 1 and the entry path, is left alone, and no signal reaches a pid that has since
+        become another process."""
+        needle = str(entry)
         owned = {rb.pid for rb in self._procs.values()}
-        reaped = 0
+        signalled: dict[int, str] = {}
         for pid, ppid in self._pids_running(entry):
             if pid in owned or pid <= 1 or ppid != 1:
                 continue
+            record = self._record(pid)
+            if record is None or record[0] != 1 or needle not in record[2]:
+                continue
+            started = record[1]
             try:
                 os.kill(pid, signal.SIGTERM)
-                reaped += 1
-                logger.info(
-                    "app %s backend: reaped orphaned process pid=%s from prior run", name, pid
-                )
             except (ProcessLookupError, PermissionError):
-                pass
-        return reaped
+                continue
+            signalled[pid] = started
+            logger.info("app %s backend: reaped orphaned process pid=%s from prior run", name, pid)
+        self._wait_reaped(name, signalled)
+        return len(signalled)
+
+    def _wait_reaped(self, name: str, signalled: dict[int, str]) -> None:
+        """Wait up to :data:`_TERM_TIMEOUT` seconds for each process :meth:`reap_orphans` sent
+        SIGTERM, then send SIGKILL to each one that is still the same process (same start time)."""
+        left = dict(signalled)
+        deadline = time.monotonic() + _TERM_TIMEOUT
+        while left and time.monotonic() < deadline:
+            time.sleep(_REAP_POLL)
+            left = {pid: s for pid, s in left.items() if self._started(pid) == s}
+        for pid, started in left.items():
+            if self._started(pid) != started:
+                continue
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                continue
+            logger.warning("app %s backend: orphan pid=%s outlived SIGTERM; killed it", name, pid)
+
+    @staticmethod
+    def _record(pid: int) -> tuple[int, str, str] | None:
+        """*pid*'s parent pid, start time and command line, from one ``ps`` call so all three
+        describe the same process; ``None`` when it has exited (a zombie counts) or can't be
+        read. The start time is in :meth:`_started`'s form, so the two compare. ``LC_ALL=C``
+        keeps ``lstart`` at its five fields, and ``-ww`` keeps the command line whole, as
+        :meth:`_pids_running` explains."""
+        try:
+            with os.popen(  # noqa: S605 — the only argument is an int
+                f"LC_ALL=C ps -ww -o ppid=,stat=,lstart=,command= -p {int(pid)} 2>/dev/null"
+            ) as ps:
+                out = ps.read().strip()
+        except Exception:  # noqa: BLE001 — never let the probe break the caller
+            return None
+        fields = out.split(None, 7)
+        if len(fields) != 8 or fields[1].startswith("Z"):
+            return None
+        try:
+            ppid = int(fields[0])
+        except ValueError:
+            return None
+        return ppid, " ".join(fields[2:7]), fields[7]
+
+    @staticmethod
+    def _started(pid: int) -> str:
+        """*pid*'s start time as ``ps`` prints it in the C locale, one space between fields;
+        ``""`` when it has exited (a zombie counts: it holds no port and runs nothing) or can't
+        be read. A pid and its start time name one process. The real ``ps`` is read directly,
+        as :meth:`_pids_running` does."""
+        try:
+            with os.popen(  # noqa: S605 — the only argument is an int
+                f"LC_ALL=C ps -o stat=,lstart= -p {int(pid)} 2>/dev/null"
+            ) as ps:
+                out = ps.read().strip()
+        except Exception:  # noqa: BLE001 — never let the probe break the caller
+            return ""
+        parts = out.split(None, 1)
+        if len(parts) != 2 or parts[0].startswith("Z"):
+            return ""
+        return " ".join(parts[1].split())
 
     @staticmethod
     def _pids_running(entry: Path) -> list[tuple[int, int]]:

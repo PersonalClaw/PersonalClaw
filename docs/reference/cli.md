@@ -655,6 +655,13 @@ the next check, every five minutes. An export that could not carry a file keeps 
 it names the file, and each hourly export reads that store again until the file can be carried.
 The restore drill reads each database the snapshot holds, and only those: a file of yours named `.db` that is not a database is not read as one. It notes every verdict, passed or failed.
 
+**Restoring a home by hand.** To put a home back from a copy of its files rather than with
+`personalclaw restore`, stop the gateway first. Then copy each file in under a temporary name in
+the same folder and rename it into place. Copy a database only from a home whose gateway was
+stopped, and bring it in with the `-wal` and `-shm` files from the same copy, or on its own once
+this home's `-wal` and `-shm` beside it are moved aside. `personalclaw restore` from a snapshot
+does this for you.
+
 ## Disk footprint
 
 | Command | What it does |

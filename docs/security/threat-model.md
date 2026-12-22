@@ -651,7 +651,7 @@ Data leaving the running system:
   `atomic_write`, and `atomic_json_write` for `mcp.json` and the agent config — is 0600
   in a 0700 directory, and a wider mode is refused. `config.json`, an app's `data/config.json`,
   provider instance records, `mcp.json`, the agent config, `.env` and `auth/` are all written
-  that way; `.local_secret`, `telemetry_salt` and `.app_secret` have writers of their own that
+  that way; `.local_secret` and `telemetry_salt` have writers of their own that
   create them 0600. A database is private from its first byte too: every store opens its
   database through `sqlite_compat.connect` or `connect_shared`, which make the file 0600 in a
   0700 folder before SQLite first opens it (`atomic_write.make_private_database`), so the

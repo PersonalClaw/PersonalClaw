@@ -41,12 +41,12 @@ def test_each_mode_wraps_at_its_level(monkeypatch, backend, mode, level):
     monkeypatch.setattr(
         sandbox,
         "namespace_argv",
-        lambda argv, lvl, *, network: asked.append(lvl) or ["launcher", "/tmp/l", *argv],
+        lambda argv, lvl, **_: asked.append(lvl) or ["launcher", "/tmp/l", *argv],
     )
     monkeypatch.setattr(
         sandbox,
         "sandbox_exec_argv",
-        lambda argv, lvl, *, network: asked.append(lvl) or (["sandbox-exec", *argv], "/tmp/p"),
+        lambda argv, lvl, **_: asked.append(lvl) or (["sandbox-exec", *argv], "/tmp/p"),
     )
 
     wrapped, _cleanup = sandbox._wrapped(["true"], mode, network=True)

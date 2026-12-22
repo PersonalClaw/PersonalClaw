@@ -14,7 +14,7 @@ So the tests below assert the two things that DO distinguish: the call site (an 
 for 0600 up front) and the behaviour under a failed write (the previous credentials survive).
 
 A credential file holding every key needs both, which is what `atomic_write(mode=0o600,
-fsync=True)` gives; `apps/app_secret.py` mints the app proxy secret through the same atomic write.
+fsync=True)` gives.
 """
 
 from __future__ import annotations

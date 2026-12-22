@@ -23,6 +23,11 @@ import { tab } from '../../lib/tab'
  *  The api client has already turned the failed response into this message. */
 const msg = (e: unknown) => String((e as Error)?.message || e)
 
+/** A sign-out the disk can't take ends nothing, anywhere: the gateway answers `503
+ *  sign_out_unsaved` with a sentence saying so, and each catch below shows that sentence. */
+const NEEDS_SAVING =
+  "If PersonalClaw can't save the sign-out, because its disk is full or its folder can't be written, the device stays signed in, and this page says so."
+
 /** The closed device vocabulary from `session_store.DEVICE_KINDS`, given a glyph and a word.
  *  A glyph alone would carry the kind in colour/shape only; the word is the accessible form. */
 const KINDS: Record<DeviceRec['kind'], { label: string; icon: LucideIcon }> = {
@@ -211,7 +216,7 @@ export function DevicesPanel() {
     if (device.current) {
       const ok = await confirm({
         title: 'Sign out of this device?',
-        body: `${name}, the device you are using now, is signed out at once and gets no more push notifications, and shows how to sign back in.`,
+        body: `${name}, the device you are using now, is signed out at once and gets no more push notifications, and shows how to sign back in. ${NEEDS_SAVING}`,
         danger: true,
         confirmLabel: 'Sign out',
       })
@@ -233,7 +238,7 @@ export function DevicesPanel() {
         : 'It will be told why the next time it is used, and can sign in again.'
     const ok = await confirm({
       title: `Sign out ${name}?`,
-      body: `${name} will be signed out of this gateway immediately, and gets no more push notifications from it. ${way}`,
+      body: `${name} will be signed out of this gateway immediately, and gets no more push notifications from it. ${way} ${NEEDS_SAVING}`,
       danger: true,
       confirmLabel: 'Sign out',
     })
@@ -282,7 +287,7 @@ export function DevicesPanel() {
   const revokeOthers = async (others: number) => {
     const ok = await confirm({
       title: 'Sign out all other devices?',
-      body: `${others === 1 ? 'One other device or token' : `${others} other devices and tokens`} will be signed out immediately and get no more push notifications, and each is told why the next time it is used. This device stays signed in.`,
+      body: `${others === 1 ? 'One other device or token' : `${others} other devices and tokens`} will be signed out immediately and get no more push notifications, and each is told why the next time it is used. This device stays signed in. ${NEEDS_SAVING}`,
       danger: true,
       confirmLabel: 'Sign out all others',
     })

@@ -24,6 +24,8 @@ import time
 
 # The header the gateway attaches and the backend verifies. Value is ``<ts>:<hmac_hex>``.
 PROXY_SIGNATURE_HEADER = "X-PersonalClaw-Proxy"
+#: The variable naming the descriptor the gateway writes a backend's key to, once, at its start.
+SECRET_FD_ENV = "PERSONALCLAW_APP_SECRET_FD"
 
 
 def build_signing_string(ts: int, method: str, path_qs: str, body: bytes) -> str:

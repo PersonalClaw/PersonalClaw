@@ -78,9 +78,11 @@ def _egress(**settings: list[str]) -> None:
 
 
 def _audited() -> list[tuple[str, str]]:
+    """The guard's rows as written, oldest first: ``recent`` writes the home as ``~``, and a
+    file this test asks for lies in its own folder, which may be inside the home."""
     return [
         (row.get("outcome", ""), row.get("resources", ""))
-        for row in reversed(sel().recent(200))
+        for row in reversed(sel()._stored_rows(200))
         if row.get("operation") == "egress_fetch"
     ]
 

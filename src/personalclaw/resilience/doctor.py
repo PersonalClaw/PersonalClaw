@@ -1774,6 +1774,36 @@ async def _probe_credentials_file(ctx: DoctorContext) -> ProbeResult:
     )
 
 
+#: What the Doctor says when a security-log file has a second name on disk. One fixed sentence,
+#: so the row names no path.
+AUDIT_FILE_LINKED = "A security-log file has a second name on disk, a hard link to it."
+
+
+async def _probe_audit_file_links(_ctx: DoctorContext) -> ProbeResult:
+    """security — has any of the security log's files a second name on disk?
+
+    Each file of the log (``file_scope.audit_inodes``) is meant to have one name: the sandbox makes
+    no other, and PersonalClaw's own doors refuse a read of it under any (``is_audit_file``). Where
+    one has more, the row says so and asks for the other name to be removed. Counted from each
+    file's ``st_nlink`` (``file_scope.audit_files_named_twice``), so the row names no path and no
+    byte of any file is read.
+    """
+    from personalclaw.file_scope import audit_files_named_twice
+
+    linked = await asyncio.to_thread(audit_files_named_twice)
+    if not linked:
+        return ProbeResult(ok=True, detail="each security-log file has one name on disk")
+    return ProbeResult(
+        ok=False,
+        detail=AUDIT_FILE_LINKED,
+        evidence={"files": linked},
+        remedy=_no_automatic_fix(
+            "Find the other name each such file has in your home or a workspace and remove that "
+            "name; the file itself stays where it is."
+        ),
+    )
+
+
 async def _probe_session_lifetime(_ctx: DoctorContext) -> ProbeResult:
     """security — does ``auth.session_ttl`` ask for longer than the 90-day limit?
 
@@ -2611,6 +2641,15 @@ def _register_builtin_probes() -> None:
             Tier.CAPABILITY,
             _probe_credentials_file,
             "credentials.json moved into the credential store",
+        )
+    )
+    register_probe(
+        Probe(
+            "security.audit_file_links",
+            "security",
+            Tier.CAPABILITY,
+            _probe_audit_file_links,
+            "Each security-log file has one name on disk",
         )
     )
     register_probe(

@@ -160,6 +160,9 @@ async function withPassword(password: string, code: string): Promise<Attempt> {
 const NOT_A_LINK =
   'That isn’t a sign-in link from this PersonalClaw. Run `personalclaw token` on the computer running PersonalClaw and paste the link it prints.'
 
+// Each reason the gateway gives for refusing a link it made, in a sentence of its own (`withLink`).
+const LINK_REFUSALS = new Set(['link_expired', 'link_used', 'link_opened', 'sign_in_not_finished'])
+
 async function withLink(raw: string): Promise<Attempt> {
   const token = tokenFromLink(raw)
   // A paste with no token in it is asked for again without a request the gateway can only refuse.
@@ -173,9 +176,10 @@ async function withLink(raw: string): Promise<Attempt> {
   const { message, detail } = await errEnvelope(r)
   const reason = (detail as { reason?: unknown } | undefined)?.reason
   // The gateway explains a link it made that can no longer sign a device in (it expired, another
-  // device used it, or it was the startup link and already signed a browser in). Anything else is no
+  // device used it, or it was the startup link and already signed a browser in), or whose sign-in
+  // it couldn't finish (its sentence says what to fix). Anything else is no
   // link of this PersonalClaw's, and its own sentence — "this device isn't signed in" — would be
   // untrue of this one, which still is.
-  if (reason === 'link_expired' || reason === 'link_used' || reason === 'link_opened') return { ok: false, message }
+  if (typeof reason === 'string' && LINK_REFUSALS.has(reason)) return { ok: false, message }
   return { ok: false, message: NOT_A_LINK }
 }

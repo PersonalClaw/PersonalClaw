@@ -626,8 +626,13 @@ def test_revoke_cli_prefers_the_running_gateway(monkeypatch, _isolated, unset_en
     assert cleared == [], "the CLI cleared the store itself while the gateway ran"
 
 
+@pytest.mark.parametrize(
+    ("saved", "exit_code", "said"),
+    [(True, 0, "Revoked every stored session"), (False, 1, "Nothing was revoked")],
+    ids=["saved", "store not saved"],
+)
 def test_revoke_cli_falls_back_when_no_gateway_is_running(
-    monkeypatch, _isolated, unset_env
+    monkeypatch, _isolated, unset_env, capsys, saved, exit_code, said
 ) -> None:
     """Offline, nothing holds contradictory state — refusing would leave no way to revoke."""
     from personalclaw.auth import cli as auth_cli
@@ -636,18 +641,31 @@ def test_revoke_cli_falls_back_when_no_gateway_is_running(
     cleared: list[bool] = []
     import personalclaw.dashboard.token_auth as ta
 
-    monkeypatch.setattr(ta, "revoke_all_sessions", lambda: cleared.append(True))
+    monkeypatch.setattr(ta, "revoke_all_sessions", lambda: cleared.append(True) or saved)
 
     class _Args:
         all = True
         port = None
 
-    assert auth_cli._revoke_cmd(_Args()) == 0
+    assert auth_cli._revoke_cmd(_Args()) == exit_code
     assert cleared == [True]
+    out, err = capsys.readouterr()
+    assert said in (out if saved else err)
 
 
+@pytest.mark.parametrize(
+    ("answer", "said"),
+    [
+        ((403, {"error": "invalid secret"}), "did not revoke the sessions: invalid secret"),
+        (
+            (503, {"error": {"code": "sign_out_unsaved", "message": "isn't finished."}}),
+            "❌ isn't finished.",
+        ),
+    ],
+    ids=["refused", "not saved"],
+)
 def test_revoke_cli_never_clears_behind_a_gateway_that_refused(
-    monkeypatch, _isolated, unset_env, capsys
+    monkeypatch, _isolated, unset_env, capsys, answer, said
 ) -> None:
     """A gateway of this home that refuses holds the sessions still: clearing the file here
     would report a revoke the gateway does not honour. It used to fall back to exactly that."""
@@ -666,12 +684,12 @@ def test_revoke_cli_never_clears_behind_a_gateway_that_refused(
         all = True
         port = None
 
-    routes = {("POST", "/api/logout"): (403, {"error": "invalid secret"})}
+    routes = {("POST", "/api/logout"): answer}
     with gateway_stand_in(_isolated, routes=routes) as gateway:
         gateway.record()
         assert auth_cli._revoke_cmd(_Args()) == 1
     assert cleared == []
-    assert "did not revoke the sessions: invalid secret" in capsys.readouterr().err
+    assert said in capsys.readouterr().err
 
 
 def test_revoke_requires_the_all_flag(_isolated) -> None:

@@ -171,13 +171,15 @@ LOOPS_DB_NAMES: tuple[str, ...] = ("loops.db", "loops.db-wal", "loops.db-shm", "
 
 #: The security log's own entries under a home (``sel``), which the sandbox fences for the
 #: active home and the default one (:func:`audit_homes`). The key signs each row, so a process
-#: that read it could write rows that pass the log's check: it is neither read nor written from
-#: inside the sandbox. The log, its archive and the files an earlier release's rotate left
-#: beside it, which the log adopts into its archive, are read there and never changed, so no row
-#: in them is added, rewritten or removed. The files in the spool are left writable on purpose: a
-#: process that holds no key leaves there the rows its gateway did not answer for, and the
-#: gateway signs them as reported by it (``sel_intake``). The spool's own entry is held where it
-#: is.
+#: that read it could write rows that pass the log's check. The log, its archive and the files an
+#: earlier release's rotate left beside it, which the log adopts into its archive, hold every row
+#: unmasked, which leave PersonalClaw's own process only masked (``sel.row_for_outside``). So none
+#: of them is read or written from inside the sandbox, nor linked or cloned there: no row in them
+#: is read, added, rewritten or removed. The tool server an agent CLI runs there reads none of
+#: them: it hands its rows to its gateway (``sel.report_rows_to_the_gateway``). The files in the
+#: spool are left writable on purpose: a process that holds no key leaves there the rows its
+#: gateway did not answer for, and the gateway signs them as reported by it (``sel_intake``). The
+#: spool's own entry is held where it is.
 AUDIT_KEY = "sel_hmac.key"
 AUDIT_LOG = "security_events.jsonl"
 AUDIT_ARCHIVE = "sel_archive"
@@ -200,14 +202,59 @@ class AuditEntry:
 #: What the sandbox holds of the security log, at every level (``sandbox``).
 AUDIT_FENCED: tuple[AuditEntry, ...] = (
     AuditEntry(AUDIT_KEY, hidden=True),
-    AuditEntry(AUDIT_LOG),
-    AuditEntry(AUDIT_ARCHIVE, is_dir=True),
-    AuditEntry(AUDIT_LOOSE_ARCHIVES, pattern=True),
+    AuditEntry(AUDIT_LOG, hidden=True),
+    AuditEntry(AUDIT_ARCHIVE, is_dir=True, hidden=True),
+    AuditEntry(AUDIT_LOOSE_ARCHIVES, hidden=True, pattern=True),
 )
 
 #: Every name the security log keeps under a home: what the sandbox fences, and the spool, which
 #: it leaves open. A name the log's code joins onto its home is one of these (a rail holds it).
 AUDIT_NAMES: tuple[str, ...] = (*(entry.name for entry in AUDIT_FENCED), AUDIT_SPOOL)
+
+#: A wrapped launch's own folder in the spool (``sandbox._wrapped``). The launch is started with
+#: this environment variable naming the folder, and its sandbox shows it that folder alone of the
+#: spool, to read and write, so a launch that names another launch's folder is refused by the
+#: fence. The spool's other entries: the rows of a process run without a sandbox (the flat layout
+#: the spool had before), and :data:`AUDIT_SPOOL_LOCKS`, where each launch holds a lock for as
+#: long as any of its processes runs (``sel_intake``).
+AUDIT_SPOOL_LAUNCH_ENV = "PERSONALCLAW_SEL_SPOOL"
+AUDIT_SPOOL_LOCKS = ".locks"
+_SPOOL_LAUNCH = re.compile(r"[0-9a-f]{32}")
+
+
+def spool_launch(name: str | None) -> str:
+    """*name* when it names a launch's own folder in the spool (32 hex digits), else ``""``."""
+    return name if name and _SPOOL_LAUNCH.fullmatch(name) else ""
+
+
+#: What a home keeps as copies of its own state, or as its own text log, which no sandbox reads
+#: (``sandbox.home_view_holds``): the snapshots folder, a restore's copy of what it replaced
+#: (``snapshot``, which holds the security log's key and rows), the shard export
+#: (``durability.shards``: the log's raw rows), the sync staging folder, the sync root with the
+#: outbox's obligations and the conflict queue in it (``durability.sync_cycle``), and the
+#: gateway's text log and its rotations (``cli_server``). Each matches a
+#: ``durability.ignored.IGNORED`` pattern, which a rail holds. The folders among them are made
+#: before a launch when a home has none (``sandbox._make_the_held_folders``), so a hide has them
+#: to hold.
+HOME_COPY_FOLDERS: tuple[str, ...] = ("snapshots", "shards", "outbox", "sync")
+HOME_COPIES: tuple[str, ...] = (
+    *HOME_COPY_FOLDERS,
+    "pre-restore-*",
+    "gateway.log",
+    "gateway.log.*",
+)
+
+#: The gateway's local secret, which it writes into its home at each start: what signs the owner
+#: in from this machine (``GET /api/token/local``, ``/api/logout``, a desktop's sign-in) and
+#: what proves the owner is present (``owner_presence``). Held from every sandbox
+#: (``sandbox.home_view_holds``).
+LOCAL_SECRET = ".local_secret"
+
+#: The gateway's internal credential, written beside :data:`LOCAL_SECRET` at each start with a
+#: value of its own: what a tool server an agent CLI runs sends on the gateway's internal routes
+#: (``X-Internal-Secret``, ``mcp_core._internal_secret``), and nothing else takes it. The one
+#: secret a sandbox is shown, read-only (``sandbox.home_view_admits``).
+INTERNAL_SECRET = ".internal_secret"
 
 #: The kinds of owner-only place: PersonalClaw's own, in its home; git's; the shell's; the places
 #: whose entries run at login; and a loop's own records, in PersonalClaw's home.

@@ -35,12 +35,26 @@ class RefusedInConfigTransaction(Exception):
         return self.response
 
 
+#: What a refused config write is answered: no path and no error text, since a remote browser
+#: gets it and the error names the config or lock file with the OS's or the parser's words.
+CONFIG_UNREADABLE = (
+    "PersonalClaw's config file can't be read as it stands, so nothing was written. It needs "
+    "repairing: the gateway log names the file and why."
+)
+CONFIG_NOT_WRITTEN = (
+    "The config couldn't be written just now, so nothing was written. Try again; if it keeps "
+    "failing, the gateway log says why."
+)
+
+
 def config_write_refusal(exc: ConfigWriteError) -> web.Response:
     """The answer to a config write the transaction refused, which wrote nothing: 500 for a
     file that cannot be read (it needs repairing), 503 for a write that could not get its turn
-    (another writer held the lock; try again)."""
-    status = 500 if isinstance(exc, ConfigPreserveError) else 503
-    return web.json_response({"error": str(exc)}, status=status)
+    (another writer held the lock; try again). The log keeps the error."""
+    unreadable = isinstance(exc, ConfigPreserveError)
+    logger.warning("a config write was refused: %s", exc)
+    message = CONFIG_UNREADABLE if unreadable else CONFIG_NOT_WRITTEN
+    return web.json_response({"error": message}, status=500 if unreadable else 503)
 
 
 def _get_memory(state: DashboardState):

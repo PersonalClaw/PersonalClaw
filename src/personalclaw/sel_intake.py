@@ -23,17 +23,19 @@ Here the gateway takes each row:
 from __future__ import annotations
 
 import collections
+import fcntl
 import json
 import logging
 import os
 import re
 import stat
 import threading
+import time
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from personalclaw.owner_only import AUDIT_SPOOL
+from personalclaw.owner_only import AUDIT_SPOOL, AUDIT_SPOOL_LOCKS, spool_launch
 from personalclaw.sel import SecurityEvent, sel
 
 logger = logging.getLogger(__name__)
@@ -64,6 +66,10 @@ _TAKEN_LOCK = threading.Lock()
 #: A spooled file this gateway has claimed: renamed under this prefix first, so two gateways (or a
 #: start and a report at once) never take one row twice.
 _CLAIMED = ".taken-"
+#: How long an empty launch folder is kept after its last change even when no process holds its
+#: launch's lock: the folder is made just before its launch starts, so a launch that has not
+#: started yet keeps it.
+_LAUNCH_GRACE = 600.0
 
 
 def event_of(
@@ -136,7 +142,14 @@ def take_in_spool() -> int:
     word. The spool itself is opened as it is, never through a link, and must be a folder of this
     gateway's own that no one else can write; a spool that is anything else is said, and nothing
     in it is read or removed. Every name in it is then claimed, read and removed relative to that
-    one open folder, and only a regular file is read."""
+    one open folder, and only a regular file is read.
+
+    A wrapped launch writes into its own folder of the spool (``sel.spool_row``), which is taken
+    in the same way, each opened as it is and held to the same test, and removed once it is empty
+    and its launch has ended (:func:`_end_launch`). A process run without a sandbox writes into
+    the spool itself, as every process did before launches had folders, and those rows are taken
+    too. A row the log already holds (taken by a gateway that stopped before it removed the
+    row's file) is removed and not taken again."""
     spool = spool_dir()
     try:
         folder = os.open(spool, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
@@ -165,14 +178,116 @@ def take_in_spool() -> int:
         except OSError as exc:
             logger.warning("could not read the security log's spool %s: %s", spool, exc)
             return 0
-        written = 0
-        for name in names[:_SPOOL_BATCH]:
-            claim = _claim(folder, name)
-            if claim is not None:
-                written += _take_claimed(folder, *claim)
+        run = _Run()
+        written = _take_files(folder, names, run)
+        for name in names:
+            if spool_launch(name):
+                written += _take_launch(folder, name, run)
         return written
     finally:
         os.close(folder)
+
+
+class _Run:
+    """One intake: how many more files it claims (:data:`_SPOOL_BATCH`, across the spool and each
+    launch's folder), and the ids of the log's newest rows, read once, at its first claim."""
+
+    def __init__(self) -> None:
+        self.left = _SPOOL_BATCH
+        self._logged: set[str] | None = None
+
+    def logged(self, event_id: str) -> bool:
+        """Whether the log's newest rows already hold the row *event_id*."""
+        if self._logged is None:
+            self._logged = sel().newest_event_ids(_TAKEN_CAP)
+        return event_id in self._logged
+
+
+def _take_files(folder: int, names: list[str], run: _Run) -> int:
+    """Take in the spooled files among *names* in the open *folder*, as many as *run* has left."""
+    written = 0
+    for name in names:
+        if run.left <= 0:
+            break
+        claim = _claim(folder, name)
+        if claim is not None:
+            run.left -= 1
+            written += _take_claimed(folder, *claim, run)
+    return written
+
+
+def _take_launch(spool: int, name: str, run: _Run) -> int:
+    """Take in the rows in the launch folder *name* of the open *spool*, then remove the folder
+    if its launch has ended (:func:`_end_launch`). The folder is opened as it is, never through a
+    link, and held to the spool's own test (:func:`_not_a_spool`)."""
+    try:
+        folder = os.open(
+            name,
+            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+            dir_fd=spool,
+        )
+    except OSError:
+        return 0
+    try:
+        refusal = _not_a_spool(os.fstat(folder))
+        if refusal:
+            logger.warning(
+                "did not take in the security log's spool folder %s: it is %s, and nothing in "
+                "it was read or removed",
+                name,
+                refusal,
+            )
+            return 0
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError as exc:
+            logger.warning("could not read the security log's spool folder %s: %s", name, exc)
+            return 0
+        written = _take_files(folder, names, run)
+        _end_launch(spool, folder, name)
+        return written
+    finally:
+        os.close(folder)
+
+
+def _end_launch(spool: int, folder: int, name: str) -> None:
+    """Remove the launch folder *name* (open as *folder*) from the open *spool*, and its launch's
+    lock, when nothing is left in it, its launch has ended, and it has not changed for
+    :data:`_LAUNCH_GRACE`.
+
+    A launch has ended when its lock (``<spool>/.locks/<name>``) can be taken. The launch takes
+    it before the first of its processes runs and every one of them holds it (``sandbox``'s
+    ``_launch_lock``), and the system lets it go when the last of them stops, however it stops.
+    The lock is where no launch's sandbox reaches. A lock that is not there is no launch's."""
+    try:
+        if os.listdir(folder) or time.time() - os.fstat(folder).st_mtime < _LAUNCH_GRACE:
+            return
+        locks = os.open(
+            AUDIT_SPOOL_LOCKS,
+            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+            dir_fd=spool,
+        )
+    except OSError:
+        return
+    try:
+        try:
+            lock = os.open(name, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=locks)
+        except FileNotFoundError:
+            lock = -1
+        except OSError:
+            return
+        try:
+            if lock >= 0:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.rmdir(name, dir_fd=spool)
+        except OSError:
+            return
+        finally:
+            if lock >= 0:
+                os.close(lock)
+        _remove(locks, name)
+    finally:
+        os.close(locks)
 
 
 def _not_a_spool(info: os.stat_result) -> str:
@@ -241,7 +356,7 @@ def _read_spooled(folder: int, claimed: str) -> bytes:
         os.close(fd)
 
 
-def _take_claimed(folder: int, claimed: str, original: str) -> int:
+def _take_claimed(folder: int, claimed: str, original: str, run: _Run) -> int:
     try:
         raw = _read_spooled(folder, claimed)
         if len(raw) > _SPOOLED_CAP:
@@ -262,6 +377,10 @@ def _take_claimed(folder: int, claimed: str, original: str) -> int:
     )
     if event is None:
         logger.warning("dropped the security log's spooled file %s: not a reported row", original)
+        _remove(folder, claimed)
+        return 0
+    if run.logged(event.event_id):
+        logger.info("removed the security log's spooled file %s: the log holds its row", original)
         _remove(folder, claimed)
         return 0
     try:

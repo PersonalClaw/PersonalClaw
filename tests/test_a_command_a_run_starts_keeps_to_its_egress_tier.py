@@ -596,6 +596,7 @@ class StoodIn:
     def __init__(self, *_args, **_kwargs):
         self.unshare = _Unshare()
         self.mount = _Mount()
+        self.umount2 = _Mount()
 
 
 def _open(path, *args, **kwargs):
@@ -609,6 +610,8 @@ launcher = types.ModuleType("launcher_under_test")
 launcher.open = _open
 exec(compile(open(cfg["script"]).read(), cfg["script"], "exec"), launcher.__dict__)
 launcher.RUNTIME_DIRS = cfg["runtime_dirs"]
+launcher.PRIVATE_TMP, launcher.RUNTIME_FOLDERS = "", []
+launcher.DAEMON_SOCKETS, launcher.SOCKET_FOLDERS = [], []
 launcher.OWNER_HOME = ""
 launcher.PINNED = []
 launcher._home_device = lambda: None

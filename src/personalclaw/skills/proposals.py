@@ -926,7 +926,7 @@ def accept(
     if prop is None:
         raise ProposalGone(f"no proposal {pid!r}")
     from personalclaw.skills import overlays
-    from personalclaw.skills.loader import AutoSkillProvenance, SkillsLoader
+    from personalclaw.skills.loader import AutoSkillProvenance, SkillsLibraryBusy, SkillsLoader
 
     loader = SkillsLoader(install_builtins=False)
     eff_description = description or prop.description
@@ -977,6 +977,10 @@ def accept(
                 created_at=prop.created_at,
                 trigger=prop.trigger,
             )
+        except SkillsLibraryBusy:
+            # Nothing was written and the proposal still waits; the request boundary answers it
+            # in its own sentence, that the library is busy.
+            raise
         except (OSError, ValueError) as exc:
             raise AcceptError(f"could not overlay skill {target!r}: {exc}") from exc
         reject(pid)  # clear the now-accepted proposal

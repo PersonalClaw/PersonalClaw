@@ -252,6 +252,10 @@ def _logout(port: int | None) -> None:
     except home_gateway.GatewayError as exc:
         print(f"❌ {terminal_text(str(exc))}", file=sys.stderr)
         sys.exit(1)
+    error = data.get("error")
+    if isinstance(error, dict) and error.get("code") == "sign_out_unsaved":
+        print(f"❌ {terminal_text(home_gateway.error_text(data, status))}", file=sys.stderr)
+        sys.exit(1)
     if status != 200:
         print(f"❌ Failed to revoke sessions: HTTP {status}", file=sys.stderr)
         sys.exit(1)

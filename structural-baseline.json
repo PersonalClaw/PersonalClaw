@@ -206,6 +206,7 @@
       "__main__",
       "_app_python_child",
       "_frozen_child",
+      "_launch_lock",
       "_namespace_probe",
       "_sdk_deps",
       "_spawn_exec_shim",
@@ -308,6 +309,7 @@
       "resource_limits",
       "run_result",
       "safety_flags",
+      "sandbox_launcher",
       "scan_remote_exec",
       "schedule_trigger",
       "search_snippets",
@@ -710,12 +712,13 @@
         ]
       },
       "src/personalclaw/sel.py": {
-        "edges": 4,
+        "edges": 5,
         "violations": [
           "foundation-imports-only-foundation -> personalclaw.audit_subject",
           "foundation-imports-only-foundation -> personalclaw.durability.home_paths",
           "foundation-imports-only-foundation -> personalclaw.guardrails.audit",
-          "foundation-imports-only-foundation -> personalclaw.memory_writes"
+          "foundation-imports-only-foundation -> personalclaw.memory_writes",
+          "foundation-imports-only-foundation -> personalclaw.owner_only"
         ]
       },
       "src/personalclaw/session_organize.py": {
@@ -881,11 +884,11 @@
         "core-must-not-import-its-own-published-facade": 5,
         "core-must-not-import-the-http-surface": 27,
         "documents-imports-only-documents": 0,
-        "foundation-imports-only-foundation": 70,
+        "foundation-imports-only-foundation": 71,
         "ledger-is-a-leaf": 0,
         "nothing-below-the-entry-points-imports-them": 2
       },
-      "edges": 104,
+      "edges": 105,
       "files": 41
     }
   },

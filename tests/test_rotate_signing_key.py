@@ -91,6 +91,23 @@ def test_a_rotation_ends_every_session_and_replaces_the_key(tmp_path):
     assert token_auth.validate_token(fresh.token, use_session_exp=True)[0]
 
 
+# closest: test_a_rotation_ends_every_session_and_replaces_the_key; not extended because that one replaces the key on purpose, and this one finds it cut short  # noqa: E501
+def test_a_short_key_is_replaced_and_every_session_signed_out(tmp_path):
+    """A key file left short, as by a write cut short, is replaced when the key is next read:
+    every session signed with the old key is refused, and a new sign-in works."""
+    browser, device = _mint(), _mint(token_auth.ISSUER_PAIR)
+    path = tmp_path / session_store.KEY_FILE
+    path.write_bytes(path.read_bytes()[:7])
+    token_auth.reset_secret_cache()
+
+    for minted in (browser, device):
+        valid, _user, reason = token_auth.validate_token(minted.token, use_session_exp=True)
+        assert not valid, f"a session signed with the short key still works ({reason})"
+    assert len(path.read_bytes()) == session_store.KEY_BYTES
+    fresh = _mint()
+    assert token_auth.validate_token(fresh.token, use_session_exp=True)[0]
+
+
 def test_a_rotation_on_an_ephemeral_key_draws_a_new_one():
     """`--test-mode` and tests sign with an in-memory key; rotating it must not write a key file."""
     token_auth.use_ephemeral_secret(b"ephemeral-rotation-key-00000001")
@@ -157,6 +174,19 @@ def test_the_replaced_key_never_admits_a_session():
     forged = f"{token_auth._b64url_encode(payload)}.{sig}"
     valid, _user, reason = token_auth.validate_token(forged, use_session_exp=True)
     assert not valid and reason == "invalid signature"
+
+
+# closest: test_the_replaced_key_never_admits_a_session; not extended because that one forges a live session with the replaced key, and this one reads the key again from its file  # noqa: E501
+def test_after_a_rotation_the_key_read_again_refuses_the_old_token(tmp_path):
+    """A token signed with the replaced key is refused once the key is read again from its file
+    after the rotation, as a restarted gateway or a command reads it."""
+    minted = _mint()
+    token_auth.rotate_signing_key(actor="owner")
+    token_auth.reset_secret_cache()
+
+    valid, _user, reason = token_auth.validate_token(minted.token, use_session_exp=True)
+    assert not valid and reason == "invalid signature", f"the old token's signature held ({reason})"
+    assert token_auth._secret() == (tmp_path / session_store.KEY_FILE).read_bytes()
 
 
 def test_the_replaced_key_is_forgotten_when_nothing_it_signed_is_explained(tmp_path):
@@ -262,24 +292,36 @@ def test_the_cli_rotates_here_only_when_no_gateway_is_running(tmp_path, monkeypa
 
 def test_the_cli_never_rotates_behind_a_gateway_that_refused(tmp_path, monkeypatch, capsys):
     """A running gateway holds the key in memory: rotating the file from here while it refused
-    would leave it signing with the old key. So a refusal is reported, and nothing changes."""
+    would leave it signing with the old key. So a refusal is reported, and nothing changes. The
+    minute-long sign-in the command made for it is ended."""
     from types import SimpleNamespace
 
     from fakes import gateway_stand_in
 
     from personalclaw.auth import cli
+    from personalclaw.dashboard.handlers.core import api_token_local
 
     minted = _mint()
     old_key = (tmp_path / session_store.KEY_FILE).read_bytes()
     refusal = {"error": {"code": "service_unavailable", "message": "the key file is read-only"}}
     monkeypatch.delenv("PERSONALCLAW_PORT", raising=False)
     (tmp_path / ".local_secret").write_text("this-homes-secret", encoding="utf-8")
-    routes = {("POST", "/api/auth/rotate-key"): (503, refusal)}
-    with gateway_stand_in(tmp_path, routes=routes) as gateway:
+    routes = {
+        ("GET", "/api/token/local"): api_token_local,
+        ("POST", "/api/auth/rotate-key"): (503, refusal),
+        ("POST", "/api/auth/logout"): (200, {"ok": True, "revoked": True}),
+    }
+    with gateway_stand_in(tmp_path, routes=routes, local_secret="this-homes-secret") as gateway:
         gateway.record()
         assert cli.auth_cmd(SimpleNamespace(auth_command="rotate-key", port=None)) == 1
+    (signed_in,) = gateway.asked("/api/token/local")
+    assert signed_in.path.endswith("?ttl=1m"), signed_in.path
     (asked,) = gateway.asked("/api/auth/rotate-key")
-    assert asked.headers["x-internal-secret"] == "this-homes-secret"
+    assert asked.headers["x-local-secret"] == "this-homes-secret"
+    assert asked.headers["authorization"].startswith("Bearer ")
+    assert "x-internal-secret" not in asked.headers
+    (ended,) = gateway.asked("/api/auth/logout")
+    assert ended.headers["authorization"] == asked.headers["authorization"]
     assert (tmp_path / session_store.KEY_FILE).read_bytes() == old_key
     assert token_auth.validate_token(minted.token, use_session_exp=True)[0]
     printed = capsys.readouterr()

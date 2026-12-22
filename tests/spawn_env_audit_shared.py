@@ -247,6 +247,10 @@ _PASS_THROUGH: dict[str, str] = {
     "_spawn_exec_shim.py::main::os.execvp": (
         "the ceiling shim execs its target with the environment its spawner built"
     ),
+    "_launch_lock.py::main::os.execve": (
+        "a wrapped launch's lock execs the wrapped argv with the environment its own spawner "
+        "built, and the launch's name"
+    ),
 }
 
 

@@ -325,16 +325,22 @@ personalclaw auth revoke --all    # end every session, everywhere
 personalclaw auth rotate-key      # ...and replace the key every sign-in is signed with
 ```
 
-Every sign-out survives a restart too. Your password and 2FA enrollment are untouched, so you
-just sign in again. **Sign out** on this device's own row revokes that session properly — the
-token dies, not just the cookie.
+Every sign-out survives a restart too. If PersonalClaw can't save one, because its disk is full
+or its folder can't be written, it signs nobody out: the device stays signed in, and the Devices
+list, `personalclaw logout` and `personalclaw auth revoke --all` each say so. Make room or fix
+the folder, then sign it out again.
+Your password and 2FA enrollment are untouched, so you just sign in again. **Sign out** on this
+device's own row revokes that session properly — the token dies, not just the cookie.
 
 If you think the key itself, or a sign-in, was copied, replace the key: **Settings → Security →
 Sign-in key**, or `personalclaw auth rotate-key`. Signing sessions out one by one leaves the key
 that could mint new ones; replacing it signs out every browser, paired device and token at once,
-this one included, and each is told the key was replaced when it next connects. Integration
-tokens are separate credentials and keep working. The CLI asks the running gateway, which holds
-the key in memory, and replaces the key itself only when no gateway is running; the route is
+this one included, and each is told the key was replaced when it next connects. If the sign-outs
+can't be saved, nothing changes; if they are saved and the new key can't be written, every
+sign-in is signed out and the old key still signs new ones, so replace it again. Integration
+tokens are separate credentials and keep working, and so do the webhook token and webhook sender
+tokens. The CLI asks the running gateway, which holds the key in memory, and replaces the key
+itself only when no gateway is running; the route is
 `POST /api/auth/rotate-key` with `{"confirm": true}`, and a signed-out browser's refusal carries
 `detail.reason: "key_replaced"` (a script's `Bearer` gets the one `auth_bearer_invalid`, as for
 every refusal). The replaced key stays in `sessions.json` beside those

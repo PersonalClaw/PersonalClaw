@@ -20,12 +20,18 @@ from __future__ import annotations
 
 #: Each listed module, by repository path, with its gap and what keeps it from the quick tier.
 GAPS: dict[str, str] = {
+    "tests/test_a_sandboxed_tool_server_reaches_its_restarted_gateway_or_says_why.py": (
+        "starts sys.executable and a command it builds; a 130 s timeout"
+    ),
     "tests/test_browse_cdp_live.py": "starts a browser it finds at run time; a 130 s timeout",
     "tests/test_ci_jobs.py": "a helper starts sys.executable; a test asserts on a deadline",
     "tests/test_ci_jobs_replay.py": "starts a nested pytest",
     "tests/test_ci_jobs_rerun.py": "starts a nested pytest; tests assert on a job's time",
     "tests/test_dev_tools_act_only_on_a_named_scratch_home.py": (
         "starts a command it builds; a 50 s timeout"
+    ),
+    "tests/test_each_agent_cli_starts_under_the_sandbox_profile.py": (
+        "starts an agent CLI it finds at run time"
     ),
     "tests/test_import_scan_answers_before_reading_a_long_history.py": (
         "starts sys.executable; a 60 s timeout"
@@ -57,6 +63,7 @@ REACHES: dict[str, tuple[str, ...]] = {
 #: The tier rail fails on a ``src/`` module that starts such a child and is not here, on an entry
 #: that no longer does, and on a module ``_frozen_child.CHILD_MODULES`` declares that no entry runs.
 SRC_CHILDREN: dict[str, tuple[str, ...]] = {
+    "src/personalclaw/_launch_lock.py": (),  # execs the command it fronts
     "src/personalclaw/_spawn_exec_shim.py": (),  # execs the command it fronts
     "src/personalclaw/acp/cli_resolve.py": (),  # npm and node
     "src/personalclaw/agents/runners.py": (),  # an agent CLI the catalog names
@@ -98,6 +105,7 @@ SRC_CHILDREN: dict[str, tuple[str, ...]] = {
     "src/personalclaw/providers/availability.py": ("personalclaw.__main__",),  # the CLI's probe
     "src/personalclaw/restart_request.py": ("personalclaw.__main__",),  # the gateway's restart
     "src/personalclaw/sandbox.py": (
+        "personalclaw._launch_lock",
         "personalclaw._namespace_probe",
         "personalclaw._spawn_exec_shim",
     ),

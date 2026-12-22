@@ -5,7 +5,8 @@ import { expiryStamp, fullStamp, isoStamp } from '../../lib/epoch'
 /** The processes an app runs, on its panel: its backend and its background workers — running or
  *  not, and for one that is not, how its last run ended and the last lines it printed. The gateway
  *  masks those lines before they leave it (`child_output`), and every line also reached the log
- *  as it was printed (Settings → Diagnostics → Live logs). */
+ *  as it was printed (Settings → Diagnostics → Live logs). A running backend that refuses the
+ *  requests the gateway signs says so in the gateway's own sentence (`backendRefused`). */
 export function BackendStatus({ app }: { app: AppSummary }) {
   return (
     <section role="region" aria-label="Backend" className="rounded-md border border-outline-variant bg-surface-high p-m" data-type="body-s">
@@ -13,6 +14,9 @@ export function BackendStatus({ app }: { app: AppSummary }) {
       <div className="mt-xs text-on-surface-low">
         {app.backendRunning ? `running on port ${app.backendPort}` : 'not running'}
       </div>
+      {app.backendRunning && app.backendRefused && (
+        <div role="status" className="mt-xs break-words text-on-surface">{app.backendRefused}</div>
+      )}
       {!app.backendRunning && app.backendExit && <ProcessExit exit={app.backendExit} />}
     </section>
   )

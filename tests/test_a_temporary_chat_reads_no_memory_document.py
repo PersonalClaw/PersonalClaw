@@ -498,6 +498,7 @@ class StrictKernel:
     def __init__(self, *_args, **_kwargs):
         self.unshare = lambda *_a: 0
         self.mount = _Mount()
+        self.umount2 = lambda *_a: 0
 
 
 def _open(path, *args, **kwargs):
@@ -512,6 +513,8 @@ launcher = types.ModuleType("launcher_under_test")
 launcher.open = _open
 exec(compile(open(cfg["script"]).read(), cfg["script"], "exec"), launcher.__dict__)
 launcher.RUNTIME_DIRS = cfg["runtime_dirs"]
+launcher.PRIVATE_TMP, launcher.RUNTIME_FOLDERS = "", []
+launcher.DAEMON_SOCKETS, launcher.SOCKET_FOLDERS = cfg["sockets"]
 launcher._home_device = lambda: None
 sys.argv = [cfg["script"], *cfg["argv"]]
 launcher.main()
@@ -528,7 +531,9 @@ def test_the_linux_launcher_fences_a_home_and_a_scratch_mounted_nosuid(
     nodev it locked, so on such a host every command stopped with "sandbox: could not fence the
     home" (or "could not fence memory", for the empty folder over a Temporary chat's memory,
     which comes from a nosuid,nodev tmpfs on every host). Each read-only remount now keeps the
-    flags its mount has, and the command runs fenced."""
+    flags its mount has, and the command runs fenced. So does each over another program's socket:
+    the empty file over a daemon's socket and the empty folder over a key agent's folder, both of
+    the test's own here, keep the scratch's."""
     from personalclaw.sandbox import _build_launcher_script
 
     runtime = tmp_path / "run-user-1000"
@@ -537,12 +542,14 @@ def test_the_linux_launcher_fences_a_home_and_a_scratch_mounted_nosuid(
     with memory_writes.derived_from(KEY, memory_mode=mode):
         script.write_text(_build_launcher_script("standard"), encoding="utf-8")
     log = tmp_path / "mounts.jsonl"
+    sockets = [[str(tmp_path / "docker.sock")], [str(tmp_path / "u" / ".gnupg")]]
     cfg = {
         "script": str(script),
         "runtime_dirs": [str(runtime)],
         "nosuid": [os.path.realpath(runtime)]
         + ([os.path.realpath(tmp_path / "user")] if "home" in nosuid else []),
         "log": str(log),
+        "sockets": sockets,
         "argv": ["/bin/sh", "-c", "echo ran"],
     }
     run = subprocess.run(
@@ -566,6 +573,12 @@ def test_the_linux_launcher_fences_a_home_and_a_scratch_mounted_nosuid(
     if mode != "persistent":
         for folder in _memory_folders(home):
             want[folder] = 2 | 4 if mode == "temporary" else home_kept
+    # The locks folder, when the home has one: the scratch's empty folder over it, with the lock
+    # files a launch is shown bound into that.
+    if (home / "locks").is_dir():
+        want[os.path.realpath(home / "locks")] = 2 | 4
+    for held in sockets[0] + sockets[1]:
+        want[os.path.realpath(held)] = 2 | 4
     assert {target: flags & (1 | 2 | 4) for target, flags in remounts.items()} == {
         target: 1 | kept for target, kept in want.items()
     }

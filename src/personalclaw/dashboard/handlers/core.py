@@ -52,6 +52,20 @@ from personalclaw.stale_write import refusal_outcome, revision_of, stale_write_r
 
 logger = logging.getLogger(__name__)
 
+#: The token door's refusal when the session store can't be read or parsed: a sign-in made then
+#: would live in this process only. It names the file's path and the error class, and nothing
+#: the file holds; only this machine reaches the door (loopback and the local secret).
+ERR_STORE_UNREAD = "session_store_unread"
+STORE_UNREAD_FOR_TOKEN = (
+    "PersonalClaw couldn't read its session store {path} ({why}), so it signed nothing in and "
+    "changed nothing. Fix: check that file's owner and permissions, then run this again."
+)
+#: A note the incident history couldn't take: no OS text, since a remote browser gets it (the
+#: history logs why where the write failed).
+INCIDENT_NOTE_UNWRITTEN = (
+    "The incident history couldn't be written, so the note wasn't kept. The gateway log says why."
+)
+
 # The packaged `static/dist`, or the folder the gateway's environment names (`served_spa_dist`).
 _DIST_DIR = served_spa_dist()
 
@@ -463,8 +477,10 @@ async def api_stt_transcribe(request: web.Request) -> web.Response:
     try:
         reader = await request.multipart()
     except (ValueError, AssertionError, RuntimeError) as exc:
+        # The class only: the parser's own text is the log's (an answer carries no raw error).
+        logger.debug("could not parse a multipart body", exc_info=True)
         return web.json_response(
-            {"error": f"failed to parse multipart body: {exc}"},
+            {"error": f"failed to parse multipart body ({type(exc).__name__})"},
             status=400,
         )
     field = await reader.next()
@@ -529,6 +545,13 @@ async def api_sel_rotate(request: web.Request) -> web.Response:
     result = _sel().rotate(archive=archive)
     if not result.get("rotated"):
         return json_error("sel_archive_failed", status=500)
+    archived = str(result.get("archive_path") or "")
+    if archived:
+        # Its place in the home (`sel_archive/<file>`), not its absolute path: a browser gets this.
+        from pathlib import Path
+
+        where = Path(archived)
+        result = {**result, "archive_path": f"{where.parent.name}/{where.name}"}
     return web.json_response(result)
 
 
@@ -1416,10 +1439,13 @@ async def api_incident_note(request: web.Request) -> web.Response:
     note = str(body.get("note", "") or "") if isinstance(body, dict) else ""
     try:
         line = _incident.add_note(request.match_info["id"], note)
-    except OSError as exc:
-        return json_error("incident_history_unwritten", message=str(exc), status=503)
-    except ValueError as exc:
+    except _incident.NoteRefused as exc:
         return json_error("invalid_request", message=str(exc), status=400)
+    except (OSError, ValueError):
+        # The note wasn't kept (the history couldn't be read or written): the log keeps why, which
+        # can name a path or be a codec's words, and an answer carries no error's text.
+        logger.warning("could not keep an incident note", exc_info=True)
+        return json_error("incident_history_unwritten", message=INCIDENT_NOTE_UNWRITTEN, status=503)
     if line is None:
         return json_error(
             "incident_not_found", message="No incident in the history has that id.", status=404
@@ -1501,7 +1527,12 @@ async def api_token_local(request: web.Request) -> web.Response:
     token_ttl_invalid``): each used to be answered with a token of some OTHER lifetime — a year
     was reachable by asking, and ``ttl=3600`` quietly got the default. The reply says when the
     token stops working (``expires_at``) and until when it can still be opened as a link to sign
-    a browser in (``open_within``), so every caller can tell its user.
+    a browser in (``open_within``), so every caller can tell its user. A session store that can't
+    be read or parsed signs no token in (``503 session_store_unread``, naming the file and the
+    error class), and ``personalclaw token`` exits non-zero with that sentence. ``?for=window`` is
+    the desktop app's only way in for its own windows, so on that store it still signs the window
+    in, in memory only: nothing is written, the window can't be signed out until the file is
+    fixed, and the sign-in is gone at the next restart.
     """
     import personalclaw.dashboard.handlers as _h  # noqa: F811
 
@@ -1558,6 +1589,24 @@ async def api_token_local(request: web.Request) -> web.Response:
         ttl = parsed
     if window:
         return await _window_sign_in(request, expected, ttl if ttl_param else 0)
+    from personalclaw.dashboard.session_store import sessions_path, unread_store
+
+    unread = unread_store()
+    if unread:
+        # Refused before the mint, so nothing is signed in or written, and the file stays as it is.
+        logger.warning(
+            "session store %s couldn't be read (%s): no token issued", sessions_path(), unread
+        )
+        await sel_log_async(
+            _sel().log_api_access,
+            caller=request.remote or "unknown",
+            operation="token.local",
+            outcome="denied",
+            source="local-bootstrap",
+            resources="store-unread",
+        )
+        sentence = STORE_UNREAD_FOR_TOKEN.format(path=sessions_path(), why=unread)
+        return json_error(ERR_STORE_UNREAD, message=sentence, status=503)
     minted = mint_session("local-app", ttl, issuer=ISSUER_TOKEN)
     await sel_log_async(
         _sel().log_api_access,
@@ -1735,6 +1784,7 @@ async def api_logout(request: web.Request) -> web.Response:
     Called by ``personalclaw logout`` and ``personalclaw auth revoke --all``. Requires
     loopback + local secret (same auth as /api/token/local) to prevent unauthorized
     revocation. Each device's next request is told that every device was signed out, and when.
+    An ending the store could not save is answered ``503 sign_out_unsaved``.
     """
     import personalclaw.dashboard.handlers as _h  # noqa: F811
     from personalclaw.dashboard.token_auth import revoke_all_sessions  # noqa: F811
@@ -1763,13 +1813,17 @@ async def api_logout(request: web.Request) -> web.Response:
         )
         return web.json_response({"error": "invalid secret"}, status=403)
 
-    revoke_all_sessions()
+    saved = revoke_all_sessions()
     await sel_log_async(
         _sel().log_api_access,
         caller=request.remote or "unknown",
         operation="logout",
-        outcome="success",
+        outcome="success" if saved else "partial",
         source="cli",
         resources="all-sessions-revoked",
     )
+    if not saved:
+        from personalclaw.dashboard.session_store import sign_out_unread
+
+        return json_error("sign_out_unsaved", message=sign_out_unread(), status=503)
     return web.json_response({"ok": True})

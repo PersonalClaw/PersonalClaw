@@ -44,6 +44,9 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("sandbox.py", "_build_launcher_script"): "the OS sandbox profile confines the home",
     ("sandbox.py", "_build_seatbelt_profile"): "the OS sandbox profile confines the home",
     ("sandbox.py", "_owners_own_fence"): "the OS sandbox profile denies writes to what runs as her",
+    ("sandbox_launcher.py", "_linux_socket_holds"): (
+        "the OS sandbox hides the folders under HOME where other programs keep their sockets"
+    ),
     ("owner_only.py", "owners_own"): "a guard: knows what under HOME runs as the owner, to refuse",
     ("owner_only.py", "login_places"): (
         "a guard: knows what under HOME runs at the owner's login, to refuse"
@@ -53,6 +56,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("dashboard/chat_defaults.py", "_holds_the_home"): (
         "a guard: neither HOME nor a folder above it is an extra folder"
     ),
+    ("sel.py", "_home_pattern"): "writes ~ for HOME in a row of the log that leaves the process",
     ("write_scope.py", "problem"): "a guard: the home folder itself is no file a job changes",
     ("agent.py", "_apply_user_agent_hooks"): "a guard: a configured hooks folder must sit in HOME",
     ("command_paths.py", "named_paths"): "a guard: reads ~ and $HOME in a command as a shell does",

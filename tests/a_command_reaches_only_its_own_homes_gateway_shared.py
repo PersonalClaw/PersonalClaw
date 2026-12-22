@@ -14,17 +14,22 @@ from __future__ import annotations
 
 import ast
 
-#: Every module that names the local secret's file, and why none of them sends the secret anywhere
-#: but to a gateway that has shown it is this home's.
+#: Every module that names a secret's file (the local secret's or the internal one's), by the
+#: name or by its constant in ``owner_only``, and why none of them sends a secret anywhere but to
+#: a gateway that has shown it is this home's.
 SECRET_FILE_NAMED_BY = {
-    "home_gateway.py": "the one client: it reads the secret for a gateway that showed it is "
-    "this home's, and sends it there alone",
-    "dashboard/server.py": "the gateway writes it, each time it starts",
+    "owner_only.py": "spells both files' names, once, for the modules below",
+    "home_gateway.py": "the one client: it reads the secret a header names for a gateway that "
+    "showed it is this home's and holds that secret, and sends it there alone",
+    "dashboard/server.py": "the gateway writes both, each time it starts",
     "mcp_core.py": "a child of the gateway (an agent CLI's tool server), addressed through "
-    "gateway_base by the gateway that declared its home and port to it, and sending through "
-    "home_gateway's loopback transport",
-    "inbound/auth.py": "compares an inbound token with it, so that none can equal it",
-    "security.py": "names it among PersonalClaw's own secrets, which no agent may read",
+    "gateway_base by the gateway that declared its home and port to it, and sending the "
+    "internal secret alone through home_gateway's loopback transport",
+    "sandbox.py": "shows a sandbox the internal secret to read alone, and holds the local one",
+    "sandbox_writes.py": "refuses a sandboxed process the local one, and the internal one outside "
+    "an agent CLI's launch",
+    "inbound/auth.py": "compares an inbound token with both, so that none can equal either",
+    "security.py": "names both among PersonalClaw's own secrets, which no agent may read",
     "packs/deny.py": "keeps it out of an exported pack",
     "durability/inventory.py": "lists it as a credential, which a backup and an export leave out",
     "durability/state_history.py": "keeps it out of the home's state history",
@@ -43,12 +48,22 @@ def _docstrings(tree: ast.AST) -> set[int]:
     return found
 
 
+#: The secrets' files, as a module spells them, and the constants ``owner_only`` spells them in.
+_SECRET_FILES = {".local_secret", ".internal_secret"}
+_SECRET_CONSTANTS = {"LOCAL_SECRET", "INTERNAL_SECRET"}
+
+
 def _names_the_secret_file(tree: ast.AST) -> bool:
+    """Whether *tree* names a secret's file: spells it outside a docstring, or imports the
+    constant ``owner_only`` spells it in."""
     docs = _docstrings(tree)
-    return any(
-        isinstance(node, ast.Constant) and node.value == ".local_secret" and id(node) not in docs
-        for node in ast.walk(tree)
-    )
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value in _SECRET_FILES and id(node) not in docs:
+            return True
+        if isinstance(node, ast.ImportFrom) and node.module == "personalclaw.owner_only":
+            if any(alias.name in _SECRET_CONSTANTS for alias in node.names):
+                return True
+    return False
 
 
 def _makes_a_home_gateway(tree: ast.AST) -> bool:

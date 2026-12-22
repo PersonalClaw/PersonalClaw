@@ -532,15 +532,17 @@ def _read_artifact_content(args: dict[str, Any]) -> tuple[str | None, str | None
 
     Returns ``(content, error)``. A ``content_file`` is gated by
     ``is_sensitive_path`` before reading (mirrors notify_attachment), and is never a file the
-    file tools hold back for what it is (``file_scope.held_from_reads``: PersonalClaw's own
-    stores, and your memory in work that may read none of it). ``content`` is None
+    file tools hold back for what it is (``file_scope.held_from_reads``: the security log's own
+    files, PersonalClaw's own stores, and your memory in work that may read none of it), nor one
+    of the security log's files by what the opened file is on disk
+    (``file_scope.refuse_audit_file``). ``content`` is None
     when neither was supplied (a metadata-only update). A ``content: null`` is not supplied
     either: read as ``str(None)`` it saved the four characters ``None`` as the body, and wrote
     them into the file a file-backed artifact points at.
     """
     from pathlib import Path
 
-    from personalclaw.file_scope import held_from_reads
+    from personalclaw.file_scope import OutOfScope, held_from_reads, refuse_audit_file
     from personalclaw.hooks import FileTooLargeError, safe_read_file_bytes
     from personalclaw.security import is_sensitive_path
 
@@ -551,9 +553,13 @@ def _read_artifact_content(args: dict[str, Any]) -> tuple[str | None, str | None
         if (held := held_from_reads(str(cfile))) is not None:
             return None, f"content_file {held} {held.hint}"
         try:
-            raw = safe_read_file_bytes(str(Path(cfile)))
+            raw = safe_read_file_bytes(
+                str(Path(cfile)), opened=refuse_audit_file(f"path {str(cfile)!r}")
+            )
         except FileTooLargeError as e:
             return None, str(e)
+        except OutOfScope as held_open:
+            return None, f"content_file {held_open} {held_open.hint}"
         if raw is None:
             return None, f"content_file not found or access denied: {cfile}"
         try:
@@ -919,10 +925,11 @@ def _live_view_refusal(art: Any, *, change: bool) -> Any:
     """Why the agent's tool may not read (with *change*: write) the file the file-backed artifact
     *art* is a live view of, or ``None``: every read of such an artifact reads its file, and a save
     of its text writes it (``artifacts.native``), so it reaches what the file tools hold back for
-    what it is (``file_scope.held_from_reads``: PersonalClaw's own stores, your memory in work that
-    may read none of it) and, for a change, a memory document the work may change none of
-    (``file_scope.memory_kept_from_work``). A binary artifact is a copy of the file it was saved
-    from, never a view of it."""
+    what it is (``file_scope.held_from_reads``: the security log's own files, PersonalClaw's own
+    stores, your memory in work that may read none of it; and one of the security log's files by
+    what the file is on disk, :func:`_held_open`) and, for a change, a memory document the work may
+    change none of (``file_scope.memory_kept_from_work``). A binary artifact is a copy of the file
+    it was saved from, never a view of it."""
     import os
 
     from personalclaw.artifacts.models import is_binary_kind
@@ -934,7 +941,28 @@ def _live_view_refusal(art: Any, *, change: bool) -> Any:
         kept = memory_kept_from_work(f"path {art.source_path!r}", os.path.realpath(art.source_path))
         if kept is not None:
             return kept
-    return held_from_reads(art.source_path)
+    held = held_from_reads(art.source_path)
+    return held if held is not None else _held_open(art.source_path)
+
+
+def _held_open(path: str) -> Any:
+    """``file_scope.audit_held`` for *path* when the file it opens is one of the security log's
+    files by what it is on disk (``file_scope.is_audit_file``: a hard link to one), else ``None``.
+    Asked of a descriptor opened and closed with no byte read; the store asks it again of the
+    descriptor it reads the file through (``artifacts.native``), so a file put in its place after
+    this is not read either."""
+    import os
+
+    from personalclaw.file_scope import audit_held, is_audit_file
+
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        return audit_held(f"path {path!r}") if is_audit_file(fd) else None
+    finally:
+        os.close(fd)
 
 
 # ── Reading an artifact, and the base a write over it names ──────────────────────────────────

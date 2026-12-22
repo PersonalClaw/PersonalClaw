@@ -202,6 +202,8 @@ def _app_status(name: str) -> dict[str, Any]:
     running, the same account of its last run (``WorkerSupervisor.report``). ``restartReason``
     is what an update or reinstall could not take out of the process — the clause the Apps page
     states after "Restart the gateway to finish:", ``""`` when only the installed version runs.
+    ``backendRefused`` is the sentence the Apps page shows while the running backend refuses
+    the requests PersonalClaw signs (``BackendSupervisor.refusing``), else ``""``.
     """
     from personalclaw.apps import app_runtime
     from personalclaw.apps.backend_runtime import get_backend_supervisor
@@ -213,6 +215,7 @@ def _app_status(name: str) -> dict[str, Any]:
         "backendRunning": rb is not None,
         "backendPort": rb.port if rb else None,
         "backendExit": None if rb is not None else backends.last_exit(name),
+        "backendRefused": backends.refusing(name),
         "workers": get_worker_supervisor().report(name),
         "restartReason": app_runtime.restart_reason(name),
     }
@@ -1659,6 +1662,21 @@ async def api_app_message_poll(request: web.Request) -> web.Response:
 # ---------------------------------------------------------------------------
 
 
+def _proxy_failed(name: str, target: Any, exc: BaseException) -> None:
+    """Log that the app *name*'s proxied request to *target* failed with *exc*: the exception's
+    class, and where the request went (scheme, host, port, path). The query is left out, and so is
+    the exception's own text, which can repeat it."""
+    logger.warning(
+        "app %s proxy failed: %s at %s://%s:%s%s",
+        name,
+        type(exc).__name__,
+        target.scheme,
+        target.host,
+        target.port,
+        target.path,
+    )
+
+
 async def api_app_proxy(request: web.Request) -> web.StreamResponse:
     """Reverse-proxy a request to an app's backend subprocess.
 
@@ -1751,6 +1769,8 @@ async def api_app_proxy(request: web.Request) -> web.StreamResponse:
                 data=body or None,
                 allow_redirects=False,
             ) as upstream:
+                if upstream.status == 401:
+                    get_backend_supervisor().refused(name, rb)
                 resp = web.StreamResponse(status=upstream.status)
                 for k, v in upstream.headers.items():
                     # `X-Auth-Required` is the gateway's own word that this browser's sign-in
@@ -1765,11 +1785,11 @@ async def api_app_proxy(request: web.Request) -> web.StreamResponse:
     except (aiohttp.ClientError, TimeoutError) as exc:
         # The raw exception text ("Cannot connect to host 127.0.0.1:41733 ssl:default [...]")
         # used to travel to the app UI verbatim — appSdk's fetch helper surfaces `error` in a
-        # toast. One owned sentence per failure class on the wire; the raw text goes
-        # to the log, which is the caller's job per providers/failure_copy's contract.
+        # toast. One owned sentence per failure class on the wire; what failed goes to the log
+        # (:func:`_proxy_failed`), which is the caller's job per providers/failure_copy's contract.
         # TimeoutError first: a total-timeout raises builtin TimeoutError (not a ClientError),
         # while connect/read-phase ServerTimeoutError IS one — the isinstance catches both.
-        logger.warning("app %s proxy failed: %s", name, exc)
+        _proxy_failed(name, target_url, exc)
         copy = (
             "The app's backend timed out. Check the app's logs and try again."
             if isinstance(exc, TimeoutError)
@@ -1777,7 +1797,7 @@ async def api_app_proxy(request: web.Request) -> web.StreamResponse:
         )
         return web.json_response({"error": copy}, status=502)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("app %s proxy failed: %s", name, exc)
+        _proxy_failed(name, target_url, exc)
         return web.json_response(
             {
                 "error": (

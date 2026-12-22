@@ -481,7 +481,9 @@ def run_parse_script(
     from personalclaw.sandbox import (
         PROFILE_TOOL,
         build_child_env,
+        carrying,
         open_file_limit_words,
+        remove_wrap,
         spawn_shim_argv,
         wrap_argv,
     )
@@ -521,7 +523,8 @@ def run_parse_script(
         # inherited path entry nor a `sitecustomize.py` can pre-import a denied module (or
         # anything else) into the interpreter before the fence is installed.
         argv = [sys.executable, "-I", harness_path, cfg_path]
-        wrapped, cleanup = wrap_argv(argv, mode="strict")
+        with carrying(harness_path, cfg_path):
+            wrapped, cleanup = wrap_argv(argv, mode="strict")
         # The ceiling shim goes OUTSIDE the sandbox wrap for the reason schedule_script.py
         # documents: rlimits inherit through exec, and inside the wrap the shim's own import
         # would have to survive the profile.
@@ -573,13 +576,14 @@ def run_parse_script(
         rows = _rows_from(lines)
         return ParseResult(rows=rows, stderr=stderr[:2000], output_bytes=size)
     finally:
-        for path in (cfg_path, harness_path, out_path, cleanup):
+        for path in (cfg_path, harness_path, out_path):
             if not path:
                 continue
             try:
                 os.unlink(path)
             except OSError:
                 pass
+        remove_wrap(cleanup)
 
 
 #: Keys a pack row may set. Anything else is dropped rather than refused: an unknown key is
