@@ -10,3 +10,35 @@
 # Only a high or critical finding (or a Python one, which pip-audit reports unrated) fails the
 # run when it is not waived. A moderate or low one is reported and gates nothing; it is listed
 # here so that what is left after the in-range updates is written down with its reason and date.
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "parse5 GHSA-wp8c-jm64-5g84"
+owner = "maintainers"
+reason = "High: two low surrogates in a row make the parser throw (parse5 7.0.0 to below 8.1.1). The lock holds 7.3.0, which the web app ships through rehype-raw and hast-util-raw to read the few formatting tags a Markdown body may carry, and 8.0.1, a test-only copy in jsdom. So a crafted message, file or feed entry that puts those two characters in one HTML block with such a tag makes the view that shows it fail to draw: the page shows its error panel, with Retry, for as long as that item is on it. That is all it can do: it happens in the browser tab that shows the item, no code runs and no data is exposed, and the gateway does not use parse5. The fix, 8.1.1, is outside the ^7.0.0 range hast-util-raw asks for, so it needs an override, which comes in the release after 0.4.7. This ends on 2027-01-05: once the override lands, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "plist GHSA-rwwr-mcmf-whxp"
+owner = "maintainers"
+reason = "High: a small crafted binary property list makes the binary parser run out of memory (plist below 5.0.1). plist 3.1.0 is in the lock only as a dev package, reached through the desktop and mobile build tools (app-builder-lib, @electron/osx-sign, @electron/universal, @capacitor/cli, native-run and simple-plist). That version reads XML property lists only and has no binary parser, no first-party code imports it, and the app ships none of it, so a crafted file has no way in. The fix, 5.0.1, is outside the ranges those tools ask for (3.x), and moving them is checked against how each one calls it, in the release after 0.4.7. This ends on 2027-01-05: once plist has moved, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
+
+[[waiver]]
+file = "uv.lock"
+scope = "pip-audit"
+reference = "pillow GHSA-rr9w-vmjp-9cg9"
+owner = "maintainers"
+reason = "Medium: ImageMath divides, or takes the remainder of, 32-bit pixels without a check for the smallest integer over -1, so a crafted image crashes the process that does it (Pillow up to 13.0.0). The gateway opens chat attachments and library media with Pillow 13.0.0, but nothing in this repository calls ImageMath, and no other module of Pillow 13.0.0 does, so opening an image never reaches it. No fixed version was published when this was written, on 2026-12-22, the day of the advisory. This ends on 2027-01-05: once a fixed Pillow is out and locked, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
+
+[[waiver]]
+file = "uv.lock"
+scope = "pip-audit"
+reference = "transformers GHSA-p9cj-vqc4-6qf6"
+owner = "maintainers"
+reason = "High: the serve command does not hold a client to the model it was started with, so anyone who can reach it can load any model, and run a model repository's code where remote code is allowed (transformers below 5.25.0). transformers 5.14.1 is in the lock only for the optional embeddings extra, through sentence-transformers, which loads its model in the same process. Nothing in this repository runs the serve command, so its server never listens. The fix, 5.25.0, comes in the release after 0.4.7. This ends on 2027-01-05: once transformers has moved, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
