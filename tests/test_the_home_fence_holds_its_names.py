@@ -389,6 +389,7 @@ def _read_ways(file: Path, work: Path) -> list[str]:
 
 @real_sandbox
 @pytest.mark.parametrize("level", _LEVELS)
+@pytest.mark.timeout(130)  # dozens of launches
 def test_a_sandboxed_child_reads_none_of_the_security_logs_files(homes, level):
     """At every level a sandboxed command reads none of the security log's files in either home,
     the log, its archive and a loose archive among them: not by name, through a copy, a search or

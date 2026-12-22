@@ -356,24 +356,11 @@ def login_left_out_note(output: str, *, installer: str) -> str:
 
 # ── Availability probes ──
 #
-# Both probes answer a HOST FACT — "can this kernel/OS give me this mechanism" — and both
-# answer it by SPAWNING (a fork for the namespace probe, a `sandbox-exec -f <profile>
-# /usr/bin/true` subprocess plus an mkstemp/unlink for the seatbelt one). The repo's own
-# un-ceilinged-spawn audit already classes them that way ("host-fact: sandbox-exec
-# availability probe", alongside the ssh/docker/lima daemon probes).
-#
-# So they are memoised per process, exactly like `_ssh_supports_accept_new` below. This is
-# NOT redundant with `detect_backend`'s cache: that cache is keyed on the sandbox MODE, and
-# the mode is the isolation LEVEL ("auto"/"standard"/"cc"/"strict"), not a host property.
-# The five `wrap_argv` call sites pass four different mode strings — `bash_provider` "auto",
-# `schedule_script` "standard", `pack_parse` "strict", `builtin_tools`/`sandbox_providers.none`
-# whatever the caller carries — so consecutive spawns from different subsystems flipped the
-# key and re-derived the backend every time. Measured on a macOS < 26 host: six `wrap_argv`
-# calls over that alternating mode sequence spawned SIX `sandbox-exec` probes, i.e. one per
-# call, so a cron script interleaved with agent turns paid a probe subprocess on every run.
-# Memoising the host fact makes it one per process while leaving `detect_backend`'s
-# mode-keyed derivation (which "off" depends on) exactly as it was.
-#
+# Each probe answers a fact of the HOST ("can this kernel or OS give me this mechanism") and
+# answers it by SPAWNING, so each is memoised per process, like `_ssh_supports_accept_new` below.
+# `detect_backend`'s cache is no stand-in for that: it is keyed on the sandbox MODE, the isolation
+# level, and the call sites pass different ones, so without this each alternating spawn paid a
+# probe (six `wrap_argv` calls over mixed modes, six `sandbox-exec` probes, measured on macOS).
 # `reset_backend()` clears these too, so a test or a config change can still re-measure.
 
 
@@ -391,21 +378,17 @@ def _namespaces_take(*names: str) -> bool | None:
     with one ``unshare`` call each, in the order given: ``True``, ``False`` when the host refused
     a call, or ``None`` when that is not known.
 
-    Asked of a child started fresh (``subprocess`` with no ``preexec_fn``, so nothing of this
-    process's runs in it before it execs), never of a fork of this one: the gateway and a test
-    worker have other threads, and a forked copy that ran Python inherited every lock one of them
-    held at the fork, with no thread left to release it. A copy that waited on one never exited,
-    and the probe waited on it with no bound (#5638).
+    Asked of a child started fresh, never of a fork of this process: a forked copy inherited every
+    lock another thread held at the fork, with no thread left to release it, so one that waited on
+    a lock never exited, and the probe waited on it with no bound (#5638).
 
-    Only the child's own refusal (``_namespace_probe.REFUSED``) is a no. A child that does not
-    answer within :data:`_NAMESPACE_PROBE_TIMEOUT`, cannot be started, is killed, or exits any
-    other way is unknown, and an unknown is never read as no: that would turn the sandbox off.
+    Only the child's own refusal (``_namespace_probe.REFUSED``) is a no. No answer within
+    :data:`_NAMESPACE_PROBE_TIMEOUT`, a failed start, a kill or any other exit is unknown, and an
+    unknown is never read as no: that would turn the sandbox off.
 
     The child is handed the home this process is in (``PERSONALCLAW_HOME``, resolved and not
-    made), as the upload scan's child is. It reads nothing there, but a PersonalClaw interpreter
-    left to find its own home finds the default one, which need not be this process's: a test's
-    home is chosen in the process, not in its environment, and the tests' real-home guard refuses
-    a child that would find the owner's (#5744).
+    made), since one left to find its own home finds the default, which need not be this process's
+    (a test's home is chosen in the process, not in its environment; #5744).
     """
     from personalclaw._namespace_probe import REFUSED, TAKEN
     from personalclaw.config.loader import resolve_config_dir
@@ -494,21 +477,12 @@ def _probe_unshare_net() -> bool | None:
 
 # ── The wrapper's OWN enforcement binaries ──
 #
-# `sandbox_exec_argv` execs two binaries of its own ahead of the child's argv: `env` (to
-# scrub sensitive vars, which Seatbelt cannot express) and `sandbox-exec` (the enforcement
-# itself). They used to be emitted as BARE NAMES, and the process that actually resolves
-# them is the ceiling shim's `os.execvp` running in the CHILD — so the wrapper was resolving
-# its own enforcement binaries through the environment of the process it was about to
-# confine. That is wrong twice over:
-#
-#   (i) it breaks whenever the child's PATH is narrowed — a legitimate hardening posture —
-#       and the child then dies at exec with ENOENT *before* any enforcement is applied,
-#       reporting a bare `cannot exec 'env'` instead of the real startup cause; and
-#  (ii) a PATH an agent can influence could shadow `env` or `sandbox-exec` and defeat the
-#       confinement outright.
-#
-# So both are resolved HERE, by the wrapper, at argv-build time, against the POSIX system
-# utility path only — never `$PATH`, and never the child's.
+# `sandbox_exec_argv` execs two binaries of its own ahead of the child's argv: `env` (to scrub
+# sensitive vars, which Seatbelt cannot express) and `sandbox-exec` (the enforcement itself).
+# Both are resolved HERE, at argv-build time, against the POSIX system utility path only, never
+# `$PATH` and never the child's. As bare names they were resolved in the child, through the
+# environment of the process about to be confined: a narrowed PATH made the child die at exec
+# with a bare `cannot exec 'env'`, and a PATH an agent can influence could shadow either one.
 _ENFORCEMENT_PATH_FALLBACK = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
@@ -571,14 +545,9 @@ def _probe_sandbox_exec() -> bool | None:
 
     Uses a file-based profile and runs what a real ``sandbox_exec_argv()`` wrap runs first, the
     resolved ``env`` (``env -i`` prints nothing and exits 0), so the check is of the wrap itself.
-    It used to run this interpreter with ``-c pass``, which a real wrap never runs, and which the
-    desktop app's frozen bundle refuses as an unknown command: there the probe always failed, so
-    the macOS sandbox was never applied in the app.
-
-    Both binaries the wrap execs are resolved through
-    :func:`_resolve_enforcement_bin` — the system utility path, never ``$PATH`` — for the
-    same reason the wrap itself does: an agent-influenceable ``$PATH`` must not be able to
-    point the *capability probe* at a stand-in either.
+    This interpreter with ``-c pass`` would not do: the desktop app's frozen bundle refuses it.
+    Both binaries are resolved as the wrap resolves them (:func:`_resolve_enforcement_bin`), so an
+    agent-influenced ``$PATH`` cannot point the probe at a stand-in either.
 
     A missing binary, or a ``sandbox-exec`` that ran and exited non-zero, is a no, kept for the
     process, and the backend falls back as it always has. A probe that could not be made or did
@@ -2475,15 +2444,10 @@ def probe_cgroup_scopes() -> tuple[bool, str]:
     2. a **usable systemd user session** — ``systemd-run`` resolvable on ``PATH`` *and* an
        observable user bus (``DBUS_SESSION_BUS_ADDRESS``, else ``$XDG_RUNTIME_DIR/bus``).
 
-    Cached at ``maxsize=1`` (the module's existing probe-caching idiom, cf.
-    ``_ssh_supports_accept_new``) because it sits on the spawn path and the answer cannot
-    change within a process' life; call ``probe_cgroup_scopes.cache_clear()`` in tests.
-
-    Caveat recorded honestly rather than probed: a readable root controller list does not
-    prove the ``pids``/``memory`` controllers are *delegated* to the user slice, so
-    ``TasksMax``/``MemoryMax`` can still be inert on a host with an unusual delegation
-    policy. The root controller names are included in *detail* so the doctor line shows
-    what this host actually has.
+    Cached because it sits on the spawn path and the answer cannot change within a process' life;
+    call ``probe_cgroup_scopes.cache_clear()`` in tests. A readable root controller list does not
+    prove the ``pids``/``memory`` controllers are *delegated* to the user slice, so ``TasksMax``
+    and ``MemoryMax`` can still be inert; *detail* names the root controllers for the doctor line.
     """
     available, detail = _cgroup_scopes_available()
     logger.debug("cgroup scope probe: available=%s (%s)", available, detail)
@@ -2583,29 +2547,20 @@ _UNENFORCED_CEILINGS_WARNED = False
 def _warn_unenforced_ceilings(ceilings: "ResourceCeilings") -> None:
     """Warn EXACTLY ONCE per process when configured pids/RSS ceilings are not really enforced.
 
-    Silent on two paths, both deliberate: when neither ceiling is configured (nothing is
-    unenforced, so there is nothing to say), and when the cgroup-scope tier is both opted in
-    and available (then pids/RSS *are* enforced, per tree).
+    Silent on two paths, both deliberate: when neither ceiling is configured, and when the
+    cgroup-scope tier is both opted in and available (then pids/RSS *are* enforced, per tree).
 
-    What macOS actually fails to enforce was MEASURED on this host (Darwin 26.6.1, CPython
-    3.13), not assumed:
+    What macOS fails to enforce was MEASURED (Darwin 26.6.1, CPython 3.13), not assumed:
 
-    * ``RLIMIT_AS`` *is* ``RLIMIT_RSS`` on Darwin (the two constants are equal) and is
-      inherited as ``(RLIM_INFINITY, RLIM_INFINITY)``, yet ``setrlimit`` rejects ANY finite
-      value — including a soft-only change well under the reported hard limit — with
-      ``ValueError: current limit exceeds maximum limit``. The shim swallows that
-      (``except (ValueError, OSError): continue``), so ``max_rss_mb`` is silently dropped:
-      the ceiling is never even installed, let alone enforced.
-    * ``RLIMIT_NPROC`` *does* install (hard cap 12000 inherited here) but counts every
-      process of the real uid rather than this spawn's tree: under a cap of 5, the very
-      FIRST ``fork()`` in the capped child failed with ``BlockingIOError(35)`` / EAGAIN
-      while its own tree held one process. So the number does not mean "how many processes
-      this tree may have" — below the user's existing process count it denies every fork
-      (breaking legitimate tool subprocesses), above it, it bounds the tree not at all.
+    * ``RLIMIT_AS`` *is* ``RLIMIT_RSS`` on Darwin, and ``setrlimit`` rejects ANY finite value for
+      it (``ValueError: current limit exceeds maximum limit``), which the shim swallows: so
+      ``max_rss_mb`` is never even installed.
+    * ``RLIMIT_NPROC`` *does* install but counts every process of the real uid, not this spawn's
+      tree: below the user's process count it denies every fork (under a cap of 5 the very first
+      one failed, the tree holding one process), above it, it bounds the tree not at all.
 
-    Hence neither ceiling delivers "a fork bomb dies contained at ``max_pids``" on macOS.
-    NOFILE, the floor, is unaffected and still applies — the warning says so, because a user
-    who reads "not enforced" must not conclude the whole shim is inert.
+    NOFILE, the floor, is unaffected and still applies; the warning says so, because a user who
+    reads "not enforced" must not conclude the whole shim is inert.
     """
     global _UNENFORCED_CEILINGS_WARNED
     if ceilings.max_pids <= 0 and ceilings.max_rss_mb <= 0:
