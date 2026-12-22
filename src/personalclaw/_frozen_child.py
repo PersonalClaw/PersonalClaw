@@ -15,7 +15,9 @@ starts the CLI. A frozen process whose command line is ``-m <module> …``, nami
 imported, and the entry script's own set-up does not run, so the child starts as it would from an
 interpreter. Every other command line is the CLI's, whose parser decides as it always has: a
 module that is not declared here is refused there. Only the declared modules run this way; the
-bundle is not an interpreter for any other code.
+bundle is not an interpreter for any other code. One of them runs as a module in the bundle alone:
+``_launch_lock``, which takes every sandboxed launch's lock (``sandbox._held``) and which an
+interpreter runs by its path.
 
 First of all, the bundle gives back the environment it was started with
 (:func:`restore_environment`): what its own start-up added is taken out again, so a child module
@@ -39,11 +41,12 @@ from typing import NoReturn
 #: program started with them still set reads as a part of that chain.
 BOOTLOADER_PREFIX = "_PYI_"
 
-#: Every module the gateway starts as ``<interpreter> -m <module>``. A frozen bundle runs exactly
-#: these (and ``tests/test_python_children_in_the_desktop_app.py`` holds each call site to
-#: this list).
+#: Every module the gateway starts as ``<interpreter> -m <module>``, and the launch lock, which only
+#: the bundle starts that way. A frozen bundle runs exactly these (and
+#: ``tests/test_python_children_in_the_desktop_app.py`` holds each call site to this list).
 CHILD_MODULES: tuple[str, ...] = (
     "personalclaw._spawn_exec_shim",
+    "personalclaw._launch_lock",
     "personalclaw._namespace_probe",
     "personalclaw.computer_use.driver_host",
     "personalclaw.evals.child",

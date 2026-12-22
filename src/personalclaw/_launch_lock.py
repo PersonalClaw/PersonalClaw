@@ -1,15 +1,20 @@
 """Hold a wrapped launch's lock in the security log's spool, then become the launch.
 
-``sandbox._wrapped`` starts every wrapped launch through this file, outside the sandbox:
-``python -I -S _launch_lock.py <lock> <launch> -- <the sandboxed argv>``. It takes the lock
-(``<spool>/.locks/<launch>``, which the gateway made and no launch's sandbox reaches), leaves it
-open across the exec, names the launch's own folder of the spool in the environment
-(``owner_only.AUDIT_SPOOL_LAUNCH_ENV``), and runs the rest in its place. Every process of the
-launch then holds the lock, and the system lets it go when the last of them stops, however it
-stops: that is how the gateway knows the launch has ended (``sel_intake._end_launch``).
+``sandbox._wrapped`` starts every wrapped launch through this file, outside the sandbox. An
+interpreter runs it by its path, ``python -I -S _launch_lock.py <lock> <launch> -- <the sandboxed
+argv>``. The desktop app has no interpreter, so its bundle runs it as one of its own modules,
+``<bundle> -m personalclaw._launch_lock <lock> <launch> -- <the sandboxed argv>``
+(``_frozen_child``), and the arguments it reads are the same.
 
-Run with ``-I -S`` and the standard library alone, so nothing beside this file, nor any setting
-of the environment, is loaded before the launch runs. A lock it cannot take stops the launch.
+It takes the lock (``<spool>/.locks/<launch>``, which the gateway made and no launch's sandbox
+reaches), leaves it open across the exec, names the launch's own folder of the spool in the
+environment (``owner_only.AUDIT_SPOOL_LAUNCH_ENV``), and runs the rest in its place. Every process
+of the launch then holds the lock, and the system lets it go when the last of them stops, however
+it stops: that is how the gateway knows the launch has ended (``sel_intake._end_launch``).
+
+It uses the standard library alone. From an interpreter it runs with ``-I -S``, so nothing beside
+this file, nor any setting of the environment, is loaded before the launch runs; the bundle loads
+only the code it carries. A lock it cannot take stops the launch.
 """
 
 import fcntl

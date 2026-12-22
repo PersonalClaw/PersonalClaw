@@ -2220,15 +2220,25 @@ def _make_a_launch() -> str:
     return launch
 
 
+#: ``_launch_lock.py`` as the desktop app starts it: a module ``_frozen_child.CHILD_MODULES`` names.
+_LAUNCH_LOCK_MODULE = "personalclaw._launch_lock"
+
+
 def _held(wrapped: list[str], launch: str) -> list[str]:
     """*wrapped*, started through ``_launch_lock.py``, which holds *launch*'s lock for as long as
     any process of it runs and names its folder of the spool in its environment; *wrapped* as it
-    is when the launch has no folder."""
+    is when the launch has no folder. An interpreter runs that file by its path, and loads nothing
+    else first; the desktop app has no interpreter, and its bundle runs it as a module."""
     if not launch:
         return wrapped
+    from personalclaw import python_children
     from personalclaw.owner_only import AUDIT_SPOOL, AUDIT_SPOOL_LOCKS
 
     lock = os.path.join(_owner_only_home()[0], AUDIT_SPOOL, AUDIT_SPOOL_LOCKS, launch)
+    if not python_children.available():
+        from personalclaw.self_update import python_child_argv
+
+        return python_child_argv(_LAUNCH_LOCK_MODULE, lock, launch, "--", *wrapped)
     locker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_launch_lock.py")
     return [sys.executable, "-I", "-S", locker, lock, launch, "--", *wrapped]
 
@@ -2243,6 +2253,8 @@ def held_launch(argv: list[str]) -> str:
     locker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_launch_lock.py")
     if len(argv) > 7 and argv[1:3] == ["-I", "-S"] and argv[3] == locker and argv[6] == "--":
         return spool_launch(argv[5])
+    if len(argv) > 6 and argv[1:3] == ["-m", _LAUNCH_LOCK_MODULE] and argv[5] == "--":
+        return spool_launch(argv[4])
     return ""
 
 

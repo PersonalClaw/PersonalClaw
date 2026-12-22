@@ -91,6 +91,16 @@ class TestTheEntryRunsOnlyDeclaredModules:
         assert _frozen_child.child_module(argv) is None
 
 
+#: Python code that runs the package's entry script as the frozen bundle runs it, with the command
+#: line it is given.
+_THE_BUNDLE = (
+    "import runpy, sys\n"
+    "sys.frozen = True\n"
+    "sys.argv = [sys.executable, *sys.argv[1:]]\n"
+    "runpy.run_module('personalclaw', run_name='__main__')\n"
+)
+
+
 def _frozen_entry(
     tmp_path: Path,
     *args: str,
@@ -104,12 +114,6 @@ def _frozen_entry(
     own environment otherwise, so nothing reaches the real one."""
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    code = prelude + (
-        "import runpy, sys\n"
-        "sys.frozen = True\n"
-        "sys.argv = [sys.executable, *sys.argv[1:]]\n"
-        "runpy.run_module('personalclaw', run_name='__main__')\n"
-    )
     env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": str(home),
@@ -119,7 +123,7 @@ def _frozen_entry(
         **(env or {}),
     }
     return subprocess.run(
-        [sys.executable, "-c", code, *args],
+        [sys.executable, "-c", prelude + _THE_BUNDLE, *args],
         input=stdin,
         capture_output=True,
         text=True,
@@ -195,6 +199,82 @@ def test_the_frozen_entry_hands_the_scan_child_exactly_the_descriptors_it_names(
     assert (done.returncode, done.stdout) == (0, '{"dangerous": false}\n'), done.stderr
     (steps,) = [line for line in done.stderr.splitlines() if line.startswith("STEPS ")]
     assert steps == "STEPS [['setsid'], ['close', 5], ['close', 9]]", steps
+
+
+#: A launch's own command, given its lock and the name of the variable that holds its name: it
+#: tries to take the lock, and prints its name and whether the lock was already held.
+_TRIES_ITS_LOCK = (
+    "import fcntl, os, sys\n"
+    "fd = os.open(sys.argv[1], os.O_RDWR)\n"
+    "try:\n"
+    "    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+    "except BlockingIOError:\n"
+    "    print(os.environ[sys.argv[2]], 'holds its lock')\n"
+    "else:\n"
+    "    print(os.environ[sys.argv[2]], 'runs without its lock')\n"
+)
+
+
+# closest: test_the_frozen_entry_runs_the_ceiling_shim_like_python_dash_m (this file); not extended because that one runs the shim, and this one the lock's module, which holds a lock for what it becomes  # noqa: E501
+def test_the_frozen_entry_takes_a_launchs_lock_and_becomes_the_launch(tmp_path):
+    """Every sandboxed launch starts through ``_launch_lock``, which in the desktop app is the
+    bundle running that module: the command runs in its place with the launch's lock held and the
+    launch's name in its environment, and the lock is free once it ends."""
+    import fcntl
+
+    from personalclaw import _frozen_child, owner_only
+
+    assert "personalclaw._launch_lock" in _frozen_child.CHILD_MODULES
+    lock = tmp_path / "launch.lock"
+    lock.touch(mode=0o600)
+    done = _frozen_entry(
+        tmp_path,
+        "-m",
+        "personalclaw._launch_lock",
+        str(lock),
+        "launch-7",
+        "--",
+        sys.executable,
+        "-c",
+        _TRIES_ITS_LOCK,
+        str(lock),
+        owner_only.AUDIT_SPOOL_LAUNCH_ENV,
+    )
+    assert (done.returncode, done.stdout) == (0, "launch-7 holds its lock\n"), done.stderr
+    with lock.open("r+") as ended:
+        fcntl.flock(ended, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+# closest: test_the_frozen_entry_takes_a_launchs_lock_and_becomes_the_launch (this file); not extended because that one starts at the lock, and this one at the shim, with an exit code to bring back  # noqa: E501
+def test_the_shim_starts_a_launch_whose_exit_code_comes_back_through_its_lock(tmp_path):
+    """A tool's sandboxed command starts twice in the desktop app: the bundle runs the ceiling
+    shim, which starts the bundle again to take the launch's lock. The command it ends up as holds
+    the lock, finds the launch's name in its environment, and ends the whole with its own code."""
+    from personalclaw import owner_only
+
+    lock = tmp_path / "launch.lock"
+    lock.touch(mode=0o600)
+    done = _frozen_entry(
+        tmp_path,
+        "-m",
+        "personalclaw._spawn_exec_shim",
+        '{"limits": {}, "oom_score_adj": null}',
+        "--",
+        sys.executable,
+        "-c",
+        _THE_BUNDLE,
+        "-m",
+        "personalclaw._launch_lock",
+        str(lock),
+        "launch-7",
+        "--",
+        sys.executable,
+        "-c",
+        _TRIES_ITS_LOCK + "sys.exit(7)\n",
+        str(lock),
+        owner_only.AUDIT_SPOOL_LAUNCH_ENV,
+    )
+    assert (done.returncode, done.stdout) == (7, "launch-7 holds its lock\n"), done.stderr
 
 
 def test_what_the_shim_runs_gets_the_environment_it_was_given(tmp_path):
@@ -292,6 +372,65 @@ def frozen(monkeypatch, tmp_path):
     monkeypatch.setattr("sys._MEIPASS", str(tmp_path / "_internal"), raising=False)
     monkeypatch.setattr("sys.executable", str(bundle))
     return str(bundle)
+
+
+class TestASandboxedLaunchStartsInTheBundleAndAnInterpreter:
+    """The desktop app has what macOS wraps a command with (``sandbox-exec``), so a sandboxed
+    launch starts there too, and what starts it has to be a module the bundle runs."""
+
+    LAUNCH = "0123456789abcdef0123456789abcdef"
+    MODULE = "personalclaw._launch_lock"
+
+    @pytest.fixture
+    def wrap(self, monkeypatch):
+        """Wraps a command as macOS does, with the profile and the launch's folder stood in."""
+        from personalclaw import sandbox
+
+        def _sandbox_exec(argv, level, **_):
+            return ["/usr/bin/sandbox-exec", "-f", "/a/profile", *argv], "/a/profile"
+
+        monkeypatch.setattr(sandbox, "detect_backend", lambda **_: "sandbox-exec")
+        monkeypatch.setattr(sandbox, "_make_a_launch", lambda: self.LAUNCH)
+        monkeypatch.setattr(sandbox, "sandbox_exec_argv", _sandbox_exec)
+        return lambda *argv: sandbox._wrapped(list(argv), "auto", network=True)[0]
+
+    # closest: test_a_declared_module_is_run (this file); not extended because that one is given a written command line, and this one takes the one sandbox._wrapped builds  # noqa: E501
+    def test_the_bundle_runs_the_module_that_takes_its_lock(self, frozen, wrap):
+        from personalclaw import _frozen_child, sandbox
+
+        argv = wrap("/bin/echo", "hi")
+        assert argv[0] == frozen
+        assert _frozen_child.child_module(argv) == self.MODULE
+        assert argv[4:6] == [self.LAUNCH, "--"]
+        assert argv[6:] == ["/usr/bin/sandbox-exec", "-f", "/a/profile", "/bin/echo", "hi"]
+        assert sandbox.held_launch(argv) == self.LAUNCH
+
+    # closest: test_the_bundle_runs_the_module_that_takes_its_lock (this file); not extended because that one is the bundle's form, and this one an interpreter's  # noqa: E501
+    def test_an_interpreter_runs_it_by_its_path_and_loads_nothing_else(self, wrap):
+        from personalclaw import sandbox
+
+        argv = wrap("/bin/echo", "hi")
+        locker = os.path.join(os.path.dirname(os.path.abspath(sandbox.__file__)), "_launch_lock.py")
+        assert argv[:4] == [sys.executable, "-I", "-S", locker]
+        assert argv[5:7] == [self.LAUNCH, "--"]
+        assert argv[7:] == ["/usr/bin/sandbox-exec", "-f", "/a/profile", "/bin/echo", "hi"]
+        assert sandbox.held_launch(argv) == self.LAUNCH
+
+    # closest: test_the_bundle_runs_the_module_that_takes_its_lock (this file); not extended because that one reads a launch back, and this one is given shapes that hold none  # noqa: E501
+    @pytest.mark.parametrize(
+        "rest",
+        [
+            ["-m", "personalclaw._spawn_exec_shim", "/a/lock", LAUNCH, "--", "/bin/echo"],
+            ["-P", "-m", MODULE, "/a/lock", LAUNCH, "--", "/bin/echo"],
+            ["-m", MODULE, "/a/lock", LAUNCH, "/bin/echo", "--"],
+            ["-m", MODULE, "/a/lock", LAUNCH, "--"],
+        ],
+        ids=["another module", "another flag first", "no dashes after the name", "no command"],
+    )
+    def test_what_only_looks_like_it_holds_no_launch(self, rest):
+        from personalclaw import sandbox
+
+        assert sandbox.held_launch(["/app/personalclaw-backend", *rest]) == ""
 
 
 def _accepted(argv: list[str], bundle: str) -> str:

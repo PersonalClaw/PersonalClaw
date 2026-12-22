@@ -143,6 +143,61 @@ api /api/skills | expect "the bundled skills are there" \
 curl -sf --max-time 120 -X POST -H 'Content-Type: application/json' \
   -d '{"tool": "document_formats", "arguments": {}}' "http://127.0.0.1:$PORT/api/tools/invoke" \
   | expect "a document writer is there" 'd["ok"] and not d["output"].endswith(": none")'
+
+# On macOS the gateway itself starts an automation's command in the sandbox: through this bundle's
+# `_launch_lock`, under PersonalClaw's own profile. One is made and run here, and what it prints
+# shows that the launch was named, that the command could write and read in its own scratch folder,
+# and that the profile refused it `/usr/bin/open`, which starts programs outside the sandbox.
+#
+# It only reports until a release has shown it green: it runs in a subshell, so a failure prints its
+# reason and the answer it got, and the smoke goes on.
+if [ "$(uname -s)" = Darwin ]; then
+  (
+    RUN_OUT="$(mktemp)"
+    RUN_TRACE="$(mktemp)"
+    run_fail() { echo "smoke: FAIL — $1"; cat "$RUN_OUT"; exit 1; }
+    # $1 = a route, $2 = the JSON body. The answer is kept whatever its status, for `run_fail`.
+    post() {
+      curl -s --max-time 120 -X POST -H 'Content-Type: application/json' -d "$2" \
+        "http://127.0.0.1:$PORT$1"
+    }
+    # $1 = a Python expression over `d`, the JSON read from stdin; printed as part of an address.
+    field() {
+      python3 -c "import json, sys, urllib.parse; d = json.load(sys.stdin); print(urllib.parse.quote(str($1), safe=''))"
+    }
+    post /api/triggers '{"trigger_type": "schedule", "name": "smoke sandbox", "every": 86400,
+      "confirm": true, "action": {"provider": "bash", "config": {"timeout": 60, "command":
+      "test -n \"$PERSONALCLAW_SEL_SPOOL\" && echo lock-ok; echo hello >\"$TMPDIR/a\" && cat \"$TMPDIR/a\"; /usr/bin/open 2>&1; echo \"open=$?\""}}}' \
+      >"$RUN_OUT" || run_fail "the gateway did not answer when an automation was made"
+    AUTOMATION="$(field 'd["trigger"]["id"]' <"$RUN_OUT")" || run_fail "the automation was not made"
+    post "/api/triggers/$AUTOMATION/run" '{}' >"$RUN_OUT" \
+      || run_fail "the gateway did not answer when the automation was run"
+    RUN_ID=""
+    for _ in $(seq 1 10); do
+      api "/api/triggers/$AUTOMATION/history" >"$RUN_OUT" \
+        || run_fail "the automation's runs could not be listed"
+      RUN_ID="$(field 'd["runs"][0]["run_id"] if d["runs"] else ""' <"$RUN_OUT")" \
+        || run_fail "the automation's runs could not be read"
+      [ -n "$RUN_ID" ] && break
+      sleep 1
+    done
+    [ -n "$RUN_ID" ] || run_fail "the automation's run was not recorded"
+    api "/api/triggers/$AUTOMATION/history/$RUN_ID" >"$RUN_OUT" \
+      || run_fail "the automation's run could not be opened"
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["run"]["trace"])' \
+      <"$RUN_OUT" >"$RUN_TRACE" || run_fail "the automation's run holds no output"
+    grep -qx 'lock-ok' "$RUN_TRACE" \
+      || run_fail "the gateway did not start an automation's command through the launch lock"
+    grep -qx 'hello' "$RUN_TRACE" \
+      || run_fail "an automation's command could not use its own scratch folder"
+    grep -q 'Operation not permitted' "$RUN_TRACE" \
+      || run_fail "the sandbox did not refuse an automation's command /usr/bin/open"
+    grep -qx 'open=[1-9][0-9]*' "$RUN_TRACE" \
+      || run_fail "an automation's command could start /usr/bin/open"
+    echo "smoke: the gateway runs an automation's command in its own sandbox -> ok"
+  ) || echo "smoke: NOTE - an automation's command was not shown to run in its sandbox; this step only reports"
+fi
+
 # The tool server's answers go to a file, so its own exit status is the pipe's and fails here.
 MCP_OUT="$(mktemp)"
 printf '%s\n' \
@@ -159,6 +214,26 @@ DOCTOR_PATHS="$(PERSONALCLAW_HOME="$SMOKE_HOME" "$BACKEND" doctor --paths)" \
 REFERENCE="$(printf '%s\n' "$DOCTOR_PATHS" | awk -F'\t' '$1 == "reference" {print $2}')"
 test -d "$REFERENCE" || { echo "smoke: FAIL — the route reference is no folder: $REFERENCE"; exit 1; }
 echo "smoke: the route reference is a folder -> ok"
+
+# On macOS every sandboxed command (a tool's, a hook's, an agent session's) starts as this bundle
+# running `_launch_lock`, which takes the launch's lock and becomes the command. One is run here, so
+# the app as it ships is shown to start them. Where there is no `sandbox-exec`, the module runs alone.
+LAUNCH_LOCK="$(mktemp)"
+LAUNCH_OUT="$(mktemp)"
+set -- /usr/bin/env
+if [ "$(uname -s)" = Darwin ]; then
+  set -- /usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/env
+fi
+env -i PATH="$PATH" HOME="$SMOKE_HOME" PERSONALCLAW_HOME="$SMOKE_HOME" \
+  "$BACKEND" -m personalclaw._launch_lock "$LAUNCH_LOCK" launch-7 -- "$@" >"$LAUNCH_OUT" 2>&1 \
+  || { echo "smoke: FAIL — the bundle did not start a sandboxed command"; cat "$LAUNCH_OUT"; exit 1; }
+grep -qxF 'PERSONALCLAW_SEL_SPOOL=launch-7' "$LAUNCH_OUT" \
+  || { echo "smoke: FAIL — a sandboxed command was not given its launch's name"; exit 1; }
+if grep -q '^_PYI_' "$LAUNCH_OUT"; then
+  echo "smoke: FAIL — a sandboxed command was given the bundle's own variables"
+  exit 1
+fi
+echo "smoke: a sandboxed command starts through the bundle -> ok"
 
 cleanup
 trap - EXIT
