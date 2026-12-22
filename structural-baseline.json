@@ -318,6 +318,7 @@
       "session_restrictions",
       "shell_syntax",
       "signing",
+      "stale_write",
       "stats",
       "subagent_notes",
       "subagent_orphans",

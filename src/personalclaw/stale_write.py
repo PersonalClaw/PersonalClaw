@@ -45,14 +45,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from aiohttp import web
 
 from personalclaw.http_errors import json_error
-
-if TYPE_CHECKING:
-    from personalclaw.artifacts.models import ArtifactStaleWrite, ArtifactVersionConflict
 
 __all__ = [
     "OUTCOME_REVISION_REQUIRED",
@@ -136,13 +133,14 @@ def stale_write_refusal(request: web.Request, current: Any, *, what: str) -> web
     return None
 
 
-def refusal_outcome(refusal: web.Response | ArtifactStaleWrite | ArtifactVersionConflict) -> str:
+def refusal_outcome(refusal: web.Response | ValueError) -> str:
     """The audit outcome for a refusal — which of the two it was, read off the refusal itself, so a
     writer cannot word it differently from the answer.
 
     *refusal* is what :func:`stale_write_refusal` returned, a 428 when the write named no revision,
-    or what the artifact store raised when it refused a write under its own lock. The store raises
-    only for a write that named the revision or version it was based on and found another write had
+    or the ``ValueError`` the artifact store raised (``ArtifactStaleWrite``,
+    ``ArtifactVersionConflict``) when it refused a write under its own lock. The store raises only
+    for a write that named the revision or version it was based on and found another write had
     replaced it since, so that is always the stale refusal.
     """
     if isinstance(refusal, web.Response):
