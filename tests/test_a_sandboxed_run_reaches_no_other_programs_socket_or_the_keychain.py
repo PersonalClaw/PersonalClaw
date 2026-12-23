@@ -197,6 +197,70 @@ def test_a_run_gets_a_fresh_0700_folder_in_the_home_as_its_tmpdir(stub_bins):
     assert [f for f in folders if os.path.lexists(f)] == []
 
 
+# closest: test_a_run_gets_a_fresh_0700_folder_in_the_home_as_its_tmpdir; not extended because it reads the run's folder on macOS, and this the file each system's run starts from  # noqa: E501
+@pytest.mark.parametrize("wrap", [sandbox.sandbox_exec_argv, sandbox.namespace_argv])
+def test_the_file_a_run_starts_from_is_in_the_home_whatever_tmpdir_is(
+    stub_bins, tmp_path, monkeypatch, wrap
+):
+    """The profile (macOS) and the launcher (Linux) are made in the home's ``sandbox-tmp``, which
+    is 0700, are the owner's alone, and leave nothing in the caller's temp folder. Both go when
+    the wrap is removed."""
+    caller = tmp_path / "caller"
+    caller.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(caller))
+    made = wrap(["/bin/true"], "strict")
+    path = made[1]
+    try:
+        assert os.path.dirname(path) == sandbox._scratch_base()
+        assert stat.S_IMODE(os.lstat(sandbox._scratch_base()).st_mode) == 0o700
+        assert stat.S_IMODE(os.lstat(path).st_mode) & 0o077 == 0
+        assert os.listdir(caller) == []
+    finally:
+        sandbox.remove_wrap(path)
+    assert os.listdir(sandbox._scratch_base()) == []
+
+
+# closest: test_the_file_a_run_starts_from_is_in_the_home_whatever_tmpdir_is; not extended because it reads the files a wrap makes, and this the check before any wrap  # noqa: E501
+def test_the_sandbox_exec_check_makes_no_file(stub_bins, monkeypatch):
+    """The check of whether ``sandbox-exec`` works hands its profile over as an argument."""
+    asked: list[list[str]] = []
+
+    def answers(argv, **_):
+        asked.append(argv)
+        return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(sandbox.subprocess, "run", answers)
+    monkeypatch.setattr(sandbox.tempfile, "mkstemp", lambda **_: pytest.fail("made a file"))
+    assert sandbox._probe_sandbox_exec.__wrapped__() is True
+    assert asked == [
+        ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)", "/usr/bin/env", "-i"]
+    ]
+
+
+# closest: test_the_file_a_run_starts_from_is_in_the_home_whatever_tmpdir_is; not extended because it reads where the file is, and this opens it from a real run  # noqa: E501
+@needs_sandbox_exec
+@pytest.mark.parametrize("mode", ["standard", "cc", "strict"])
+def test_macos_a_command_neither_reads_nor_changes_a_runs_profile(short_home, mode):
+    """A command can't open its own profile, nor another run's, for reading or for writing."""
+    script = (
+        'echo ran; for f in "$@"; do'
+        ' (cat "$f" > /dev/null) 2> /dev/null && echo read;'
+        ' (echo >> "$f") 2> /dev/null && echo changed; done; true'
+    )
+    _argv, other = sandbox.wrap_argv(["/usr/bin/true"], mode)
+    argv, own = sandbox.wrap_argv(["/bin/sh", "-c", script, "sh", "OWN", "OTHER"], mode)
+    named = [{"OWN": own, "OTHER": other}.get(arg, arg) for arg in argv]
+    before = Path(other).read_bytes()
+    try:
+        run = subprocess.run(named, capture_output=True, text=True, timeout=60)
+        assert run.returncode == 0 and run.stdout.split() == ["ran"], run
+        assert Path(other).read_bytes() == before
+    finally:
+        sandbox.remove_wrap(own)
+        sandbox.remove_wrap(other)
+
+
 # closest: test_a_run_gets_a_fresh_0700_folder_in_the_home_as_its_tmpdir; not extended because it reads a short home's folder, and this the warning a long one's gets  # noqa: E501
 def test_a_runs_folder_past_64_bytes_is_made_with_a_warning_that_names_its_length(
     stub_bins, tmp_path, monkeypatch, caplog
@@ -231,12 +295,13 @@ def test_a_wrap_in_a_home_not_made_yet_makes_it_0700(stub_bins, tmp_path, monkey
         sandbox.remove_wrap(profile)
 
 
-# closest: test_an_unresolvable_enforcement_binary_refuses_before_writing_a_profile (tests/test_sandbox_argv.py); not extended because that refuses before the profile is made, and this after  # noqa: E501
+# closest: test_an_unresolvable_enforcement_binary_refuses_before_writing_a_profile (tests/test_sandbox_argv.py); not extended because that refuses for a missing program, and this for a folder  # noqa: E501
 def test_a_runs_folder_that_cannot_be_made_refuses_the_wrap_and_leaves_no_profile(
     stub_bins, tmp_path, monkeypatch
 ):
-    """Where the folder the runs' folders are in is a link, the wrap is refused, nothing is made
-    or removed through the link, and the profile made first is gone."""
+    """Where the folder the runs' folders are in is a link, the wrap is refused before a profile
+    is made, and nothing is made or removed through the link. Where only the run's own folder
+    can't be made, the profile made first is gone."""
     elsewhere = tmp_path / "elsewhere"
     (elsewhere / "left").mkdir(parents=True)
     loader.config_dir()
@@ -253,8 +318,14 @@ def test_a_runs_folder_that_cannot_be_made_refuses_the_wrap_and_leaves_no_profil
     monkeypatch.setattr(sandbox.tempfile, "mkstemp", spy)
     with pytest.raises(sandbox.SandboxEnforcementUnavailable, match="temp folder"):
         sandbox.sandbox_exec_argv(["/bin/true"], "strict")
-    assert len(made) == 1 and not os.path.lexists(made[0])
+    assert made == []
     assert [p.name for p in elsewhere.iterdir()] == ["left"]
+
+    os.unlink(sandbox._scratch_base())
+    monkeypatch.setattr(sandbox, "_scratch_of", lambda _: str(tmp_path / "not-there" / "run"))
+    with pytest.raises(sandbox.SandboxEnforcementUnavailable, match="temp folder"):
+        sandbox.sandbox_exec_argv(["/bin/true"], "strict")
+    assert len(made) == 1 and not os.path.lexists(made[0])
 
 
 # closest: test_the_title_parser_is_published_and_is_the_dashboards_own (tests/test_sdk_exports_what_apps_copied.py); not extended because it pins the chat title parser, and this the wrap's remover  # noqa: E501

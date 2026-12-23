@@ -573,15 +573,8 @@ def _probe_sandbox_exec() -> bool | None:
         )
         return False
     try:
-        fd, profile_path = tempfile.mkstemp(suffix=".sb", prefix="personalclaw_probe_")
-    except OSError as exc:
-        logger.warning("The sandbox-exec check could not write its profile: %s", exc)
-        return None
-    try:
-        os.write(fd, b"(version 1)(allow default)")
-        os.close(fd)
         r = subprocess.run(
-            [sb, "-f", profile_path, env_bin, "-i"],
+            [sb, "-p", "(version 1)(allow default)", env_bin, "-i"],
             capture_output=True,
             timeout=_SANDBOX_EXEC_PROBE_TIMEOUT,
         )
@@ -600,11 +593,6 @@ def _probe_sandbox_exec() -> bool | None:
     except Exception as exc:
         logger.warning("The sandbox-exec check did not answer: %s", exc)
         return None
-    finally:
-        try:
-            os.unlink(profile_path)
-        except OSError:
-            pass
 
 
 # ── SSH version probe ──
@@ -889,7 +877,7 @@ def namespace_argv(
     _make_the_audit_key()
     _make_the_audit_spool()
     _make_the_held_folders()
-    fd, path = tempfile.mkstemp(suffix=".py", prefix=_PROFILE_PREFIX)
+    fd, path = _make_wrap_file(".py")
     try:
         backing = _make_scratch(path)
         script = _build_launcher_script(
@@ -1384,10 +1372,39 @@ def _scratch_of(profile: str) -> str:
     return os.path.join(base, run) if base else ""
 
 
+def _make_scratch_base() -> str:
+    """:func:`_scratch_base`, made 0700 when there is none, and the home made as the loader makes
+    it when it is not there yet (``config.loader.config_dir``). A wrap is refused when there is no
+    home, or the folder is a link, is not this user's or cannot be made."""
+    from personalclaw.config.loader import config_dir
+
+    base = _scratch_base()
+    if not base:
+        raise SandboxEnforcementUnavailable("there is no home to make the sandbox's temp folder in")
+    try:
+        config_dir()
+        os.makedirs(base, 0o700, exist_ok=True)
+        if os.path.islink(base) or not os.path.isdir(base) or os.lstat(base).st_uid != os.getuid():
+            raise OSError(f"{base} is not a folder of this user's")
+    except OSError as exc:
+        why = f"cannot make the sandbox's temp folder {base}: {exc}"
+        raise SandboxEnforcementUnavailable(why) from exc
+    return base
+
+
+def _make_wrap_file(suffix: str) -> tuple[int, str]:
+    """A new file, open and 0600, for a run's profile (``.sb``, macOS) or launcher (``.py``,
+    Linux), in :func:`_make_scratch_base` and never in the caller's ``TMPDIR`` nor ``/tmp``."""
+    base = _make_scratch_base()
+    try:
+        return tempfile.mkstemp(suffix=suffix, prefix=_PROFILE_PREFIX, dir=base)
+    except OSError as exc:
+        raise SandboxEnforcementUnavailable(f"cannot make a file in {base}: {exc}") from exc
+
+
 def _make_scratch(profile: str) -> str:
     """Make the temp folder of the run whose profile is *profile* (:func:`_scratch_of`): fresh and
-    0700, its folder made 0700 when there is none, and the home made as the loader makes it when it
-    is not there yet (``config.loader.config_dir``). :func:`remove_wrap` alone removes it.
+    0700, in :func:`_make_scratch_base`. :func:`remove_wrap` alone removes it.
 
     macOS holds a socket's path to 104 bytes, and a folder of :data:`_SCRATCH_BOUND` bytes or less
     leaves room for the ones Python's own tools make in it. There is no other place to fall back
@@ -1397,23 +1414,13 @@ def _make_scratch(profile: str) -> str:
     given (:func:`namespace_argv`), and no length is warned of.
 
     Raises:
-        SandboxEnforcementUnavailable: there is no home, the folder that holds the runs' folders
-            is a link or not this user's, or a folder cannot be made.
+        SandboxEnforcementUnavailable: as :func:`_make_scratch_base` says, or the run's own
+            folder cannot be made.
     """
-    from personalclaw.config.loader import config_dir
-
-    scratch = _scratch_of(profile)
+    base, scratch = _make_scratch_base(), _scratch_of(profile)
     if not scratch:
         raise SandboxEnforcementUnavailable("there is no home to make the sandbox's temp folder in")
-    base = os.path.dirname(scratch)
     try:
-        config_dir()
-        try:
-            os.mkdir(base, 0o700)
-        except FileExistsError:
-            pass
-        if os.path.islink(base) or not os.path.isdir(base) or os.lstat(base).st_uid != os.getuid():
-            raise OSError(f"{base} is not a folder of this user's")
         os.mkdir(scratch, 0o700)
     except OSError as exc:
         raise SandboxEnforcementUnavailable(
@@ -1819,7 +1826,7 @@ def sandbox_exec_argv(
             f"system utility path ({_system_utility_path()})"
         )
     _make_the_audit_spool()
-    fd, path = tempfile.mkstemp(suffix=".sb", prefix="personalclaw_sandbox_")
+    fd, path = _make_wrap_file(".sb")
     try:
         scratch = _make_scratch(path)
     except BaseException:

@@ -1594,6 +1594,38 @@ def test_linux_a_file_a_caller_carries_into_tmp_is_the_commands_own_copy(
     assert os.listdir(sandbox._scratch_base()) == []
 
 
+# closest: test_linux_a_commands_own_folders_and_sockets_stay_in_its_own_tmp; not extended because that one reads the command's own files, and this the launcher's  # noqa: E501
+@linux_only
+def test_linux_a_launch_reads_nothing_from_the_callers_temp_folder(homes, tmp_path, monkeypatch):
+    """The launcher starts from the home's own folder: a file in the caller's ``TMPDIR`` takes no
+    part in the launch, and the command can't open the launcher to read or change it."""
+    from personalclaw import sandbox
+
+    caller, marker = tmp_path / "caller", tmp_path / "marker"
+    caller.mkdir()
+    for name in ("ctypes", "fnmatch", "shutil"):
+        (caller / f"{name}.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
+    monkeypatch.setattr(tempfile, "tempdir", str(caller))
+    script = (
+        "import sys\n"
+        "for mode in ('r', 'a'):\n"
+        "    try:\n"
+        "        open(sys.argv[1], mode).close()\n"
+        "        print('opened', mode)\n"
+        "    except OSError:\n"
+        "        print('shut')\n"
+    )
+    argv = sandbox.namespace_argv([sys.executable, "-I", "-S", "-c", script, "OWN"], "strict")
+    named = [argv[1] if arg == "OWN" else arg for arg in argv]
+    try:
+        run = subprocess.run(named, capture_output=True, text=True, timeout=60)
+    finally:
+        sandbox.remove_wrap(argv[1])
+
+    assert run.returncode == 0 and run.stdout.split() == ["shut", "shut"], run
+    assert not marker.exists() and len(os.listdir(caller)) == 3
+
+
 # closest: test_linux_a_file_a_caller_carries_into_tmp_is_the_commands_own_copy; not extended because it carries the file, and this names it without  # noqa: E501
 @linux_only
 def test_linux_a_file_named_in_the_arguments_alone_is_not_carried(homes, tmp_path, monkeypatch):
