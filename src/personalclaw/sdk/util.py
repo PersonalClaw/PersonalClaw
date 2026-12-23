@@ -8,6 +8,9 @@
   shells out runs under the same confinement core does). It raises, with the sentence to show,
   where that sandbox cannot be applied (the desktop app on a Linux host); the command then must
   not run.
+- ``sandbox_remove_wrap(cleanup)`` — remove what ``sandbox_wrap_argv`` made for one command:
+  call it with the cleanup path that call handed back (``None`` included) once the command has
+  ended.
 - ``atomic_write(path, data)`` — crash-safe file write (an app persisting config/state
   uses the same durable write core does).
 - ``single_flight(key)`` — the host's cross-process/cross-thread "only one of us does this"
@@ -48,6 +51,7 @@ from personalclaw.apps.manager import app_data_dir, shared_dir_env_name  # noqa:
 from personalclaw.atomic_write import atomic_write  # noqa: F401
 from personalclaw.concurrency import single_flight  # noqa: F401
 from personalclaw.config.loader import config_dir  # noqa: F401
+from personalclaw.sandbox import remove_wrap as sandbox_remove_wrap  # noqa: F401
 from personalclaw.sandbox import wrap_argv as sandbox_wrap_argv  # noqa: F401
 
 
@@ -141,6 +145,7 @@ __all__ = [
     "app_data_dir",
     "shared_app_data_dir",
     "sandbox_wrap_argv",
+    "sandbox_remove_wrap",
     "atomic_write",
     "single_flight",
     "child_process_env",

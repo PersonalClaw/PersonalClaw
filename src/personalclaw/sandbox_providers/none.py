@@ -11,7 +11,6 @@ installable ``sandbox`` app without touching a single spawn site.
 from __future__ import annotations
 
 import asyncio
-import os
 
 # The module, and its functions read from it when a command runs: a name bound at import keeps
 # whatever it held at that moment, so a replacement made after it, or undone before it, is lost.
@@ -54,10 +53,7 @@ class _NoneHandle(SandboxHandle):
         path = self._cleanup_path
         if not path:
             return
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+        sandbox.remove_wrap(path)
         self._cleanup_path = None
 
 
@@ -75,9 +71,21 @@ class NoneSandboxProvider(SandboxProvider):
         Linux host) the launch is refused as a tier refuses one, and never runs on the host
         without it: an agent CLI session, a terminal, a second opinion. Each is a program of its
         own rather than a command of the run it works for, and keeps the network
-        (``sandbox.wrap_program_argv``): an agent CLI reaches its model itself."""
+        (``sandbox.wrap_program_argv``): an agent CLI reaches its model itself. Of the home it
+        writes what a sandbox writes in, the paths *spec* allows that are an app's data folder
+        (``sandbox_writes.granting``), and the folder its program keeps its own state in
+        (``sandbox_writes.keeping``)."""
+        from personalclaw import sandbox_writes
+
+        state = "" if spec.mode == "off" else spec.state_folder
         try:
-            wrapped, cleanup_path = sandbox.wrap_program_argv(list(argv), mode=spec.mode)
+            with (
+                sandbox_writes.granting(*spec.allowed_write_paths),
+                sandbox_writes.keeping(state),
+            ):
+                wrapped, cleanup_path = sandbox.wrap_program_argv(
+                    list(argv), mode=spec.mode, keychain=spec.keychain
+                )
         except sandbox.SandboxCheckUnanswered as exc:
             raise SandboxUnavailableError(
                 what="This command was not run",

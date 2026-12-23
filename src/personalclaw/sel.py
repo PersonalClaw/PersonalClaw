@@ -24,6 +24,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import threading
 import time
 import uuid
@@ -282,24 +283,139 @@ class SecurityEvent:
 
 
 def redact_event(record: dict) -> dict:
-    """Deep-redact one SEL record for any consumer OUTSIDE this process.
+    """Deep-redact one SEL record: the credential masking :func:`row_for_outside` starts from.
 
     The log stores a truncated summary of real tool arguments, so a record can carry a
     secret a user pasted into a command. Every path that hands a record to something
-    other than the on-disk log goes through here — the forward callback and the audit
-    read surface — so there is exactly ONE answer to "what does a SEL record look like
-    once it leaves". A second copy of this walk is how the export and the table would
-    end up disagreeing about which fields are safe.
+    other than the on-disk log goes through :func:`row_for_outside`, which is this and
+    more, so there is exactly ONE answer to "what does a SEL record look like once it
+    leaves". A second copy of this walk is how the export and the table would end up
+    disagreeing about which fields are safe.
 
     Structural fields (:data:`_UNREDACTED_FIELDS`) pass through untouched; everything
     else, at any nesting depth, goes through :func:`personalclaw.security.redact`. The
-    input is not mutated.
+    input is not mutated. It masks a credential by its shape or its name, so a web address's
+    query value of neither (``?token=``, ``?code=``, ``?sig=``) passes it, and only
+    :func:`row_for_outside` masks that.
     """
     from personalclaw.security import redact
 
+    return _texts_changed(record, redact)
+
+
+def row_for_outside(record: dict) -> dict:
+    """*record* as it may leave this process: :func:`redact_event`'s masking, then each query value
+    and the fragment of every address in it, whatever its scheme (:func:`_url_queries_masked`),
+    and the user's home folder, where a path starts with it, written as ``~``. The forward
+    callback, the Audit page, :func:`rows_since` and :meth:`SecurityEventLog.recent` hand rows
+    out through here, so a row reads one way wherever it is shown or sent. The input is not
+    mutated."""
+    from personalclaw.security import redact
+
+    at_home = _home_pattern()
+
+    def outside(text: str) -> str:
+        masked = _url_queries_masked(redact(text))
+        return masked if at_home is None else at_home.sub("~", masked)
+
+    return _texts_changed(record, outside)
+
+
+#: An address with any scheme (RFC 3986: a letter, then letters, digits, ``+``, ``.`` or ``-``,
+#: then ``:``), as a row's text holds it: from its scheme to whitespace, a quote, ``<``, ``>`` or a
+#: backtick, a backslash taken with the character it escapes unless that is a quote, as in JSON
+#: text. ``ftp://``, ``file://``, an app's own scheme and one written without ``//`` (``data:``,
+#: ``mailto:``, ``about:``) are read as ``https://`` is: the egress guard audits a refused address
+#: whole, whatever its scheme. A mask an earlier pass left in it (``[REDACTED: ...]``) is read as
+#: part of it, or the mask's spaces would end the address there and leave its query unread
+#: (``https://[REDACTED: url credential]@host/?token=...``). The scheme is read to at most 32
+#: characters back from its ``:`` and a mask to its ``]`` within a bounded stretch, so the scan is
+#: linear on any text; a longer run in front of ``:`` stays outside the address, and its query is
+#: still masked. Text with a colon and no ``?`` or ``#`` after it is matched and left as it is.
+_WEB_ADDRESS_RE = re.compile(
+    r"[A-Za-z][A-Za-z0-9+.-]{0,31}+:" r"(?:\[REDACTED:[^\]\n]{0,300}+\]|[^\s\"'<>`\\]|\\[^\s\"'])*+"
+)
+#: Where one query parameter ends and the next begins, kept by the split.
+_QUERY_SEPARATOR_RE = re.compile(r"([&;])")
+#: What stands in for a query value and for a fragment. No quote or backslash, so text that holds
+#: JSON still parses once masked.
+_URL_QUERY_MASK = "[REDACTED: url query]"
+_URL_FRAGMENT_MASK = "[REDACTED: url fragment]"
+#: A whole value that is one of the masks a mask pass writes, ``[REDACTED: ...]``.
+_ONE_MASK_RE = re.compile(r"\[REDACTED: [^\]\n]{0,300}\]")
+
+
+def _url_queries_masked(text: str) -> str:
+    """*text* with each query value and the fragment of every address in it masked. A query
+    value or a fragment of no known shape, under the length the exfiltration check reads as a blob,
+    is what a page puts in a link it hands out (``?token=``, ``?key=``, ``?code=``, ``?sig=``), and
+    :func:`personalclaw.security.redact` keeps it. The scheme, the host and port, the path and each
+    parameter's name stay, so a row still says where it went. Run on text that pass has already
+    masked, so a login in front of the host is a mask here; a value or a fragment that is already
+    one is kept, and a second run changes nothing."""
+    if ":" not in text or ("?" not in text and "#" not in text):
+        return text
+    return _WEB_ADDRESS_RE.sub(_web_address_masked, text)
+
+
+def _web_address_masked(found: "re.Match[str]") -> str:
+    """One address of :func:`_url_queries_masked`, its query values and fragment masked."""
+    return address_masked(found.group())
+
+
+def address_masked(url: str) -> str:
+    """*url* with each of its query values and its fragment masked, in the mask text
+    :func:`row_for_outside` writes, whatever form it has. For a writer whose text holds an address
+    the reader would not find, since it finds one by its scheme: a request target with none
+    (``/p?token=...``). A value or a fragment that is already a whole mask is kept, so a second
+    run changes nothing."""
+    hash_at = url.find("#")
+    query_end = len(url) if hash_at == -1 else hash_at
+    query_at = url.find("?", 0, query_end)
+    parts = [url[: query_end if query_at == -1 else query_at]]
+    if query_at != -1:
+        pieces = _QUERY_SEPARATOR_RE.split(url[query_at + 1 : query_end])
+        parts.append("?" + "".join(_query_piece_masked(piece) for piece in pieces))
+    if hash_at != -1:
+        parts.append("#" + _masked_unless_empty(url[hash_at + 1 :], _URL_FRAGMENT_MASK))
+    return "".join(parts)
+
+
+def _query_piece_masked(piece: str) -> str:
+    """One piece of a query split on its separators: a separator as it is, ``name=value`` with its
+    value masked, and a piece with no ``=``, which is all value, masked whole."""
+    if piece in ("&", ";"):
+        return piece
+    name, assigned, value = piece.partition("=")
+    if not assigned:
+        return _masked_unless_empty(piece, _URL_QUERY_MASK)
+    return f"{name}={_masked_unless_empty(value, _URL_QUERY_MASK)}"
+
+
+def _masked_unless_empty(value: str, mask: str) -> str:
+    """*mask* in place of *value*, unless *value* is empty or is already a whole mask."""
+    return value if not value or _ONE_MASK_RE.fullmatch(value) else mask
+
+
+def _home_pattern() -> "re.Pattern[str] | None":
+    """The user's home folder where a path starts with it, or ``None`` when it can't be told or
+    is the root."""
+    try:
+        home = str(Path.home()).rstrip("/")
+    except (RuntimeError, KeyError):
+        return None
+    if not home:
+        return None
+    return re.compile(re.escape(home) + r"(?![\w.-])")
+
+
+def _texts_changed(record: dict, change: Callable[[str], str]) -> dict:
+    """*record* with *change* applied to every string at any depth, outside the structural
+    fields (:data:`_UNREDACTED_FIELDS`). The input is not mutated."""
+
     def _deep(obj: object) -> object:
         if isinstance(obj, str):
-            return redact(obj)
+            return change(obj)
         if isinstance(obj, dict):
             return {k: (v if k in _UNREDACTED_FIELDS else _deep(v)) for k, v in obj.items()}
         if isinstance(obj, (list, tuple)):
@@ -562,6 +678,23 @@ class SecurityEventLog:
         out.reverse()
         return out
 
+    def newest_event_ids(self, count: int) -> set[str]:
+        """The ids of the log's newest *count* rows, read from the tail only: how a gateway that
+        took a spooled row and stopped before it removed the row's file knows, once it starts
+        again, not to take that row twice (``sel_intake.take_in_spool``)."""
+        found: set[str] = set()
+        with self._lock:
+            for seen, (_offset, line) in enumerate(self._lines_backward(self._size())):
+                if seen >= count:
+                    break
+                try:
+                    event_id = json.loads(line).get("event_id")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(event_id, str):
+                    found.add(event_id)
+        return found
+
     def _record_is_authentic(self, data: dict) -> bool:
         """Whether one parsed record's stored HMAC matches its recomputed digest.
 
@@ -615,7 +748,7 @@ class SecurityEventLog:
             self._rotate_when_full()
         if callback:
             try:
-                callback(redact_event(asdict(event)))
+                callback(row_for_outside(asdict(event)))
             except Exception:
                 logger.warning("forward_callback failed", exc_info=True)
 
@@ -639,7 +772,7 @@ class SecurityEventLog:
                 "The security log's gateway did not take this row and its spool could not (%s), "
                 "so it is kept here: %s",
                 exc.strerror or type(exc).__name__,
-                json.dumps(redact_event(row)),
+                json.dumps(row_for_outside(row)),
             )
 
     def _rotate_when_full(self) -> None:
@@ -908,8 +1041,22 @@ class SecurityEventLog:
             "archive_path": str(archive_path) if archive_path else "",
         }
 
-    def recent(self, limit: int = 100) -> list[dict]:
-        """Return the most recent events (newest first), reading only the file tail."""
+    def recent(
+        self, limit: int = 100, *, match: Callable[[dict], bool] | None = None
+    ) -> list[dict]:
+        """The newest *limit* rows, newest first, as they may leave this process
+        (:func:`row_for_outside`), reading only the file's tail. *match*, when given, keeps the
+        rows it accepts and drops the rest before they are masked; it answers only whether a row
+        is kept."""
+        return [
+            row_for_outside(row)
+            for row in self._stored_rows(limit)
+            if isinstance(row, dict) and (match is None or match(row))
+        ]
+
+    def _stored_rows(self, limit: int = 100) -> list[dict]:
+        """The newest *limit* rows, newest first, as stored, reading only the file's tail. This
+        module's own: a row handed out goes through :func:`row_for_outside` first."""
         result: list[dict] = []
         for line in reversed(self._tail_lines(limit)):
             try:
@@ -1040,7 +1187,7 @@ class SecurityEventLog:
                     next_cursor = _audit_cursor(*page[-1])
                     break
                 authentic = self._record_is_authentic(data)
-                row = redact_event(data)
+                row = row_for_outside(data)
                 row["integrity_ok"] = authentic
                 row["outcome_tone"] = audit_outcome_tone(str(data.get("outcome", "")))
                 page.append((offset, row))
@@ -1190,7 +1337,7 @@ def rows_since(operation: str, since: str, *, limit: int = 50) -> list[dict]:
         if str(data.get("timestamp", "")) < since:
             break
         if data.get("operation") == operation:
-            found.append(redact_event(data))
+            found.append(row_for_outside(data))
             if len(found) >= limit:
                 break
     return found
@@ -1320,8 +1467,17 @@ def report_rows_to_the_gateway(send: Callable[[dict], bool], *, process: str) ->
 def spool_row(home: Path, row: dict, *, process: str) -> Path:
     """Leave *row*, which the gateway did not take, in *home*'s spool, one file a row, written
     whole: the gateway takes it in, signs it and records it as reported through the spool
-    (``sel_intake.take_in_spool``). Raises when the spool cannot take it."""
+    (``sel_intake.take_in_spool``). Raises when the spool cannot take it.
+
+    A process a wrapped launch runs writes into that launch's own folder of the spool, the one
+    its environment names (``owner_only.AUDIT_SPOOL_LAUNCH_ENV``) and the only one its sandbox
+    lets it write; a process run without a sandbox writes into the spool itself."""
+    from personalclaw.owner_only import AUDIT_SPOOL_LAUNCH_ENV, spool_launch
+
     spool = Path(home) / _SPOOL_DIR
+    launch = spool_launch(os.environ.get(AUDIT_SPOOL_LAUNCH_ENV))
+    if launch:
+        spool = spool / launch
     name = f"{os.getpid()}-{time.time_ns()}-{uuid.uuid4().hex[:12]}.json"
     payload = {"row": row, "process": process, "pid": os.getpid()}
     atomic_write(spool / name, json.dumps(payload, sort_keys=True))

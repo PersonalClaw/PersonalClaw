@@ -76,6 +76,13 @@ ERR_TOTP_REQUIRED = "auth_totp_required"
 ERR_LOCKED_OUT = "auth_locked_out"
 ERR_NOT_ENABLED = "auth_not_enabled"
 
+#: What a confirmation answers when the sign-in it renews couldn't be ended (``sign_out_unsaved``).
+RENEW_NOT_FINISHED = (
+    "Your sign-in couldn't be renewed: PersonalClaw couldn't save the end of the sign-in it "
+    "replaces, so you're still signed in as before. Fix: check that the disk has space and that "
+    "PersonalClaw's home folder can be written, then try again."
+)
+
 #: Failed attempts, keyed by client IP → list of monotonic timestamps. In memory on purpose:
 #: a lockout is a speed bump against online guessing, not durable state, and persisting it
 #: would hand an attacker a way to write to disk from an unauthenticated endpoint.
@@ -364,6 +371,9 @@ async def api_auth_logout(request: web.Request) -> web.Response:
     it stays revoked across a restart. The sign-out itself is the SEL's ``session_signed_out``
     row (``token_auth.sign_out``); only a logout that found no live session to end adds one
     here, as ``partial``, so the log never claims an ending that did not happen.
+
+    A store that can't take the ending ends nothing (``token_auth.sign_out``): the answer is
+    ``503 sign_out_unsaved``, and the cookies stay, since the browser is still signed in.
     """
     if not check_origin(request):
         return json_error(ERR_ORIGIN, status=403)
@@ -375,12 +385,17 @@ async def api_auth_logout(request: web.Request) -> web.Response:
     # merely carries beside it.
     nonce = str(request.get("session_nonce") or "")
     revoked = False
+    saved = True
     if nonce:
         try:
             from personalclaw.dashboard.token_auth import END_SIGNED_OUT, revoke_nonce, sign_out
 
-            revoke_nonce(nonce)
             revoked = sign_out([nonce], END_SIGNED_OUT, actor=caller) > 0
+            # One the store never listed (its own write failed) lives only here: it goes too.
+            revoke_nonce(nonce)
+        except OSError:
+            saved = False
+            logger.warning("could not save the sign-out on logout", exc_info=True)
         except Exception:  # noqa: BLE001
             logger.warning("could not revoke the session on logout", exc_info=True)
 
@@ -391,9 +406,17 @@ async def api_auth_logout(request: web.Request) -> web.Response:
             operation="session_signed_out",
             outcome="partial",
             source="auth",
-            error="cookie cleared, no live session behind it",
+            error=(
+                "cookie cleared, no live session behind it"
+                if saved
+                else "the sign-out couldn't be saved; the session and its cookie stay"
+            ),
         )
 
+    if not saved:
+        from personalclaw.dashboard.session_store import sign_out_unread
+
+        return json_error("sign_out_unsaved", message=sign_out_unread(), status=503)
     resp = web.json_response({"ok": True, "revoked": revoked})
     resp.set_cookie(cookie, "", max_age=0, path="/")
     resp.set_cookie("pc_token", "", max_age=0, path="/")
@@ -481,7 +504,12 @@ async def api_auth_set_password(request: web.Request) -> web.Response:
 
     username = str(body.get("username") or "").strip()
     password = str(body.get("password") or "")
-    if creds.has_credentials():
+    try:
+        configured = creds.has_credentials()
+        stored_name = creds.status()["username"]
+    except UnicodeError:
+        return _credential_record_unread()
+    if configured:
         refused = require_owner_presence(
             request,
             ACTION_CHANGE_PASSWORD,
@@ -495,10 +523,12 @@ async def api_auth_set_password(request: web.Request) -> web.Response:
     if refused is not None:
         return refused
     if not username:
-        username = creds.status()["username"] or str(request.get("user") or "owner")
+        username = stored_name or str(request.get("user") or "owner")
 
     try:
         creds.set_password(username, password)
+    except UnicodeError:
+        return _credential_record_unread()
     except ValueError as exc:
         # The message names the floor, never the submitted value.
         return web.json_response({"error": str(exc)}, status=400)
@@ -516,6 +546,21 @@ async def api_auth_set_password(request: web.Request) -> web.Response:
         source="auth",
     )
     return web.json_response({"ok": True, "username": username})
+
+
+#: What a password set is told when the sign-in record holds bytes that aren't text: the codec's
+#: words go to the log, never to the answer.
+CREDENTIAL_RECORD_UNREAD = (
+    "PersonalClaw couldn't read its sign-in record, so the password wasn't changed. The gateway "
+    "log says why."
+)
+
+
+def _credential_record_unread() -> web.Response:
+    """The answer to a password set whose sign-in record couldn't be decoded (``load_credentials``
+    reads it as UTF-8 text). Called inside the ``except``, so the log keeps the error."""
+    logger.warning("the sign-in record could not be read", exc_info=True)
+    return web.json_response({"error": CREDENTIAL_RECORD_UNREAD}, status=500)
 
 
 ERR_ENROLL_INVALID = "auth_enroll_code_invalid"
@@ -586,12 +631,17 @@ async def api_auth_confirm(request: web.Request) -> web.Response:
     ttl = browser_session_ttl(_auth_cfg())
     # The session that authorized this request, on whichever carrier brought it, never just what
     # the cookie holds; an app's session renews nothing.
-    minted = renew_sign_in(
-        request,
-        "" if request.get("app") else str(request.get("session_nonce") or ""),
-        ttl,
-        owner=str(creds.status()["username"] or "owner"),
-    )
+    try:
+        minted = renew_sign_in(
+            request,
+            "" if request.get("app") else str(request.get("session_nonce") or ""),
+            ttl,
+            owner=str(creds.status()["username"] or "owner"),
+        )
+    except OSError:
+        # The old sign-in's end couldn't be saved, so it keeps working and no new one is given.
+        logger.warning("could not save the end of the sign-in being renewed", exc_info=True)
+        return json_error("sign_out_unsaved", message=RENEW_NOT_FINISHED, status=503)
     if minted is None:
         # A desktop window's own sign-in is never replaced: it shows the owner is here by having
         # been started on this computer (owner_presence.PROOF_STARTED_BY). One an earlier start

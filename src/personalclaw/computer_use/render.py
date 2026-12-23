@@ -103,19 +103,19 @@ def _feed_rows(limit: int) -> list[dict[str, Any]]:
 
     Filtered on the one ``event_type`` every attempt row carries, which is what
     keeps the once-per-run ``api_access`` posture row out of a feed of attempts.
-    Rows pass through :func:`personalclaw.sel.redact_event` — the single definition of what
+    Rows come through :meth:`personalclaw.sel.SecurityEventLog.recent`, as
+    :func:`personalclaw.sel.row_for_outside` hands them out — the single definition of what
     a SEL record looks like once it leaves the process — and are then narrowed to the feed's
     fields, so the view cannot become a second, wider audit export.
     """
-    from personalclaw.sel import SecurityEventLog, redact_event
+    from personalclaw.sel import SecurityEventLog
 
     rows: list[dict[str, Any]] = []
-    for record in SecurityEventLog().recent(_FEED_SCAN):
-        if not isinstance(record, dict) or record.get("event_type") != gate.SEL_EVENT_TYPE:
-            continue
-        redacted = redact_event(record)
-        row = {field: str(redacted.get(field) or "") for field in _FEED_FIELDS}
-        resources = str(redacted.get("resources") or "")
+    for record in SecurityEventLog().recent(
+        _FEED_SCAN, match=lambda stored: stored.get("event_type") == gate.SEL_EVENT_TYPE
+    ):
+        row = {field: str(record.get(field) or "") for field in _FEED_FIELDS}
+        resources = str(record.get("resources") or "")
         row["app"] = resources[len("app=") :] if resources.startswith("app=") else ""
         rows.append(row)
         if len(rows) >= limit:

@@ -47,9 +47,11 @@ type is not enough, and where it was raised decides:
 **A store file that could not be read** is answered here too, once for every route:
 ``record_files.Unreadable`` (a ``ValueError``, so it is caught before the fault family) means a
 file the request needed is there and cannot be read, and nothing was written to it. It answers
-``store_unreadable``, 409 for a write and 500 for a read, with the refusal's own sentence, which
-names the file, why, where its copy is kept and what to do. Answered per handler, the next route
-would let it fall through to ``bad_request``.
+``store_unreadable``, 409 for a write and 500 for a read. A request from this machine (loopback and
+the local secret, :func:`_this_machine`) is told the refusal's own sentence, which names the file,
+why, where its copy is kept and what to do. Any other request is told :data:`STORE_UNREAD`, which
+names no path, and the log keeps the sentence. Answered per handler, the next route would let it
+fall through to ``bad_request``.
 
 **Two precisions, one gate.** The fault family described above is what NOBODY guarded,
 and its generic sentence names no field because it cannot — it is reading an
@@ -64,8 +66,18 @@ value of having validated.
 **A link in the home.** :class:`~personalclaw.durability.home_paths.LinkInTheWay` is the home's
 own refusal of a symbolic link, or a file with another name, where a request was to write, read or
 take a lock: a store's lock, which every write of the store takes, is the common case. It is a
-formed answer too, served as ``409 link_in_the_way`` with the sentence that names the link, so a
-route need not catch it for the owner to read what is in the way.
+formed answer too, served as ``409 link_in_the_way``: to this machine with the sentence that names
+the link, and to any other request with :data:`LINK_STOPPED`, the link in the log. So a route need
+not catch it for the owner to read what is in the way.
+
+**A busy skills library.** :class:`~personalclaw.skills.loader.SkillsLibraryBusy` is the skills
+library's lock held past its deadline by another writer, so nothing was written. It is a formed
+answer too, served as ``409 skills_library_busy`` with its own sentence, which says only that the
+library is busy and to try again in a moment, to any request. So a route that saves a skill, a
+refinement or a shipped skill's copy need not catch it.
+
+**This machine** is loopback AND the local secret, the test the token door makes. Loopback alone is
+never enough: a tunnel's connector hands a request from anywhere to the gateway on loopback.
 
 **What it deliberately does NOT catch.** ``web.HTTPException`` is re-raised untouched:
 a handler that answers 404/400/redirect on purpose, and the router's 404/405 that
@@ -110,6 +122,19 @@ _PACKAGE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "")
 #: The one reader of request bodies and fields: its frames read her request, as the route's do.
 _REQUEST_READER = request_validation.__file__
 
+#: What a request from anywhere but this machine is told when the home's refusal of a link stops
+#: it. It names no path, since a browser or device elsewhere reads it; the log names the link.
+LINK_STOPPED = (
+    "Stopped at a link in PersonalClaw's home folder. Remove it and try again: the log on the "
+    "computer running PersonalClaw names it."
+)
+#: What such a request is told when a file it needed could not be read; the log has the file's
+#: own sentence: which file, why, where its copy is kept and what to do.
+STORE_UNREAD = (
+    "A file PersonalClaw keeps could not be read, so nothing was written to it. The log on the "
+    "computer running PersonalClaw names the file and what to do."
+)
+
 
 def request_boundary_middleware() -> Any:
     """Build the request-shape-fault middleware.
@@ -150,21 +175,36 @@ def request_boundary_middleware() -> Any:
             # (`durability.home_paths`): a store's lock, most often, which every write of the
             # store takes. A formed answer like the one above, so not path-scoped either.
             logger.warning("%s %s stopped at a link: %s", request.method, request.path, exc)
-            return json_error(
-                "link_in_the_way",
-                message=f"Stopped at {exc}. Remove the link and try again.",
-                status=409,
-            )
+            if _this_machine(request):
+                message = f"Stopped at {exc}. Remove the link and try again."
+            else:
+                message = LINK_STOPPED
+            return json_error("link_in_the_way", message=message, status=409)
+        except TimeoutError as exc:
+            # The skills library's lock stayed held past its deadline (`skills.loader`), so the
+            # save wrote nothing. Its sentence alone, which names no holder, to any request. Any
+            # other timeout goes on as before. Imported here, so this module loads none of the
+            # skills code until a timeout reaches it.
+            from personalclaw.skills.loader import SkillsLibraryBusy
+
+            if not isinstance(exc, SkillsLibraryBusy):
+                raise
+            logger.warning("%s %s: the skills library was busy", request.method, request.path)
+            return json_error("skills_library_busy", message=str(exc), status=409)
         except record_files.Unreadable as exc:
             # A store file the request needed could not be read, so nothing was written to it
             # (`record_files`: never written over unread). Before the fault family below, which
             # would call it a malformed request because it is a ValueError. 409 for a write it
-            # refused, 500 for a read it cannot answer; the message names the file, why, where
-            # its copy is kept and what to do, and never quotes the file.
+            # refused, 500 for a read it cannot answer. To this machine the message names the
+            # file, why, where its copy is kept and what to do, and never quotes the file; any
+            # other request is told that the log names it.
             if not request.path.startswith("/api/"):
                 raise
             status = 500 if request.method in ("GET", "HEAD") else 409
-            return json_error("store_unreadable", message=str(exc), status=status)
+            if _this_machine(request):
+                return json_error("store_unreadable", message=str(exc), status=status)
+            logger.warning("%s %s: %s", request.method, request.path, exc)
+            return json_error("store_unreadable", message=STORE_UNREAD, status=status)
         except (ValueError, TypeError, AttributeError) as exc:
             # Scoped to /api/* for the same reason spa_fallback scopes its 404/405
             # normalization: the wire envelope is what a JSON client reads, and turning a
@@ -199,6 +239,53 @@ def request_boundary_middleware() -> Any:
 
     _mw._is_request_boundary_gate = True  # type: ignore[attr-defined]
     return _mw
+
+
+def _this_machine(request: web.Request) -> bool:
+    """Whether this machine asked: loopback AND the local secret, owner_presence's test and the
+    token door's. A request it can't judge is not this machine's."""
+    from personalclaw.dashboard.owner_presence import _local_secret_presented
+
+    try:
+        return _local_secret_presented(request)
+    # Judged not this machine's, so it is told no path.
+    except Exception:  # noqa: BLE001
+        logger.debug("could not tell where %s %s came from", request.method, request.path)
+        return False
+
+
+#: What a request from anywhere but this machine is told when a route meets a file it couldn't
+#: read and answers that itself. It names no path; the log names the file.
+FILE_UNREAD = (
+    "A file PersonalClaw keeps could not be read. The log on the computer running PersonalClaw "
+    "names the file."
+)
+
+
+def answer_unread(
+    request: web.Request,
+    exc: BaseException,
+    *,
+    code: str,
+    status: int,
+    file: str,
+    here: str,
+    then: str,
+) -> web.Response:
+    """A route's own answer to a file it couldn't read, said as this boundary says its own.
+    Loopback AND the local secret (:func:`_this_machine`) is told *here*, the route's whole
+    sentence; any other request is told :data:`FILE_UNREAD` and then *then*, which names no
+    path. The log keeps the route, *file* and the error's class, and nothing of its text."""
+    cause = exc.__cause__ if exc.__cause__ is not None else exc
+    logger.warning(
+        "%s %s: %s could not be read (%s)",
+        request.method,
+        request.path,
+        file,
+        type(cause).__name__,
+    )
+    message = here if _this_machine(request) else f"{FILE_UNREAD} {then}"
+    return json_error(code, message=message, status=status)
 
 
 def _raised_reading_the_request(exc: BaseException, request: web.Request) -> bool:

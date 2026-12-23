@@ -320,6 +320,13 @@ def load_all_extensions() -> None:
     except Exception:
         logger.debug("app update recovery failed", exc_info=True)
 
+    try:
+        from personalclaw.apps.app_secret import remove_old_secrets
+
+        remove_old_secrets()
+    except Exception:
+        logger.debug("old app secret removal failed", exc_info=True)
+
     _start_installed_apps(gateway=True)
 
     # Rebuild whatever the installed apps' Python packages are missing — a new image's Python,

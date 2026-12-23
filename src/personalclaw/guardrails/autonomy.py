@@ -621,9 +621,7 @@ def _outcome_events(key: str, cutoff: datetime) -> list[tuple[datetime, bool]]:
     from personalclaw.sel import sel
 
     out: list[tuple[datetime, bool]] = []
-    for event in sel().recent(_SEL_SCAN_LIMIT):
-        if not _event_matches(event, key):
-            continue
+    for event in sel().recent(_SEL_SCAN_LIMIT, match=lambda stored: _event_matches(stored, key)):
         when = _parse_iso(str(event.get("timestamp", "")))
         if when is None or when < cutoff:
             continue

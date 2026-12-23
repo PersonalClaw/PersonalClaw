@@ -175,8 +175,8 @@ test('on iOS the project is left as written', () => {
 })
 
 test('every copy runs the dev identity hook, after the origin rules', () => {
-  assert.equal(
-    PACKAGE.scripts['capacitor:copy:after'],
-    'node scripts/androidOriginRules.mjs && node scripts/androidDevIdentity.mjs',
-  )
+  const hook = PACKAGE.scripts['capacitor:copy:after']
+  const steps = hook.split('&&').map((s) => s.trim())
+  assert.deepEqual(steps.slice(0, 2), ['node scripts/androidOriginRules.mjs', 'node scripts/androidDevIdentity.mjs'], hook)
+  assert.ok(!/;|\|\|/.test(hook), 'every step`s failure fails the copy')
 })

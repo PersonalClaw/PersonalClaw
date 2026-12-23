@@ -1329,7 +1329,13 @@ def accept(pid: str, *, installer=None, actor: str = "user") -> Proposal:
         _audit("learning_proposal_accept", prop, "failed")
         raise NotInstalledError(str(exc)) from exc
     except Exception as exc:
+        from personalclaw.skills.loader import SkillsLibraryBusy
+
         _audit("learning_proposal_accept", prop, "failed")
+        if isinstance(exc, SkillsLibraryBusy):
+            # The skills library's lock stayed held past its deadline, so nothing was written:
+            # its sentence alone, that the library is busy.
+            raise NotInstalledError(str(exc)) from exc
         raise NotInstalledError(
             f"It could not be installed ({exc}), so nothing changed and the proposal still waits."
         ) from exc

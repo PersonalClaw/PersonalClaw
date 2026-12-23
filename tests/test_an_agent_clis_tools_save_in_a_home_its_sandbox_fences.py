@@ -56,11 +56,14 @@ from personalclaw import (
     mcp_core,
     mcp_shared,
     memory_writes,
+    sandbox,
     sel_intake,
 )
-from personalclaw.acp.mcp_servers import core_mcp_servers
+from personalclaw.acp.client import AcpClient
+from personalclaw.acp.transport import AcpProcess
 from personalclaw.inbox import InboxStore
 from personalclaw.learning import proposals
+from personalclaw.owner_only import AUDIT_SPOOL_LAUNCH_ENV, LOCAL_SECRET, spool_launch
 from personalclaw.tool_providers.base import ToolFailure
 from personalclaw.triggers.store import TriggerStore
 
@@ -78,10 +81,22 @@ class _ToolServer:
         self.gw = gw
         self.log = scratch / "fence.log"
         self.stderr_path = scratch / "tool-server.stderr"
-        (server,) = core_mcp_servers(session_key=key)
+        # The launch an agent CLI is started as, with its own folder of the security log's spool
+        # (`sandbox._held`, as `AcpProcess.spawn` wraps it), and the client's declaration from
+        # the process that launch is (`AcpClient._core_mcp_servers`, what `session/new` sends).
+        made = sandbox._make_a_launch()
+        assert made, "the home has no spool for a launch's folder"
+        cli = AcpProcess(command=["/bin/true"], work_dir=scratch)
+        cli._sandbox_handle = SimpleNamespace(argv=sandbox._held(["/bin/true"], made))
+        client = SimpleNamespace(_session_key=key, _extra_env=None, _transport=cli)
+        (server,) = AcpClient._core_mcp_servers(client)  # type: ignore[arg-type]
+        declared = {entry["name"]: entry["value"] for entry in server["env"]}
+        # The launch the server is told, read from the declaration alone: the folder made for it.
+        self.launch = declared.get(AUDIT_SPOOL_LAUNCH_ENV, "")
+        assert self.launch == made, "the client's declaration does not name the launch made"
         self.argv = [server["command"], *server["args"]]
         self.env = {"PATH": os.environ.get("PATH", ""), "HOME": str(gw.user_home)}
-        self.env.update({entry["name"]: entry["value"] for entry in server["env"]})
+        self.env.update(declared)
         self.env.update(home_fence.fenced(scratch / "fence-site", gw.home, self.log))
         self.env.update(extra_env)
         self.proc: asyncio.subprocess.Process | None = None
@@ -167,18 +182,53 @@ def _audited(home: Path, tool: str) -> list[tuple[str, str]]:
 _POLICY_FAIL_OPEN = "tool_policy.resolution_failed"
 
 
-def _spooled(home: Path) -> list[str]:
-    """The rows waiting in the security log's spool, by file."""
+def _spool_files(home: Path) -> list[Path]:
+    """The rows waiting in the security log's spool, by file: in the spool itself, and in each
+    launch's own folder of it (``owner_only.spool_launch``), which an intake leaves in place, empty,
+    for a while after (``sel_intake._end_launch``)."""
     spool = home / "sel_spool"
-    return sorted(p.name for p in spool.iterdir()) if spool.exists() else []
+    if not spool.exists():
+        return []
+    files = [p for p in spool.iterdir() if p.is_file()]
+    for folder in spool.iterdir():
+        if folder.is_dir() and spool_launch(folder.name):
+            files += [p for p in folder.iterdir() if p.is_file()]
+    return sorted(files)
+
+
+def _spooled(home: Path) -> list[str]:
+    """The rows waiting in the security log's spool, by file name."""
+    return [p.name for p in _spool_files(home)]
 
 
 def _spooled_operations(home: Path) -> list[str]:
     """The operation of each row waiting in the security log's spool, sorted."""
-    spool = home / "sel_spool"
     return sorted(
-        json.loads(p.read_text(encoding="utf-8"))["row"]["operation"] for p in spool.iterdir()
+        json.loads(p.read_text(encoding="utf-8"))["row"]["operation"] for p in _spool_files(home)
     )
+
+
+def _spooled_where(home: Path) -> set[str]:
+    """The folders of the spool its waiting rows are in, by name."""
+    return {p.parent.name for p in _spool_files(home)}
+
+
+def _assert_refused_the_local_secret_alone(server: "_ToolServer", home: Path) -> None:
+    """The fence refused the server one thing, at least once: an open of the local secret
+    (``owner_only.LOCAL_SECRET``) at the top of *home*, by the path the server opens, the home it
+    runs under resolved (``home_gateway.reach`` by ``config_loader.resolve_config_dir``). The
+    server opens it each time it asks the gateway on its port to prove it serves this home, before
+    each request (``home_gateway.child_base``), and goes on without it
+    (``home_gateway._home_secret``), as it does in the real sandbox, which holds it
+    (``sandbox.home_view_holds``). How many times depends on how many requests the test's calls
+    make and on how long it takes: the server reads its tool policy again once its answer is five
+    seconds old (``mcp_shared._POLICY_FRESH_SECS``). So the list is held whole to that one entry,
+    as many times as it holds, and is not empty. Any other refusal, the same name in another home
+    included, fails."""
+    entry = {"event": "open", "path": str(home.resolve() / LOCAL_SECRET)}
+    refused = server.refused
+    assert refused, "the fence refused the server nothing: the local secret's hide went unused"
+    assert refused == [entry] * len(refused), refused
 
 
 def _stored(trigger_id: str) -> Any:
@@ -237,7 +287,7 @@ async def test_an_agent_clis_automation_is_made_changed_and_deleted_in_a_fenced_
         ("mcp", "completed"),
         ("tool_invoke", "completed"),
     ]
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio
@@ -259,7 +309,7 @@ async def test_an_agent_clis_one_time_task_is_kept_and_cleared_in_a_fenced_home(
         assert ok and trigger_id in _data(cleared)["deleted"], cleared
         assert _stored(trigger_id) is None
 
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio
@@ -287,7 +337,7 @@ async def test_a_steps_wake_up_on_an_agent_cli_names_its_own_run(
     assert ok, made
     target = resume_target_of(_stored(_data(made)["trigger"]["id"]))
     assert target["run_id"] == "r-weekly-numbers", target
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 # ── a callback, a tile and proposals ──────────────────────────────────────────────────────────
@@ -316,7 +366,7 @@ async def test_an_agent_clis_callback_and_tile_are_kept_in_a_fenced_home(
     assert [(t.ref, t.added_by) for t in tiles if t.ref == "artifact:weekly-numbers"] == [
         ("artifact:weekly-numbers", "agent")
     ]
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio
@@ -372,7 +422,7 @@ async def test_an_agent_clis_proposals_are_filed_and_raised_in_a_fenced_home(
     inbox.load()
     raised = {item.refs.get("learning_proposal") for item in inbox.items.values()}
     assert {p.id for p in proposals.list_pending()} <= raised, raised
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 # ── a model's work ────────────────────────────────────────────────────────────────────────────
@@ -401,7 +451,7 @@ async def test_an_image_an_agent_cli_makes_is_charged_where_every_call_is(
     ledger = gateway.home / "usage" / "turns.jsonl"
     rows = [json.loads(line) for line in ledger.read_text().splitlines()] if ledger.exists() else []
     assert [(r["session_key"], r["unit"], r["quantity"]) for r in rows] == [(KEY, "image", 1.0)]
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 # ── what the server says when a write cannot be made ──────────────────────────────────────────
@@ -416,7 +466,8 @@ async def test_the_tool_servers_rows_reach_the_log_through_the_gateway(
     itself, and once the gateway rotated the log, the file at its name was one it could only read.
     Now each row is handed to the gateway, which signs it and stamps that the tool server
     reported it, for the chat it serves, rotation or not: every row passes the log's check, none
-    is said only in the server's own log, and the fence refused the server nothing."""
+    is said only in the server's own log, and the fence refused the server nothing but its reads
+    of the home's local secret, which the sandbox holds."""
     from personalclaw.sel import sel
 
     log = gateway.home / "security_events.jsonl"
@@ -443,7 +494,7 @@ async def test_the_tool_servers_rows_reach_the_log_through_the_gateway(
     assert _spooled(gateway.home) == []
     # The row is the record: the request that carried it writes no access row beside it.
     assert _rows(gateway.home, "POST /api/security-log/reported") == []
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio
@@ -471,11 +522,16 @@ async def test_a_call_the_gateway_does_not_answer_says_so_and_saves_nothing(
     # fail-open row waits beside the call's, and nothing else does.
     assert _audited(gateway.home, "automation_create") == []
     assert _spooled_operations(gateway.home) == ["automation_create", _POLICY_FAIL_OPEN]
+    # In the launch's own folder of the spool, the one the client declared to the server.
+    assert _spooled_where(gateway.home) == {server.launch}
     assert sel_intake.take_in_spool() == 2 and _spooled(gateway.home) == []
     assert _audited(gateway.home, "automation_create") == [("mcp", "failed")]
     (row,) = _rows(gateway.home, "automation_create")
     assert row["metadata"]["reported_by"]["spooled"] is True
     assert row["metadata"]["reported_by"]["process"] == "mcp-core"
+    # Nothing answers on its port, so the server asks no gateway to prove anything
+    # (``home_gateway.reach`` ends before the proof), opens no secret, and the fence refuses it
+    # nothing.
     assert server.refused == [], server.refused
 
 
@@ -530,7 +586,9 @@ async def test_a_call_the_gateway_refuses_is_said_in_its_words_and_saves_nothing
     assert made.startswith("Error [tool_disabled]: 'automation_create' is disabled"), made
     assert [r.trigger.id for r in TriggerStore().load()] == before
     assert _audited(gateway.home, "automation_create") == [("tool_invoke", "denied")]
-    assert server.refused == [], server.refused
+    # The gateway's route refused it, so the server asked the gateway, and its one refusal is the
+    # local secret's open.
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio
@@ -568,7 +626,7 @@ async def test_a_temporary_chats_lasting_work_on_an_agent_cli_is_refused_where_i
     for tool in ("automation_create", "hook_register"):
         rows = [row for row in _audited(gateway.home, tool) if row[0] != "lasting_work"]
         assert rows == [("tool_invoke", "denied")], tool
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio
@@ -582,7 +640,7 @@ async def test_a_call_refused_before_the_route_is_recorded_once_by_the_tool_serv
     and the gateway never sees the call."""
     from personalclaw import webhook_callbacks
 
-    (gateway.home / ".local_secret").write_text("0" * 32, encoding="utf-8")
+    (gateway.home / ".internal_secret").write_text("0" * 32, encoding="utf-8")
     async with _ToolServer(gateway, tmp_path) as server:
         ok, hooked = await server.call(
             "hook_register", {"hook_id": "build-done", "context_summary": "Waiting for the build."}
@@ -595,9 +653,10 @@ async def test_a_call_refused_before_the_route_is_recorded_once_by_the_tool_serv
     # fail-open row of the tool policy the gateway would not give it, and nothing else does.
     assert _audited(gateway.home, "hook_register") == []
     assert _spooled_operations(gateway.home) == ["hook_register", _POLICY_FAIL_OPEN]
+    assert _spooled_where(gateway.home) == {server.launch}
     assert sel_intake.take_in_spool() == 2 and _spooled(gateway.home) == []
     assert _audited(gateway.home, "hook_register") == [("mcp", "failed")]
-    assert server.refused == [], server.refused
+    _assert_refused_the_local_secret_alone(server, gateway.home)
 
 
 @pytest.mark.asyncio

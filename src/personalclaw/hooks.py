@@ -805,10 +805,13 @@ class FileTooLargeError(Exception):
     """Raised when a file exceeds MAX_FILE_BYTES."""
 
 
-def safe_read_file_bytes(raw: str) -> bytes | None:
+def safe_read_file_bytes(raw: str, *, opened: Callable[[int], None] | None = None) -> bytes | None:
     """Read file bytes through centralized is_sensitive_path() enforcement.
 
-    Returns file content as bytes, or None if path is rejected or unreadable.
+    Returns file content as bytes, or None if path is rejected or unreadable. *opened*, when
+    given, is asked of the open file's descriptor before a byte is read, and what it raises is
+    raised: a refusal of the file for what it is on disk, which its path can't tell
+    (``file_scope.refuse_audit_file``: a hard link to the security log's files).
     """
     path = validate_file_path(raw)
     if path is None:
@@ -818,6 +821,8 @@ def safe_read_file_bytes(raw: str) -> bytes | None:
     p = Path(path)
     try:
         with p.open("rb") as fh:
+            if opened is not None:
+                opened(fh.fileno())
             data = fh.read(MAX_FILE_BYTES + 1)
         if len(data) > MAX_FILE_BYTES:
             raise FileTooLargeError(f"File exceeds {MAX_FILE_BYTES // (1024 * 1024)} MB safety cap")

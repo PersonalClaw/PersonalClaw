@@ -1292,9 +1292,25 @@ def _lock_sites(trees: dict[str, ast.AST]) -> int:
     )
 
 
+#: The locks taken on a file opened another way, each with why no link at its name is followed and
+#: no file is emptied by the open.
+LOCKS_OPENED_APART = {
+    "_launch_lock.py::main": "opened with O_NOFOLLOW; it runs by its own path, without the package",
+    "sel_intake.py::_end_launch": "opened with O_NOFOLLOW, from the locks folder's own descriptor",
+    "dashboard/session_store.py::_read_key": "opened with O_NOFOLLOW, to read, and then refused "
+    "unless it is a regular file",
+    "dashboard/session_store.py::_write_key": "opened with O_NOFOLLOW and without O_TRUNC, and "
+    "then refused unless it is a regular file",
+}
+
+
 def test_every_lock_in_the_home_is_opened_by_open_lock():
     trees = _lock_trees()
-    strays = [site for rel, tree in trees.items() for site in lock_strays(tree, rel)]
+    found = [site for rel, tree in trees.items() for site in lock_strays(tree, rel)]
+    apart = {site.rpartition(":")[0] for site in found}
+    assert set(LOCKS_OPENED_APART) <= apart, "no such lock any more; remove it from the list"
+    strays = [site for site in found if site.rpartition(":")[0] not in LOCKS_OPENED_APART]
+    assert len(found) - len(strays) == len(LOCKS_OPENED_APART), "one of these takes a second lock"
     assert not strays, (
         "these take a lock on a file not opened by durability.home_paths.open_lock, so a link at "
         "the lock's name would be followed (and a lock opened to write empties what it leads to): "

@@ -1288,6 +1288,8 @@ class AcpConnection:
             extra_env=extra_env,
             session_key=session_key,
             channel_id=channel_id,
+            keychain=bool(dialect and dialect.signs_in_through_the_keychain()),
+            state_folder=dialect.keeps_its_state_in() if dialect else "",
         )
         await transport.spawn()
         router = FrameRouter(transport.readline)
@@ -1302,6 +1304,14 @@ class AcpConnection:
         if self._transport is not None:
             return self._transport.is_alive()
         return self._proc is not None and self._proc.returncode is None
+
+    @property
+    def spool_launch(self) -> str:
+        """The launch the process was started as (``AcpProcess.spool_launch``), declared to the
+        tool server of each session opened here as the one-session client declares it; ``""``
+        for a raw ``proc``."""
+        launch = getattr(self._transport, "spool_launch", "")
+        return launch if isinstance(launch, str) else ""
 
     async def _write(self, obj: dict) -> None:
         data = __import__("json").dumps(obj) + "\n"

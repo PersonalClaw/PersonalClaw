@@ -409,18 +409,29 @@ def home_fingerprint(home: Path | str) -> str:
     return hashlib.sha256(str(Path(home).expanduser().resolve()).encode("utf-8")).hexdigest()[:16]
 
 
-def _home_secret(home: Path) -> str:
-    """The local secret *home* holds, or ``""``."""
+def _home_secret(home: Path, name: str = ".local_secret") -> str:
+    """The secret *home* holds in *name* (the local secret, else ``.internal_secret``), or
+    ``""``."""
     try:
-        return (Path(home) / ".local_secret").read_text(encoding="utf-8").strip()
+        return (Path(home) / name).read_text(encoding="utf-8").strip()
     except OSError:
         return ""
 
 
-def answers_as_this_home(secret: str) -> Callable[..., dict[str, Any]]:
+def write_the_secrets(home: Path | str, local: str, internal: str) -> None:
+    """Write the two secrets a gateway of *home* writes as it starts: the local one, which signs
+    the owner in, and the internal one, which its children send on its internal routes. Two
+    values, as a real gateway draws them."""
+    assert local != internal, "a gateway never writes one value to both"
+    (Path(home) / ".local_secret").write_text(local, encoding="utf-8")
+    (Path(home) / ".internal_secret").write_text(internal, encoding="utf-8")
+
+
+def answers_as_this_home(secret: str, internal: str = "") -> Callable[..., dict[str, Any]]:
     """A stand-in for ``home_gateway._healthz``: this home's gateway, holding the local secret
-    *secret*, answering each identity read with its fingerprint and the proof the read's nonce asks
-    for (``home_gateway.gateway_proof``), as the real ``/api/healthz`` does. No socket is opened."""
+    *secret* (and the internal one, *internal*), answering each identity read with its fingerprint
+    and the proofs the read's nonce asks for (``home_gateway.gateway_proof``, ``proof`` and
+    ``internal_proof``), as the real ``/api/healthz`` does. No socket is opened."""
 
     def _healthz(port: int, *, attempts: int = 1, nonce: str = "") -> dict[str, Any]:
         from personalclaw import home_gateway
@@ -432,6 +443,14 @@ def answers_as_this_home(secret: str) -> Callable[..., dict[str, Any]]:
         }
         if nonce and secret:
             said["proof"] = home_gateway.gateway_proof(secret, nonce, port, address="127.0.0.1")
+        if nonce and internal:
+            said["internal_proof"] = home_gateway.gateway_proof(
+                internal,
+                nonce,
+                port,
+                address="127.0.0.1",
+                context=home_gateway.INTERNAL_PROOF_CONTEXT,
+            )
         return said
 
     return _healthz
@@ -494,14 +513,17 @@ def gateway_stand_in(
     *,
     routes: Mapping[tuple[str, str], Route] | None = None,
     local_secret: str = "",
+    internal_secret: str = "",
 ) -> Iterator[GatewayStandIn]:
     """A gateway of *home*: ``GET /api/healthz`` answers as that home's gateway does (``status``,
-    ``pid``, and ``home_id``, its fingerprint; and the proof a read with a nonce asks for,
-    ``home_gateway.gateway_proof``, made with *local_secret*, else with the secret the home holds,
-    when there is one), and every other request is answered from
-    *routes*, by ``(method, path)``, else 404. *local_secret* is the secret the gateway's own
-    handlers check (``app["local_secret"]``), for a route that is one of them. Every request is
-    recorded, its headers by lower-case name, before it is answered.
+    ``pid``, and ``home_id``, its fingerprint; and the proofs a read with a nonce asks for,
+    ``home_gateway.gateway_proof``: ``proof`` made with *local_secret*, else with the local secret
+    the home holds, and ``internal_proof`` made with *internal_secret*, else with the internal
+    secret the home holds, each when there is one), and every other request is answered from
+    *routes*, by ``(method, path)``, else 404. *local_secret* and *internal_secret* are the
+    secrets the gateway's own handlers check (``app["local_secret"]``, ``app["internal_secret"]``),
+    for a route that is one of them. Every request is recorded, its headers by lower-case name,
+    before it is answered.
     """
     from aiohttp import web
 
@@ -524,9 +546,19 @@ def gateway_stand_in(
         # The secret it proves it holds: the one it was given, else the one its home holds, as a
         # gateway holds the secret it wrote there when it started.
         held = local_secret or _home_secret(home)
-        if held and home_gateway.is_nonce(nonce):
+        internal = internal_secret or _home_secret(home, ".internal_secret")
+        if home_gateway.is_nonce(nonce):
             port = request.transport.get_extra_info("sockname")[1]
-            said["proof"] = home_gateway.gateway_proof(held, nonce, port, address="127.0.0.1")
+            if held:
+                said["proof"] = home_gateway.gateway_proof(held, nonce, port, address="127.0.0.1")
+            if internal:
+                said["internal_proof"] = home_gateway.gateway_proof(
+                    internal,
+                    nonce,
+                    port,
+                    address="127.0.0.1",
+                    context=home_gateway.INTERNAL_PROOF_CONTEXT,
+                )
         return web.json_response(said)
 
     table: dict[tuple[str, str], Route] = {("GET", "/api/healthz"): healthz, **(routes or {})}
@@ -554,6 +586,7 @@ def gateway_stand_in(
 
     app = web.Application()
     app["local_secret"] = local_secret
+    app["internal_secret"] = internal_secret
     app.router.add_route("*", "/{tail:.*}", answer)
     loop = asyncio.new_event_loop()
     runner = web.AppRunner(app)

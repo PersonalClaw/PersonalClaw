@@ -14,12 +14,12 @@ code for pairing another device — the store keeps only its hash, so it cannot 
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import os
 import sys
 from typing import Any
 
-from personalclaw import session_keys
 from personalclaw.auth import credentials as creds
 from personalclaw.cli_output import explain, print_json
 from personalclaw.security import terminal_text
@@ -238,7 +238,14 @@ def _revoke_cmd(args) -> int:
     try:
         gateway = home_gateway.reach(getattr(args, "port", None))
     except home_gateway.NoGatewayRunning:
-        _sessions_here().revoke_all_sessions()
+        if not _sessions_here().revoke_all_sessions():
+            print(
+                "❌ Nothing was revoked: the session store couldn't be saved. Fix: check that the "
+                "disk has space and that PersonalClaw's home folder can be written, then run "
+                "this again.",
+                file=sys.stderr,
+            )
+            return 1
         print("✅ Revoked every stored session (no gateway was running).")
         print("   Your password and 2FA enrollment are untouched.")
         return 0
@@ -249,6 +256,10 @@ def _revoke_cmd(args) -> int:
         status, answer = gateway.post("/api/logout", {}, secret_header="X-Local-Secret")
     except home_gateway.GatewayError as exc:
         print(f"❌ {terminal_text(str(exc))} Nothing was revoked.", file=sys.stderr)
+        return 1
+    error = answer.get("error")
+    if isinstance(error, dict) and error.get("code") == "sign_out_unsaved":
+        print(f"❌ {terminal_text(home_gateway.error_text(answer, status))}", file=sys.stderr)
         return 1
     if status != 200 or not answer.get("ok"):
         print(
@@ -271,11 +282,6 @@ def _sessions_here() -> Any:
     return token_auth
 
 
-#: The work ``personalclaw auth rotate-key`` names on its call to the gateway: your own command,
-#: made at this computer, which is no chat's, job's or app's (``session_keys.CLI``).
-ROTATE_KEY_WORK = session_keys.CLI.key("auth-rotate-key")
-
-
 def _rotate_key_cmd(args) -> int:
     """``personalclaw auth rotate-key`` — replace the key every sign-in is signed with.
 
@@ -286,9 +292,9 @@ def _rotate_key_cmd(args) -> int:
     **Routed through the RUNNING gateway**, for the reason ``auth revoke --all`` is: it holds the
     key and every live session in memory, so a key written from another process would leave it
     signing and accepting with the old one until it restarted. It goes to this home's gateway
-    (``home_gateway.reach``) with the local secret (``/api/auth/rotate-key`` is a mixed internal
-    path). With no gateway of this home running there is nothing holding the old key, so it is
-    replaced here; a port named that is not this home's gateway changes nothing.
+    (``home_gateway.reach``) signed in as the owner with the local secret
+    (``HomeGateway.sign_in``). With no gateway of this home running there is nothing holding the
+    old key, so it is replaced here; a port named that is not this home's gateway changes nothing.
     """
     from personalclaw import home_gateway
 
@@ -300,17 +306,43 @@ def _rotate_key_cmd(args) -> int:
         print(f"❌ {terminal_text(str(exc))} Nobody was signed out.", file=sys.stderr)
         return 1
     if gateway is None:
-        signed_out = _sessions_here().rotate_signing_key(actor="cli")
-    else:
+        sessions = _sessions_here()
         try:
+            signed_out = sessions.rotate_signing_key(actor="cli")
+        except sessions.KeyNotReplaced as exc:
+            print(
+                f"❌ Every sign-in was signed out ({exc.signed_out} ended), but the new key "
+                "couldn't be written, so the old key still signs new sign-ins: "
+                f"{terminal_text(str(exc))}",
+                file=sys.stderr,
+            )
+            return 1
+        except OSError as exc:
+            print(
+                "❌ The key could not be replaced, so nobody was signed out: "
+                f"{terminal_text(str(exc))}",
+                file=sys.stderr,
+            )
+            return 1
+    else:
+        token = ""
+        try:
+            token = str(gateway.sign_in("1m").get("token") or "")
             status, answer = gateway.post(
                 "/api/auth/rotate-key",
                 {"confirm": True},
-                secret_header="X-Internal-Secret",
-                work=ROTATE_KEY_WORK,
+                secret_header="X-Local-Secret",
+                bearer=token,
             )
         except home_gateway.GatewayError as exc:
+            _sign_out_after_no_rotation(gateway, token)
             print(f"❌ {terminal_text(str(exc))} Nobody was signed out.", file=sys.stderr)
+            return 1
+        if status != 200:
+            _sign_out_after_no_rotation(gateway, token)
+        error = answer.get("error")
+        if isinstance(error, dict) and error.get("code") == "key_not_replaced":
+            print(f"❌ {terminal_text(home_gateway.error_text(answer, status))}", file=sys.stderr)
             return 1
         if status != 200 or not answer.get("ok"):
             print(
@@ -322,10 +354,23 @@ def _rotate_key_cmd(args) -> int:
         signed_out = int(answer.get("signed_out") or 0)
     ended = f"{signed_out} sign-in{'' if signed_out == 1 else 's'}"
     print(f"✅ Replaced the sign-in key and signed everyone out ({ended} ended).")
-    print("   Every browser, paired device and token is told why the next time it connects.")
-    print("   Integration tokens are separate and keep working. To sign this computer's browser")
-    print("   back in, run `personalclaw token` and open the link it prints.")
+    print("   Every browser, paired device and sign-in token is told why the next time it")
+    print("   connects. Integration tokens are separate and keep working, and so do the webhook")
+    print("   token and webhook sender tokens. To sign this computer's browser back in, run")
+    print("   `personalclaw token` and open the link it prints.")
     return 0
+
+
+def _sign_out_after_no_rotation(gateway: Any, token: str) -> None:
+    """End the minute-long sign-in *token* that rotate-key made, once the gateway did not answer
+    the rotation with a 200 (``POST /api/auth/logout`` ends the one session it names). Best
+    effort: a gateway that cannot be asked keeps it until it expires."""
+    from personalclaw import home_gateway
+
+    if not token:
+        return
+    with contextlib.suppress(home_gateway.GatewayError):
+        gateway.post("/api/auth/logout", {}, secret_header="X-Local-Secret", bearer=token)
 
 
 def _totp_cmd(args) -> int:

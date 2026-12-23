@@ -934,9 +934,11 @@
         "mobile/www/index.html",
         "mobile/www/shell/boot.mjs",
         "mobile/www/shell/network.mjs",
+        "mobile/www/shell/notice.js",
         "mobile/www/shell/registry.mjs",
         "mobile/www/shell/safeArea.mjs",
-        "mobile/www/shell/shell.css"
+        "mobile/www/shell/shell.css",
+        "mobile/www/shell/started.mjs"
       ]
     },
     {
@@ -1307,6 +1309,18 @@
       "files": [
         "tests/fixtures/apksigner/print-certs-35.0.0.txt",
         "tests/fixtures/apksigner/print-certs-37.0.0.txt"
+      ]
+    },
+    {
+      "id": "aapt2-manifest-fixtures",
+      "source": "Project-authored: what aapt2 dump xmltree --file AndroidManifest.xml printed, under Android build-tools 35.0.0, for the project's own unsigned release APK, before and after its copy hook turned cleartext traffic off (the merged manifest's elements and attributes, no secret), for tests/test_check_android_release.py",
+      "version": "repository-revision",
+      "license": "MIT",
+      "ownership": "project-owned",
+      "required_notice": "LICENSE",
+      "files": [
+        "tests/fixtures/aapt2/manifest-xmltree-35.0.0-before.txt",
+        "tests/fixtures/aapt2/manifest-xmltree-35.0.0.txt"
       ]
     },
     {

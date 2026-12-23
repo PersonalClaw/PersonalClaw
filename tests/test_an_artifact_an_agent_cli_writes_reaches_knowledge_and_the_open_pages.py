@@ -654,7 +654,7 @@ async def test_the_gateway_reads_what_it_is_told_of_from_its_own_store(tmp_path,
         with written_elsewhere():
             art = store.create(name="Buoy log", content="Red buoy relit at dawn.", kind="markdown")
         assert await gw.found("relit") == []
-        secret = (gw.home / ".local_secret").read_text().strip()
+        secret = (gw.home / ".internal_secret").read_text().strip()
 
         async def tell(slug: str, *, chat: str = CHAT) -> aiohttp.ClientResponse:
             headers = {"X-Internal-Secret": secret}

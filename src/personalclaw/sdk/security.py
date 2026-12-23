@@ -27,16 +27,20 @@ The signed message is::
     <ts>:<METHOD>:<raw_path?query>:<sha256_hex(body)>
 
 with ``ts`` an integer unix second and a ±60s acceptance window. The secret reaches the
-backend via the ``PERSONALCLAW_APP_SECRET`` environment variable (the supervisor mints
-a new one 0600 on disk each time it starts the backend, and injects it). ``/health`` is
-exempt because the gateway watchdog probes it directly, not through the signing proxy.
+backend on the descriptor ``PERSONALCLAW_APP_SECRET_FD`` names (its standard input): the
+supervisor mints a new one in memory each time it starts the backend and writes it there once,
+and the middleware reads it once. ``/health`` is exempt because the gateway watchdog probes it
+directly, not through the signing proxy.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hmac
 import os
+import stat
 import sys
+import threading
 import time
 from collections.abc import Awaitable, Callable, Iterable
 
@@ -44,6 +48,7 @@ from aiohttp import web
 
 from personalclaw.proxy_signature import (  # noqa: F401
     PROXY_SIGNATURE_HEADER,
+    SECRET_FD_ENV,
     build_signing_string,
     hmac_hex,
     sign_proxy_request,
@@ -64,11 +69,73 @@ __all__ = [
 # Acceptance window in seconds either side of ``now`` — a captured signature replayed
 # after this many seconds is refused.
 PROXY_SIGNATURE_WINDOW_SECS = 60
-# Environment variable the supervisor injects the per-app secret into.
+# Environment variable an explicitly set per-app secret is read from.
 APP_SECRET_ENV = "PERSONALCLAW_APP_SECRET"
 # Path(s) exempt from signature: the gateway watchdog probes the backend's health
 # endpoint directly (not through the signing proxy), so it must not require a signature.
 _DEFAULT_EXEMPT: frozenset[str] = frozenset({"/health"})
+#: The most of the handed descriptor read: a secret is 65 bytes.
+_HANDED_MAX = 4096
+#: What the handed descriptor gave: the secret, or ``""`` and why it gave none. ``None`` until
+#: the descriptor is read.
+_handed: tuple[str, str] | None = None
+_handed_lock = threading.Lock()
+
+
+def _handed_secret() -> str:
+    """The secret the supervisor wrote to the descriptor :data:`SECRET_FD_ENV` names, read to
+    its end at the first call and kept; the name then leaves ``os.environ``. ``""`` when no
+    descriptor is named.
+
+    Raises :class:`RuntimeError` when one is named and gives no secret, so a backend never
+    starts with nothing to check its requests against. The message names the descriptor and
+    what it was, never what it held.
+    """
+    global _handed
+    with _handed_lock:
+        if _handed is None:
+            named = os.environ.pop(SECRET_FD_ENV, None)
+            if named is None:
+                return ""
+            _handed = _read_handed(named)
+        secret, refused = _handed
+    if refused:
+        raise RuntimeError(f"personalclaw.sdk: no proxy secret was handed: {refused}")
+    return secret
+
+
+def _read_handed(named: str) -> tuple[str, str]:
+    """The secret on the descriptor numbered *named*, and ``""``; or ``""`` and why none was
+    read. Only a pipe or a socket is read: a terminal, a device or a file is left unread."""
+    if not named.isdigit():
+        return "", f"{SECRET_FD_ENV} is not a descriptor number"
+    fd = int(named)
+    try:
+        mode = os.fstat(fd).st_mode
+    except OSError:
+        return "", f"descriptor {fd} is not open"
+    if not (stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode)):
+        return "", f"descriptor {fd} is not a pipe or a socket"
+    secret = _read_to_end(fd)
+    return (secret, "") if secret else ("", f"descriptor {fd} held no secret")
+
+
+def _read_to_end(fd: int) -> str:
+    """What *fd* holds up to its end (at most :data:`_HANDED_MAX` bytes), stripped; ``""`` on an
+    error. *fd* is then left reading nothing."""
+    data = b""
+    try:
+        while len(data) <= _HANDED_MAX and (chunk := os.read(fd, _HANDED_MAX)):
+            data += chunk
+    except OSError:
+        data = b""
+    with contextlib.suppress(OSError):
+        null = os.open(os.devnull, os.O_RDONLY)
+        try:
+            os.dup2(null, fd)
+        finally:
+            os.close(null)
+    return data.decode("ascii", "replace").strip() if len(data) <= _HANDED_MAX else ""
 
 
 def _verify(
@@ -121,9 +188,12 @@ def require_proxy_signature(
 
     Behavior:
 
-    - The secret is read from ``PERSONALCLAW_APP_SECRET`` at construction (override via
-      ``secret`` for tests). If no secret is present, EVERY non-exempt request is refused
-      (a backend with no verifiable caller serves nothing).
+    - The secret is read at construction from the descriptor ``PERSONALCLAW_APP_SECRET_FD``
+      names, once per process, else from ``PERSONALCLAW_APP_SECRET`` (override via
+      ``secret`` for tests). A named descriptor that gives no secret (not a pipe or a socket,
+      closed, or empty) raises :class:`RuntimeError` here, so the backend does not start. If no
+      secret is present otherwise, EVERY non-exempt request is refused (a backend with no
+      verifiable caller serves nothing).
     - The raw request body is read once and stashed on ``request["body_bytes"]`` so a
       route handler reads it from there rather than consuming the single-read stream a
       second time — the ONE body-read mechanism shared with the app's ``_json`` helper.
@@ -133,7 +203,9 @@ def require_proxy_signature(
       mismatched signature returns ``401`` and the route body never runs. The compare is
       constant-time (:func:`hmac.compare_digest`).
     """
-    resolved_secret = secret if secret is not None else os.environ.get(APP_SECRET_ENV, "")
+    resolved_secret = (
+        secret if secret is not None else _handed_secret() or os.environ.get(APP_SECRET_ENV, "")
+    )
     exempt = frozenset(exempt_paths)
 
     @web.middleware
@@ -150,7 +222,7 @@ def require_proxy_signature(
             return await handler(request)
 
         if not resolved_secret:
-            _deny(request, "no app secret in environment")
+            _deny(request, "no app secret")
             return web.json_response({"error": "unauthorized"}, status=401)
 
         provided = request.headers.get(PROXY_SIGNATURE_HEADER, "")

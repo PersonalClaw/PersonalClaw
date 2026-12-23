@@ -276,6 +276,24 @@ HTTP_ERROR_CODES: dict[str, str] = {
     # ── an automation client's session (dashboard/device_scopes.py) ──
     "device_scope_refused": "This automation client's scope doesn't include this.",
     "device_unknown": "No such paired device.",
+    "sign_out_unsaved": (
+        "Nobody was signed out: the sign-out couldn't be saved, so every device it named is still "
+        "signed in. Fix: check that the disk has space and that PersonalClaw's home folder can be "
+        "written, then try again."
+    ),
+    "key_not_replaced": (
+        "Every sign-in was signed out, but the new sign-in key couldn't be written, so the old key "
+        "still signs new sign-ins. Fix: check that the disk has space and that PersonalClaw's home "
+        "folder can be written, then replace the key again."
+    ),
+    "device_pair_unsaved": (
+        "This device couldn't be paired: its sign-in couldn't be saved, and the pairing code is "
+        "used up. Start a new pairing code once PersonalClaw can save again."
+    ),
+    "session_store_unread": (
+        "PersonalClaw couldn't read its session store, so it signed nothing in. Fix: check that "
+        "file's owner and permissions, or move it aside, which signs every device out."
+    ),
     # Settings → Devices → Integrations: the token was already revoked, or was replaced.
     "integration_unknown": (
         "That integration token is no longer listed: it was already revoked, or replaced."
@@ -1623,6 +1641,11 @@ HTTP_ERROR_CODES: dict[str, str] = {
     "store_unreadable": (
         "A file this needs could not be read, so nothing was written to it; it is kept as it was."
     ),
+    # ── a busy skills library (skills.loader.SkillsLibraryBusy, answered for every route by
+    #    dashboard/request_boundary.py) ──
+    # 409: the skills library's lock stayed held by another writer past its deadline, so nothing
+    # was written. The message says only that the library is busy and to try again in a moment.
+    "skills_library_busy": "The skills library is busy. Try again in a moment.",
     # ── a chat's numbered mode picks (dashboard/chat_handlers.py stale_pick) ──
     # 409: a permission or task mode pick numbered no higher than the last one the chat took on
     # that control, so it is older than the mode the chat is in and nothing changed. The error's

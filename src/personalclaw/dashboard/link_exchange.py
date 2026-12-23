@@ -16,13 +16,17 @@ The exchange mints a NEW, bound session for the browser (:mod:`sign_in_pair`); i
 link itself to the browser as its cookie. Its lifetime is what's left of the link's, so a channel's
 one-hour link gives a one-hour sign-in. In order:
 
-1. every refusal: an app's link (it only narrows), a link with nothing left of its life, and a
-   startup link another browser already opened (``try_consume``);
+1. every refusal: an app's link (it only narrows), a link with nothing left of its life, an
+   earlier start's link this gateway owed its ending and has now saved it
+   (``token_auth.retry_owed_endings``), and a startup link another browser already opened
+   (``try_consume``);
 2. the mint, which doesn't count the sign-in it replaces against the browser limit;
 3. the answer;
-4. only once the answer stands: the replaced sign-in's pushes move to the minted one, the replaced
-   sign-in ends, and a startup link's own session ends (``END_LINK_OPENED``), so one exchange
-   leaves one live session.
+4. only once the answer stands: a startup link's own session ends (``END_LINK_OPENED``), then the
+   replaced sign-in ends and its pushes move to the minted one, so one exchange leaves one live
+   session. An ending the store can't take ends nothing: the minted sign-in is taken back, and
+   the browser is refused (:data:`LINK_NOT_FINISHED`), as it is before any of this when the
+   store can't say what kind of link it is.
 
 A failed answer delivered nothing, so it ends only the minted sign-in: the browser keeps the
 sign-in and the pushes it had, and a startup link it spent can be opened again.
@@ -35,6 +39,7 @@ counts once.
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -46,11 +51,21 @@ from personalclaw.dashboard import token_auth as ta
 from personalclaw.dashboard.pair_refusals import link_opened_notice
 from personalclaw.dashboard.sign_in_pair import PAIR_HEADER, bound, serves_the_shell
 
+logger = logging.getLogger(__name__)
+
 #: Where the dashboard's own fetch exchanges a link (``web/src/lib/freshSignIn.ts``).
 FETCH_EXCHANGE_PATH = "/api/auth/session"
 
 Adopt = Callable[[web.Request, Any], None]
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
+
+#: What a browser is told when an ending its sign-in needed couldn't be saved (``ta.sign_out``).
+LINK_NOT_FINISHED = (
+    "This link couldn’t finish signing you in: PersonalClaw couldn’t save the change, so nothing "
+    "changed for this browser. Fix: check that the disk has space and that PersonalClaw’s home "
+    "folder can be written, then open the link again, or get a new one."
+)
+REFUSED_NOT_FINISHED = "sign_in_not_finished"
 
 
 def exchange_point(request: web.Request) -> str:
@@ -145,13 +160,28 @@ async def open_link(
         return resp
 
     link_nonce = ta.token_nonce(token)
-    record = load_session_records().get(link_nonce)
-    issuer = record.issuer if record is not None else ISSUER_UNKNOWN
     left = session_end - time.time()
     remaining = max(1, int(left))
     if credentials.app or left <= 0:
         ta._log_auth(request, user_id, "denied", "a link that signs no browser in")
         return ta._deny(request, "link refused", notice=ta.not_signed_in_notice())
+    try:
+        # Strict: read as empty, a startup link would pass for one of no kind, which is never
+        # spent and never ends.
+        record = load_session_records(strict=True).get(link_nonce)
+    except OSError as exc:
+        logger.warning("could not read the session store to open a link (%s)", type(exc).__name__)
+        return _not_finished(request, user_id)
+    issuer = record.issuer if record is not None else ISSUER_UNKNOWN
+    if issuer == ta.ISSUER_STARTUP and ta.owes_an_ending(link_nonce):
+        # An earlier start's link this gateway couldn't retire. Retired now if the store can take
+        # it, then refused as the store says; if it still can't, the link's own ending below fails.
+        ta.retry_owed_endings()
+        if not ta.owes_an_ending(link_nonce):
+            ta._log_auth(request, user_id, "denied", "an earlier start's link")
+            notice = ta.ended_notice(link_nonce) or ta.not_signed_in_notice()
+            refused = ta._deny(request, "link retired", notice=notice)
+            return await _as_the_cookie(request, handler, port, adopt, refused)
     if issuer == ta.ISSUER_STARTUP and not ta.try_consume(token, session_end):
         ta._log_auth(request, user_id, "denied", "startup link already opened")
         refused = ta._deny(request, "link opened", notice=link_opened_notice())
@@ -178,12 +208,28 @@ async def open_link(
     if resp.status >= 400:
         _take_back(minted, token if startup else "")
         return resp
-    if previous:
-        ta._keep_the_browser_s_pushes(previous, minted.nonce)
-        ta.sign_out([previous], ta.END_REPLACED, actor=user_id or "owner")
     if startup:
-        ta.sign_out([link_nonce], ta.END_LINK_OPENED, actor=user_id or "owner")
-    else:
+        # The link ends before the sign-in it replaces, so that each ending the store can't take
+        # ends nothing: here the browser keeps the sign-in it had, and the link opens again later.
+        try:
+            ta.sign_out([link_nonce], ta.END_LINK_OPENED, actor=user_id or "owner")
+        except OSError:
+            logger.warning("could not save the end of the startup link opened", exc_info=True)
+            _take_back(minted, token)
+            return _not_finished(request, user_id)
+    if previous:
+        try:
+            ta.sign_out(
+                [previous], ta.END_REPLACED, actor=user_id or "owner", pushes_to=minted.nonce
+            )
+        except OSError:
+            # The store couldn't take the ending, so it ended nothing: the sign-in this one
+            # replaces still works everywhere and keeps its pushes. The new one isn't handed out,
+            # and a startup link it opened stays ended, as the store says.
+            logger.warning("could not save the end of the sign-in a link replaces", exc_info=True)
+            _take_back(minted, "")
+            return _not_finished(request, user_id)
+    if not startup:
         # The link stays a token beside the browser's sign-in: its row says that browser opened it.
         from personalclaw.dashboard.session_store import note_link_opened
 
@@ -201,7 +247,20 @@ def _take_back(minted: Any, startup_link: str) -> None:
     which stays ended."""
     if startup_link:
         ta.release_consumed(startup_link)
-    ta.sign_out([minted.nonce], ta.END_SIGNED_OUT, actor="system")
+    ta.take_back(minted.nonce)
+
+
+def _not_finished(request: web.Request, user_id: str) -> web.Response:
+    """The refusal of a link whose sign-in couldn't be finished, made as every refusal here is."""
+    ta._log_auth(request, user_id, "denied", "an ending the sign-in needed wasn't saved")
+    notice = ta.SignedOutNotice(
+        code=ta.ERR_SESSION_REQUIRED,
+        reason=REFUSED_NOT_FINISHED,
+        at=time.time(),
+        message=LINK_NOT_FINISHED,
+        heading="This link couldn’t sign you in",
+    )
+    return ta._deny(request, "sign-in not finished", notice=notice)
 
 
 def _deliver(

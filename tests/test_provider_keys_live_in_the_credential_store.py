@@ -334,4 +334,7 @@ def test_a_provider_cannot_be_saved_naming_an_apps_key(name, monkeypatch):
     rows = [e for e in sel().recent(200) if e.get("resources") == f"secret:{app_key}"]
     assert len(rows) == 2, rows
     assert all(r["caller_identity"] == "core" and r["outcome"] == "denied" for r in rows)
-    assert token not in json.dumps(sel().recent(500)), "a refused value reached the security log"
+    # The rows as written: `recent` masks what it hands out, so only these show the value was
+    # never logged.
+    written = json.dumps(sel()._stored_rows(500))
+    assert token not in written, "a refused value reached the security log"

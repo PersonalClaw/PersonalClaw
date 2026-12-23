@@ -76,14 +76,25 @@ def _described(row: dict) -> str:
     return ", ".join(parts)
 
 
-def _unreadable(exc: Exception) -> web.Response:
-    return json_error(
-        "model_rates_unreadable",
-        message=(
+def _unreadable(request: web.Request, exc: Exception) -> web.Response:
+    """The answer to a settings file the prices can't be read from: its own sentence, which names
+    the file, to this machine only (``request_boundary.answer_unread``)."""
+    from personalclaw.dashboard.request_boundary import answer_unread
+
+    return answer_unread(
+        request,
+        exc,
+        code="model_rates_unreadable",
+        status=409,
+        file="config.json",
+        here=(
             f"{exc}, so no price you set is in effect. Saving here would replace what it holds: "
             "fix the file first."
         ),
-        status=409,
+        then=(
+            "No price you set is in effect, and saving here would replace what it holds: fix "
+            "the file first."
+        ),
     )
 
 
@@ -117,7 +128,7 @@ async def api_model_rate_put(request: web.Request) -> web.Response:
     try:
         set_rate(key, row)
     except RatesUnreadable as exc:
-        return _unreadable(exc)
+        return _unreadable(request, exc)
     except (OSError, ConfigWriteError):
         return _unsaved(key, "saved")
     _sel().log_api_access(
@@ -142,7 +153,7 @@ async def api_model_rate_delete(request: web.Request) -> web.Response:
     try:
         removed = clear_rate(key)
     except RatesUnreadable as exc:
-        return _unreadable(exc)
+        return _unreadable(request, exc)
     except (OSError, ConfigWriteError):
         return _unsaved(key, "reset")
     if not removed:

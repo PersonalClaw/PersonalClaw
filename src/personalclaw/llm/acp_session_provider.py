@@ -378,11 +378,19 @@ async def open_acp_session_provider(
     ``mcp_servers`` defaults to the ``personalclaw-core`` server
     rather than to nothing: this parameter existed with no supplier, so the
     concurrent path opened every session with an empty ``mcpServers`` exactly like the
-    one-session path did. Pass ``[]`` to open a session with no MCP servers at all.
+    one-session path did. Pass ``[]`` to open a session with no MCP servers at all. The default
+    declares the launch the connection's process was started as (``AcpConnection.spool_launch``),
+    as the one-session client does, so the server writes the security log's spool in its own
+    folder there.
     """
     from personalclaw.acp.mcp_servers import core_mcp_servers
 
-    servers = mcp_servers if mcp_servers is not None else core_mcp_servers(session_key=session_key)
+    if mcp_servers is not None:
+        servers = mcp_servers
+    else:
+        # A connection with no process launch (a test's stand-in) declares none.
+        launch = getattr(connection, "spool_launch", "")
+        servers = core_mcp_servers(session_key=session_key, spool_launch=launch)
     session = await connection.new_session(
         {"cwd": str(cwd), "mcpServers": servers},
         session_files_dir=session_files_dir,

@@ -8,7 +8,10 @@ versionCode.
 The outputs are what ``aapt2 dump badging`` and ``apksigner verify --verbose --print-certs``
 (build-tools 35.0.0) printed for v0.4.5's published APK, cut to the lines the check reads and
 their neighbours, and apksigner's whole output from build-tools 35.0.0 and 37.0.0 as the sign
-job's rail records it: certificate digests and a DN, no secret.
+job's rail records it: certificate digests and a DN, no secret. The built manifests are what
+``aapt2 dump xmltree --file AndroidManifest.xml`` (build-tools 35.0.0) printed for the app's
+release build: ``MANIFEST`` stamped at 0.4.6, with the copy hook that turns cleartext traffic off,
+and ``BEFORE`` unstamped, from before that hook.
 """
 
 from __future__ import annotations
@@ -80,6 +83,30 @@ THROWAWAY_37 = "3e1a81d7720b5fc2c6eafed21afd96209975d75931b37ab2768ed0b581276056
 CERTS_37 = CERTS_37_THROWAWAY.replace(THROWAWAY_37, PINNED)
 #: A debug key's DN.
 CERTS_DEBUG = CERTS_045.replace("CN=PersonalClaw", "C=US, O=Android, CN=Android Debug")
+#: The app's built manifest, every library's merged in: the release build's, its
+#: ``<application>`` with cleartext traffic off, and one from before the copy hook turned it off,
+#: whose ``<application>`` sets no ``usesCleartextTraffic``.
+_TREES = Path(__file__).resolve().parent / "fixtures" / "aapt2"
+MANIFEST = (_TREES / "manifest-xmltree-35.0.0.txt").read_text(encoding="utf-8")
+BEFORE = (_TREES / "manifest-xmltree-35.0.0-before.txt").read_text(encoding="utf-8")
+_ANDROID = "A: http://schemas.android.com/apk/res/android:"
+#: An attribute line of that ``<application>``, and one of its activity's.
+_BACKUP = f"        {_ANDROID}allowBackup(0x01010280)=true\n"
+_ACTIVITY = (
+    f'            {_ANDROID}name(0x01010003)="dev.personalclaw.companion.MainActivity"'
+    ' (Raw: "dev.personalclaw.companion.MainActivity")\n'
+)
+#: The attribute the copy hook sets on the ``<application>``, and its opposite.
+OFF = "usesCleartextTraffic(0x010104ec)=false"
+ON = "usesCleartextTraffic(0x010104ec)=true"
+
+
+def _manifest_with(attribute: str, tree: str = BEFORE, after: str = _BACKUP) -> str:
+    """*tree* with *attribute* (``name(id)=value``) on the element of the attribute line
+    *after*, just after that line."""
+    assert tree.count(after) == 1, after
+    indent = after[: len(after) - len(after.lstrip())]
+    return tree.replace(after, f"{after}{indent}{_ANDROID}{attribute}\n")
 
 
 def test_the_pin_is_the_certificate_the_published_045_apk_reads_with():
@@ -183,14 +210,18 @@ def test_the_last_published_release_is_the_highest_below_this_one(capsys):
 # ── the command, with tools that print the recorded outputs ────────────────────────────────────
 
 
-def _tool(tmp_path: Path, name: str, text: str) -> Path:
+def _tool(tmp_path: Path, name: str, text: str, tree: str = MANIFEST) -> Path:
     """A stand-in for *name* that prints *text* for any APK, and for a ``published`` one what
-    ``$PUBLISHED_<NAME>`` names."""
+    ``$PUBLISHED_<NAME>`` names; asked for the built manifest, ``aapt2`` prints *tree*."""
     out = tmp_path / f"{name}.out"
     out.write_text(text, encoding="utf-8")
+    manifest = tmp_path / f"{name}.manifest"
+    manifest.write_text(tree, encoding="utf-8")
     path = tmp_path / name
     path.write_text(
         "#!/bin/sh\n"
+        f'if [ "$1 $2 $3 $4" = "dump xmltree --file AndroidManifest.xml" ]; then'
+        f' cat "{manifest}"; exit; fi\n'
         f'for a in "$@"; do last="$a"; done\n'
         f'case "${{last##*/}}" in published*) cat "$PUBLISHED_{name.upper()}" ;;'
         f' *) cat "{out}" ;; esac\n'
@@ -245,6 +276,7 @@ def test_the_command_passes_the_release_and_says_what_it_read(tmp_path, monkeypa
     assert "dev.personalclaw.companion 0.4.6 (400699)" in out.out
     assert PINNED in out.out and "400599" in out.out
     assert "the last published APK's, which the same key signed" in out.out
+    assert "cleartext traffic off and no network security config in its manifest" in out.out
 
 
 def test_the_command_reads_the_key_on_the_published_apk_too(tmp_path, monkeypatch, capsys):
@@ -263,6 +295,44 @@ def test_the_command_reads_the_key_on_the_published_apk_too(tmp_path, monkeypatc
     assert rc == 1
     errors = [line for line in out.out.splitlines() if line.startswith("::error")]
     assert any("the last published APK: " in e and "6f6f" in e for e in errors), out.out
+
+
+# closest: test_an_apk_that_is_not_the_releases_app_at_its_version_is_refused; not extended because
+# that reads what aapt2's badging says, and this reads the built manifest's attributes
+@pytest.mark.parametrize(
+    ("tree", "said"),
+    [
+        (BEFORE, "sets no android:usesCleartextTraffic"),
+        (_manifest_with(ON), "sets android:usesCleartextTraffic=true"),
+        (MANIFEST.replace(OFF, OFF.replace("=false", "=(type 0x12)0x0")), "=(type 0x12)0x0"),
+        (_manifest_with(OFF, after=_ACTIVITY), "sets no android:usesCleartextTraffic"),
+        (_manifest_with(ON, MANIFEST), "sets android:usesCleartextTraffic=true, false"),
+        (
+            _manifest_with("networkSecurityConfig(0x01010527)=@0x7f110002", MANIFEST),
+            "android:networkSecurityConfig=@0x7f110002",
+        ),
+        (MANIFEST + "      E: application (line=99)\n", "2 application elements"),
+    ],
+    ids=[
+        "today's release build, which sets nothing",
+        "cleartext allowed, as a debug-only override that reached the release would",
+        "a value aapt2 printed another way",
+        "off on an activity, not the application",
+        "named twice",
+        "a network security config beside it",
+        "two applications",
+    ],
+)
+def test_a_manifest_that_does_not_turn_cleartext_traffic_off_is_refused(tree, said):
+    # Android 7.0 to 8.1 allow cleartext unless the app turns it off, and WebView honours the
+    # attribute for an app targeting API level 26 or later, as this one does; a network security
+    # config would make Android ignore it.
+    assert check.manifest_problems(MANIFEST) == []
+    problems = check.manifest_problems(tree)
+    assert len(problems) == 1 and said in problems[0], problems
+    assert check.manifest_problems(BADGING_046) == [
+        "aapt2 printed no application element: it read no manifest"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -299,6 +369,10 @@ def test_the_identity_command_reads_the_built_apk(tmp_path, capsys):
     assert check.main(argv) == 0
     assert check.main([*argv[:4], "0.4.5", *argv[5:]]) == 1
     assert "versionName 0.4.6" in capsys.readouterr().out
+    (tmp_path / "before").mkdir()
+    before = _tool(tmp_path / "before", "aapt2", BADGING_046, BEFORE)
+    assert check.main([*argv[:6], str(before)]) == 1
+    assert "sets no android:usesCleartextTraffic" in capsys.readouterr().out
 
 
 def test_last_reads_tags_one_a_line(monkeypatch, capsys):

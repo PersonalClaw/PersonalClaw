@@ -836,7 +836,9 @@ class InternalSecretUnavailable(RuntimeError):
 
 
 def _internal_secret() -> str:
-    """The credential this home's gateway checks on its internal routes (``.local_secret``).
+    """The credential this home's gateway checks on its internal routes, and on nothing else
+    (``owner_only.INTERNAL_SECRET``). The local secret, which signs the owner in, is another file
+    with another value, and no reader here touches it.
 
     The gateway writes a fresh one there each time it starts, and every caller reads it from the
     SAME home, resolved at the call: the gateway itself for its in-process tools, the ``mcp-core``
@@ -847,9 +849,11 @@ def _internal_secret() -> str:
     Raises :class:`InternalSecretUnavailable` when there is none to read. It returned ``""``, and a
     call sent with an empty credential is refused with nothing to say why.
     """
+    from personalclaw.owner_only import INTERNAL_SECRET
+
     home = config_loader.resolve_config_dir()
     try:
-        secret = (home / ".local_secret").read_text(encoding="utf-8").strip()
+        secret = (home / INTERNAL_SECRET).read_text(encoding="utf-8").strip()
     except FileNotFoundError:
         secret = ""
     except OSError as exc:
@@ -1500,12 +1504,13 @@ def _where_it_shows(answer: dict[str, Any]) -> str:
 def _read_attachment(args: dict[str, Any]) -> bytes | tuple[str, ToolFailure]:
     """The bytes ``notify_attachment`` sends, read once and checked; or why it refuses the file, as
     the audit's code and the tool's answer: a control character in its path, a file the file tools
-    hold back for what it is (``file_scope.held_from_reads``: PersonalClaw's own stores, your
-    memory in work that may read none of it), a path no file surface may read or a file too large,
-    a name or a text that carries a secret, a file that is not UTF-8 text. The handler sends
-    exactly the bytes this checked."""
+    hold back for what it is (``file_scope.held_from_reads``: the security log's own files,
+    PersonalClaw's own stores, your memory in work that may read none of it), one of the security
+    log's files by what the opened file is on disk (``file_scope.refuse_audit_file``), a path no
+    file surface may read or a file too large, a name or a text that carries a secret, a file that
+    is not UTF-8 text. The handler sends exactly the bytes this checked."""
     from personalclaw.file_roots import control_character_in
-    from personalclaw.file_scope import held_from_reads
+    from personalclaw.file_scope import OutOfScope, held_from_reads, refuse_audit_file
     from personalclaw.hooks import FileTooLargeError, safe_read_file_bytes
     from personalclaw.security import redact
 
@@ -1520,9 +1525,11 @@ def _read_attachment(args: dict[str, Any]) -> bytes | tuple[str, ToolFailure]:
     if (held := held_from_reads(str(src))) is not None:
         return f"{held.control}: {src}", tool_failure(f"{held} {held.hint}")
     try:
-        raw = safe_read_file_bytes(str(src))
+        raw = safe_read_file_bytes(str(src), opened=refuse_audit_file(f"path {str(src)!r}"))
     except FileTooLargeError as e:
         return f"file_too_large: {e}", tool_failure(f"{e}")
+    except OutOfScope as held_open:
+        return f"{held_open.control}: {src}", tool_failure(f"{held_open} {held_open.hint}")
     if raw is None:
         return f"path_not_allowed: {src}", tool_failure(f"file not found or access denied: {src}")
     if redact(src.name) != src.name:

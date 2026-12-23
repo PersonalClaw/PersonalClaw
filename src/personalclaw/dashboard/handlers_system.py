@@ -123,9 +123,13 @@ async def api_healthz(request: web.Request) -> web.Response:
       that it holds its home's local secret (``home_gateway.gateway_proof``), over the nonce and
       the address and port the read arrived at. A ``home_id`` can be guessed from a path, so a
       caller that will send the secret checks this first; the secret itself never leaves.
+    * ``internal_proof`` — beside ``proof``, the same proof made under the internal secret
+      (``owner_only.INTERNAL_SECRET``, ``home_gateway.INTERNAL_PROOF_CONTEXT``), for a caller that
+      holds only that one: the tool server an agent CLI runs, in its sandbox.
     """
     home_id, root_ok = await _IDENTITY.answer()
     proof = _proof_for(request)
+    internal_proof = _proof_for(request, internal=True) if proof else ""
     return web.json_response(
         {
             "status": "ok",
@@ -135,26 +139,32 @@ async def api_healthz(request: web.Request) -> web.Response:
             "root_ok": root_ok,
             # The build's window door rides only beside the proof: a caller trusts it no sooner.
             **({"proof": proof, WINDOW_DOOR: True} if proof else {}),
+            **({"internal_proof": internal_proof} if internal_proof else {}),
         }
     )
 
 
-def _proof_for(request: web.Request) -> str:
+def _proof_for(request: web.Request, *, internal: bool = False) -> str:
     """The proof :func:`api_healthz` answers *request* with, or ``""``: for a read from this
     machine carrying a well-formed nonce, asked of a gateway that holds a local secret, made over
     the address and port the read arrived at (the socket's own, never what the request says). A
     caller checks it at the address it reached, ``127.0.0.1``, so one made anywhere else holds for
-    none."""
+    none. *internal*: made under the internal secret instead, in its own context
+    (``home_gateway.INTERNAL_PROOF_CONTEXT``), so neither proof passes for the other."""
     from personalclaw.dashboard.origin import is_loopback
 
     nonce = request.query.get("nonce", "")
-    secret = str(request.app.get("local_secret", "") or "")
+    key = "internal_secret" if internal else "local_secret"
+    secret = str(request.app.get(key, "") or "")
     if not secret or not home_gateway.is_nonce(nonce) or not is_loopback(request.remote or ""):
         return ""
     sockname = request.transport.get_extra_info("sockname") if request.transport else None
     if not (isinstance(sockname, tuple) and len(sockname) >= 2 and sockname[1]):
         return ""
-    return home_gateway.gateway_proof(secret, nonce, int(sockname[1]), address=str(sockname[0]))
+    context = home_gateway.INTERNAL_PROOF_CONTEXT if internal else home_gateway.PROOF_CONTEXT
+    return home_gateway.gateway_proof(
+        secret, nonce, int(sockname[1]), address=str(sockname[0]), context=context
+    )
 
 
 def _identity() -> tuple[str | None, bool]:

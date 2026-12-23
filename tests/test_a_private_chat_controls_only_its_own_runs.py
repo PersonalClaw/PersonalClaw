@@ -160,8 +160,9 @@ async def _yours(gw: SimpleNamespace, name: str = WAITS_LONG["name"]) -> str:
     return str(started["run_id"])
 
 
-def _secret(gw: SimpleNamespace) -> str:
-    return (gw.home / ".local_secret").read_text(encoding="utf-8").strip()
+def _secret(gw: SimpleNamespace, name: str = ".local_secret") -> str:
+    """The secret the gateway wrote to *name*: the local one, or ``.internal_secret``."""
+    return (gw.home / name).read_text(encoding="utf-8").strip()
 
 
 def _url(gw: SimpleNamespace, path: str) -> str:
@@ -192,7 +193,7 @@ async def _internal(
     gw: SimpleNamespace, method: str, path: str, *, work: str = "", body: Any = None
 ) -> tuple[int, Any]:
     """A call made with the gateway's internal credential, naming *work* when it is given."""
-    headers = {"X-Internal-Secret": _secret(gw)}
+    headers = {"X-Internal-Secret": _secret(gw, ".internal_secret")}
     if work:
         headers["X-Session-Key"] = work
     async with aiohttp.ClientSession() as http:
@@ -569,7 +570,7 @@ async def test_the_cli_names_the_work_of_the_job_it_fires(
 async def test_the_cli_replaces_the_sign_in_key_through_the_gateway(
     gateway, capsys  # noqa: F811 - the imported fixture
 ):
-    """`personalclaw auth rotate-key` names its own work, and the gateway replaces the key."""
+    """`personalclaw auth rotate-key` signs in as the owner, and the gateway replaces the key."""
     from personalclaw.auth.cli import _rotate_key_cmd
 
     code = await asyncio.to_thread(_rotate_key_cmd, SimpleNamespace(port=gateway.port))

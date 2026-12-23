@@ -66,10 +66,10 @@ def library_env() -> dict[str, str]:
     the home: every command asks for them before it knows whether it needs a home at all. Each
     library makes its folder the first time it writes there; the grammars land in
     ``tree-sitter-language-pack`` inside the folder the language pack is given."""
-    from personalclaw._installer import INSTALLER_CACHE_DIRNAME
+    from personalclaw._installer import HOST_INSTALLER_CACHE_DIRNAME
     from personalclaw.config.loader import resolve_config_dir
 
-    grammars = resolve_config_dir() / INSTALLER_CACHE_DIRNAME / GRAMMARS_DIRNAME
+    grammars = resolve_config_dir() / HOST_INSTALLER_CACHE_DIRNAME / GRAMMARS_DIRNAME
     return {
         "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
         "HF_HUB_DISABLE_XET": "1",

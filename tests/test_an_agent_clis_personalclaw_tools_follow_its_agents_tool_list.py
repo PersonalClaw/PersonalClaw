@@ -112,8 +112,8 @@ def _server_reads_each(monkeypatch, tmp_path, answers: list) -> MagicMock:
     monkeypatch.setenv(gateway_base.PORT_ENV, "7777")
     monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path))
     monkeypatch.setenv("PERSONALCLAW_SESSION_KEY", "dashboard:chat-7")
-    (tmp_path / ".local_secret").write_text("test-secret")
-    monkeypatch.setattr(home_gateway, "_healthz", answers_as_this_home("test-secret"))
+    (tmp_path / ".internal_secret").write_text("test-secret")
+    monkeypatch.setattr(home_gateway, "_healthz", answers_as_this_home("", "test-secret"))
 
     def opened(_req, timeout=5):
         answer = answers[0]

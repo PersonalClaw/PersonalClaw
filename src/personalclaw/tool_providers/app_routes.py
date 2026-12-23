@@ -331,6 +331,8 @@ async def call_app_route(resolution: RouteResolution) -> ToolResult:
         )
 
     note_proxy_status(app_name, route.op, resp.status)
+    if resp.status == 401:
+        get_backend_supervisor().refused(app_name, rb)
     if resp.status == 404:
         return ToolResult(
             success=False,

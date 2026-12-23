@@ -92,12 +92,13 @@ _SENSITIVE_HOME_DIRS: list[str] = [
 #: What each one costs:
 #:   ``sel_hmac.key``   signs the append-only security log. With it, log rows can be forged
 #:                      and the chain still verifies — the one record that cannot be repaired.
-#:   ``.local_secret``  the loopback auth rail (``auth/cli.py``, ``mcp_core``, ``mcp_shared``).
+#:   ``.local_secret``  signs the owner in from this machine (``auth/cli.py``, ``home_gateway``).
+#:   ``.internal_secret`` the gateway's internal routes (``mcp_core``, ``mcp_shared``).
 #:   ``telemetry_salt`` de-anonymizes recorded telemetry.
 #:
 #: BASENAME rather than a path, deliberately: ``PERSONALCLAW_HOME`` is user-settable, so
 #: these files are not confined to one directory and a home-relative entry cannot follow
-#: them. These three names are unique to PersonalClaw, so no realistic file elsewhere
+#: them. These names are unique to PersonalClaw, so no realistic file elsewhere
 #: legitimately carries one — unlike a suffix rule (``.key``/``.pem``), which would refuse a
 #: project's own public certificate. ``files.py`` keeps that stricter suffix tier, scoped to
 #: the dashboard's allowlisted roots where it belongs.
@@ -110,6 +111,7 @@ OWN_SECRET_BASENAMES: frozenset[str] = frozenset(
     {
         "sel_hmac.key",
         ".local_secret",
+        ".internal_secret",
         "telemetry_salt",
     }
 )

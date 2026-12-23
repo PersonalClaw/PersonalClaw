@@ -4,7 +4,7 @@ Wherever PersonalClaw runs from an interpreter it can start Python children of i
 own server and background worker, pip installing the packages an app declares, an app's engine in
 a Python environment of its own, a connector pack's parse script, the Linux sandbox's launcher, a
 bundle's own tests. The desktop app runs PersonalClaw from a frozen bundle
-(:func:`personalclaw.self_update.is_frozen`), whose executable is the CLI and runs the three child
+(:func:`personalclaw.self_update.is_frozen`), whose executable is the CLI and runs the child
 modules ``_frozen_child`` declares, and no other Python. Each of those children reached the CLI's
 parser there and exited at once with a usage error, or failed with no word at all.
 

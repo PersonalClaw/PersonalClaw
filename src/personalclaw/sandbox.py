@@ -36,6 +36,9 @@ Config: ``"sandbox": "auto" | "off"`` in ``~/.personalclaw/config.json``.
 ``"auto"`` (default) uses namespace sandbox on Linux, seatbelt on macOS.
 """
 
+import contextlib
+import contextvars
+import fnmatch
 import functools
 import json
 import logging
@@ -45,211 +48,28 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from personalclaw.env import gateway_env
-
-logger = logging.getLogger(__name__)
-
-# Sensitive directories to hide from the agent subprocess tree.
-# "strict" mode hides all; "standard" mode only hides non-workflow dirs.
-_STRICT_DIRS: list[str] = [
-    ".aws",
-    ".gnupg",
-    ".gpg",
-    ".config/gcloud",
-    ".azure",
-    ".docker",
-    ".kube",
-]
-
-_STANDARD_DIRS: list[str] = [
-    ".gnupg",
-    ".gpg",
-    ".config/gcloud",
-    ".azure",
-    ".docker",
-]
-
-# CC mode: hides all credential dirs including .aws, but selectively exposes
-# .aws/config (some Anthropic-compatible providers reach AWS via
-# credential_process). All other .aws files (credentials, sso cache, etc.)
-# are filesystem-hidden via bind mount.
-_CC_DIRS: list[str] = [
-    ".aws",
-    ".gnupg",
-    ".gpg",
-    ".config/gcloud",
-    ".azure",
-    ".docker",
-    ".kube",
-]
-
-# CC mode: files to expose read-only inside otherwise-hidden dirs.
-# After hiding the parent dir, these are recreated with original content.
-_CC_EXPOSE_FILES: list[str] = [
-    ".aws/config",
-]
-
-# CC mode: individual sensitive files that aren't inside the hidden dirs above.
-# These require file-level (not directory-level) sandbox enforcement. The credential store's
-# file joins them from wherever the home is (`_hidden_files`), not from `$HOME`.
-_CC_FILES: list[str] = [
-    ".npmrc",
-    ".pypirc",
-    ".netrc",
-    ".git-credentials",
-]
-
-# Sensitive env var prefixes to scrub from the child environment.
-# Scrubbed in ALL modes (standard + strict) — credential_process reads
-# from ~/.aws/config, not env vars, so scrubbing is always safe.
-_SENSITIVE_ENV_PREFIXES: list[str] = [
-    "AWS_SECRET",
-    "AWS_SESSION",
-    "SSH_AUTH_SOCK",
-    "GNUPGHOME",
-    "GIT_ASKPASS",
-]
-
-# Additional credential names scrubbed only in cc/strict modes (LLM-controlled
-# agent subprocesses). Mirrors the file-level deny list for ~/.personalclaw/.env:
-# `AppConfig.load_credentials` (config/loader.py) mirrors these into os.environ for the
-# gateway and the children it starts with its own environment (such as an MCP server of the
-# owner's own), but a sandboxed agent must not see them via env any more than via the
-# bind-mounted file. Use exact-name matches by virtue of the prefix iteration's startswith check.
-_AGENT_DENIED_ENV_KEYS: list[str] = [
-    "SLACK_BOT_TOKEN",
-    "SLACK_APP_TOKEN",
-    "SLACK_USER_TOKEN",
-    "PERSONALCLAW_OWNER_ID",
-]
-
-
-# ── Child environment allowlist ──
-
-#: What an agent-influenced child process inherits, BY NAME — an allowlist, swept to the
-#: hook/cron/bash spawn sites.
-#:
-#: 🔴 MEASURED, and the reason this is an allowlist rather than another name-pattern
-#: denylist: a real gateway process carried **121** environment variables, essentially all
-#: of them inherited from whatever the launching shell had grown to include (terminal,
-#: tooling, agent-CLI and cloud-SDK variables). A denylist can only refuse the credential
-#: shapes it already knows about; the set a child legitimately NEEDS is small and stable.
-#: `AppConfig.load_credentials` (`config/loader.py`) also mirrors `.env` credentials into
-#: `os.environ` deliberately, for the gateway and the children it starts with its own
-#: environment — which is exactly the inheritance a hook or cron script must not get for free.
-#:
-#: Widening this set is a security decision. The seam for a script that needs one more
-#: variable is `sandbox.env_passthrough` in `config.json` — an OPERATOR surface. It is
-#: deliberately not reachable from a trigger payload or an action config: a payload-declared
-#: name would be an exfiltration channel (`{"env_passthrough": ["ANTHROPIC_API_KEY"]}`).
-CHILD_ENV_BASE_NAMES: frozenset[str] = frozenset(
-    {
-        # Resolution + shell basics. Without PATH nothing runs at all.
-        "PATH",
-        "SHELL",
-        "PWD",
-        "TERM",
-        # The ceiling shim runs ``python -m personalclaw._spawn_exec_shim`` (see
-        # ``spawn_shim_argv``): dropping PYTHONPATH breaks that import in any layout where
-        # the package is not on the interpreter's default path, which is a total spawn
-        # OUTAGE rather than a tightening. The gateway's own PYTHONPATH is trusted — a
-        # trigger payload can never set it (``bash_provider.PROTECTED_ENV_NAMES``).
-        "PYTHONPATH",
-        # Where Python keeps bytecode caches. A Python child has to write them where the gateway
-        # reads them: measured, a pip that installed an app package over another version wrote
-        # the new cache beside the source, the gateway read the old one from its prefix (same
-        # size, same second), and ran the old version's code. Protected from payloads the same.
-        "PYTHONPYCACHEPREFIX",
-        # Locale + time. A script that prints non-ASCII or formats a date reads these, and
-        # the failure without them is a mojibake/UnicodeEncodeError far from the cause.
-        "LANG",
-        "LANGUAGE",
-        "LC_ALL",
-        "LC_COLLATE",
-        "LC_CTYPE",
-        "LC_MESSAGES",
-        "LC_MONETARY",
-        "LC_NUMERIC",
-        "LC_TIME",
-        "TZ",
-        # Home-equivalents: where a child reads its config and writes its scratch files.
-        "HOME",
-        "TMPDIR",
-        "TEMP",
-        "TMP",
-        "USER",
-        "LOGNAME",
-        "XDG_CACHE_HOME",
-        "XDG_CONFIG_HOME",
-        "XDG_DATA_HOME",
-        "XDG_RUNTIME_DIR",
-        "XDG_STATE_HOME",
-        # What the libraries a feature loads are told in the gateway (``library_env``): the Hugging
-        # Face hub sends only a token it is handed and no file over its native transfer client,
-        # onnxruntime starts no telemetry, and the code map's grammars are read from the home and
-        # downloaded by nothing but PersonalClaw. A model engine or a voice a child runs loads the
-        # same libraries, so it reads the same settings: it finds no token file outside the home,
-        # writes nothing there, reports nothing and downloads nothing past the egress guard.
-        "HF_HUB_DISABLE_IMPLICIT_TOKEN",
-        "HF_HUB_DISABLE_XET",
-        "HF_HUB_DISABLE_TELEMETRY",
-        "ORT_DISABLE_TELEMETRY",
-        "TREE_SITTER_LANGUAGE_PACK_CACHE_DIR",
-        "TREE_SITTER_LANGUAGE_PACK_MANIFEST_URL",
-        # How the network works HERE. Absent on the host this was measured on, but a
-        # corporate install has them, and a script that curls or pip-installs without them
-        # fails SILENTLY (a hang, then a timeout) — the worst diagnostic shape there is.
-        # A proxy address can carry a login (`http://ada:pw@proxy:3128`); a child gets the
-        # address without it (`_without_credentials`).
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "ALL_PROXY",
-        "NO_PROXY",
-        "http_proxy",
-        "https_proxy",
-        "all_proxy",
-        "no_proxy",
-        "SSL_CERT_FILE",
-        "SSL_CERT_DIR",
-        "REQUESTS_CA_BUNDLE",
-        "CURL_CA_BUNDLE",
-        "NODE_EXTRA_CA_CERTS",
-        # git's own trust settings: behind a proxy that re-signs TLS, a clone verifies the server
-        # only with them. Paths, not credentials. (`GIT_SSL_NO_VERIFY`, which turns verification
-        # off, is deliberately not here.)
-        "GIT_SSL_CAINFO",
-        "GIT_SSL_CAPATH",
-        # The three PersonalClaw vars: which home, which workspace, which instance. A child
-        # that loses these addresses a DIFFERENT install (the default home, port 10000).
-        "PERSONALCLAW_HOME",
-        "PERSONALCLAW_WORKSPACE",
-        "PERSONALCLAW_PORT",
-    }
+from personalclaw.sandbox_launcher import (
+    _AGENT_DENIED_ENV_KEYS,
+    _CC_DIRS,
+    _CC_EXPOSE_FILES,
+    _CC_FILES,
+    _ENV_NAME_RE,
+    _INSTALLER_LOCATION_KEYS,
+    _LAUNCHER,
+    _LAUNCHER_HELPERS,
+    _SENSITIVE_ENV_PREFIXES,
+    _STANDARD_DIRS,
+    _STRICT_DIRS,
+    CHILD_ENV_BASE_NAMES,
+    INSTALLER_ENV_PREFIXES,
+    _linux_socket_holds,
 )
 
-_ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-#: A package installer's own settings, which the install it runs also gets (``build_child_env``'s
-#: ``installer=``). pip reads ``PIP_<OPTION>`` and npm ``npm_config_<key>`` from the environment:
-#: where the index or registry is, which certificate to trust, the cache, the timeouts. The rest of
-#: their configuration is in files under ``HOME``, which the base already passes.
-INSTALLER_ENV_PREFIXES: dict[str, tuple[str, ...]] = {
-    "pip": ("PIP_",),
-    "npm": ("npm_config_", "NPM_CONFIG_"),
-}
-
-#: Installer settings, by the part after the prefix (lower-cased), an install never takes from the
-#: environment: where it lands is the caller's to say (pip's ``target``/``prefix``/``root``/``user``
-#: and npm's ``global``/``location``/``prefix`` would move it). npm also keeps a registry login in
-#: the keys that start with ``_`` (``_auth``, ``_authToken``, ``_password``), which
-#: ``_installer_names`` leaves out with every other credential-named key.
-_INSTALLER_LOCATION_KEYS: dict[str, frozenset[str]] = {
-    "pip": frozenset({"target", "prefix", "root", "user"}),
-    "npm": frozenset({"global", "location", "prefix"}),
-}
+logger = logging.getLogger(__name__)
 
 
 def _installer_names(installer: str, src: dict[str, str]) -> set[str]:
@@ -536,24 +356,11 @@ def login_left_out_note(output: str, *, installer: str) -> str:
 
 # ── Availability probes ──
 #
-# Both probes answer a HOST FACT — "can this kernel/OS give me this mechanism" — and both
-# answer it by SPAWNING (a fork for the namespace probe, a `sandbox-exec -f <profile>
-# /usr/bin/true` subprocess plus an mkstemp/unlink for the seatbelt one). The repo's own
-# un-ceilinged-spawn audit already classes them that way ("host-fact: sandbox-exec
-# availability probe", alongside the ssh/docker/lima daemon probes).
-#
-# So they are memoised per process, exactly like `_ssh_supports_accept_new` below. This is
-# NOT redundant with `detect_backend`'s cache: that cache is keyed on the sandbox MODE, and
-# the mode is the isolation LEVEL ("auto"/"standard"/"cc"/"strict"), not a host property.
-# The five `wrap_argv` call sites pass four different mode strings — `bash_provider` "auto",
-# `schedule_script` "standard", `pack_parse` "strict", `builtin_tools`/`sandbox_providers.none`
-# whatever the caller carries — so consecutive spawns from different subsystems flipped the
-# key and re-derived the backend every time. Measured on a macOS < 26 host: six `wrap_argv`
-# calls over that alternating mode sequence spawned SIX `sandbox-exec` probes, i.e. one per
-# call, so a cron script interleaved with agent turns paid a probe subprocess on every run.
-# Memoising the host fact makes it one per process while leaving `detect_backend`'s
-# mode-keyed derivation (which "off" depends on) exactly as it was.
-#
+# Each probe answers a fact of the HOST ("can this kernel or OS give me this mechanism") and
+# answers it by SPAWNING, so each is memoised per process, like `_ssh_supports_accept_new` below.
+# `detect_backend`'s cache is no stand-in for that: it is keyed on the sandbox MODE, the isolation
+# level, and the call sites pass different ones, so without this each alternating spawn paid a
+# probe (six `wrap_argv` calls over mixed modes, six `sandbox-exec` probes, measured on macOS).
 # `reset_backend()` clears these too, so a test or a config change can still re-measure.
 
 
@@ -571,21 +378,17 @@ def _namespaces_take(*names: str) -> bool | None:
     with one ``unshare`` call each, in the order given: ``True``, ``False`` when the host refused
     a call, or ``None`` when that is not known.
 
-    Asked of a child started fresh (``subprocess`` with no ``preexec_fn``, so nothing of this
-    process's runs in it before it execs), never of a fork of this one: the gateway and a test
-    worker have other threads, and a forked copy that ran Python inherited every lock one of them
-    held at the fork, with no thread left to release it. A copy that waited on one never exited,
-    and the probe waited on it with no bound (#5638).
+    Asked of a child started fresh, never of a fork of this process: a forked copy inherited every
+    lock another thread held at the fork, with no thread left to release it, so one that waited on
+    a lock never exited, and the probe waited on it with no bound (#5638).
 
-    Only the child's own refusal (``_namespace_probe.REFUSED``) is a no. A child that does not
-    answer within :data:`_NAMESPACE_PROBE_TIMEOUT`, cannot be started, is killed, or exits any
-    other way is unknown, and an unknown is never read as no: that would turn the sandbox off.
+    Only the child's own refusal (``_namespace_probe.REFUSED``) is a no. No answer within
+    :data:`_NAMESPACE_PROBE_TIMEOUT`, a failed start, a kill or any other exit is unknown, and an
+    unknown is never read as no: that would turn the sandbox off.
 
     The child is handed the home this process is in (``PERSONALCLAW_HOME``, resolved and not
-    made), as the upload scan's child is. It reads nothing there, but a PersonalClaw interpreter
-    left to find its own home finds the default one, which need not be this process's: a test's
-    home is chosen in the process, not in its environment, and the tests' real-home guard refuses
-    a child that would find the owner's (#5744).
+    made), since one left to find its own home finds the default, which need not be this process's
+    (a test's home is chosen in the process, not in its environment; #5744).
     """
     from personalclaw._namespace_probe import REFUSED, TAKEN
     from personalclaw.config.loader import resolve_config_dir
@@ -674,21 +477,12 @@ def _probe_unshare_net() -> bool | None:
 
 # ── The wrapper's OWN enforcement binaries ──
 #
-# `sandbox_exec_argv` execs two binaries of its own ahead of the child's argv: `env` (to
-# scrub sensitive vars, which Seatbelt cannot express) and `sandbox-exec` (the enforcement
-# itself). They used to be emitted as BARE NAMES, and the process that actually resolves
-# them is the ceiling shim's `os.execvp` running in the CHILD — so the wrapper was resolving
-# its own enforcement binaries through the environment of the process it was about to
-# confine. That is wrong twice over:
-#
-#   (i) it breaks whenever the child's PATH is narrowed — a legitimate hardening posture —
-#       and the child then dies at exec with ENOENT *before* any enforcement is applied,
-#       reporting a bare `cannot exec 'env'` instead of the real startup cause; and
-#  (ii) a PATH an agent can influence could shadow `env` or `sandbox-exec` and defeat the
-#       confinement outright.
-#
-# So both are resolved HERE, by the wrapper, at argv-build time, against the POSIX system
-# utility path only — never `$PATH`, and never the child's.
+# `sandbox_exec_argv` execs two binaries of its own ahead of the child's argv: `env` (to scrub
+# sensitive vars, which Seatbelt cannot express) and `sandbox-exec` (the enforcement itself).
+# Both are resolved HERE, at argv-build time, against the POSIX system utility path only, never
+# `$PATH` and never the child's. As bare names they were resolved in the child, through the
+# environment of the process about to be confined: a narrowed PATH made the child die at exec
+# with a bare `cannot exec 'env'`, and a PATH an agent can influence could shadow either one.
 _ENFORCEMENT_PATH_FALLBACK = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
@@ -751,14 +545,9 @@ def _probe_sandbox_exec() -> bool | None:
 
     Uses a file-based profile and runs what a real ``sandbox_exec_argv()`` wrap runs first, the
     resolved ``env`` (``env -i`` prints nothing and exits 0), so the check is of the wrap itself.
-    It used to run this interpreter with ``-c pass``, which a real wrap never runs, and which the
-    desktop app's frozen bundle refuses as an unknown command: there the probe always failed, so
-    the macOS sandbox was never applied in the app.
-
-    Both binaries the wrap execs are resolved through
-    :func:`_resolve_enforcement_bin` — the system utility path, never ``$PATH`` — for the
-    same reason the wrap itself does: an agent-influenceable ``$PATH`` must not be able to
-    point the *capability probe* at a stand-in either.
+    This interpreter with ``-c pass`` would not do: the desktop app's frozen bundle refuses it.
+    Both binaries are resolved as the wrap resolves them (:func:`_resolve_enforcement_bin`), so an
+    agent-influenced ``$PATH`` cannot point the probe at a stand-in either.
 
     A missing binary, or a ``sandbox-exec`` that ran and exited non-zero, is a no, kept for the
     process, and the backend falls back as it always has. A probe that could not be made or did
@@ -784,15 +573,8 @@ def _probe_sandbox_exec() -> bool | None:
         )
         return False
     try:
-        fd, profile_path = tempfile.mkstemp(suffix=".sb", prefix="personalclaw_probe_")
-    except OSError as exc:
-        logger.warning("The sandbox-exec check could not write its profile: %s", exc)
-        return None
-    try:
-        os.write(fd, b"(version 1)(allow default)")
-        os.close(fd)
         r = subprocess.run(
-            [sb, "-f", profile_path, env_bin, "-i"],
+            [sb, "-p", "(version 1)(allow default)", env_bin, "-i"],
             capture_output=True,
             timeout=_SANDBOX_EXEC_PROBE_TIMEOUT,
         )
@@ -811,11 +593,6 @@ def _probe_sandbox_exec() -> bool | None:
     except Exception as exc:
         logger.warning("The sandbox-exec check did not answer: %s", exc)
         return None
-    finally:
-        try:
-            os.unlink(profile_path)
-        except OSError:
-            pass
 
 
 # ── SSH version probe ──
@@ -866,150 +643,88 @@ def _hidden_files(home: str, sandbox_level: str, *, realpath_only: bool) -> list
 # ── Backend: Linux namespace sandbox ──
 
 
-#: The launcher's helpers that take no value from :func:`_build_launcher_script`, kept out of its
-#: f-string: the scratch folder the bind sources come from, the flags a read-only remount keeps,
-#: and the security log's fence (``owner_only.AUDIT_FENCED``).
-_LAUNCHER_HELPERS = r'''
-def _home_device():
-    try:
-        return os.stat(os.path.expanduser("~")).st_dev
-    except OSError:
-        return None
+def _linux_home_view(launch: str) -> str:
+    """The home view the Linux launcher holds, as JSON: the names it shows at the top of a home
+    (:func:`home_view_admits`), those of them it shows to read alone
+    (:func:`_named_for_the_sandbox` and ``owner_only.INTERNAL_SECRET``), the held folders it hides
+    wherever each is, inside an entry a home admits too (:func:`held_folders` and
+    :func:`_tmux_folders_to_hide`; one at the top of a home is hidden with the home's other
+    entries), the spool's name, the launch's own folder of it (*launch*, or ``""``), and the
+    files the home in use alone shows (:func:`home_view_files_in_use`)."""
+    from personalclaw.owner_only import AUDIT_SPOOL, INTERNAL_SECRET, audit_homes, spool_launch
+
+    read_only = [*_named_for_the_sandbox(), INTERNAL_SECRET]
+    homes = {os.path.realpath(home) for home in audit_homes()}
+    real = {*(os.path.realpath(folder) for folder in held_folders()), *_tmux_folders_to_hide()}
+    folders = sorted(f for f in real if os.path.dirname(f) not in homes)
+    view = [list(home_view_admits()), read_only, folders, AUDIT_SPOOL, spool_launch(launch)]
+    view.append(list(home_view_files_in_use()))
+    return json.dumps(view)
 
 
-def _kept_flags(path):
-    """The flags a read-only remount of the mount at *path* keeps from it: its nosuid, nodev and
-    noexec. In a user namespace the kernel locks each of them on a mount that came from outside
-    it, and a remount that would clear one is refused (EPERM): a scratch tmpfs is mounted
-    nosuid,nodev, and so is many a home. statvfs reports them in the bits mount takes."""
-    try:
-        return os.statvfs(path).f_flag & (_MS_NOSUID | _MS_NODEV | _MS_NOEXEC)
-    except OSError:
-        return 0
+def _run_scratches() -> str:
+    """The real path of the folder each run's own temporary folder is made in
+    (``run_bounds.scratch_dir``). The Linux launcher keeps a command's ``TMPDIR`` in the ``/tmp``
+    it gives the command when it is one of those folders, so what one command of a run leaves
+    there the next one reads."""
+    from personalclaw.run_bounds import _scratch_parent
+
+    return os.path.realpath(_scratch_parent())
 
 
-def _remove_stale_scratch(parent):
-    """Remove the scratch folders in *parent* whose launcher is no longer running."""
-    try:
-        names = os.listdir(parent)
-    except OSError:
-        return
-    for name in names:
-        if not name.startswith(SCRATCH_PREFIX):
-            continue
-        owner = name[len(SCRATCH_PREFIX):].split("_", 1)[0]
-        if not owner.isdigit():
+def _held_home_folders() -> tuple[str, ...]:
+    """The folders at the top of a home that :func:`home_view_holds` holds and
+    :func:`_make_the_held_folders` makes before a launch: each folder the home keeps copies in
+    (``owner_only.HOME_COPY_FOLDERS``), the secret folders it holds (``security.HOME_SECRET_DIRS``:
+    the sign-in store and the credential store), the owner's grants (``owner_grants.GRANTS_DIR``),
+    the folder the runs' temp folders are in (:data:`SANDBOX_TMP`) and the installers' cache of
+    the runs outside the sandbox (``_installer.HOST_INSTALLER_CACHE_DIRNAME``). Not the security
+    log's archive, which its first rotation makes and a restore reads as there or not
+    (``snapshot.merge_plan``), nor its spool (:func:`_make_the_audit_spool`)."""
+    from personalclaw._installer import HOST_INSTALLER_CACHE_DIRNAME
+    from personalclaw.owner_grants import GRANTS_DIR
+    from personalclaw.owner_only import HOME_COPY_FOLDERS
+    from personalclaw.security import HOME_SECRET_DIRS
+
+    held = set(home_view_holds())
+    named = (*HOME_COPY_FOLDERS, *sorted(HOME_SECRET_DIRS), GRANTS_DIR, SANDBOX_TMP)
+    return tuple(name for name in (*named, HOST_INSTALLER_CACHE_DIRNAME) if name in held)
+
+
+def _make_the_held_folders() -> None:
+    """Make, in each home whose security log the fence holds, each folder at its top the home
+    view holds (:func:`_held_home_folders`) and its tmux server's socket folder
+    (``tmux_substrate.SOCKET_FOLDER``), the folder snapshots go to, and on Linux tmux's per-user
+    folder (:func:`_tmux_folders_to_hide`), when there is none; on macOS that folder is never
+    made. Best effort, and only for a home that is there."""
+    from personalclaw.owner_only import audit_homes
+    from personalclaw.snapshot import _default_snapshot_dir
+    from personalclaw.tmux_substrate import make_socket_folder
+
+    for home in audit_homes():
+        make_socket_folder(home)
+    names = _held_home_folders()
+    targets = [os.path.join(home, name) for home in audit_homes() for name in names]
+    tmux = _tmux_folders_to_hide() if sys.platform.startswith("linux") else []
+    for target in (*targets, _default_snapshot_dir(), *tmux):
+        if not os.path.isdir(os.path.dirname(target)):
             continue
         try:
-            os.kill(int(owner), 0)
-            continue  # its launcher is still running
-        except ProcessLookupError:
+            os.mkdir(target, 0o700)
+        except FileExistsError:
             pass
-        except (OSError, OverflowError):
-            # Cannot tell whose it is, so it stays. /dev/shm is shared, so a name here can be
-            # anyone's, including one no pid could have, and that must not stop a launch.
-            continue
-        path = os.path.join(parent, name)
-        try:
-            info = os.lstat(path)
-        except OSError:
-            continue
-        if stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid():
-            shutil.rmtree(path, ignore_errors=True)
+        except OSError as exc:
+            logger.debug("could not make %s before a launch: %s", target, exc)
 
 
-def _make_scratch():
-    """This launch's folder for the bind sources, on the first usable tmpfs."""
-    home_dev = _home_device()
-    prefix = f"{SCRATCH_PREFIX}{os.getpid()}_"
-    for candidate in RUNTIME_DIRS:
-        try:
-            if home_dev is not None and os.stat(candidate).st_dev == home_dev:
-                continue  # same fs as HOME — no isolation, race still possible
-            _remove_stale_scratch(candidate)
-            return tempfile.mkdtemp(dir=candidate, prefix=prefix)
-        except (OSError, ValueError):
-            continue
-    # No tmpfs: the system default tempdir (typically /tmp). That accepts the kernel-race risk
-    # because no tmpfs is available — better to function (with the original regression risk)
-    # than to refuse to start.
-    _remove_stale_scratch(tempfile.gettempdir())
-    return tempfile.mkdtemp(prefix=prefix)
-
-
-def _is_audit_name(name):
-    """Whether *name*, an entry at the top of a home, is one of the security log's that the fence
-    holds (``owner_only.AUDIT_FENCED``): its key, its log, its archive, or a file the log adopts
-    into its archive."""
-    return (
-        name == AUDIT_KEY
-        or name in AUDIT_NAMES
-        or any(fnmatch.fnmatchcase(name, p) for p in AUDIT_PATTERNS)
-    )
-
-
-def _audit_inodes(home):
-    """The files *home*'s security-log entries are, by ``(device, inode)``, read before any of
-    them is hidden: a hard link at the top of the home to one of them is that file, and is fenced
-    with it."""
-    found = set()
-    try:
-        names = os.listdir(home)
-    except OSError:
-        return found
-    for name in names:
-        if _is_audit_name(name):
-            try:
-                st = os.lstat(os.path.join(home, name))
-            except OSError:
-                continue
-            found.add((st.st_dev, st.st_ino))
-    return found
-
-
-def _hide_audit_key(libc, scratch, home):
-    """Bind an empty file of this launch's over *home*'s security-log key, when it has one, so the
-    command reads nothing there: with the key a program in here could sign rows that pass the
-    log's check. A key that cannot be hidden stops the command."""
-    key = os.path.join(home, AUDIT_KEY)
-    if not os.path.isfile(key):
-        return
-    fd, empty = tempfile.mkstemp(dir=scratch)
-    os.close(fd)
-    if libc.mount(empty.encode(), key.encode(), None, _MS_BIND, None) != 0:
-        sys.exit(f"sandbox: could not hide the security log's key: errno {ctypes.get_errno()}")
-
-
-def _fence_audit_home(libc, home, inodes):
-    """Fence the security log of a home that is not the one in use (the owner's default home,
-    beside a dev or a test one), as the home in use is fenced: *home* bound onto itself and made
-    read-only, each entry in it bound back writable first except the log's own
-    (:func:`_is_audit_name`) and the files *inodes* holds. Its log and archive then cannot be
-    changed, no key can be made or replaced in it, and as a mount point it cannot be moved
-    aside. A home that cannot be fenced stops the command."""
-    if not os.path.isdir(home) or os.path.islink(home):
-        return
-    h = home.encode()
-    if libc.mount(h, h, None, _MS_BIND | _MS_REC, None) != 0:
-        sys.exit(f"sandbox: could not fence the security log: errno {ctypes.get_errno()}")
-    for name in sorted(os.listdir(home)):
-        path = os.path.join(home, name)
-        try:
-            st = os.lstat(path)
-        except OSError:
-            continue
-        if _is_audit_name(name) or (st.st_dev, st.st_ino) in inodes:
-            continue
-        if stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode):
-            p = path.encode()
-            libc.mount(p, p, None, _MS_BIND | _MS_REC, None)
-    readonly = _MS_BIND | _MS_REMOUNT | _MS_RDONLY | _kept_flags(home)
-    if libc.mount(None, h, None, readonly, None) != 0:
-        sys.exit(f"sandbox: could not fence the security log: errno {ctypes.get_errno()}")
-'''
-
-
-def _build_launcher_script(sandbox_level: str = "strict", *, network: bool = True) -> str:
+def _build_launcher_script(
+    sandbox_level: str = "strict",
+    *,
+    network: bool = True,
+    launch: str = "",
+    backing: str = "",
+    carry: tuple[str, ...] = (),
+) -> str:
     """Build a Python launcher script for the Linux namespace sandbox.
 
     The launcher is executed as a subprocess.  It:
@@ -1022,11 +737,17 @@ def _build_launcher_script(sandbox_level: str = "strict", *, network: bool = Tru
        ``unshare(CLONE_NEWNET)``: a network namespace of its own, whose one
        interface (its loopback) is down, so no address is reachable from it,
        this machine's own included. It never runs the command when that fails.
-    5. Child sets mount propagation private, bind-mounts empty dirs over
-       credential paths, scrubs env vars, and ``exec``s the real command.
+    5. Child sets mount propagation private, gives the command a ``/tmp`` of
+       its own in *backing* (its own paths under the real one bound back in,
+       the files in *carry* copied in), bind-mounts
+       empty dirs over credential paths and other programs' sockets, covers
+       the per-user runtime folder with an empty one of its own, scrubs env
+       vars, and ``exec``s the real command.
 
     The child retains the real UID/GID — no UID 0, no UID 65534.
     """
+    from personalclaw import sandbox_writes
+
     home = str(Path.home())
     uid = os.getuid()
     gid = os.getgid()
@@ -1058,323 +779,43 @@ def _build_launcher_script(sandbox_level: str = "strict", *, network: bool = Tru
     memory_json = json.dumps(_memory_fence(realpath_only=True))
     memory_hidden_json = json.dumps(_memory_hidden(realpath_only=True))
     audit_json, audit_pinned = _audit_launch()
+    view_json = _linux_home_view(launch)
+    sockets_json = json.dumps(_linux_socket_holds())
+    run_scratches_json = json.dumps(_run_scratches())
+    backing_json = json.dumps(backing)
+    carry_json = json.dumps(list(carry))
     pinned = dict.fromkeys(_pinned_dirs(realpath_only=True, include_home=False) + audit_pinned)
     pinned_json = json.dumps(sorted(pinned, key=lambda p: p.count(os.sep)))
     strict_host_key_opt = (
         " -o StrictHostKeyChecking=accept-new" if _ssh_supports_accept_new() else ""
     )
 
-    return f'''#!/usr/bin/env python3
-"""Namespace sandbox launcher — spawned by PersonalClaw."""
-import ctypes
-import ctypes.util
-import fnmatch
-import os
-import shutil
-import signal
-import stat
-import sys
-import tempfile
-
-_CLONE_NEWUSER = 0x10000000
-_CLONE_NEWNS   = 0x00020000
-_CLONE_NEWNET  = 0x40000000
-_MS_BIND       = 4096
-_MS_REC        = 16384
-_MS_PRIVATE    = 1 << 18
-_MS_RDONLY     = 1
-_MS_NOSUID     = 2
-_MS_NODEV      = 4
-_MS_NOEXEC     = 8
-_MS_REMOUNT    = 32
-
-REAL_UID = {uid}
-REAL_GID = {gid}
-SENSITIVE_DIRS = {dirs_json}
-SENSITIVE_FILES = {files_json}
-EXPOSE_FILES = {expose_json}
-ENV_PREFIXES = {env_prefixes_json}
-SSH_DIR = {ssh_dir}
-SSH_KNOWN_HOSTS = {ssh_known_hosts}
-HIDE_SSH = {hide_ssh}
-OWNER_HOME = {owner_home_json}
-OWNER_ONLY_NAMES = {owner_only_names_json}
-PINNED = {pinned_json}
-MEMORY_FOLDERS = {memory_json}
-MEMORY_HIDDEN = {memory_hidden_json}
-NO_NETWORK = {not network}
-AUDIT_HOMES, AUDIT_KEY, AUDIT_NAMES, AUDIT_PATTERNS = {audit_json}
-
-# The tmpfs the empty bind sources come from, first usable one wins. Same-fs binds (e.g. /tmp
-# on ext4 over ~/.personalclaw/.env on ext4) can corrupt the target's host directory entry via
-# a kernel propagation race when the private NS is torn down — leaving the host file pointing
-# at the empty source inode permanently. Cross-fs binds use distinct inode spaces and cannot
-# leak that way.
-RUNTIME_DIRS = [f"/run/user/{{REAL_UID}}", "/dev/shm"]
-# Each launch keeps its bind sources in one folder of its own, named for the launcher's pid,
-# and removes it when its command exits. A launcher that was killed (a timeout signals the
-# whole group) cannot, so each launch first removes the folders of launchers that are gone.
-SCRATCH_PREFIX = "personalclaw_sb_"
-
-
-def _load_libc():
-    """The two syscalls the child needs. Loaded when a launch runs, not at import: ``unshare``
-    is Linux-only, and the launcher is also loaded to be driven with them stood in for."""
-    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
-    libc.mount.argtypes = [
-        ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p,
-        ctypes.c_ulong, ctypes.c_void_p,
-    ]
-    libc.mount.restype = ctypes.c_int
-    libc.unshare.argtypes = [ctypes.c_int]
-    libc.unshare.restype = ctypes.c_int
-    return libc
-
-
-{_LAUNCHER_HELPERS}
-
-
-def _write_id_maps(pid):
-    """Map the child's user namespace onto the real UID/GID, one to one."""
-    with open(f"/proc/{{pid}}/setgroups", "w") as f:
-        f.write("deny")
-    with open(f"/proc/{{pid}}/uid_map", "w") as f:
-        f.write(f"{{REAL_UID}} {{REAL_UID}} 1\\n")
-    with open(f"/proc/{{pid}}/gid_map", "w") as f:
-        f.write(f"{{REAL_GID}} {{REAL_GID}} 1\\n")
-
-
-def main():
-    argv = sys.argv[1:]
-    if not argv:
-        sys.exit("sandbox_launcher: no command given")
-
-    libc = _load_libc()
-    scratch = _make_scratch()
-    # Two pipes for parent↔child synchronization
-    c2p_r, c2p_w = os.pipe()  # child signals "unshare done"
-    p2c_r, p2c_w = os.pipe()  # parent signals "maps written"
-
-    pid = os.fork()
-
-    if pid > 0:
-        # ── Parent: write identity UID/GID map, wait, then remove the bind sources ──
-        caught = []
-
-        def _forward(signum, _frame):
-            # A stop meant for the command reaches it, and the parent lives to clean up.
-            caught.append(signum)
-            try:
-                os.kill(pid, signum)
-            except OSError:
-                pass
-
-        for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            signal.signal(signum, _forward)
-        try:
-            os.close(c2p_w)
-            os.close(p2c_r)
-            if os.read(c2p_r, 1):  # the child did unshare(NEWUSER); b"" means it is gone
-                _write_id_maps(pid)
-                os.write(p2c_w, b"x")  # signal child to proceed
-            os.close(c2p_r)
-            os.close(p2c_w)
-            _, status = os.waitpid(pid, 0)
-            code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else 1
-        finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-        if caught:
-            # End the way the stop asked, so the caller reads the same exit it always did.
-            signal.signal(caught[0], signal.SIG_DFL)
-            os.kill(os.getpid(), caught[0])
-        sys.exit(code)
-    else:
-        # ── Child: unshare, wait for maps, mount, exec ──
-        os.close(c2p_r)
-        os.close(p2c_w)
-
-        # Step 1: enter user namespace
-        if libc.unshare(_CLONE_NEWUSER) != 0:
-            sys.exit(f"sandbox: unshare(NEWUSER) failed: errno {{ctypes.get_errno()}}")
-        os.write(c2p_w, b"x")  # tell parent
-        os.close(c2p_w)
-        os.read(p2c_r, 1)  # wait for maps
-        os.close(p2c_r)
-
-        # Step 2: enter mount namespace (now we have a mapped UID)
-        if libc.unshare(_CLONE_NEWNS) != 0:
-            sys.exit(f"sandbox: unshare(NEWNS) failed: errno {{ctypes.get_errno()}}")
-
-        # Step 3, for a command whose run gives it no network: a network namespace of its own,
-        # which has only a loopback interface that is down, so nothing is reachable from it.
-        if NO_NETWORK and libc.unshare(_CLONE_NEWNET) != 0:
-            sys.exit(f"sandbox: unshare(NEWNET) failed: errno {{ctypes.get_errno()}}")
-
-        # Private mount propagation
-        libc.mount(None, b"/", None, _MS_REC | _MS_PRIVATE, None)
-        audit_inodes = {{home: _audit_inodes(home) for home in AUDIT_HOMES}}
-
-        # Pre-read files that must survive dir hiding
-        expose_data = {{}}
-        for src_path, filename in EXPOSE_FILES:
-            if os.path.isfile(src_path):
-                with open(src_path, "rb") as fh:
-                    expose_data[src_path] = fh.read()
-
-        # Bind-mount empty dirs over credential paths (per-dir tmpdir to
-        # prevent content leaking across mounts via shared backing dir).
-        for d in SENSITIVE_DIRS:
-            target = d.encode()
-            if os.path.isdir(target):
-                per_dir_empty = tempfile.mkdtemp(dir=scratch).encode()
-                libc.mount(per_dir_empty, target, None, _MS_BIND, None)
-
-        # Restore selectively exposed files into the now-empty mounts
-        for src_path, filename in EXPOSE_FILES:
-            if src_path in expose_data:
-                parent = os.path.dirname(src_path)
-                dest = os.path.join(parent, filename)
-                with open(dest, "wb") as fh:
-                    fh.write(expose_data[src_path])
-                os.chmod(dest, 0o444)
-
-        # Bind-mount empty files over individual sensitive files. The empty file comes from
-        # this launch's scratch, on a tmpfs (cross-fs) when there is one, so the bind cannot
-        # corrupt the target's host directory entry on namespace exit.
-        for f in SENSITIVE_FILES:
-            target = f.encode()
-            if os.path.isfile(target):
-                fd, empty_path = tempfile.mkstemp(dir=scratch)
-                os.close(fd)
-                libc.mount(empty_path.encode(), target, None, _MS_BIND, None)
-
-        # .ssh: hide keys but expose known_hosts content (strict only)
-        if HIDE_SSH and os.path.isdir(SSH_DIR):
-            kh_data = b""
-            if os.path.isfile(SSH_KNOWN_HOSTS):
-                with open(SSH_KNOWN_HOSTS, "rb") as fh:
-                    kh_data = fh.read()
-            # Cross-fs source for the same kernel-race reason as SENSITIVE_DIRS and
-            # SENSITIVE_FILES above.
-            ssh_tmp = tempfile.mkdtemp(dir=scratch).encode()
-            libc.mount(ssh_tmp, SSH_DIR.encode(), None, _MS_BIND, None)
-            if kh_data:
-                with open(os.path.join(SSH_DIR, "known_hosts"), "wb") as fh:
-                    fh.write(kh_data)
-
-        # The security log's key in each home it is fenced for, at every level (`owner_only`).
-        for home in AUDIT_HOMES:
-            _hide_audit_key(libc, scratch, home)
-
-        # The home's owner-only paths (`owner_only`), fenced by the home's own entries rather
-        # than by whichever files are there when the shell starts. A bind on one
-        # file holds that inode: it cannot hold a name that does not exist yet, and the kernel
-        # dissolves it the moment the owner's side replaces the file (every config save writes
-        # a new file and renames it over the old one). So the home is bound onto itself and made
-        # read-only, and every entry already in it is bound back writable first — except the
-        # owner-only ones. An owner-only file or folder is then refused whether it exists or
-        # not, and however often it is replaced; what the shell cannot do is add, remove or
-        # rename an entry at the top of the home, which is PersonalClaw's own to lay out.
-        #
-        # A bind is also what pins a folder: a mount point cannot be renamed or removed. The
-        # home is one once it is bound, and PINNED — every folder above it the owner could
-        # rename — is bound onto itself, so the home cannot be moved aside and made again with
-        # other contents under the same path.
-        for target in PINNED:
-            if os.path.isdir(target) and not os.path.islink(target):
-                t = target.encode()
-                libc.mount(t, t, None, _MS_BIND | _MS_REC, None)
-        try:
-            os.makedirs(OWNER_HOME, mode=0o700, exist_ok=True)
-        except OSError:
-            pass
-        # The memory folders fenced below are made first when they are missing: they are kept in
-        # the home's workspace, an entry at the top of the home, and once the home is fenced no
-        # entry can be added there, so a home with no workspace yet could fence none of them.
-        for target in dict.fromkeys(MEMORY_FOLDERS + MEMORY_HIDDEN):
-            try:
-                os.makedirs(target, mode=0o700, exist_ok=True)
-            except OSError as exc:
-                sys.exit(f"sandbox: could not fence memory: {{exc.strerror or exc}}")
-        if os.path.isdir(OWNER_HOME) and not os.path.islink(OWNER_HOME):
-            fenced = set(audit_inodes.get(OWNER_HOME, ()))
-            for name in OWNER_ONLY_NAMES:
-                try:
-                    st = os.lstat(os.path.join(OWNER_HOME, name))
-                    fenced.add((st.st_dev, st.st_ino))
-                except OSError:
-                    pass
-            h = OWNER_HOME.encode()
-            if libc.mount(h, h, None, _MS_BIND | _MS_REC, None) != 0:
-                sys.exit(f"sandbox: could not fence the home: errno {{ctypes.get_errno()}}")
-            for name in sorted(os.listdir(OWNER_HOME)):
-                if name in OWNER_ONLY_NAMES or _is_audit_name(name):
-                    continue
-                path = os.path.join(OWNER_HOME, name)
-                try:
-                    st = os.lstat(path)
-                except OSError:
-                    continue
-                # A link is left as it is: a bind follows it, so binding a link to an owner-only
-                # path would open that path. A hard link to an owner-only file is the same file.
-                if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
-                    continue
-                if (st.st_dev, st.st_ino) in fenced:
-                    continue
-                p = path.encode()
-                libc.mount(p, p, None, _MS_BIND | _MS_REC, None)
-            readonly = _MS_BIND | _MS_REMOUNT | _MS_RDONLY | _kept_flags(OWNER_HOME)
-            if libc.mount(None, h, None, readonly, None) != 0:
-                sys.exit(f"sandbox: could not fence the home: errno {{ctypes.get_errno()}}")
-        for home in AUDIT_HOMES:
-            if home != OWNER_HOME:
-                _fence_audit_home(libc, home, audit_inodes[home])
-
-        # Long-term memory, for a command started for work that may change none of it: each
-        # memory folder (made above when it was missing) is bound onto itself read-only, so
-        # nothing in it is written, added or removed from in here, and as a mount point it stays
-        # where it is (the folder holding it is an entry at the top of the home, fixed above). For
-        # work that may read none of it, an empty folder of this launch's is bound over it
-        # read-only instead, so nothing in it is read either. One that cannot be fenced stops the
-        # command.
-        for target in dict.fromkeys(MEMORY_FOLDERS + MEMORY_HIDDEN):
-            t = target.encode()
-            source = tempfile.mkdtemp(dir=scratch).encode() if target in MEMORY_HIDDEN else t
-            if (
-                not os.path.isdir(target)
-                or os.path.islink(target)
-                or libc.mount(source, t, None, _MS_BIND | _MS_REC, None) != 0
-                or libc.mount(
-                    None, t, None, _MS_BIND | _MS_REMOUNT | _MS_RDONLY | _kept_flags(target), None
-                )
-                != 0
-            ):
-                sys.exit(f"sandbox: could not fence memory: errno {{ctypes.get_errno()}}")
-
-        # Scrub sensitive env vars
-        for key in list(os.environ):
-            for prefix in ENV_PREFIXES:
-                if key.startswith(prefix):
-                    del os.environ[key]
-                    break
-
-        # Fix /etc/ssh/ssh_config.d/ ownership issue: root-owned files
-        # appear as nobody:nobody inside the user namespace because UID 0
-        # is unmapped. SSH refuses to load them. Bypass with -F /dev/null.
-        if not os.environ.get("GIT_SSH_COMMAND"):
-            os.environ["GIT_SSH_COMMAND"] = (
-                "ssh -F /dev/null -o IdentityFile=~/.ssh/id_rsa"
-                " -o IdentityFile=~/.ssh/id_ecdsa"
-                " -o IdentityFile=~/.ssh/id_ed25519"
-                " -o UserKnownHostsFile=~/.ssh/known_hosts"
-                "{strict_host_key_opt}"
-            )
-
-        os.execvp(argv[0], argv)
-
-if __name__ == "__main__":
-    main()
-'''
+    return _LAUNCHER.format(
+        uid=uid,
+        gid=gid,
+        dirs_json=dirs_json,
+        files_json=files_json,
+        expose_json=expose_json,
+        env_prefixes_json=env_prefixes_json,
+        ssh_dir=ssh_dir,
+        ssh_known_hosts=ssh_known_hosts,
+        hide_ssh=hide_ssh,
+        owner_home_json=owner_home_json,
+        owner_only_names_json=owner_only_names_json,
+        pinned_json=pinned_json,
+        memory_json=memory_json,
+        memory_hidden_json=memory_hidden_json,
+        no_network=not network,
+        audit_json=audit_json,
+        view_json=view_json,
+        writes_json=sandbox_writes.linux_launch(),
+        sockets_json=sockets_json,
+        run_scratches_json=run_scratches_json,
+        backing_json=backing_json,
+        carry_json=carry_json,
+        helpers=_LAUNCHER_HELPERS,
+        strict_host_key_opt=strict_host_key_opt,
+    )
 
 
 def _resolve_real_agent_bin(name: str) -> str:
@@ -1402,7 +843,7 @@ NAMESPACE_REFUSAL = "start the Linux sandbox this command runs in, so it was not
 
 
 def namespace_argv(
-    argv: list[str], sandbox_level: str = "strict", *, network: bool = True
+    argv: list[str], sandbox_level: str = "strict", *, network: bool = True, launch: str = ""
 ) -> list[str]:
     """Wrap *argv* via the Python namespace launcher.
 
@@ -1416,8 +857,14 @@ def namespace_argv(
     command is refused before anything is written or started, and it never runs without the
     sandbox: a host whose namespaces work gets them, or gets no command at all.
 
+    The ``/tmp`` the command is given is a folder in the run's own temp folder in the home
+    (:func:`_make_scratch`, named for the launcher's file), which :func:`remove_wrap` removes
+    with the launcher once the command has exited; the files a caller carries
+    (:func:`carrying`) are copied into it.
+
     Raises:
-        SandboxEnforcementUnavailable: in the desktop app, with the sentence saying so.
+        SandboxEnforcementUnavailable: in the desktop app, with the sentence saying so; or the
+            run's temp folder cannot be made, and the launcher's file is removed first.
     """
     from personalclaw import python_children
 
@@ -1429,9 +876,18 @@ def namespace_argv(
 
     _make_the_audit_key()
     _make_the_audit_spool()
-    script = _build_launcher_script(sandbox_level, network=network)
-    fd, path = tempfile.mkstemp(suffix=".py", prefix="personalclaw_sandbox_")
-    os.write(fd, script.encode())
+    _make_the_held_folders()
+    fd, path = _make_wrap_file(".py")
+    try:
+        backing = _make_scratch(path)
+        script = _build_launcher_script(
+            sandbox_level, network=network, launch=launch, backing=backing, carry=_CARRIED.get()
+        )
+        os.write(fd, script.encode())
+    except BaseException:
+        os.close(fd)
+        remove_wrap(path)
+        raise
     os.close(fd)
     os.chmod(path, 0o700)
 
@@ -1447,9 +903,23 @@ _SEATBELT_PROFILE = """\
 """
 
 
-def _build_seatbelt_profile(sandbox_level: str = "strict", *, network: bool = True) -> str:
+def _build_seatbelt_profile(
+    sandbox_level: str = "strict",
+    *,
+    network: bool = True,
+    launch: str = "",
+    scratch: str = "",
+    keychain: bool = False,
+) -> str:
     """Build a Seatbelt .sb profile denying reads of sensitive dirs, and without *network* every
-    network operation as well."""
+    network operation as well. Of the security log's spool it opens only *launch*'s own folder
+    (:func:`_spool_rules`). Of the unix sockets it admits only the resolver's and those in
+    *scratch*, the run's own temp folder (:func:`_unix_socket_rules`), and of the home's runs'
+    temp folders it shows *scratch* alone (:func:`_scratch_rules`). The login keychain it opens
+    only with *keychain* (:func:`_ipc_rules`). Of each home it lets the process write only the
+    places a sandbox writes in (``sandbox_writes.seatbelt_rules``)."""
+    from personalclaw import sandbox_writes
+
     home = str(Path.home())
     if sandbox_level == "standard":
         dirs = _STANDARD_DIRS
@@ -1463,7 +933,22 @@ def _build_seatbelt_profile(sandbox_level: str = "strict", *, network: bool = Tr
         dirs = _STRICT_DIRS
     expose_files = _CC_EXPOSE_FILES if sandbox_level == "cc" else []
     expose_abs = {os.path.join(home, f) for f in expose_files}
-    rules: list[str] = []
+    # The lock files shown alone (``sandbox_writes.lock_files_shown``), made and checked once, so
+    # the read the home view gives and the write of their data are given to the same files.
+    shown = sandbox_writes.lock_files_shown()
+    # The home a sandbox is shown (:func:`home_view_admits`) comes first: each rule below that
+    # refuses a read comes after it, and in a profile the later of two rules that match wins.
+    # Then what of it is shown to read alone, and the socket no file rule reaches.
+    rules: list[str] = [
+        *_home_view_rules(shown),
+        *sandbox_writes.seatbelt_rules(scratch, shown),
+        *_scratch_rules(scratch),
+        *_read_only_rules(),
+        *_host_cache_rules(),
+        *_unix_socket_rules(scratch),
+        *_held_socket_rules(),
+        *_ipc_rules(keychain),
+    ]
     for d in dirs:
         target = os.path.join(home, d)
         escaped = target.replace('"', '\\"')
@@ -1547,6 +1032,9 @@ def _build_seatbelt_profile(sandbox_level: str = "strict", *, network: bool = Tr
     for target in _pinned_dirs(realpath_only=False, include_home=True):
         escaped = target.replace('"', '\\"')
         rules.append(f'(deny file-write* (literal "{escaped}"))')
+    # The spool, of which the launch sees and writes its own folder alone: after every other file
+    # rule, so none of them reopens it or closes that folder.
+    rules.extend(_spool_rules(launch))
 
     # A command whose run gives it no network: every connection, listening socket and name lookup
     # is refused, to this machine's own addresses and to a local socket alike, since macOS gives
@@ -1764,13 +1252,451 @@ def _audit_launch() -> tuple[str, list[str]]:
     return json.dumps([homes, AUDIT_KEY, names, patterns]), pinned
 
 
+#: What a command may not do to the security log's fenced entries (``owner_only.AUDIT_FENCED``):
+#: change one, or give its bytes a second name, by a hard link (``ln``) or a clone (``cp -c``,
+#: ``clonefile``).
+_AUDIT_HELD_OPS = ("file-write*", "file-link", "file-clone")
+
+
+def _named_for_the_sandbox() -> tuple[str, ...]:
+    """The home's entries the state inventory does not declare that PersonalClaw's own sandboxed
+    code reaches by name, each the constant its owner module names it by, each shown read-only
+    (:func:`_read_only_rules`, and the Linux launcher's read-only binds): the gateway's address
+    (the tool server finds its gateway from it, ``gateway_base.resolve_api_base``) and the
+    installed apps' Python packages (an app's backend imports them). The one place this source
+    plugs in."""
+    from personalclaw.apps.app_python import APP_PYTHON_DIRNAME
+    from personalclaw.gateway_base import RUNTIME_FILE
+
+    return (RUNTIME_FILE, APP_PYTHON_DIRNAME)
+
+
+def _held_socket_rules() -> list[str]:
+    """macOS: no connection to a tmux server's socket: the home's own
+    (``tmux_substrate.server_flags``, in its folder), the one a gateway before that folder left
+    at the top of the home, in either spelling of either home, and anything in tmux's per-user
+    folder (``tmux_substrate.user_folder``), where a home with a long path keeps its server and
+    the user's own tmux keeps theirs, in either spelling. A file rule does not reach a socket's
+    connection, which macOS checks as a network operation; on Linux the launcher hides the
+    folders (:func:`_tmux_folders_to_hide`)."""
+    from personalclaw.owner_only import audit_homes
+    from personalclaw.tmux_substrate import SOCKET_FILENAME, SOCKET_FOLDER
+
+    def deny(kind: str, path: str) -> str:
+        quoted = path.replace('"', '\\"')
+        return f'(deny network-outbound (remote unix-socket ({kind} "{quoted}")))'
+
+    rules: list[str] = []
+    for home in audit_homes():
+        for spelling in dict.fromkeys((os.path.abspath(home), os.path.realpath(home))):
+            own = os.path.join(spelling, SOCKET_FOLDER, SOCKET_FILENAME)
+            rules.append(deny("path-literal", own))
+            rules.append(deny("path-literal", os.path.join(spelling, SOCKET_FILENAME)))
+    for spelling in _tmux_folders_to_hide():
+        rules.append(deny("subpath", spelling))
+    return rules
+
+
+_RESOLVER_SOCKET = "/var/run/mDNSResponder"
+SANDBOX_TMP = "sandbox-tmp"
+_SCRATCH_BOUND = 63
+_PROFILE_PREFIX = "personalclaw_sandbox_"
+
+
+def _unix_socket_rules(scratch: str = "") -> list[str]:
+    """macOS: no connection to any unix socket but the system resolver's
+    (:data:`_RESOLVER_SOCKET`, at ``/var/run`` and at its folder's real path) and those in
+    *scratch*, the run's own temp folder (:func:`sandbox_exec_argv`). Both are exceptions inside
+    the one refusal."""
+    folder, name = os.path.split(_RESOLVER_SOCKET)
+    resolver = (os.path.join(spelling, name) for spelling in (folder, os.path.realpath(folder)))
+    admitted = [f'(path-literal "{path}")' for path in dict.fromkeys(resolver)]
+    if scratch:
+        for spelling in dict.fromkeys((os.path.abspath(scratch), os.path.realpath(scratch))):
+            quoted = spelling.replace('"', '\\"')
+            admitted.append(f'(subpath "{quoted}")')
+    every = '(remote unix-socket (subpath "/"))'
+    exceptions = " ".join(f"(require-not (remote unix-socket {kind}))" for kind in admitted)
+    return [f"(deny network-outbound (require-all {every} {exceptions}))"]
+
+
+_HELD_SERVICES = ("com.apple.coreservices.launchservicesd", "com.apple.pasteboard.1")
+_HELD_PROGRAMS = (
+    "/bin/launchctl",
+    "/usr/bin/open",
+    "/usr/bin/osascript",
+    "/usr/bin/pbcopy",
+    "/usr/bin/pbpaste",
+)
+
+
+_KEYCHAIN_SERVICE = "com.apple.SecurityServer"
+_KEYCHAIN_PROGRAM = "/usr/bin/security"
+
+
+def _ipc_rules(keychain: bool = False) -> list[str]:
+    """macOS: no Apple event to another app; no lookup of the services that open an app or a
+    document (``launchservicesd``) or hold the clipboard (the pasteboard); and no run of the
+    programs that front them or launchd (:data:`_HELD_PROGRAMS`). Without *keychain*, also no
+    lookup of the service that answers for the login keychain (:data:`_KEYCHAIN_SERVICE`) and no
+    run of its command-line tool (:data:`_KEYCHAIN_PROGRAM`)."""
+    services = _HELD_SERVICES if keychain else (*_HELD_SERVICES, _KEYCHAIN_SERVICE)
+    programs = _HELD_PROGRAMS if keychain else (*_HELD_PROGRAMS, _KEYCHAIN_PROGRAM)
+    rules = ["(deny appleevent-send)"]
+    rules += [f'(deny mach-lookup (global-name "{name}"))' for name in services]
+    rules += [f'(deny process-exec* (literal "{path}"))' for path in programs]
+    return rules
+
+
+def _scratch_base() -> str:
+    """The folder each run's own temp folder is made in: :data:`SANDBOX_TMP` at the top of the
+    home in use, never the caller's ``TMPDIR`` nor ``/tmp``; ``""`` with no home."""
+    home = _owner_only_home()[0]
+    return os.path.join(home, SANDBOX_TMP) if home else ""
+
+
+def _scratch_of(profile: str) -> str:
+    """The temp folder of the run whose profile (macOS) or launcher (Linux) is *profile*, in
+    :func:`_scratch_base`, named by the file's own random part, so its path stays short:
+    ``~/.personalclaw/sandbox-tmp/`` and eight characters in a default install. ``""`` for a
+    path no wrap made, for a random part that is not only lowercase letters, digits and ``_``,
+    or with no home."""
+    name = os.path.basename(profile)
+    suffix = ".sb" if name.endswith(".sb") else ".py"
+    run = name.removeprefix(_PROFILE_PREFIX).removesuffix(suffix)
+    if len(run) + len(_PROFILE_PREFIX) + len(suffix) != len(name):
+        return ""
+    if not re.fullmatch(r"[a-z0-9_]+", run):
+        return ""
+    base = _scratch_base()
+    return os.path.join(base, run) if base else ""
+
+
+def _make_scratch_base() -> str:
+    """:func:`_scratch_base`, made 0700 when there is none, and the home made as the loader makes
+    it when it is not there yet (``config.loader.config_dir``). A wrap is refused when there is no
+    home, or the folder is a link, is not this user's or cannot be made."""
+    from personalclaw.config.loader import config_dir
+
+    base = _scratch_base()
+    if not base:
+        raise SandboxEnforcementUnavailable("there is no home to make the sandbox's temp folder in")
+    try:
+        config_dir()
+        os.makedirs(base, 0o700, exist_ok=True)
+        if os.path.islink(base) or not os.path.isdir(base) or os.lstat(base).st_uid != os.getuid():
+            raise OSError(f"{base} is not a folder of this user's")
+    except OSError as exc:
+        why = f"cannot make the sandbox's temp folder {base}: {exc}"
+        raise SandboxEnforcementUnavailable(why) from exc
+    return base
+
+
+def _make_wrap_file(suffix: str) -> tuple[int, str]:
+    """A new file, open and 0600, for a run's profile (``.sb``, macOS) or launcher (``.py``,
+    Linux), in :func:`_make_scratch_base` and never in the caller's ``TMPDIR`` nor ``/tmp``."""
+    base = _make_scratch_base()
+    try:
+        return tempfile.mkstemp(suffix=suffix, prefix=_PROFILE_PREFIX, dir=base)
+    except OSError as exc:
+        raise SandboxEnforcementUnavailable(f"cannot make a file in {base}: {exc}") from exc
+
+
+def _make_scratch(profile: str) -> str:
+    """Make the temp folder of the run whose profile is *profile* (:func:`_scratch_of`): fresh and
+    0700, in :func:`_make_scratch_base`. :func:`remove_wrap` alone removes it.
+
+    macOS holds a socket's path to 104 bytes, and a folder of :data:`_SCRATCH_BOUND` bytes or less
+    leaves room for the ones Python's own tools make in it. There is no other place to fall back
+    to: a home whose path makes the folder longer still gets it there, with a warning
+    (:func:`_warn_long_scratch`); a socket made in it that does not fit is refused by the kernel,
+    and no other folder's sockets open. On Linux the folder backs the ``/tmp`` the command is
+    given (:func:`namespace_argv`), and no length is warned of.
+
+    Raises:
+        SandboxEnforcementUnavailable: as :func:`_make_scratch_base` says, or the run's own
+            folder cannot be made.
+    """
+    base, scratch = _make_scratch_base(), _scratch_of(profile)
+    if not scratch:
+        raise SandboxEnforcementUnavailable("there is no home to make the sandbox's temp folder in")
+    try:
+        os.mkdir(scratch, 0o700)
+    except OSError as exc:
+        raise SandboxEnforcementUnavailable(
+            f"cannot make the sandbox's temp folder {scratch}: {exc}"
+        ) from exc
+    length = len(os.fsencode(scratch))
+    if length > _SCRATCH_BOUND and profile.endswith(".sb"):
+        _warn_long_scratch(base, length)
+    return scratch
+
+
+@functools.lru_cache(maxsize=None)
+def _warn_long_scratch(base: str, length: int) -> None:
+    """Say once a process, for the folder *base* holds the runs' temp folders in, that each is
+    *length* bytes, past :data:`_SCRATCH_BOUND`, so a socket a command makes there may be refused
+    for its path's length. The run is not refused: a long home would then run no sandboxed
+    command at all."""
+    logger.warning(
+        "the sandbox's temp folders in %s are %d bytes long, past %d, so a socket a command"
+        " makes in one may be refused for its path's length",
+        base,
+        length,
+        _SCRATCH_BOUND,
+    )
+
+
+def _scratch_rules(scratch: str) -> list[str]:
+    """macOS: in the folder the runs' temp folders are in (:data:`SANDBOX_TMP`), in either
+    spelling of either home, nothing is written but in *scratch*, the run's own, and *scratch*
+    alone is read, the home view holding the rest (:func:`home_view_holds`): no run reads or
+    changes another's, nor the folder they are in."""
+    from personalclaw.owner_only import audit_homes
+
+    spellings = (scratch, os.path.realpath(scratch)) if scratch else ()
+    own = [s.replace('"', '\\"') for s in dict.fromkeys(spellings)]
+    rules: list[str] = []
+    for home in audit_homes():
+        for spelling in dict.fromkeys((os.path.abspath(home), os.path.realpath(home))):
+            folder = os.path.join(spelling, SANDBOX_TMP).replace('"', '\\"')
+            mine = [f'(require-not (subpath "{s}"))' for s in own if s.startswith(folder + "/")]
+            held = f'(subpath "{folder}")'
+            if mine:
+                held = f"(require-all {held} {' '.join(mine)})"
+            rules.append(f"(deny file-write* {held})")
+    rules += [f'(allow {_HOME_VIEW_OPS} (subpath "{s}"))' for s in own]
+    return rules
+
+
+def _remove_scratch(scratch: str) -> None:
+    """Remove a run's temp folder (:func:`_make_scratch`) only when it is in
+    :func:`_scratch_base` itself, a folder of this user's, not a link, and not reached through a
+    folder that is a link."""
+    base = _scratch_base()
+    if not base or base != os.path.dirname(os.path.normpath(scratch)):
+        return
+    if os.path.islink(os.path.dirname(scratch)):
+        return
+    try:
+        owned = os.lstat(scratch).st_uid == os.getuid()
+    except OSError:
+        return
+    if owned and os.path.isdir(scratch) and not os.path.islink(scratch):
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _written_by_the_sandbox() -> tuple[str, ...]:
+    """The home's entries the state inventory does not declare that a sandboxed process writes:
+    the installers' cache of the runs in the sandbox, where an agent CLI there keeps the code it
+    compiles (``_installer.sandboxed_node_cli_env``)."""
+    from personalclaw._installer import INSTALLER_CACHE_DIRNAME
+
+    return (INSTALLER_CACHE_DIRNAME,)
+
+
+def home_view_holds() -> tuple[str, ...]:
+    """The names at the top of a home no sandbox is shown, whatever else declares them: each
+    state entry that is a secret or holds a credential (``durability.inventory``), PersonalClaw's
+    own secrets (``security.OWN_SECRET_BASENAMES``), every security-log name
+    (``owner_only.AUDIT_NAMES``, the spool too: a launch is shown its own folder of it alone),
+    and the copies of the home's state and its text log (``owner_only.HOME_COPIES``), and the
+    home's tmux server's socket, in its folder and where a gateway before that folder kept it
+    (``tmux_substrate.SOCKET_FOLDER``, ``SOCKET_FILENAME``), and the folder the sandboxed runs'
+    own temp folders are in (:data:`SANDBOX_TMP`), of which a run is shown its own alone
+    (:func:`_scratch_rules`), and the installers' cache of the runs outside the sandbox
+    (``_installer.HOST_INSTALLER_CACHE_DIRNAME``). Less one:
+    ``owner_only.INTERNAL_SECRET``, which the tool server an agent CLI runs reads at each call to
+    its gateway. The local secret (``owner_only.LOCAL_SECRET``) is held with the rest. ``fnmatch``
+    patterns, matched folded."""
+    from personalclaw._installer import HOST_INSTALLER_CACHE_DIRNAME
+    from personalclaw.durability.inventory import all_entries
+    from personalclaw.owner_only import AUDIT_NAMES, HOME_COPIES, INTERNAL_SECRET
+    from personalclaw.security import OWN_SECRET_BASENAMES
+    from personalclaw.tmux_substrate import SOCKET_FILENAME, SOCKET_FOLDER
+
+    held = {e.path.split("/", 1)[0] for e in all_entries() if e.secret or e.credential}
+    held.update((*OWN_SECRET_BASENAMES, *AUDIT_NAMES, *HOME_COPIES, SOCKET_FOLDER, SOCKET_FILENAME))
+    held.update((SANDBOX_TMP, HOST_INSTALLER_CACHE_DIRNAME))
+    held.discard(INTERNAL_SECRET)
+    return tuple(sorted(held))
+
+
+def home_view_admits() -> tuple[str, ...]:
+    """The names at the top of a home a sandbox is shown, one list for both backends: the first
+    part of each path the state inventory declares (``durability.inventory``), the owner-only
+    entries (``owner_only``), :func:`_named_for_the_sandbox` and :func:`_written_by_the_sandbox`,
+    less every name :func:`home_view_holds` holds (folded as :func:`file_scope.audit_held`
+    folds them)."""
+    from personalclaw.durability.inventory import all_entries
+    from personalclaw.owner_only import LOOPS_ROOT, OWNER_ONLY_DIRS, OWNER_ONLY_FILES
+    from personalclaw.path_form import folded
+
+    names = {entry.path.split("/", 1)[0] for entry in all_entries()}
+    names.update((*OWNER_ONLY_FILES, *OWNER_ONLY_DIRS, LOOPS_ROOT))
+    names.update((*_named_for_the_sandbox(), *_written_by_the_sandbox()))
+    held = [folded(name) for name in home_view_holds()]
+    return tuple(
+        sorted(n for n in names if not any(fnmatch.fnmatchcase(folded(n), h) for h in held))
+    )
+
+
+def home_view_files_in_use() -> tuple[str, ...]:
+    """The files, home-relative, the home in use alone shows a sandbox beside
+    :func:`home_view_admits`, as a launch is shown its own folder of the spool alone: while the
+    launches wrapped now start PersonalClaw's tool server, the lock files it opens to read and to
+    write (``sandbox_writes.tool_server_lock_files``). No other home shows them, and nothing
+    else in their folder is shown by them. Less each one whose top name :func:`home_view_holds`
+    holds, as :func:`home_view_admits` folds names. Both backends show each one alone: macOS by
+    a read of that file, the Linux launcher by an empty read-only folder over the one it is in,
+    with each one bound into it (``sandbox_launcher._show_files_alone``)."""
+    from personalclaw.path_form import folded
+    from personalclaw.sandbox_writes import tool_server_lock_files
+
+    held = [folded(name) for name in home_view_holds()]
+    return tuple(
+        sorted(
+            f
+            for f in tool_server_lock_files()
+            if not any(fnmatch.fnmatchcase(folded(f.split(os.sep, 1)[0]), h) for h in held)
+        )
+    )
+
+
+def _read_only_rules() -> list[str]:
+    """macOS: nothing under :func:`_named_for_the_sandbox`'s entries, nor
+    ``owner_only.INTERNAL_SECRET``, is written, in either spelling of either home: each is shown
+    to a sandbox to read alone."""
+    from personalclaw.owner_only import INTERNAL_SECRET, audit_homes
+
+    rules: list[str] = []
+    for home in audit_homes():
+        for spelling in dict.fromkeys((os.path.abspath(home), os.path.realpath(home))):
+            for name in (*_named_for_the_sandbox(), INTERNAL_SECRET):
+                target = os.path.join(spelling, name).replace('"', '\\"')
+                rules.append(f'(deny file-write* (subpath "{target}"))')
+    return rules
+
+
+def _host_cache_rules() -> list[str]:
+    """macOS: nothing in the installers' cache of the runs outside the sandbox
+    (``_installer.HOST_INSTALLER_CACHE_DIRNAME``), in either spelling of either home, is written,
+    the folder itself included; the home view reads none of it (:func:`home_view_holds`)."""
+    from personalclaw._installer import HOST_INSTALLER_CACHE_DIRNAME
+    from personalclaw.owner_only import audit_homes
+
+    rules: list[str] = []
+    for home in audit_homes():
+        for spelling in dict.fromkeys((os.path.abspath(home), os.path.realpath(home))):
+            target = os.path.join(spelling, HOST_INSTALLER_CACHE_DIRNAME).replace('"', '\\"')
+            rules.append(f'(deny file-write* (subpath "{target}"))')
+    return rules
+
+
+def held_folders() -> list[str]:
+    """The folders that hold what PersonalClaw keeps for itself, wherever each is (inside an entry
+    a home admits too; one at the top of a home is hidden with the home's entries), read neither
+    in a sandbox nor at a door that reads a file the agent names (``file_scope.held_from_reads``):
+    the folder snapshots are written to, resolved as the snapshot command resolves it
+    (``snapshot._default_snapshot_dir``: the settings' ``snapshot_dir``, else the home's own
+    ``snapshots``, which the home view leaves out anyway), and the folder launchd writes the
+    gateway's output to on macOS (``service.macos.LOG_DIR``). Both spellings of each."""
+    from personalclaw.service.macos import LOG_DIR
+    from personalclaw.snapshot import _default_snapshot_dir
+
+    folders = (_default_snapshot_dir(), str(LOG_DIR))
+    spelled = (p for f in folders for p in (os.path.abspath(f), os.path.realpath(f)))
+    return list(dict.fromkeys(spelled))
+
+
+def _tmux_folders_to_hide() -> list[str]:
+    """tmux's per-user folder (``tmux_substrate.user_folder``), in both spellings: its parent
+    resolved (``/tmp`` is ``/private/tmp`` on macOS), the folder itself never looked at. A home
+    with a long path keeps its tmux server's socket there, and the user's own tmux keeps theirs.
+    Linux hides it as it hides :func:`held_folders`, made before the launch when there is none
+    (:func:`_make_the_held_folders`), 0700 and the user's, as tmux makes it, so a server started
+    after the launch is hidden too; macOS refuses the connection (:func:`_held_socket_rules`)."""
+    from personalclaw.tmux_substrate import user_folder
+
+    folder = user_folder()
+    parent = str(folder.parent)
+    spellings = (os.path.abspath(parent), os.path.realpath(parent))
+    return list(dict.fromkeys(os.path.join(spelling, folder.name) for spelling in spellings))
+
+
+#: What the home view refuses past the entries it admits, as one rule's operations.
+_HOME_VIEW_OPS = "file-read* file-link file-clone"
+
+
+def _home_view_rules(files: tuple[str, ...] | None = None) -> list[str]:
+    """macOS: no read under either home (``owner_only.audit_homes``), in both spellings of each,
+    but of an entry :func:`home_view_admits` names, or in the home in use alone of a file
+    :func:`home_view_files_in_use` names that is there as one file with one name (*files*, else
+    ``sandbox_writes.lock_files_shown``, which makes each first: read, that file alone), nor in a
+    folder :func:`held_folders` names. The home's own entry stays read, so its names can be
+    listed."""
+    from personalclaw.owner_only import audit_homes
+
+    admitted = home_view_admits()
+    if files is None:
+        from personalclaw.sandbox_writes import lock_files_shown
+
+        files = lock_files_shown()
+    active = _owner_only_home()[0]
+    rules: list[str] = []
+    for home in audit_homes():
+        in_use = files if active and os.path.realpath(home) == active else ()
+        for spelling in dict.fromkeys((os.path.abspath(home), os.path.realpath(home))):
+            # Everything under the home, at any depth (a regex unanchored at its end): not read,
+            # linked or cloned.
+            top = _seatbelt_literal(spelling + os.sep)
+            rules.append(f'(deny {_HOME_VIEW_OPS} (regex #"^{top}"))')
+            for name in admitted:
+                target = os.path.join(spelling, name).replace('"', '\\"')
+                rules.append(f'(allow {_HOME_VIEW_OPS} (subpath "{target}"))')
+            for file in in_use:
+                target = os.path.join(spelling, file).replace('"', '\\"')
+                rules.append(f'(allow file-read* (literal "{target}"))')
+    for folder in held_folders():
+        escaped = folder.replace('"', '\\"')
+        rules.append(f'(deny {_HOME_VIEW_OPS} (subpath "{escaped}"))')
+    return rules
+
+
+#: What the spool refuses a launch past its own folder, as one rule's operations. In its own
+#: folder a launch reads and writes, and still links and clones nothing.
+_SPOOL_OPS = "file-read* file-write* file-link file-clone"
+
+
+def _spool_rules(launch: str) -> list[str]:
+    """macOS: nothing in the spool of either home (``owner_only.AUDIT_SPOOL``), in both spellings
+    of each, is read, written, linked or cloned, but the launch's own folder (*launch*, made by
+    :func:`_make_a_launch`) in the home in use, which it reads and writes. A launch with no
+    folder of its own is refused the whole spool. Last in the profile, every refusal before
+    every allow: the later of two rules that match wins, so nothing reopens the rest of the spool
+    or closes the launch's own folder."""
+    from personalclaw.owner_only import AUDIT_SPOOL, audit_homes, spool_launch
+
+    active = os.path.realpath(_owner_only_home()[0] or os.sep)
+    launch = spool_launch(launch)
+    denies: list[str] = []
+    allows: list[str] = []
+    for home in audit_homes():
+        for spelling in dict.fromkeys((os.path.abspath(home), os.path.realpath(home))):
+            spool = os.path.join(spelling, AUDIT_SPOOL).replace('"', '\\"')
+            denies.append(f'(deny {_SPOOL_OPS} (subpath "{spool}"))')
+            if launch and os.path.realpath(home) == active:
+                allows.append(f'(allow file-read* file-write* (subpath "{spool}/{launch}"))')
+    return denies + allows
+
+
 def _audit_rules() -> list[str]:
     """The Seatbelt rules for the security log of each home the fence holds
-    (``owner_only.AUDIT_FENCED``), at every level: the key neither read nor written, the log and
-    the files the log adopts into its archive never written, the archive folder whole, in both
-    spellings of each home (as named, and its real path). A home besides the one in use that is
-    there is pinned with the folders above it the owner could rename, as the home in use is
-    (:func:`_pinned_dirs`): the rules name paths, and a home moved aside would walk them all.
+    (``owner_only.AUDIT_FENCED``), at every level: each entry neither changed nor linked nor
+    cloned (:data:`_AUDIT_HELD_OPS`), and a hidden one, the key, the log, the archive folder whole
+    and the files the log adopts into it, not read either, in both spellings of each home (as
+    named, and its real path). A home besides the one in use that is there is pinned with the
+    folders above it the owner could rename, as the home in use is (:func:`_pinned_dirs`).
 
     The spool's own entry is held where it is too, while the files in it stay written: the
     gateway reads the spool by its name (``sel_intake.take_in_spool``)."""
@@ -1782,15 +1708,14 @@ def _audit_rules() -> list[str]:
         spellings = list(dict.fromkeys((os.path.abspath(home), os.path.realpath(home))))
         for spelling in spellings:
             for entry in AUDIT_FENCED:
+                ops = ("file-read*", *_AUDIT_HELD_OPS) if entry.hidden else _AUDIT_HELD_OPS
                 if entry.pattern:
                     pattern = _seatbelt_regex(spelling + os.sep, entry.name)
-                    rules.append(f'(deny file-write* (regex #"{pattern}"))')
+                    rules += [f'(deny {op} (regex #"{pattern}"))' for op in ops]
                     continue
                 kind = "subpath" if entry.is_dir else "literal"
                 target = os.path.join(spelling, entry.name).replace('"', '\\"')
-                if entry.hidden:
-                    rules.append(f'(deny file-read* ({kind} "{target}"))')
-                rules.append(f'(deny file-write* ({kind} "{target}"))')
+                rules += [f'(deny {op} ({kind} "{target}"))' for op in ops]
             spool = os.path.join(spelling, AUDIT_SPOOL).replace('"', '\\"')
             rules.append(f'(deny file-write* (literal "{spool}"))')
         if os.path.realpath(home) != active and os.path.isdir(home):
@@ -1807,16 +1732,17 @@ _SEATBELT_REGEX_SPECIAL = frozenset("\\.^$|?*+()[]{}")
 def _seatbelt_regex(folder: str, pattern: str) -> str:
     """A Seatbelt regex for the files in *folder* whose name *pattern* (an ``fnmatch`` pattern of
     literal text and ``*``) matches: *folder* and the pattern's text escaped, each ``*`` any run
-    of characters but ``/``. A ``"`` in *folder*, which the profile's raw string cannot hold, is
-    matched by any character: a wider deny, never a narrower one."""
+    of characters but ``/``."""
+    name = "[^/]*".join(_seatbelt_literal(part) for part in pattern.split("*"))
+    return f"^{_seatbelt_literal(folder)}{name}$"
 
-    def literal(text: str) -> str:
-        return "".join(
-            "." if c == '"' else f"\\{c}" if c in _SEATBELT_REGEX_SPECIAL else c for c in text
-        )
 
-    name = "[^/]*".join(literal(part) for part in pattern.split("*"))
-    return f"^{literal(folder)}{name}$"
+def _seatbelt_literal(text: str) -> str:
+    """*text* as a Seatbelt regex matches it. A ``"``, which the profile's raw string cannot hold,
+    is matched by any character: a wider deny, never a narrower one."""
+    return "".join(
+        "." if c == '"' else f"\\{c}" if c in _SEATBELT_REGEX_SPECIAL else c for c in text
+    )
 
 
 def _make_the_audit_key() -> None:
@@ -1863,9 +1789,12 @@ def sandbox_exec_argv(
     sandbox_level: str = "strict",
     *,
     network: bool = True,
+    launch: str = "",
+    keychain: bool = False,
 ) -> tuple[list[str], str | None]:
     """Wrap *argv* with ``sandbox-exec -f <profile>``, a profile that without *network* denies
-    the network too.
+    the network too, and of the security log's spool opens *launch*'s own folder alone. Only
+    with *keychain* does it let the program reach the login keychain (:func:`_ipc_rules`).
 
     Also scrubs sensitive env vars via ``env -u`` since Seatbelt only
     handles file-level deny rules, not environment variables.
@@ -1875,13 +1804,18 @@ def sandbox_exec_argv(
     :func:`_resolve_enforcement_bin`. They must not be left as bare names for the child's
     ``execvp`` to resolve against the child's own ``$PATH``.
 
+    The run gets a temp folder of its own in the home (:func:`_make_scratch`), as ``TMPDIR``:
+    the one folder of the home's runs' folders it is shown, and the one folder whose sockets the
+    profile admits (:func:`_unix_socket_rules`).
+
     Returns (new_argv, tmp_profile_path).  Caller should delete the
-    profile file after the child exits.
+    profile file after the child exits, with :func:`remove_wrap`, which removes the folder too.
 
     Raises:
         SandboxEnforcementUnavailable: either binary fails to resolve on the system utility path,
             so no enforceable argv exists. Resolved BEFORE the profile is written, so the
-            refusal leaves no temp file behind.
+            refusal leaves no temp file behind. Or the run's temp folder cannot be made; the
+            profile is removed before the refusal.
     """
     env_bin = _resolve_enforcement_bin("env")
     sandbox_bin = _resolve_enforcement_bin("sandbox-exec")
@@ -1892,9 +1826,22 @@ def sandbox_exec_argv(
             f"system utility path ({_system_utility_path()})"
         )
     _make_the_audit_spool()
-    profile = _build_seatbelt_profile(sandbox_level, network=network)
-    fd, path = tempfile.mkstemp(suffix=".sb", prefix="personalclaw_sandbox_")
-    os.write(fd, profile.encode())
+    fd, path = _make_wrap_file(".sb")
+    try:
+        scratch = _make_scratch(path)
+    except BaseException:
+        os.close(fd)
+        os.unlink(path)
+        raise
+    try:
+        profile = _build_seatbelt_profile(
+            sandbox_level, network=network, launch=launch, scratch=scratch, keychain=keychain
+        )
+        os.write(fd, profile.encode())
+    except BaseException:
+        os.close(fd)
+        remove_wrap(path)
+        raise
     os.close(fd)
     # Build env -u flags for sensitive vars present in current env. cc/strict
     # additionally scrub agent-denied credential keys (Slack tokens, owner id)
@@ -1908,7 +1855,7 @@ def sandbox_exec_argv(
             if key.startswith(prefix):
                 unset_args.extend(["-u", key])
                 break
-    return [env_bin, *unset_args, sandbox_bin, "-f", path, *argv], path
+    return [env_bin, *unset_args, f"TMPDIR={scratch}", sandbox_bin, "-f", path, *argv], path
 
 
 # ── Public API ──
@@ -2073,6 +2020,28 @@ def wrap_refusal(mode: str = "auto") -> str:
     return python_children.refusal(NAMESPACE_REFUSAL)
 
 
+_CARRIED: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
+    "personalclaw_sandbox_carried", default=()
+)
+
+
+@contextlib.contextmanager
+def carrying(*paths: str) -> Iterator[None]:
+    """Within the block, a Linux wrap (:func:`namespace_argv`) copies each file in *paths* into
+    the ``/tmp`` it gives the command, at the same path and with the same mode, and no other file
+    of the host's ``/tmp``. Each must be a regular file of this user's, not a link, with one
+    link, there when the command starts; for any other the launch stops and the command does not
+    run. A caller hands its command files by path this way, and removes its own once the command
+    has exited, whatever happened. macOS copies nothing: the command reads the file where it
+    is."""
+    real = (os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p)) for p in paths)
+    token = _CARRIED.set(tuple(real))
+    try:
+        yield
+    finally:
+        _CARRIED.reset(token)
+
+
 def wrap_argv(argv: list[str], mode: str = "auto") -> tuple[list[str], str | None]:
     """Wrap a command a run starts with the OS-level sandbox, held to the run's egress tier.
 
@@ -2116,7 +2085,9 @@ def wrap_argv(argv: list[str], mode: str = "auto") -> tuple[list[str], str | Non
     return wrapped
 
 
-def wrap_program_argv(argv: list[str], mode: str = "auto") -> tuple[list[str], str | None]:
+def wrap_program_argv(
+    argv: list[str], mode: str = "auto", *, keychain: bool = False
+) -> tuple[list[str], str | None]:
     """:func:`wrap_argv` for a program that is not a command of a run, which keeps the network.
 
     The sandbox providers' launch (``sandbox_providers.none``): an agent CLI's session, the agent
@@ -2124,8 +2095,12 @@ def wrap_program_argv(argv: list[str], mode: str = "auto") -> tuple[list[str], s
     built-in agent does, so the run it works for does not take its network away; the tools
     PersonalClaw serves it are held to that run where they ask the guard. Same paths hidden, same
     refusal where the sandbox cannot be applied.
+
+    Only with *keychain* does the program reach the macOS login keychain: the session of a CLI
+    that keeps its own sign-in there (``acp.dialect.ACPDialect.signs_in_through_the_keychain``).
+    Every other program, and every command of a run, is refused it.
     """
-    return _wrapped(argv, mode, network=True)
+    return _wrapped(argv, mode, network=True, keychain=keychain)
 
 
 def egress_bound_argv(argv: list[str], *, run: str) -> tuple[list[str], str | None]:
@@ -2164,13 +2139,17 @@ def no_network_note(run: str | None = None) -> str:
 
 
 def remove_wrap(cleanup: str | None) -> None:
-    """Remove the file a wrap made (the cleanup path it returned) once its command has exited.
-    Best-effort: a file already gone is fine."""
+    """Remove the file a wrap made (the cleanup path it returned) once its command has exited, and
+    the run's temp folder in the home (:func:`_scratch_of`): on macOS the command's ``TMPDIR``, on
+    Linux the folder its ``/tmp`` and every file copied into it are in. Best-effort: a file already
+    gone is fine."""
     if cleanup:
         try:
             os.unlink(cleanup)
         except OSError:
             pass
+        if scratch := _scratch_of(cleanup):
+            _remove_scratch(scratch)
 
 
 def wrap_level(mode: str) -> str:
@@ -2183,9 +2162,84 @@ def wrap_level(mode: str) -> str:
     return mode if mode in ("strict", "cc") else "standard"
 
 
-def _wrapped(argv: list[str], mode: str, *, network: bool) -> tuple[list[str], str | None]:
+def _make_a_launch() -> str:
+    """A new launch's name, with its own folder in the security log's spool and its lock made,
+    in the home in use (``owner_only.AUDIT_SPOOL_LAUNCH_ENV``, ``sel_intake._end_launch``); ``""``
+    when they cannot be made, and the launch then has no folder of the spool to write in (its
+    rows go to its own log, masked, as any row the spool cannot take)."""
+    import uuid
+
+    from personalclaw.owner_only import AUDIT_SPOOL, AUDIT_SPOOL_LOCKS
+
+    _make_the_audit_spool()
+    home = _owner_only_home()[0]
+    if not home:
+        return ""
+    launch = uuid.uuid4().hex
+    spool = os.path.join(home, AUDIT_SPOOL)
+    try:
+        try:
+            os.mkdir(os.path.join(spool, AUDIT_SPOOL_LOCKS), 0o700)
+        except FileExistsError:
+            pass
+        os.close(
+            os.open(
+                os.path.join(spool, AUDIT_SPOOL_LOCKS, launch),
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                0o600,
+            )
+        )
+        os.mkdir(os.path.join(spool, launch), 0o700)
+    except OSError as exc:
+        logger.debug("could not make a launch's folder in the security log's spool: %s", exc)
+        return ""
+    return launch
+
+
+#: ``_launch_lock.py`` as the desktop app starts it: a module ``_frozen_child.CHILD_MODULES`` names.
+_LAUNCH_LOCK_MODULE = "personalclaw._launch_lock"
+
+
+def _held(wrapped: list[str], launch: str) -> list[str]:
+    """*wrapped*, started through ``_launch_lock.py``, which holds *launch*'s lock for as long as
+    any process of it runs and names its folder of the spool in its environment; *wrapped* as it
+    is when the launch has no folder. An interpreter runs that file by its path, and loads nothing
+    else first; the desktop app has no interpreter, and its bundle runs it as a module."""
+    if not launch:
+        return wrapped
+    from personalclaw import python_children
+    from personalclaw.owner_only import AUDIT_SPOOL, AUDIT_SPOOL_LOCKS
+
+    lock = os.path.join(_owner_only_home()[0], AUDIT_SPOOL, AUDIT_SPOOL_LOCKS, launch)
+    if not python_children.available():
+        from personalclaw.self_update import python_child_argv
+
+        return python_child_argv(_LAUNCH_LOCK_MODULE, lock, launch, "--", *wrapped)
+    locker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_launch_lock.py")
+    return [sys.executable, "-I", "-S", locker, lock, launch, "--", *wrapped]
+
+
+def held_launch(argv: list[str]) -> str:
+    """The launch whose lock *argv* holds, as :func:`_held` started it, or ``""`` when *argv* is
+    not started that way (no sandbox, a launch with no folder, another tier's launcher): the
+    name the launch's processes find in their environment (``owner_only.AUDIT_SPOOL_LAUNCH_ENV``),
+    for a process of it that a CLI starts with an environment of its own choosing."""
+    from personalclaw.owner_only import spool_launch
+
+    locker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_launch_lock.py")
+    if len(argv) > 7 and argv[1:3] == ["-I", "-S"] and argv[3] == locker and argv[6] == "--":
+        return spool_launch(argv[5])
+    if len(argv) > 6 and argv[1:3] == ["-m", _LAUNCH_LOCK_MODULE] and argv[5] == "--":
+        return spool_launch(argv[4])
+    return ""
+
+
+def _wrapped(
+    argv: list[str], mode: str, *, network: bool, keychain: bool = False
+) -> tuple[list[str], str | None]:
     """*argv* in the sandbox *mode* names, with or without the network (see :func:`wrap_argv`).
-    Without *network* the caller has already made sure the sandbox can take it away."""
+    Without *network* the caller has already made sure the sandbox can take it away. *keychain*
+    opens the macOS login keychain (:func:`wrap_program_argv`)."""
     if mode == "off":
         return argv, None
 
@@ -2195,11 +2249,16 @@ def _wrapped(argv: list[str], mode: str, *, network: bool) -> tuple[list[str], s
     if backend == UNCHECKED:
         raise SandboxCheckUnanswered(UNCHECKED_REFUSAL)
     if backend == "namespace":
-        wrapped = namespace_argv(argv, level, network=network)
+        launch = _make_a_launch()
+        wrapped = namespace_argv(argv, level, network=network, launch=launch)
         # The launcher script is argv[1] — caller should clean it up
-        return wrapped, wrapped[1]
+        return _held(wrapped, launch), wrapped[1]
     if backend == "sandbox-exec":
-        return sandbox_exec_argv(argv, level, network=network)
+        launch = _make_a_launch()
+        wrapped, profile = sandbox_exec_argv(
+            argv, level, network=network, launch=launch, keychain=keychain
+        )
+        return _held(wrapped, launch), profile
 
     if backend == "none":
         # The strict level is never run unconfined; the standard level runs with PersonalClaw's
@@ -2392,15 +2451,10 @@ def probe_cgroup_scopes() -> tuple[bool, str]:
     2. a **usable systemd user session** — ``systemd-run`` resolvable on ``PATH`` *and* an
        observable user bus (``DBUS_SESSION_BUS_ADDRESS``, else ``$XDG_RUNTIME_DIR/bus``).
 
-    Cached at ``maxsize=1`` (the module's existing probe-caching idiom, cf.
-    ``_ssh_supports_accept_new``) because it sits on the spawn path and the answer cannot
-    change within a process' life; call ``probe_cgroup_scopes.cache_clear()`` in tests.
-
-    Caveat recorded honestly rather than probed: a readable root controller list does not
-    prove the ``pids``/``memory`` controllers are *delegated* to the user slice, so
-    ``TasksMax``/``MemoryMax`` can still be inert on a host with an unusual delegation
-    policy. The root controller names are included in *detail* so the doctor line shows
-    what this host actually has.
+    Cached because it sits on the spawn path and the answer cannot change within a process' life;
+    call ``probe_cgroup_scopes.cache_clear()`` in tests. A readable root controller list does not
+    prove the ``pids``/``memory`` controllers are *delegated* to the user slice, so ``TasksMax``
+    and ``MemoryMax`` can still be inert; *detail* names the root controllers for the doctor line.
     """
     available, detail = _cgroup_scopes_available()
     logger.debug("cgroup scope probe: available=%s (%s)", available, detail)
@@ -2500,29 +2554,20 @@ _UNENFORCED_CEILINGS_WARNED = False
 def _warn_unenforced_ceilings(ceilings: "ResourceCeilings") -> None:
     """Warn EXACTLY ONCE per process when configured pids/RSS ceilings are not really enforced.
 
-    Silent on two paths, both deliberate: when neither ceiling is configured (nothing is
-    unenforced, so there is nothing to say), and when the cgroup-scope tier is both opted in
-    and available (then pids/RSS *are* enforced, per tree).
+    Silent on two paths, both deliberate: when neither ceiling is configured, and when the
+    cgroup-scope tier is both opted in and available (then pids/RSS *are* enforced, per tree).
 
-    What macOS actually fails to enforce was MEASURED on this host (Darwin 26.6.1, CPython
-    3.13), not assumed:
+    What macOS fails to enforce was MEASURED (Darwin 26.6.1, CPython 3.13), not assumed:
 
-    * ``RLIMIT_AS`` *is* ``RLIMIT_RSS`` on Darwin (the two constants are equal) and is
-      inherited as ``(RLIM_INFINITY, RLIM_INFINITY)``, yet ``setrlimit`` rejects ANY finite
-      value — including a soft-only change well under the reported hard limit — with
-      ``ValueError: current limit exceeds maximum limit``. The shim swallows that
-      (``except (ValueError, OSError): continue``), so ``max_rss_mb`` is silently dropped:
-      the ceiling is never even installed, let alone enforced.
-    * ``RLIMIT_NPROC`` *does* install (hard cap 12000 inherited here) but counts every
-      process of the real uid rather than this spawn's tree: under a cap of 5, the very
-      FIRST ``fork()`` in the capped child failed with ``BlockingIOError(35)`` / EAGAIN
-      while its own tree held one process. So the number does not mean "how many processes
-      this tree may have" — below the user's existing process count it denies every fork
-      (breaking legitimate tool subprocesses), above it, it bounds the tree not at all.
+    * ``RLIMIT_AS`` *is* ``RLIMIT_RSS`` on Darwin, and ``setrlimit`` rejects ANY finite value for
+      it (``ValueError: current limit exceeds maximum limit``), which the shim swallows: so
+      ``max_rss_mb`` is never even installed.
+    * ``RLIMIT_NPROC`` *does* install but counts every process of the real uid, not this spawn's
+      tree: below the user's process count it denies every fork (under a cap of 5 the very first
+      one failed, the tree holding one process), above it, it bounds the tree not at all.
 
-    Hence neither ceiling delivers "a fork bomb dies contained at ``max_pids``" on macOS.
-    NOFILE, the floor, is unaffected and still applies — the warning says so, because a user
-    who reads "not enforced" must not conclude the whole shim is inert.
+    NOFILE, the floor, is unaffected and still applies; the warning says so, because a user who
+    reads "not enforced" must not conclude the whole shim is inert.
     """
     global _UNENFORCED_CEILINGS_WARNED
     if ceilings.max_pids <= 0 and ceilings.max_rss_mb <= 0:

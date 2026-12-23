@@ -38,8 +38,10 @@ from personalclaw.mcp_core import InternalSecretUnavailable, _internal_secret
 from personalclaw.sandbox import (
     PROFILE_TOOL,
     build_child_env,
+    carrying,
     no_network_note,
     open_file_limit_words,
+    remove_wrap,
     spawn_shim_argv,
     wrap_argv,
     wrap_refusal,
@@ -182,9 +184,9 @@ def _proved():
     # A script can outlive the gateway that started it (a restart while it runs), and the port may
     # then be another home's gateway or a program that is not one. So before each call back the
     # port is asked whose it is, with a read that carries a fresh nonce and no credential, and the
-    # gateway proves it holds this home's secret: HMAC-SHA256 under it, over the context, the nonce,
-    # and the address and port it was asked at (``home_gateway.gateway_proof``, which this cannot
-    # import). It was asked at 127.0.0.1: a proof made anywhere else is not this one.
+    # gateway proves it holds this home's internal secret: "internal_proof", HMAC-SHA256 under it,
+    # over the internal context, the nonce, and the address and port it was asked at. "proof" is
+    # never read. It was asked at 127.0.0.1: a proof made anywhere else is not this one.
     nonce = secrets.token_hex(16)
     req = urllib.request.Request("http://127.0.0.1:%d/api/healthz?nonce=%s" % (_PORT, nonce))
     try:
@@ -194,9 +196,10 @@ def _proved():
         return False
     if not (_HOME_ID and _SECRET and isinstance(said, dict) and said.get("home_id") == _HOME_ID):
         return False
-    message = ("personalclaw-gateway-proof\n%s\n127.0.0.1\n%d" % (nonce, _PORT)).encode("utf-8")
+    context = "personalclaw-gateway-internal-proof"
+    message = ("%s\n%s\n127.0.0.1\n%d" % (context, nonce, _PORT)).encode("utf-8")
     expected = hmac.new(_SECRET.encode("utf-8"), message, hashlib.sha256).hexdigest()
-    proof = said.get("proof")
+    proof = said.get("internal_proof")
     return isinstance(proof, str) and hmac.compare_digest(proof.encode(), expected.encode())
 
 
@@ -391,7 +394,7 @@ def run_script_sandboxed(
     # homes (#2539): instance B (bound ``127.0.0.1:10771``) fired a ``run-script`` action whose
     # ``ctx.notify()`` was persisted into instance A's ``notifications.jsonl`` (bound
     # ``127.0.0.1:10772``) — B's own store stayed empty, the child reported ``{'ok': True}``,
-    # and B's ``.local_secret`` travelled to A in the header. A refusal here fails the run with
+    # and B's gateway secret travelled to A in the header. A refusal here fails the run with
     # a named cause, which is the honest answer; a guessed port is a write into a stranger.
     try:
         _port = gateway_base.resolve_port()
@@ -425,7 +428,8 @@ def run_script_sandboxed(
             fh.write(_LAUNCHER_SRC)
 
         argv = ["python3", launcher_path, cfg_path]
-        wrapped, cleanup = wrap_argv(argv, mode="standard")
+        with carrying(launcher_path, cfg_path):
+            wrapped, cleanup = wrap_argv(argv, mode="standard")
         # Resource ceiling (swept here). The OS sandbox above bounds what the
         # child can REACH; it does nothing about how much it can CONSUME, so before this a
         # scheduled script could exhaust the gateway's descriptors or fork-bomb in ways an
@@ -467,11 +471,7 @@ def run_script_sandboxed(
         except subprocess.TimeoutExpired:
             return {"status": "error", "error": f"script timed out after {timeout}s"}
         finally:
-            if cleanup:
-                try:
-                    os.unlink(cleanup)
-                except OSError:
-                    pass
+            remove_wrap(cleanup)
             run_processes.end_now(run.mark)
         result = _parse_launcher_output(proc.stdout)
         if result.get("status") == "error" and proc.returncode != 0 and not result.get("error"):

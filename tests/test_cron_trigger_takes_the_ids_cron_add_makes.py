@@ -89,6 +89,7 @@ def gateway(home, monkeypatch, unset_env):
     starts."""
     unset_env("PERSONALCLAW_PORT", "PERSONALCLAW_SESSION_KEY", "HTTP_PROXY", "http_proxy")
     (home / ".local_secret").write_text("a-gateway-credential", encoding="utf-8")
+    (home / ".internal_secret").write_text("a-gateway-internal-credential", encoding="utf-8")
 
     @web.middleware
     async def as_owner(request, handler):
@@ -103,8 +104,9 @@ def gateway(home, monkeypatch, unset_env):
             _background_tasks=set(),
         )
     )
-    # The secret it wrote, which its identity route proves it holds.
+    # The secrets it wrote, which its identity route proves it holds.
     app["local_secret"] = "a-gateway-credential"
+    app["internal_secret"] = "a-gateway-internal-credential"
     app.router.add_get("/api/healthz", api_healthz)
     app.router.add_post("/api/triggers/{id}/run", trigger_runs.api_trigger_run)
     app.router.add_get("/api/triggers/{id}/history", T.api_trigger_history)

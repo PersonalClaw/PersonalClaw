@@ -446,6 +446,50 @@ def test_the_prepared_invocation_inherits_the_stalled_runs_sandbox_class(
     assert manager.spawned[0]["sandbox"] == "docker", manager.spawned[0]
 
 
+# closest: test_the_prepared_invocation_inherits_the_stalled_runs_sandbox_class (this file); not extended because that one is the tier a subagent is started in, and this one what a runner's own launch asks its sandbox for  # noqa: E501
+@pytest.mark.parametrize(
+    ("runner_id", "reaches_it"), [("claude-code", True), ("codex", False), ("gemini-cli", False)]
+)
+def test_only_a_runner_that_signs_in_through_the_keychain_may_reach_it(
+    isolated_home: Path, monkeypatch: pytest.MonkeyPatch, runner_id: str, reaches_it: bool
+) -> None:
+    """Claude Code reads its sign-in from the macOS login keychain at each start, so a second
+    opinion from it asks its sandbox for the keychain, and for the folder of the home it keeps its
+    state in, as a chat with it does. One from any other runner asks for neither. The sandbox is a
+    stand-in, so nothing starts."""
+    from personalclaw.agents.runners import catalog
+    from personalclaw.proposer.contract import PreparedInvocation
+
+    specs: list = []
+
+    class _Handle:
+        async def exec(self, **_kwargs):
+            raise OSError("nothing starts here")
+
+        def cleanup(self) -> None:
+            pass
+
+    class _Sandbox:
+        def wrap(self, spec, argv):
+            specs.append(spec)
+            return _Handle()
+
+    monkeypatch.setattr(
+        "personalclaw.sandbox_providers.registry.resolve_provider", lambda _name: _Sandbox()
+    )
+    backend = RunnerProposerBackend(catalog()[runner_id])
+    prepared = PreparedInvocation(
+        backend=backend.name,
+        runner_id=runner_id,
+        prompt="p",
+        cwd=str(isolated_home),
+        argv=("/nonexistent/cli", "p"),
+    )
+    assert not asyncio.run(backend.invoke(prepared)).launched
+    assert [spec.keychain for spec in specs] == [reaches_it]
+    assert [bool(spec.state_folder) for spec in specs] == [reaches_it]
+
+
 def test_both_backends_satisfy_the_four_member_contract() -> None:
     """The Protocol is runtime-checkable, so the contract is asserted, not just documented."""
     from personalclaw.agents.runners import catalog

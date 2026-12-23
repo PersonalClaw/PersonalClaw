@@ -158,6 +158,7 @@
         - listitem:
           - group: Active credential backend (keychain / .env #) no credentials stored yet — there is no .env file; the dotenv backend creates it at mode # on the first write
         - listitem: credentials.json moved into the credential store no credential is waiting in credentials.json to be moved
+        - listitem: Each security-log file has one name on disk each security-log file has one name on disk
         - listitem:
           - group: Sign-ins last no longer than the #-day limit a sign-in lasts # days, within the #-day limit
         - listitem:

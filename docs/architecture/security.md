@@ -184,9 +184,9 @@ and the address is never logged, since a sign-in page's carries its single-use `
   mints a credential, or exports the home, without asking, and one that contains and does.
   `personalclaw snapshot` runs as the local user and does not ask.
 - **The keys that are not sign-ins have a lifetime too, each the one its job allows.**
-  - An app backend's proxy secret (`apps/<app>/.app_secret`, the HMAC key the reverse proxy signs
-    with) is minted afresh each time the backend starts (`apps/app_secret.mint_app_secret`), so it
-    lasts as long as that backend, and a copy stops working the next time it starts.
+  - An app backend's proxy secret (the HMAC key the reverse proxy signs with) is minted afresh in
+    the gateway's memory each time the backend starts (`apps/app_secret.mint_app_secret`) and
+    written once to the backend's standard input, so it lasts as long as that backend.
   - The 2FA seed lasts as long as 2FA is enrolled: `personalclaw auth totp disable` deletes it, and
     enrolling again mints a new one. Turning 2FA off is refused while `auth.require_totp` is on,
     since login would then ask for a code nothing can produce.
@@ -208,9 +208,9 @@ PersonalClaw's own processes call their gateway over loopback: an agent's tools 
 itself, and in the `mcp-core` server an agent CLI runs), the artifact store written in any process
 but the gateway, naming the artifact it wrote (`POST /api/artifacts/{slug}/changed`), a tool the
 gateway runs for a request (`POST /api/tools/invoke`), a scheduled script's `ctx.notify` and
-`ctx.call_tool`, `personalclaw cron trigger` and `personalclaw auth rotate-key`. They carry the
-gateway's internal credential,
-`X-Internal-Secret`, which the gateway writes to `<home>/.local_secret` (0600) each time it starts.
+`ctx.call_tool`, and `personalclaw cron trigger`. They carry the gateway's internal credential,
+`X-Internal-Secret`, which the gateway writes to `<home>/.internal_secret` (0600) each time it
+starts.
 Every caller reads it from the same home, resolved at the call (the gateway declares
 `PERSONALCLAW_HOME` to each `mcp-core` server it starts), and none makes a home to look in one.
 
@@ -221,6 +221,9 @@ Every caller reads it from the same home, resolved at the call (the gateway decl
   is the dashboard's too, so a browser's session is judged there from any address.
   `tests/test_every_internal_call_names_an_operation_that_takes_it.py` reads the calls and the
   lists out of the source, and fails when either names what the other does not.
+  `POST /api/auth/rotate-key`, which signs every browser, paired device and token out, is on
+  neither: `personalclaw auth rotate-key` signs in as you with the local secret and sends that
+  sign-in.
 - **Presented anywhere else, it is refused as what it is:** `403 internal_route_refused`, whatever
   credential rides beside it, with an audit row. It used to be ignored there, so the call was judged
   as a browser that had not signed in and answered with the sign-in sentence, on every install. The
@@ -230,10 +233,9 @@ Every caller reads it from the same home, resolved at the call (the gateway decl
   `X-Session-Key`, read as any session is: an agent's tools name their chat (a warm-pool agent CLI
   is tied to the chat that claims it, `session_pid.tie_to_session`), a tool the gateway runs for a
   request names that request's work (an app's, a scheduled job's, yours), a scheduled script its
-  job (`cron:<id>`), `personalclaw cron trigger` the chat whose shell runs it, your own command
-  (`cli:`) when you type it at a terminal and a dispatch with no session when a script runs it,
-  and `personalclaw auth rotate-key` your own command. A call that names none was read as yours:
-  it read and changed your
+  job (`cron:<id>`), and `personalclaw cron trigger` the chat whose shell runs it, your own
+  command (`cli:`) when you type it at a terminal and a dispatch with no session when a script
+  runs it. A call that names none was read as yours: it read and changed your
   memory, and a run it started belonged to nobody and kept everything. It is refused before any
   handler runs (`dashboard/memory_write_gate.py`, `403 internal_call_names_no_work`), with an audit
   row, and the tool server an agent CLI runs makes no call it cannot name the chat of, its own part

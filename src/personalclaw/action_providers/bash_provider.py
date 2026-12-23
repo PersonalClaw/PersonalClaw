@@ -298,6 +298,7 @@ class BashActionProvider(ActionProvider):
             create_subprocess_limited,
             no_network_note,
             open_file_limit_words,
+            remove_wrap,
             wrap_argv,
         )
 
@@ -393,11 +394,7 @@ class BashActionProvider(ActionProvider):
                 duration_ms=int((time.monotonic() - start) * 1000),
             )
         finally:
-            if cleanup_path:
-                try:
-                    os.unlink(cleanup_path)
-                except OSError:
-                    pass
+            remove_wrap(cleanup_path)
             if proc is not None:
                 await run.ended(proc.pid)
 

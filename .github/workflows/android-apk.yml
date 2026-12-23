@@ -148,7 +148,8 @@ jobs:
       - name: It is the release's app, at the release's version
         # Read from the APK the build made: the release's applicationId and name, not a dev
         # build's (mobile/scripts/androidDevIdentity.mjs; the stamp gives them back), the version
-        # and its versionCode, and not debuggable (scripts/check_android_release.py). On every
+        # and its versionCode, not debuggable, and a built manifest that turns cleartext traffic
+        # off and names no network security config (scripts/check_android_release.py). On every
         # rehearsal too, so the check meets the runner's aapt2 before a release does.
         env:
           VERSION: ${{ steps.ver.outputs.version }}

@@ -149,9 +149,9 @@ def _forbidden_token_values(surface: str = "") -> set[str]:
 
     Reusing the dashboard token or the internal secret would silently extend those
     credentials to a new network surface — a caller who obtained one for a
-    different purpose would suddenly have inbound access too. Both are the SAME file
-    (`.local_secret`: the dashboard session secret and `mcp_core._internal_secret`
-    read it), so one read covers the pair.
+    different purpose would suddenly have inbound access too. They are two files with two
+    values (`owner_only.LOCAL_SECRET`, the dashboard session secret, and
+    `owner_only.INTERNAL_SECRET`, which `mcp_core._internal_secret` reads), so both are read.
 
     This also refuses **another surface's token**. Five surfaces sharing
     one bearer would collapse five independently revocable credentials into one, so
@@ -161,9 +161,10 @@ def _forbidden_token_values(surface: str = "") -> set[str]:
     values: set[str] = set()
     try:
         from personalclaw.config.loader import config_dir
+        from personalclaw.owner_only import INTERNAL_SECRET, LOCAL_SECRET
 
         home = config_dir()
-        for name in (".local_secret",):
+        for name in (LOCAL_SECRET, INTERNAL_SECRET):
             try:
                 raw = (home / name).read_text(encoding="utf-8").strip()
                 if raw:

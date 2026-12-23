@@ -328,14 +328,16 @@ def test_a_mac_command_is_refused_while_its_check_has_not_answered_and_the_next_
     assert sandbox.detect_backend("auto") == sandbox.UNCHECKED
 
 
-def test_a_mac_check_that_cannot_write_its_profile_is_unknown(
+def test_a_mac_command_whose_profile_cannot_be_written_is_refused(
     mac_probes: pytest.MonkeyPatch,
 ) -> None:
     def no_room(*args: object, **kwargs: object) -> tuple[int, str]:
         raise OSError("no space left on device")
 
+    run, _asked = _seatbelt(0)
+    mac_probes.setattr(sandbox.subprocess, "run", run)
     mac_probes.setattr(sandbox.tempfile, "mkstemp", no_room)
-    with pytest.raises(sandbox.SandboxCheckUnanswered):
+    with pytest.raises(sandbox.SandboxEnforcementUnavailable, match="no space left on device"):
         sandbox.wrap_argv(["echo", "hi"], "auto")
 
 

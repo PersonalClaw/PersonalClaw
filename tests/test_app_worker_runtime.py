@@ -774,7 +774,7 @@ def test_a_worker_run_through_node_keeps_its_compile_cache_in_the_home(
     _wait_for(lambda: dump.exists() and dump.stat().st_size > 0, what="the worker's env dump")
     env = json.loads(dump.read_text(encoding="utf-8"))
 
-    cache = tmp_path / "installer-cache" / "node-compile-cache"
+    cache = tmp_path / "installer-cache-host" / "node-compile-cache"
     assert env.get("NODE_COMPILE_CACHE") == str(cache), env.get("NODE_COMPILE_CACHE")
     assert cache.is_dir()
 

@@ -116,7 +116,6 @@
 {"site": "src/personalclaw/providers/entity_routes.py::handle_notification_rules_put", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 177, "complexity": 41}
 {"site": "src/personalclaw/providers/provider_bridge.py::_resolve_from_config_registry", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 178, "complexity": 32}
 {"site": "src/personalclaw/providers/provider_bridge.py::resolve_provider_for_use_case", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line. +3 lines from an app's chat's hook rule handed to the native runtime (hooks-run-in-gateway-folder), no new branch", "lines": 449, "complexity": 57}
-{"site": "src/personalclaw/sandbox.py::_build_launcher_script", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 366, "complexity": 6}
 {"site": "src/personalclaw/session.py::SessionManager.get_or_create", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 365, "complexity": 61}
 {"site": "src/personalclaw/shell_syntax.py::lex", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 180, "complexity": 64}
 {"site": "src/personalclaw/skills/surfacing.py::surface_skills #3", "reason": "over a limit when the rail came (#4015): split it below both, then delete this line", "lines": 187, "complexity": 36}

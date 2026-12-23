@@ -58,7 +58,7 @@ def _healthz_app(secret: str = SECRET) -> Any:
     from personalclaw.dashboard.handlers_system import api_healthz
 
     app = web.Application()
-    app["local_secret"] = secret
+    app["local_secret"] = app["internal_secret"] = secret
     app.router.add_get("/api/healthz", api_healthz)
     return app
 
@@ -79,8 +79,8 @@ def _answer_at(address: str, port: int, nonce: str, secret: str = SECRET) -> dic
     request = make_mocked_request(
         "GET", f"/api/healthz?nonce={nonce}", app=_healthz_app(secret), transport=transport
     )
-    proof = _proof_for(request)
-    return {"status": "ok", **({"proof": proof} if proof else {})}
+    said = {"proof": _proof_for(request), "internal_proof": _proof_for(request, internal=True)}
+    return {"status": "ok", **{name: proof for name, proof in said.items() if proof}}
 
 
 @pytest.mark.parametrize(

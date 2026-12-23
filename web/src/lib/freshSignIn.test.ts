@@ -240,6 +240,20 @@ describe('signing in again with a new link, where password sign-in is off', () =
     expect(signedOutState()).toBeNull()
   })
 
+  // closest: "a startup link that already signed a browser in says so, and this tab stays signed in"; not extended because that link is spent, and this one's sign-in couldn't be finished
+  it('a link whose sign-in the gateway could not finish says what to fix, and this tab stays signed in', async () => {
+    const unfinished = 'This link could not finish signing you in: fix the disk, then open the link again.'
+    const refusal = json(403, { error: { code: 'session_required', message: unfinished, detail: { reason: 'sign_in_not_finished', at: 1 } } })
+    gateway([asked({ password: false }, LINK_SENTENCE), refusal])
+    promptSpy.mockResolvedValueOnce({ link: 'http://localhost:10000/?token=held.link' }).mockResolvedValueOnce(null)
+
+    await expect(api.devicePairStart()).rejects.toBeInstanceOf(SignInNotRenewed)
+
+    const second = promptSpy.mock.calls[1][0] as { body: unknown }
+    expect(shown(second.body)).toMatch(/^This link could not finish signing you in: fix the disk/)
+    expect(signedOutState()).toBeNull()
+  })
+
   it('a paste with no token in it is asked for again without a request', async () => {
     const calls = gateway([asked({ password: false }, LINK_SENTENCE)])
     promptSpy.mockResolvedValueOnce({ link: 'not a link' }).mockResolvedValueOnce(null)

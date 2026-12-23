@@ -943,10 +943,8 @@ INVENTORY: tuple[StateEntry, ...] = (
         domain=DOMAIN_PLATFORM,
         merge=MERGE_UNION_BY_ID,
         help="installed app copies (their data/ holds real state)",
-        # Each app's `.app_secret` is the HMAC key its backend proxy verifies — key material,
-        # minted afresh (`apps.app_secret.mint_app_secret`) each time the backend starts. It
-        # rode every snapshot and every export inside this tree; nothing is lost by leaving it
-        # out, and a copy that travels is a key that lets its holder sign as the gateway.
+        # Each app's `.app_secret` is a file an older version kept its backend's proxy key in;
+        # none is written now, and a start removes one (`apps.app_secret.remove_old_secrets`).
         #
         # Each app's `venv/` is the Python environment its sidecar runs in, with the engine Install
         # engine put there (`sdk.sidecar.sidecar_venv_dir`): gigabytes, built for this machine's
@@ -1533,6 +1531,16 @@ INVENTORY: tuple[StateEntry, ...] = (
         secret=True,
         credential=True,
         help="gateway session-token secret",
+    ),
+    StateEntry(
+        id="internal_secret",
+        kind=KIND_TREE,
+        path=".internal_secret",
+        domain=DOMAIN_SECURITY,
+        merge=MERGE_REPLACE_ONLY,
+        secret=True,
+        credential=True,
+        help="gateway internal-route secret",
     ),
     StateEntry(
         id="env",

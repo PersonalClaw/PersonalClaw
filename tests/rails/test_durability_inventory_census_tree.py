@@ -134,6 +134,12 @@ _BLIND_BY_DESIGN: dict[str, tuple[frozenset[str], str]] = {
         "`-wal` and `-shm`, and a damaged index moved aside as `memory_index.db.broken-<UTC "
         "instant>`, which the inventory ignores (`*.broken-*`)",
     ),
+    "/name": (
+        frozenset({"personalclaw/sandbox_writes.py"}),
+        "the folder an agent CLI keeps its own state in, made before its launch: a name that "
+        "CLI's dialect gives and no other (`acp.dialect.state_folders`), which its app's manifest "
+        "declares among the places it writes",
+    ),
 }
 
 

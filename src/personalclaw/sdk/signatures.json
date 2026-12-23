@@ -2732,6 +2732,13 @@
     ],
     "returns": "None"
    },
+   "newest_event_ids": {
+    "kind": "method",
+    "params": [
+     {"annotation": "int", "kind": "positional_or_keyword", "name": "count"}
+    ],
+    "returns": "set[str]"
+   },
    "prune": {
     "kind": "method",
     "params": [
@@ -2742,7 +2749,8 @@
    "recent": {
     "kind": "method",
     "params": [
-     {"annotation": "int", "default": "100", "kind": "positional_or_keyword", "name": "limit"}
+     {"annotation": "int", "default": "100", "kind": "positional_or_keyword", "name": "limit"},
+     {"annotation": "Callable[[dict], bool] | None", "default": "None", "kind": "keyword_only", "name": "match"}
     ],
     "returns": "list[dict]"
    },
@@ -8869,7 +8877,10 @@
     {"annotation": "dict[str, str]", "default": "<factory>", "kind": "positional_or_keyword", "name": "env"},
     {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "safety_profile"},
     {"annotation": "tuple[int, ...]", "default": "()", "kind": "positional_or_keyword", "name": "expose_ports"},
-    {"annotation": "tuple[str, ...]", "default": "()", "kind": "positional_or_keyword", "name": "grant_paths"}
+    {"annotation": "tuple[str, ...]", "default": "()", "kind": "positional_or_keyword", "name": "grant_paths"},
+    {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "keychain"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "state_folder"},
+    {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "reads_stdin"}
    ],
    "returns": "None"
   },
@@ -10300,6 +10311,13 @@
    {"annotation": "str", "kind": "positional_or_keyword", "name": "place"}
   ],
   "returns": "Path | None"
+ },
+ "personalclaw.sdk.util.sandbox_remove_wrap": {
+  "kind": "function",
+  "params": [
+   {"annotation": "str | None", "kind": "positional_or_keyword", "name": "cleanup"}
+  ],
+  "returns": "None"
  },
  "personalclaw.sdk.util.sandbox_wrap_argv": {
   "kind": "function",

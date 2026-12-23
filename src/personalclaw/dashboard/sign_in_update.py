@@ -20,8 +20,10 @@ upgrade back, everything that build signed in, or rewrote, is ended; a rollback 
 that both write the field ends nothing. It runs before the listener binds, so no request sees a
 half-updated store. It fails closed: when the store can't be read, when a fresh read still finds a
 row it should have ended, or when anything here fails, the start stops with a sentence that names
-the store, and the next start tries again. A store that reads but isn't one loads as empty, as
-everywhere else: nothing in it can be used, and the next save writes a store over it.
+the store, and the next start tries again. A store that reads but isn't one is the exception:
+the start ends nothing and goes on, with the update owed. No reader can present anything in it,
+the file is left as it is, and until the next start this process adopts no row the update would
+have ended (:func:`update_owed`), should the file be mended meanwhile.
 """
 
 from __future__ import annotations
@@ -32,6 +34,14 @@ from pathlib import Path
 from personalclaw.dashboard.session_store import ISSUER_APP, POOL_TOKEN, SessionRecord, pool_of
 
 logger = logging.getLogger(__name__)
+
+
+def update_owed(record: SessionRecord) -> bool:
+    """Whether *record* is a row the update would end: an :func:`older` row it doesn't spare. A
+    start that found a store it couldn't parse, and so ended nothing, leaves this with
+    ``token_auth`` for the process (``token_auth._UPDATE_OWED``), whose misses then never adopt
+    such a row; the next start's update ends them."""
+    return older(record) and not spared(record)
 
 
 def spared(record: SessionRecord) -> bool:
@@ -60,14 +70,31 @@ def pair_sign_ins(home: Path) -> None:
     from personalclaw.dashboard import session_store, token_auth
 
     store = session_store.sessions_path()
+    ended: list[tuple[str, session_store.SessionRecord]] = []
     try:
         # Strict: a store that can't be read may still hold an older build's sign-ins, which
-        # this start would leave live. One that reads but isn't a store loads as empty.
+        # this start would leave live.
         records = session_store.load_session_records(strict=True)
         doomed = [n for n, r in records.items() if older(r) and not spared(r)]
         ended = session_store.end_sessions(doomed, session_store.END_UPDATED) if doomed else []
         again = session_store.load_session_records(strict=True)
         left = [n for n, r in again.items() if older(r) and not spared(r)]
+    except session_store.StoreUnread as exc:
+        # One that reads but isn't a store shows every reader no sign-in, and a start holds none
+        # in memory yet: there is nothing to end, and the file is left as it is. The update is
+        # owed until the next start (:func:`update_owed`). Unless the file turned into one after
+        # this start ended sign-ins, which a fresh read can then no longer check.
+        if ended:
+            raise gateway_base.HomeNotClaimed(_not_updated(store, "it couldn't be read")) from exc
+        logger.warning(
+            "session store %s couldn't be parsed (%s): the update ended nothing, and is owed",
+            store,
+            exc.why,
+        )
+        token_auth._UPDATE_OWED = update_owed
+        return
+    except session_store.SignOutNotSaved as exc:
+        raise gateway_base.HomeNotClaimed(_not_updated(store, "it couldn't be saved")) from exc
     except OSError as exc:
         raise gateway_base.HomeNotClaimed(_not_updated(store, "it couldn't be read")) from exc
     except Exception as exc:  # noqa: BLE001 — any failure stops the start, which says why

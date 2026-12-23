@@ -155,7 +155,14 @@ def end_idle_sessions(*, now: float | None = None) -> int:
     except Exception:  # noqa: BLE001 — an unreadable store ends nothing; validation still does
         logger.warning("could not read the session store to end idle automation clients")
         return 0
-    return sign_out(idle, END_IDLE, actor=ACTOR) if idle else 0
+    if not idle:
+        return 0
+    try:
+        return sign_out(idle, END_IDLE, actor=ACTOR)
+    except OSError:
+        # Nothing was ended, here or on disk; the next sweep tries again.
+        logger.warning("could not save the end of idle automation clients", exc_info=True)
+        return 0
 
 
 #: nonce → when its last scope-mismatch row was written: one a minute per session.
@@ -178,7 +185,12 @@ def end_refused(nonce: str, reason: str) -> str:
 
     if reason == REASON_SCOPE_MISMATCH:
         audit_mismatch(nonce)
-    sign_out([nonce], end, actor=ACTOR)
+    try:
+        sign_out([nonce], end, actor=ACTOR)
+    except OSError:
+        # The request is still refused; the session isn't ended, here or on disk.
+        logger.warning("could not save the end of a refused automation client", exc_info=True)
+        return ""
     return "signed out" if end == END_IDLE else reason
 
 

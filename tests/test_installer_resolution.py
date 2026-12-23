@@ -338,7 +338,7 @@ def _recording_tools(tmp_path, monkeypatch, *names: str):
 def _in_the_home(*parts: str) -> str:
     from personalclaw.config.loader import config_dir
 
-    return str(config_dir().joinpath("installer-cache", *parts))
+    return str(config_dir().joinpath("installer-cache-host", *parts))
 
 
 def _settings() -> list[str]:

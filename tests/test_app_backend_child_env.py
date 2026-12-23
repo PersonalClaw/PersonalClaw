@@ -16,7 +16,7 @@ drives the REAL spawn path — `BackendSupervisor.start` → `spawn_shim_argv` �
 assertions read that dump, so they are the child's view, not a dict we constructed.
 
 Non-vacuity: the same dump must contain `PORT`, `PATH`, `PERSONALCLAW_APP_NAME` and the
-app secret. A test that only proved absence would pass just as well against a backend that
+secret's descriptor. A test that only proved absence would pass just as well against a backend that
 received nothing at all, or never started.
 """
 
@@ -32,6 +32,7 @@ import pytest
 from personalclaw.apps import manager
 from personalclaw.apps.backend_runtime import BackendSupervisor
 from personalclaw.apps.manifest import AppManifest
+from personalclaw.proxy_signature import SECRET_FD_ENV
 from personalclaw.sdk.security import APP_SECRET_ENV
 
 #: A credential shape a name-pattern denylist would have caught.
@@ -134,7 +135,8 @@ def test_an_app_backend_cannot_read_a_planted_gateway_secret(tmp_path: Path) -> 
     assert "PATH" in env, "the child got no PATH — the spawn, not the filter, is broken"
     assert env.get("PERSONALCLAW_APP_NAME") == "envprobe"
     assert int(env["PORT"]) > 0
-    assert env.get(APP_SECRET_ENV), "the backend lost its proxy secret"
+    assert env.get(SECRET_FD_ENV) == "0", "the backend lost its proxy secret's descriptor"
+    assert APP_SECRET_ENV not in env, "the proxy secret was set in the backend's environment"
     assert env.get("PERSONALCLAW_APP_DATA_DIR") == str(manager.app_data_dir("envprobe"))
 
     # The planted gateway secrets are absent — by name and by value.
@@ -155,7 +157,7 @@ def test_a_backend_run_through_node_keeps_its_compile_cache_in_the_home(tmp_path
     manifest = _install_backend_app(tmp_path, "cacheprobe", dump)
     env = _child_env(BackendSupervisor(), manifest, dump)
 
-    cache = tmp_path / "installer-cache" / "node-compile-cache"
+    cache = tmp_path / "installer-cache-host" / "node-compile-cache"
     assert env.get("NODE_COMPILE_CACHE") == str(cache), env.get("NODE_COMPILE_CACHE")
     assert cache.is_dir()
 
@@ -204,7 +206,7 @@ def test_the_backend_env_is_the_allowlist_plus_only_what_the_site_computes(
     computed = {
         "PORT",
         "PERSONALCLAW_APP_NAME",
-        APP_SECRET_ENV,
+        SECRET_FD_ENV,
         "PERSONALCLAW_APP_DATA_DIR",
         "NODE_COMPILE_CACHE",
     }
@@ -269,3 +271,52 @@ def test_a_declared_passthrough_cannot_reopen_the_storage_gate(
 
     assert "PERSONALCLAW_APP_DATA_DIR" not in env, "the storage gate was reopened by config"
     assert env.get("PERSONALCLAW_APP_NAME") == "nostore2"  # non-vacuity: it did run
+
+
+# closest: test_a_declared_passthrough_cannot_reopen_the_storage_gate (this file); not extended because that one is the data dir, this one the proxy secret's own name  # noqa: E501
+def test_a_gateway_holding_the_secrets_name_hands_it_to_no_backend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The gateway's environment holds ``PERSONALCLAW_APP_SECRET`` and a passthrough declares
+    it: the backend's environment still has no such name, and has the descriptor's."""
+    monkeypatch.setenv(APP_SECRET_ENV, _SECRET_VALUE)
+    monkeypatch.setattr(
+        "personalclaw.sandbox._declared_env_passthrough", lambda site: {APP_SECRET_ENV}
+    )
+    dump = tmp_path / "env-dump.json"
+    manifest = _install_backend_app(tmp_path, "nosecret", dump, permissions={})
+    env = _child_env(BackendSupervisor(), manifest, dump)
+
+    named, valued = APP_SECRET_ENV in env, _SECRET_VALUE in env.values()
+    marked = env.get(SECRET_FD_ENV) == "0"
+
+    assert not named, "the backend's environment holds the secret's name"
+    assert not valued, "the backend's environment holds the planted value"
+    assert marked, "the backend was not named its key's descriptor"
+
+
+# closest: test_a_gateway_holding_the_secrets_name_hands_it_to_no_backend (this file); not extended because that one starts a backend, this one builds a worker's environment  # noqa: E501
+def test_a_workers_environment_holds_neither_the_secret_nor_its_descriptor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker has no inbound surface: the environment its supervisor builds holds neither
+    name, even when the gateway holds both and a passthrough declares both."""
+    from personalclaw.apps.worker_runtime import SupervisedWorker, WorkerSupervisor
+
+    monkeypatch.setenv(APP_SECRET_ENV, _SECRET_VALUE)
+    monkeypatch.setenv(SECRET_FD_ENV, "0")
+    monkeypatch.setattr(
+        "personalclaw.sandbox._declared_env_passthrough",
+        lambda site: {APP_SECRET_ENV, SECRET_FD_ENV},
+    )
+    rec = SupervisedWorker(app="envworker", worker="tick", entry=Path("worker.py"), restart=False)
+    env = WorkerSupervisor()._child_env(rec)
+
+    built = env.get("PERSONALCLAW_APP_NAME") == "envworker"
+    named, fd_named = APP_SECRET_ENV in env, SECRET_FD_ENV in env
+    valued = _SECRET_VALUE in env.values()
+
+    assert built, "the worker's environment lacks its own contract, so the rest proves nothing"
+    assert not named, "the worker's environment holds the secret's name"
+    assert not fd_named, "the worker's environment names a secret's descriptor"
+    assert not valued, "the worker's environment holds the planted value"

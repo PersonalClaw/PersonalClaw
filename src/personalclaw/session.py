@@ -102,6 +102,50 @@ _MAX_POOL = 10
 # prevents replenishment when the live process count is already high.
 _MAX_POOL_PROCESSES = 150
 
+#: What the log says, once, when the warm pool stays empty because its agent's CLI runs in the
+#: sandbox (`SessionManager._pool_agent_runs_in_the_sandbox`).
+_POOL_OFF_IN_THE_SANDBOX = "Warm pool is off while agents run in the sandbox; chats start cold"
+
+#: What the log says, once, when the warm pool stays empty because its provider is not one whose
+#: own launch the gate can ask (an ``AcpAgentProvider``) and this machine has a sandbox backend
+#: (`_pool_off_line`).
+_POOL_OFF_UNCHECKED = (
+    "Warm pool is off: PersonalClaw can't check this agent's sandbox setting; chats start cold"
+)
+
+
+def _runs_in_the_sandbox(provider: object) -> bool:
+    """Whether *provider* launches its agent CLI in a sandbox, as its own launch decides it
+    (``AcpAgentProvider.runs_in_the_sandbox``). No other provider launches a CLI of its own."""
+    from personalclaw.llm.acp_agent import AcpAgentProvider
+
+    return isinstance(provider, AcpAgentProvider) and provider.runs_in_the_sandbox() is True
+
+
+def _no_sandbox_backend() -> bool:
+    """Whether this machine has no sandbox backend: the backend check answers ``"none"`` for its
+    default mode, ``"auto"`` (``sandbox.detect_backend``). Any other answer, the unchecked one
+    included, and any error, is no. Nothing is read from a provider."""
+    from personalclaw import sandbox
+
+    try:
+        return sandbox.detect_backend(config_mode="auto") == "none"
+    except Exception:
+        return False
+
+
+def _pool_off_line(provider: object) -> str | None:
+    """The line the log says when the warm pool must stay empty for *provider*, or None when the
+    pool may hold it. An ``AcpAgentProvider`` answers as its own launch decides
+    (`_runs_in_the_sandbox`). Any other provider, PersonalClaw's in-process one included, cannot be
+    asked: the pool may hold it only where this machine has no sandbox backend
+    (`_no_sandbox_backend`), and nothing is read from it."""
+    from personalclaw.llm.acp_agent import AcpAgentProvider
+
+    if isinstance(provider, AcpAgentProvider):
+        return _POOL_OFF_IN_THE_SANDBOX if _runs_in_the_sandbox(provider) else None
+    return None if _no_sandbox_backend() else _POOL_OFF_UNCHECKED
+
 
 # Context usage at which a turn's log line is a warning. What happens to the session itself is
 # decided at the Settings threshold, `context_compaction.autocompact_pct()`.
@@ -600,6 +644,10 @@ class SessionManager:
         self._pool_fill_lock = asyncio.Lock()
         self._pool_health_task: asyncio.Task | None = None  # type: ignore[type-arg]
         self._pool_sweep_pids: set[int] = set()  # PIDs temporarily out of queue during health sweep
+        # Set once the pool's agent is found to run its CLI in the sandbox
+        # (`_pool_agent_runs_in_the_sandbox`): the pool then fills and claims nothing until the
+        # factory is reloaded.
+        self._pool_in_the_sandbox: bool = False
 
     async def reload_provider_factory(self) -> None:
         """Reload provider factory from current config (after provider switch)."""
@@ -612,6 +660,7 @@ class SessionManager:
                 self._pool_size = min(_MAX_POOL, max(0, cfg.session.pool_size))
                 self._pool_agent = cfg.session.pool_agent or cfg.default_agent
                 self._pool_cwd = default_workspace_dir()
+                self._pool_in_the_sandbox = False
                 # Drain warm pool
                 while not self._warm_pool.empty():
                     try:
@@ -658,13 +707,65 @@ class SessionManager:
         self._session_map.prune()
         self._pool_started = True
 
-        if self._pool_size:
+        if self._pool_size and not await self._pool_agent_runs_in_the_sandbox():
             t = asyncio.create_task(self._fill_warm_pool())
             self._background_tasks.add(t)
             t.add_done_callback(self._background_tasks.discard)
             self._pool_health_task = asyncio.create_task(self._pool_health_loop())
             self._background_tasks.add(self._pool_health_task)
             self._pool_health_task.add_done_callback(self._background_tasks.discard)
+
+    def _pool_provider(self) -> ModelProvider:
+        """A provider of the pool's agent in the pool's folder, not yet started: each warm process
+        the fill starts, and what :meth:`_pool_agent_runs_in_the_sandbox` asks before any is."""
+        if not self._provider_factory:
+            raise RuntimeError("No provider factory configured")
+        return self._provider_factory(
+            "",
+            agent=self._pool_agent or None,
+            cwd=self._pool_cwd or None,
+        )
+
+    async def _pool_agent_runs_in_the_sandbox(self) -> bool:
+        """Whether the pool stays empty because its agent's CLI may run in the sandbox. A warm
+        process starts before any chat, so its CLI's tool server learns the chat that claims it
+        only from a file the sandbox does not show it (``session_pid.tie_to_session``), and each
+        call it made would name no chat (``mcp_core.UNNAMED_CALL``). A chat then starts cold, its
+        CLI told its chat as it starts.
+
+        It fails closed. Where this machine has no sandbox backend (`_no_sandbox_backend`), the
+        answer is no and no provider is built here; the fill still asks each warm process before
+        it starts it. Otherwise one provider is built as each warm process is
+        (:meth:`_pool_provider`), never started, and asked (`_pool_off_line`): an
+        ``AcpAgentProvider`` answers as its own launch decides, and any other provider, or a
+        build that raises, keeps the pool empty. The log says why, once."""
+        if not self._pool_in_the_sandbox:
+            if _no_sandbox_backend():
+                return False
+            try:
+                probe = self._pool_provider()
+            except Exception:
+                self._turn_the_pool_off(_POOL_OFF_UNCHECKED)
+                return self._pool_in_the_sandbox
+            try:
+                line = _pool_off_line(probe)
+                if line is not None:
+                    self._turn_the_pool_off(line)
+            finally:
+                try:
+                    await probe.shutdown()
+                except Exception:
+                    pass
+                except BaseException:
+                    _sync_kill_provider(probe)
+                    raise
+        return self._pool_in_the_sandbox
+
+    def _turn_the_pool_off(self, line: str) -> None:
+        """Keep the warm pool empty while its agent may run in the sandbox, and say *line* once."""
+        if not self._pool_in_the_sandbox:
+            self._pool_in_the_sandbox = True
+            logger.info(line)
 
     # ── Warm Pool ──
 
@@ -675,7 +776,7 @@ class SessionManager:
         Also respects _MAX_POOL_PROCESSES to prevent total descendant count
         from growing unbounded.
         """
-        if not self._pool_size or not self._provider_factory:
+        if not self._pool_size or not self._provider_factory or self._pool_in_the_sandbox:
             return
         async with self._pool_fill_lock:
             while self._warm_pool.qsize() < self._pool_size:
@@ -697,11 +798,15 @@ class SessionManager:
                         break
                 p = None
                 try:
-                    p = self._provider_factory(
-                        "",
-                        agent=self._pool_agent or None,
-                        cwd=self._pool_cwd or None,
-                    )
+                    p = self._pool_provider()
+                    off_line = _pool_off_line(p)
+                    if off_line is not None:
+                        # Each warm process is asked too, not only the start's probe: a refill
+                        # after a reload can run before start_pool asks again, and where this
+                        # machine has no sandbox backend the start builds no probe. This one is
+                        # shut down below, never started.
+                        self._turn_the_pool_off(off_line)
+                        break
                     async with self._start_sem:
                         await p.start()
                     self._warm_pool.put_nowait((p, time.monotonic()))
@@ -1321,7 +1426,12 @@ class SessionManager:
         cwd_blocks_pool = bool(cwd and cwd != self._pool_cwd)
         pooled = (
             None
-            if resume_sid or is_stateless or not self._pool_size or cwd_blocks_pool or extra_env
+            if resume_sid
+            or is_stateless
+            or not self._pool_size
+            or self._pool_in_the_sandbox
+            or cwd_blocks_pool
+            or extra_env
             else await self._drain_and_claim(agent)
         )
         if pooled is not None:

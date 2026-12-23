@@ -853,6 +853,29 @@ def _a_host_with_memory_to_spare(_meminfo_with_memory_to_spare, monkeypatch):
     monkeypatch.setattr(subagent_admission, "check_memory_available", check)
 
 
+@pytest.fixture(scope="session")
+def _the_runs_own_tmux_folder(tmp_path_factory) -> Path:
+    """The folder tmux keeps its per-user folder in for this run (:func:`_tmux_in_the_runs_own`)."""
+    folder = tmp_path_factory.getbasetemp() / "tmux"
+    folder.mkdir(mode=0o700)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def _tmux_in_the_runs_own(_the_runs_own_tmux_folder, monkeypatch):
+    """No test reaches tmux's per-user folder in the real ``/tmp``, nor a tmux server the run was
+    started inside.
+
+    ``TMUX_TMPDIR`` is a folder of the run's own, under its temporary folder, so a tmux a test
+    starts or names with no folder of its own keeps its socket there, and the folders the sandbox
+    holds are spelled from it; ``TMUX`` is unset, so no client finds a server through it. A test
+    that starts a tmux server and needs a short socket path sets a folder of its own, by name; one
+    that does not fails with its path too long, never in ``/tmp``.
+    """
+    monkeypatch.setenv("TMUX_TMPDIR", str(_the_runs_own_tmux_folder))
+    monkeypatch.delenv("TMUX", raising=False)
+
+
 @pytest.fixture
 def tmp_path(request, tmp_path_factory) -> Path:
     """pytest's ``tmp_path`` in constant time: ``t<N>-<test name>`` in the run's temporary folder.

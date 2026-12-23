@@ -409,24 +409,33 @@ def test_a_workspace_lock_writes_no_pid_through_a_link(home, outside):
 @pytest.mark.asyncio
 async def test_a_write_whose_lock_is_a_link_is_answered_with_the_link(home, outside):
     """🔴 Red on integration: the comment was saved and the file the store's lock led to emptied.
-    Now the write is refused, and the answer names the link."""
+    Now the write is refused. The answer names the link to this machine (loopback and the local
+    secret), and to a request without the secret, as a tunnel's connector hands one on, no path."""
     from personalclaw.dashboard.handlers.doc_comments import register_doc_comment_routes
-    from personalclaw.dashboard.request_boundary import request_boundary_middleware
+    from personalclaw.dashboard.request_boundary import LINK_STOPPED, request_boundary_middleware
 
     _plant(home, ".doc_comments.lock", "symbolic", outside)
     before = _state(outside)
     app = web.Application(middlewares=[request_boundary_middleware()])
+    app["local_secret"] = "synthetic-local-secret"
     register_doc_comment_routes(app)
+    said: list[tuple[int, dict]] = []
     async with TestClient(TestServer(app)) as client:
-        r = await client.post(
-            "/api/doc-comments", json={"doc_id": "notes.md", "comment": "Tighten this."}
-        )
-        body = await r.json()
+        for headers in ({"X-Local-Secret": "synthetic-local-secret"}, {}):
+            r = await client.post(
+                "/api/doc-comments",
+                json={"doc_id": "notes.md", "comment": "Tighten this."},
+                headers=headers,
+            )
+            said.append((r.status, await r.json()))
 
+    [(status, body), (elsewhere, told)] = said
     assert _state(outside) == before
-    assert r.status == 409, body
+    assert status == 409, body
     assert body["error"]["code"] == "link_in_the_way"
     assert f".doc_comments.lock ({NO_LOCK})" in body["error"]["message"]
+    error = told["error"]
+    assert (elsewhere, error["code"], error["message"]) == (409, "link_in_the_way", LINK_STOPPED)
     assert not (home / "doc_comments.json").exists()
 
 

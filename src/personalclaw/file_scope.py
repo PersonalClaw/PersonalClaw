@@ -44,6 +44,15 @@ masking its tools apply, and a write breaks the store. So the file tools refuse 
 listings leave them out (:meth:`FileScope.own_store`), and a shell command that names one is
 refused before it is approved (:func:`store_named_in`), with the tool to use instead.
 
+**The security log's own files are not read for the agent.** Its key, its log, its archive, the
+files the log adopts into its archive and its spool (``owner_only.AUDIT_NAMES``), at the top of the
+home in use and of the default one, are refused to the file tools and to every tool that reads a
+file the agent names past them (:func:`held_from_reads`: an artifact's source, a file
+``notify_attachment`` sends), by their real path, so a link to one is refused with it
+(:func:`_audit_entry`), and by what the file it opened is on disk, so a hard link to one is too
+(:func:`is_audit_file`). The rows leave the process one way only, masked
+(``sel.row_for_outside``), and the sandbox holds them from a command (``sandbox``).
+
 **Long-term memory is read and changed only by work that may.** The memory folders in the
 workspace (the home's preferences.md, projects.md and daily history, and every working folder's
 memory: ``memory.memory_folders``) are files the tools read and, with approval, change, and a
@@ -84,7 +93,8 @@ import fnmatch
 import json
 import logging
 import os
-from collections.abc import Iterable, Mapping
+import stat
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -304,6 +314,9 @@ class FileScope:
                 places.append(extra)
         self.places: tuple[Place, ...] = tuple(places)
         self._stores = own_stores(self._home)
+        # Asked by `_keeps`: each folder it names is held wherever it is, and in the home that is
+        # not in use, each name its view leaves out.
+        self._kept = kept_for_itself()
         self._admissions: dict[bool, Any] = {}
         from personalclaw import memory
 
@@ -315,6 +328,15 @@ class FileScope:
     def own_store(self, real: str) -> Any:
         """The inventory entry of PersonalClaw's own store that *real* is part of, or ``None``."""
         return next((store.entry for store in self._stores if store.holds(real)), None)
+
+    def _keeps(self, real: str) -> bool:
+        """Whether *real*, a real path, is what PersonalClaw keeps for itself (:class:`Kept`): in a
+        folder it keeps, wherever that folder is, or in the home that is not in use, under a name
+        its view leaves out. In the home in use, the places inside it decide
+        (``file_roots.within``)."""
+        if _inside(real, self._home):
+            return self._kept.holds_in_a_held_folder(real)
+        return self._kept.holds(real)
 
     def memory_withheld(self, real: str) -> str:
         """Why *real*, a real path in the memory folders, is not read for the work this call is
@@ -365,6 +387,10 @@ class FileScope:
             raise OutOfScope(f"path {raw!r} is relative, and this session has no folder")
         spelled = os.path.join(self.base, named)
         real = os.path.realpath(spelled)
+        if _audit_entry(real) is not None:
+            raise audit_held(f"path {raw!r}")
+        if self._keeps(real):
+            raise kept_held(f"path {raw!r}")
         places = self._containing(real, change)
         if not places:
             raise self._outside(raw, real, change)
@@ -447,6 +473,8 @@ class FileScope:
         search or a map asks of every entry, so it leaves out what the tools could not open."""
         real = self._admission(False)(raw)
         if real is None:
+            return None
+        if _audit_entry(real) is not None or self._keeps(real):
             return None
         if self.own_store(real) is not None or self.memory_withheld(real):
             return None
@@ -561,6 +589,180 @@ def _store_refusal(subject: str, entry: Any) -> tuple[str, str]:
     )
 
 
+def _audit_entry(real: str) -> str | None:
+    """The security log's entry that *real*, a real path, is or is inside: one of
+    ``owner_only.AUDIT_NAMES`` (its key, its log, its archive, a file the log adopts into its
+    archive, its spool) at the top of the home in use or of the default one
+    (``owner_only.audit_homes``, the homes the sandbox fences it in). Compared as every path check
+    compares (``path_form.folded``), since a case-insensitive disk opens ``SECURITY_EVENTS.JSONL``
+    as the log. ``None`` for any other path."""
+    from personalclaw.owner_only import AUDIT_NAMES, audit_homes
+    from personalclaw.path_form import folded
+
+    path = folded(real)
+    for home in audit_homes():
+        top = folded(os.path.realpath(home)).rstrip(os.sep)
+        if not path.startswith(top + os.sep):
+            continue
+        first = path[len(top) + 1 :].split(os.sep, 1)[0]
+        named = next((n for n in AUDIT_NAMES if fnmatch.fnmatchcase(first, folded(n))), None)
+        if named is not None:
+            return named
+    return None
+
+
+#: What the agent is told about a read of the security log's own files.
+_AUDIT_HINT = (
+    "Nothing was read from it. Ask the user for what you need from it; they read the log on the "
+    "Audit page."
+)
+
+
+def audit_held(subject: str) -> OutOfScope:
+    """The refusal of a read of the security log's own files (:func:`_audit_entry`), which
+    *subject* names."""
+    return OutOfScope(
+        f"{subject} is part of PersonalClaw's security log, which only PersonalClaw itself reads",
+        _AUDIT_HINT,
+    )
+
+
+@dataclass(frozen=True)
+class Kept:
+    """What PersonalClaw keeps for itself that no sandbox is shown either, as read once
+    (:func:`kept_for_itself`): in either home (``owner_only.audit_homes``), each entry the home
+    view does not admit (``sandbox.home_view_admits``: a snapshot, what a restore replaced, a
+    shard export, the sync outbox, the gateway's own log and its rotations, sign-in material);
+    and each folder ``sandbox.held_folders`` names (the folder snapshots go to, wherever it is,
+    launchd's log of the gateway). Every path compared as :func:`_audit_entry` compares."""
+
+    homes: tuple[str, ...]
+    admitted: frozenset[str]
+    folders: tuple[str, ...]
+
+    def holds(self, real: str) -> bool:
+        """Whether *real*, a real path, is part of what this keeps: in one of its folders,
+        wherever that folder is (inside an entry a home's view admits too), or at the top of a
+        home under a name the view leaves out."""
+        from personalclaw.path_form import folded
+
+        if self.holds_in_a_held_folder(real):
+            return True
+        path = folded(real)
+        for top in self.homes:
+            if path.startswith(top + os.sep):
+                return path[len(top) + 1 :].split(os.sep, 1)[0] not in self.admitted
+        return False
+
+    def holds_in_a_held_folder(self, real: str) -> bool:
+        """Whether *real*, a real path, is in one of the folders this keeps, wherever the folder
+        is: inside an entry a home admits too."""
+        from personalclaw.path_form import folded
+
+        path = folded(real)
+        return any(path == folder or path.startswith(folder + os.sep) for folder in self.folders)
+
+
+def kept_for_itself() -> Kept:
+    """:class:`Kept` as it stands now."""
+    from personalclaw.owner_only import audit_homes
+    from personalclaw.path_form import folded
+    from personalclaw.sandbox import held_folders, home_view_admits
+
+    return Kept(
+        homes=tuple(folded(os.path.realpath(home)).rstrip(os.sep) for home in audit_homes()),
+        admitted=frozenset(folded(name) for name in home_view_admits()),
+        folders=tuple(folded(folder).rstrip(os.sep) for folder in held_folders()),
+    )
+
+
+def kept_held(subject: str) -> OutOfScope:
+    """The refusal of a read of what PersonalClaw keeps for itself (:class:`Kept`), which
+    *subject* names."""
+    return OutOfScope(
+        f"{subject} is a file PersonalClaw keeps for itself (a copy of its own state, or its own "
+        "log), which only PersonalClaw itself reads",
+        "Nothing was read from it. Ask the user for what you need from it.",
+    )
+
+
+def audit_inodes() -> frozenset[tuple[int, int]]:
+    """``(st_dev, st_ino)`` of each file of the security log, at the top of the home in use and of
+    the default one (``owner_only.audit_homes``): the key, the live log, every file in its archive
+    and its spool, every loose archive (``owner_only.AUDIT_NAMES``, compared as
+    :func:`_audit_entry` compares them). Read when it is asked, so a file a rotation has just made
+    or moved is in it. A file that can't be read for its identity is left out: it is not read
+    through the same descriptor either."""
+    return frozenset(_audit_files())
+
+
+def audit_files_named_twice() -> int:
+    """How many of the security log's files (:func:`audit_inodes`) have more than one name on disk
+    (``st_nlink``). Counted only, so the answer names no path (the Doctor's
+    ``security.audit_file_links``)."""
+    return sum(1 for names in _audit_files().values() if names > 1)
+
+
+def _audit_files() -> dict[tuple[int, int], int]:
+    """Each file of the security log as :func:`audit_inodes` finds it, with how many names it has
+    on disk (``st_nlink``)."""
+    from personalclaw.owner_only import AUDIT_NAMES, audit_homes
+    from personalclaw.path_form import folded
+
+    names = [folded(name) for name in AUDIT_NAMES]
+    found: dict[tuple[int, int], int] = {}
+    for home in audit_homes():
+        try:
+            with os.scandir(home) as top:
+                paths = [entry.path for entry in top]
+        except OSError:
+            continue
+        for path in paths:
+            name = folded(os.path.basename(path))
+            if any(fnmatch.fnmatchcase(name, held) for held in names):
+                found.update(_files_at(path))
+    return found
+
+
+def _files_at(path: str) -> dict[tuple[int, int], int]:
+    """``(st_dev, st_ino)`` of the file at *path*, or of every file in the folder at it, at any
+    depth, each with its ``st_nlink``; links followed to what they name, as a read follows them."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return {}
+    if stat.S_ISREG(st.st_mode):
+        return {(st.st_dev, st.st_ino): st.st_nlink}
+    found: dict[tuple[int, int], int] = {}
+    if stat.S_ISDIR(st.st_mode):
+        for folder, _dirs, files in os.walk(path):
+            for name in files:
+                found.update(_files_at(os.path.join(folder, name)))
+    return found
+
+
+def is_audit_file(fd: int, inodes: frozenset[tuple[int, int]] | None = None) -> bool:
+    """Whether the file open at *fd* is one of the security log's files (*inodes*, else
+    :func:`audit_inodes` read now), by what it is on disk: a hard link to one, or a link made and
+    then renamed, is another real path to the same file, which :func:`_audit_entry`'s path can't
+    tell. Asked of the opened descriptor, before a byte is read, so the file asked about is the
+    file that would be read."""
+    st = os.fstat(fd)
+    return (st.st_dev, st.st_ino) in (audit_inodes() if inodes is None else inodes)
+
+
+def refuse_audit_file(subject: str) -> Callable[[int], None]:
+    """What a door that reads a file the agent names asks of the descriptor it opened, before it
+    reads a byte (``hooks.safe_read_file_bytes``'s *opened*): it raises :func:`audit_held`, naming
+    *subject*, for one of the security log's files (:func:`is_audit_file`)."""
+
+    def check(fd: int) -> None:
+        if is_audit_file(fd):
+            raise audit_held(subject)
+
+    return check
+
+
 def _not_shared(raw: str, real: str, place: Place) -> OutOfScope:
     """Why a read of *real*, inside *place*, is refused by what the place shares
     (:meth:`Place.takes`): a skill's instructions, the skills library beside a skill's own
@@ -670,16 +872,22 @@ def _memory_withheld(subject: str, why: str) -> OutOfScope:
 
 def held_from_reads(raw: str) -> OutOfScope | None:
     """Why a read of the file *raw* names is refused for what the file is, wherever it is: part
-    of one of PersonalClaw's own stores (:func:`own_stores`), or of long-term memory in work that
-    may read none of it (``memory_reads.memory_read_refusal``). ``None`` when neither holds.
+    of the security log's own files (:func:`_audit_entry`), something else PersonalClaw keeps for
+    itself that no sandbox is shown (:class:`Kept`), part of one of PersonalClaw's
+    own stores (:func:`own_stores`), or of long-term memory in work that may read none of it
+    (``memory_reads.memory_read_refusal``). ``None`` when none holds.
 
     For a tool that reads a file the agent names past the file tools (an artifact's
-    ``content_file``): whatever else that tool allows, it hands the model nothing the file tools
-    hold back for what it is."""
+    ``content_file`` or source, a file ``notify_attachment`` sends): whatever else that tool
+    allows, it hands the model nothing the file tools hold back for what it is."""
     from personalclaw import memory, memory_reads
     from personalclaw.config.loader import resolve_config_dir
 
     real = os.path.realpath(os.path.expanduser(raw))
+    if _audit_entry(real) is not None:
+        return audit_held(f"path {raw!r}")
+    if kept_for_itself().holds(real):
+        return kept_held(f"path {raw!r}")
     home = os.path.realpath(str(resolve_config_dir()))
     entry = next((store.entry for store in own_stores(home) if store.holds(real)), None)
     if entry is not None:

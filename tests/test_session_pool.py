@@ -7,6 +7,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def no_sandbox_backend_for_the_pool(monkeypatch):
+    """Every test here runs the warm pool where this machine has no sandbox backend: the
+    backend check stands in as ``none``, so a pool provider of any type, these mocks included,
+    fills the pool. The pool kept off for the sandbox has its own tests."""
+    monkeypatch.setattr("personalclaw.session._no_sandbox_backend", lambda: True)
+
+
 def _make_cfg(
     pool_size: int = 2, pool_agent: str = "personalclaw", pool_ttl_secs: int = 1800
 ) -> MagicMock:

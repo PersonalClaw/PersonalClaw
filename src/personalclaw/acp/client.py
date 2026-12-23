@@ -72,7 +72,7 @@ def _acp_trace(direction: str, text: str) -> None:
 
 
 CLIENT_NAME = "personalclaw"
-CLIENT_VERSION = "0.4.6"
+CLIENT_VERSION = "0.4.7"
 PROTOCOL_VERSION = "2025-08-22"
 DEFAULT_MODEL = "auto"
 
@@ -188,6 +188,8 @@ class AcpClient:
             extra_env=self._extra_env or None,
             session_key=self._session_key,
             channel_id=self._channel_id,
+            keychain=self._dialect.signs_in_through_the_keychain(),
+            state_folder=self._dialect.keeps_its_state_in(),
         )
         self._connection: "AcpConnection | None" = None
         self._session: "AcpSession | None" = None
@@ -224,11 +226,17 @@ class AcpClient:
         subagents / notify. Rebuilt per call so a ``rekey()``-ed warm process
         carries the CURRENT session key into the server's env, not the key the
         process was first spawned with. A leaf's lineage and a subagent's tier in this
-        session's environment go to the server too, declared rather than inherited.
+        session's environment go to the server too, declared rather than inherited, and so does
+        the launch the process was started as (``AcpProcess.spool_launch``), whose folder of the
+        security log's spool is the one the server's sandbox lets it write.
         """
         from personalclaw.acp.mcp_servers import core_mcp_servers
 
-        return core_mcp_servers(session_key=self._session_key, env=self._extra_env)
+        return core_mcp_servers(
+            session_key=self._session_key,
+            env=self._extra_env,
+            spool_launch=self._transport.spool_launch,
+        )
 
     # ── transport-state proxies ────────────────────────────────────────────────
     # The process + PID/child-PID + stderr + activity clock physically live on the

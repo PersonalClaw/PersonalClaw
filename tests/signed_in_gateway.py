@@ -39,13 +39,19 @@ class Gateway:
 
     @property
     def internal_secret(self) -> str:
+        """The internal secret the gateway wrote as it started (`.internal_secret`)."""
+        return (self.home / ".internal_secret").read_text(encoding="utf-8").strip()
+
+    @property
+    def local_secret(self) -> str:
+        """The local secret the gateway wrote as it started (`.local_secret`), another value."""
         return (self.home / ".local_secret").read_text(encoding="utf-8").strip()
 
     async def owner_token(self) -> str:
         """What `personalclaw token` does: trade `.local_secret` for a session token."""
         async with aiohttp.ClientSession() as http:
             resp = await http.get(
-                self.url("/api/token/local"), headers={"X-Local-Secret": self.internal_secret}
+                self.url("/api/token/local"), headers={"X-Local-Secret": self.local_secret}
             )
             assert resp.status == 200, await resp.text()
             return (await resp.json())["token"]

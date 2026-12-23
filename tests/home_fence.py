@@ -1,15 +1,20 @@
 """The fence the Linux sandbox puts on PersonalClaw's home, stood in for in one process on any host.
 
 On Linux an agent CLI runs in the host's sandbox, and so does the tool server it starts
-(``personalclaw mcp-core``). The sandbox binds the home onto itself read-only and binds every entry
-it holds at launch back writable, except the owner-only ones (``sandbox._build_launcher_script``,
-``owner_only``). Inside it nothing can be added, replaced, renamed or removed at the top of the
-home; a file that was there at launch is still written in place, and so is anything in a folder
-that was there; an owner-only entry is not written at all. A top-level entry the gateway replaces
-while the process runs (an atomic save, a log's rotation) is a new file the process can only read.
+(``personalclaw mcp-core``). The sandbox binds the home onto itself read-only and binds back
+writable only the folders a sandbox writes in that are there at launch, the tool server's among
+them (``sandbox_writes.linux_launch``). Inside it nothing can be added, replaced, renamed or
+removed at the top of the home, and nothing outside those folders is written; anything in one of
+them is. A folder the gateway replaces while the process runs is a new one the process can only
+read.
 
 The security log's entries are fenced like the owner-only ones (``owner_only.AUDIT_FENCED``), and
-its key is hidden: the real launcher binds an empty file over it, so nothing of it is read.
+none of them is read, the key, the log, its archive or a loose archive. Of the home's other entries
+the stand-in shows at launch the ones the home view admits (``sandbox.home_view_admits``), as the
+real launcher does.
+Of the spool, a launch reads and writes its own folder alone
+(``owner_only.AUDIT_SPOOL_LAUNCH_ENV``); of the folder of each file the home in use shows alone
+(``sandbox.home_view_files_in_use``), those files alone, and nothing in it is made or removed.
 
 This module stands in for that fence where the host offers no such sandbox, for the one process it
 is the ``sitecustomize`` of (:func:`fenced`): each operation the fence would refuse that the
@@ -61,27 +66,68 @@ def refused(log: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line]
 
 
+def _inode(path: str) -> tuple[int, int] | None:
+    """The device and inode of the entry at *path*, or None when there is none."""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return None
+    return info.st_dev, info.st_ino
+
+
 def _install(home: str, log: str) -> None:
     import fnmatch
 
-    from personalclaw.owner_only import AUDIT_FENCED, OWNER_ONLY_DIRS, OWNER_ONLY_FILES
+    from personalclaw import sandbox_writes
+    from personalclaw.owner_only import AUDIT_FENCED
 
     root = os.path.realpath(home)
-    owner_only = {*OWNER_ONLY_FILES, *OWNER_ONLY_DIRS}
-    owner_only.update(entry.name for entry in AUDIT_FENCED if not entry.pattern)
-    patterns = [entry.name for entry in AUDIT_FENCED if entry.pattern]
-    hidden = {entry.name for entry in AUDIT_FENCED if entry.hidden}
+    hidden = [entry.name for entry in AUDIT_FENCED if entry.hidden]
+    # What each hidden name starts with, so an open that names none of them is let by at once.
+    stems = [name.split("*", 1)[0] for name in hidden]
 
-    def fenced_name(name: str) -> bool:
-        return name in owner_only or any(fnmatch.fnmatchcase(name, p) for p in patterns)
+    from personalclaw.owner_only import AUDIT_SPOOL, AUDIT_SPOOL_LAUNCH_ENV, spool_launch
+    from personalclaw.sandbox import home_view_admits, home_view_files_in_use
 
-    # The entries the sandbox binds back writable: each one there now, by the file it is.
-    bound: dict[str, tuple[int, int]] = {}
+    # The home view (`sandbox.home_view_admits`): the entries it admits are shown at launch, as the
+    # real launcher shows them. Of the spool, the launch's own folder alone is shown and written; of
+    # the folder of each file the home in use alone shows (`sandbox.home_view_files_in_use`), those
+    # files alone, as the launcher's empty read-only folder over it shows them. The view is the one
+    # an agent CLI's launch is given, whose sandbox the tool server runs in
+    # (`sandbox_writes.serving_tools`), as the folders bound back below are, in the home in use.
+    with sandbox_writes.serving_tools():
+        in_use = home_view_files_in_use()
+        admitted = {*home_view_admits(), *(f.split(os.sep, 1)[0] for f in in_use)}
+    shown_alone = {os.path.join(root, f) for f in in_use}
+    alone_in = {os.path.dirname(f) for f in shown_alone}
+    launch = spool_launch(os.environ.get(AUDIT_SPOOL_LAUNCH_ENV))
+    own_spool = os.path.join(root, AUDIT_SPOOL, launch) if launch else ""
+    unshown: dict[str, tuple[int, int]] = {}
     for name in os.listdir(root):
-        if fenced_name(name):
-            continue
-        info = os.lstat(os.path.join(root, name))
-        bound[name] = (info.st_dev, info.st_ino)
+        if name not in admitted:
+            info = os.lstat(os.path.join(root, name))
+            unshown[name] = (info.st_dev, info.st_ino)
+
+    def in_own_spool(path: Any) -> bool:
+        full = os.path.realpath(os.fsdecode(path))
+        return bool(own_spool) and full.startswith(own_spool + os.sep)
+
+    def in_a_folder_shown_alone(path: Any) -> bool:
+        full = os.path.realpath(os.fsdecode(path))
+        return any(full.startswith(folder + os.sep) for folder in alone_in)
+
+    def hidden_name(name: str) -> bool:
+        if any(fnmatch.fnmatchcase(name, p) for p in hidden):
+            return True
+        try:
+            info = os.lstat(os.path.join(root, name))
+        except OSError:
+            return False
+        return unshown.get(name) == (info.st_dev, info.st_ino)
+
+    # The folders the sandbox binds back writable for an agent CLI, by the folder each one is.
+    with sandbox_writes.serving_tools():
+        bound = {path: _inode(path) for path in json.loads(sandbox_writes.linux_launch())[0]}
     record = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
 
     def entry(path: Any) -> tuple[str, bool] | None:
@@ -97,12 +143,10 @@ def _install(home: str, log: str) -> None:
         name = rest.split(os.sep, 1)[0]
         return name, rest == name
 
-    def still_bound(name: str) -> bool:
-        try:
-            info = os.lstat(os.path.join(root, name))
-        except OSError:
-            return False
-        return bound.get(name) == (info.st_dev, info.st_ino)
+    def still_bound(path: Any) -> bool:
+        full = os.path.realpath(os.fsdecode(path))
+        held = [folder for folder in bound if full.startswith(folder + os.sep)]
+        return bool(held) and all(_inode(folder) == bound[folder] for folder in held)
 
     def refuse(event: str, path: Any, code: int = errno.EROFS) -> None:
         line = json.dumps({"event": event, "path": os.fsdecode(path)}) + "\n"
@@ -112,17 +156,28 @@ def _install(home: str, log: str) -> None:
     def hook(event: str, args: tuple[Any, ...]) -> None:
         if event == "open":
             path, _mode, flags = (*args, None, None)[:3]
-            # Only a path that names a hidden entry is worked out for a read: every import opens.
-            if isinstance(path, (str, bytes, os.PathLike)) and any(
-                name in os.fsdecode(path) for name in hidden
+            # Only a path that may be in the home is worked out for a read: every import opens.
+            if isinstance(path, (str, bytes, os.PathLike)) and (
+                not os.path.isabs(os.fsdecode(path))
+                or any(stem in os.fsdecode(path) for stem in stems)
+                or root in os.path.realpath(os.fsdecode(path))
             ):
                 where = entry(path)
-                if where is not None and where[0] in hidden:
+                if where is not None and hidden_name(where[0]) and not in_own_spool(path):
+                    refuse(event, path, errno.EACCES)
+                if (
+                    in_a_folder_shown_alone(path)
+                    and os.path.realpath(os.fsdecode(path)) not in shown_alone
+                ):
                     refuse(event, path, errno.EACCES)
             if not isinstance(flags, int) or not flags & _WRITES:
                 return
             where = entry(path)
-            if where is not None and not still_bound(where[0]):
+            if where is not None and where[0] == AUDIT_SPOOL:
+                if not in_own_spool(path):
+                    refuse(event, path)
+                return
+            if where is not None and not still_bound(path):
                 refuse(event, path)
             return
         positions = _NAMING.get(event)
@@ -134,9 +189,19 @@ def _install(home: str, log: str) -> None:
             if where is None:
                 continue
             name, itself = where
-            if itself and event == "os.mkdir" and os.path.lexists(os.path.join(root, name)):
+            # A folder shown with a few files alone in it: nothing in it is made, renamed or
+            # removed, those files included (each is a mount point).
+            if in_a_folder_shown_alone(path):
+                refuse(event, path)
+            if name == AUDIT_SPOOL and not itself:
+                # The launch's own folder is there: the kernel answers a mkdir of it (EEXIST).
+                its_own = event == "os.mkdir" and os.path.realpath(os.fsdecode(path)) == own_spool
+                if not its_own and not in_own_spool(path):
+                    refuse(event, path)
+                continue
+            if event == "os.mkdir" and os.path.lexists(os.fsdecode(path)):
                 continue  # the kernel answers a folder that is there as there (EEXIST)
-            if itself or not still_bound(name):
+            if itself or not still_bound(path):
                 refuse(event, path)
 
     sys.addaudithook(hook)

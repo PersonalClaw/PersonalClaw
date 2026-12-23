@@ -30,7 +30,6 @@ ALLOWED_RAW_INTERPOLATION: dict[str, str] = {
     "agent_metadata.py": "ids pass `_validate_name` in the same expression",
     "agents/runners.py": "`sidecar_path` raises on `_SAFE_ID_RE.fullmatch` first",
     "apps/app_manager.py": "`_rollback_dir` applies the kebab `_validate_app_name`",
-    "concurrency.py": "the id is a `safe` + content digest computed locally",
     "dashboard/chat_handlers.py": "filename is `uuid4().hex` + a sanitized basename",
     "dashboard/handlers/agents.py": "`safe_slug`, sanitized above the expression",
     "dashboard/handlers/files.py": "filename is `uuid4().hex` + a sanitized basename",

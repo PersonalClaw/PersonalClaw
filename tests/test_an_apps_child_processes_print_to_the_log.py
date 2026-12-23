@@ -121,7 +121,12 @@ def _install_worker_app(home: Path, app: str, body: str) -> AppManifest:
 
 
 @pytest.fixture
-def workers() -> Iterator[WorkerSupervisor]:
+def workers(monkeypatch: pytest.MonkeyPatch) -> Iterator[WorkerSupervisor]:
+    monkeypatch.setattr(
+        backend_runtime.BackendSupervisor,
+        "_pids_running",
+        staticmethod(lambda wanted: []),
+    )
     supervisor = WorkerSupervisor()
     try:
         yield supervisor
@@ -234,7 +239,8 @@ def test_a_flooding_worker_is_bounded_and_never_waits_on_its_pipe(
 
 _CRASHING_BACKEND = """
 import os, sys
-print("serving with " + os.environ["PERSONALCLAW_APP_SECRET"], file=sys.stderr, flush=True)
+key = os.read(int(os.environ["PERSONALCLAW_APP_SECRET_FD"]), 4096).decode().strip()
+print("serving with " + key, file=sys.stderr, flush=True)
 import feedparser_not_installed_here
 """
 
@@ -248,10 +254,23 @@ async def test_a_backend_that_crashes_says_why_on_its_panel_and_in_the_doctor(
     and printed, has no shape a mask could recognise: it is masked by value."""
     import asyncio
 
-    from personalclaw.apps.app_secret import read_app_secret
+    from personalclaw.apps import app_secret
     from personalclaw.resilience import app_probes, doctor
 
+    minted: list[str] = []
+    mint = app_secret.mint_app_secret
+
+    def _mint(name: str) -> str | None:
+        minted.append(mint(name) or "")
+        return minted[-1] or None
+
+    monkeypatch.setattr(app_secret, "mint_app_secret", _mint)
     monkeypatch.delenv(backend_runtime.SKIP_ENV, raising=False)
+    monkeypatch.setattr(
+        backend_runtime.BackendSupervisor,
+        "_pids_running",
+        staticmethod(lambda wanted: []),
+    )
     caplog.set_level(logging.WARNING)
     async with _client(tmp_path) as client:
         src = _app_src(
@@ -285,9 +304,9 @@ async def test_a_backend_that_crashes_says_why_on_its_panel_and_in_the_doctor(
         (row,) = [a for a in listed if a["name"] == "brokenfeed"]
         assert row["backendExit"] == ended and row["workers"] == [], row
 
-        secret = read_app_secret("brokenfeed")
-        assert secret and len(secret) >= 8, "the backend was started without its secret"
-        assert secret not in json.dumps(detail) and secret not in caplog.text
+        assert minted and all(len(s) >= 8 for s in minted), "a backend started without its secret"
+        shown = json.dumps(detail) + caplog.text
+        assert not any(s in shown for s in minted), "a proxy secret reached the panel or the log"
         assert f"app brokenfeed backend (pid {ended['pid']}) exited with code 1: {cause}" in (
             caplog.text
         )

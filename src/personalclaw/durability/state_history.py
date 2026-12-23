@@ -91,6 +91,7 @@ SECRET_EXCLUDE: tuple[str, ...] = (
     "id_ed25519*",
     "credentials.json",
     ".local_secret",
+    ".internal_secret",
     "session_key",
     "sessions.json",
     "*.db",

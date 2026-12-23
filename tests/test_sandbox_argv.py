@@ -4,7 +4,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 
@@ -92,7 +92,7 @@ class TestWrapArgv:
         mock_ns_argv.return_value = [sys.executable, "/tmp/launcher.py", "personalclaw"]
         result, cleanup = wrap_argv(["personalclaw"], mode="strict")
         # A command made for no run keeps the network.
-        mock_ns_argv.assert_called_once_with(["personalclaw"], "strict", network=True)
+        mock_ns_argv.assert_called_once_with(["personalclaw"], "strict", network=True, launch=ANY)
 
     @patch("personalclaw.sandbox.detect_backend", return_value="sandbox-exec")
     @patch("personalclaw.sandbox.sandbox_exec_argv")
@@ -102,7 +102,9 @@ class TestWrapArgv:
             "/tmp/p.sb",
         )
         result, cleanup = wrap_argv(["personalclaw"], mode="strict")
-        mock_sb_argv.assert_called_once_with(["personalclaw"], "strict", network=True)
+        mock_sb_argv.assert_called_once_with(
+            ["personalclaw"], "strict", network=True, launch=ANY, keychain=False
+        )
 
 
 class TestBuildSeatbeltProfile:
@@ -188,10 +190,11 @@ class _Syscall:
 
 
 class NoSyscalls:
-    # libc with the two namespace syscalls stood in for, so the launcher runs on any host.
+    # libc with its namespace and mount calls stood in for, so the launcher runs on any host.
     def __init__(self, *_args, **_kwargs):
         self.unshare = _Syscall()
         self.mount = _Syscall()
+        self.umount2 = _Syscall()
 
 
 def _open(path, *args, **kwargs):
@@ -206,6 +209,8 @@ launcher = types.ModuleType("launcher_under_test")
 launcher.open = _open
 exec(compile(open(cfg["script"]).read(), cfg["script"], "exec"), launcher.__dict__)
 launcher.RUNTIME_DIRS = cfg["runtime_dirs"]
+launcher.PRIVATE_TMP, launcher.RUNTIME_FOLDERS = "", []
+launcher.DAEMON_SOCKETS, launcher.SOCKET_FOLDERS = [], []
 launcher.SENSITIVE_DIRS = [cfg["home"] + "/.gnupg"]
 launcher.SENSITIVE_FILES = [cfg["home"] + "/.netrc"]
 launcher.HIDE_SSH = True

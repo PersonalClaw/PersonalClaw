@@ -56,6 +56,11 @@ _CEILING_WRAPPED: dict[str, str] = {
     "_spawn_exec_shim.py::main::os.execvp": (
         "the shim's post-exec handoff to the real target (limits already applied)"
     ),
+    # The launch lock's own execve: the wrapped argv takes the place of the process its wrap's
+    # caller spawned, so the ceilings that spawn set hold for it too.
+    "_launch_lock.py::main::os.execve": (
+        "a wrapped launch's lock → the wrapped argv, in the process its caller spawned"
+    ),
     # Native bash tool (tool profile).
     "agents/native/builtin_tools.py::NativeBuiltinToolProvider._t_bash::"
     "create_subprocess_limited": "native bash tool → tool ceiling via create_subprocess_limited",
@@ -399,7 +404,7 @@ _OPERATOR_EXEMPT: dict[str, str] = {
         "operator: native file picker"
     ),
     # The tmux substrate, which the terminal's own session management goes through too: the
-    # argv is FIXED (`tmux -S <home>/tmux.sock <subcommand>`), no element of it is
+    # argv is FIXED (`tmux -S <home>/tmux-server/tmux.sock <subcommand>`), no element of it is
     # agent-influenced, and every one of these is a bounded call to the home's own tmux server.
     # A resource ceiling on a `has-session` probe would cap the boot sweep's ability to ask
     # whether a run's worker is still alive, which is the opposite of the safety it buys.

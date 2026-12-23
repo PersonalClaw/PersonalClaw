@@ -40,6 +40,7 @@ CAP_CONFIG = MOBILE / "capacitor.config.json"
 NETWORK_MJS = SHELL / "network.mjs"
 ORIGIN_RULES_MJS = MOBILE / "scripts" / "androidOriginRules.mjs"
 DEV_IDENTITY_MJS = MOBILE / "scripts" / "androidDevIdentity.mjs"
+OWNER_GATEWAY_MJS = MOBILE / "scripts" / "androidOwnerGateway.mjs"
 STAMP_PY = REPO_ROOT / "scripts" / "stamp_android.py"
 REGISTRY_MJS = SHELL / "registry.mjs"
 ENDPOINTS_TS = REPO_ROOT / "web" / "src" / "lib" / "endpoints.ts"
@@ -168,7 +169,11 @@ def test_the_gateway_url_is_not_baked_into_the_build():
 # WebView accepts (``mobile/scripts/androidOriginRules.mjs``, the ``capacitor:copy:after`` hook).
 # The shell asks before it opens anything else outside the app (``boot.mjs``).
 
-ANDROID_IN_APP = ["localhost", "127.0.0.1", "*.local", "*.ts.net"]
+ANDROID_IN_APP = ["localhost", "127.0.0.1", "*.local"]
+#: Entries Android accepts as origin rules that its list leaves out: anyone can publish a host
+#: under them (Tailscale Funnel serves any tailnet's machine names publicly), and Chromium's
+#: leading ``*.`` matches at any depth, so the rule would hand Capacitor's bridge to such a page.
+ANDROID_PUBLISHED = ["*.ts.net"]
 
 
 def _android_accepts(rule: str) -> bool:
@@ -207,17 +212,21 @@ def test_android_refuses_a_wildcard_anywhere_but_a_leading_label():
         assert not _android_accepts(rule), rule
 
 
-def test_the_android_list_holds_exactly_the_hosts_android_accepts():
+def test_the_android_list_holds_exactly_the_hosts_android_keeps_in_the_app():
     """Any entry of Android's list outside the accepted ones fails here by name: the shell's
-    in-app list, the config's entries the hook keeps, and the accepted list are one list."""
+    in-app list is exactly the config's accepted entries the hook keeps, and every other entry
+    Android accepts is one anyone can publish, which the list leaves out."""
     patterns = _quoted_list(NETWORK_MJS.read_text(encoding="utf-8"), "ANDROID_IN_APP_PATTERNS")
     assert patterns == ANDROID_IN_APP, f"network.mjs's Android list is {patterns}"
     allowed = _config()["server"]["allowNavigation"]
-    kept = [e for e in allowed if _android_accepts(_origin_rule(e))]
+    accepted = [e for e in allowed if _android_accepts(_origin_rule(e))]
+    kept = [e for e in accepted if e in ANDROID_IN_APP]
     assert (
         kept == ANDROID_IN_APP
     ), f"Android would keep {kept}: every Android rule must be one of {ANDROID_IN_APP}"
-    refused = [e for e in allowed if e not in kept]
+    left_out = [e for e in accepted if e not in ANDROID_IN_APP]
+    assert left_out == ANDROID_PUBLISHED, f"Android accepts {left_out} outside its in-app list"
+    refused = [e for e in allowed if e not in accepted]
     assert "10.*" in refused and "192.168.*" in refused, "the IP ranges are what Android refuses"
     private = set(_quoted_list(NETWORK_MJS.read_text(encoding="utf-8"), "PRIVATE_HOST_PATTERNS"))
     assert set(patterns) <= private, "Android keeps in the app only hosts the shell accepts"
@@ -227,12 +236,13 @@ def test_every_copy_runs_the_hook_that_holds_android_to_its_list():
     scripts = json.loads((MOBILE / "package.json").read_text(encoding="utf-8"))["scripts"]
     assert scripts.get("capacitor:copy:after") == (
         "node scripts/androidOriginRules.mjs && node scripts/androidDevIdentity.mjs"
+        " && node scripts/androidOwnerGateway.mjs"
     ), scripts
-    assert ORIGIN_RULES_MJS.is_file() and DEV_IDENTITY_MJS.is_file()
+    assert ORIGIN_RULES_MJS.is_file() and DEV_IDENTITY_MJS.is_file() and OWNER_GATEWAY_MJS.is_file()
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
-def test_after_a_copy_the_android_config_holds_exactly_the_accepted_list(tmp_path):
+def test_after_a_copy_android_holds_exactly_the_in_app_hosts(tmp_path):
     """The hook run as ``cap copy`` runs it (``capacitor:copy:after``, from ``mobile/``, with the
     platform, the project's folder and its config in the environment), over the Android config
     a copy wrote."""
@@ -312,8 +322,8 @@ def _added_android(root, config: dict):
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
 def test_a_build_is_a_dev_build_until_the_release_stamp_and_stays_stamped(tmp_path):
-    # closest: test_after_a_copy_the_android_config_holds_exactly_the_accepted_list; not extended
-    # because it runs one hook over the copied config, and this runs the identity hook and the stamp
+    # closest: test_after_a_copy_android_holds_exactly_the_in_app_hosts; not extended because it
+    # runs one hook over the copied config, and this runs the identity hook and the stamp
     config = _config()
     app = _added_android(tmp_path, config)
     env = {

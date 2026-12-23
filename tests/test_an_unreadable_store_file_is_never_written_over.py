@@ -666,33 +666,41 @@ def test_a_folder_refused_is_not_held_either(home):
 
 
 def test_a_folder_made_over_an_unreadable_file_is_refused_with_the_reason(home):
-    """Through the route the sidebar calls: 409 ``store_unreadable``, saying which file, why,
-    and where its copy is kept, and nothing made."""
+    """Through the route the sidebar calls: 409 ``store_unreadable``, and nothing made. This
+    machine (loopback and the local secret) is told which file, why, and where its copy is kept;
+    a request without the secret, as a tunnel's connector hands one on, is told no path."""
     from aiohttp import web
     from aiohttp.test_utils import TestClient, TestServer
 
     from personalclaw.dashboard.chat_folders import api_chat_folder_create
-    from personalclaw.dashboard.request_boundary import request_boundary_middleware
+    from personalclaw.dashboard.request_boundary import STORE_UNREAD, request_boundary_middleware
 
     (home / "folders.json").write_text(BROKEN, encoding="utf-8")
     state = _state()
     state.load_folders()
 
-    async def go() -> tuple[int, dict]:
+    async def go() -> list[tuple[int, dict]]:
         app = web.Application(middlewares=[request_boundary_middleware()])
         app["state"] = state
+        app["local_secret"] = "synthetic-local-secret"
         app.router.add_post("/api/chat/folders", api_chat_folder_create)
+        said: list[tuple[int, dict]] = []
         async with TestClient(TestServer(app)) as client:
-            resp = await client.post("/api/chat/folders", json={"name": "Work"})
-            return resp.status, await resp.json()
+            for headers in ({"X-Local-Secret": "synthetic-local-secret"}, {}):
+                sent = {"name": "Work"}
+                resp = await client.post("/api/chat/folders", json=sent, headers=headers)
+                said.append((resp.status, await resp.json()))
+        return said
 
-    status, body = asyncio.run(go())
+    [(status, body), (elsewhere, told)] = asyncio.run(go())
     assert status == 409
     assert body["error"]["code"] == "store_unreadable"
     message = body["error"]["message"]
     assert "folders.json could not be read" in message
     [copy] = record_files.kept_copies(home / "folders.json")
     assert copy.name in message
+    error = told["error"]
+    assert (elsewhere, error["code"], error["message"]) == (409, "store_unreadable", STORE_UNREAD)
     assert state._folders == []
     assert (home / "folders.json").read_text(encoding="utf-8") == BROKEN
 

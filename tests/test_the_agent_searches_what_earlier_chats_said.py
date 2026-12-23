@@ -272,7 +272,7 @@ async def test_an_incognito_or_temporary_chat_is_never_found(tmp_path, monkeypat
 async def test_the_route_answers_with_the_chats_it_found(tmp_path, monkeypatch):
     """What the route serves beside the agent's text: each chat's dates, turns and address."""
     async with _gateway(tmp_path, monkeypatch) as gw:
-        secret = (gw.home / ".local_secret").read_text().strip()
+        secret = (gw.home / ".internal_secret").read_text().strip()
         async with aiohttp.ClientSession() as http:
             resp = await http.get(
                 f"http://127.0.0.1:{gw.port}/api/sessions/recall",

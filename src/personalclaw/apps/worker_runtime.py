@@ -553,18 +553,17 @@ class WorkerSupervisor:
           the ``X-PersonalClaw-Proxy`` signature the gateway attaches on the way in. A
           worker has no inbound surface, so it has no signature to check and the secret has
           no role in its contract — handing a long-lived unattended process a shared HMAC
-          key it cannot use only widens what a compromised worker leaks. (It is also what
-          the ``core-must-not-import-its-own-published-facade`` ratchet asks for: the
-          constant lives in ``sdk/security.py``, and ``backend_runtime``'s import of it is a
-          grandfathered upward edge, not a pattern to copy. If a worker ever needs to
-          identify itself to the gateway, that belongs on the SDK side of the seam, where
-          the constant already is.)
+          key it cannot use only widens what a compromised worker leaks. The names of the key
+          and of its descriptor are taken out below, in case an operator's passthrough
+          declares one. If a worker ever needs to identify itself to the gateway, that
+          belongs on the SDK side of the seam.
         """
         from personalclaw._installer import node_cli_env
         from personalclaw.apps.backend_runtime import shared_storage_env
         from personalclaw.apps.background import WORKER_ID_ENV
         from personalclaw.apps.manager import app_data_dir
         from personalclaw.apps.permissions import checker_for
+        from personalclaw.proxy_signature import SECRET_FD_ENV
         from personalclaw.sandbox import build_child_env
 
         checker = checker_for(rec.app)
@@ -590,6 +589,10 @@ class WorkerSupervisor:
 
             extra.update(app_python.child_env())
         env = build_child_env(site="app-worker", extra=extra)
+        # A worker has no inbound surface, so it is told of no key and of no descriptor holding one,
+        # whatever ``sandbox.env_passthrough`` declares.
+        for name in (SECRET_FD_ENV, SECRET_FD_ENV.removesuffix("_FD")):
+            env.pop(name, None)
         if not storage_ok:
             # The gate is enforced where the name would become a variable — an operator's
             # ``sandbox.env_passthrough`` must not re-open the storage capability.

@@ -209,7 +209,7 @@ _NOT_ROUTED_TO_THE_OWNER: dict[str, str] = {
         "outstanding: run-workspace `git diff` pid-killed; forks under fsmonitor/LFS"
     ),
     # ── still outstanding: NO teardown at all, but every one is a leaf tmux client ──
-    # `tmux -S <home>/tmux.sock <verb>` against the home's OWN server. A hung client is a
+    # `tmux -S <home>/tmux-server/tmux.sock <verb>` on the home's OWN server. A hung client is a
     # leaked client, not a leaked tree, and `new_session` has 30 dependent test files — a
     # separable change, deliberately not swept in with this one.
     "tmux_substrate.py::new_session::proc": "outstanding: leaf tmux client, no teardown",

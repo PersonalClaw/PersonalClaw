@@ -9,8 +9,9 @@ release's id would block every later release on that phone until it was uninstal
 - every Android build is a dev build, ``.dev`` on the release's id and `` Dev`` on its name, until
   the release stamp gives it the release identity (``mobile/scripts/androidDevIdentity.mjs``,
   ``scripts/stamp_android.py``; ``tests/test_mobile_shell.py`` runs the two in turn);
-- the build job reads the APK it made for the release's app, at the release's version, and not
-  debuggable, on every rehearsal too;
+- the build job reads the APK it made for the release's app, at the release's version, not
+  debuggable, and with a manifest that turns cleartext traffic off and sets no network security
+  config, on every rehearsal too;
 - ``sign`` pins the release key's certificate
   (``test_a_release_asked_for_an_apk_stops_without_one``), and
   ``scripts/check_android_release.py`` pins the same digest;
@@ -51,6 +52,21 @@ platformBuildVersionName='16'
 application-label:'{name}'
 application: label='{name}' icon='res/BW.xml'
 """
+#: The built manifest as ``aapt2 dump xmltree --file AndroidManifest.xml`` prints it, cut to the
+#: lines around the ``<application>`` whose attributes the check reads.
+MANIFEST = """\
+N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: manifest (line=2)
+    A: package="dev.personalclaw.companion" (Raw: "dev.personalclaw.companion")
+      E: application (line=25)
+        A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=true
+        A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=false
+          E: activity (line=34)
+"""
+_OFF = "usesCleartextTraffic(0x010104ec)=false"
+#: One that allows cleartext traffic, and one that says nothing of it, as the app's did before.
+CLEARTEXT = MANIFEST.replace(_OFF, _OFF.replace("=false", "=true"))
+UNSET = "".join(line for line in MANIFEST.splitlines(keepends=True) if _OFF not in line)
 CERTS = """\
 Verifies
 Number of signers: 1
@@ -104,14 +120,20 @@ def _bin(tmp_path: Path) -> dict[str, str]:
     recorded output for the bytes of the APK it is given, ``$OUT/<tool>/<those bytes>``: every
     planted APK holds its own file name, so a step that read the wrong file, or downloaded the
     wrong asset under the right name, reads the wrong output. Each also fails unless asked the
-    way the check asks (``dump badging``; ``verify`` with ``--print-certs``)."""
+    way the check asks (``dump badging``, and ``dump xmltree --file AndroidManifest.xml``, whose
+    output is ``$OUT/aapt2-manifest/<those bytes>``; ``verify`` with ``--print-certs``)."""
     sdk = tmp_path / "sdk" / "build-tools" / "35.0.0"
     sdk.mkdir(parents=True)
     bindir = tmp_path / "bin"
     bindir.mkdir()
     read = 'for a in "$@"; do last="$a"; done\nkey=$(cat "$last")\n'
     aapt2 = (
-        "#!/bin/sh\n" '[ "$1 $2" = "dump badging" ] || exit 6\n' f'{read}cat "$OUT/aapt2/$key"\n'
+        "#!/bin/sh\n"
+        'if [ "$1 $2" = "dump badging" ]; then dir=aapt2\n'
+        'elif [ "$1 $2 $3 $4" = "dump xmltree --file AndroidManifest.xml" ]; then\n'
+        "  dir=aapt2-manifest\n"
+        "else exit 6; fi\n"
+        f'{read}cat "$OUT/$dir/$key"\n'
     )
     apksigner = (
         "#!/bin/sh\n"
@@ -153,7 +175,7 @@ def _bin(tmp_path: Path) -> dict[str, str]:
         path.write_text(text, encoding="utf-8")
         path.chmod(path.stat().st_mode | stat.S_IXUSR)
     out = tmp_path / "out"
-    for sub in ("aapt2", "apksigner", "gh/assets"):
+    for sub in ("aapt2", "aapt2-manifest", "apksigner", "gh/assets"):
         (out / sub).mkdir(parents=True)
     path = f"{bindir}:{os.environ.get('PATH', '/usr/bin:/bin')}"
     return {"ANDROID_HOME": str(tmp_path / "sdk"), "OUT": str(out), "PATH": path}
@@ -200,6 +222,7 @@ def _manifest(
     apk = f"PersonalClaw-{version}.apk"
     (work / "staged" / apk).write_text(apk, encoding="utf-8")
     (out / "aapt2" / apk).write_text(_badging(version, code), encoding="utf-8")
+    (out / "aapt2-manifest" / apk).write_text(MANIFEST, encoding="utf-8")
     (out / "apksigner" / apk).write_text(CERTS.format(cert=cert), encoding="utf-8")
     (out / "gh" / "releases").write_text(
         "".join(f"{tag}\n" for tag, _ in published or []), encoding="utf-8"
@@ -319,11 +342,14 @@ def test_the_fake_tools_answer_only_the_reads_the_check_makes(tmp_path: Path) ->
     apk.write_text("x.apk", encoding="utf-8")
     out = Path(env["OUT"])
     (out / "aapt2" / "x.apk").write_text("badging", encoding="utf-8")
+    (out / "aapt2-manifest" / "x.apk").write_text("manifest", encoding="utf-8")
     (out / "apksigner" / "x.apk").write_text("certs", encoding="utf-8")
     tools = Path(env["ANDROID_HOME"]) / "build-tools" / "35.0.0"
     for argv, rc in (
         ([tools / "aapt2", "dump", "badging", apk], 0),
         ([tools / "aapt2", "dump", "xmltree", apk], 6),
+        ([tools / "aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk], 0),
+        ([tools / "aapt2", "dump", "xmltree", "--file", "res/x.xml", apk], 6),
         ([tools / "apksigner", "verify", "--verbose", "--print-certs", apk], 0),
         ([tools / "apksigner", "verify", "--verbose", apk], 6),
         (["gh", "api", "repos/o/r/releases"], 0),
@@ -435,7 +461,7 @@ def test_the_manifest_reads_the_apk_once_it_is_staged_and_only_when_signed() -> 
 # ── the build, and the two pins ────────────────────────────────────────────────────────────────
 
 
-def _identity(tmp_path: Path, badging: str):
+def _identity(tmp_path: Path, badging: str, manifest: str = MANIFEST):
     index, step = _step(
         "android-apk.yml", "build", "It is the release's app, at the release's version"
     )
@@ -448,7 +474,8 @@ def _identity(tmp_path: Path, badging: str):
     (work / "apk").mkdir()
     unsigned = "PersonalClaw-0.4.6-unsigned.apk"
     (work / "apk" / unsigned).write_text(unsigned, encoding="utf-8")
-    (Path(env["OUT"]) / "aapt2" / "PersonalClaw-0.4.6-unsigned.apk").write_text(badging, "utf-8")
+    (Path(env["OUT"]) / "aapt2" / unsigned).write_text(badging, "utf-8")
+    (Path(env["OUT"]) / "aapt2-manifest" / unsigned).write_text(manifest, "utf-8")
     return _run(step["run"], env | {"VERSION": "0.4.6"}, work)
 
 
@@ -458,19 +485,24 @@ def test_the_build_reads_the_release_app_at_its_version(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("badging", "said"),
+    ("badging", "manifest", "said"),
     [
         (
             _badging("0.4.6", 400699, "PersonalClaw Dev").replace("companion'", "companion.dev'"),
+            MANIFEST,
             "not the release's dev.personalclaw.companion",
         ),
-        (_badging("1.0", 1), "versionCode 1, not 400699"),
-        (_badging("0.4.6", 400699) + "application-debuggable\n", "it is debuggable"),
+        (_badging("1.0", 1), MANIFEST, "versionCode 1, not 400699"),
+        (_badging("0.4.6", 400699) + "application-debuggable\n", MANIFEST, "it is debuggable"),
+        (_badging("0.4.6", 400699), CLEARTEXT, "android:usesCleartextTraffic=true"),
+        (_badging("0.4.6", 400699), UNSET, "sets no android:usesCleartextTraffic"),
     ],
-    ids=["a dev build", "unstamped", "debuggable"],
+    ids=["a dev build", "unstamped", "debuggable", "cleartext allowed", "cleartext not off"],
 )
-def test_the_build_stops_on_an_apk_that_is_not_the_releases(tmp_path, badging, said) -> None:
-    proc = _identity(tmp_path, badging)
+def test_the_build_stops_on_an_apk_that_is_not_the_releases(
+    tmp_path, badging, manifest, said
+) -> None:
+    proc = _identity(tmp_path, badging, manifest)
     assert proc.returncode != 0
     assert said in proc.stdout, proc.stdout + proc.stderr
 

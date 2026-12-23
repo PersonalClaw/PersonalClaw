@@ -33,6 +33,7 @@ _SCRIPT_TIMEOUT = 90
 
 #: The internal credential the gateway these tests address wrote to the home.
 _CREDENTIAL = "a-gateway-credential"
+_LOCAL_CREDENTIAL = "a-local-credential"
 
 
 @pytest.fixture(autouse=True)
@@ -49,7 +50,7 @@ def _a_gateway_to_address(monkeypatch: pytest.MonkeyPatch) -> None:
     :func:`test_a_call_back_with_no_credential_is_refused_unsent`.
     """
     monkeypatch.setenv(gateway_base.PORT_ENV, "7777")
-    (config_loader.config_dir() / ".local_secret").write_text(_CREDENTIAL, encoding="utf-8")
+    (config_loader.config_dir() / ".internal_secret").write_text(_CREDENTIAL, encoding="utf-8")
 
 
 # ── exec_mode strategy axis ───────────────────────────────────────────
@@ -236,17 +237,32 @@ def _docstring_example() -> str:
     return textwrap.dedent("\n".join(lines[first : last + 1]))
 
 
-def _answer_as_this_homes_gateway(handler) -> None:
+def _answer_as_this_homes_gateway(handler, *, older: bool = False) -> None:
     """Answer the launcher's identity read (``GET /api/healthz?nonce=…``) as this home's gateway
-    does: the launcher sends a call back only to a gateway that says it serves the home it was
-    started for and proves it holds that home's secret (``home_gateway.gateway_proof``)."""
+    does (``dashboard.handlers_system._proof_for``): its "proof" under the home's local secret,
+    and its "internal_proof" under the internal one, which the launcher holds, in that proof's
+    own context. The launcher sends a call back only to a gateway that says it serves the home it
+    was started for and gives the internal proof. *older*: answer as a gateway from before the
+    two secrets, with "proof" alone, made under the credential the launcher holds."""
     import json as _json
 
     path, _, query = handler.path.partition("?")
     nonce = query.removeprefix("nonce=")
     port = handler.server.server_address[1]
     said = {"status": "ok", "home_id": home_gateway.home_id()}
-    said["proof"] = home_gateway.gateway_proof(_CREDENTIAL, nonce, port, address="127.0.0.1")
+    if older:
+        said["proof"] = home_gateway.gateway_proof(_CREDENTIAL, nonce, port, address="127.0.0.1")
+    else:
+        said["proof"] = home_gateway.gateway_proof(
+            _LOCAL_CREDENTIAL, nonce, port, address="127.0.0.1"
+        )
+        said["internal_proof"] = home_gateway.gateway_proof(
+            _CREDENTIAL,
+            nonce,
+            port,
+            address="127.0.0.1",
+            context=home_gateway.INTERNAL_PROOF_CONTEXT,
+        )
     raw = _json.dumps(said).encode()
     handler.send_response(200 if path == "/api/healthz" else 404)
     handler.send_header("Content-Type", "application/json")
@@ -406,7 +422,7 @@ def test_a_call_back_with_no_credential_is_refused_unsent(
     """🔴 Red on integration, where the launcher sent an empty credential: the gateway refused it
     with nothing that said why. A home holding none now has the launcher refuse the call back
     itself, with the reason, and send nothing. A script that never calls back runs as before."""
-    (config_loader.config_dir() / ".local_secret").unlink()
+    (config_loader.config_dir() / ".internal_secret").unlink()
     crons = _fake_crons(monkeypatch, tmp_path)
     calls_back = _write_script(
         crons,
@@ -434,6 +450,53 @@ def test_a_call_back_with_no_credential_is_refused_unsent(
     )
     r = ss.run_script_sandboxed(own_work, "j", "", timeout=_SCRIPT_TIMEOUT)
     assert (r["status"], r["message"]) == ("ok", "did its own work"), r
+
+
+# closest: test_a_call_back_with_no_credential_is_refused_unsent; not extended because that home holds no credential and its launcher refuses before it asks  # noqa: E501
+def test_a_gateway_that_gives_only_the_local_proof_gets_no_call_back(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A gateway that answers the identity read with "proof" alone, as one from before the two
+    secrets does, gives no proof of the internal secret the launcher holds, even with its "proof"
+    made under that very credential: the call back is refused, and nothing is sent to it."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    sent: list[str] = []
+
+    class _Older(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802
+            sent.append(self.path)
+            self.send_response(500)
+            self.end_headers()
+
+        def do_GET(self) -> None:  # noqa: N802
+            _answer_as_this_homes_gateway(self, older=True)
+
+        def log_message(self, *_a) -> None:
+            return
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Older)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv(gateway_base.PORT_ENV, str(srv.server_address[1]))
+    try:
+        crons = _fake_crons(monkeypatch, tmp_path)
+        spec = _write_script(
+            crons,
+            "older.py",
+            """
+            def run(ctx):
+                r = ctx.call_tool("nope")
+                return "ok=%s code=%s" % (r["ok"], r["error"]["code"])
+        """,
+        )
+        r = ss.run_script_sandboxed(spec, "j", "", timeout=_SCRIPT_TIMEOUT)
+        assert r["status"] == "ok", r
+        assert r["message"] == "ok=False code=not_this_homes_gateway", r
+        assert sent == [], "a call back reached a gateway that gave no internal proof"
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_secret_not_in_script_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

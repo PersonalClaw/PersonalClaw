@@ -630,6 +630,74 @@ describe('the list names every sign-in, and signs any of them out', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(revoke).not.toHaveBeenCalled()
   })
+
+  // closest: "a FAILED revoke is REPORTED, and the device stays listed"; not extended because that refusal is any error, and these are the gateway's sentence for a sign-out the disk could not save
+  const UNSAVED = "Nobody was signed out: the sign-out couldn't be saved, so every device it named is still signed in."
+
+  const signOutIphone = async () => {
+    mount()
+    await waitFor(() => expect(screen.getByText('iPhone')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /^Sign out iPhone$/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((b) => /^sign out$/i.test(b.textContent ?? ''))!)
+    return dialog
+  }
+
+  it('a sign-out the disk could not save is said to have signed nobody out, in the gateway\'s words', async () => {
+    const toasts = captureToasts()
+    vi.spyOn(api, 'deviceRevoke').mockRejectedValue(new Error(UNSAVED))
+    vi.spyOn(api, 'devices').mockResolvedValue(rows())
+    const dialog = await signOutIphone()
+    expect(dialog.textContent ?? '', 'the confirmation says it first').toMatch(/can't save the sign-out, because its disk is full/)
+    await waitFor(() => expect(toasts).toContain(`Couldn't sign out iPhone: ${UNSAVED}`))
+    expect(toasts, 'it is not said to be done').not.toContain('iPhone is signed out.')
+  })
+
+  it('a device gone from the list after its sign-out is said to be signed out', async () => {
+    const toasts = captureToasts()
+    vi.spyOn(api, 'deviceRevoke').mockResolvedValue({ ok: true, revoked: 1 })
+    vi.spyOn(api, 'devices').mockResolvedValueOnce(rows()).mockResolvedValue([rows()[0], rows()[2]])
+    await signOutIphone()
+    await waitFor(() => expect(toasts).toContain('iPhone is signed out.'))
+    expect(toasts.join(' ')).not.toMatch(/still signed in/)
+  })
+
+  it('a sign-out the gateway saved is said to be done, even when the list cannot be read again', async () => {
+    const toasts = captureToasts()
+    vi.spyOn(api, 'deviceRevoke').mockResolvedValue({ ok: true, revoked: 1 })
+    vi.spyOn(api, 'devices').mockResolvedValueOnce(rows()).mockRejectedValue(new Error('gateway busy'))
+    await signOutIphone()
+    await waitFor(() => expect(toasts).toContain('iPhone is signed out.'))
+  })
+
+  it('"Sign out all other devices" the disk could not save is said to have signed nobody out', async () => {
+    const toasts = captureToasts()
+    vi.spyOn(api, 'devicesRevokeOthers').mockRejectedValue(new Error(UNSAVED))
+    vi.spyOn(api, 'devices').mockResolvedValue(rows())
+    mount()
+    await waitFor(() => expect(screen.getByText('Chrome on Mac')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /^Sign out all other devices$/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent ?? '').toMatch(/can't save the sign-out/)
+    fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((b) => /sign out all others/i.test(b.textContent ?? ''))!)
+    await waitFor(() => expect(toasts).toContain(`Couldn't sign out the other devices: ${UNSAVED}`))
+    expect(toasts.join(' ')).not.toMatch(/other devices? (is|are) signed out/)
+  })
+
+  it('signing THIS device out on a disk that could not save it stays on this page and says so', async () => {
+    const toasts = captureToasts()
+    vi.spyOn(api, 'authLogout').mockRejectedValue(new Error(UNSAVED))
+    const reload = vi.spyOn(tab, 'reload').mockImplementation(() => {})
+    vi.spyOn(api, 'devices').mockResolvedValue(rows())
+    mount()
+    await waitFor(() => expect(screen.getByText('Chrome on Mac')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /^Sign out of this device$/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent ?? '').toMatch(/can't save the sign-out, because its disk is full or its folder can't be written, the device stays signed in/)
+    fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((b) => /^sign out$/i.test(b.textContent ?? ''))!)
+    await waitFor(() => expect(toasts).toContain(`Couldn't sign out: ${UNSAVED}`))
+    expect(reload, 'a device still signed in is not sent to the sign-in page').not.toHaveBeenCalled()
+  })
 })
 
 // ── Integration tokens ─────────────────────────────────────────────────────────────────────────

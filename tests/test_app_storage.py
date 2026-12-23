@@ -93,6 +93,7 @@ def test_backend_gets_data_dir_env(tmp_path, monkeypatch):
     class _FakeProc:
         def __init__(self):
             self.pid = 4321
+            self.stdin = None
 
         def poll(self):
             return None
@@ -127,6 +128,7 @@ def test_backend_without_storage_permission_gets_no_data_dir(tmp_path, monkeypat
     class _FakeProc:
         def __init__(self):
             self.pid = 4322
+            self.stdin = None
 
         def poll(self):
             return None

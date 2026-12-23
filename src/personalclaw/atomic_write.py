@@ -15,9 +15,9 @@ each of those writers had remembered ``mode=0o600``. Most had not. The rule live
 than at each writer because the settings and credential stores funnel through ``_atomic_write``
 (``mcp.json`` and the agent configs too, through :func:`atomic_json_write`): one rule at the
 chokepoint covers the writers that exist and the ones that do not yet, and no enumeration of
-"files that can hold a secret" can drift out of date. The three single-secret files with writers
-of their own — ``.local_secret``, ``telemetry_salt`` and an app's ``.app_secret`` — create
-theirs 0600. A file too large to write whole — an upload's parts, streamed chunk by chunk — gets
+"files that can hold a secret" can drift out of date. The two single-secret files with writers
+of their own — ``.local_secret`` and ``telemetry_salt`` — create theirs 0600. A file too large
+to write whole — an upload's parts, streamed chunk by chunk — gets
 the same mode through :func:`open_streamed`. A database is private from its first byte too
 (:func:`make_private_database`, which every store's open goes through). A file written any other way
 (a log, a lock, a few ``write_text`` caches) keeps the umask mode; the 0700 home it sits in is what

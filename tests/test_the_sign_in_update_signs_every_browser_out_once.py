@@ -44,6 +44,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setenv("PERSONALCLAW_HOME", str(tmp_path))
     monkeypatch.setattr(loader, "config_dir", lambda: tmp_path)
     monkeypatch.setattr(session_store, "config_dir", lambda: tmp_path, raising=False)
+    monkeypatch.setattr(token_auth, "_UPDATE_OWED", None)
     token_auth.use_ephemeral_secret(b"the-sign-in-update")
     token_auth.revoke_all_sessions()
     yield tmp_path
@@ -190,15 +191,51 @@ def test_a_read_that_fails_after_the_first_refuses_too(home: Path) -> None:
 def test_a_store_that_reads_but_is_no_store_starts_and_ends_nothing(
     home: Path, content: bytes
 ) -> None:
-    """It loads as empty, as everywhere else, and the next save writes a store over it."""
+    """The start goes on with the update owed, and nothing is saved over the file: the next
+    sign-in lives in memory only, and the file stays as it was. One that can't be read at all
+    stops the start (the test above)."""
     session_store.sessions_path().write_bytes(content)
     with mock.patch.object(session_store, "end_sessions") as ended:
         _claim(home)
     ended.assert_not_called()
     assert (home / gateway_base.VERSION_FILE).exists()
+    assert token_auth._UPDATE_OWED is sign_in_update.update_owed, "the update isn't owed"
     assert session_store.load_session_records() == {}
     fresh = token_auth.mint_session("owner", 3600, issuer=ISSUER_LOGIN, bound=True)
-    assert set(session_store.load_session_records()) == {fresh.nonce}
+    assert session_store.sessions_path().read_bytes() == content, "a save wrote over the file"
+    assert fresh.nonce in token_auth._state._nonces
+
+
+# closest: test_a_store_that_reads_but_is_no_store_starts_and_ends_nothing; not extended because there the file stays bad, and here it is mended while the gateway runs  # noqa: E501
+def test_a_start_over_a_store_it_cannot_parse_admits_no_older_row_once_it_is_mended(
+    home: Path,
+) -> None:
+    current = token_auth.mint_session("owner", 3600, issuer=ISSUER_LOGIN, bound=True)
+    older = _remember(ISSUER_LOGIN, kind="browser")
+    store = session_store.sessions_path()
+    mended = store.read_bytes()
+    store.write_bytes(mended[: len(mended) // 2])
+    _claim(home)
+    assert (home / gateway_base.VERSION_FILE).exists(), "the start stopped"
+    assert store.read_bytes() == mended[: len(mended) // 2], "the start wrote over the file"
+
+    store.write_bytes(mended)
+    fresh = token_auth.TokenStateManager(max_cached_sessions=8)
+    assert not fresh.is_nonce_valid(older)[0], "a row the update owes was admitted"
+    assert older not in fresh._nonces, "a row the update owes was adopted"
+    assert fresh.is_nonce_valid(current.nonce) == (True, "")
+
+
+# closest: test_a_store_that_reads_but_is_no_store_starts_and_ends_nothing; not extended because there the update is owed, and here a zero-byte store is an empty one that owes nothing  # noqa: E501
+def test_a_start_over_a_zero_byte_store_owes_no_update(home: Path) -> None:
+    """A zero-byte store is an empty one: the start's update ends nothing on it and owes
+    nothing, and the next sign-in saves."""
+    session_store.sessions_path().write_bytes(b"")
+    _claim(home)
+    assert (home / gateway_base.VERSION_FILE).exists(), "the start stopped"
+    assert token_auth._UPDATE_OWED is None, "a zero-byte store owes the update"
+    fresh = token_auth.mint_session("owner", 3600, issuer=ISSUER_LOGIN, bound=True)
+    assert set(session_store.load_session_records()) == {fresh.nonce}, "the sign-in wasn't saved"
 
 
 def test_a_newer_homes_refusal_runs_no_update(home: Path) -> None:

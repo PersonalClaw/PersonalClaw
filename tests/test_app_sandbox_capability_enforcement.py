@@ -357,6 +357,7 @@ class TestStorageGate:
 
         class _FakeProc:
             pid = 4321
+            stdin = None
 
         def _fake_popen(cmd, **kw):
             captured["env"] = kw.get("env", {})

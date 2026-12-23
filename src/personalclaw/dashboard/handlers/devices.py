@@ -60,11 +60,13 @@ from personalclaw.dashboard.session_store import (
     CONNECTOR_KIND,
     POOL_CAPS,
     DeviceInfo,
+    SignOutNotSaved,
     describe_user_agent,
     nonces_for_session,
     pool_of,
     sanitize_device_kind,
     sanitize_device_name,
+    sign_out_unread,
     signed_in_sessions,
 )
 from personalclaw.dashboard.token_auth import (
@@ -73,10 +75,13 @@ from personalclaw.dashboard.token_auth import (
     END_SIGNED_OUT_ELSEWHERE,
     END_SIGNED_OUT_OTHERS,
     ISSUER_PAIR,
+    KeyNotReplaced,
     browser_session_ttl,
     mint_session,
+    retry_owed_endings,
     revoke_nonce,
     sign_out,
+    take_back,
 )
 from personalclaw.http_errors import json_error
 from personalclaw.request_validation import json_object_body
@@ -93,6 +98,26 @@ ERR_ORIGIN = "device_pair_origin_rejected"
 ERR_LOCKED_OUT = "device_pair_locked_out"
 ERR_UNKNOWN_DEVICE = "device_unknown"
 ERR_UNKNOWN_INTEGRATION = "integration_unknown"
+#: The store couldn't take a sign-out, so nobody was signed out (``token_auth.sign_out``).
+ERR_SIGN_OUT_UNSAVED = "sign_out_unsaved"
+#: Its sentence for a pairing, whose code was spent before the sign-in it replaces couldn't end.
+PAIRING_NOT_FINISHED = (
+    "This device couldn't be paired: PersonalClaw couldn't save the end of the sign-in this "
+    "browser had, so it's still signed in as before, and the pairing code is used up. Fix: check "
+    "that the disk has space and that PersonalClaw's home folder can be written, then start a new "
+    "pairing code on a device that's signed in."
+)
+#: The store couldn't take a paired device's own sign-in, so nothing was paired (the code was
+#: spent first). It answered `device_pair_code_invalid` before, which the redeem page shows as
+#: a code that didn't verify; the page has this code's own copy (`_PAIR_SCRIPT`). One fixed
+#: sentence, whatever the store's state: a device that isn't paired is told nothing of it.
+ERR_PAIRING_UNSAVED = "device_pair_unsaved"
+PAIRING_NOT_SAVED = (
+    "This device couldn't be paired: PersonalClaw couldn't save its sign-in, so it isn't paired, "
+    "and the pairing code is used up. Fix: on the PersonalClaw machine, check that the disk has "
+    "space and that its session store, sessions.json in its home folder, can be read and written, "
+    "then start a new pairing code on a device that's signed in."
+)
 #: A scoped pairing code asked for a scope it can't be made for, a lifetime out of range, or
 #: on a gateway where nothing would hold the session to its scope.
 ERR_SCOPE_INVALID = "device_pair_scope_invalid"
@@ -437,17 +462,19 @@ async def api_devices_pair_complete(request: web.Request) -> web.Response:
     device = DeviceInfo(
         id=secrets.token_hex(8),
         # A phone's own name wins, then the owner's label from `pair/start`, then a derived one.
-        # An automation client's is the owner's label first: its name is who she reads it as, in
-        # the Devices list and in its sign-in's records, so a client never names itself after
-        # another. None of the three is trusted text: all went through `sanitize_device_name`.
+        # An automation client's is the owner's label first: its name is who the owner reads it
+        # as, in the Devices list and in its sign-in's records, so a client never names itself
+        # after another. None of the three is trusted text: all went through
+        # `sanitize_device_name`.
         name=((label or name) if scope else (name or label)) or derived_name,
         kind=kind,
         minted_at=time.time(),
         ip=ip[:64],
         origin=connector,
     )
-    # A browser connector pairs from inside the owner's own browser, whose cookie is her dashboard's
-    # sign-in: it neither replaces that sign-in nor sets a cookie (its session is the body's token).
+    # A browser connector pairs from inside the owner's own browser, whose cookie is the owner's
+    # dashboard sign-in: it neither replaces that sign-in nor sets a cookie (its session is the
+    # body's token).
     previous = "" if connector else _replaced_sign_in(request)
     minted = mint_session(
         PAIRED_DEVICE_USER,
@@ -465,12 +492,20 @@ async def api_devices_pair_complete(request: web.Request) -> web.Response:
         # session behind: an un-listed device session is the exact failure the list prevents.
         revoke_nonce(minted.nonce)
         _audit("device_paired", "denied", caller=ip, error="could not persist the device session")
-        return json_error(ERR_CODE_INVALID, status=503)
+        return json_error(ERR_PAIRING_UNSAVED, message=PAIRING_NOT_SAVED, status=503)
 
     _clear_failures(ip)
     if previous:
         # This browser's earlier sign-in is the one the pairing's cookie replaces.
-        sign_out([previous], END_REPLACED, actor=PAIRED_DEVICE_USER)
+        try:
+            sign_out([previous], END_REPLACED, actor=PAIRED_DEVICE_USER)
+        except OSError:
+            # It couldn't be ended, so it still works everywhere, and the new sign-in that would
+            # replace it is taken back rather than handed out beside it.
+            logger.warning("could not save the end a pairing makes", exc_info=True)
+            take_back(minted.nonce)
+            _audit("device_paired", "denied", caller=ip, error="the replaced sign-in wasn't saved")
+            return json_error(ERR_SIGN_OUT_UNSAVED, message=PAIRING_NOT_FINISHED, status=503)
     granted = f"device={device.id} kind={device.kind}"
     if scope:
         granted += f" scope={','.join(scope)}"
@@ -556,6 +591,9 @@ autocomplete='off' spellcheck='false' aria-label="This device's name">
 _PAIR_SCRIPT = """\
 var MESSAGES = {
   device_pair_code_invalid: 'That code is not valid, or has already been used.',
+  device_pair_unsaved:
+    'This device was not paired: its sign-in could not be saved, and the code is used up. '
+    + 'Start a new code on the other device once PersonalClaw can save again.',
   device_pair_expired: 'That code has expired. Start pairing again on the other device.',
   device_pair_locked_out: 'Too many attempts. Wait a moment and try again.',
   device_pair_origin_rejected:
@@ -664,8 +702,10 @@ async def api_devices_list(request: web.Request) -> web.Response:
     from personalclaw.dashboard.scoped_sessions import end_idle_sessions
 
     # An automation client unused past its idle end is signed out before the list is read, so
-    # the list never shows one that its next request would find ended.
+    # the list never shows one that its next request would find ended. The endings this gateway
+    # owes the store (earlier starts' links, taken-back sign-ins) are saved on the same cadence.
     end_idle_sessions()
+    retry_owed_endings()
     current = str(request.get("session_nonce") or "")
     rows = [_row(nonce, record, current) for nonce, record in signed_in_sessions().items()]
     rows.sort(key=lambda r: (not r["current"], -float(r["last_seen"] or r["minted_at"] or 0.0)))
@@ -681,20 +721,32 @@ async def api_devices_revoke(request: web.Request) -> web.Response:
     working until this process restarts, and without the durable drop it comes back TO LIFE at
     the next restart. A revoke that un-revokes on reboot is worse than no revoke, because the
     owner was told it worked. The device's next request is told it was signed out from here.
+    A store that can't take it ends nothing, and the answer is ``503 sign_out_unsaved``.
     """
     if not check_origin(request):
         _audit("device_revoked", "denied", error="origin rejected")
         return json_error(ERR_ORIGIN, status=403)
 
     device_id = request.match_info.get("id", "")
-    nonces = nonces_for_session(device_id)
+    try:
+        # Strict: a store that can't be read may still list the device, which stays signed in.
+        nonces = nonces_for_session(device_id, strict=True)
+    except OSError:
+        logger.warning("could not read the session store to sign a device out", exc_info=True)
+        _audit("device_revoked", "partial", error="not read", resources=f"device={device_id}")
+        return json_error(ERR_SIGN_OUT_UNSAVED, message=sign_out_unread(), status=503)
     if not nonces:
         _audit("device_revoked", "denied", error="unknown device", resources=f"device={device_id}")
         return json_error(ERR_UNKNOWN_DEVICE, status=404)
 
     current = str(request.get("session_nonce") or "")
     reason = END_SIGNED_OUT if current in nonces else END_SIGNED_OUT_ELSEWHERE
-    revoked = sign_out(nonces, reason, actor=str(request.get("user") or "owner"))
+    try:
+        revoked = sign_out(nonces, reason, actor=str(request.get("user") or "owner"))
+    except OSError:
+        logger.warning("could not save a device's sign-out", exc_info=True)
+        _audit("device_revoked", "partial", error="not saved", resources=f"device={device_id}")
+        return json_error(ERR_SIGN_OUT_UNSAVED, message=sign_out_unread(), status=503)
     _audit("device_revoked", "ok", resources=f"device={device_id} sessions={revoked}")
     return web.json_response({"ok": True, "revoked": revoked})
 
@@ -730,7 +782,17 @@ async def api_devices_revoke_others(request: web.Request) -> web.Response:
 
     current = str(request.get("session_nonce") or "")
     others = [nonce for nonce in signed_in_sessions() if nonce != current]
-    revoked = sign_out(others, END_SIGNED_OUT_OTHERS, actor=str(request.get("user") or "owner"))
+    try:
+        revoked = sign_out(others, END_SIGNED_OUT_OTHERS, actor=str(request.get("user") or "owner"))
+    except OSError:
+        logger.warning("could not save the sign-out of the other devices", exc_info=True)
+        _audit(
+            "devices_revoked_others",
+            "partial",
+            error="not saved",
+            resources=f"sessions={len(others)}",
+        )
+        return json_error(ERR_SIGN_OUT_UNSAVED, message=sign_out_unread(), status=503)
     _audit("devices_revoked_others", "ok", resources=f"sessions={revoked}")
     return web.json_response({"ok": True, "revoked": revoked})
 
@@ -738,10 +800,12 @@ async def api_devices_revoke_others(request: web.Request) -> web.Response:
 async def api_auth_rotate_key(request: web.Request) -> web.Response:
     """POST /api/auth/rotate-key — replace the key every sign-in is signed with.
 
-    Every browser, paired device and token is signed out at once, the caller's own included, and
-    each is told on its next request that the key was replaced (``token_auth.rotate_signing_key``).
-    Settings → Security sends it, and so does ``personalclaw auth rotate-key`` — over loopback with
-    the local secret, the rail ``personalclaw logout`` uses (the route is a mixed internal path).
+    Every browser, paired device and sign-in token is signed out at once, the caller's own
+    included, and each is told on its next request that the key was replaced
+    (``token_auth.rotate_signing_key``). Integration tokens, the webhook token and webhook sender
+    tokens are separate and keep working.
+    Settings → Security sends it, and so does ``personalclaw auth rotate-key``, signed in as the
+    owner with the local secret. The internal credential is refused here.
 
     It needs ``{"confirm": true}``, like "Sign out all other devices" and for the same reason, one
     step further: it signs out the device asking too. Answers how many sessions it signed out and,
@@ -767,11 +831,27 @@ async def api_auth_rotate_key(request: web.Request) -> web.Response:
     actor = str(request.get("user") or "local process")
     try:
         signed_out = rotate_signing_key(actor=actor)
+    except KeyNotReplaced as exc:
+        # The class only: the Audit panel shows the security log's rows, and the OS's words name
+        # the key file. The gateway log keeps them.
+        logger.warning("could not write the new sign-in key", exc_info=True)
+        why = type(exc.__cause__ or exc).__name__
+        _audit("session_key_replaced", "partial", caller=actor, error=why)
+        return json_error("key_not_replaced", status=503, signed_out=exc.signed_out)
+    except SignOutNotSaved:
+        # The store couldn't take the endings, or couldn't be read: the key is the old one, and
+        # every sign-in it signed is still signed in.
+        logger.warning("could not save the sign-outs of a key's replacement", exc_info=True)
+        _audit("session_key_replaced", "partial", caller=actor, error="not saved")
+        return json_error(ERR_SIGN_OUT_UNSAVED, message=sign_out_unread(), status=503)
     except OSError as exc:
-        _audit("session_key_replaced", "error", caller=actor, error=str(exc))
+        # The class only: an OSError's text can carry a path, and a remote browser gets this.
+        why = type(exc).__name__
+        logger.warning("could not replace the sign-in key", exc_info=True)
+        _audit("session_key_replaced", "error", caller=actor, error=why)
         return json_error(
             "service_unavailable",
-            message=f"The sign-in key could not be replaced, so nobody was signed out: {exc}",
+            message=f"The sign-in key could not be replaced, so nobody was signed out ({why}).",
             status=503,
         )
     # The key's security-log event is the rotation's own (the CLI's in-process path writes it too).
@@ -791,6 +871,18 @@ async def api_auth_rotate_key(request: web.Request) -> web.Response:
 
 # ── integrations: the tokens an external agent reaches an inbound surface with ──────────
 
+#: What the Devices page is told when the record of integration token lifetimes can't be read or
+#: written: no path and no error text, since a remote browser gets it (the log has both).
+INTEGRATIONS_UNREAD = (
+    "The record of when each integration token stops working can't be read, so every surface "
+    "token is refused until it can. The gateway log names the file and why."
+)
+INTEGRATIONS_UNSAVED = (
+    "The record of when each integration token stops working can't be written, so nothing was "
+    "revoked, though every surface token is refused until it can. The gateway log names the file "
+    "and why."
+)
+
 
 async def api_devices_integrations(request: web.Request) -> web.Response:
     """GET /api/devices/integrations — every integration token that can reach this gateway.
@@ -803,6 +895,10 @@ async def api_devices_integrations(request: web.Request) -> web.Response:
     from personalclaw.inbound import tokens
 
     rows, problem = tokens.integration_rows()
+    if problem:
+        # Its sentence names the record's path and error: the log's, not the page's.
+        logger.warning("%s", problem)
+        problem = INTEGRATIONS_UNREAD
     rows.sort(key=lambda r: (r["kind"] != "surface", str(r["name"]).lower()))
     _audit("integrations_listed", "ok", resources=f"integrations={len(rows)}")
     return web.json_response({"integrations": rows, "problem": problem})
@@ -828,15 +924,12 @@ async def api_devices_integration_revoke(request: web.Request) -> web.Response:
     try:
         revoked = tokens.end_integration(row_id, actor=str(request.get("user") or "owner"))
     except tokens.RegistryUnavailable as exc:
-        _audit("integration_revoked", "error", error=str(exc), resources=f"integration={row_id}")
-        return json_error(
-            "service_unavailable",
-            message=(
-                "The record of when each integration token stops working can't be written, so "
-                f"nothing was revoked — though every surface token is refused until it can: {exc}"
-            ),
-            status=503,
-        )
+        # The class only: the Audit panel shows the security log's rows, and the error names the
+        # registry's file. The warning keeps it.
+        why = type(exc).__name__
+        _audit("integration_revoked", "error", error=why, resources=f"integration={row_id}")
+        logger.warning("could not revoke an integration's token: %s", exc)
+        return json_error("service_unavailable", message=INTEGRATIONS_UNSAVED, status=503)
     if not revoked:
         _audit(
             "integration_revoked",

@@ -210,3 +210,41 @@ def test_a_failed_archive_is_answered_as_a_failure_not_as_a_fresh_chain(home, mo
     assert json.loads(response.body)["error"]["code"] == "sel_archive_failed"
     live = home / "security_events.jsonl"
     assert live.is_file() and "keep-me" in live.read_text(encoding="utf-8")
+
+
+# closest: test_a_failed_archive_is_answered_as_a_failure_not_as_a_fresh_chain; not extended because that row's archive fails, and here it is written  # noqa: E501
+def test_a_rotate_names_its_archive_by_its_place_in_the_home(home):
+    """`sel_archive/<file>`, never the archive's full path: a browser gets this answer, and the
+    Audit panel shows the last part either way."""
+    import asyncio
+
+    from aiohttp.test_utils import make_mocked_request
+
+    from personalclaw.dashboard.handlers import core
+    from personalclaw.sel import SecurityEvent, sel
+
+    sel().log(
+        SecurityEvent(
+            event_id="move-me",
+            timestamp="2026-09-25T10:00:00+00:00",
+            event_type="tool_call",
+            caller_identity="dashboard",
+            agent="personalclaw",
+            source="dashboard",
+            operation="shell",
+            outcome="completed",
+        )
+    )
+
+    async def _body():
+        return {}
+
+    request = make_mocked_request("POST", "/api/sel/rotate")
+    request.json = _body
+    response = asyncio.run(core.api_sel_rotate(request))
+
+    assert response.status == 200
+    said = json.loads(response.body)
+    folder, name = said["archive_path"].split("/")
+    assert folder == "sel_archive" and (home / folder / name).is_file()
+    assert str(home) not in json.dumps(said), "the answer named the home"

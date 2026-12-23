@@ -34,7 +34,14 @@ def _export_exclude() -> frozenset[str]:
         return frozenset(EXPORT_EXCLUDE)
     except Exception:  # noqa: BLE001 — an import break must NEVER widen what a pack opens
         return frozenset(
-            {".env", ".local_secret", "sel_hmac.key", "telemetry_salt", "session_map.json"}
+            {
+                ".env",
+                ".local_secret",
+                ".internal_secret",
+                "sel_hmac.key",
+                "telemetry_salt",
+                "session_map.json",
+            }
         )
 
 

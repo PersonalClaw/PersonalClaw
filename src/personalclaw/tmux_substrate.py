@@ -10,9 +10,10 @@ is asymmetric: a sweep that guesses "dead" tombstones live work.
 
 Three things live here and nowhere else:
 
-* **The socket.** Each PersonalClaw home has a tmux server of its own, on ``<home>/tmux.sock``
-  (:func:`server_flags`), so nothing we do can see, adopt or kill a session in the user's own
-  tmux, or another home's. It is resolved from the active home when tmux runs, not at import.
+* **The socket.** Each PersonalClaw home has a tmux server of its own, on
+  ``<home>/tmux-server/tmux.sock`` (:func:`server_flags`), so nothing we do can see, adopt or
+  kill a session in the user's own tmux, or another home's, and no sandbox reaches it
+  (:data:`SOCKET_FOLDER`). It is resolved from the active home when tmux runs, not at import.
   One ``-L personalclaw`` server per machine used to serve every home, so a dev gateway and
   the real one listed, reattached and deleted each other's sessions.
 * **The names.** A durable session's name is derived from IDENTITY, never randomness, so a
@@ -59,6 +60,7 @@ logger = logging.getLogger(__name__)
 #: adopting or killing a session a human created by hand would be the worst possible failure of
 #: a reaper.
 SOCKET_FILENAME = "tmux.sock"
+SOCKET_FOLDER = "tmux-server"
 
 #: The longest socket path both macOS and Linux can bind: ``sun_path`` holds 104 bytes on macOS
 #: (108 on Linux), the NUL included.
@@ -138,14 +140,22 @@ def _fallback_name(home: Path) -> str:
 def server_flags(home: Path | str | None = None) -> list[str]:
     """The tmux flags that address *home*'s own server (default: the active home).
 
-    ``-S <home>/tmux.sock``. A home whose path leaves no room for the socket name within the
-    limit gets ``-L pclaw-<hash of the home>`` instead: still a server of its own, with its
-    socket in tmux's per-user folder, because a socket path cannot be longer."""
+    ``-S <home>/tmux-server/tmux.sock``. A home whose path leaves no room for the socket within
+    the limit gets ``-L pclaw-<hash of the home>`` instead: still a server of its own, with its
+    socket in tmux's per-user folder (:func:`user_folder`), because a socket path cannot be
+    longer."""
     root = _home(home)
-    path = root / SOCKET_FILENAME
+    path = root / SOCKET_FOLDER / SOCKET_FILENAME
     if len(os.fsencode(path)) <= _SOCKET_PATH_MAX:
         return ["-S", str(path)]
     return ["-L", _fallback_name(root)]
+
+
+def user_folder() -> Path:
+    """tmux's per-user folder, where a ``-L`` server's socket and the user's own default tmux
+    are: ``$TMUX_TMPDIR`` (else /tmp), then ``tmux-<uid>``, tmux's own rule."""
+    base = os.environ.get("TMUX_TMPDIR") or "/tmp"
+    return Path(base) / f"tmux-{os.getuid()}"
 
 
 def socket_path(home: Path | str | None = None) -> Path:
@@ -154,13 +164,59 @@ def socket_path(home: Path | str | None = None) -> Path:
     flags = server_flags(root)
     if flags[0] == "-S":
         return Path(flags[1])
-    # tmux's own rule for ``-L``: ``$TMUX_TMPDIR`` (else /tmp), then ``tmux-<uid>``.
-    base = os.environ.get("TMUX_TMPDIR") or "/tmp"
-    return Path(base) / f"tmux-{os.getuid()}" / flags[1]
+    return user_folder() / flags[1]
 
 
-def _argv(*args: str) -> list[str]:
-    return ["tmux", *server_flags(), *args]
+def earlier_socket_path(home: Path | str | None = None) -> Path:
+    """Where a gateway before the socket had a folder of its own kept *home*'s server socket:
+    ``<home>/tmux.sock``. A server started there outlives that gateway on purpose, with a
+    terminal's shell or a durable step still running in it, so it is read and stopped
+    (:func:`_servers`) but never started again."""
+    return _home(home) / SOCKET_FILENAME
+
+
+def make_socket_folder(home: Path | str | None = None) -> None:
+    """Make *home*'s socket folder (:data:`SOCKET_FOLDER`), 0700, when there is none: before a
+    sandbox is launched (``sandbox._make_the_held_folders``) and before tmux starts a server in
+    it, which does not make the folder itself. Best effort: a folder that cannot be made leaves
+    tmux to fail, which every caller reads as "no session"."""
+    root = _home(home)
+    if not root.is_dir():
+        return
+    try:
+        os.mkdir(root / SOCKET_FOLDER, 0o700)
+    except FileExistsError:
+        pass
+    except OSError as exc:
+        logger.debug("could not make the tmux socket folder in %s: %s", root, exc)
+
+
+def _is_socket(path: Path) -> bool:
+    try:
+        return stat.S_ISSOCK(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _servers(home: Path | str | None = None) -> list[list[str]]:
+    """The flags of every server *home*'s sessions may be on: its own (:func:`server_flags`)
+    first, then the one an earlier gateway left at :func:`earlier_socket_path` while a socket is
+    there. Reads and stops cover both, so a terminal or a durable step that lived through the
+    update is still found, and the boot sweep does not read it as gone and start a second copy
+    beside it. Nothing starts a server on the earlier socket."""
+    root = _home(home)
+    servers = [server_flags(root)]
+    earlier = earlier_socket_path(root)
+    if _is_socket(earlier):
+        servers.append(["-S", str(earlier)])
+    return servers
+
+
+def _argv(*args: str, flags: list[str] | None = None) -> list[str]:
+    if flags is None:
+        make_socket_folder()
+        flags = server_flags()
+    return ["tmux", *flags, *args]
 
 
 def _literal(part: str) -> str:
@@ -182,7 +238,13 @@ def _any_live(out: bytes) -> bool:
 
 def attach_argv(name: str, shell: str) -> list[str]:
     """The persistent terminal's client: attach to the session *name* on the active home's
-    server, creating it with a login *shell* when it is not there (``new-session -A``)."""
+    server, creating it with a login *shell* when it is not there (``new-session -A``). A
+    live session still on the server an earlier gateway left (:func:`_servers`) is attached
+    there by its exact name (``attach-session -t =<name>``), which fails rather than makes one
+    if the session ended since it was found; a new one is made only on the home's own server."""
+    for flags in _servers()[1:]:
+        if has_session_sync(name, servers=[flags]):
+            return _argv("attach-session", "-t", f"={name}", flags=flags)
     return _argv("new-session", "-A", "-s", name, shell, "-l")
 
 
@@ -255,8 +317,8 @@ async def new_session(
     return False
 
 
-def _panes_argv(name: str) -> list[str]:
-    return _argv("list-panes", "-s", "-t", f"={name}", "-F", "#{pane_dead}")
+def _panes_argv(name: str, flags: list[str] | None = None) -> list[str]:
+    return _argv("list-panes", "-s", "-t", f"={name}", "-F", "#{pane_dead}", flags=flags)
 
 
 async def has_session(name: str) -> bool:
@@ -265,65 +327,77 @@ async def has_session(name: str) -> bool:
     One of its panes has to be live (``#{pane_dead}`` 0): a session kept on the server by
     ``remain-on-exit`` after its command exited is not a live worker. ``list-panes`` exits
     non-zero for a session that is not there. Any failure to ASK (no binary, timeout, OSError)
-    reads as absent.
+    reads as absent. Every server the home's sessions may be on is asked (:func:`_servers`).
     """
     if not name:
         return False
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *_panes_argv(name),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        out, _ = await asyncio.wait_for(proc.communicate(), timeout=PROBE_TIMEOUT_S)
-    except (FileNotFoundError, asyncio.TimeoutError, OSError):
-        return False
-    except Exception:  # pragma: no cover - defensive: a probe may not take down a sweep
-        logger.debug("tmux list-panes failed for %s", name, exc_info=True)
-        return False
-    return proc.returncode == 0 and _any_live(out)
+    for flags in _servers():
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *_panes_argv(name, flags),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=PROBE_TIMEOUT_S)
+        except (FileNotFoundError, asyncio.TimeoutError, OSError):
+            continue
+        except Exception:  # pragma: no cover - defensive: a probe may not take down a sweep
+            logger.debug("tmux list-panes failed for %s", name, exc_info=True)
+            continue
+        if proc.returncode == 0 and _any_live(out):
+            return True
+    return False
 
 
-def has_session_sync(name: str) -> bool:
-    """:func:`has_session` for a synchronous caller (the boot sweep runs off the loop)."""
+def has_session_sync(name: str, *, servers: list[list[str]] | None = None) -> bool:
+    """:func:`has_session` for a synchronous caller (the boot sweep runs off the loop). Asks
+    *servers* (each the tmux flags of one) when given, else every server :func:`_servers`
+    names."""
     if not name:
         return False
-    try:
-        done = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            _panes_argv(name),
-            capture_output=True,
-            timeout=PROBE_TIMEOUT_S,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
-        return False
-    except Exception:  # pragma: no cover - defensive
-        logger.debug("tmux list-panes (sync) failed for %s", name, exc_info=True)
-        return False
-    return done.returncode == 0 and _any_live(done.stdout)
+    for flags in _servers() if servers is None else servers:
+        try:
+            done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                _panes_argv(name, flags),
+                capture_output=True,
+                timeout=PROBE_TIMEOUT_S,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+            continue
+        except Exception:  # pragma: no cover - defensive
+            logger.debug("tmux list-panes (sync) failed for %s", name, exc_info=True)
+            continue
+        if done.returncode == 0 and _any_live(done.stdout):
+            return True
+    return False
 
 
 async def list_sessions() -> list[tuple[str, str]]:
     """``(name, kind)`` for every session on our socket, or ``[]`` if tmux is absent/empty.
 
     *kind* is :data:`WORKER_KIND` for a durable worker :func:`new_session` opened and ``""``
-    for anything else (a terminal). Never raises."""
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *_argv("list-sessions", "-F", f"#{{session_name}}\t#{{{KIND_OPTION}}}"),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        out, _ = await asyncio.wait_for(proc.communicate(), timeout=PROBE_TIMEOUT_S)
-    except (FileNotFoundError, asyncio.TimeoutError, OSError):
-        return []
-    except Exception:  # pragma: no cover - defensive
-        logger.debug("tmux list-sessions failed", exc_info=True)
-        return []
+    for anything else (a terminal). Every server the home's sessions may be on is listed
+    (:func:`_servers`). Never raises."""
+    fmt = f"#{{session_name}}\t#{{{KIND_OPTION}}}"
     sessions: list[tuple[str, str]] = []
-    for line in out.decode("utf-8", "replace").splitlines():
-        name, _, kind = line.partition("\t")
-        if name.strip():
-            sessions.append((name.strip(), kind.strip()))
+    for flags in _servers():
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *_argv("list-sessions", "-F", fmt, flags=flags),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=PROBE_TIMEOUT_S)
+        except (FileNotFoundError, asyncio.TimeoutError, OSError):
+            continue
+        except Exception:  # pragma: no cover - defensive
+            logger.debug("tmux list-sessions failed", exc_info=True)
+            continue
+        for line in out.decode("utf-8", "replace").splitlines():
+            name, _, kind = line.partition("\t")
+            session = (name.strip(), kind.strip())
+            if session[0] and session not in sessions:
+                sessions.append(session)
     return sessions
 
 
@@ -338,44 +412,49 @@ def pane_paths_sync() -> list[tuple[str, str]]:
 
     Synchronous because the sweep that consumes it is. Empty list on any failure — the
     conservative answer, since an empty answer can only make the sweep decide "not alive". A
-    pane whose command exited is left out: it is not live work, wherever it sits.
+    pane whose command exited is left out: it is not live work, wherever it sits. Every server
+    the home's sessions may be on is asked (:func:`_servers`).
     """
-    try:
-        out = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            _argv("list-panes", "-a", "-F", "#{session_name}\t#{pane_current_path}\t#{pane_dead}"),
-            capture_output=True,
-            timeout=PROBE_TIMEOUT_S,
-        ).stdout
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
-        return []
-    except Exception:  # pragma: no cover - defensive
-        logger.debug("tmux list-panes failed", exc_info=True)
-        return []
+    fmt = "#{session_name}\t#{pane_current_path}\t#{pane_dead}"
     pairs: list[tuple[str, str]] = []
-    for line in out.decode("utf-8", "replace").splitlines():
-        name, _, rest = line.partition("\t")
-        path, _, dead = rest.partition("\t")
-        name, path = name.strip(), path.strip()
-        if name and path and dead.strip() == "0":
-            pairs.append((name, path))
+    for flags in _servers():
+        try:
+            out = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                _argv("list-panes", "-a", "-F", fmt, flags=flags),
+                capture_output=True,
+                timeout=PROBE_TIMEOUT_S,
+            ).stdout
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+            continue
+        except Exception:  # pragma: no cover - defensive
+            logger.debug("tmux list-panes failed", exc_info=True)
+            continue
+        for line in out.decode("utf-8", "replace").splitlines():
+            name, _, rest = line.partition("\t")
+            path, _, dead = rest.partition("\t")
+            name, path = name.strip(), path.strip()
+            if name and path and dead.strip() == "0":
+                pairs.append((name, path))
     return pairs
 
 
 async def kill_session(name: str) -> None:
-    """``tmux kill-session`` for *name* on our socket. Best-effort; never raises."""
+    """``tmux kill-session`` for *name* on every server the home's sessions may be on
+    (:func:`_servers`). Best-effort; never raises."""
     if not name:
         return
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *_argv("kill-session", "-t", f"={name}"),
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        await asyncio.wait_for(proc.wait(), timeout=PROBE_TIMEOUT_S)
-    except (FileNotFoundError, asyncio.TimeoutError, OSError):
-        pass
-    except Exception:  # pragma: no cover - defensive
-        logger.debug("tmux kill-session failed for %s", name, exc_info=True)
+    for flags in _servers():
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *_argv("kill-session", "-t", f"={name}", flags=flags),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await asyncio.wait_for(proc.wait(), timeout=PROBE_TIMEOUT_S)
+        except (FileNotFoundError, asyncio.TimeoutError, OSError):
+            pass
+        except Exception:  # pragma: no cover - defensive
+            logger.debug("tmux kill-session failed for %s", name, exc_info=True)
 
 
 def _stale(path: Path) -> bool:
@@ -404,19 +483,27 @@ def kill_server(home: Path | str | None = None) -> None:
     For uninstalling the service and wiping a home: tmux never removes its own socket, and a
     server outlives the gateway that started it by design (that is what keeps a terminal and a
     durable worker alive through a restart). A socket something still answers on is left in
-    place, since removing it would orphan a server that is still running. Never raises.
+    place, since removing it would orphan a server that is still running. The server an earlier
+    gateway left at :func:`earlier_socket_path` is stopped the same way. Never raises.
     """
     root = _home(home)
-    try:
-        subprocess.run(  # noqa: S603 - fixed argv, no shell
-            ["tmux", *server_flags(root), "kill-server"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=PROBE_TIMEOUT_S,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
-        pass
-    path = socket_path(root)
+    for flags in _servers(root):
+        try:
+            subprocess.run(  # noqa: S603 - fixed argv, no shell
+                ["tmux", *flags, "kill-server"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=PROBE_TIMEOUT_S,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+            pass
+        path = Path(flags[1]) if flags[0] == "-S" else socket_path(root)
+        _remove_once_stale(path)
+
+
+def _remove_once_stale(path: Path) -> None:
+    """Remove the socket at *path* once nothing answers on it, waiting up to two seconds for a
+    server that is still closing it; leave one something still answers on."""
     deadline = time.monotonic() + 2.0
     while True:
         if _stale(path):

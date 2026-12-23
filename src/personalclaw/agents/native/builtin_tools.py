@@ -44,6 +44,9 @@ from personalclaw.file_scope import (
     PATH_TOOLS,
     FileScope,
     OutOfScope,
+    audit_held,
+    audit_inodes,
+    is_audit_file,
     memory_named_in,
     pattern_refusal,
 )
@@ -1059,7 +1062,12 @@ class NativeBuiltinToolProvider(ToolProvider):
         def _read() -> object:
             if not path.is_file():
                 return None
-            full = path.read_bytes()
+            with path.open("rb") as fh:
+                # Not one of the security log's files by what it is on disk, a hard link to one
+                # among them, asked before a byte is read (`file_scope.is_audit_file`).
+                if is_audit_file(fh.fileno()):
+                    raise audit_held(f"path {a['path']!r}")
+                full = fh.read()
             # A PDF, Word or PowerPoint file is its pages' text, read by the document reader —
             # named so AND shaped so, since a name alone is anyone's to write.
             magic = b"%PDF-" if path.suffix.lower() == ".pdf" else b"PK\x03\x04"
@@ -1383,6 +1391,8 @@ class NativeBuiltinToolProvider(ToolProvider):
 
         def _grep() -> str:
             hits: list[str] = []
+            # The security log's files, read once for the search (`file_scope.audit_inodes`).
+            held = audit_inodes()
             for p in base.glob(glob_pat, case_sensitive=names):
                 if not p.is_file():
                     continue
@@ -1394,6 +1404,9 @@ class NativeBuiltinToolProvider(ToolProvider):
                     continue
                 try:
                     with p.open("rb") as fh:
+                        # Nor one of the security log's files by what it is on disk.
+                        if is_audit_file(fh.fileno(), held):
+                            continue
                         head = fh.read(BINARY_SNIFF_BYTES)
                         # A binary file has no lines to match, as for `grep -I`.
                         if is_binary(head):
@@ -1497,10 +1510,15 @@ class NativeBuiltinToolProvider(ToolProvider):
                 + ")"
             )
             lines: list[str] = [header, ""]
+            # The security log's files, by what they are on disk (`file_scope.audit_inodes`).
+            held = audit_inodes()
             for p in files:
                 rel = p.relative_to(base)
                 try:
-                    src = p.read_text(encoding="utf-8", errors="ignore")
+                    with p.open("rb") as fh:
+                        if is_audit_file(fh.fileno(), held):
+                            continue
+                        src = fh.read().decode("utf-8", errors="ignore")
                 except OSError:
                     continue
                 syms: list[str] = []
@@ -1677,7 +1695,12 @@ class NativeBuiltinToolProvider(ToolProvider):
 
     async def _t_bash(self, a: dict, *, timeout: float | None = None) -> ToolResult:
         from personalclaw import security
-        from personalclaw.sandbox import no_network_note, open_file_limit_words, wrap_argv
+        from personalclaw.sandbox import (
+            no_network_note,
+            open_file_limit_words,
+            remove_wrap,
+            wrap_argv,
+        )
 
         # Read the module global at CALL time (not as a default arg, which binds at
         # def-time) so a test monkeypatching _BASH_TIMEOUT still takes effect.
@@ -1751,11 +1774,7 @@ class NativeBuiltinToolProvider(ToolProvider):
                     await cancellation.terminate_and_reap(proc)
                     raise
         finally:
-            if cleanup:
-                try:
-                    Path(cleanup).unlink(missing_ok=True)
-                except OSError:
-                    pass
+            remove_wrap(cleanup)
             if proc is not None:
                 await run.ended(proc.pid)
         # Masked before it is projected or retained: the values this tool handed the command, which

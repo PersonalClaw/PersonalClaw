@@ -139,6 +139,29 @@ async def _start_site(site: web.TCPSite, port: int) -> None:
         raise
 
 
+def _two_secrets() -> tuple[str, str]:
+    """A start's local secret and internal secret (``owner_only.LOCAL_SECRET``,
+    ``owner_only.INTERNAL_SECRET``), drawn apart: never the same value, so neither file ever
+    stands in for the other."""
+    local = os.urandom(16).hex()
+    internal = os.urandom(16).hex()
+    while internal == local:
+        internal = os.urandom(16).hex()
+    return local, internal
+
+
+def _secret_files() -> tuple[Path, Path]:
+    """Where a start's local secret and internal secret go, in the home, which is made when it is
+    not there. The local one signs the owner in from this machine and proves the owner present, and
+    a sandbox never reads it; the internal one opens the internal routes alone, and the tool server
+    an agent CLI runs reads it in its sandbox."""
+    from personalclaw.owner_only import INTERNAL_SECRET, LOCAL_SECRET
+
+    home = config_dir()
+    home.mkdir(parents=True, exist_ok=True)
+    return home / LOCAL_SECRET, home / INTERNAL_SECRET
+
+
 def _write_secret_file(secret_path: Path, secret: str) -> None:
     """Write *secret* to *secret_path* with mode 0o600.
 
@@ -514,7 +537,8 @@ async def _ownership_denial(request: web.Request, app_name: str, route: str) -> 
 # ── What the gateway's internal credential opens ──────────────────────────────────────────────
 #
 # PersonalClaw's own processes call the gateway over loopback with its internal credential, the
-# `X-Internal-Secret` the gateway writes to `<home>/.local_secret` each time it starts: an agent's
+# `X-Internal-Secret` the gateway writes to `<home>/.internal_secret` each time it starts (the
+# local secret, `<home>/.local_secret`, is another value, and opens none of them): an agent's
 # tools (in the gateway, and in the `mcp-core` server an agent CLI runs), a scheduled script, the
 # CLI. The credential opens exactly the operations below, each one method on one route written in
 # the router's own syntax (`token_auth.InternalRoute`), and no other: an operation missing here is
@@ -570,7 +594,6 @@ MIXED_INTERNAL_ROUTES: frozenset[str] = frozenset(
         "GET /api/chat/sessions/place",  # the calling session's place, in `mcp-core`
         "GET /api/context",  # `get_context`
         "POST /api/triggers/{id}/run",  # `automation_run`, `personalclaw cron trigger`
-        "POST /api/auth/rotate-key",  # `personalclaw auth rotate-key`
         *agent_routes.AGENT_TOOL_ROUTES,  # the owner's workflow routes those tools reach
     }
 )
@@ -954,10 +977,10 @@ async def start_dashboard(
     # Generate per-session secret for local app / IPC authentication.
     # NOTE: file write deferred until after port bind succeeds to avoid
     # poisoning the secret file when a second instance fails to start.
-    _secret_path = config_dir() / ".local_secret"
-    _secret_path.parent.mkdir(parents=True, exist_ok=True)
-    _internal_secret = os.urandom(16).hex()
-    app["local_secret"] = _internal_secret
+    _secret_path, _internal_path = _secret_files()
+    _local_secret, _internal_secret = _two_secrets()
+    app["local_secret"] = _local_secret
+    app["internal_secret"] = _internal_secret
 
     # AuthMode.NONE (PERSONALCLAW_AUTH_MODE=none) — dev convenience: skip the CSRF +
     # token-auth middlewares so localhost needs no token. effective_bind() forces the
@@ -1079,9 +1102,10 @@ async def start_dashboard(
     site = web.TCPSite(runner, app["bind_host"], port)
     await _start_site(site, port)
 
-    # Port bind succeeded — now safe to write the secret file
+    # Port bind succeeded — now safe to write the secret files
     try:
-        _write_secret_file(_secret_path, _internal_secret)
+        _write_secret_file(_secret_path, _local_secret)
+        _write_secret_file(_internal_path, _internal_secret)
     except OSError:
         await runner.cleanup()
         raise
