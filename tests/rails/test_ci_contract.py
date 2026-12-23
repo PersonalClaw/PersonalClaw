@@ -3448,6 +3448,16 @@ def _runs_whatever_its_needs_concluded(job: dict[str, Any]) -> bool:
     return "!cancelled()" in condition and "success()" not in condition
 
 
+def _job_if_line(root: Path, path: str, job_id: str) -> str:
+    """The job's own ``if:`` line in *root*'s workflow, as written, so a plant that replaces it
+    fits whatever condition the job states. A job with none, or two, has no line to replace."""
+    text = (root / path).read_text(encoding="utf-8")
+    job = re.search(rf"^  {re.escape(job_id)}:\n(?:(?:    .*)?\n)*", text, re.MULTILINE)
+    lines = re.findall(r"^    if: .*\n", job.group(0) if job else "", re.MULTILINE)
+    assert len(lines) == 1, f"{path}:{job_id} has {len(lines)} if: lines, not one"
+    return str(lines[0])
+
+
 #: The macOS legs that wait for the macOS suite instead of running beside its shards, which hold
 #: one macOS runner at a time (``max-parallel: 1``, :func:`macos_budget_violations`).
 _AFTER_THE_MACOS_SUITE = ("security-macos", "planned-ids-macos")
@@ -6451,12 +6461,26 @@ ROWS: tuple[Row, ...] = (
                 "    timeout-minutes: 10\n    continue-on-error: true\n",
                 expect="breadth.yml:shard-union is continue-on-error",
             ),
-            _plant_in_job(
+            Control(
+                "the gating union with no if:, which GitHub reads as success()",
+                lambda root: _plant_in_job(
+                    "",
+                    _BREADTH,
+                    "shard-union",
+                    _job_if_line(root, _BREADTH, "shard-union"),
+                    "",
+                ).plant(root),
+                expect="breadth.yml:shard-union does not run whatever its legs concluded",
+            ),
+            Control(
                 "the gating union gated on success()",
-                _BREADTH,
-                "shard-union",
-                "    if: ${{ !cancelled() }}\n",
-                "    if: ${{ success() }}\n",
+                lambda root: _plant_in_job(
+                    "",
+                    _BREADTH,
+                    "shard-union",
+                    _job_if_line(root, _BREADTH, "shard-union"),
+                    "    if: ${{ success() }}\n",
+                ).plant(root),
                 expect="breadth.yml:shard-union does not run whatever its legs concluded",
             ),
             _plant_in_job(
