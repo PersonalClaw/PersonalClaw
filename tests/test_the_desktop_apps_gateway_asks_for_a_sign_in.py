@@ -167,7 +167,7 @@ class _Gateway(SimpleNamespace):
         async with aiohttp.ClientSession() as http:
             async with http.get(
                 self.base + "/api/token/local?for=window",
-                headers={"X-Local-Secret": self.internal_secret()},
+                headers={"X-Local-Secret": self.local_secret()},
             ) as resp:
                 assert resp.status == 200, await resp.text()
                 answer = await resp.json()
@@ -183,9 +183,13 @@ class _Gateway(SimpleNamespace):
             "Origin": f"http://127.0.0.1:{self.port}",
         }
 
+    def local_secret(self) -> str:
+        """The home's local secret, which the shell reads to sign its windows in."""
+        return (self.home / ".local_secret").read_text(encoding="utf-8").strip()
+
     def internal_secret(self) -> str:
         """The internal credential, as an agent CLI's tool server reads it from the home."""
-        return (self.home / ".local_secret").read_text(encoding="utf-8").strip()
+        return (self.home / ".internal_secret").read_text(encoding="utf-8").strip()
 
     async def request(
         self, method: str, path: str, headers: dict[str, str] | None = None
