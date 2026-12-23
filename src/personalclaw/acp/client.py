@@ -189,6 +189,7 @@ class AcpClient:
             session_key=self._session_key,
             channel_id=self._channel_id,
             keychain=self._dialect.signs_in_through_the_keychain(),
+            state_folder=self._dialect.keeps_its_state_in(),
         )
         self._connection: "AcpConnection | None" = None
         self._session: "AcpSession | None" = None

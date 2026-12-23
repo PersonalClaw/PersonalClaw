@@ -454,8 +454,9 @@ def test_only_a_runner_that_signs_in_through_the_keychain_may_reach_it(
     isolated_home: Path, monkeypatch: pytest.MonkeyPatch, runner_id: str, reaches_it: bool
 ) -> None:
     """Claude Code reads its sign-in from the macOS login keychain at each start, so a second
-    opinion from it asks its sandbox for the keychain, as a chat with it does. One from any other
-    runner does not. The sandbox is a stand-in, so nothing starts."""
+    opinion from it asks its sandbox for the keychain, and for the folder of the home it keeps its
+    state in, as a chat with it does. One from any other runner asks for neither. The sandbox is a
+    stand-in, so nothing starts."""
     from personalclaw.agents.runners import catalog
     from personalclaw.proposer.contract import PreparedInvocation
 
@@ -486,6 +487,7 @@ def test_only_a_runner_that_signs_in_through_the_keychain_may_reach_it(
     )
     assert not asyncio.run(backend.invoke(prepared)).launched
     assert [spec.keychain for spec in specs] == [reaches_it]
+    assert [bool(spec.state_folder) for spec in specs] == [reaches_it]
 
 
 def test_both_backends_satisfy_the_four_member_contract() -> None:

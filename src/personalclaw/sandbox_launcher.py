@@ -729,7 +729,7 @@ MEMORY_HIDDEN = {memory_hidden_json}
 NO_NETWORK = {no_network}
 AUDIT_HOMES, AUDIT_KEY, AUDIT_NAMES, AUDIT_PATTERNS = {audit_json}
 HOME_ADMITS, HOME_READ_ONLY, HELD_FOLDERS, SPOOL_NAME, SPOOL_LAUNCH, IN_USE_FILES = {view_json}
-HOME_WRITES, HIDDEN_FILES = {writes_json}
+HOME_WRITES, HIDDEN_FILES, STATE_FOLDERS = {writes_json}
 PRIVATE_TMP, RUNTIME_FOLDERS, DAEMON_SOCKETS, SOCKET_FOLDERS = {sockets_json}
 RUN_SCRATCHES = {run_scratches_json}
 TMP_BACKING = {backing_json}
@@ -994,7 +994,10 @@ def main():
                 files = IN_USE_FILES if home == OWNER_HOME else []
                 _show_own_spool(libc, scratch, home, SPOOL_NAME, launch)
                 apart = _show_files_alone(libc, scratch, home, files)
-                done = (AUDIT_KEY, SPOOL_NAME, *apart)
+                # The folder the CLI keeps its own state in, bound writable above, is shown to
+                # its launch alone, in the home in use (`sandbox_writes.keeping`).
+                state = [os.path.basename(f) for f in STATE_FOLDERS if os.path.dirname(f) == home]
+                done = (AUDIT_KEY, SPOOL_NAME, *apart, *state)
                 _hide_unadmitted(libc, scratch, home, HOME_ADMITS, done)
         for path in HIDDEN_FILES:
             _hide(libc, scratch, path, folder=False)

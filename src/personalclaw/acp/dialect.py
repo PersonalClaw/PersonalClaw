@@ -428,6 +428,13 @@ class ACPDialect:
         (``sandbox.wrap_program_argv``). No by default: every other session is refused it."""
         return False
 
+    def keeps_its_state_in(self) -> str:
+        """The folder at the top of PersonalClaw's home this dialect's CLI keeps its own settings
+        and sessions in, which the sandbox of its own launches alone lets it read and write
+        (``sandbox_writes.keeping``). ``""`` by default: a CLI that keeps them outside the home
+        needs none. Named here, and never read from the CLI's environment."""
+        return ""
+
 
 class DefaultDialect(ACPDialect):
     """The baseline ACP protocol shape, used when no dialect is supplied.
@@ -601,6 +608,11 @@ class ClaudeCodeDialect(ZedAdapterDialect):
         ``/usr/bin/security``."""
         return True
 
+    def keeps_its_state_in(self) -> str:
+        """The Claude Code app gives the CLI a settings folder of its own in the home, apart from
+        the owner's ``~/.claude``, unless its ``isolated_config`` setting is off."""
+        return "cc-config"
+
 
 class CodexDialect(ZedAdapterDialect):
     """`@zed-industries/codex-acp` driving the OpenAI Codex CLI."""
@@ -673,6 +685,13 @@ _DIALECTS: dict[str, type[ACPDialect]] = {
     "claude-code": ClaudeCodeDialect,
     "codex": CodexDialect,
 }
+
+
+def state_folders() -> frozenset[str]:
+    """Each folder of the home a dialect's CLI keeps its own state in
+    (:meth:`ACPDialect.keeps_its_state_in`): the only names a sandbox takes for one
+    (``sandbox_writes.keeping``)."""
+    return frozenset(filter(None, (kind().keeps_its_state_in() for kind in _DIALECTS.values())))
 
 
 def get_dialect(name: str | None) -> ACPDialect:

@@ -12,7 +12,9 @@ links and clones nothing but these places, in the home in use:
 * each loop's folder, whose records stay refused (``sandbox._loop_record_rules``);
 * the run's own temp folder (``sandbox._scratch_rules``), and its own folder of the security log's
   spool (``sandbox._spool_rules``);
-* for an agent CLI, the folders its tool server writes in (``mcp_core.make_its_folders``);
+* for an agent CLI, the folders its tool server writes in (``mcp_core.make_its_folders``), and the
+  folder it keeps its own state in, when it keeps it in the home, which its own launches alone
+  are shown (:func:`keeping`);
 * the data folder of an app whose backend starts in the sandbox with its storage permission
   (``apps.backend_runtime.build_backend_sandbox_spec``, :func:`granting`).
 
@@ -32,10 +34,14 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import fnmatch
 import json
+import logging
 import os
 import stat
 from collections.abc import Iterator
+
+logger = logging.getLogger(__name__)
 
 #: What a sandboxed process may not do under a home outside the places it writes.
 WRITE_OPS = "file-write* file-link file-clone"
@@ -63,6 +69,13 @@ _TOOL_SERVER: contextvars.ContextVar[bool] = contextvars.ContextVar(
 )
 
 
+#: The folder at the top of the home the launches wrapped now keep their CLI's own state in
+#: (:func:`keeping`), or ``""``.
+_STATE: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "personalclaw_sandbox_state", default=""
+)
+
+
 @contextlib.contextmanager
 def granting(*paths: str) -> Iterator[None]:
     """Let each launch wrapped inside write *paths* too. In a home only an app's data folder is
@@ -86,13 +99,80 @@ def serving_tools() -> Iterator[None]:
         _TOOL_SERVER.reset(token)
 
 
+@contextlib.contextmanager
+def keeping(folder: str) -> Iterator[None]:
+    """Let each launch wrapped inside read and write *folder*, a name at the top of the home in
+    use: where the CLI it starts keeps its own settings and sessions, as that CLI's dialect says
+    (``acp.dialect.ACPDialect.keeps_its_state_in``) and nothing else does. It is made first, 0700,
+    when it is not there, since on Linux nothing can be added at the top of the home from inside
+    the sandbox. ``""`` adds nothing, and neither does a name that is not such a folder
+    (:func:`_state_folder`)."""
+    token = _STATE.set(folder)
+    try:
+        if _state_name():
+            _make_state_folder(folder)
+        yield
+    finally:
+        _STATE.reset(token)
+
+
+def _make_state_folder(name: str) -> None:
+    """Make *name* at the top of the home, 0700, when nothing is there. One that cannot be made is
+    logged and the CLI still starts, without a place for its state."""
+    from personalclaw.config.loader import config_dir
+
+    try:
+        os.mkdir(config_dir() / name, 0o700)
+    except FileExistsError:
+        pass
+    except OSError as exc:
+        why = exc.strerror or type(exc).__name__
+        logger.warning("could not make the home's %s folder for an agent CLI (%s)", name, why)
+
+
+def _state_name() -> str:
+    """The name :func:`keeping` holds for the launches wrapped now, when a dialect names it
+    (``acp.dialect.state_folders``) and nothing else in the home answers to it: not one the home
+    view shows, nor one no sandbox is shown (``sandbox.home_view_holds``) or writes in
+    (:func:`_never_written`), in any case of its letters. ``""`` otherwise."""
+    name = _STATE.get()
+    if not name:
+        return ""
+    from personalclaw.acp.dialect import state_folders
+    from personalclaw.path_form import folded
+    from personalclaw.sandbox import home_view_holds
+
+    if name not in state_folders() or os.sep in name:
+        return ""
+    if any(fnmatch.fnmatchcase(folded(name), folded(held)) for held in home_view_holds()):
+        return ""
+    return "" if _admitted(name) or _never_written(name) else name
+
+
+def _state_folder() -> str:
+    """The folder at the top of the home in use the launches wrapped now keep their CLI's state in
+    (:func:`_state_name`), while it is a folder of this user's and not a link; ``""`` when there
+    is none."""
+    from personalclaw.sandbox import _owner_only_home
+
+    home, name = _owner_only_home()[0], _state_name()
+    if not home or not name:
+        return ""
+    try:
+        st = os.lstat(os.path.join(home, name))
+    except OSError:
+        return ""
+    return name if stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() else ""
+
+
 def home_writes() -> tuple[str, ...]:
     """The places in the home in use a sandboxed process writes, home-relative, each ``*`` any
     one name: the folder a chat works in and the home's own workspace, the installers' cache, the
     task worktrees and what is in each loop's folder; inside :func:`serving_tools`, the folders
-    the tool server writes in too. The chat's folder, the one place a setting moves, is kept only
-    at a name the home view admits (:func:`_admitted`); the rest are fixed by code. No place is
-    kept in an entry no sandbox writes in (:func:`_never_written`)."""
+    the tool server writes in too, and inside :func:`keeping`, the folder the CLI keeps its state
+    in. The chat's folder, the one place a setting moves, is kept only at a name the home view
+    admits (:func:`_admitted`); the rest are fixed by code. No place is kept in an entry no
+    sandbox writes in (:func:`_never_written`)."""
     from personalclaw.config.loader import memory_root, resolve_workspace_root
     from personalclaw.loop.worktree import SESSION_FOLDERS
     from personalclaw.owner_only import LOOPS_ROOT
@@ -108,6 +188,7 @@ def home_writes() -> tuple[str, ...]:
     ]
     if _TOOL_SERVER.get():
         places += _tool_server_folders()
+    places.append(_state_folder())
     return tuple(dict.fromkeys(p for p in places if p and not _never_written(p)))
 
 
@@ -332,7 +413,8 @@ def seatbelt_rules(scratch: str, files: tuple[str, ...] | None = None) -> list[s
     start makes and the Linux launcher shows only the lock files of, nothing is written but the
     data of each lock file *files* names (:func:`lock_files_shown` when ``None``), in the home in
     use alone (:data:`LOCK_OPS`): a write place that is the locks folder, or is in it, gets no
-    rule of its own (:func:`_in_locks`)."""
+    rule of its own (:func:`_in_locks`). The folder a launch keeps its CLI's
+    state in (:func:`_state_folder`), which the home view leaves out, is read as well as written."""
     from personalclaw.apps.app_secret import APP_SECRET_FILENAME
     from personalclaw.apps.manager import apps_dir
     from personalclaw.owner_only import INTERNAL_SECRET, audit_homes
@@ -359,6 +441,9 @@ def seatbelt_rules(scratch: str, files: tuple[str, ...] | None = None) -> list[s
                 kept = (p for p in home_writes() if not _in_locks(p, locks))
                 places = (*kept, *_granted(active))
                 allows += [_allow(spelling, place) for place in places]
+                if state := _state_folder():
+                    target = os.path.join(spelling, state).replace('"', '\\"')
+                    allows.append(f'(allow file-read* (subpath "{target}"))')
                 for file in shown:
                     target = os.path.join(spelling, file).replace('"', '\\"')
                     allows.append(f'(allow {LOCK_OPS} (literal "{target}"))')
@@ -394,11 +479,12 @@ def _bound(place: str) -> str:
 
 
 def linux_launch() -> str:
-    """What the Linux launcher holds of these, as the JSON of two lists of real paths: the folders
+    """What the Linux launcher holds of these, as the JSON of three lists of real paths: the folders
     in the home in use it binds back writable for each place of :func:`home_writes` and each
     granted app data folder (:func:`_bound`) that are there now, and the files it hides that are
     there now, in each home the security log is fenced for: each app's key file, and outside
-    :func:`serving_tools` the internal credential (``owner_only.INTERNAL_SECRET``)."""
+    :func:`serving_tools` the internal credential (``owner_only.INTERNAL_SECRET``). The third is the
+    folder a launch keeps its CLI's state in, shown to it alone (:func:`_state_folder`)."""
     from personalclaw.apps.app_secret import APP_SECRET_FILENAME
     from personalclaw.apps.manager import apps_dir
     from personalclaw.owner_only import INTERNAL_SECRET, audit_homes
@@ -406,7 +492,7 @@ def linux_launch() -> str:
 
     home = _owner_only_home()[0]
     if not home:
-        return json.dumps([[], []])
+        return json.dumps([[], [], []])
     places = (*home_writes(), *_granted(home))
     bound = (path for place in places for path in _there(home, _bound(place)))
     writes = dict.fromkeys(path for path in bound if os.path.isdir(path))
@@ -417,4 +503,5 @@ def linux_launch() -> str:
     homes = dict.fromkeys(os.path.realpath(each) for each in audit_homes())
     found = (path for each in homes for name in names for path in _there(each, name))
     hides = dict.fromkeys(path for path in found if os.path.isfile(path))
-    return json.dumps([sorted(writes), list(hides)])
+    state = _state_folder()
+    return json.dumps([sorted(writes), list(hides), [os.path.join(home, state)] if state else []])

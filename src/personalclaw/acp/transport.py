@@ -231,7 +231,9 @@ class AcpProcess:
     layers on top; a FrameRouter can take :meth:`readline` as its line source.
 
     *keychain* lets the CLI's sandbox reach the macOS login keychain, for a CLI that keeps its
-    sign-in there (``acp.dialect.ACPDialect.signs_in_through_the_keychain``)."""
+    sign-in there (``acp.dialect.ACPDialect.signs_in_through_the_keychain``). *state_folder* is
+    the folder of the home its sandbox lets it keep its own state in
+    (``acp.dialect.ACPDialect.keeps_its_state_in``)."""
 
     def __init__(
         self,
@@ -245,9 +247,11 @@ class AcpProcess:
         ceiling_profile: str = "session_host",
         sandbox: str = "none",
         keychain: bool = False,
+        state_folder: str = "",
     ) -> None:
         self._command = list(command) if command else []
         self._keychain = keychain
+        self._state_folder = state_folder
         self._work_dir = Path(work_dir)
         self._sandbox_mode = sandbox_mode
         # Resource-ceiling profile. An ACP backend is a session HOST: it forks
@@ -392,7 +396,10 @@ class AcpProcess:
         with sandbox_writes.serving_tools():
             handle = provider.wrap(
                 SandboxSpec(
-                    mode=self._sandbox_mode, profile=self._ceiling_profile, keychain=self._keychain
+                    mode=self._sandbox_mode,
+                    profile=self._ceiling_profile,
+                    keychain=self._keychain,
+                    state_folder=self._state_folder,
                 ),
                 list(self._command),
             )

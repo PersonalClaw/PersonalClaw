@@ -1289,6 +1289,7 @@ class AcpConnection:
             session_key=session_key,
             channel_id=channel_id,
             keychain=bool(dialect and dialect.signs_in_through_the_keychain()),
+            state_folder=dialect.keeps_its_state_in() if dialect else "",
         )
         await transport.spawn()
         router = FrameRouter(transport.readline)

@@ -72,12 +72,17 @@ class NoneSandboxProvider(SandboxProvider):
         without it: an agent CLI session, a terminal, a second opinion. Each is a program of its
         own rather than a command of the run it works for, and keeps the network
         (``sandbox.wrap_program_argv``): an agent CLI reaches its model itself. Of the home it
-        writes what a sandbox writes in, and the paths *spec* allows that are an app's data folder
-        (``sandbox_writes.granting``)."""
+        writes what a sandbox writes in, the paths *spec* allows that are an app's data folder
+        (``sandbox_writes.granting``), and the folder its program keeps its own state in
+        (``sandbox_writes.keeping``)."""
         from personalclaw import sandbox_writes
 
+        state = "" if spec.mode == "off" else spec.state_folder
         try:
-            with sandbox_writes.granting(*spec.allowed_write_paths):
+            with (
+                sandbox_writes.granting(*spec.allowed_write_paths),
+                sandbox_writes.keeping(state),
+            ):
                 wrapped, cleanup_path = sandbox.wrap_program_argv(
                     list(argv), mode=spec.mode, keychain=spec.keychain
                 )

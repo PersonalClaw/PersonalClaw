@@ -119,6 +119,15 @@ def _signs_in_through_the_keychain(defn: RunnerDefinition) -> bool:
     return dialect is not None and get_dialect(dialect.key).signs_in_through_the_keychain()
 
 
+def _keeps_its_state_in(defn: RunnerDefinition) -> str:
+    """The folder of the home *defn*'s CLI keeps its own state in, as a chat with it is started
+    with (``ACPDialect.keeps_its_state_in``), or ``""``."""
+    from personalclaw.acp.dialect import get_dialect
+
+    dialect = one_shot(defn.dialect, defn.id)
+    return get_dialect(dialect.key).keeps_its_state_in() if dialect is not None else ""
+
+
 class RunnerProposerBackend:
     """Fire a cataloged runner one-shot, inside the stalled consumer's sandbox class."""
 
@@ -179,6 +188,7 @@ class RunnerProposerBackend:
                 mode=prepared.sandbox_mode,
                 profile="build",
                 keychain=_signs_in_through_the_keychain(self._defn),
+                state_folder=_keeps_its_state_in(self._defn),
             )
             handle = provider.wrap(spec, list(prepared.argv))
         except SandboxUnavailableError as exc:

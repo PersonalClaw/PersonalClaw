@@ -8879,6 +8879,7 @@
     {"annotation": "tuple[int, ...]", "default": "()", "kind": "positional_or_keyword", "name": "expose_ports"},
     {"annotation": "tuple[str, ...]", "default": "()", "kind": "positional_or_keyword", "name": "grant_paths"},
     {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "keychain"},
+    {"annotation": "str", "default": "''", "kind": "positional_or_keyword", "name": "state_folder"},
     {"annotation": "bool", "default": "False", "kind": "positional_or_keyword", "name": "reads_stdin"}
    ],
    "returns": "None"
