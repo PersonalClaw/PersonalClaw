@@ -42,3 +42,27 @@ reference = "transformers GHSA-p9cj-vqc4-6qf6"
 owner = "maintainers"
 reason = "High: the serve command does not hold a client to the model it was started with, so anyone who can reach it can load any model, and run a model repository's code where remote code is allowed (transformers below 5.25.0). transformers 5.14.1 is in the lock only for the optional embeddings extra, through sentence-transformers, which loads its model in the same process. Nothing in this repository runs the serve command, so its server never listens. The fix, 5.25.0, comes in the release after 0.4.7. This ends on 2027-01-05: once transformers has moved, this waiver, matching nothing, fails the run until it is deleted."
 expires = 2027-01-05
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "domutils GHSA-42h4-gpjh-8xhf"
+owner = "maintainers"
+reason = "High: removeSubsets() takes time that grows with the square of the number of nodes it is given, so a large crafted document holds up the thread that calls it (domutils 1.3.0 to 4.0.2). The lock holds 4.0.2 and 3.2.2, both only through linkedom, the DOM without a browser that @antv/infographic loads in its ssr entry. The web app imports the main entry of that package alone, which does not load linkedom, and nothing else in this repository imports linkedom, css-select, htmlparser2 or domutils. So the app ships none of it, and no document reaches the function. The fix, 4.1.0, has no counterpart for 3.x, which htmlparser2 10.1.0 asks for, so it needs an override, which comes in the release after 0.4.7. This ends on 2027-01-05: once domutils has moved, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "domutils GHSA-67qx-9g9r-35qr"
+owner = "maintainers"
+reason = "High: getFeed() counts the media of an item again for every item around it, so a small crafted RSS or Atom feed runs the process out of memory (domutils 2.8.0 to 4.0.2). The lock holds 4.0.2 and 3.2.2, both only through linkedom, the DOM without a browser that @antv/infographic loads in its ssr entry. The web app does not import that entry, and nothing in this repository calls getFeed() or the parseFeed() of htmlparser2; the gateway is Python and uses none of these packages. So no feed reaches the function. The fix, 4.1.0, has no counterpart for 3.x, which htmlparser2 10.1.0 asks for, so it needs an override, which comes in the release after 0.4.7. This ends on 2027-01-05: once domutils has moved, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
+
+[[waiver]]
+file = "package-lock.json"
+scope = "npm-audit"
+reference = "es-toolkit GHSA-mc5p-3gj7-h877"
+owner = "maintainers"
+reason = "High: template() of es-toolkit/compat puts three of its options into the source of a function it compiles, so whoever chooses those options runs code (es-toolkit 1.26.0 to below 1.53.1). The lock holds 1.49.0 only through mermaid 12.2.0, which the web app uses to draw diagrams. mermaid takes clone, isEmpty, memoize and merge from it and never template(), and no first-party code imports es-toolkit, so a crafted diagram has no way to those options. The fix, 1.53.1, is in the range mermaid asks for, and comes in the release after 0.4.7 with a new web build. This ends on 2027-01-05: once es-toolkit has moved, this waiver, matching nothing, fails the run until it is deleted."
+expires = 2027-01-05
