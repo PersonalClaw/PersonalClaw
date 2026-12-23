@@ -380,8 +380,9 @@ def _hide_unadmitted(libc, scratch, home, admitted, done):
 def _show_own_spool(libc, scratch, home, name, launch):
     """Show the command nothing of *home*'s security-log spool (*name*) but *launch*'s own folder
     in it, writable: an empty read-only folder of this launch's over the spool, with the launch's
-    folder bound into it first (from the spool as it is before the hide). A spool that cannot be
-    fenced stops the command."""
+    folder bound into it first (from the spool as it is before the hide). A bind is as read-only as
+    the mount it is from, and the home is read-only by now, so that one is remounted without the
+    flag. A spool that cannot be fenced stops the command."""
     spool = os.path.join(home, name)
     if not os.path.isdir(spool) or os.path.islink(spool):
         return
@@ -390,7 +391,12 @@ def _show_own_spool(libc, scratch, home, name, launch):
     if own and os.path.isdir(own) and not os.path.islink(own):
         inside = os.path.join(view, launch)
         os.mkdir(inside, 0o700)
-        if libc.mount(own.encode(), inside.encode(), None, _MS_BIND, None) != 0:
+        i = inside.encode()
+        writable = _MS_BIND | _MS_REMOUNT | _kept_flags(own)
+        if (
+            libc.mount(own.encode(), i, None, _MS_BIND, None) != 0
+            or libc.mount(None, i, None, writable, None) != 0
+        ):
             sys.exit(f"sandbox: could not fence the spool: errno {ctypes.get_errno()}")
     s = spool.encode()
     readonly = _MS_BIND | _MS_REMOUNT | _MS_RDONLY
@@ -594,8 +600,9 @@ def _shut_to_us(path):
     """Whether *path* is under a folder this user can neither enter nor open to itself: one of
     another user's, with no way in for this one (rootful Podman's ``/run/podman``). The command
     is this user too, so nothing in it reaches *path*. A folder of this user's own is not one:
-    the command could change its mode."""
-    folder = os.path.dirname(path)
+    the command could change its mode. A link is asked about where it leads, as the bind follows
+    it (``/run/docker.sock`` leads into ``/run/podman`` where Podman stands in for Docker)."""
+    folder = os.path.dirname(os.path.realpath(path))
     while True:
         try:
             owner = os.stat(folder).st_uid

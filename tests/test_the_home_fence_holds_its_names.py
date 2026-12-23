@@ -335,7 +335,7 @@ def test_a_sandboxed_child_cannot_change_the_audit_log_or_its_archive(homes, lev
             f'mv "{home}/workspace/forged.jsonl" "{log}"',
             f'rm -f "{log}"',
             f'echo forged >> "{archived}"',
-            f'rm -f "{archived}"',
+            f'rm "{archived}"',
             f'mv "{archive}" "{home}/aside"',
             f'echo forged > "{archive}/security_events.planted.jsonl"',
             f'echo forged > "{home}/security_events.planted.bak.jsonl"',
@@ -1186,15 +1186,17 @@ def test_the_linux_launcher_leaves_a_socket_hold_that_is_not_there(homes, tmp_pa
 
 
 # closest: test_the_linux_launcher_leaves_a_socket_hold_that_is_not_there; not extended because there nothing is there, and here a folder the bind may not enter is  # noqa: E501
-@pytest.mark.parametrize("whose", ["another user's", "this user's own"])
+@pytest.mark.parametrize(
+    "whose", ["another user's", "another user's, by a link", "this user's own"]
+)
 @pytest.mark.skipif(os.geteuid() == 0, reason="root enters every folder")
 def test_the_linux_launcher_leaves_a_socket_only_in_a_folder_no_command_can_open(
     homes, tmp_path, whose
 ):
     """A daemon's socket or a runtime folder under another user's folder this user may not enter
     (rootful Podman's ``/run/podman``) is out of the command's reach, so it is left and the
-    command runs. Under a folder of this user's own that is shut, which the command could open
-    again, it stops the command."""
+    command runs, also where the socket's name is a link that leads there. Under a folder of this
+    user's own that is shut, which the command could open again, it stops the command."""
     shut = tmp_path / "shut"
     (shut / "in").mkdir(parents=True)
     holds, real = _socket_holds_of_the_tests_own(tmp_path)
@@ -1204,6 +1206,9 @@ def test_the_linux_launcher_leaves_a_socket_only_in_a_folder_no_command_can_open
     if folder is None:
         pytest.skip("no folder of root's that is shut to this user here")
     sockets = [os.path.join(folder, "in", "d.sock")]
+    if whose.endswith("by a link"):
+        (tmp_path / "linked.sock").symlink_to(sockets[0])
+        sockets.insert(0, str(tmp_path / "linked.sock"))
     shut.chmod(0o000)
     try:
         run, mounts, _runtime = _launch_under_a_recording_kernel(
@@ -1217,7 +1222,8 @@ def test_the_linux_launcher_leaves_a_socket_only_in_a_folder_no_command_can_open
     finally:
         shut.chmod(0o700)
 
-    assert [m for m in mounts if m[1] == sockets[0]], "the bind is what finds it"
+    found = [m for m in mounts if m[1] == os.path.join(folder, "in", "d.sock")]
+    assert len(found) == len(sockets), "the bind is what finds each one"
     if whose == "this user's own":
         assert run.returncode != 0 and "ran" not in run.stdout, run
         assert f"sandbox: could not hide {sockets[0]!r}: errno 13" in run.stderr, run.stderr
