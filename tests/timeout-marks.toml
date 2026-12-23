@@ -963,3 +963,8 @@ reason = "a real gateway started twice and a real tool server in the sandbox, wh
 site = "tests/test_a_sandboxed_tool_server_reaches_its_restarted_gateway_or_says_why.py::test_a_gateway_that_came_back_on_its_port_is_reached_again"
 cap = 130
 reason = "a real gateway started twice and a real tool server in the sandbox, whose own waits are 60 s each"
+
+[[mark]]
+site = "tests/rails/test_ci_plan_tree.py::test_every_tracked_file_under_a_whole_tier_folder_plans_the_whole_tier"
+cap = 120
+reason = "one plan for each tracked file of the folder, 79 of them under tools/ci; over the 30 s default on CI at worst (a pull request's rails leg, 2026-12-22)"

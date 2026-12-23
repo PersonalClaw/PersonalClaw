@@ -734,8 +734,10 @@ class TestRealTmux:
         try:
             yield
         finally:
-            tmux_substrate.kill_server()
-            shutil.rmtree(folder, ignore_errors=True)
+            try:
+                tmux_substrate.kill_server()
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
 
     async def test_live_reattaches_and_dead_tombstones_against_a_real_daemon(
         self, durable_on, tmp_path
