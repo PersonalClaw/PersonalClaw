@@ -20,14 +20,6 @@ reason = "High: two low surrogates in a row make the parser throw (parse5 7.0.0 
 expires = 2027-01-05
 
 [[waiver]]
-file = "package-lock.json"
-scope = "npm-audit"
-reference = "plist GHSA-rwwr-mcmf-whxp"
-owner = "maintainers"
-reason = "High: a small crafted binary property list makes the binary parser run out of memory (plist below 5.0.1). plist 3.1.0 is in the lock only as a dev package, reached through the desktop and mobile build tools (app-builder-lib, @electron/osx-sign, @electron/universal, @capacitor/cli, native-run and simple-plist). That version reads XML property lists only and has no binary parser, no first-party code imports it, and the app ships none of it, so a crafted file has no way in. The fix, 5.0.1, is outside the ranges those tools ask for (3.x), and moving them is checked against how each one calls it, in the release after 0.4.7. This ends on 2027-01-05: once plist has moved, this waiver, matching nothing, fails the run until it is deleted."
-expires = 2027-01-05
-
-[[waiver]]
 file = "uv.lock"
 scope = "pip-audit"
 reference = "pillow GHSA-rr9w-vmjp-9cg9"
