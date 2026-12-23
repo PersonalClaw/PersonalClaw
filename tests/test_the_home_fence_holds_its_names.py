@@ -870,6 +870,9 @@ class _Mount:
         if real in cfg["missing"]:
             ctypes.set_errno(errno.ENOENT)
             return -1
+        if any(real.startswith(folder + os.sep) for folder in cfg["shut"]):
+            ctypes.set_errno(errno.EACCES)
+            return -1
         return 0
 
 
@@ -913,14 +916,16 @@ def _launch_under_a_recording_kernel(
     holds: list | None = None,
     cwd: Path | None = None,
     missing: list[str] | None = None,
+    shut: list[str] | None = None,
     carry: tuple[str, ...] = (),
     swap: dict[str, str] | None = None,
 ):
     """The launcher run under the recording kernel, in *cwd*. The socket holds are *holds*, paths
     of the test's own, or none: never the host's ``/tmp``, runtime folders or daemons' sockets.
     Its ``/tmp`` is backed by ``backing`` in *tmp_path*, and it carries *carry*. A mount onto a
-    target in *missing* is answered as not there (ENOENT). *swap* swaps an entry of the home in
-    use as :data:`_UNDER_A_RECORDING_KERNEL` says, once that home is bound onto itself."""
+    target in *missing* is answered as not there (ENOENT), and one onto a target in a folder in
+    *shut* as past a folder it may not enter (EACCES). *swap* swaps an entry of the home in use as
+    :data:`_UNDER_A_RECORDING_KERNEL` says, once that home is bound onto itself."""
     from personalclaw import sandbox
 
     runtime = tmp_path / "run-user"
@@ -939,6 +944,7 @@ def _launch_under_a_recording_kernel(
         "log": str(log),
         "fail": fail,
         "missing": missing or [],
+        "shut": shut or [],
         "argv": ["/bin/sh", "-c", "echo ran"],
         "swap": swap,
     }
@@ -1076,6 +1082,17 @@ def test_the_linux_launcher_stops_where_a_home_path_cannot_be_hidden(
     assert file.stat().st_mode & 0o777 == 0o600, oct(file.stat().st_mode)
 
 
+#: A folder of root's that this user may not enter, for a hold no command can reach, or ``None``.
+_A_SHUT_SYSTEM_FOLDER = next(
+    (
+        folder
+        for folder in ("/run/podman", "/root", "/private/var/root")
+        if os.path.isdir(folder) and not os.path.islink(folder) and not os.access(folder, os.X_OK)
+    ),
+    None,
+)
+
+
 def _socket_holds_of_the_tests_own(tmp_path: Path) -> tuple[list, dict[str, str]]:
     """Folders and a file of the test's own standing for ``/tmp`` (the command's folder in it),
     the user's runtime folder, a daemon's socket and a key agent's folder in the home: the
@@ -1166,6 +1183,46 @@ def test_the_linux_launcher_leaves_a_socket_hold_that_is_not_there(homes, tmp_pa
     assert run.returncode == 0 and run.stdout.strip() == "ran", run
     for path in gone:
         assert [m[1] for m in mounts].count(path) == 1, (path, mounts)
+
+
+# closest: test_the_linux_launcher_leaves_a_socket_hold_that_is_not_there; not extended because there nothing is there, and here a folder the bind may not enter is  # noqa: E501
+@pytest.mark.parametrize("whose", ["another user's", "this user's own"])
+@pytest.mark.skipif(os.geteuid() == 0, reason="root enters every folder")
+def test_the_linux_launcher_leaves_a_socket_only_in_a_folder_no_command_can_open(
+    homes, tmp_path, whose
+):
+    """A daemon's socket or a runtime folder under another user's folder this user may not enter
+    (rootful Podman's ``/run/podman``) is out of the command's reach, so it is left and the
+    command runs. Under a folder of this user's own that is shut, which the command could open
+    again, it stops the command."""
+    shut = tmp_path / "shut"
+    (shut / "in").mkdir(parents=True)
+    holds, real = _socket_holds_of_the_tests_own(tmp_path)
+    own = os.path.realpath(shut)
+    # Another user's folder stood in for by one of the system's own, root's and shut to others.
+    folder = own if whose == "this user's own" else _A_SHUT_SYSTEM_FOLDER
+    if folder is None:
+        pytest.skip("no folder of root's that is shut to this user here")
+    sockets = [os.path.join(folder, "in", "d.sock")]
+    shut.chmod(0o000)
+    try:
+        run, mounts, _runtime = _launch_under_a_recording_kernel(
+            tmp_path,
+            "strict",
+            fail=[],
+            holds=[holds[0], [os.path.join(folder, "in")], sockets, []],
+            cwd=Path(real["work"]),
+            shut=[folder],
+        )
+    finally:
+        shut.chmod(0o700)
+
+    assert [m for m in mounts if m[1] == sockets[0]], "the bind is what finds it"
+    if whose == "this user's own":
+        assert run.returncode != 0 and "ran" not in run.stdout, run
+        assert f"sandbox: could not hide {sockets[0]!r}: errno 13" in run.stderr, run.stderr
+    else:
+        assert run.returncode == 0 and run.stdout.strip() == "ran", run
 
 
 # closest: test_the_linux_launcher_stops_where_a_socket_hold_cannot_be_made; not extended because that one fails a mount, and this refuses a file before any  # noqa: E501
@@ -1268,12 +1325,15 @@ def test_the_linux_launcher_holds_tmp_the_runtime_folders_and_the_known_sockets(
 
 
 #: A client's connect from inside the sandbox to the socket at ``argv[1]``: ``in`` when it gets in,
-#: else ``out`` and the error.
+#: else ``out`` and the error. It connects by name from the socket's folder: a socket's path is at
+#: most 107 bytes on Linux, and a test's folders are longer than that in CI.
 _CONNECT_TO = (
-    "import socket, sys\n"
+    "import os, socket, sys\n"
+    "folder, name = os.path.split(sys.argv[1])\n"
     "client = socket.socket(socket.AF_UNIX)\n"
     "try:\n"
-    "    client.connect(sys.argv[1])\n"
+    "    os.chdir(folder or '.')\n"
+    "    client.connect(name)\n"
     "except OSError as exc:\n"
     "    print('out', exc.errno)\n"
     "else:\n"
@@ -1284,11 +1344,11 @@ _CONNECT_TO = (
 #: mode.
 _OWN_SOCKET = (
     "import os, socket\n"
-    "path = os.path.join(os.environ['TMPDIR'], 's')\n"
+    "os.chdir(os.environ['TMPDIR'])\n"
     "server = socket.socket(socket.AF_UNIX)\n"
-    "server.bind(path)\n"
+    "server.bind('s')\n"
     "server.listen(1)\n"
-    "socket.socket(socket.AF_UNIX).connect(path)\n"
+    "socket.socket(socket.AF_UNIX).connect('s')\n"
     "print('own', oct(os.stat(os.environ['TMPDIR']).st_mode & 0o777))\n"
 )
 
@@ -1313,10 +1373,15 @@ def _planted(kind: str, root: Path) -> tuple[list, Path]:
 
 
 def _listening_at(path: Path) -> socket.socket:
-    """A socket of the test's own at *path*, listening outside the sandbox."""
+    """A socket of the test's own at *path*, listening outside the sandbox. It is bound through a
+    descriptor on its folder, whose path is short enough for a socket's however long *path* is."""
     path.parent.mkdir(parents=True, exist_ok=True)
     server = socket.socket(socket.AF_UNIX)
-    server.bind(str(path))
+    folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        server.bind(f"/proc/self/fd/{folder}/{path.name}")
+    finally:
+        os.close(folder)
     server.listen(4)
     return server
 

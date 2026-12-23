@@ -590,10 +590,28 @@ def _private_tmp(libc, scratch, tmp, backing, carried, carry):
         os.makedirs(own, 0o700, exist_ok=True)
 
 
+def _shut_to_us(path):
+    """Whether *path* is under a folder this user can neither enter nor open to itself: one of
+    another user's, with no way in for this one (rootful Podman's ``/run/podman``). The command
+    is this user too, so nothing in it reaches *path*. A folder of this user's own is not one:
+    the command could change its mode."""
+    folder = os.path.dirname(path)
+    while True:
+        try:
+            owner = os.stat(folder).st_uid
+        except PermissionError:
+            folder = os.path.dirname(folder)
+        except OSError:
+            return False
+        else:
+            return owner != os.getuid() and not os.access(folder, os.X_OK)
+
+
 def _hide_if_there(libc, scratch, path, *, folder):
     """:func:`_hide`, for a *path* that may not be there, found by the bind itself and never
-    looked at first: one that is not there is left, and one that is but cannot be hidden stops
-    the command. The remount keeps the flags of the launch's own folder, which the bind is."""
+    looked at first: one that is not there is left, as is one the bind cannot get to that is out
+    of the command's reach (:func:`_shut_to_us`), and any other that cannot be hidden stops the
+    command. The remount keeps the flags of the launch's own folder, which the bind is."""
     if folder:
         source = tempfile.mkdtemp(dir=scratch)
     else:
@@ -601,9 +619,10 @@ def _hide_if_there(libc, scratch, path, *, folder):
         os.close(fd)
     p = path.encode()
     if libc.mount(source.encode(), p, None, _MS_BIND, None) != 0:
-        if ctypes.get_errno() in (errno.ENOENT, errno.ENOTDIR):
+        err = ctypes.get_errno()
+        if err in (errno.ENOENT, errno.ENOTDIR) or err == errno.EACCES and _shut_to_us(path):
             return
-        sys.exit(f"sandbox: could not hide {path!r}: errno {ctypes.get_errno()}")
+        sys.exit(f"sandbox: could not hide {path!r}: errno {err}")
     readonly = _MS_BIND | _MS_REMOUNT | _MS_RDONLY | _kept_flags(source)
     if libc.mount(None, p, None, readonly, None) != 0:
         sys.exit(f"sandbox: could not hide {path!r}: errno {ctypes.get_errno()}")
@@ -614,13 +633,15 @@ def _own_runtime(libc, scratch, folders):
     *folders* that is there, found by the bind itself: the command reaches no socket another
     program keeps there (the session bus, Wayland, the key agents, Podman) and keeps its own
     runtime files in the launch's folder. It comes after every bind whose source is the launch's
-    scratch, which may be in one. One that is there but cannot be covered stops the command."""
+    scratch, which may be in one. One out of the command's reach (:func:`_shut_to_us`) is left;
+    any other that is there but cannot be covered stops the command."""
     for folder in folders:
         own = tempfile.mkdtemp(dir=scratch)
         if libc.mount(own.encode(), folder.encode(), None, _MS_BIND, None) != 0:
-            if ctypes.get_errno() in (errno.ENOENT, errno.ENOTDIR):
+            err = ctypes.get_errno()
+            if err in (errno.ENOENT, errno.ENOTDIR) or err == errno.EACCES and _shut_to_us(folder):
                 continue
-            sys.exit(f"sandbox: could not cover {folder!r}: errno {ctypes.get_errno()}")
+            sys.exit(f"sandbox: could not cover {folder!r}: errno {err}")
 '''
 
 
