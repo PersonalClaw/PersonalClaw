@@ -330,7 +330,8 @@ describe('the Chat preferences window', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chat preferences' })).toBeNull())
     type('/help')
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    // The button says "Sent" for a moment after the first send.
+    fireEvent.click(await screen.findByRole('button', { name: 'Send message' }))
     expect((await screen.findAllByText(/\/preferences/, { selector: '[data-transcript-turn] *' })).length).toBeGreaterThan(0)
     expect(called('sendChat')).toEqual([])
   })
