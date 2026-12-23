@@ -39,6 +39,7 @@ import os
 import shutil
 import signal
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -722,12 +723,19 @@ class TestRealTmux:
     """
 
     @pytest.fixture(autouse=True)
-    def _the_test_homes_server_goes_with_it(self):
+    def _the_test_homes_server_goes_with_it(self, monkeypatch):
         """Each home has a tmux server of its own, and a test home's path is too long for a
-        socket, so its socket is in tmux's own folder, where tmux leaves it when the server
-        exits. Every run of these tests would leave one there."""
-        yield
-        tmux_substrate.kill_server()
+        socket, so its socket is in tmux's own folder. The run's own (conftest's
+        ``_tmux_in_the_runs_own``) can be too long for one as well, so these tests have a short
+        folder of their own, which goes with the server."""
+        base = tempfile.gettempdir()
+        folder = tempfile.mkdtemp(prefix="pct-", dir=base if len(base) <= 40 else "/tmp")
+        monkeypatch.setenv("TMUX_TMPDIR", folder)
+        try:
+            yield
+        finally:
+            tmux_substrate.kill_server()
+            shutil.rmtree(folder, ignore_errors=True)
 
     async def test_live_reattaches_and_dead_tombstones_against_a_real_daemon(
         self, durable_on, tmp_path
