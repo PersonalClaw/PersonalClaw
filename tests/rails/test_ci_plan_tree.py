@@ -108,6 +108,8 @@ def test_one_reaching_path_outvotes_any_number_of_skippable_ones() -> None:
     assert "e2e" in _plan(*MAY_SKIP_E2E, "web/src/App.tsx").jobs
 
 
+# One plan for each browser spec: near the usual limit on a slow machine.
+@pytest.mark.timeout(90)
 def test_editing_an_e2e_spec_always_runs_e2e() -> None:
     specs = sorted((REPO / "web" / "e2e").glob("*.spec.ts"))
     assert specs, "no e2e specs found: this sweep would pass vacuously"
@@ -471,6 +473,8 @@ def test_what_the_planner_cannot_read_plans_the_whole_merge_tier(paths) -> None:
     assert p.full and set(p.jobs) == _MERGE
 
 
+# 57 plans, one for each row of the tables above: near the usual limit on a slow machine.
+@pytest.mark.timeout(90)
 def test_no_plan_leaves_out_the_rails_or_a_security_or_live_job() -> None:
     """The rails and their own check (which holds every rail to one half) are in every plan,
     with the security jobs and the live ones breadth does not run every night."""
@@ -486,6 +490,8 @@ def test_no_plan_leaves_out_the_rails_or_a_security_or_live_job() -> None:
         assert floor <= set(_plan(path).jobs), path
 
 
+# The same 57 rows, planned for the entry tier: near the usual limit on a slow machine.
+@pytest.mark.timeout(90)
 def test_the_entry_tier_never_lets_go_of_the_rails_their_check_or_the_corpus() -> None:
     """A pull request enters the merge queue with every rail held, each in one leg, and the
     security corpus and its deep tests run: the four are in the entry tier's list and in each of
@@ -636,6 +642,8 @@ def test_apps_contracts_inputs_are_the_sdk_classifiers_triggers() -> None:
     assert set(_CAT.job("apps-contract").inputs) == set(_SDK_TRIGGERS) - {_DELETED_TRIGGER}
 
 
+# One plan for each tracked path the classifier named: near the usual limit on a slow machine.
+@pytest.mark.timeout(60)
 def test_every_tracked_path_the_classifier_ran_apps_contract_on_plans_it() -> None:
     """python-suite names every top-level entry but the flake, so the unknown-path fallback no
     longer plans apps-contract for a path its inputs miss: each tracked path the classifier

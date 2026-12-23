@@ -3591,6 +3591,16 @@ _UNIONS: dict[str, tuple[str, ...]] = {
     "shard-union": ("ubuntu", "macos", "arm", "random-order"),
     "shard-union-canary": ("canary",),
 }
+#: When each union runs. The canary's runs whatever its legs concluded. The gating one does too on
+#: main; off main it waits while no runner took a shard it reads, so the rerun that runs the shard
+#: runs the union too, and a release may count both (``breadth_evidence.set_aside``).
+_UNION_RUNS = {
+    "shard-union": (
+        "${{ !cancelled() && (github.ref == 'refs/heads/main' || !(contains(needs.*.result,"
+        " 'cancelled') || contains(needs.*.result, 'abandoned'))) }}"
+    ),
+    "shard-union-canary": "${{ !cancelled() }}",
+}
 #: The jobs whose red is not a verdict on the run: the canary, its planned collection and its
 #: union, each continue-on-error.
 _ADVISORY_UNION_JOBS = frozenset({"canary", "planned-ids-canary", "shard-union-canary"})
@@ -3712,7 +3722,7 @@ def shard_union_violations(tree: Tree) -> list[str]:
 
     Every suite shard (a pytest over this run's shard list) is in exactly one union; each
     union names exactly its legs, each with the leg's own shard count, waits on each and on its
-    collection, and runs whatever they concluded. The gating union is never continue-on-error and
+    collection, and runs when `_UNION_RUNS` says. The gating union is never continue-on-error and
     waits on no advisory job; the canary's collection and union are continue-on-error, as the
     canary is."""
     jobs = _breadth_jobs(tree)
@@ -3742,6 +3752,17 @@ def shard_union_violations(tree: Tree) -> list[str]:
             bad.append(f"breadth.yml:{union} holds {_union_legs(job)}, not {want}")
         if not _runs_whatever_its_needs_concluded(job):
             bad.append(f"breadth.yml:{union} does not run whatever its legs concluded")
+        if job.get("if") != _UNION_RUNS[union]:
+            bad.append(f"breadth.yml:{union} runs if {job.get('if')}, not {_UNION_RUNS[union]}")
+        if union == breadth_evidence.UNION:
+            read = {
+                leg
+                for needed in _needs(job)
+                if needed != "freshness"
+                for leg in _record_legs(needed, jobs.get(needed) or {})
+            }
+            if read != breadth_evidence.UNION_READS:
+                bad.append(f"breadth.yml:{union} waits on {sorted(read)}, not UNION_READS")
         advisory = union in _ADVISORY_UNION_JOBS
         if _continues_on_error(job) != advisory:
             bad.append(
@@ -6455,9 +6476,33 @@ ROWS: tuple[Row, ...] = (
                 "the gating union gated on success()",
                 _BREADTH,
                 "shard-union",
-                "    if: ${{ !cancelled() }}\n",
+                f"    if: {_UNION_RUNS['shard-union']}\n",
                 "    if: ${{ success() }}\n",
                 expect="breadth.yml:shard-union does not run whatever its legs concluded",
+            ),
+            _plant_in_job(
+                "the gating union run while no runner took a macOS shard",
+                _BREADTH,
+                "shard-union",
+                f"    if: {_UNION_RUNS['shard-union']}\n",
+                "    if: ${{ !cancelled() }}\n",
+                expect="breadth.yml:shard-union runs if ${{ !cancelled() }}, not",
+            ),
+            _plant_in_job(
+                "the gating union run after a shard `needs` calls abandoned",
+                _BREADTH,
+                "shard-union",
+                " || contains(needs.*.result, 'abandoned')",
+                "",
+                expect="breadth.yml:shard-union runs if",
+            ),
+            _plant_in_job(
+                "the canary's union waiting for a shard no runner took",
+                _BREADTH,
+                "shard-union-canary",
+                "    if: ${{ !cancelled() }}\n",
+                f"    if: {_UNION_RUNS['shard-union']}\n",
+                expect="breadth.yml:shard-union-canary runs if",
             ),
             _plant_in_job(
                 "the canary's union not continue-on-error",

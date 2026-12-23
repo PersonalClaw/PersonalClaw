@@ -13,9 +13,24 @@ import json
 import os
 import subprocess
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
+from breadth_jobs_shared import (
+    BAD_LISTS,
+    FAILED,
+    FILLED,
+    MAC,
+    NO_RUNNER,
+    NOT_FILLED,
+    SKIPPED,
+    UNION,
+    UNTAKEN,
+    Attempt,
+    bad_list,
+    job_list,
+)
 
 from tools.ci import breadth_evidence, merge_verdict, release_tag, trust
 
@@ -1785,3 +1800,166 @@ def test_an_earlier_run_that_cannot_be_read_refuses_the_flake(planted: dict[str,
     api.issue("unused", 5, title=f"Flaky test: {FLAKY}")
     api.fail = "/actions/runs/79/artifacts"
     assert "so a repeat of" in _breadth_refusal(planted, api)
+
+
+# ── an attempt no runner took a gating shard on is set aside for it ──────────────────────────────
+
+
+def _jobs_path(attempt: int, page: int = 1) -> str:
+    return f"/repos/{REPOSITORY}/actions/runs/70/attempts/{attempt}/jobs?per_page=100&page={page}"
+
+
+def _rerun(
+    planted: dict[str, object],
+    *attempts: Attempt,
+    entries: Mapping[tuple[int, str], dict[str, object]] | None = None,
+) -> BreadthApi:
+    """Run 70, its record and its job list of each attempt: *attempts* says how each one's jobs
+    ended, by key, and a shard it does not name was green. A shard whose job neither passed nor
+    failed wrote nothing: its record holds the entry of the attempt it last wrote one on, marked
+    ``shard_job``, or a ``missing`` one. *entries* stands in for entries, by attempt and key."""
+    api = BreadthApi(planted)
+    records = []
+    wrote: dict[str, int] = {}
+    for n, ended in enumerate(attempts, start=1):
+        legs = {}
+        for key in breadth_evidence.expected_keys():
+            job = ended.get(key)
+            if job is None or job is FAILED:
+                wrote[key] = n
+            if job is FAILED:
+                legs[key] = _red(key, n)
+            elif job is not None and key in wrote:
+                legs[key] = _red(key, wrote[key], shard_job=True)
+            elif job is not None:
+                legs[key] = _red(key, n, missing=True)
+        legs.update({key: entry for (at, key), entry in (entries or {}).items() if at == n})
+        records.append(_record(70, api.tree, attempt=n, **legs))
+        api.answers[_jobs_path(n)] = job_list(70, n, ended)
+    return api.run(70, *records, attempt=len(attempts))
+
+
+@pytest.mark.parametrize("attempts", FILLED.values(), ids=FILLED)
+def test_an_attempt_no_runner_took_a_gating_shard_on_refuses_nothing(
+    planted: dict[str, object], attempts: tuple[Attempt, ...]
+) -> None:
+    # closest: test_an_earlier_attempts_red_counts_as_its_leg_does; not extended: its reds were measured, this shard ran nothing  # noqa: E501
+    api = _rerun(planted, *attempts)
+    assert _breadth(planted, api).endswith("/actions/runs/70")
+    read = [n for n in range(1, len(attempts) + 1) if _jobs_path(n) in api.paths]
+    assert read == [n for n, ended in enumerate(attempts, start=1) if ended]
+
+
+@pytest.mark.parametrize(("red", "attempts"), NOT_FILLED.values(), ids=NOT_FILLED)
+def test_every_red_of_a_gating_shard_a_runner_took_refuses(
+    planted: dict[str, object], red: str, attempts: tuple[Attempt, ...]
+) -> None:
+    # closest: test_an_attempt_no_runner_took_a_gating_shard_on_refuses_nothing; not extended: these refuse  # noqa: E501
+    assert f"{red} is red on attempt" in _breadth_refusal(planted, _rerun(planted, *attempts))
+
+
+@pytest.mark.parametrize("before", [(), ({},)], ids=["missing", "green before"])
+@pytest.mark.parametrize("what", BAD_LISTS)
+def test_a_job_list_that_cannot_be_relied_on_refuses(
+    planted: dict[str, object], what: str, before: tuple[Attempt, ...]
+) -> None:
+    # closest: test_every_red_of_a_gating_shard_a_runner_took_refuses; not extended: its lists are whole  # noqa: E501
+    n = len(before) + 1
+    api = _rerun(planted, *before, UNTAKEN, {})
+    api.answers[_jobs_path(n)] = bad_list(what, 70, n)
+    assert "has a job list that shows nothing: run 70's jobs" in _breadth_refusal(planted, api)
+
+
+@pytest.mark.parametrize("before", [(), ({},)], ids=["missing", "green before"])
+def test_the_gate_reads_the_job_list_itself_and_never_a_records_word(
+    planted: dict[str, object], before: tuple[Attempt, ...]
+) -> None:
+    """The record says that the shard wrote nothing: first a runner took its job, then its list is
+    not there to read."""
+    # closest: test_a_job_list_that_cannot_be_relied_on_refuses; not extended: that list is wrong, these say otherwise or nothing  # noqa: E501
+    n = len(before) + 1
+    api = _rerun(planted, *before, UNTAKEN, {})
+    api.answers[_jobs_path(n)] = job_list(70, n, {UNION: SKIPPED})
+    assert f"{MAC} is red on attempt {n}" in _breadth_refusal(planted, api)
+    api.fail = f"/attempts/{n}/jobs"
+    assert f"cannot read run 70's jobs on attempt {n}" in _breadth_refusal(planted, api)
+
+
+@pytest.mark.parametrize("marks", [{}, {"shard_job": True}], ids=["measured", "marked shard_job"])
+def test_a_red_its_own_attempt_wrote_refuses_whatever_its_job_list_says(
+    planted: dict[str, object], marks: dict[str, object]
+) -> None:
+    """The list is read, since the union wrote nothing, and it says that no runner took the macOS
+    shard; but the record holds an entry the shard wrote on that attempt."""
+    # closest: test_the_gate_reads_the_job_list_itself_and_never_a_records_word; not extended: there the record holds no result and the list says otherwise  # noqa: E501
+    api = _rerun(planted, UNTAKEN, {}, entries={(1, MAC): _red(MAC, 1, **marks)})
+    said = _breadth_refusal(planted, api)
+    assert f"{MAC} is red on attempt 1" in said and UNION not in said, said
+
+
+def test_a_job_list_is_read_to_its_last_page(planted: dict[str, object]) -> None:
+    # closest: test_an_issue_on_a_later_page_owns_its_red; not extended: that is the issue listing
+    api = _rerun(planted, UNTAKEN, {})
+    jobs = job_list(70, 1, UNTAKEN)["jobs"]
+    rows = [{**jobs[0], "name": f"another job {n}"} for n in range(100)] + jobs
+    for page, part in ((1, rows[:100]), (2, rows[100:])):
+        api.answers[_jobs_path(1, page)] = {"total_count": len(rows), "jobs": part}
+    assert _breadth(planted, api).endswith("/actions/runs/70")
+    api.answers[_jobs_path(1, 2)] = {"total_count": len(rows), "jobs": []}
+    assert "so a job may be unseen" in _breadth_refusal(planted, api)
+
+
+def test_a_filled_run_still_needs_every_attempts_record(planted: dict[str, object]) -> None:
+    # closest: test_a_rerun_missing_an_earlier_attempts_record_is_refused; not extended: every shard of it wrote its entry  # noqa: E501
+    api = _rerun(planted, UNTAKEN, UNTAKEN, {})
+    del api.artifacts[70][1]
+    assert "lacks a record of attempt 2" in _breadth_refusal(planted, api)
+
+
+def test_an_earlier_run_the_owner_named_is_passed_over_though_its_job_list_is_gone(
+    planted: dict[str, object],
+) -> None:
+    # closest: test_an_earlier_red_run_of_the_commit_refuses_unless_the_owner_recorded_why; not extended: every answer about its earlier run is read  # noqa: E501
+    api = _rerun(planted, UNTAKEN, {})
+    api.run(71, _record(71, api.tree))
+    assert _breadth(planted, api).endswith("/actions/runs/71"), "a filled run is no earlier red"
+    api.fail = "/attempts/1/jobs"
+    assert "/actions/runs/70" in _breadth_refusal(planted, api)
+    _excuse(planted, {"run_id": 70, "commit": api.commit, "why": "its job list is gone"})
+    assert _breadth(planted, api).endswith("/actions/runs/71")
+
+
+def test_an_advisory_shard_no_runner_took_is_still_owned_by_its_issue(
+    planted: dict[str, object],
+) -> None:
+    # closest: test_an_earlier_attempts_red_counts_as_its_leg_does; not extended: its red was measured  # noqa: E501
+    api = _rerun(planted, {"canary/1": NO_RUNNER}, {})
+    assert "breadth: canary is red" in _breadth_refusal(planted, api)
+    api.issue("canary", 4768)
+    assert "#4768" in _breadth(planted, api)
+    assert _jobs_path(1) not in api.paths, "every gating shard wrote its entry: no list is read"
+
+
+@pytest.mark.parametrize(
+    ("first", "passes"), [({}, True), (UNTAKEN, False)], ids=["nothing set aside", "filled"]
+)
+def test_a_run_with_an_attempt_set_aside_passes_over_no_flake(
+    planted: dict[str, object], first: Attempt, passes: bool
+) -> None:
+    """A shard must be green on every attempt a runner took it on, and a one-order flake is not
+    green."""
+    # closest: test_a_carried_one_order_red_is_never_passed_over; not extended: that flake was carried, this run was filled  # noqa: E501
+    api = _rerun(planted, first, {}, entries={(2, FLAKY_SHARD): _flaky(attempt=2)})
+    _green(api, 69, created_at="2026-11-24T02:00:00Z")
+    api.issue("unused", 5, title=f"Flaky test: {FLAKY}")
+    if passes:
+        assert f"one-order flake {FLAKY}" in _breadth(planted, api)
+    else:
+        assert f"{FLAKY_SHARD} is red on attempt 2" in _breadth_refusal(planted, api)
+
+
+def test_the_job_lists_reader_is_held_to_mains() -> None:
+    """The gate rests on ``verdict.read_jobs`` and ``never_acquired``, so the tagged commit's copy
+    must be main's (``trust.compare``)."""
+    # closest: test_an_older_commit_whose_release_workflow_main_has_changed_is_refused; not extended: it plants a workflow  # noqa: E501
+    assert any("tools/ci/verdict.py".startswith(root) for root in trust.DEFINITION_ROOTS)

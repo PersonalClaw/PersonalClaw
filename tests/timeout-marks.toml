@@ -960,6 +960,26 @@ cap = 130
 reason = "a real gateway started twice and a real tool server in the sandbox, whose own waits are 60 s each"
 
 [[mark]]
+site = "tests/rails/test_ci_plan_tree.py::test_no_plan_leaves_out_the_rails_or_a_security_or_live_job"
+cap = 90
+reason = "57 plans, one for each row of the file's tables; 22.9 s at worst on CI (2026-12-22), near the 30 s default"
+
+[[mark]]
+site = "tests/rails/test_ci_plan_tree.py::test_the_entry_tier_never_lets_go_of_the_rails_their_check_or_the_corpus"
+cap = 90
+reason = "57 plans for the entry tier, one for each row of the file's tables; 21.9 s at worst on CI (2026-12-22), near the 30 s default"
+
+[[mark]]
+site = "tests/rails/test_ci_plan_tree.py::test_every_tracked_path_the_classifier_ran_apps_contract_on_plans_it"
+cap = 60
+reason = "one plan for each tracked path the classifier named, 52 of them; 19.6 s at worst on CI (2026-12-22), near the 30 s default"
+
+[[mark]]
+site = "tests/rails/test_ci_plan_tree.py::test_editing_an_e2e_spec_always_runs_e2e"
+cap = 90
+reason = "one plan for each browser spec, 50 of them; 24.1 s at worst on CI (2026-12-22), near the 30 s default"
+
+[[mark]]
 site = "tests/test_a_sandboxed_tool_server_reaches_its_restarted_gateway_or_says_why.py::test_a_gateway_that_came_back_on_its_port_is_reached_again"
 cap = 130
 reason = "a real gateway started twice and a real tool server in the sandbox, whose own waits are 60 s each"

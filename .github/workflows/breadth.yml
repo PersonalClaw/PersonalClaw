@@ -18,8 +18,10 @@
 # OFF MAIN NOTHING IS REUSED. On a tag or a release branch no earlier result is read or carried:
 # every leg executes on every dispatch, so the record is what that dispatch measured. Within one
 # run, a key red on any attempt stays red on a rerun, whatever its inputs, and a release accepts
-# a run only when no attempt of it recorded a red. A re-dispatch is a new measurement; whether an
-# earlier dispatch of the same commit was red is the release gate's question (#3911).
+# a run only when no attempt of it recorded a red. A shard no runner took on an attempt ran nothing
+# there, so that attempt is set aside for it (`set_aside` in breadth_evidence.py). A re-dispatch is
+# a new measurement; whether an earlier dispatch of the same commit was red is the release
+# gate's question (#3911).
 #
 # LEGS THAT MAY NOT BE REUSED RUN EVERY NIGHT: the security corpus, the next-Ubuntu canary, the
 # randomized-order leg, the installer smoke and the audit. A TTL, once the catalogue declares
@@ -1780,8 +1782,11 @@ jobs:
     # one shard on every run; this is the net under it, at the level of test ids. A shard or a
     # collection that uploaded no ids is red, never absent. It holds the four legs whose red
     # is the run's; the canary's union is `shard-union-canary`, advisory as the canary is.
+    # Off main it is skipped while no runner took a shard it reads ("cancelled" in `needs`, or
+    # "abandoned", a word GitHub does not document), so the rerun that runs the shard runs this
+    # too. A shard that failed skips nothing.
     needs: [freshness, ubuntu, macos, arm, planned-ids-ubuntu, planned-ids-macos, planned-ids-arm, random-order, planned-ids-random-order]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || !(contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'abandoned'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

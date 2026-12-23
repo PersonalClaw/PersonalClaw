@@ -27,7 +27,10 @@ dispatch measured. Every entry and record names the run attempt that wrote it. W
 key red on any attempt stays red, whatever its inputs (:func:`within_run`); on a rerun, a key
 whose shard job did not succeed in the attempt it last ran in, or whose entry is older than
 that attempt, is red (:func:`against_jobs`). A release accepts a run only when it holds a record of
-every attempt up to the newest and no attempt recorded a red (:func:`satisfies_release`). A
+every attempt up to the newest and no attempt recorded a red (:func:`satisfies_release`). One red
+is none: a shard ran nothing on an attempt no runner took it on, so that attempt is set aside for
+it when the attempt's own job list shows so (:func:`set_aside`), and every attempt a runner took
+it on, and the newest, must be green. A
 re-dispatch is a new run and a new measurement; whether an earlier dispatch of the same commit
 was red is the release gate's question (#3911).
 
@@ -44,12 +47,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 VERSION = 1
 PREFIX = "breadth-evidence-"
@@ -116,6 +121,25 @@ SHARDS: Mapping[str, int] = {
     "shard-union": 1,
     "shard-union-canary": 1,
 }
+
+#: The legs that measure rather than gate: the next-Ubuntu canary and the two legs that read its
+#: suite (``continue-on-error`` in ``breadth.yml``).
+ADVISORY_LEGS = frozenset({"canary", "planned-ids-canary", "shard-union-canary"})
+#: The union check, and the legs whose ids it reads: what its job in ``breadth.yml`` needs, but
+#: ``freshness``.
+UNION = "shard-union"
+UNION_READS = frozenset(
+    {
+        "ubuntu-24.04-3.13",
+        "macos-26-3.12",
+        "ubuntu-24.04-arm-3.13",
+        "random-order",
+        "planned-ids-ubuntu",
+        "planned-ids-macos",
+        "planned-ids-arm",
+        "planned-ids-random-order",
+    }
+)
 
 
 def expected_keys() -> frozenset[str]:
@@ -661,17 +685,99 @@ def _covers(records: Sequence[Mapping[str, Any]], attempts: range) -> bool:
     return set(attempts) <= {_attempt(record) for record in records}
 
 
+def _verdict() -> Any:
+    """``verdict``, whose reader of a run's job list this shares: from this package, or from this
+    file's folder when ``breadth.yml`` runs the file itself."""
+    if __package__:
+        from . import verdict
+    else:
+        import verdict  # type: ignore[import-not-found, no-redef]
+    return verdict
+
+
+def untaken(jobs: Sequence[Any]) -> frozenset[str]:
+    """The gating keys no runner took on one attempt, by the attempt's own job list (each a
+    ``verdict.JobRun``): their job was cancelled before any runner took it
+    (``verdict.never_acquired``). The union check is one too when its job was skipped, as
+    ``breadth.yml`` skips it, beside a shard it reads that no runner took."""
+    verdict = _verdict()
+    by_name = {job.name: job for job in jobs}
+    found = {
+        key
+        for key in expected_keys()
+        if leg_of(key) not in ADVISORY_LEGS
+        and job_name(key) in by_name
+        and verdict.never_acquired(by_name[job_name(key)])
+    }
+    union = by_name.get(job_name(f"{UNION}/1"))
+    if (
+        union is not None
+        and union.conclusion == verdict.SKIPPED
+        and verdict.never_acquired(replace(union, conclusion=verdict.CANCELLED))
+        and any(leg_of(key) in UNION_READS for key in found)
+    ):
+        found.add(f"{UNION}/1")
+    return frozenset(found)
+
+
+def set_aside(lists: Mapping[int, Sequence[Any]]) -> frozenset[tuple[int, str]]:
+    """Each attempt and gating key no runner took, from the run's job lists by attempt, each
+    attempt by its own. Its red there is none (:func:`not_taken`): the shard ran nothing, and a
+    red it measured on another attempt stands in that attempt's record."""
+    return frozenset((attempt, key) for attempt, jobs in lists.items() for key in untaken(jobs))
+
+
+def _wrote_nothing(record: Mapping[str, Any], entry: Mapping[str, Any]) -> bool:
+    """Whether ``entry`` is a red its shard did not write on ``record``'s attempt: a ``missing``
+    one, or an earlier attempt's entry, which :func:`against_jobs` marked ``shard_job``."""
+    return bool(
+        entry.get("missing") or (entry.get("shard_job") and _attempt(entry) < _attempt(record))
+    )
+
+
+def not_taken(
+    record: Mapping[str, Any],
+    key: str,
+    entry: Mapping[str, Any],
+    aside: frozenset[tuple[int, str]],
+) -> bool:
+    """Whether ``record``'s red ``entry`` for ``key`` is none: its shard wrote nothing on that
+    attempt, and ``aside`` (:func:`set_aside`) shows that no runner took it there. The record
+    alone never says so: a shard a runner took and lost leaves the same entry."""
+    return _wrote_nothing(record, entry) and (_attempt(record), key) in aside
+
+
+def unwritten_on(records: Sequence[Mapping[str, Any]], before: int) -> list[int]:
+    """Each attempt before ``before`` on which a gating shard wrote nothing, by its record: the
+    attempts whose job lists :func:`set_aside` reads."""
+    return sorted(
+        {
+            _attempt(record)
+            for record in records
+            if 0 < _attempt(record) < before
+            and any(
+                isinstance(entry, Mapping)
+                and leg_of(key) not in ADVISORY_LEGS
+                and _wrote_nothing(record, entry)
+                for key, entry in (record.get("legs") or {}).items()
+            )
+        }
+    )
+
+
 def within_run(
     entries: Mapping[str, dict[str, Any]],
     earlier: list[tuple[str, dict[str, Any]]] | None,
     attempt: int,
+    aside: frozenset[tuple[int, str]] = frozenset(),
 ) -> dict[str, dict[str, Any]]:
     """Off main: this attempt's entries, kept red wherever an earlier attempt of the same run
     was red.
 
     "Re-run failed jobs" runs a red shard again, and nothing off main may turn that red green:
     a key red on any earlier attempt is red on this one, whatever its inputs, marked
-    ``red_on_an_earlier_attempt``. Attempt N must find a record of each of attempts 1 to N-1,
+    ``red_on_an_earlier_attempt``, but for an attempt no runner took it on, which ``aside`` names
+    (:func:`not_taken`). Attempt N must find a record of each of attempts 1 to N-1,
     by the attempt each record names; without one, what that attempt measured is not known, so
     every key is red, marked ``earlier_attempt_unread``.
     """
@@ -686,7 +792,9 @@ def within_run(
         key
         for _, record in earlier
         for key, entry in record["legs"].items()
-        if isinstance(entry, Mapping) and entry.get("result") == RED
+        if isinstance(entry, Mapping)
+        and entry.get("result") == RED
+        and not not_taken(record, key, entry, aside)
     }
     for key in reds & set(checked):
         if checked[key].get("result") == GREEN:
@@ -720,11 +828,17 @@ def against_jobs(
     return checked
 
 
-def satisfies_release(records: Sequence[Mapping[str, Any]], *, run_attempt: int) -> bool:
+def satisfies_release(
+    records: Sequence[Mapping[str, Any]],
+    *,
+    run_attempt: int,
+    aside: frozenset[tuple[int, str]] = frozenset(),
+) -> bool:
     """Every record of one run, and the run's newest attempt (``run_attempt``, from the run
     itself, never from a record): a release accepts the run only when it holds a record of every
     attempt from 1 to ``run_attempt``, the record of ``run_attempt`` satisfies a release alone
-    (:func:`satisfies_release_alone`), and no attempt recorded a red.
+    (:func:`satisfies_release_alone`), and no attempt recorded a red, but for an attempt no runner
+    took the shard on, which ``aside`` names (:func:`not_taken`).
 
     An attempt that measured a red and then wrote no record (cancelled, a failed upload, still
     running) leaves a gap, so the run is refused rather than accepted on an older green.
@@ -735,9 +849,11 @@ def satisfies_release(records: Sequence[Mapping[str, Any]], *, run_attempt: int)
     if not all(satisfies_release_alone(record) for record in newest):
         return False
     return not any(
-        isinstance(entry, Mapping) and entry.get("result") == RED
+        isinstance(entry, Mapping)
+        and entry.get("result") == RED
+        and not not_taken(record, key, entry, aside)
         for record in records
-        for entry in (record.get("legs") or {}).values()
+        for key, entry in (record.get("legs") or {}).items()
     )
 
 
@@ -1099,13 +1215,29 @@ def _write(path: str, value: Any) -> None:
     Path(path).write_text(json.dumps(value, sort_keys=True, indent=1), encoding="utf-8")
 
 
+#: How often a read a rerun's record rests on is tried, and the seconds between: a key written red
+#: for want of one stays red on every later attempt.
+_READ_TRIES = 3
+_READ_PAUSE = 20
+
+_T = TypeVar("_T")
+
+
+def _again(read: Callable[[], _T]) -> _T | None:
+    """What ``read`` answers, tried :data:`_READ_TRIES` times; None when it cannot be read."""
+    for left in reversed(range(_READ_TRIES)):
+        try:
+            return read()
+        except (subprocess.CalledProcessError, OSError, ValueError):
+            if left:
+                time.sleep(_READ_PAUSE)
+    return None
+
+
 def _own_records(repo: str, run_id: int) -> list[tuple[str, dict[str, Any]]] | None:
     """This run's earlier attempts' records (this attempt's is not uploaded yet); None when they
     cannot be read."""
-    try:
-        return _records(GhSource(repo, run_id), run_id)
-    except (Refused, subprocess.CalledProcessError, OSError, ValueError):
-        return None
+    return _again(partial(_records, GhSource(repo, run_id), run_id))
 
 
 def _run_attempt(row: Mapping[str, Any]) -> int:
@@ -1151,8 +1283,9 @@ def _jobs_ran_in(repo: str, run_id: int, attempt: int) -> dict[str, tuple[int, s
     (attempt, conclusion), by :func:`ran_in` over every attempt's rows. ``filter=latest`` lists a
     job a rerun carried over under the newest attempt, so a leg that was not rerun read as rerun
     and its entry as stale. None when the jobs cannot be read."""
-    try:
-        out = _gh(
+    out = _again(
+        partial(
+            _gh,
             "api",
             "--paginate",
             f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100",
@@ -1160,7 +1293,8 @@ def _jobs_ran_in(repo: str, run_id: int, attempt: int) -> dict[str, tuple[int, s
             '.jobs[] | "\\(.run_attempt)\\t\\(.conclusion)\\t\\(.runner_name)\\t'
             '\\(.started_at)\\t\\(.name)"',
         )
-    except (subprocess.CalledProcessError, OSError):
+    )
+    if out is None:
         return None
     rows: list[dict[str, Any]] = []
     for line in out.splitlines():
@@ -1177,6 +1311,21 @@ def _jobs_ran_in(repo: str, run_id: int, attempt: int) -> dict[str, tuple[int, s
                 }
             )
     return ran_in(rows, attempt)
+
+
+def _job_lists(repo: str, run_id: int, attempts: Sequence[int]) -> dict[int, list[Any]]:
+    """The run's own job list of each of ``attempts``, held by ``verdict.read_jobs``. One that
+    cannot be read or relied on is left out, so every red of its attempt stands."""
+    verdict = _verdict()
+
+    def read(attempt: int) -> list[Any]:
+        path = f"repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100"
+        text = _gh("api", "--paginate", "--slurp", path)
+        jobs: list[Any] = verdict.read_jobs(text, run_id=run_id, attempt=attempt)
+        return jobs
+
+    found = {attempt: _again(partial(read, attempt)) for attempt in attempts}
+    return {attempt: jobs for attempt, jobs in found.items() if jobs is not None}
 
 
 def orders_ran(results: Mapping[str, Mapping[str, str]]) -> str | None:
@@ -1380,6 +1529,7 @@ def main(argv: list[str] | None = None) -> int:
         entries = fill_missing(entries)
         on_main = args.ref == MAIN
         earlier_records: list[tuple[str, dict[str, Any]]] | None = []
+        aside: frozenset[tuple[int, str]] = frozenset()
         if args.attempt > 1:
             # A rerun's entries are the newest of each name, across attempts: a shard that
             # wrote none in the attempt it last ran in is stood in for by an older one. Each key
@@ -1396,11 +1546,17 @@ def main(argv: list[str] | None = None) -> int:
             )
         if not on_main and args.attempt > 1:
             # Off main no issue holds a red: a key red on any earlier attempt of this run stays
-            # red, whatever its inputs, and a missing earlier record makes every key red.
+            # red, whatever its inputs, unless no runner took it there, and a missing earlier record
+            # makes every key red.
             earlier_records = _own_records(args.repo, args.run_id)
-            entries = within_run(entries, earlier_records, args.attempt)
+            unwritten = unwritten_on([r for _, r in earlier_records or []], args.attempt)
+            aside = set_aside(_job_lists(args.repo, args.run_id, unwritten))
+            entries = within_run(entries, earlier_records, args.attempt, aside)
             named = sorted({_attempt(r) for _, r in earlier_records or []})
             _summary(f"Attempt {args.attempt}: earlier records of attempts {named or 'none'}.")
+            if aside:
+                waited = ", ".join(f"`{key}` on attempt {n}" for n, key in sorted(aside))
+                _summary(f"Not run for want of a runner, so no red: {waited}.")
         issues = GhIssues(args.repo)
         open_red: dict[str, frozenset[str] | None] = {}
         unread: IssuesUnread | None = None
@@ -1433,12 +1589,12 @@ def main(argv: list[str] | None = None) -> int:
         record_digest = digest(data)
         # Every attempt's record of this run: off main a release refuses any red among them.
         attempts = [r for _, r in earlier_records or []] + [record]
+        satisfies = satisfies_release(attempts, run_attempt=args.attempt, aside=aside)
         lines = [f"- `{a.leg}`: {a.action}{' (carried)' if a.carried else ''}" for a in actions]
         _summary(
             f"### breadth evidence\n\nRecord `{artifact_name(record_digest)}`, sha256 "
             f"`{record_digest}`. Satisfies a release on its own: "
-            f"{'yes' if satisfies_release(attempts, run_attempt=args.attempt) else 'no'}.\n\n"
-            + "\n".join(lines)
+            f"{'yes' if satisfies else 'no'}.\n\n" + "\n".join(lines)
         )
         _output(f"digest={record_digest}")
         if unread is not None:
