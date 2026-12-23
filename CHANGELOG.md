@@ -8,6 +8,36 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
+## [0.4.7] — 2026-12-22
+
+The Android app can open your own PersonalClaw at its public https address once you confirm it, and the mobile app takes the bare address `personalclaw status` prints.
+
+### Added
+
+- **The Android app opens your own PersonalClaw at a public https address, such as `https://claw.example.com`, once you confirm that one host in the phone's own dialog. It opens no other public host, and never over http.**
+- **Apps that run a command in the host sandbox can now clean up after it through the SDK: once the command has ended, call `personalclaw.sdk.util.sandbox_remove_wrap` with the cleanup path that `sandbox_wrap_argv` returned.**
+
+### Changed
+
+- **On macOS, commands that agents run in the sandbox can no longer connect to other programs on your Mac through socket files, use the clipboard, or open apps. Outside Claude Code sessions, they can't use your login keychain either: if a command needs a sign-in kept there, such as one for GitHub, run it in your own terminal.**
+- **Commands that agents run in the sandbox can now write to fewer places in PersonalClaw's own folder: the workspace, memory, task worktrees and loop folders. On Linux, each command also gets a `/tmp` of its own, so a file that one command leaves there is gone for the next.**
+- **On Android, a gateway at a Tailscale name, such as `https://box.tail1234.ts.net`, opens in the app only once you confirm it, as a public address does, and otherwise in the browser after the app says so.**
+- **The audit log's rotate answer now gives the archive as `sel_archive/<file>`, inside the home folder, rather than a full path. An app that opened the archive by its old path should join this path to PersonalClaw's home folder.**
+- **While agents run in the sandbox, the warm pool is off: new chats start more slowly even with Warm Pool Size above 0, and the log says so. With the sandbox off, it works as before for agent CLIs, and stays off for PersonalClaw's built-in agent on a computer that has a sandbox.**
+- **With the sandbox on, `personalclaw cron trigger` fails when a workflow step, hook or schedule runs it, and says where to run it instead: your own terminal, the default dashboard terminal, an agent CLI's shell, or a step with the sandbox off.**
+
+### Fixed
+
+- **A sign-out that PersonalClaw can't save, because its disk is full or its folder can't be written, now fails with a message in Settings, `personalclaw logout` and `personalclaw auth revoke --all`, so you can fix the cause and try again. Replacing the sign-in key now says that the webhook token and webhook sender tokens keep working.**
+- **A public gateway address no longer gets "not on your private network" in the mobile app: the app says what it refused and what to enter instead, and on iOS it offers to open a public gateway in the browser.**
+- **On Android, a gateway given over http opens in the browser after the app says so, instead of a blank page inside the app, and the app says how to keep it in the app: its https address, or an https name you confirm, such as its Tailscale name.**
+- **The mobile app's address field takes a bare address such as 192.168.1.10:10000, as `personalclaw status` prints it.**
+
+### Notes
+
+- **Apps that check PersonalClaw's requests with their own code, instead of through PersonalClaw's app library, need an update for this release. The dashboard marks an app once it refuses PersonalClaw's requests.**
+- **After you install this release, we recommend replacing your sign-in key once: run `personalclaw auth rotate-key`, or use Settings › Security. Every browser and paired device is signed out and must sign in again.**
+
 ## [0.4.6] — 2026-12-16
 
 Four pages open what you pick beside their lists. Needs you, Files, the Library and Workflows keep their list in view and slide the item you open out beside it, and each project on the Projects list is a card. Dialogs settle without bouncing, and an Android build made from a checkout installs beside the release app.
