@@ -640,12 +640,20 @@ def _own_runtime(libc, scratch, folders):
     *folders* that is there, found by the bind itself: the command reaches no socket another
     program keeps there (the session bus, Wayland, the key agents, Podman) and keeps its own
     runtime files in the launch's folder. It comes after every bind whose source is the launch's
-    scratch, which may be in one. One out of the command's reach (:func:`_shut_to_us`) is left;
-    any other that is there but cannot be covered stops the command."""
-    for folder in folders:
-        own = tempfile.mkdtemp(dir=scratch)
-        if libc.mount(own.encode(), folder.encode(), None, _MS_BIND, None) != 0:
-            err = ctypes.get_errno()
+    scratch, which may be in one: so each folder of the launch's is made first and bound through a
+    descriptor, and one spelled two ways (WSL2 has ended ``$XDG_RUNTIME_DIR`` in a slash) is one.
+    One out of the command's reach (:func:`_shut_to_us`) is left; any other that is there but
+    cannot be covered stops the command."""
+    covers = {}
+    for folder in map(os.path.realpath, folders):
+        if folder not in covers:
+            own = tempfile.mkdtemp(dir=scratch)
+            covers[folder] = os.open(own, os.O_RDONLY | os.O_DIRECTORY)
+    for folder, own in covers.items():
+        failed = libc.mount(f"/proc/self/fd/{own}".encode(), folder.encode(), None, _MS_BIND, None)
+        err = ctypes.get_errno()
+        os.close(own)
+        if failed:
             if err in (errno.ENOENT, errno.ENOTDIR) or err == errno.EACCES and _shut_to_us(folder):
                 continue
             sys.exit(f"sandbox: could not cover {folder!r}: errno {err}")

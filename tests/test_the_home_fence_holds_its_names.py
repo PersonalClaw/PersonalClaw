@@ -1185,6 +1185,22 @@ def test_the_linux_launcher_leaves_a_socket_hold_that_is_not_there(homes, tmp_pa
         assert [m[1] for m in mounts].count(path) == 1, (path, mounts)
 
 
+# closest: test_the_linux_launcher_covers_tmp_the_runtime_folder_and_other_sockets; not extended because there the runtime folder has one name, and here two  # noqa: E501
+def test_the_linux_launcher_covers_a_runtime_folder_with_two_names_once(homes, tmp_path):
+    """The user's runtime folder given with a slash at its end, through a link, and as it is, is one
+    folder, covered once by an empty folder of the launch's."""
+    holds, real = _socket_holds_of_the_tests_own(tmp_path)
+    (tmp_path / "linked").symlink_to(real["runtime"])
+    holds[1] = [real["runtime"] + "/", str(tmp_path / "linked"), real["runtime"]]
+    run, mounts, runtime = _launch_under_a_recording_kernel(
+        tmp_path, "strict", fail=[], holds=holds, cwd=Path(real["work"])
+    )
+
+    assert run.returncode == 0 and run.stdout.strip() == "ran", run
+    (cover,) = [m for m in mounts if m[1] == real["runtime"]]
+    assert cover[0].startswith(runtime + os.sep) and cover[2] == _MS_BIND, cover
+
+
 # closest: test_the_linux_launcher_leaves_a_socket_hold_that_is_not_there; not extended because there nothing is there, and here a folder the bind may not enter is  # noqa: E501
 @pytest.mark.parametrize(
     "whose", ["another user's", "another user's, by a link", "this user's own"]
@@ -1448,6 +1464,25 @@ def test_linux_planted_red_with_the_holds_dropped_the_same_connect_gets_in(
         server.close()
 
     assert run.stdout.split() == ["in"], run
+
+
+# closest: test_linux_a_socket_in_each_place_the_launcher_holds_is_out_of_reach; not extended because that one plants a socket in a folder of the test's own, and this covers the one the launch's own folder is in  # noqa: E501
+@linux_only
+@pytest.mark.parametrize("first", ["/run/user/{uid}/", "/run/user"])
+def test_linux_a_command_runs_where_a_runtime_folder_holds_the_launchs_own(
+    homes, monkeypatch, first
+):
+    """``$XDG_RUNTIME_DIR`` may spell the user's runtime folder another way (WSL2 has ended it in a
+    slash) or name one above it. The launch's own folder is in there and is covered with it, and the
+    command still runs, with nothing of the real runtime folder in view."""
+    runtime = f"/run/user/{os.getuid()}"
+    if not os.path.isdir(runtime):
+        pytest.skip("this user has no runtime folder here")
+    holds = ["", [first.format(uid=os.getuid()), runtime], [], []]
+    script = f"import os\nprint(os.path.isdir({runtime!r}) and os.listdir({runtime!r}))\n"
+    run = _python_in_the_sandbox(monkeypatch, holds, script)
+
+    assert run.returncode == 0 and run.stdout.strip() in ("[]", "False"), run
 
 
 def _mount_type(path: str) -> str:
