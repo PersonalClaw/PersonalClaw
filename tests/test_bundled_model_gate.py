@@ -48,11 +48,14 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -624,6 +627,12 @@ _DRIVE_TIMEOUT_S = 180
 #: How long the run's first fetch of the signed-off weight may take on a cold cache: 145 MB in ten
 #: minutes is 240 KB/s, below the slowest link this suite has been measured on.
 _FETCH_TIMEOUT_S = 600
+#: The seconds between two tries of that fetch while the weight's source does not answer.
+_FETCH_PAUSE_S = 60
+#: No try starts once this much of ``_FETCH_TIMEOUT_S`` is used: every try has a minute or more.
+_FETCH_LAST_START_S = 540
+#: The line ``scripts/fetch_bundled_model.py`` ends a failed download with, and its outcome.
+_FETCH_FAILED = re.compile(r"^\[fetch-bundled-model\] FAIL: \[([^\]]*)\]", re.MULTILINE)
 #: What a test that drives the signed-off weight may take: that first fetch, then the drive, with a
 #: minute to check the copy. A run that already holds the copy reads it, and takes seconds.
 _WEIGHT_TEST_TIMEOUT_S = _FETCH_TIMEOUT_S + _DRIVE_TIMEOUT_S + 60
@@ -647,6 +656,58 @@ def _run_drive(*options: str) -> tuple[int, dict[str, object]]:
     return proc.returncode, json.loads(proc.stdout)
 
 
+def _checked_weight(
+    home: Path,
+    declaration: BundleDeclaration,
+    *,
+    script: Path = _FETCH,
+    pause: Callable[[float], object] = time.sleep,
+    now: Callable[[], float] = time.monotonic,
+) -> Path:
+    """The weight in *home*, checked against *declaration*, and fetched there first when it is not
+    there yet.
+
+    A fetch whose source does not answer (``DOWNLOAD_UNREACHABLE``) says nothing about the weight,
+    so it is tried again every ``_FETCH_PAUSE_S`` until ``_FETCH_LAST_START_S``. Any other answer is
+    about the weight or this machine and is red at once: a wrong digest is never fetched again in
+    the hope of another. A try that runs out of time is red too, even if the weight is there by
+    then. A red names each try and what it said.
+    """
+    weight = home / declaration.artifact
+    said = ""
+    if not rail.verify_download(weight, declaration).ok:
+        home.mkdir(parents=True, exist_ok=True)
+        start, tried = now(), 0
+        while True:
+            tried += 1
+            try:
+                proc = subprocess.run(
+                    [sys.executable, str(script)],
+                    env={**os.environ, "PERSONALCLAW_HOME": str(home)},
+                    capture_output=True,
+                    timeout=_FETCH_TIMEOUT_S - (now() - start),
+                )
+            except subprocess.TimeoutExpired as late:
+                said += f"\ntry {tried} of the fetch did not end in its {late.timeout:.0f} s\n"
+                heard = b"".join(out for out in (late.stdout, late.stderr) if out)
+                said += heard.decode(errors="replace")
+                raise AssertionError(f"the weight at {weight} was not fetched{said}") from late
+            errors = proc.stderr.decode(errors="replace")
+            said += f"\ntry {tried} of the fetch said (exit {proc.returncode}):\n"
+            said += proc.stdout.decode(errors="replace") + errors
+            failed = _FETCH_FAILED.search(errors)
+            if failed is None or failed.group(1) != rail.DOWNLOAD_UNREACHABLE:
+                break
+            used = now() - start
+            if used + _FETCH_PAUSE_S >= _FETCH_LAST_START_S:
+                said += f"no further try: {used:.0f} of {_FETCH_TIMEOUT_S} s are used"
+                break
+            pause(_FETCH_PAUSE_S)
+    verdict = rail.verify_download(weight, declaration)
+    assert verdict.ok, f"the run's copy of the weight at {weight}: {verdict.detail}{said}"
+    return weight
+
+
 @pytest.fixture(scope="module")
 def signed_off_weight(request: pytest.FixtureRequest) -> Path:
     """The signed-off weight, from the run's own copy, checked against the record's size and digest.
@@ -659,26 +720,12 @@ def signed_off_weight(request: pytest.FixtureRequest) -> Path:
 
     A missing copy is fetched, never skipped: the weight-present arm is precisely the arm the
     zero-config floor is about, and a skip on a runner without the copy would silently retire it.
+    A source that does not answer is asked again (``_checked_weight``).
     Only the tests here ask for it, so a run of other files never starts the download.
     """
     declaration = repo_declaration(_REPO_ROOT)
     assert declaration is not None, f"no bundled model is signed off in {rail.DECLARATION_RELPATH}"
-    home = tool_homes.downloads(request.config, tool_homes.WEIGHT)
-    weight = home / declaration.artifact
-    fetched = ""
-    if not rail.verify_download(weight, declaration).ok:
-        home.mkdir(parents=True, exist_ok=True)
-        proc = subprocess.run(
-            [sys.executable, str(_FETCH)],
-            env={**os.environ, "PERSONALCLAW_HOME": str(home)},
-            capture_output=True,
-            text=True,
-            timeout=_FETCH_TIMEOUT_S,
-        )
-        fetched = f"\nthe fetch said (exit {proc.returncode}):\n{proc.stdout}{proc.stderr}"
-    verdict = rail.verify_download(weight, declaration)
-    assert verdict.ok, f"the run's copy of the weight at {weight}: {verdict.detail}{fetched}"
-    return weight
+    return _checked_weight(tool_homes.downloads(request.config, tool_homes.WEIGHT), declaration)
 
 
 @pytest.fixture(scope="module")
@@ -732,6 +779,114 @@ def test_the_drive_writes_no_credential_and_no_provider_row(drive_on_the_weight)
     assert obs["credential_written"] is False, obs
     assert obs["providers_persisted"] is False, obs
     assert ".env" not in obs["home_entries_after"], obs["home_entries_after"]
+
+
+#: Stands in for the fetch script: each run takes the next line of its home's ``answers``. ``good``
+#: puts the signed-off bytes in place; any other is the outcome the run ends with, on the script's
+#: own line, whose text names ``[unreachable]`` whatever the outcome.
+_FETCH_STAND_IN = """\
+import os
+import sys
+from pathlib import Path
+
+home = Path(os.environ["PERSONALCLAW_HOME"])
+answer, *rest = (home / "answers").read_text().splitlines()
+(home / "answers").write_text("\\n".join(rest))
+if answer != "good":
+    print(f"[fetch-bundled-model] FAIL: [{answer}] not [unreachable]", file=sys.stderr)
+    sys.exit(1)
+(home / "example.gguf").write_bytes(b"signed off")
+print("[fetch-bundled-model] OK")
+"""
+
+
+class _Fetch:
+    """``_checked_weight`` over a small signed-off file and a stand-in for the fetch script whose
+    runs give *answers* in turn. No pause waits: ``pauses`` keeps each one asked for, and the clock
+    moves by it, and by *took* seconds a run."""
+
+    def __init__(self, tmp_path: Path, *answers: str, took: float = 0) -> None:
+        self.home, self.script = tmp_path / "home", tmp_path / "fetch_stand_in.py"
+        self.home.mkdir()
+        (self.home / "answers").write_text("\n".join(answers), encoding="utf-8")
+        self.script.write_text(_FETCH_STAND_IN, encoding="utf-8")
+        self.answers, self.took = len(answers), took
+        self.pauses: list[float] = []
+
+    def runs(self) -> int:
+        left = (self.home / "answers").read_text(encoding="utf-8").splitlines()
+        return self.answers - len(left)
+
+    def weight(self) -> Path:
+        digest = hashlib.sha256(b"signed off").hexdigest()
+        return _checked_weight(
+            self.home,
+            _declared(artifact="example.gguf", sha256=digest, size_bytes=10),
+            script=self.script,
+            pause=self.pauses.append,
+            now=lambda: sum(self.pauses) + self.took * self.runs(),
+        )
+
+    def red(self) -> str:
+        with pytest.raises(AssertionError) as red:
+            self.weight()
+        return str(red.value)
+
+
+def test_a_fetch_whose_source_does_not_answer_is_tried_again(tmp_path: Path) -> None:
+    # closest: test_a_copy_that_is_not_the_signed_off_file_is_refused_as_its_download_would_be; not extended: that is the drive's download, this the fetch of the run's copy  # noqa: E501
+    fetch = _Fetch(tmp_path, *[rail.DOWNLOAD_UNREACHABLE] * 2, "good")
+    assert fetch.weight().read_bytes() == b"signed off"
+    assert fetch.runs() == 3 and fetch.pauses == [60, 60]
+
+
+def test_a_source_that_never_answers_is_red_when_the_time_is_used_and_names_each_try(
+    tmp_path: Path,
+) -> None:
+    # closest: test_a_fetch_whose_source_does_not_answer_is_tried_again; not extended: its last try is good  # noqa: E501
+    tries = len(range(0, _FETCH_LAST_START_S, 30 + _FETCH_PAUSE_S))
+    fetch = _Fetch(tmp_path, *[rail.DOWNLOAD_UNREACHABLE] * tries, "good", took=30)
+    said = fetch.red()
+    for tried in range(1, tries + 1):
+        assert f"try {tried} of the fetch said (exit 1):\n" in said, said
+    assert said.count(f"[fetch-bundled-model] FAIL: [{rail.DOWNLOAD_UNREACHABLE}]") == tries, said
+    assert fetch.runs() == tries and fetch.pauses == [_FETCH_PAUSE_S] * (tries - 1)
+
+
+def test_any_other_answer_of_the_fetch_is_red_after_one_try(tmp_path: Path) -> None:
+    """A wrong digest is the fetch's verdict on the file, though its words name another outcome."""
+    # closest: test_a_source_that_never_answers_is_red_when_the_time_is_used_and_names_each_try; not extended: its answers are all tried again  # noqa: E501
+    fetch = _Fetch(tmp_path, rail.DOWNLOAD_DIGEST_MISMATCH, "good")
+    assert f"FAIL: [{rail.DOWNLOAD_DIGEST_MISMATCH}]" in fetch.red()
+    assert fetch.runs() == 1 and fetch.pauses == []
+
+
+def test_no_try_starts_after_the_fetchs_last_start(tmp_path: Path) -> None:
+    # closest: test_a_source_that_never_answers_is_red_when_the_time_is_used_and_names_each_try; not extended: its tries are short, this one alone leaves no time for another  # noqa: E501
+    fetch = _Fetch(tmp_path, rail.DOWNLOAD_UNREACHABLE, "good", took=480)
+    assert "no further try: 480 of 600 s are used" in fetch.red()
+    assert fetch.runs() == 1 and fetch.pauses == []
+
+
+def test_a_try_that_runs_out_of_time_is_red_though_the_weight_is_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second try has what is left of the 600 s, and its red says how far it came."""
+    # closest: test_a_source_that_never_answers_is_red_when_the_time_is_used_and_names_each_try; not extended: each of its tries ends by itself  # noqa: E501
+    fetch = _Fetch(tmp_path, rail.DOWNLOAD_UNREACHABLE, took=30)
+    run = subprocess.run
+
+    def second_hangs(
+        args: list[str], *, env: dict[str, str], capture_output: bool, timeout: float
+    ) -> subprocess.CompletedProcess[bytes]:
+        if fetch.runs() == 0:
+            return run(args, env=env, capture_output=capture_output, timeout=timeout)
+        (fetch.home / "example.gguf").write_bytes(b"signed off")
+        raise subprocess.TimeoutExpired(args, timeout, b"90% of the file\n")
+
+    monkeypatch.setattr(subprocess, "run", second_hangs)
+    said = fetch.red()
+    assert "try 2 of the fetch did not end in its 510 s\n90% of the file" in said, said
 
 
 def test_a_copy_that_is_not_the_signed_off_file_is_refused_as_its_download_would_be(
