@@ -316,14 +316,15 @@ def test_a_workspace_file_is_a_source_however_the_workspace_was_chosen(
     places, provider, monkeypatch, how
 ):
     """The workspace is wherever the owner chose it, the default one included, which is made the
-    first time something asks for it. A file in it is a live pointer in each case."""
+    first time something asks for it. A file in it is a live pointer in each case. One named in
+    the home is under a name a sandbox is shown (``sandbox.home_view_admits``)."""
     from personalclaw.config.loader import workspace_root
 
     home, ws, _outside = places
     monkeypatch.delenv("PERSONALCLAW_WORKSPACE")
     chosen = {
         "the default one": home / "workspace",
-        "named in the home": home / "ws",
+        "named in the home": home / "workspace" / "named",
         "named outside it": ws,
         "the one setup saved": ws.parent / "saved",
     }[how]

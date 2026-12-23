@@ -294,11 +294,13 @@ class _Opener:
             said: dict[str, Any] = {"status": "ok", "home_id": HOME_ID}
             if self.answers == ANOTHER_HOME:
                 said["home_id"] = "0123456789abcdef"
-            if self.answers in (THIS_HOME, ANOTHER_HOME):
-                said["proof"] = home_gateway.gateway_proof(SECRET, nonce, PORT, address="127.0.0.1")
-            elif self.answers == WRONG_PROOF:
-                said["proof"] = home_gateway.gateway_proof(
-                    "not this home's secret", nonce, PORT, address="127.0.0.1"
+            if self.answers in (THIS_HOME, ANOTHER_HOME, WRONG_PROOF):
+                said["internal_proof"] = home_gateway.gateway_proof(
+                    "not this home's secret" if self.answers == WRONG_PROOF else SECRET,
+                    nonce,
+                    PORT,
+                    address="127.0.0.1",
+                    context=home_gateway.INTERNAL_PROOF_CONTEXT,
                 )
             return _Answer(json.dumps(said).encode())
         self.sent.append((url, dict(request.header_items())))

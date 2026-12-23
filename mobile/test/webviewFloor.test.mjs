@@ -275,8 +275,21 @@ function parseText(name, text) {
   return { source, diagnostics: source.parseDiagnostics }
 }
 
+/** A page's `html` less its comments, each from `<!--` to the next `-->`. */
+function withoutComments(html) {
+  let kept = ''
+  let at = 0
+  for (let open = html.indexOf('<!--'); open !== -1; open = html.indexOf('<!--', at)) {
+    const close = html.indexOf('-->', open)
+    assert.notEqual(close, -1, 'every comment in a page is closed')
+    kept += html.slice(at, open)
+    at = close + '-->'.length
+  }
+  return kept + html.slice(at)
+}
+
 const parse = (name) => parseText(name, readFileSync(join(WWW, name), 'utf8'))
-const page = (name) => readFileSync(join(WWW, name), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+const page = (name) => withoutComments(readFileSync(join(WWW, name), 'utf8'))
 const styles = (name) => readFileSync(join(WWW, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 const where = (source, node) => `${source.fileName}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`
@@ -515,7 +528,7 @@ test('the WebView floor is the one capacitor.config.json declares, and Capacitor
   assert.match(capConfig,
     /minWebViewVersion = JSONUtils\.getInt\(configJSON, "android\.minWebViewVersion", DEFAULT_ANDROID_WEBVIEW_VERSION\);/,
     'Capacitor reads the floor from that key, so its "System WebView is not supported" log names this floor')
-  const scripts = [...page('index.html').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+  const scripts = [...page('index.html').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
   assert.deepEqual(scripts.map(([, attributes]) => attributes.trim()), ['src="shell/notice.js"', 'type="module" src="shell/boot.mjs"'],
     'two scripts, in this order: the classic notice for a WebView below the floor, then the shell\'s ' +
     'module, with no async or defer, so it runs before `load` or not at all')

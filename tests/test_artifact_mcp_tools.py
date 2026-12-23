@@ -139,10 +139,10 @@ class TestArtifactMcpTools:
         assert wired.list() == []
 
     def test_save_redacts_listing_name(self, wired) -> None:
-        secret = "AKIAIOSFODNN7EXAMPLE"
-        _call_tool("artifact_save", {"name": f"key {secret}", "content": "x", "kind": "text"})
+        sample = "AKIAIOSFODNN7EXAMPLE"
+        _call_tool("artifact_save", {"name": f"key {sample}", "content": "x", "kind": "text"})
         out = _call_tool("artifact_list", {})
-        assert secret not in out
+        assert sample not in out
 
     def test_invalid_kind_rejected_by_schema(self, wired) -> None:
         # Schema enum rejects unknown kinds at the validation layer.

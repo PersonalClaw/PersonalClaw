@@ -513,7 +513,7 @@ launcher = types.ModuleType("launcher_under_test")
 launcher.open = _open
 exec(compile(open(cfg["script"]).read(), cfg["script"], "exec"), launcher.__dict__)
 launcher.RUNTIME_DIRS = cfg["runtime_dirs"]
-launcher.PRIVATE_TMP, launcher.RUNTIME_FOLDERS = "", []
+launcher.PRIVATE_TMP, launcher.RUNTIME_FOLDERS, launcher.HELD_FOLDERS = "", [], []
 launcher.DAEMON_SOCKETS, launcher.SOCKET_FOLDERS = cfg["sockets"]
 launcher._home_device = lambda: None
 sys.argv = [cfg["script"], *cfg["argv"]]

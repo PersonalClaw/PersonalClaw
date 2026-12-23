@@ -164,6 +164,7 @@ def test_backend_start_hands_reader_the_shared_dir_env(tmp_path, monkeypatch):
     class _FakeProc:
         def __init__(self):
             self.pid = 4444
+            self.stdin = None
 
         def poll(self):
             return None
