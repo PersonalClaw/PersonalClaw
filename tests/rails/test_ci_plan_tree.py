@@ -352,6 +352,8 @@ def test_an_overrides_path_plans_what_it_says(path: str) -> None:
 _WHOLE_TIER_FOLDERS = (".github/workflows/", ".github/actions/", "tools/ci/", "deploy/docker/")
 
 
+# One plan for each tracked file of the folder: half the usual limit even on a quick machine.
+@pytest.mark.timeout(120)
 @pytest.mark.parametrize("folder", _WHOLE_TIER_FOLDERS)
 def test_every_tracked_file_under_a_whole_tier_folder_plans_the_whole_tier(folder: str) -> None:
     under = [p for p in _tracked() if p.startswith(folder)]
