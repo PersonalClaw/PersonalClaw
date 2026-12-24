@@ -42,7 +42,7 @@ the other three.
 
 ⚠️  AND A RATCHET THAT REDS ORDINARY MAINTENANCE IS AN OUTAGE, NOT A GATE. The size ratchet
     counts HOW MANY files are giant; it does not freeze each giant's exact length. Decay is a new
-    2,900-line module appearing — not three lines added to the module that, by construction, gets
+    3,000-line module appearing — not three lines added to the module that, by construction, gets
     maintained most (three of the config round-trip's five points live in
     ``config/loader.py``, the largest file in the repo). A ratchet that turned a boolean config
     toggle into "split a 5,447-line file first" is the gate people route around, which is exactly
@@ -97,7 +97,8 @@ the other three.
     which means the boundary has stopped sitting at a gap. When that happens: measure the whole
     distribution, pick the boundary at a real gap, and record the measured table plus the
     reasoning beside SIZE_WATCH_BAND_LINES — 2500 -> 2800 on 2026-08-21 is the
-    worked example, and 2800 -> 2900 on 2026-11-19 the second.
+    worked example, 2800 -> 2900 on 2026-11-19 the second, and 2900 -> 3000 on 2026-12-23 the
+    third.
 
     It is FORBIDDEN to move the band in response to a population RISE. That is a counter, the
     forbidden-to-raise rule owns it, and widening the band to make a new giant disappear is the
@@ -342,7 +343,29 @@ class Scan:
 # off the 18 files in [2600, 2800) for nothing, since the band holds the same 8 files all the way
 # to 3500. The shrink margin is now wide: the band's smallest member is ``chat_handlers.py`` at
 # 3562, 662 lines above the boundary, against 2026-08-21's 8.
-SIZE_WATCH_BAND_LINES = 2900
+#
+# RE-MEASURED 2026-12-23 over 1655 production files. The trigger is the cliff rail itself:
+# ``sandbox.py`` grew from 2800 to 2832, which leaves the 2900 band 68 lines of headroom, under the
+# rail's 100. The population is 7, one fewer than at the move before, so this move answers no rise
+# either, and the forbidden-to-raise rule does not reach it:
+#
+#     band   population   largest non-member          headroom
+#     2900         7       2832  sandbox.py                68   <- the cliff that forced this move
+#     3000         7       2832  sandbox.py               168   <- CHOSEN
+#     3100         7       2832  sandbox.py               268
+#     3200         7       2832  sandbox.py               368
+#     3300         7       2832  sandbox.py               468
+#
+# (The population is 7 at every boundary from 2833 to 3798, the length of ``chat_handlers.py``, the
+# band's smallest member.) 3000 is the first step that clears the rail, and it keeps the most
+# pressure on the 20 files in [2600, 2900): every 100 lines above it takes some off for nothing,
+# since the band holds the same 7 files.
+#
+# KNOWN COST: 168 lines are 1.7x the rail's floor, where the moves before left 2.17x and 2x, so the
+# rail is nearer than after either of them. And each of those 20 files may grow 100 lines further
+# than before until it reds. ``sandbox.py`` is due to be split, and the band is not moved again for
+# it. This is the third move of the band, and the second in five weeks.
+SIZE_WATCH_BAND_LINES = 3000
 
 # The absolute per-file ceiling. FORBIDDEN TO RAISE.
 #
@@ -381,19 +404,22 @@ _SIZE_RATIONALE = (
     "measured max of 5447 on purpose — pinned AT the max it would give the repo's most-"
     "maintained file zero headroom and turn a boolean config toggle into a mandatory 5,447-line "
     "split, which is the gate people route around. (2) The WATCH-BAND POPULATION is the honest "
-    "decay signal: how MANY files are giant, shrink-only. A file ENTERING the 2900-line band "
-    "reds (8 -> 9); splitting one is how you go green (8 -> 7). Growth WITHIN the band, below "
+    "decay signal: how MANY files are giant, shrink-only. A file ENTERING the 3000-line band "
+    "reds (7 -> 8); splitting one is how you go green (7 -> 6). Growth WITHIN the band, below "
     "the ceiling, is ordinary maintenance of the files that by construction get maintained most, "
     "and is deliberately NOT a violation. Everything below the band is unconstrained except by "
-    "the ceiling: routine work is untaxed, and the count is what has to come down. WHY 2900 AND "
-    "NOT A ROUND NUMBER: the boundary has to sit at a real gap, and this repo has proved it twice. "
+    "the ceiling: routine work is untaxed, and the count is what has to come down. WHY 3000: the "
+    "boundary has to sit at a real gap, not at a round number for its own sake, and this repo has "
+    "proved it three times. "
     "Within three days of the first band, agents/native/builtin_tools.py grew ~233 lines (one "
     "change added 122) to 2467, leaving the original 2500 band 33 lines of headroom, and the band "
     "moved to 2800; by 2026-11-19 three files had grown to 2700, leaving 2800 exactly the cliff "
-    "rail's 100-line floor (#5855). 2900 sits in the 862-line gap between those three (2700) and "
-    "chat_handlers.py (3562): 200 lines of headroom, 2x the floor, as 2800's 217 was. It leaves "
-    "the 18 files between 2600 and 2800 OUTSIDE the band, where crossing 2900 reds them; inside "
-    "it they would be grandfathered members, free to grow to the ceiling unchallenged. Both "
+    "rail's 100-line floor (#5855), and it moved to 2900; on 2026-12-23 sandbox.py had grown to "
+    "2832, leaving 2900 only 68. 3000 sits in the 966-line gap between sandbox.py (2832) and "
+    "chat_handlers.py (3798): 168 lines of headroom, 1.7x the floor. It leaves "
+    "the 20 files between 2600 and 2900 OUTSIDE the band, where crossing 3000 reds them; inside "
+    "it they would be grandfathered members, free to grow to the ceiling unchallenged. sandbox.py "
+    "is due to be split, and the band is not moved again for it. All three "
     "moves' measured distributions are recorded beside SIZE_WATCH_BAND_LINES."
 )
 

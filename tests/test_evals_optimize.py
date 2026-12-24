@@ -1358,6 +1358,23 @@ class TestCli:
         payload = json.loads(capsys.readouterr().out)
         assert payload["ok"] is False and "budget_usd" in payload["error"]
 
+    def test_main_names_an_error_nobody_expected_and_keeps_its_traceback(
+        self, capsys, monkeypatch
+    ) -> None:
+        import io
+
+        def broken(_payload):
+            raise RuntimeError("nobody expected this")
+
+        monkeypatch.setitem(optimize.COMMANDS, "preflight", broken)
+        assert optimize.main(["preflight"], stdin=io.StringIO("{}")) == 1
+        printed = capsys.readouterr()
+        assert json.loads(printed.out) == {
+            "ok": False,
+            "error": "RuntimeError: nobody expected this",
+        }
+        assert "Traceback" in printed.err
+
 
 class TestTheScoringStep:
     """``score_step``, as the ``optimize-score`` action runs it in the gateway: the cheap refusals

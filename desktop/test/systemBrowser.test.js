@@ -247,9 +247,8 @@ describe("main.js wires these doors and asks the OS nowhere else", () => {
   const MAIN = stripComments(fs.readFileSync(path.join(ROOT, "main.js"), "utf8"));
   const MODULE = stripComments(fs.readFileSync(path.join(ROOT, "systemBrowser.js"), "utf8"));
 
-  it("the view's window handler, its navigation guard and the bridge's channel are this module's", () => {
-    assert.match(MAIN, /setWindowOpenHandler\(windowOpenHandler\(\{ allowedOrigin, systemBrowser \}\)\)/);
-    assert.match(MAIN, /const guardNavigation = navigationGuard\(\{ allowedOrigin, systemBrowser,/);
+  it("the view's window handler and navigation guard (`guardPage`) and the bridge's channel are this module's", () => {
+    assert.match(MAIN, /^ {2}guardPage\(view\.webContents, \{ allowedOrigin, systemBrowser,/m);
     assert.match(MAIN, /registerSystemBrowserIpc\(ipcMain, systemBrowser, IPC_CHANNELS\)/);
   });
 

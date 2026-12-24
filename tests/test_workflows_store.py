@@ -11,10 +11,14 @@ one lost event into a lost run.
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from personalclaw.sqlite_compat import sqlite3
 from personalclaw.workflows import store as st
 from personalclaw.workflows.models import (
     InstanceState,
@@ -274,6 +278,67 @@ class TestQueries:
         st.create(_run(workflow_name="quiet"))
         assert st.count_for_def("noisy") == 3
         assert st.count_for_def("absent") == 0
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into any folder")
+class TestAHomeThatIsOnlyRead:
+    """What a step's own command meets in the sandbox: it reads the runs and may write nothing
+    beside them, where a search over a workflow's runs ended at its first step."""
+
+    @pytest.fixture
+    def sealed(self, isolated: Path):
+        st.create(_run(workflow_name="noisy"))
+        st.create(_run(workflow_name="noisy"))
+        folder = isolated / "workflows"
+
+        def seal() -> None:
+            for path in folder.glob("runs.db*"):
+                path.chmod(0o400)
+            folder.chmod(0o500)
+
+        yield seal
+        folder.chmod(0o755)
+        for path in folder.glob("runs.db*"):
+            path.chmod(0o644)
+
+    def test_the_runs_are_read_and_a_change_is_refused(self, sealed) -> None:
+        assert not list(st.workflows_dir().glob("runs.db-*")), "nobody has it open"
+        sealed()
+        rows, total = st.list_runs(workflow_name="noisy")
+        assert len(rows) == total == 2
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            st.delete(rows[0].id)
+        assert st.list_runs()[1] == 2
+
+    def test_a_home_copied_without_its_write_bits_is_written_again(self, isolated: Path) -> None:
+        """The control: what only lost its owner's write bit gets it back, and the runs go on."""
+        st.create(_run(workflow_name="noisy"))
+        (isolated / "workflows" / "runs.db").chmod(0o444)
+        (isolated / "workflows").chmod(0o555)
+        st.create(_run(workflow_name="noisy"))
+        assert st.list_runs(workflow_name="noisy")[1] == 2
+
+    def test_a_run_the_gateway_has_only_in_its_wal_is_read_too(self, sealed, isolated) -> None:
+        gateway = st._connect()
+        try:
+            st.create(_run(workflow_name="noisy"))
+            assert (st.workflows_dir() / "runs.db-wal").stat().st_size, "the third is in the WAL"
+            sealed()
+            # In a process of its own, as the command is: one process shares its own open files.
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "from personalclaw.workflows import store; print(store.list_runs()[1])",
+                ],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PERSONALCLAW_HOME": str(isolated)},
+                timeout=120,
+            )
+        finally:
+            gateway.close()
+        assert (done.stdout.strip(), done.returncode) == ("3", 0), done.stderr
 
 
 class TestRunDirectory:

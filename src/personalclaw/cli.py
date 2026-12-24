@@ -27,9 +27,11 @@ _ensure_ssl_certs()
 import argparse
 import asyncio
 import contextlib
+import errno
 import io
 import logging
 import os
+import stat
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -143,7 +145,8 @@ def _resolve_gateway_args(args: argparse.Namespace) -> dict:
 # * the eval family builds real chat/embedding providers;
 # * ``consolidate`` runs model extraction and embeds what it stores;
 # * ``learn`` / ``memory`` size their vector store by probing the bound embedding model;
-# * ``doctor``'s Provider Health lists the registry, which is empty until this runs.
+# * ``doctor``'s Provider Health lists the registry, which is empty until this runs (``--paths``
+#   lists folders alone, and an agent asks it from its sandbox, where no app can be set up).
 #
 # Excluded: ``eval-harvest`` (reads terminal runs, resolves no live provider) and the gateway
 # clients ``chat`` / ``run`` / ``spawn``, whose turns resolve inside the gateway.
@@ -161,6 +164,14 @@ _PROVIDER_BOOTSTRAP_COMMANDS = frozenset(
         "doctor",
     }
 )
+
+
+def _sets_up_apps(args: argparse.Namespace) -> bool:
+    """Whether this command resolves a model here, so the installed apps are set up first.
+    ``doctor --paths`` lists folders alone."""
+    only_paths = args.command == "doctor" and getattr(args, "paths", False)
+    return args.command in _PROVIDER_BOOTSTRAP_COMMANDS and not only_paths
+
 
 #: Subcommands that ``--help`` must never mention: machine-facing entry points a human
 #: never types. Register them with :func:`_add_hidden_parser`, never by hand.
@@ -1990,6 +2001,69 @@ class _TerminalStream:
         return getattr(self._stream, name)
 
 
+#: What a command that a sandbox refused says, on stderr with exit 1.
+_WRITES_THE_SECURITY_LOG = (
+    "This command writes to PersonalClaw's security log, which it can't do inside the sandbox. "
+    "Run it in your own terminal."
+)
+_NEEDS_ITS_OWN_FILES = (
+    "This command needs files that PersonalClaw keeps for itself, which it can't open inside the "
+    "sandbox. Run it in your own terminal."
+)
+
+
+def _home_is_only_read() -> bool:
+    """Whether this process may write nothing at the top of the PersonalClaw home: a command in a
+    sandbox, which reads the home and writes a few places in it."""
+    home = config_dir()
+    try:
+        mode = home.stat().st_mode
+    except OSError:
+        return False
+    # A folder that lost its owner's write bit is a fault to be seen; in a sandbox the bit stands.
+    return stat.S_ISDIR(mode) and bool(mode & stat.S_IWUSR) and not os.access(home, os.W_OK)
+
+
+#: The commands that would find out too late that a sandbox refuses them, with what each says: those
+#: that open the home's memory, which loads the apps first; footprint, which would measure what the
+#: sandbox is shown; and those that act on the gateway before they open the log.
+_REFUSED_BEFORE_THEY_START = {
+    **dict.fromkeys(("consolidate", "footprint", "learn", "memory"), _NEEDS_ITS_OWN_FILES),
+    **dict.fromkeys(("restart", "service", "stop"), _WRITES_THE_SECURITY_LOG),
+}
+
+
+def _refuse_in_a_sandbox(args: argparse.Namespace) -> None:
+    """End a command of :data:`_REFUSED_BEFORE_THEY_START` in a sandbox before it does anything:
+    said, and exit 1. ``service status`` only reads."""
+    sentence = _REFUSED_BEFORE_THEY_START.get(args.command)
+    if not sentence or getattr(args, "service_action", "") == "status" or not _home_is_only_read():
+        return
+    print(sentence, file=sys.stderr)
+    sys.exit(1)
+
+
+def _what_a_sandbox_refused(exc: BaseException) -> str:
+    """What to say of *exc* when it is a sandbox keeping this command from a file of the home's:
+    the refusal is meant, and a traceback says neither that nor where the command does run. ``""``
+    for any other error, and wherever the home may be written."""
+    from personalclaw.sel import AuditKeyUnusable
+    from personalclaw.sqlite_compat import refused_its_files, sqlite3
+
+    if not _home_is_only_read():
+        return ""
+    if isinstance(exc, AuditKeyUnusable):
+        return _WRITES_THE_SECURITY_LOG
+    if isinstance(exc, OSError):
+        refused = exc.errno in (errno.EPERM, errno.EACCES, errno.EROFS)
+        at = os.path.realpath(os.fsdecode(exc.filename)) if exc.filename else ""
+        home = os.path.realpath(config_dir())
+        return _NEEDS_ITS_OWN_FILES if refused and at.startswith(home + os.sep) else ""
+    if isinstance(exc, sqlite3.OperationalError) and refused_its_files(exc):
+        return _NEEDS_ITS_OWN_FILES
+    return ""
+
+
 def _log_what_nothing_caught() -> None:
     """An exception nothing caught, in a thread or in the command itself, and one Python could not
     raise (``sys.unraisablehook``) are logged through the log's sinks (masked, and written as
@@ -2010,6 +2084,16 @@ def _log_what_nothing_caught() -> None:
     def command_stopped(exc_type: Any, exc_value: Any, exc_traceback: Any) -> None:
         if issubclass(exc_type, KeyboardInterrupt):
             sys.__excepthook__(exc_type, exc_value, exc_traceback)
+            return
+        try:
+            refused = _what_a_sandbox_refused(exc_value)
+        except Exception:  # noqa: BLE001 - the error itself is still said
+            refused = ""
+        if refused:
+            logging.getLogger("personalclaw").debug(
+                "the sandbox refused the command", exc_info=(exc_type, exc_value, exc_traceback)
+            )
+            print(refused, file=sys.stderr)
             return
         logging.getLogger("personalclaw").critical(
             "an error nothing caught ended the command",
@@ -2185,7 +2269,13 @@ def main() -> None:
     # rule for what every sink shows), attached before the config is read so its warnings reach
     # both. An app loaded later is shown the moment its code loads: nothing here names one.
     log_sinks.attach(_console_log_handler())
-    log_sinks.attach(_gateway_log_handler(config_dir() / "gateway.log"))
+    try:
+        log_sinks.attach(_gateway_log_handler(config_dir() / "gateway.log"))
+    except OSError:
+        # A command in a sandbox reads the home and writes nothing at its top, so not this file: it
+        # logs to the console alone. A gateway that cannot write its log says so and ends.
+        if args.command == "gateway":
+            raise
     _log_what_nothing_caught()
     # The --verbose flag takes precedence, otherwise the persisted log_level from config.
     if args.verbose >= 2:
@@ -2205,13 +2295,15 @@ def main() -> None:
     for _noisy in ("slack_sdk", "aiohttp", "urllib3", "asyncio"):
         logging.getLogger(_noisy).setLevel(logging.WARNING)
 
+    _refuse_in_a_sandbox(args)
+
     # App-contributed providers (every model provider, the bundled default model included)
     # register only when their app module is imported — work the gateway does at boot but a
     # standalone CLI process otherwise never does, leaving its provider registry empty. Each
     # command in `_PROVIDER_BOOTSTRAP_COMMANDS` resolves a model in this process (the set's
     # comment says which, and why), so it bootstraps the installed provider apps the same way
     # the gateway does — or an app-provided model reads as unregistered.
-    if args.command in _PROVIDER_BOOTSTRAP_COMMANDS:
+    if _sets_up_apps(args):
         from personalclaw.providers.loader import bootstrap_cli_providers
 
         # An app that prints as it is imported must not reach this command's stdout, which may

@@ -623,9 +623,12 @@ describe("the host-moved guard has a live caller", () => {
 describe("the view cannot leave the origin the user confirmed", () => {
   it("guards both `will-navigate` and `will-redirect`", () => {
     // `will-navigate` covers a link or a `location` assignment; `will-redirect` covers a server 3xx,
-    // which is the shape the SSRF guidance singles out.
-    assert.match(MAIN, /on\("will-navigate", guardNavigation\)/);
-    assert.match(MAIN, /on\("will-redirect", guardNavigation\)/);
+    // which is the shape the SSRF guidance singles out. `guardPage` sets both, on the view and on
+    // every window that comes of it (`aWindowAPageOpensStaysOnTheGateway.test.js` drives them).
+    assert.match(MAIN, /guardPage\(view\.webContents, \{ allowedOrigin, systemBrowser,/);
+    const guards = require("node:fs").readFileSync(require.resolve("../systemBrowser"), "utf8");
+    assert.match(guards, /on\("will-navigate", guardNavigation\)/);
+    assert.match(guards, /on\("will-redirect", guardNavigation\)/);
   });
 
   it("compares against the ACTIVE origin, so a paired gateway's own links still work", () => {

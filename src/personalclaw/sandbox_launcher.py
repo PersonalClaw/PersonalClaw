@@ -1030,6 +1030,24 @@ def main():
             ):
                 sys.exit(f"sandbox: could not fence memory: errno {{ctypes.get_errno()}}")
 
+        # This folder says who may sign in to this computer and with what (`owner_only.SSH_FOLDER`).
+        # Where it is there it is held as the memory folders are, at every level: bound onto itself
+        # read-only, so nothing in it is written, added or removed from in here, and as a mount
+        # point it stays where it is. What is read of it is unchanged. A link is held at the folder
+        # it leads to. One that is missing is not made here: a name that is not there cannot be
+        # held, and the screen holds it. One that cannot be held stops the command.
+        if os.path.isdir(SSH_DIR):
+            real = os.path.realpath(SSH_DIR)
+            r = real.encode()
+            if (
+                libc.mount(r, r, None, _MS_BIND | _MS_REC, None) != 0
+                or libc.mount(
+                    None, r, None, _MS_BIND | _MS_REMOUNT | _MS_RDONLY | _kept_flags(real), None
+                )
+                != 0
+            ):
+                sys.exit(f"sandbox: could not hold {{SSH_DIR!r}}: errno {{ctypes.get_errno()}}")
+
         _own_runtime(libc, scratch, RUNTIME_FOLDERS)
         try:
             os.chdir(cwd)

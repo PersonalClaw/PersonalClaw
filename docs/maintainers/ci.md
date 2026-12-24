@@ -114,7 +114,8 @@ finished, every `breadth-evidence-<sha256>` record of it downloaded and verified
 digest, naming that run and the commit's tree. Together the records must hold every attempt and,
 in the newest, every shard, none carried. Every gating leg (each OS, Python and architecture,
 random-order, security, the installer smoke, the audit and the union checks) must be green on
-every attempt. The advisory legs (`release_tag.ADVISORY_LEGS`: the next-Ubuntu canary and the two
+every attempt a runner took it on; an attempt no runner took a shard on ran nothing of it and is
+set aside for it (`release_tag._set_aside`, [below](#off-main-nothing-is-reused)). The advisory legs (`release_tag.ADVISORY_LEGS`: the next-Ubuntu canary and the two
 legs that read its suite) measure rather than gate: each must have run, and each
 red one must be owned by an open issue titled as breadth's report titles it (`breadth: <leg> is
 red`), filed by that report or a maintainer, never by anyone else, since on a public repository
@@ -2259,7 +2260,7 @@ red to come back green, or for a key to stay blind across dispatches. A release 
 the full breadth is affordable for it, so off `main` it is measured, not reconstructed.
 
 Every entry and every record names the run attempt that wrote it (`attempt`, from
-`GITHUB_RUN_ATTEMPT`). Three rules hold within one run:
+`GITHUB_RUN_ATTEMPT`). Four rules hold within one run:
 
 - **A key is held to the attempt its job last ran in.** On any rerun, on `main` too, `report`
   reads the run's jobs across every attempt (`jobs?filter=all`; each leg's job is named
@@ -2283,6 +2284,17 @@ Every entry and every record names the run attempt that wrote it (`attempt`, fro
   alone, and no attempt recorded a red. An attempt that measured a red and wrote no record
   (cancelled, a failed upload, still running) is a gap, so the run is refused rather than
   accepted on an older attempt's green.
+- **An attempt no runner took a shard on is set aside for it.** GitHub can end a job before any
+  runner takes it: cancelled, with no step and no runner (`verdict.never_acquired`). The shard ran
+  nothing, so "Re-run failed jobs" may run it, and off `main` its red on that attempt is none.
+  Every attempt a runner did take it on must be green, and so must the newest. The proof is that
+  attempt's own job list, read by `report` and again by the release gate, never a record: a shard
+  a runner took and lost leaves the same record and stays red, and so does every red of an attempt
+  whose list can't be read. A rerun also runs what waits on the lost shard, so a shard green
+  before may be the one no runner takes. `shard-union` is skipped while no runner took a shard it
+  reads, and is set aside with it. A run with an attempt set aside passes over no one-order flake.
+  A run can be filled for seven days, which is how long its shard plan and its shards' entries are
+  kept.
 
 A re-dispatch is a new run, and so a new measurement: dispatch 1 red, then dispatch 2 green,
 gives dispatch 2 an all-green record. Whether a release may proceed while an earlier dispatch

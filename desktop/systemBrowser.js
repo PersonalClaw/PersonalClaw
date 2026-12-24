@@ -18,6 +18,8 @@
  *     waits for it to finish, and a blank window opened first to point at it later is exactly what
  *     the first door refuses.
  *
+ * `guardPage` puts the first two on a page, and on every window that comes of it.
+ *
  * Only an http or https page is handed on. `shell.openExternal` gives its argument to the OS, which
  * opens whatever an app registered for the scheme (a file, a settings pane, another app's handler),
  * so an address that came from a renderer is untrusted input, checked here in the main process. The
@@ -124,10 +126,13 @@ function windowOpenHandler({ allowedOrigin, systemBrowser }) {
  * 3xx, which is the shape the SSRF guidance singles out: a host that passes validation and then
  * points the client somewhere it would never have accepted.
  *
+ * `ownFiles` lets the shell's own documents through (loading.html, about:blank), which only the
+ * app's view shows: a window a page opened has no use for them.
+ *
  * @param {{allowedOrigin: () => string, systemBrowser: {open: (url: string) => Promise<object>},
- *   log?: (msg: string) => void}} deps
+ *   log?: (msg: string) => void, ownFiles?: boolean}} deps
  */
-function navigationGuard({ allowedOrigin, systemBrowser, log = () => {} }) {
+function navigationGuard({ allowedOrigin, systemBrowser, log = () => {}, ownFiles = true }) {
   return (event, url) => {
     let u;
     try {
@@ -136,13 +141,46 @@ function navigationGuard({ allowedOrigin, systemBrowser, log = () => {} }) {
       event.preventDefault();
       return;
     }
-    if (u.protocol === "file:" || u.protocol === "about:") return; // loading.html, about:blank
+    if (ownFiles && (u.protocol === "file:" || u.protocol === "about:")) return; // loading.html, about:blank
     const origin = allowedOrigin();
     if (origin && u.origin === origin) return;
     event.preventDefault();
     log(`blocked in-app navigation to ${u.origin} (allowed: ${origin || "none"})`);
     systemBrowser.open(url);
   };
+}
+
+/** How a window a page opens is made: closed as the page's own view is, and with no preload, so it
+ *  carries no bridge. Said here, these win over what the page asks for in `window.open`, and none
+ *  of them rests on what an opener happened to have. Electron passes no preload on. */
+const OPENED_WINDOW = Object.freeze({
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  nodeIntegrationInSubFrames: false,
+  webviewTag: false,
+});
+
+/**
+ * Both rules on a page: where it may open a window (`windowOpenHandler`) and where it may go itself
+ * (`navigationGuard`). Every window that page opens keeps to the same two, and so does every window
+ * one of those opens in turn: Electron makes a new window with no rule of its own.
+ *
+ * @param {object} contents  the page's `webContents`
+ * @param {{allowedOrigin: () => string, systemBrowser: {open: (url: string) => Promise<object>},
+ *   log?: (msg: string) => void, ownFiles?: boolean}} deps
+ */
+function guardPage(contents, deps) {
+  const answerTo = windowOpenHandler(deps);
+  contents.setWindowOpenHandler((details) => {
+    const answer = answerTo(details);
+    if (answer.action !== "allow") return answer;
+    return { ...answer, overrideBrowserWindowOptions: { webPreferences: { ...OPENED_WINDOW } } };
+  });
+  const guardNavigation = navigationGuard(deps);
+  contents.on("will-navigate", guardNavigation);
+  contents.on("will-redirect", guardNavigation);
+  contents.on("did-create-window", (win) => guardPage(win.webContents, { ...deps, ownFiles: false }));
 }
 
 /**
@@ -160,6 +198,7 @@ function registerSystemBrowserIpc(ipcMain, systemBrowser, channels) {
 module.exports = {
   MAX_URL,
   MAX_REASON,
+  guardPage,
   makeSystemBrowser,
   navigationGuard,
   registerSystemBrowserIpc,

@@ -4,12 +4,14 @@ lean schema (shared columns + JSON list/dict columns + a kind_config blob)."""
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
 from personalclaw.loop import files as loop_files
 from personalclaw.loop import store
 from personalclaw.loop.loop import Loop, LoopStatus
+from personalclaw.sqlite_compat import sqlite3
 
 
 @pytest.fixture(autouse=True)
@@ -50,6 +52,22 @@ def _project(name: str) -> str:
     from personalclaw.tasks.hierarchy import HierarchyStore
 
     return HierarchyStore().create_project(name).id
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into any folder")
+def test_the_loops_are_read_where_nothing_can_be_written_beside_them(tmp_path):
+    """What a command meets in the sandbox, which writes in a loop's folder and not in theirs."""
+    made = _goal()
+    database = store._db_path()
+    database.chmod(0o400)
+    database.parent.chmod(0o500)
+    try:
+        assert store.get(made.id).task == made.task
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            store.delete(made.id)
+    finally:
+        database.parent.chmod(0o755)
+        database.chmod(0o644)
 
 
 class TestCrud:

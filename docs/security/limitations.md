@@ -1421,6 +1421,19 @@ What the OS sandbox holds of them, in its `auto` mode:
   pattern; **Linux** holds none of them in the kernel, since the loops' folder stays writable for
   each worker's findings and question, and a bind cannot hold a name inside a writable folder. On
   both, the screen and the file tools refuse an agent's change to one whatever your grants say.
+- **Who may sign in to this computer** (`~/.ssh` as a whole, and the files the older remote
+  logins and Kerberos read at a sign-in): **macOS** holds `~/.ssh` whole, the folder and
+  everything in it, whether or not it exists yet, so a first `~/.ssh` cannot be made or moved into
+  place, and denies writes to each file; **Linux** holds a `~/.ssh` that is there when a command
+  starts, the folder and everything in it, and if it lies on a disk that cannot be held, the
+  command stops. Its kernel holds neither a missing `~/.ssh` nor the files, for the reason above,
+  and there the screen and the file tools refuse an agent's change to one. The screen reads the
+  paths a command names, so on Linux a command that builds one of those paths out of pieces it
+  cannot read is not held. On both, a file in `~/.ssh` that is a link to a file elsewhere is held
+  at its name there, not at the place it leads to. If `~/.ssh` is itself a link, Linux holds the
+  folder it leads to, and the link's own name is left to the screen. And if your SSH settings
+  keep a shared connection in `~/.ssh` (`ControlPath`), an agent's `ssh` or `git` may stop with an
+  error there, because it cannot make that file.
 - **Neither** fences a repository's settings and hooks, nor the settings kept in `~/.config`
   (`~/.config/git/config`, fish's): git writes a repository's itself in the agent's ordinary work
   (`git init`, `git clone`, `git remote add`, `git push -u`, a branch that tracks another), and a

@@ -122,17 +122,34 @@ class TestBuildSeatbeltProfileCcMode:
         assert ".personalclaw/.env" in profile
         assert "literal" in profile
 
-    def test_cc_does_not_deny_ssh(self):
-        profile = _build_seatbelt_profile("cc")
-        assert ".ssh" not in profile
+    def test_cc_reads_ssh_and_changes_none_of_it(self):
+        """ssh and git still read the keys and settings in ~/.ssh; no level writes there, since it
+        says who may sign in to this computer (`owner_only.sign_in_places`)."""
+        lines = [ln for ln in _build_seatbelt_profile("cc").splitlines() if _names_ssh(ln)]
+        assert lines and all(_refuses_writes_alone(ln) for ln in lines), lines
 
     def test_strict_denies_ssh(self):
         profile = _build_seatbelt_profile("strict")
         assert ".ssh" in profile
 
-    def test_standard_does_not_deny_ssh(self):
-        profile = _build_seatbelt_profile("standard")
-        assert ".ssh" not in profile
+    def test_standard_reads_ssh_and_changes_none_of_it(self):
+        lines = [ln for ln in _build_seatbelt_profile("standard").splitlines() if _names_ssh(ln)]
+        assert lines and all(_refuses_writes_alone(ln) for ln in lines), lines
+
+
+def _names_ssh(line: str) -> bool:
+    """Whether a profile's line names ~/.ssh: by its path, or by the pattern that names it in any
+    case of its letters."""
+    from personalclaw.sandbox_writes import _any_case
+
+    return ".ssh" in line or _any_case(".ssh") in line
+
+
+def _refuses_writes_alone(line: str) -> bool:
+    """Whether a profile's line refuses writes and no other operation: a read stays allowed."""
+    from personalclaw.sandbox_writes import WRITE_OPS
+
+    return line.startswith(("(deny file-write* (", f"(deny {WRITE_OPS} ("))
 
 
 class TestWrapArgvCcMode:
@@ -174,14 +191,14 @@ class TestWrapArgvCcMode:
             os.unlink(cleanup)
 
     @patch("personalclaw.sandbox.detect_backend", return_value="sandbox-exec")
-    def test_cc_seatbelt_profile_does_not_deny_ssh(self, _mock_backend):
-        """CC profile should not contain ssh deny rules."""
+    def test_cc_seatbelt_profile_reads_ssh_and_changes_none_of_it(self, _mock_backend):
+        """The CC profile denies no read of ~/.ssh: only writes there."""
         wrapped, cleanup = wrap_argv(["echo", "hi"], mode="cc")
         assert cleanup is not None
         try:
             content = open(cleanup).read()
-            lines = [ln for ln in content.splitlines() if ".ssh" in ln and "deny" in ln]
-            assert lines == []
+            lines = [ln for ln in content.splitlines() if _names_ssh(ln) and "deny" in ln]
+            assert lines and all(_refuses_writes_alone(ln) for ln in lines), lines
         finally:
             os.unlink(cleanup)
 

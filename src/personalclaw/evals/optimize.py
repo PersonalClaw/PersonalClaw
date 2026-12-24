@@ -60,6 +60,7 @@ import json
 import logging
 import os
 import sys
+import traceback
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from enum import Enum
@@ -1858,6 +1859,10 @@ def main(argv: Sequence[str], stdin: Any = None) -> int:
         # OSError too: a sandbox that cannot be made or a witness that cannot be written is a
         # reason the step can name, and a traceback would leave the node's output empty.
         print(json.dumps({"ok": False, "error": str(exc)}))
+        return 1
+    except Exception as exc:  # noqa: BLE001 - an error nobody expected is still the step's reason
+        traceback.print_exc()
+        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
         return 1
     print(json.dumps(result, sort_keys=True, default=str))
     return 0

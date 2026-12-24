@@ -342,7 +342,7 @@ timeout_min = 15
 env = { PERSONALCLAW_SKIP_APP_BACKENDS = "1" }
 junit = ["reports/junit-namespace-sandbox.xml"]
 command = [
-  { argv = ["uv", "run", "pytest", "tests/test_the_home_fence_holds_its_names.py", "tests/test_a_private_chat_changes_no_memory_document.py", "tests/test_a_temporary_chat_reads_no_memory_document.py", "--junitxml=reports/junit-namespace-sandbox.xml"], env = { PERSONALCLAW_REQUIRE_NAMESPACE_SANDBOX = "1" } },
+  { argv = ["uv", "run", "pytest", "tests/test_the_home_fence_holds_its_names.py", "tests/test_a_private_chat_changes_no_memory_document.py", "tests/test_a_temporary_chat_reads_no_memory_document.py", "tests/test_a_held_folder_is_held_by_both_sandboxes.py", "--junitxml=reports/junit-namespace-sandbox.xml"], env = { PERSONALCLAW_REQUIRE_NAMESPACE_SANDBOX = "1" } },
 ]
 
 # The security-marked deep tests, on every pull request's and queue run, beside the quick suite.

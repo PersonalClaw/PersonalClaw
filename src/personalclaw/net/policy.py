@@ -820,7 +820,7 @@ def sync_egress_policy(endpoint: str) -> EgressPolicy:
     denies = tuple(dict.fromkeys([*METADATA_SERVICE_HOSTS, *layered.deny_hosts]))
     from personalclaw.net.guard import host_matches
 
-    if host_matches(host, denies):
+    if host_matches(host, denies, denies=True):
         raise SyncEndpointRefused(
             f"sync endpoint host {host!r} is on the egress deny list and cannot be a sync target"
         )

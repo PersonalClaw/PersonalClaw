@@ -22,6 +22,15 @@ from dataclasses import dataclass, field
 from personalclaw.config.coercion import _meta
 
 
+def dialled_entry(host: str) -> str:
+    """An Allowed or Denied hosts entry read from the config, in the ASCII form every client is
+    handed (``net.guard.ace_host``), as the settings writer stores one; as written when it has
+    none, which matches only that spelling."""
+    from personalclaw.net.guard import ace_host
+
+    return ace_host(host) or host
+
+
 @dataclass
 class EgressConfig:
     """Operator overrides for the outbound egress guard (``personalclaw.net``).

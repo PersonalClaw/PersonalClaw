@@ -16,7 +16,9 @@ import ipaddress
 import logging
 import socket
 from dataclasses import dataclass, field
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit, urlunsplit
+
+import idna
 
 from personalclaw.net.policy import METADATA_SERVICE_HOSTS, EgressPolicy, egress_policy_for_run
 
@@ -283,11 +285,77 @@ def reaches_this_machine(url: str) -> bool:
     return bool(host) and classify_host(host).category in ("loopback", "unspecified")
 
 
-def host_matches(host: str, patterns: tuple[str, ...]) -> bool:
+def ace_host(host: str) -> str | None:
+    """*host* as every client is handed it: lowercased, with no trailing dot, and a name written
+    in Unicode in its ASCII form (``xn--``), by UTS46 nontransitional, as aiohttp's URLs
+    (``yarl``), browsers and httpx encode it. An ASCII name is only lowercased. ``None`` when a
+    Unicode name has no ASCII form."""
+    h = host.strip().rstrip(".")
+    if h.isascii():
+        return h.lower()
+    try:
+        return idna.encode(h, uts46=True, transitional=False).decode("ascii")
+    except (idna.IDNAError, UnicodeError, ValueError):
+        return None
+
+
+def other_spelling(host: str) -> str:
+    """The ASCII form IDNA 2003 (Python's own codec, as ``getaddrinfo`` and ``urllib`` apply it
+    to a Unicode name) gives *host* when it differs from :func:`ace_host`'s (``straße`` is
+    ``strasse`` there), or ``""``: a name a client that encodes on its own may reach instead."""
+    h = host.strip().rstrip(".")
+    if h.isascii():
+        return ""
+    try:
+        legacy = h.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        return ""
+    return "" if legacy == ace_host(h) else legacy
+
+
+def dialled_url(url: str) -> str:
+    """*url* with its host in the form :func:`ace_host` gives, for a client that would otherwise
+    encode a Unicode host on its own; unchanged when the host is ASCII or has no such form."""
+    parts = urlsplit(url)
+    written = parts.hostname or ""
+    if written.isascii() or not (dialled := ace_host(written)):
+        return url
+    netloc = parts.netloc.rpartition("@")
+    port = f":{parts.port}" if parts.port is not None else ""
+    login = f"{netloc[0]}@" if netloc[1] else ""
+    return urlunsplit(parts._replace(netloc=f"{login}{dialled}{port}"))
+
+
+def _spellings(pattern: str, *, every: bool) -> set[str]:
+    """The names an entry of the host lists stands for: as written and in the ASCII form every
+    client is handed (:func:`ace_host`). With *every* (a Denied entry), also the form IDNA 2003
+    gives its Unicode name (an ``xn--`` entry read back to it first), which a client encoding the
+    name on its own may reach. An Allowed entry never stands for that one: it is another domain
+    (``straße`` is ``strasse`` there)."""
+    p = pattern.strip().lower().rstrip(".")
+    forms = {p, ace_host(p) or p}
+    if every and (other := other_spelling(_as_unicode(p))):
+        forms.add(other)
+    return forms
+
+
+def _as_unicode(name: str) -> str:
+    """*name* with its ``xn--`` labels read back to Unicode, or as it is."""
+    if not (name.isascii() and "xn--" in name):
+        return name
+    try:
+        return idna.decode(name)
+    except (idna.IDNAError, UnicodeError, ValueError):
+        return name
+
+
+def host_matches(host: str, patterns: tuple[str, ...], *, denies: bool = False) -> bool:
     """Anthropic-rule host match: a bare domain covers its subdomains.
 
     ``example.com`` matches ``example.com`` and ``api.example.com`` (but not
-    ``notexample.com``). Case-insensitive.
+    ``notexample.com``). Case-insensitive. The host is read in the ASCII form every client is
+    handed (:func:`ace_host`), an entry as written and in that form; with *denies* (Denied hosts,
+    the metadata names) an entry also stands for its IDNA 2003 spelling (:func:`_spellings`).
 
     There is exactly one rule and no glob support, so a pattern containing ``*`` — or one
     that normalises to nothing, like ``""`` or ``"."`` — can never match anything. The
@@ -296,13 +364,13 @@ def host_matches(host: str, patterns: tuple[str, ...]) -> bool:
     once here rather than skipped in silence. A ``deny_hosts`` entry that quietly matches
     nothing is a security control the user believes is armed.
     """
-    h = host.lower().rstrip(".")
+    h = ace_host(host) or host.lower().rstrip(".")
     for pat in patterns:
         p = pat.lower().rstrip(".")
         if not p or "*" in p:
             _warn_unmatchable(pat)
             continue
-        if h == p or h.endswith("." + p):
+        if any(h == form or h.endswith("." + form) for form in _spellings(p, every=denies)):
             return True
     return False
 
@@ -349,6 +417,17 @@ def _literal(host: str) -> str:
         return ""
 
 
+def _other_addresses(written: str, resolve) -> list[str]:
+    """The addresses :func:`other_spelling`'s name for *written* resolves to, or none."""
+    other = other_spelling(written) if written else ""
+    if not other:
+        return []
+    try:
+        return list(resolve(other))
+    except socket.gaierror:
+        return []
+
+
 def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
     """Evaluate a URL against a policy, narrowed by the run the call is made for.
 
@@ -386,7 +465,18 @@ def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
             recovery_hints=["Use an http or https URL."],
             category="malformed",
         )
-    host = parsed.hostname or ""
+    written = parsed.hostname or ""
+    host = ace_host(written) if written else ""
+    if written and not host:
+        return GuardDecision(
+            allow=False,
+            url=url,
+            host=written,
+            reason=f"host {written!r} has no ASCII form a client can be given",
+            risk_level="caution",
+            recovery_hints=["Check the host's spelling."],
+            category="malformed",
+        )
     if not host:
         return GuardDecision(
             allow=False,
@@ -405,8 +495,8 @@ def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
     policy = narrowed
 
     # Operator deny always wins, before any resolution.
-    if host_matches(host, policy.deny_hosts):
-        metadata = host_matches(host, METADATA_SERVICE_HOSTS)
+    if host_matches(host, policy.deny_hosts, denies=True):
+        metadata = host_matches(host, METADATA_SERVICE_HOSTS, denies=True)
         return GuardDecision(
             allow=False,
             url=url,
@@ -464,6 +554,9 @@ def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
         )
 
     verdicts = [classify_host(ip) for ip in ips]
+    # A client that encodes the name on its own may reach its other spelling: every address
+    # that one resolves to is held to the same rules as the addresses pinned.
+    checked = verdicts + [classify_host(ip) for ip in _other_addresses(written, resolve)]
 
     # The credential-endpoint block survives the operator allow-list at the IP layer.
     # `deny_hosts` refuses the metadata HOSTNAMES before resolution, but an allow-listed
@@ -473,7 +566,7 @@ def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
     # therefore refused unconditionally, for every policy: no legitimate allow-listed
     # service lives on a link-local address, so this cannot break the LAN opt-in.
     metadata_hits = [
-        v for v in verdicts if v.category == "link_local" or v.ip in _METADATA_SERVICE_IPS
+        v for v in checked if v.category == "link_local" or v.ip in _METADATA_SERVICE_IPS
     ]
     if metadata_hits:
         return GuardDecision(
@@ -498,7 +591,7 @@ def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
 
     # Loopback-inverted policy (gateway↔mcp): require loopback, deny public.
     if policy.loopback_only:
-        non_loopback = [v for v in verdicts if v.category != "loopback"]
+        non_loopback = [v for v in checked if v.category != "loopback"]
         if non_loopback:
             return GuardDecision(
                 allow=False,
@@ -516,7 +609,7 @@ def evaluate(url: str, policy: EgressPolicy, *, resolver=None) -> GuardDecision:
     # Public-only policy: every resolved IP must be public, unless the host is
     # operator-allow-listed or the policy opts into private ranges.
     if not (operator_allowed or policy.allow_private):
-        bad = [v for v in verdicts if not v.public]
+        bad = [v for v in checked if not v.public]
         if bad:
             return GuardDecision(
                 allow=False,

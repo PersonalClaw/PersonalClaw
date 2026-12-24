@@ -76,6 +76,23 @@ def is_git(word: Word) -> bool:
     return not word.opaque and word.text.rsplit("/", 1)[-1] == "git"
 
 
+def _reserved(words: Sequence[Word]) -> int:
+    """How many of *words* are the shell's reserved words in front of a command (:data:`_LEADS`,
+    and ``time``'s ``-p``): ``then``, ``do``, ``else``, ``!`` and the rest run the command after
+    them as it would run alone, so every reading of it starts past them. ``time`` with any other
+    option is not one of them: the option would be read as the command."""
+    k = 0
+    while k < len(words) and words[k].text in _LEADS:
+        after = k + 1
+        if words[k].text == "time":
+            if after < len(words) and words[after].text == "-p":
+                after += 1
+            if after < len(words) and words[after].text.startswith("-"):
+                break
+        k = after
+    return k
+
+
 def _program_of(one: Simple) -> tuple[str, list[Word]]:
     """The name of the program *one* runs, past its leading assignments and reserved words
     (``FOO=1 cd /x`` and ``if cd /x`` run ``cd``: :func:`_lead`), and the words it is given:

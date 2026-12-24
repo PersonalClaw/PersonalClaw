@@ -49,7 +49,8 @@ def test_a_file_or_folder_of_the_owners_own_may_be_named(tmp_path):
         ("notes/kitchen.md", "not a full path"),
         ("/", "whole disk or home folder"),
         ("~/", "whole disk or home folder"),
-        ("~/.ssh/config", "protected location"),
+        # The SSH folder is said as what it is: where who may sign in is kept.
+        ("~/.ssh/config", "who may sign in to this computer from elsewhere"),
         ("~/project/.env", "protected location"),
     ],
 )
@@ -266,7 +267,7 @@ def test_the_chat_cannot_name_a_file_no_automation_may_change():
         message="Rotate.",
         changes=["~/.ssh/authorized_keys"],
     )
-    assert not made.ok and "protected location" in made.text
+    assert not made.ok and "who may sign in to this computer from elsewhere" in made.text
 
 
 def test_the_chat_tool_takes_the_files_it_changes():
@@ -310,5 +311,5 @@ def test_a_scope_no_save_would_take_changes_nothing_at_the_fire(monkeypatch):
             {"message": KITCHEN, "writes": ["~/.ssh/config"]}, ActionContext(event="file.changed")
         )
     )
-    assert not result.success and "protected location" in result.error
+    assert not result.success and "who may sign in to this computer from elsewhere" in result.error
     spawned.assert_not_called()

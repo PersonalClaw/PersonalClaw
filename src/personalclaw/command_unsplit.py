@@ -1,10 +1,10 @@
 """Where a shell line the reader cannot split reaches, and what it writes (#5727, #5730).
 
 :func:`~personalclaw.shell_syntax.lex` declines a line with a subshell, a group, a substitution or
-a background ``&``, and :mod:`personalclaw.command_effects` establishes nothing about such a line
-but a delete it may hide. Where it reaches the network and what it writes are read here, in its
-parts. That module reads each part and passes its reader in, with what its effects are made of, so
-this one imports nothing from it.
+a background ``&``, so :mod:`personalclaw.command_effects` cannot split it into commands. What it
+does is read here, in its parts, and the line holds what each of them does. That module reads each
+part and passes its reader in, with what its effects are made of, so this one imports nothing from
+it.
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 
 from personalclaw.command_shell import (
     _MOVES,
-    _assignments,
     _changes_environment,
+    _lead,
     _program_of,
     _runs_code,
 )
@@ -38,7 +38,8 @@ def unsplit_effects(
     writes: CommandEffects,
     max_depth: int,
 ) -> CommandEffects:
-    """Where a line this reader cannot split reaches the network, and what it writes: each of its
+    """What a line this reader cannot split does, as each of its parts does it: where it reaches
+    the network, what it writes and removes, and the commit identity it gives git. Each of its
     parts (:func:`~personalclaw.shell_syntax.parts`: the line with its subshells, groups and
     substitutions taken out, and each of those) read as a command of its own. A part that still
     cannot be read, or one that runs a program it cannot name (``$(which curl) …``), reaches a host
@@ -83,6 +84,12 @@ def unsplit_effects(
             targets=written.targets,
             target_unread=written.target_unread,
             into=written.into,
+            # Every other claim a part's reading makes holds of the line too.
+            deletes=written.deletes,
+            removes=written.removes,
+            removes_unread=written.removes_unread,
+            identity=effects.identity,
+            unread=effects.unread,
         )
     return found
 
@@ -116,7 +123,7 @@ def _runs_unnamed_program(command: str) -> bool:
     tokens = lex(command)
     commands = simple_commands(tokens) if tokens is not None else None
     for one in commands or ():
-        k, _relays = _assignments(one.words)
+        k, _relays = _lead(one.words)
         if k < len(one.words) and one.words[k].opaque:
             return True
     return False

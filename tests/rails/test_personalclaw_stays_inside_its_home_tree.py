@@ -51,6 +51,9 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("owner_only.py", "login_places"): (
         "a guard: knows what under HOME runs at the owner's login, to refuse"
     ),
+    ("owner_only.py", "sign_in_places"): (
+        "a guard: knows what under HOME says who may sign in to this computer, to refuse"
+    ),
     ("sandbox_providers/lima.py", "_host_mount"): "the sandbox VM's host mount, a sandbox setting",
     ("loop/validation.py", "workspace_write_target_errors"): "a guard: HOME is no workspace",
     ("dashboard/chat_defaults.py", "_holds_the_home"): (

@@ -102,7 +102,7 @@ def unlisted(hosts: Iterable[str], policy: Any, *, declared: Sequence[str] = ())
 
     out = []
     for host in sorted(set(hosts)):
-        if policy is None or host_matches(host, tuple(policy.deny_hosts)):
+        if policy is None or host_matches(host, tuple(policy.deny_hosts), denies=True):
             out.append(host)
         elif not (
             host_matches(host, tuple(policy.allow_hosts)) or host_matches(host, tuple(declared))
@@ -1221,7 +1221,7 @@ def fetched_from(event: Any, *, session_key: str, cwd: str) -> tuple[str, ...]:
     if not hosts:
         return ()
     policy = shell_egress_policy(session_key)
-    if policy is None or any(host_matches(h, tuple(policy.deny_hosts)) for h in hosts):
+    if policy is None or any(host_matches(h, tuple(policy.deny_hosts), denies=True) for h in hosts):
         return ()
     # The remote's URL, read from its configuration, meets the screens a URL in the command does.
     text = f"{title}\n{runs}\n{url}"
