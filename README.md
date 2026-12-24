@@ -1,5 +1,7 @@
 # PersonalClaw
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-informational.svg)](LICENSE)
+
 A personal AI agent that runs on your own computer. It chats, remembers, works through longer goals and runs scheduled tasks, and it asks before doing anything you have marked as needing approval. You choose the model provider.
 
 **Status:** pre-1.0. Updates can break existing data, so back up first and do not make it your only copy of anything. [Is it right for you?](docs/guides/when-not-to-use-personalclaw.md)
