@@ -399,6 +399,8 @@ async def test_a_search_within_its_budget_whose_candidates_improve_files_its_win
     answers = [_proposal(1), _proposal(2), _proposal(3)]
     ctl, proposer = await _run(space, _inputs(space, max_iterations=3), answers)
 
+    failed = {at: inst.failure.cause_plain for at, inst in ctl.instances.items() if inst.failure}
+    assert failed == {}, "a step failed"
     assert [(r["outcome"], round(r["score"], 2)) for r in _ledger(space)] == [
         ("admitted", 0.33),
         ("admitted", 0.67),

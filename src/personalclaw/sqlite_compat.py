@@ -38,12 +38,14 @@ driver makes when a connection nobody closed is let go. The two never run side b
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -155,7 +157,11 @@ __all__ = [
     "FTS5_REMEDY",
     "SharedConnection",
     "connect",
+    "connect_or_read",
     "connect_shared",
+    "connect_to_read",
+    "only_read",
+    "refused_its_files",
 ]
 
 # The one actionable remedy every FTS5 guard shows when the active SQLite build has
@@ -397,6 +403,86 @@ def connect_shared(database: str, **kwargs: Any) -> SharedConnection:
     kwargs["check_same_thread"] = False
     make_private_database(database)
     return sqlite3.connect(database, factory=SharedConnection, **kwargs)
+
+
+def only_read(database: str) -> bool:
+    """Whether this process may read *database* and write neither it nor its folder: a command in a
+    sandbox, which reads the PersonalClaw home and writes a few places in it."""
+    folder = os.path.dirname(database) or os.curdir
+    return os.access(database, os.R_OK) and not (
+        os.access(database, os.W_OK) or os.access(folder, os.W_OK)
+    )
+
+
+def connect_or_read(database: str, **kwargs: Any) -> tuple["sqlite3.Connection", bool]:
+    """:func:`connect`, and whether the store may write: where the database is :func:`only_read`, it
+    is opened with :func:`connect_to_read`, and the store leaves its schema as it is."""
+    if only_read(database):
+        make_private_database(
+            database
+        )  # its owner's write bit may only have been lost: it comes back
+        if only_read(database):
+            return connect_to_read(database, **kwargs), False
+    return connect(database, **kwargs), True
+
+
+#: SQLite's codes for a file it may not write and for one it cannot open (``SQLITE_READONLY``,
+#: ``SQLITE_CANTOPEN``), the low byte of the extended code an error carries.
+_NO_FILES_OF_ITS_OWN = (8, 14)
+
+
+def refused_its_files(exc: "sqlite3.OperationalError") -> bool:
+    """Whether *exc* is SQLite kept from a database's files, or from making the two a WAL database
+    has beside it: not a lock, and not a statement that is wrong."""
+    code = getattr(exc, "sqlite_errorcode", None)
+    if code is None:  # a driver that gives none
+        return "unable to open" in str(exc) or "readonly" in str(exc)
+    return code & 0xFF in _NO_FILES_OF_ITS_OWN
+
+
+#: How often a reader looks for a database whose files another process is making or removing just
+#: then, and how long it waits between two looks.
+_READ_TRIES = 3
+_READ_PAUSE_SECS = 0.05
+
+
+def _wal_beside(database: str) -> bool:
+    """Whether a WAL is beside *database*; one this process may not look at counts as there."""
+    try:
+        os.lstat(f"{os.path.realpath(database)}-wal")
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def connect_to_read(database: str, **kwargs: Any) -> "sqlite3.Connection":
+    """Open *database* to read it and never write it, from a process that may write nothing in its
+    folder and is shown all of it.
+
+    A database in WAL mode has two files of its own beside it while it is open, and SQLite makes
+    them to read it as well; where it may not, not even the schema can be read. While another
+    process has the database open they are there, and it is read with them. When the last one closed
+    it, what they held went into the database and they were removed, so it is read as it stands
+    (``immutable``), never while a WAL is beside it: one that cannot be read raises SQLite's error,
+    as a locked database does."""
+    uri = f"{Path(database).resolve().as_uri()}?mode=ro"
+    for tries_left in reversed(range(_READ_TRIES)):
+        conn = sqlite3.connect(uri, uri=True, **kwargs)
+        try:
+            conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+            return conn
+        except sqlite3.OperationalError as exc:
+            conn.close()
+            if not refused_its_files(exc):
+                raise
+            if not _wal_beside(database):
+                break
+            if not tries_left:
+                raise
+        time.sleep(_READ_PAUSE_SECS)
+    return sqlite3.connect(f"{uri}&immutable=1", uri=True, **kwargs)
 
 
 #: How long a store waits to switch its database to WAL while another connection holds the lock.

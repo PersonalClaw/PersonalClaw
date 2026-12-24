@@ -7,7 +7,11 @@ each of which imports ``sqlite3`` from here, share one honest answer.
 
 from __future__ import annotations
 
+import os
 import sqlite3 as _stdlib_sqlite
+from pathlib import Path
+
+import pytest
 
 from personalclaw import sqlite_compat
 
@@ -153,3 +157,76 @@ def test_resolved_driver_is_a_real_sqlite_module():
     # If the stdlib resolved, it IS the stdlib module (sanity on the fallback path).
     if sqlite_compat.driver_name() == "sqlite3":
         assert sqlite_compat.sqlite3 is _stdlib_sqlite
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into any folder")
+class TestADatabaseThisProcessMayOnlyRead:
+    """What a command meets in the sandbox: it reads PersonalClaw's home and writes a few places in
+    it. SQLite makes two files beside a WAL database to read it, so where it may not, opening it
+    failed with "unable to open database file". A folder without write permission is refused the
+    same way."""
+
+    @pytest.fixture
+    def kept(self, tmp_path: Path):
+        folder = tmp_path / "store"
+        folder.mkdir()
+        database = folder / "kept.db"
+        with sqlite_compat.sqlite3.connect(database) as conn:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("CREATE TABLE rows (n INTEGER)")
+            conn.execute("INSERT INTO rows VALUES (1)")
+        conn.close()
+        yield database
+        folder.chmod(0o755)
+
+    @staticmethod
+    def _seal(database: Path, wal: int = 0o400) -> None:
+        for path in database.parent.iterdir():
+            path.chmod(0o400 if path == database else wal)
+        database.parent.chmod(0o500)
+
+    def test_one_nobody_has_open_is_read_and_never_written(self, kept: Path) -> None:
+        self._seal(kept)
+        conn, may_write = sqlite_compat.connect_or_read(str(kept))
+        assert may_write is False
+        assert conn.execute("SELECT n FROM rows").fetchall() == [(1,)]
+        with pytest.raises(sqlite_compat.sqlite3.OperationalError, match="readonly"):
+            conn.execute("INSERT INTO rows VALUES (2)")
+        conn.close()
+        assert [path.name for path in kept.parent.iterdir()] == ["kept.db"]
+
+    @pytest.mark.parametrize("writable", ["the database", "its folder"])
+    def test_one_it_may_write_is_opened_to_be_written(self, kept: Path, writable: str) -> None:
+        self._seal(kept)
+        (kept if writable == "the database" else kept.parent).chmod(0o755)
+        assert sqlite_compat.only_read(str(kept)) is False
+
+    def test_one_that_is_not_there_is_made(self, tmp_path: Path) -> None:
+        conn, may_write = sqlite_compat.connect_or_read(str(tmp_path / "new" / "new.db"))
+        conn.execute("CREATE TABLE rows (n INTEGER)")
+        conn.close()
+        assert may_write is True
+
+    def test_changes_in_a_wal_it_cannot_read_are_not_left_out(self, kept: Path) -> None:
+        """An old answer would read as the whole one."""
+        writer = sqlite_compat.sqlite3.connect(kept)
+        try:
+            writer.execute("INSERT INTO rows VALUES (2)")
+            writer.commit()
+            self._seal(kept, wal=0o000)
+            with pytest.raises(sqlite_compat.sqlite3.OperationalError, match="unable to open"):
+                sqlite_compat.connect_to_read(str(kept))
+        finally:
+            kept.parent.chmod(0o755)
+            writer.close()
+
+    def test_a_locked_one_says_so(self, tmp_path: Path) -> None:
+        database = tmp_path / "locked.db"
+        writer = sqlite_compat.sqlite3.connect(database, isolation_level=None)
+        try:
+            writer.execute("CREATE TABLE rows (n INTEGER)")
+            writer.execute("BEGIN EXCLUSIVE")
+            with pytest.raises(sqlite_compat.sqlite3.OperationalError, match="locked"):
+                sqlite_compat.connect_to_read(str(database), timeout=0)
+        finally:
+            writer.close()

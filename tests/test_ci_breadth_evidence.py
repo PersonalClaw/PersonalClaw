@@ -4,10 +4,24 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import urllib.parse
 from pathlib import Path
 
 import pytest
+from breadth_jobs_shared import (
+    BAD_LISTS,
+    FAILED,
+    FILLED,
+    MAC,
+    NO_RUNNER,
+    NOT_FILLED,
+    SKIPPED,
+    UNION,
+    UNTAKEN,
+    bad_list,
+    job_list,
+)
 
 from tools.ci import breadth_evidence as be
 
@@ -397,6 +411,12 @@ class _Gh:
         #: lists them (:func:`_listed`): a job a rerun did not repeat is listed again under each
         #: later attempt, a copy with the same runner and start.
         self.jobs: dict[int, list[tuple[int, str, str]] | None] = {}
+        #: Per run and attempt: the one page of that attempt's own job list, or None, which makes
+        #: its read fail; and each attempt asked for.
+        self.lists: dict[tuple[int, int], dict | None] = {}
+        self.list_reads: list[int] = []
+        #: Per part of a path: how many of its next reads fail.
+        self.failing: dict[str, int] = {}
 
     def open_issue(self, title: str, body: str, user: dict = _BOT) -> int:
         number = len(self.issues) + 1
@@ -421,6 +441,10 @@ class _Gh:
             (folder / "record.json").write_bytes(self.records[int(args[2])][args[6]])
             return ""
         path = next(a for a in args[1:] if not a.startswith("-"))
+        for part, failures in self.failing.items():
+            if part in path and failures:
+                self.failing[part] -= 1
+                raise subprocess.CalledProcessError(1, ["gh", *args])
         if path.startswith("search/issues"):
             assert "--paginate" in args and "--slurp" in args, "every page of the search is read"
             self.queries.append(urllib.parse.unquote(path))
@@ -445,6 +469,14 @@ class _Gh:
                 )
             ]
             return "\n".join(reversed(listed) if self.newest_first else listed)
+        if "/attempts/" in path:
+            assert "--paginate" in args and "--slurp" in args, "every page of the jobs is read"
+            run_id, attempt = path.split("/runs/")[1].split("/jobs")[0].split("/attempts/")
+            self.list_reads.append(int(attempt))
+            page = self.lists.get((int(run_id), int(attempt)))
+            if page is None:
+                raise subprocess.CalledProcessError(1, ["gh", *args])
+            return be.json.dumps([page])
         if "/jobs?filter=" in path:
             jobs = self.jobs.get(int(path.split("/runs/")[1].split("/")[0]))
             if jobs is None:
@@ -880,6 +912,7 @@ def _report_off_main(
 ) -> dict:
     """``report`` on a tag, as breadth.yml runs it, for run 7's ``attempt``."""
     monkeypatch.setattr(be, "_gh", gh)
+    monkeypatch.setattr(be, "_READ_PAUSE", 0)
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     legs = tmp_path / f"legs-{attempt}"
@@ -1184,6 +1217,134 @@ def test_only_the_full_main_ref_is_main(ref: str, tmp_path, monkeypatch) -> None
     said.write_text("", encoding="utf-8")
     assert be.main([*argv, "--ref", be.MAIN, "--out", str(tmp_path / "e.json")]) == 0
     assert said.read_text(encoding="utf-8").splitlines() == ["run=false"], "main carries"
+
+
+# ── off main: an attempt no runner took a shard on is set aside for it ──────────────────────────
+
+
+def _reruns(
+    tmp_path, monkeypatch, gh: _Gh, *attempts, ref: str = "refs/tags/v0.3.0", lists=None
+) -> list[dict]:
+    """Run 7's record of each attempt, as ``report`` writes it. Each of *attempts* says how its
+    jobs ended, by key; a shard it does not name was green. Attempt 1 runs every shard, and a
+    later one those not green yet and those it names. A job that passed or failed wrote its entry;
+    any other wrote none. *lists* stands in for an attempt's job list."""
+    gh.records[7] = {}
+    entries: dict[str, dict] = {}
+    last: dict[str, tuple[int, str]] = {}
+    records = []
+    for n, ended in enumerate(attempts, start=1):
+        for key in be.expected_keys():
+            if n > 1 and last[key][1] == be.GREEN and key not in ended:
+                continue
+            conclusion = ended.get(key, {}).get("conclusion", be.GREEN)
+            last[key] = (n, conclusion)
+            if conclusion in (be.GREEN, be.RED):
+                entries[key] = {**_leg(conclusion), "attempt": n}
+        gh.jobs[7] = [(ran, said, be.job_name(key)) for key, (ran, said) in sorted(last.items())]
+        gh.lists[7, n] = (lists or {}).get(n, job_list(7, n, ended))
+        record = _report_off_main(tmp_path, monkeypatch, gh, entries, attempt=n, ref=ref)
+        name, data = _stored(record)
+        gh.records[7][name] = data
+        records.append(record)
+    return records
+
+
+def _satisfies(said: str) -> list[str]:
+    """Each report's answer, in the attempts' order, on whether its run satisfies a release."""
+    return be.re.findall(r"on its own: (\w+)\.", said)
+
+
+@pytest.mark.parametrize("attempts", FILLED.values(), ids=FILLED)
+def test_an_attempt_no_runner_took_a_shard_on_is_no_red_of_it(
+    tmp_path, monkeypatch, capsys, attempts
+) -> None:
+    # closest: test_a_reruns_green_after_a_red_on_the_same_run_stays_red; not extended: its red was measured, this shard ran nothing  # noqa: E501
+    records = _reruns(tmp_path, monkeypatch, _Gh(), *attempts)
+    said = capsys.readouterr().out
+    for record, ended in zip(records, attempts, strict=True):
+        assert {k for k, e in record["legs"].items() if e["result"] == be.RED} == set(ended)
+    assert _satisfies(said) == ["no" if ended else "yes" for ended in attempts], said
+    assert f"`{UNION}` on attempt {len(attempts) - 1}" in said, "the run says what it set aside"
+
+
+@pytest.mark.parametrize(("red", "attempts"), NOT_FILLED.values(), ids=NOT_FILLED)
+def test_a_red_of_a_shard_a_runner_took_stays_red(
+    tmp_path, monkeypatch, capsys, red: str, attempts
+) -> None:
+    # closest: test_an_attempt_no_runner_took_a_shard_on_is_no_red_of_it; not extended: these stay red  # noqa: E501
+    records = _reruns(tmp_path, monkeypatch, _Gh(), *attempts)
+    assert records[-1]["legs"][red]["result"] == be.RED
+    assert _satisfies(capsys.readouterr().out)[-1] == "no"
+
+
+@pytest.mark.parametrize("before", [(), ({},)], ids=["missing", "green before"])
+@pytest.mark.parametrize("what", [*BAD_LISTS, "unreadable", "a runner took it"])
+def test_a_shard_stays_red_when_its_attempts_job_list_does_not_show_it_untaken(
+    tmp_path, monkeypatch, capsys, what: str, before
+) -> None:
+    """The record says a shard wrote nothing; only its attempt's own job list says that no runner
+    took it."""
+    # closest: test_a_red_of_a_shard_a_runner_took_stays_red; not extended: its lists are whole and agree with the records  # noqa: E501
+    n = len(before) + 1
+    listed = {"unreadable": None, "a runner took it": job_list(7, n, {})}
+    page = listed[what] if what in listed else bad_list(what, 7, n)
+    records = _reruns(tmp_path, monkeypatch, _Gh(), *before, UNTAKEN, {}, lists={n: page})
+    assert records[-1]["legs"][MAC]["result"] == be.RED
+    assert _satisfies(capsys.readouterr().out)[-1] == "no"
+
+
+def test_a_measured_red_stays_red_whatever_its_job_list_says(tmp_path, monkeypatch, capsys) -> None:
+    """The list is read, since the union wrote nothing, and it says that no runner took the macOS
+    shard; but the shard's record holds a result."""
+    # closest: test_a_shard_stays_red_when_its_attempts_job_list_does_not_show_it_untaken; not extended: there the record holds no result and the list says otherwise  # noqa: E501
+    ended, listed = {MAC: FAILED, UNION: SKIPPED}, job_list(7, 1, UNTAKEN)
+    records = _reruns(tmp_path, monkeypatch, _Gh(), ended, {}, lists={1: listed})
+    assert records[-1]["legs"][MAC]["result"] == be.RED
+    assert _satisfies(capsys.readouterr().out) == ["no", "no"]
+
+
+@pytest.mark.parametrize(("failures", "result"), [(2, be.GREEN), (3, be.RED)])
+@pytest.mark.parametrize("read", ["/attempts/1/jobs", "/jobs?filter=all", "/runs/7/artifacts"])
+def test_each_read_a_reruns_record_rests_on_is_tried_three_times(
+    tmp_path, monkeypatch, read: str, failures: int, result: str
+) -> None:
+    # closest: test_a_shard_stays_red_when_its_attempts_job_list_does_not_show_it_untaken; not extended: its list never answers  # noqa: E501
+    gh = _Gh()
+    gh.failing = {read: failures}
+    records = _reruns(tmp_path, monkeypatch, gh, UNTAKEN, {})
+    assert records[-1]["legs"][MAC]["result"] == result
+    assert gh.failing == {read: 0}
+
+
+def test_no_attempts_job_list_is_read_on_main_or_with_every_gating_shard_written(
+    tmp_path, monkeypatch
+) -> None:
+    # closest: test_off_main_report_reads_no_issue; not extended: that is the issue search, this the job lists  # noqa: E501
+    on_main, off_main = _Gh(), _Gh()
+    records = _reruns(tmp_path / "main", monkeypatch, on_main, UNTAKEN, {}, ref=be.MAIN)
+    assert records[-1]["legs"][MAC]["result"] == be.GREEN, "on main attempt 2 stands by itself"
+    ended = {MAC: FAILED, "canary/1": NO_RUNNER}
+    records = _reruns(tmp_path / "tag", monkeypatch, off_main, ended, {})
+    assert records[-1]["legs"]["canary/1"]["result"] == be.RED, "an advisory red wants its issue"
+    assert on_main.list_reads == off_main.list_reads == []
+
+
+def test_the_report_starts_as_the_file_breadth_yml_runs(tmp_path) -> None:
+    """The step runs the file itself, where its folder is no package, and a rerun's report loads
+    the job lists' reader there too. A ``gh`` that answers nothing leaves every key red."""
+    # closest: test_an_attempt_missing_an_earlier_record_makes_every_key_red; not extended: it calls main in the package  # noqa: E501
+    record, gh = tmp_path / "record.json", tmp_path / "gh"
+    (tmp_path / "legs").mkdir()
+    gh.write_text("#!/bin/sh\n", encoding="utf-8")
+    gh.chmod(0o755)
+    argv = [sys.executable, str(Path(be.__file__)), "report", "--repo", "o/r", "--run-id", "7"]
+    argv += ["--legs", str(tmp_path / "legs"), "--tree", "d" * 40, "--record", str(record)]
+    argv += ["--actions", str(tmp_path / "actions.json"), "--ref", "refs/tags/v0.3.0"]
+    env = {"PATH": str(tmp_path), "PYTHONDONTWRITEBYTECODE": "1"}
+    done = subprocess.run([*argv, "--attempt", "2"], capture_output=True, text=True, env=env)
+    assert done.returncode == 0, done.stderr
+    assert {e["result"] for e in json.loads(record.read_bytes())["legs"].values()} == {be.RED}
 
 
 # ── main's paths the off-main tests used to hold ────────────────────────────────────────────────

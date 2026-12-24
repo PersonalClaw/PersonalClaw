@@ -935,8 +935,11 @@ def _cron(args: argparse.Namespace) -> None:
         # the store `list` reads, as `update`, `remove`, `pause` and `resume` do: every id a writer
         # minted is there, and anything else is refused before a request is sent. This was a
         # pattern for the old 6-16 hex ids, which refused every id `add` makes (`clock:<name>`).
+        # The log is opened first: where this command cannot write its row (a sandbox), nothing is
+        # fired that the log would not name.
+        log = sel()
         if store.get(args.job_id) is None:
-            sel().log_api_access(
+            log.log_api_access(
                 caller="cli",
                 operation="cron.trigger",
                 outcome="not_found",
@@ -947,7 +950,7 @@ def _cron(args: argparse.Namespace) -> None:
         from personalclaw.schedule_trigger import trigger_schedule_job
 
         ok, message = trigger_schedule_job(args.job_id)
-        sel().log_api_access(
+        log.log_api_access(
             caller="cli",
             operation="cron.trigger",
             outcome="allowed" if ok else "denied",

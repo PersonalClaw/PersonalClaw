@@ -91,6 +91,7 @@ from personalclaw.command_shell import (
     _changes_environment,
     _program_of,
     _relays,
+    _reserved,
     _runs_code,
 )
 from personalclaw.command_unsplit import unsplit_effects
@@ -278,9 +279,9 @@ def _names_a_delete(command: str) -> bool:
 
 
 def _unsplit(command: str, depth: int) -> CommandEffects:
-    """What a line this reader cannot split into commands establishes: nothing, but that a delete
-    program it names removes a path this reading cannot name, and where its parts reach the
-    network and what they write (:func:`~personalclaw.command_unsplit.unsplit_effects`)."""
+    """What a line this reader cannot split into commands establishes: what its parts do, each read
+    as a command of its own (:func:`~personalclaw.command_unsplit.unsplit_effects`), and that a
+    delete program named anywhere in it removes a path this reading cannot name."""
     settings = _new_repository_settings() if _names_new_repository_settings(command) else _UNREAD
     return (
         _UNREAD
@@ -482,7 +483,9 @@ def _simple_effects(one: Simple, depth: int = 0, *, relayed: bool = False) -> Co
         return effects if one.redirects else _UNREAD
     if any(word.opaque or word.leading for word in one.words):
         effects = effects | _UNREAD
-    words = one.words
+    words = one.words[_reserved(one.words) :]
+    if not words:  # a reserved word alone (`then`, `do` on a line of their own) runs nothing
+        return effects | _UNREAD
     k, relays = _assignments(words)
     if k:
         # A variable set for the program changes how it runs.

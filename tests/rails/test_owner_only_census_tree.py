@@ -35,6 +35,7 @@ WRITE_PATHS: dict[tuple[str, str], str] = {
     ("sandbox.py", "_owner_only_targets"): "the macOS fence of the home's paths",
     ("sandbox.py", "_owners_own_fence"): "the macOS fence of the owner's own files",
     ("sandbox.py", "_loop_record_rules"): "the macOS fence of a loop's own records",
+    ("sandbox.py", "_sign_in_fence"): "the macOS fence of who may sign in to this computer",
 }
 
 
@@ -129,6 +130,8 @@ def test_the_architecture_doc_names_every_entry():
         *(f"{name}/" for name in owner_only.LOOP_RECORD_DIRS),
         "guidance_<task>.txt",
         *owner_only.LOOPS_DB_NAMES,
+        f"~/{owner_only.SSH_FOLDER}/",
+        *(f"~/{name}" for name in owner_only.HOME_SIGN_IN_FILES),
     ]
     for name in names:
         assert f"`{name}`" in section, name

@@ -8,7 +8,7 @@ The in-app Updates panel reads this file (`GET /api/changelog`) to show "what's 
 
 ## [Unreleased]
 
-## [0.4.7] — 2026-12-22
+## [0.4.7] — 2026-12-24
 
 The Android app can open your own PersonalClaw at its public https address once you confirm it, and the mobile app takes the bare address `personalclaw status` prints.
 
@@ -24,7 +24,7 @@ The Android app can open your own PersonalClaw at its public https address once 
 - **On Android, a gateway at a Tailscale name, such as `https://box.tail1234.ts.net`, opens in the app only once you confirm it, as a public address does, and otherwise in the browser after the app says so.**
 - **The audit log's rotate answer now gives the archive as `sel_archive/<file>`, inside the home folder, rather than a full path. An app that opened the archive by its old path should join this path to PersonalClaw's home folder.**
 - **While agents run in the sandbox, the warm pool is off: new chats start more slowly even with Warm Pool Size above 0, and the log says so. With the sandbox off, it works as before for agent CLIs, and stays off for PersonalClaw's built-in agent on a computer that has a sandbox.**
-- **With the sandbox on, `personalclaw cron trigger` fails when a workflow step, hook or schedule runs it, and says where to run it instead: your own terminal, the default dashboard terminal, an agent CLI's shell, or a step with the sandbox off.**
+- **With the sandbox on, `personalclaw` commands that an agent, workflow step, hook or schedule runs can still list your schedules, agents and skills. Commands that open your memory or write to the security log, such as `memory list`, `learn list`, `config get` and `cron trigger`, do nothing and say to run them in your own terminal. They also work in the default dashboard terminal and in a step with the sandbox off.**
 
 ### Fixed
 
@@ -32,6 +32,15 @@ The Android app can open your own PersonalClaw at its public https address once 
 - **A public gateway address no longer gets "not on your private network" in the mobile app: the app says what it refused and what to enter instead, and on iOS it offers to open a public gateway in the browser.**
 - **On Android, a gateway given over http opens in the browser after the app says so, instead of a blank page inside the app, and the app says how to keep it in the app: its https address, or an https name you confirm, such as its Tailscale name.**
 - **The mobile app's address field takes a bare address such as 192.168.1.10:10000, as `personalclaw status` prints it.**
+- **Settings no longer says that an artifact indexed for search never reaches a model. It now says that your embedding model embeds it, that what a search finds can reach your chat model, and that the text goes to the provider if either model is hosted.**
+- **Settings no longer says that a shared picture of your screen is never written to disk. It now says which model gets the picture, and that it is saved on the computer PersonalClaw runs on while a turn waits for your approval.**
+- **In the desktop app, a window opened from a page stays on your gateway; any other address opens in your browser.**
+
+### Security
+
+- **Hosts you allow or block are now matched in both ways a name with accented or non-Latin letters can be written.**
+- **PersonalClaw now protects your whole SSH folder from an agent's changes, not only from being read, even with YOLO on. The older sign-in files in your home folder (`.rhosts`, `.shosts`, `.k5login`, `.k5users`) are protected the same way. An agent's ssh or git can fail if your SSH settings keep shared connections in the SSH folder.**
+- **When an agent puts several commands in one line, each is now checked more like a command on its own.**
 
 ### Notes
 

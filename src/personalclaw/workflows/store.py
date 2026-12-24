@@ -26,7 +26,7 @@ from personalclaw import record_files
 from personalclaw.atomic_write import atomic_json_write, atomic_write
 from personalclaw.config import loader as config_loader
 from personalclaw.record_ids import is_path_in_store
-from personalclaw.sqlite_compat import connect, sqlite3
+from personalclaw.sqlite_compat import connect, connect_or_read, sqlite3
 from personalclaw.workflows.models import (
     NodeInstance,
     RunStatus,
@@ -78,8 +78,10 @@ def _now() -> str:
 
 
 def _connect() -> sqlite3.Connection:
-    conn = connect(str(_db_path()), timeout=5.0)
+    conn, may_write = connect_or_read(str(_db_path()), timeout=5.0)
     conn.row_factory = sqlite3.Row
+    if not may_write:
+        return conn  # a command in a sandbox: it reads the runs, and a change is refused
     try:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")

@@ -327,6 +327,11 @@ rehearse, then breadth, then tag.
   green. The advisory legs (the canary and coverage) must have run, and each red one needs an
   open `breadth: <leg> is red` issue, filed by breadth's report or a maintainer. The tagging
   workflow names each such red with its issue.
+- **Red only because no runner took a shard** (its job ended cancelled with no step and no runner,
+  and `shard-union` was skipped for it): choose "Re-run failed jobs" on the run, within seven days
+  of it, and again if a shard is left without a runner once more. Those attempts ran nothing of the
+  shard, so they don't count, and the run can still be green. If a runner took the job and was
+  lost, the run stays red.
 - **Red:** fix it, land the fix, and rehearse the new commit. It gets its own
   `rehearsal-v0.1.3-<sha7>`, so no tag is moved or deleted. Rehearsal tags stay. To measure the
   same commit again instead (a runner lost, an outside outage), the owner first names the red

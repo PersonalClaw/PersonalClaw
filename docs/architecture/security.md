@@ -667,15 +667,16 @@ agent CLI meets them only for the calls it asks about
 and the credential store's `.env` in the home in use and the default one (`_hidden_files`). `cc`
 hides what `strict` does except `~/.ssh`, and keeps `~/.aws/config` readable (on macOS all of
 `~/.aws`); nothing that ships runs at it. The sandbox raises the cost of credential theft. The
-places it confines writes are the home's owner-only paths and, on macOS, the owner's own git
-settings and shell startup files (below); it does not stop an agent from doing anything else.
+places it confines writes are the home's owner-only paths, `~/.ssh` (on Linux, where it is there)
+and, on macOS, the owner's own git settings and shell startup files (below); it does not stop an
+agent from doing anything else.
 
 | It **does** | It does **not** |
 |---|---|
-| Hide credential dirs/files from the agent child (macOS Seatbelt deny-reads; Linux bind-mounts) | Confine filesystem **writes** (except `~/.ssh` on macOS `strict`, the home's owner-only paths, and on macOS the owner's own git settings and shell startup files) |
+| Hide credential dirs/files from the agent child (macOS Seatbelt deny-reads; Linux bind-mounts) | Confine filesystem **writes** (except `~/.ssh` at every level (on Linux, where it is there), the home's owner-only paths, and on macOS the owner's own git settings and shell startup files) |
 | Refuse writes to the home's owner-only paths at every level (macOS deny-writes; Linux holds the home's entries — below), and on macOS to the owner's own git settings and shell startup files | Fence a repository's git settings and hook scripts (screened instead — below) |
 | Scrub credential env vars from the child, every mode | Restrict **network / egress** from the child |
-| Deny `~/.ssh` writes (macOS `strict` only) | Limit processes, CPU, or memory (no rlimits) |
+| Deny `~/.ssh` writes, at every level (on Linux, where the folder is there) | Limit processes, CPU, or memory (no rlimits) |
 | Path-allowlist a subagent's cwd (advisory — the prompt tells the agent its scope) | Provide a filesystem **jail** or a real execution boundary |
 | Enforce app `api`/`storage`/`memory`/`cron` permissions server-side | Enforce the app `network` permission (declaration-only — see `docs/security/limitations.md`) |
 
@@ -757,6 +758,19 @@ own git and her own shell run what they hold, outside any sandbox.
   the session's environment (`environment.d/`); systemd's user units in `$XDG_DATA_HOME`
   (`~/.local/share` when unset) too; and the X session scripts `~/.xprofile`, `~/.xsessionrc`,
   `~/.xsession` and `~/.xinitrc`.
+- **Who may sign in.** The places that let someone sign in to this computer as the owner from
+  elsewhere, or run something as her when they do: her SSH folder, `~/.ssh/`, as a whole (the keys
+  and certificate names the SSH server accepts, what it runs and sets at each sign-in, and what her
+  own SSH client reads and runs: its `config`, the files a line there names, `known_hosts`, her key
+  pairs), and in her home folder the hosts and principals the older remote logins and Kerberos
+  accept (`~/.rhosts`, `~/.shosts`, `~/.k5login`, `~/.k5users`). Matched regardless of case and
+  Unicode form, as every owner-only place is, since a case-insensitive disk opens `~/.SSH` as
+  `~/.ssh`. On macOS the profile denies writes under `~/.ssh` and to each file, and pins `~/.ssh`
+  itself, so the folder cannot be moved aside and replaced. On Linux the launcher binds a `~/.ssh`
+  that is there when a command starts onto itself, read-only and in its place. It cannot do that
+  for a missing one, nor for the files in her home folder, and there the screen and the tools hold
+  them. In `~/.ssh` the native file tools refuse first as the credential rule always did, since the
+  folder holds her keys.
 
 A loop's own records are owner-only too: they are the gateway's, not an agent's. PersonalClaw
 writes them for the loop and its owner's surfaces, and its workers only read them.
@@ -812,7 +826,8 @@ dotfiles folder, and pins that folder so it cannot be moved aside, and the git s
 environment names, wherever it is, and every write under the places that run at login, with each
 existing folder above them that could move one aside; the ones deeper in `~/.config`
 are held by the screen alone, since holding them would mean refusing to make `~/.config` where a
-program's first run needs it. The Linux launcher holds none of the owner's own files: it could
+program's first run needs it. Of the owner's own places the Linux launcher holds one: a `~/.ssh`
+that is there when a command starts, by a bind of that folder alone. It could hold the others
 only by making her whole home folder read-only. And neither platform fences a repository's: git
 writes those itself in the agent's ordinary work (`git init`, `git clone`, `git remote add`,
 `git push -u`), and a kernel rule cannot tell that from a planted setting.

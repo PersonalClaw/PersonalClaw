@@ -106,6 +106,32 @@ def test_the_tool_server_leaves_the_gateways_log_to_the_gateway(home: Path):
     assert not (home / "gateway.log").exists()
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into any folder")
+@pytest.mark.parametrize("log_is_there", [True, False])
+def test_a_command_answers_in_a_home_it_can_write_no_log_in(home: Path, log_is_there: bool):
+    """🔴 Red on integration: every other command opened the gateway's log before it looked at what
+    it was asked, so in the sandbox each ended in a traceback."""
+    log = home / "gateway.log"
+    if log_is_there:
+        log.write_text("the gateway's\n")
+        log.chmod(0o400)
+    home.chmod(0o500)
+    env = {name: os.environ[name] for name in ("PERSONALCLAW_HOME", "HOME", "PERSONALCLAW_PORT")}
+    try:
+        run = subprocess.run(
+            [sys.executable, "-m", "personalclaw", "cron", "list"],
+            capture_output=True,
+            text=True,
+            env={"PATH": os.environ.get("PATH", ""), **env},
+            timeout=120,
+        )
+    finally:
+        home.chmod(0o700)
+
+    assert (run.returncode, run.stdout.strip()) == (0, "No cron jobs."), run.stderr
+    assert log.read_text() == "the gateway's\n" if log_is_there else not log.exists()
+
+
 @pytest.mark.asyncio
 async def test_an_agent_clis_start_makes_the_folder_its_skill_tools_write_in(
     home: Path, tmp_path: Path

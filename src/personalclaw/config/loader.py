@@ -81,6 +81,7 @@ from personalclaw.config.safety import (
     LoopBreakerConfig,
     SandboxConfig,
     SecurityConfig,
+    dialled_entry,
 )
 from personalclaw.config.validation import config_fingerprint, validate_config_data_cached
 from personalclaw.safety_flags import yes_or_no
@@ -1971,9 +1972,15 @@ class DashboardConfig:
             "Screen Sharing in Chat",
             "Master opt-in for the composer's 'Share screen' control. "
             "With it on, a chat turn can carry ONE frame of a screen or window "
-            "you explicitly picked in the browser's own share dialog: the frame is "
-            "held in memory for that single turn, never written to disk, and dropped "
-            "the moment it is used. OFF by default — with it off the control is "
+            "you explicitly picked in the browser's own share dialog. The picture goes to "
+            "the chat's model or, if that one can't take images, to the model set for images in "
+            "Settings, which describes it in words for the chat (or to a fallback of either, or "
+            "else the default chat model). Each may be another provider's. The picture is held "
+            "in memory, and a description stays with the open chat. While a turn of this chat "
+            "waits for your approval, the picture or the description is saved on the computer "
+            "PersonalClaw runs on until that wait ends, and a snapshot, backup or export made in "
+            "that time keeps it. "
+            "OFF by default — with it off the control is "
             "hidden AND the server refuses any frame, so nothing can share your "
             "screen by asking nicely.",
         ),
@@ -2409,8 +2416,10 @@ class KnowledgeConfig:
             "Index Artifacts For Search",
             "Mirror text artifacts (markdown, HTML, text, JSON, CSV) into search, so something "
             "written into an artifact is found where you look for what you know. They are listed "
-            "in your library either way. Indexing is local: a mirrored artifact never reaches a "
-            "model. Off stops new artifacts being indexed and removes nothing already indexed.",
+            "in your library either way. No model reads or summarizes a mirrored artifact as it "
+            "comes in. Your embedding model embeds it for search, and what a search finds can "
+            "reach your chat model. If either model is hosted, that text goes to its provider. "
+            "Off stops new artifacts being indexed and removes nothing already indexed.",
         ),
     )
     vault_mode: str = field(
@@ -5193,12 +5202,12 @@ class AppConfig:
                 allow_git_push=security_data.get("allow_git_push") is True,
                 egress=EgressConfig(
                     allow_hosts=[
-                        str(h)
+                        dialled_entry(h)
                         for h in (security_data.get("egress", {}) or {}).get("allow_hosts", [])
                         if isinstance(h, str)
                     ],
                     deny_hosts=[
-                        str(h)
+                        dialled_entry(h)
                         for h in (security_data.get("egress", {}) or {}).get("deny_hosts", [])
                         if isinstance(h, str)
                     ],

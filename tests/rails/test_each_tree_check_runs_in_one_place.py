@@ -114,6 +114,9 @@ EXEMPT_FILE_COPIES: Mapping[tuple[str, str], str] = {
     ("browse-live", "tests/test_browse_safety_script.py"): (
         f"{_NO_BROWSER}; it is security-marked, so no leg selects it out"
     ),
+    ("namespace-sandbox", "tests/test_a_held_folder_is_held_by_both_sandboxes.py"): (
+        f"{_NO_NAMESPACES}; it is security-marked, so no leg selects it out"
+    ),
     ("namespace-sandbox", "tests/test_a_private_chat_changes_no_memory_document.py"): (
         f"{_NO_NAMESPACES}; it is security-marked, so no leg selects it out"
     ),

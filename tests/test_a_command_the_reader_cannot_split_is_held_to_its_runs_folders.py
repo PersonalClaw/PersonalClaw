@@ -26,7 +26,7 @@ from personalclaw import owner_only
 from personalclaw.approval_confirms import DELETES, OUTSIDE_WORKSPACE, call_confirms
 from personalclaw.command_effects import command_effects
 from personalclaw.llm.events import TOOL_META_REFUSED_BY
-from personalclaw.task_modes import UNCHECKED, read_call
+from personalclaw.task_modes import MAY_DESTROY, read_call
 
 UNNAMED = "a path its command does not name"
 
@@ -179,13 +179,16 @@ def test_a_line_the_reader_can_split_is_read_as_before():
     assert command_effects("echo a; cd /srv; echo y > f").target_unread
 
 
-def test_the_delete_half_and_the_risk_are_as_they_were():
-    """A delete in such a line is still held by name (``removes_unread``), its path is a write as
-    on any line, and the call stays UNCHECKED: the parts' facet carries no ``deletes``."""
-    effects = command_effects("( rm -rf build & )")
-    assert effects.removes_unread and not effects.deletes
-    assert effects.targets == {"build"}
-    assert read_call("destructive", "bash", "", {"command": "( rm -rf build & )"}).risk == UNCHECKED
+def test_a_delete_in_a_part_is_read_as_the_same_delete_alone():
+    """A delete in such a line is read as it is alone: it deletes what it names and is
+    destructive, as ``rm -rf build`` is, and is still held by name (``removes_unread``). Its path
+    is a write as on any line."""
+    line, alone = command_effects("( rm -rf build & )"), command_effects("rm -rf build")
+    assert line.deletes and alone.removes <= line.removes and line.removes_unread
+    assert line.targets == {"build"}
+    risk = read_call("destructive", "bash", "", {"command": "( rm -rf build & )"}).risk
+    assert risk == read_call("destructive", "bash", "", {"command": "rm -rf build"}).risk
+    assert risk in MAY_DESTROY
 
 
 def test_a_part_reaches_the_hosts_it_names_as_before():

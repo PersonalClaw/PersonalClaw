@@ -21,6 +21,8 @@ it with a tag and a commit. It refuses, naming why, unless:
   ``breadth.yml`` run of the commit off ``main`` is a rehearsal tag's push, with a
   digest-verified record of every attempt in which every gating leg ran and is green and every
   advisory leg (:data:`ADVISORY_LEGS`) ran, each red one owned by an open issue named for it;
+  an attempt no runner took a gating shard on is set aside for it, by the run's own job lists
+  (:func:`_set_aside`);
   and an earlier red run of the commit is named in the owner's record
   (:data:`BREADTH_EXCEPTIONS`), after which a dispatch on the rehearsal tag may re-measure it.
   It never waits: until that run exists and has finished, it refuses;
@@ -64,7 +66,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import breadth_evidence, flaky_issues, merge_verdict, trust, workflows
+from . import breadth_evidence, flaky_issues, merge_verdict, trust, verdict, workflows
 from .merge_controller import QUEUE_BRANCH
 
 API = "https://api.github.com"
@@ -351,11 +353,11 @@ def _breadth_records(
 #: it did, owned by an open issue rather than refusing a release.
 RETIRED_LEGS = frozenset({"coverage"})
 #: The breadth legs that measure rather than gate (#3911): the next-Ubuntu canary and the two
-#: legs that read its suite (``continue-on-error`` in breadth.yml), and :data:`RETIRED_LEGS`. A
+#: legs that read its suite (``breadth_evidence.ADVISORY_LEGS``), and :data:`RETIRED_LEGS`. A
 #: release needs each of breadth's own run, and each red one owned by an open issue named for it;
 #: every other leg (each OS, Python and architecture, random-order, security, the installer smoke,
 #: the audit and the union checks) must be green.
-ADVISORY_LEGS = frozenset({"canary", "planned-ids-canary", "shard-union-canary"}) | RETIRED_LEGS
+ADVISORY_LEGS = breadth_evidence.ADVISORY_LEGS | RETIRED_LEGS
 #: The conclusions a finished run's records are read under. A red leg's job fails its run, so a
 #: run whose only reds are advisory concludes ``failure``; the records say which legs. Any other
 #: conclusion (cancelled, timed out, never started) measured nothing a release may rest on.
@@ -375,14 +377,16 @@ def _release_findings(
     run_attempt: int,
     *,
     passed_over: frozenset[tuple[int, str]] = frozenset(),
+    aside: frozenset[tuple[int, str]] = frozenset(),
 ) -> tuple[list[str], set[str]]:
     """What in a run's records refuses a release outright, and which advisory legs are red.
 
     The run must hold a record of every attempt up to ``run_attempt``; the newest attempt's
     must hold every expected shard, each run there (none carried, none that never ran); a gating
     shard red on any attempt refuses, but the one one-order flake *passed_over* names, by
-    attempt and key, which :func:`_flake_findings` holds. An advisory shard red on any attempt
-    makes its leg red, which an open issue owns (:func:`_owning_issue`)."""
+    attempt and key, which :func:`_flake_findings` holds, and the red of a shard that no runner
+    took on that attempt, which *aside* names (:func:`_set_aside`). An advisory shard red on any
+    attempt makes its leg red, which an open issue owns (:func:`_owning_issue`)."""
     refusals: list[str] = []
     advisory: set[str] = set()
     attempts = {r.get("attempt") for r in records}
@@ -408,7 +412,7 @@ def _release_findings(
                     continue
                 if leg_id in ADVISORY_LEGS:
                     advisory.add(leg_id)
-                else:
+                elif not breadth_evidence.not_taken(record, key, leg, aside):
                     refusals.append(f"{key} is red on attempt {record.get('attempt')}")
     return sorted(set(refusals)), advisory
 
@@ -450,7 +454,8 @@ def _one_order_flakes(records: list[dict[str, Any]]) -> list[tuple[int, str, dic
 def _gating_green(records: list[dict[str, Any]], run_attempt: object) -> bool:
     """Whether a run's records hold every attempt up to its newest, the newest every shard, and
     every gating shard green on every attempt: a green breadth, carried results counted as they
-    were measured."""
+    were measured. A run with an attempt set aside (:func:`_set_aside`) is none: its red counts
+    here, so the flake rule never rests on it."""
     if not isinstance(run_attempt, int) or run_attempt < 1:
         return False
     if {r.get("attempt") for r in records} != set(range(1, run_attempt + 1)):
@@ -641,6 +646,30 @@ def _open_issue_titled(repository: str, title: str, get: Get) -> str | None:
     )
 
 
+def _set_aside(
+    repository: str, run_id: int, records: list[dict[str, Any]], run_attempt: int, get: Get
+) -> frozenset[tuple[int, str]]:
+    """Each attempt and gating key of run *run_id* no runner took (``breadth_evidence.set_aside``).
+    It is read here, from the run's own job list of each attempt before the newest on which a
+    gating shard wrote nothing, never from a record. Raises ``trust.Refused`` for a list it cannot
+    read, and ``verdict.Refused`` for one that is short, names a job twice, or is another run's or
+    attempt's."""
+    lists: dict[int, list[verdict.JobRun]] = {}
+    for attempt in breadth_evidence.unwritten_on(records, run_attempt):
+        what = f"run {run_id}'s jobs on attempt {attempt}"
+        path = f"/repos/{repository}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100"
+        pages: list[Any] = []
+        for page in range(1, 11):
+            pages.append(_ask(get, f"{path}&page={page}", what))
+            listed = pages[-1].get("jobs") if isinstance(pages[-1], dict) else None
+            if not isinstance(listed, list) or len(listed) < 100:
+                break
+        lists[attempt] = verdict.read_jobs(
+            json.dumps(pages), run_id=run_id, attempt=attempt, where=what
+        )
+    return breadth_evidence.set_aside(lists)
+
+
 def _breadth_red(
     repository: str,
     run: dict[str, Any],
@@ -676,8 +705,14 @@ def _breadth_red(
     if len(flakes) > 1:
         named = ", ".join(sorted({f"{key} on attempt {n}" for n, key, _ in flakes}))
         return f"holds {len(flakes)} one-order reds ({named}): a release passes over one", [], []
-    passed_over = frozenset((n, key) for n, key, _ in flakes)
-    refusals, advisory = _release_findings(records, attempt, passed_over=passed_over)
+    try:
+        aside = _set_aside(repository, run_id, records, attempt, get)
+    except (verdict.Refused, trust.Refused) as refused:
+        return f"has a job list that shows nothing: {refused}", [], []
+    # A shard must be green on every attempt a runner took it on, and a flake is not green: a run
+    # with an attempt set aside passes over none.
+    passed_over = frozenset((n, key) for n, key, _ in flakes if not aside)
+    refusals, advisory = _release_findings(records, attempt, passed_over=passed_over, aside=aside)
     if refusals:
         return f"does not satisfy a release: {'; '.join(refusals[:8])}", [], []
     owned: list[str] = []
@@ -709,7 +744,8 @@ def breadth_green(repository: str, commit: str, get: Get, download: Download, *,
     The newest ``breadth.yml`` run of the commit off ``main`` must be a rehearsal tag's push,
     finished, every record of it verified under its digest and naming that run and the commit's
     tree. Together the records must hold every attempt, and in the newest every shard, none
-    carried; every gating shard green on every attempt; and every advisory leg run, each red one
+    carried; every gating shard green on every attempt a runner took it on (:func:`_set_aside`);
+    and every advisory leg run, each red one
     owned by an open issue titled as breadth's report titles it, filed by that report or a
     maintainer (:func:`_release_findings`, :func:`_owning_issue`). The advisory reds are named
     beside the URL. The run's commit is the tagged commit, whose definitions :func:`check` holds

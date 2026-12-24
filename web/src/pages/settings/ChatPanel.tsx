@@ -468,8 +468,11 @@ function MessagesSection({ cfg, setCfg }: { cfg: DashboardConfig; setCfg: (c: Da
           <Toggle on={cfg.offer_check_work} onChange={(v) => save({ offer_check_work: v })} label="Offer 'Check this work'" />
         </Row>
         {/* Off by default and its own Row, because the hint IS the consent text:
-            a privacy switch whose scope the user has to infer is not consent. */}
-        <Row label="Share screen in chat" hint="Adds a “Share screen” control to the composer. With it on, a message can carry ONE frame of a screen or window you pick in your browser's own share dialog — held in memory for that single turn, never written to disk. Your browser shows its own capture indicator the whole time. Off means the control is hidden and the server refuses any frame.">
+            a privacy switch whose scope the user has to infer is not consent. So it says who
+            gets the picture (`dashboard/screen_frames.py`), when it is saved (`parked_turns.py`)
+            and what keeps it then (`durability/inventory.py`, `chat_parked`): a change to one of
+            them changes this text too. */}
+        <Row label="Share screen in chat" hint="Adds a “Share screen” control to the composer. With it on, a message can carry ONE frame of a screen or window you pick in your browser's own share dialog. The picture goes to the chat's model or, if that one can't take images, to the model set for images in Settings, which describes it in words for the chat (or to a fallback of either, or else the default chat model). Each may be another provider's. The picture is held in memory, and a description stays with the open chat. While a turn of this chat waits for your approval, the picture or the description is saved on the computer PersonalClaw runs on until that wait ends, and a snapshot, backup or export made in that time keeps it. Your browser shows its own capture indicator the whole time. Off means the control is hidden and the server refuses any frame.">
           <Toggle on={cfg.screen_share_enabled} onChange={(v) => save({ screen_share_enabled: v })} label="Share screen in chat" />
         </Row>
         <Row label="Streaming text reveal" hint="Smooth: steady word-by-word reveal decoupled from network chunks (never lags). Immediate: render each chunk the instant it arrives.">

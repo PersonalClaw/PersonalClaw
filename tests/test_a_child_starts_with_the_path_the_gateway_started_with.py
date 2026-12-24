@@ -10,13 +10,22 @@ Now a child's ``PATH`` is the one the gateway started with (``env.startup_path``
 spawner adds on purpose, whatever has changed ``os.environ`` since. And no code PersonalClaw runs
 changes it: not to find a program, and not to mirror a stored secret that happens to be named
 after a variable that decides which programs run.
+
+``TMPDIR`` is held to the start the same way, and a command outside the sandbox keeps its scratch
+files there. A sandboxed one has a temporary folder of its own: always on macOS, and on Linux where
+the gateway's is in ``/tmp``. The sandbox is on unless the owner turns it off, so the two tests of
+the gateway's ``TMPDIR`` turn it off themselves, and macOS's sandbox and Linux's each have a test of
+their own.
 """
 
 from __future__ import annotations
 
 import os
+import sys
+import tempfile
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import namespace_sandbox
 import pytest
 
 
@@ -133,25 +142,80 @@ def scratch_tmpdir(tmp_path, monkeypatch):
     return f"{folder}/"
 
 
-async def _agent_shell_says(tmp_path, command: str) -> str:
+async def _agent_shell_says(tmp_path, command: str, *, sandbox_mode: str = "off") -> str:
     from personalclaw.agents.native.builtin_tools import NativeBuiltinToolProvider
 
-    result = await NativeBuiltinToolProvider(tmp_path).invoke("bash", {"command": command})
+    tools = NativeBuiltinToolProvider(tmp_path, sandbox_mode=sandbox_mode)
+    result = await tools.invoke("bash", {"command": command})
     assert result.success, result.error
     return str(result.output).strip()
 
 
 _PYTHON_SCRATCH = "python3 -c 'import tempfile; print(tempfile.gettempdir())'"
 
+#: What the shell's TMPDIR says, and the folder Python then keeps its scratch files in, which it
+#: tries by writing a file there.
+_SCRATCH_AND_USED = f'printf "%s\\n" "$TMPDIR"; {_PYTHON_SCRATCH}'
+
 
 @pytest.mark.asyncio
 async def test_the_agents_shell_keeps_its_scratch_files_in_the_gateways_tmpdir(
     scratch_tmpdir, tmp_path
 ):
-    """The agent's command (``bash -lc``, in the sandbox, under the resource ceiling) is handed the
-    TMPDIR the gateway runs with, and what reads it keeps its scratch files there."""
+    """With the sandbox off, the agent's command (``bash -lc``, under the resource ceiling) is
+    handed the TMPDIR the gateway runs with, and what reads it keeps its scratch files there."""
     assert await _agent_shell_says(tmp_path, 'printf "%s" "$TMPDIR"') == scratch_tmpdir
     assert await _agent_shell_says(tmp_path, _PYTHON_SCRATCH) == scratch_tmpdir.rstrip("/")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS's sandbox; Linux's has its own case")
+@pytest.mark.asyncio
+async def test_in_the_macos_sandbox_the_agents_shell_has_a_scratch_folder_of_its_own(
+    scratch_tmpdir, tmp_path, monkeypatch
+):
+    """In the macOS sandbox each command's TMPDIR is a folder of its own in PersonalClaw's home,
+    gone when the command has ended: never the gateway's, nor one set since the start. A Mac whose
+    sandbox is not in force fails here, never a skip, which would hide it."""
+    from personalclaw import env, sandbox
+
+    if (backend := sandbox.detect_backend()) != "sandbox-exec":
+        pytest.fail(f"this Mac's sandbox is not in force: {backend}", pytrace=False)
+    env.record_startup_environment()
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "changed-later"))
+
+    first = (await _agent_shell_says(tmp_path, _SCRATCH_AND_USED, sandbox_mode="auto")).split()
+    second = (await _agent_shell_says(tmp_path, _SCRATCH_AND_USED, sandbox_mode="auto")).split()
+
+    runs = str(tmp_path / "home" / ".personalclaw" / "sandbox-tmp")
+    for told, used in (first, second):
+        assert os.path.dirname(told) == runs
+        assert told == used
+        assert not os.path.exists(told)
+    assert first != second
+
+
+@namespace_sandbox.needs_it()
+@pytest.mark.asyncio
+async def test_in_the_linux_sandbox_the_agents_shell_keeps_its_scratch_files_in_a_tmp_of_its_own(
+    scratch_tmpdir, tmp_path, monkeypatch
+):
+    """In the Linux sandbox a command has a ``/tmp`` of its own. A gateway's TMPDIR in ``/tmp``
+    keeps its name there and is an empty folder of the command's: what the command leaves in it is
+    not in the gateway's, and a TMPDIR set since the start never reaches it."""
+    from personalclaw import env
+
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="pclaw-gateway-") as gateways:
+        with open(os.path.join(gateways, "the-gateways"), "w", encoding="utf-8"):
+            pass
+        monkeypatch.setenv("TMPDIR", gateways)
+        env.record_startup_environment()
+        monkeypatch.setenv("TMPDIR", str(tmp_path / "changed-later"))
+
+        leaves = f'{_SCRATCH_AND_USED}; ls "$TMPDIR"; : > "$TMPDIR/left"; ls "$TMPDIR"'
+        said = (await _agent_shell_says(tmp_path, leaves, sandbox_mode="auto")).split()
+
+        assert said == [gateways, gateways, "left"]
+        assert os.listdir(gateways) == ["the-gateways"]
 
 
 @pytest.mark.asyncio
@@ -159,7 +223,7 @@ async def test_an_in_process_change_to_tmpdir_never_reaches_the_agents_shell(
     scratch_tmpdir, tmp_path, monkeypatch
 ):
     """TMPDIR is held to the start the way PATH is: whatever changes ``os.environ["TMPDIR"]``
-    later, a child gets the one the gateway started with."""
+    later, a child outside the sandbox gets the one the gateway started with."""
     from personalclaw import env
 
     env.record_startup_environment()

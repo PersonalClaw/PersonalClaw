@@ -24,7 +24,7 @@ const {
 } = require("./nativeNotifications");
 const { shutdownGateway } = require("./gatewayShutdown");
 const { quitWithin } = require("./quitSequence");
-const { makeSystemBrowser, navigationGuard, registerSystemBrowserIpc, windowOpenHandler } = require("./systemBrowser");
+const { guardPage, makeSystemBrowser, registerSystemBrowserIpc } = require("./systemBrowser");
 const { appHome, buildGatewayEnv } = require("./gatewayEnv");
 const {
   HOME_NEWER_EXIT,
@@ -2073,10 +2073,10 @@ function setupWindowContents(win, { attachBridge = true } = {}) {
   // A window opens in the app only on the active origin; a blank or another origin's window is
   // denied, and a web page goes to the system browser. 🔒 The view never leaves that origin either:
   // the guard is what keeps the bridge from following a link elsewhere (`systemBrowser.js`).
-  view.webContents.setWindowOpenHandler(windowOpenHandler({ allowedOrigin, systemBrowser }));
-  const guardNavigation = navigationGuard({ allowedOrigin, systemBrowser, log: (msg) => console.warn(msg) });
-  view.webContents.on("will-navigate", guardNavigation);
-  view.webContents.on("will-redirect", guardNavigation);
+  // A window the page opens keeps to the same two rules, and so does every window that one opens.
+  // It has no preload, so it carries no bridge: in it the page finds none, and says so where a
+  // capability is asked for.
+  guardPage(view.webContents, { allowedOrigin, systemBrowser, log: (msg) => console.warn(msg) });
 
   /**
    * A page that never loaded is the shell's problem; a page that loaded and lost its socket is the

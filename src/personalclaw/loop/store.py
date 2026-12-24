@@ -46,7 +46,7 @@ from personalclaw.loop.loop import (
     held_reason,
 )
 from personalclaw.security import redact_for_display, redact_values_for_display
-from personalclaw.sqlite_compat import connect, sqlite3
+from personalclaw.sqlite_compat import connect, connect_or_read, sqlite3
 
 logger = logging.getLogger(__name__)
 
@@ -115,8 +115,10 @@ def _db_path() -> Path:
 
 
 def _connect() -> sqlite3.Connection:
-    conn = connect(str(_db_path()), timeout=5.0)
+    conn, may_write = connect_or_read(str(_db_path()), timeout=5.0)
     conn.row_factory = sqlite3.Row
+    if not may_write:
+        return conn  # a command in a sandbox: it reads the loops, and a change is refused
     try:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")

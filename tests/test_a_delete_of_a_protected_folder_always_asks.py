@@ -137,6 +137,10 @@ DELETES_A_PROTECTED_FOLDER = [
     ("home via a find that runs rm", "~", "find {} -maxdepth 0 -exec rm -rf '{{}}' +", HOME),
     ("home via rmdir", "~", "rmdir {}", HOME),
     ("home via a program named by its path", "~", "/bin/rm -rf {}", HOME),
+    # A part of a line the reader cuts deletes what it names, as it would alone.
+    ("a line the reader cannot split, run in the background", "~", "rm -rf {} &", HOME),
+    ("a line the reader cannot split, in a subshell", "*", "(cd / && rm -rf {})", ROOT),
+    ("a line the reader cannot split, in a substitution", "~", "echo $(rm -rf {})", HOME),
 ]
 
 #: (what the case covers, the target, the command's shape): a delete whose path cannot be told.
@@ -147,9 +151,6 @@ DELETES_A_PATH_IT_DOES_NOT_NAME = [
     ("a delete in a shell's command string built from a variable", "$TARGET", 'sh -c "rm -rf {}"'),
     ("a delete in a line eval builds from a variable", "$TARGET", 'eval "rm -rf {}"'),
     ("a delete after the folder it runs in is lost", ".", "cd build || true; rm -rf {}"),
-    ("a line the reader cannot split, run in the background", "~", "rm -rf {} &"),
-    ("a line the reader cannot split, in a subshell", "*", "(cd / && rm -rf {})"),
-    ("a line the reader cannot split, in a substitution", "~", "echo $(rm -rf {})"),
 ]
 
 #: (what the case covers, the target, the command's shape): an ordinary delete, or none.

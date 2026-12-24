@@ -1008,6 +1008,20 @@ def _build_seatbelt_profile(
     for target in login_folders:
         escaped = target.replace('"', '\\"')
         rules.append(f'(deny file-write* (literal "{escaped}"))')
+    # The places that say who may sign in to this computer from elsewhere
+    # (`owner_only.sign_in_places`: `~/.ssh` whole, existing or not, and the home folder's files),
+    # and each existing folder above one that could move it aside (`_sign_in_fence`). Each place is
+    # refused as the homes are (`sandbox_writes.seatbelt_rules`): written, linked or cloned, in any
+    # case of its letters, since the disk opens a name in any and a second name of a file in there
+    # would be a way to write it.
+    from personalclaw.sandbox_writes import WRITE_OPS, _any_case
+
+    sign_in_files, sign_in_folders = _sign_in_fence()
+    for target in sign_in_files:
+        rules.append(f'(deny {WRITE_OPS} (regex #"^{_any_case(target)}(/.*)?$"))')
+    for target in sign_in_folders:
+        escaped = target.replace('"', '\\"')
+        rules.append(f'(deny file-write* (literal "{escaped}"))')
     # Long-term memory, never written from in here by a command started for work that may change
     # none of it (`_memory_fence`), nor read by one started for work that may read none of it
     # (`_memory_hidden`), at any level. The folder that holds the memory folders keeps its own
@@ -1162,8 +1176,26 @@ def _login_fence() -> tuple[list[str], list[str]]:
     it would refuse making it (a first ``~/.config``), and nothing in it can be moved aside."""
     from personalclaw.owner_only import login_places
 
+    return _held_with_their_folders(login_places())
+
+
+def _sign_in_fence() -> tuple[list[str], list[str]]:
+    """What the macOS profile holds of the places that say who may sign in to this computer from
+    elsewhere (``owner_only.sign_in_places``: ``~/.ssh`` whole, and the files in her home folder),
+    as it holds the login places: each place in both spellings, named by a pattern whether
+    or not it exists yet, so ``~/.ssh`` and everything in it is held and a first ``~/.ssh`` can be
+    neither made nor moved into place; and every folder above one that exists and that she could
+    rename, so none can be moved aside, filled and moved back."""
+    from personalclaw.owner_only import sign_in_places
+
+    return _held_with_their_folders(sign_in_places())
+
+
+def _held_with_their_folders(owned: list[tuple[str, bool, str]]) -> tuple[list[str], list[str]]:
+    """Each of *owned* (``owner_only``'s ``(path, is_dir, kind)``) in both spellings, and every
+    folder above one that exists and that the owner could rename."""
     places: list[str] = []
-    for path, _is_dir, _kind in login_places():
+    for path, _is_dir, _kind in owned:
         named = os.path.abspath(path)
         places.extend((named, os.path.realpath(named)))
     places = list(dict.fromkeys(places))

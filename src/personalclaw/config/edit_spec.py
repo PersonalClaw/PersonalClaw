@@ -669,6 +669,22 @@ class ConfigValueError(ValueError):
         self.status = status
 
 
+def _dialled_host(host: str, where: str) -> str:
+    """An Allowed or Denied hosts entry as the matcher compares it: lowercased, with no trailing
+    dot, and a name written in Unicode in its ASCII (``xn--``) form, the one a client dials
+    (``net.guard.ace_host``). One with no ASCII form is refused: stored, it would match nothing a
+    client reaches."""
+    from personalclaw.net.guard import ace_host
+
+    dialled = ace_host(host)
+    if dialled is None:
+        raise ConfigValueError(
+            f"invalid host {host!r}: it has no ASCII form a client can be given",
+            where,
+        )
+    return dialled
+
+
 def coerce_edit_value(path_key: str, value: Any, spec: dict) -> Any:
     """Validate *value* against *spec* and return the normalised value to write.
 
@@ -819,7 +835,7 @@ def coerce_edit_value(path_key: str, value: Any, spec: dict) -> Any:
                     )
                 # Normalise to what the matcher compares against, so the value the UI
                 # echoes and `config.json` stores IS the value enforced.
-                norm = h.strip().lower().rstrip(".")
+                norm = _dialled_host(h, f"{path_key}.{key}")
                 if "*" in h:
                     raise ConfigValueError(
                         f"invalid host {h!r}: wildcards are not matched — a bare domain "

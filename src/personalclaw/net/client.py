@@ -24,7 +24,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-from personalclaw.net.guard import GuardDecision, evaluate, refusal_for
+from personalclaw.net.guard import GuardDecision, dialled_url, evaluate, refusal_for
 from personalclaw.net.header_limits import RESPONSE_HEADER_LINE_MAX
 from personalclaw.net.policy import CONNECTOR, STRICT, EgressPolicy, egress_policy_for
 
@@ -100,23 +100,17 @@ def audit(
 def _pinned_resolver(host_to_ips: dict[str, list[str]]):
     """An aiohttp AbstractResolver that returns ONLY the pre-validated pinned IPs for
     a host — so the connector dials those exact IPs (no second DNS lookup = no rebind).
-    Falls back to a normal resolve for any host not pinned (e.g. an allowed redirect
-    target re-pinned on the next hop)."""
+    A name it holds no checked address for is refused, never looked up: each hop of a fetch
+    pins its own host, so the connector asking for any other name is a mismatch, and failing it
+    is the only way to keep every address dialled one the egress guard checked."""
     from aiohttp.abc import AbstractResolver
-    from aiohttp.resolver import ThreadedResolver
 
     class _PinnedResolver(AbstractResolver):
-        def __init__(self) -> None:
-            self._fallback = ThreadedResolver()
-
         async def resolve(self, host, port=0, family=0):
-            ips = host_to_ips.get(host)
-            if not ips:
-                return await self._fallback.resolve(host, port, family)
             import socket as _s
 
             hosts = []
-            for ip in ips:
+            for ip in host_to_ips.get(host, []):
                 fam = _s.AF_INET6 if ":" in ip else _s.AF_INET
                 if family in (0, fam):
                     hosts.append(
@@ -129,10 +123,12 @@ def _pinned_resolver(host_to_ips: dict[str, list[str]]):
                             "flags": 0,
                         }
                     )
-            return hosts or await self._fallback.resolve(host, port, family)
+            if not hosts:
+                raise OSError(f"{host!r} has no address the egress guard checked; not dialled")
+            return hosts
 
         async def close(self) -> None:
-            await self._fallback.close()
+            return None
 
     return _PinnedResolver()
 
@@ -190,6 +186,7 @@ async def fetch_as(
     headless render's do (``web.render``). The SDK re-exports :func:`fetch` alone, so an app's
     requests are always audited as ``net.fetch`` and no app can file them under another door."""
     import aiohttp
+    import yarl
 
     # DISABLE_LIVE_WRITES: refuse a non-GET/HEAD (write) method to a
     # non-loopback host when live writes are disabled. A loopback target is the
@@ -220,12 +217,13 @@ async def fetch_as(
     headers = _named(headers)
 
     for _hop in range(policy.max_redirects + 1):
-        host = urlparse(cur_url).hostname or ""
-        # Pin this hop's host to its validated IPs (when the policy pins).
+        # Pin this hop's host to its validated IPs (when the policy pins), under the exact name
+        # the connector will ask its resolver for.
         connector = None
         if policy.pin_resolved_ip and cur_decision.pinned_ips:
+            asked = yarl.URL(cur_url).raw_host or ""
             connector = aiohttp.TCPConnector(
-                resolver=_pinned_resolver({host: cur_decision.pinned_ips})
+                resolver=_pinned_resolver({asked: cur_decision.pinned_ips})
             )
         async with aiohttp.ClientSession(
             timeout=timeout,
@@ -337,6 +335,9 @@ class _AskTheGuardFirst(urllib.request.BaseHandler):
         self._then = then
 
     def default_open(self, req: urllib.request.Request) -> None:
+        # The request goes out under the host's ASCII form, the name the guard checks, so
+        # urllib's own encoding (IDNA 2003) never picks another (a redirect's included).
+        req.full_url = dialled_url(req.full_url)
         check(req.full_url, then=self._then)
         return None
 
@@ -356,5 +357,5 @@ def open_url(url: str, *, timeout_s: float, then: str = DOWNLOAD_AGAIN) -> http.
     opener = urllib.request.build_opener(_AskTheGuardFirst(then))
     # Named as every request `net.fetch` sends is (`USER_AGENT`), not as urllib's `Python-urllib/…`.
     opener.addheaders = [("User-Agent", USER_AGENT)]
-    response: http.client.HTTPResponse = opener.open(url, timeout=timeout_s)
+    response: http.client.HTTPResponse = opener.open(dialled_url(url), timeout=timeout_s)
     return response

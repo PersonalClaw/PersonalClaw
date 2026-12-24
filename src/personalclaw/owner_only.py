@@ -55,6 +55,13 @@ starts, in every terminal she opens: ``.profile``, ``.bashrc``, ``.zshrc`` and t
 (:func:`owners_own`). Reading one, and running it in the agent's own shell (``source ~/.zshrc``),
 changes nothing and is left alone.
 
+**Who may sign in to this computer from elsewhere** (:data:`SIGN_IN`): her SSH folder
+(:data:`SSH_FOLDER`, ``~/.ssh``), whole, which holds what the SSH server reads at a sign-in and what
+her own SSH client reads and runs; and in her home folder the hosts and principals the older remote
+logins and Kerberos accept (:data:`HOME_SIGN_IN_FILES`: ``.rhosts``, ``.shosts``, ``.k5login``,
+``.k5users``). A change to one can let someone sign in as her, or run something as her, long after
+the chat ends. Reading them stays the reading rules' business, as for every kind.
+
 **A loop's own records** (:data:`LOOP`), in PersonalClaw's home: the loops' root (``loop/``), each
 entry in it (a loop's folder as a whole, the loops' database and its companions), and in each
 loop's folder the records the gateway writes for the loop and its workers only read
@@ -84,11 +91,11 @@ Three layers answer it, each reading this module:
   exists yet or not; both pin the home so it cannot be moved aside). On macOS it holds the owner's
   own files too (:func:`owners_own`: her git settings and her shells' startup files, at paths that
   are known before the shell starts); the Linux launcher could hold those only by making her whole
-  home folder read-only. It holds whatever the command says, because it is the kernel refusing the
-  write, not a reading of the text. It does not hold a repository's: git writes those itself in
-  the agent's ordinary work (``git init``, ``git clone``, ``git remote add``, ``git push -u``), and
-  a kernel rule cannot tell that from a planted setting (``docs/security/limitations.md`` says what
-  is left).
+  home folder read-only, while a ``~/.ssh`` that is there is held on its own. It holds whatever the
+  command says, because it is the kernel refusing the write, not a reading of the text. It does not
+  hold a repository's: git writes those itself in the agent's ordinary work (``git init``,
+  ``git clone``, ``git remote add``, ``git push -u``), and a kernel rule cannot tell that from a
+  planted setting (``docs/security/limitations.md`` says what is left).
 * **The tool-call screen** (``hooks.HookManager.on_tool_call``, which every approval path consults
   before a card, an auto-approve or an unattended default) and the native ``bash`` tool refuse a
   call that names one of these paths and does more than read it, and say why (:func:`named_in`),
@@ -257,12 +264,14 @@ LOCAL_SECRET = ".local_secret"
 INTERNAL_SECRET = ".internal_secret"
 
 #: The kinds of owner-only place: PersonalClaw's own, in its home; git's; the shell's; the places
-#: whose entries run at login; and a loop's own records, in PersonalClaw's home.
+#: whose entries run at login; a loop's own records, in PersonalClaw's home; and the files that say
+#: who may sign in to this computer from elsewhere.
 HOME = "home"
 GIT = "git"
 SHELL = "shell"
 LOGIN = "login"
 LOOP = "loop"
+SIGN_IN = "sign_in"
 
 #: The places whose entries run at the owner's login: macOS launch agents, under her home folder;
 #: XDG autostart entries, systemd's user units, its user manager's settings and the session's
@@ -328,6 +337,16 @@ SHELL_STARTUP_FILES: tuple[str, ...] = (
 #: zsh's, which it reads from ``$ZDOTDIR`` too when that is set.
 ZSH_STARTUP_FILES: tuple[str, ...] = (".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout")
 
+#: The owner's SSH folder, in her home folder, whole: what the SSH server reads at a sign-in (the
+#: keys and names it accepts, what it runs and sets for the session) and what her own SSH client
+#: reads and runs, with every file a line in it may name there.
+SSH_FOLDER = ".ssh"
+
+#: The files in her home folder that let someone sign in as her without a password: the hosts the
+#: older remote logins (and the SSH server's host-based sign-in) trust, and the principals Kerberos
+#: accepts.
+HOME_SIGN_IN_FILES: tuple[str, ...] = (".rhosts", ".shosts", ".k5login", ".k5users")
+
 #: fish's, in ``fish`` in ``$XDG_CONFIG_HOME``: its startup file, and the folders it reads every
 #: file of as it starts or as a command is first run.
 FISH_STARTUP_FILES: tuple[str, ...] = ("config.fish",)
@@ -340,6 +359,7 @@ _WHAT: dict[str, str] = {
     SHELL: "where the owner's shell keeps what it runs as the owner each time it starts",
     LOGIN: "where the owner's system keeps what it runs as the owner at every login",
     LOOP: "where PersonalClaw keeps a loop's own records",
+    SIGN_IN: "where the owner's system keeps who may sign in to this computer from elsewhere",
 }
 
 #: What the agent is told to do instead, for each kind.
@@ -368,6 +388,10 @@ _HINTS: dict[str, str] = {
         "loop's folder, write only your findings file, FINDINGS.md, your deliverable and, when "
         "the brief allows, questions.json. Read a loop's record in a call of its own (or with "
         "your read tool), then write your file."
+    ),
+    SIGN_IN: (
+        "Leave who may sign in to this computer to the owner. Tell them what access you need and "
+        "why; a key to accept or a login to allow is theirs to add."
     ),
 }
 
@@ -430,10 +454,11 @@ def owners_own() -> list[tuple[str, bool, str]]:
     ``(path, is_dir, kind)``, absolute as her tools name them: her git settings, which git reads
     in every repository (``~/.gitconfig``, and ``git/config`` in ``$XDG_CONFIG_HOME``,
     ``~/.config`` when unset, and the files the environment names in place of them,
-    :func:`named_git_settings`), and her shells' startup files (:data:`SHELL_STARTUP_FILES` in her
-    home folder, zsh's in ``$ZDOTDIR`` as well, and fish's). Read from the environment at each
-    call, as her tools read it, and the home folder as the sandbox's profile reads it, so the two
-    name the same files."""
+    :func:`named_git_settings`), her shells' startup files (:data:`SHELL_STARTUP_FILES` in her
+    home folder, zsh's in ``$ZDOTDIR`` as well, and fish's), the places whose entries run at her
+    login (:func:`login_places`) and the files that say who may sign in (:func:`sign_in_places`).
+    Read from the environment at each call, as her tools read it, and the home folder as the
+    sandbox's profile reads it, so the two name the same files."""
     user = str(Path.home())
     named = os.environ.get("XDG_CONFIG_HOME", "").strip()
     # A relative one is ignored, as git and fish ignore it.
@@ -451,6 +476,7 @@ def owners_own() -> list[tuple[str, bool, str]]:
     own += [(os.path.join(fish, name), False, SHELL) for name in FISH_STARTUP_FILES]
     own += [(os.path.join(fish, name), True, SHELL) for name in FISH_STARTUP_DIRS]
     own += login_places()
+    own += sign_in_places()
     return list(dict.fromkeys(own))
 
 
@@ -475,6 +501,17 @@ def login_places() -> list[tuple[str, bool, str]]:
     places += [(os.path.join(config, *parts), False) for parts in LOGIN_CONFIG_FILES]
     places += [(os.path.join(user, name), False) for name in X_SESSION_FILES]
     return [(place, is_dir, LOGIN) for place, is_dir in places]
+
+
+def sign_in_places() -> list[tuple[str, bool, str]]:
+    """The places that say who may sign in to this computer from elsewhere (:data:`SIGN_IN`), each
+    as ``(path, is_dir, SIGN_IN)`` like :func:`owners_own`'s: her SSH folder whole, and
+    :data:`HOME_SIGN_IN_FILES` in her home folder, where the older remote logins and Kerberos read
+    them."""
+    user = str(Path.home())
+    places = [(os.path.join(user, SSH_FOLDER), True, SIGN_IN)]
+    places += [(os.path.join(user, name), False, SIGN_IN) for name in HOME_SIGN_IN_FILES]
+    return places
 
 
 def _is_git_folder(folder: str) -> bool:
@@ -590,7 +627,7 @@ class _Places:
 
 def kind_of(path: Path | str, home: Path | str | None = None) -> str:
     """Which kind of owner-only place *path* is, or lies inside: :data:`HOME`, :data:`GIT`,
-    :data:`SHELL`, :data:`LOGIN`, :data:`LOOP`, or ``""`` for none.
+    :data:`SHELL`, :data:`LOGIN`, :data:`LOOP`, :data:`SIGN_IN`, or ``""`` for none.
 
     Compared by real path, so a symlink or ``..`` that lands on one is one; git's as written too
     (``~`` and ``..`` resolved), since a linked ``.git`` folder's real path need not say so."""
@@ -653,7 +690,8 @@ def _names_a_loops(word: str) -> bool:
 @dataclass(frozen=True)
 class Named:
     """A word that names an owner-only path, as a command or a call wrote it, and which kind of
-    place that is (:data:`HOME`, :data:`GIT`, :data:`SHELL` or :data:`LOGIN`)."""
+    place that is (:data:`HOME`, :data:`GIT`, :data:`SHELL`, :data:`LOGIN`, :data:`LOOP` or
+    :data:`SIGN_IN`)."""
 
     word: str
     kind: str
