@@ -1,70 +1,28 @@
-<div align="center">
-
-<img src="docs/brand/personalclaw-mark.png" alt="PersonalClaw" width="88" />
-
 # PersonalClaw
 
-**Your self-hosted personal AI agent — an agentic operating system for one person.**
-
-Chat, autonomous goal loops, long-term memory, a knowledge base, skills, scheduled
-automation, and channel integrations — all behind one gateway process and one web
-dashboard you own. Local-first, provider-agnostic, no analytics, MIT.
-
-[![CI on main](https://github.com/PersonalClaw/PersonalClaw/actions/workflows/merge.yml/badge.svg?branch=main&event=push)](https://github.com/PersonalClaw/PersonalClaw/actions/workflows/merge.yml?query=branch%3Amain+event%3Apush)
-[![Breadth nightly](https://github.com/PersonalClaw/PersonalClaw/actions/workflows/breadth.yml/badge.svg?branch=main&event=schedule)](https://github.com/PersonalClaw/PersonalClaw/actions/workflows/breadth.yml?query=branch%3Amain+event%3Aschedule)
 [![License: MIT](https://img.shields.io/badge/License-MIT-informational.svg)](LICENSE)
-[![Python 3.12 – 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](pyproject.toml)
-[![No analytics](https://img.shields.io/badge/analytics-none-brightgreen.svg)](#privacy)
-[![Self-hosted](https://img.shields.io/badge/self--hosted-local--first-ff6b5b.svg)](#what-is-personalclaw)
-[![Pre-1.0](https://img.shields.io/badge/status-pre--1.0%20%C2%B7%20breaking%20changes%20expected-orange.svg)](#-pre-10-heads-up)
 
-<img src="docs/screenshots/dark/01-dashboard.png" alt="PersonalClaw dashboard" width="80%" />
+A personal AI agent that runs on your own computer. It chats, remembers, works through longer goals and runs scheduled tasks, and it asks before doing anything you have marked as needing approval. You choose the model provider.
 
-<sub><em>The dashboard — tasks, active work, and context-aware suggestions at a glance. Dark theme shown; PersonalClaw ships light and dark.</em></sub>
+**Status:** pre-1.0. Updates can break existing data, so back up first and do not make it your only copy of anything. [Is it right for you?](docs/guides/when-not-to-use-personalclaw.md)
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/light/02-chat.png" alt="Agentic chat, grounded in your knowledge — light theme" /></td>
-<td width="50%"><img src="docs/screenshots/dark/03-knowledge.png" alt="Library, everything you keep in one list beside a preview — dark theme" /></td>
-</tr>
-</table>
+![PersonalClaw dashboard](docs/screenshots/dark/01-dashboard.png)
 
-<p><strong>📸 <a href="SHOWCASE.md">See the full visual showcase »</a></strong> — dashboard, chat, goal loops, knowledge, memory, tasks, skills, automation, agents, and settings, in light and dark.</p>
+[Screenshots](SHOWCASE.md) · [Website](https://personalclaw.dev) · [Changelog](CHANGELOG.md)
 
-</div>
+## Start in three commands
 
----
+```bash
+uv tool install --python 3.13 personalclaw
+personalclaw setup
+personalclaw gateway
+```
 
-## <a name="-pre-10-heads-up"></a>⚠️ Pre-1.0 — breaking changes expected
+The dashboard opens in your browser. If it asks you to sign in, run `personalclaw token` in a second terminal and open the link it prints.
 
-PersonalClaw is at **v0.4.7** and moving fast toward a deeper architecture (see the
-roadmap). It follows a **clean-break** engineering doctrine:
-when a design is replaced, the old path is removed in the same change rather than carried
-along behind compatibility shims. The upshot for you as an early user:
+You need [uv](https://docs.astral.sh/uv/) and a model to connect, either local (Ollama) or from a provider. Docker, Homebrew and other options are in the [install matrix](#install-matrix).
 
-- **The next few minor (0.x) releases may introduce breaking changes with no automatic
-  migration of your existing data** — sessions, memory, knowledge, config, and app state
-  under `~/.personalclaw` may need to be recreated after an update.
-- **Back up before every update.** Run `personalclaw snapshot` to create a portable state
-  archive first (restore with `personalclaw restore`), and keep the archive somewhere safe.
-- **Don't make this your only system of record yet.** Treat anything you put in
-  PersonalClaw as reproducible or backed up elsewhere until backward compatibility becomes
-  the default posture — the point at which gated, migration-backed changes replace
-  clean breaks (the lifecycle mental model in
-  [CONTRIBUTING.md](CONTRIBUTING.md#breaking-changes)). Until then, run it as a power-user's
-  second machine, not your primary driver.
-- **This is expected to last a while.** Migration-backed change discipline is scheduled
-  deliberately *late* — it lands once the architecture has stopped moving, near the end of
-  the current roadmap, because freezing compatibility around a
-  half-built architecture is worse than breaking it honestly now. Plan for breaking 0.x
-  updates as the norm, not the exception, for the foreseeable future.
-
-This warning is relaxed only when that discipline lands — not on a date. We'd rather tell
-you plainly now than surprise you on an update.
-
-**Contributing?** None of this asks *you* to break compatibility: contributor changes stay
-additive, and breaking changes are the maintainer's call. See
-[CONTRIBUTING.md → Breaking changes](CONTRIBUTING.md#breaking-changes).
+I founded this project, designed its architecture and lead it, directing a fleet of AI agents to deliver my designs.
 
 ---
 
@@ -140,6 +98,39 @@ not merely requested in a prompt — the [threat model](docs/security/threat-mod
 to the OWASP Agentic Top-10 with code citations and states the limitations plainly. Found a
 security issue? Report it privately via [our security policy](SECURITY.md). See also the
 [security model](docs/architecture/security.md).
+
+## <a name="-pre-10-heads-up"></a>⚠️ Pre-1.0 — breaking changes expected
+
+PersonalClaw is at **v0.4.7** and moving fast toward a deeper architecture (see the
+roadmap). It follows a **clean-break** engineering doctrine:
+when a design is replaced, the old path is removed in the same change rather than carried
+along behind compatibility shims. The upshot for you as an early user:
+
+- **The next few minor (0.x) releases may introduce breaking changes with no automatic
+  migration of your existing data** — sessions, memory, knowledge, config, and app state
+  under `~/.personalclaw` may need to be recreated after an update.
+- **Back up before every update.** Run `personalclaw snapshot` to create a portable state
+  archive first (restore with `personalclaw restore`), and keep the archive somewhere safe.
+- **Don't make this your only system of record yet.** Treat anything you put in
+  PersonalClaw as reproducible or backed up elsewhere until backward compatibility becomes
+  the default posture — the point at which gated, migration-backed changes replace
+  clean breaks (the lifecycle mental model in
+  [CONTRIBUTING.md](CONTRIBUTING.md#breaking-changes)). Until then, run it as a power-user's
+  second machine, not your primary driver.
+- **This is expected to last a while.** Migration-backed change discipline is scheduled
+  deliberately *late* — it lands once the architecture has stopped moving, near the end of
+  the current roadmap, because freezing compatibility around a
+  half-built architecture is worse than breaking it honestly now. Plan for breaking 0.x
+  updates as the norm, not the exception, for the foreseeable future.
+
+This warning is relaxed only when that discipline lands — not on a date. We'd rather tell
+you plainly now than surprise you on an update.
+
+**Contributing?** None of this asks *you* to break compatibility: contributor changes stay
+additive, and breaking changes are the maintainer's call. See
+[CONTRIBUTING.md → Breaking changes](CONTRIBUTING.md#breaking-changes).
+
+---
 
 ## Does it do…?
 
