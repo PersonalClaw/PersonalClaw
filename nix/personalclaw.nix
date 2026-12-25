@@ -51,12 +51,12 @@ let
 
   app = python.pkgs.buildPythonPackage {
     pname = "personalclaw";
-    version = "0.4.3";
+    version = "0.4.7";
     format = "wheel";
 
     src = fetchurl {
-      url = "https://files.pythonhosted.org/packages/8c/e4/464e9ba190135878b209494dcc9bf9209a8175a065a7f24df51f857a7b4e/personalclaw-0.4.3-py3-none-any.whl";
-      hash = "sha256-xVUHfGJx0hw2/Dzfc0b1UK+v+UJ7Zh5jAeXUAz7sRAY=";
+      url = "https://files.pythonhosted.org/packages/2d/60/76120c42816fc708a38e2d0007685b8c36c8e37f1f53c75f6f68d09b74dd/personalclaw-0.4.7-py3-none-any.whl";
+      hash = "sha256-HsqC5xeh2ezIwl3RAUHtmpcD/X6YjICRICUcyf6YJPo=";
     };
 
     # `pysqlite3-binary` is not in nixpkgs, and it is an OPTIONAL ACCELERATOR, not a
