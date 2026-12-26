@@ -34,7 +34,9 @@ when the request stops standing. Sending the retry does not close it, because no
 decided yet. An unattended note has no answer to wait for, and stays until the owner handles it.
 
 Best-effort like the approval row it follows: the denial has already happened, and failing to
-record it must never turn into a failure of the run that was denied.
+record it must never turn into a failure of the run that was denied. Never silent, though: a note
+that cannot be made is left plain, saying only that a call was denied and why, and the log says
+what failed (:func:`_leave`).
 """
 
 from __future__ import annotations
@@ -42,6 +44,9 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+import traceback
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from personalclaw import notification_kinds
@@ -144,6 +149,25 @@ def _asked_in(entry: dict[str, Any]) -> dict[str, str]:
 
 def note_expired(state: Any, entry: dict[str, Any], *, who: str, window_secs: float) -> str:
     """Record an approval nobody answered in time. Returns the Inbox item id, or ``""``."""
+    approval = str(entry.get("id") or "")
+    return _leave(
+        state,
+        approval,
+        f"auto_denied:{approval}",
+        lambda: _expired(entry, who=who, window_secs=window_secs),
+        lambda: _plain_expired(approval),
+    )
+
+
+def note_unlisted(state: Any, approval: str) -> str:
+    """Record that the wait on *approval* (its id) ran out when the registry no longer held it, so
+    nothing is known of its call. Returns the Inbox item id, or ``""``."""
+    logger.warning("the denied call %s was not listed when its wait ran out", approval)
+    return _leave(state, approval, f"auto_denied:{approval}", lambda: _plain_expired(approval))
+
+
+def _expired(entry: dict[str, Any], *, who: str, window_secs: float) -> dict[str, Any]:
+    """The note for *entry*, an approval nobody answered in time."""
     tool = str(entry.get("tool") or "a tool")
     asked = _clock(float(entry.get("ts") or 0.0))
     lines = [
@@ -154,11 +178,10 @@ def note_expired(state: Any, entry: dict[str, Any], *, who: str, window_secs: fl
     if detail:
         lines.append(detail)
     session = str(entry.get("session") or "")
-    return _emit(
-        state,
-        title=f"Denied, no answer: {tool}",
-        body="\n".join(lines),
-        refs={
+    return {
+        "title": f"Denied, no answer: {tool}",
+        "body": "\n".join(lines),
+        "refs": {
             "auto_denied": EXPIRED,
             "tool": tool,
             "denied_approval": str(entry.get("id") or ""),
@@ -170,8 +193,22 @@ def note_expired(state: Any, entry: dict[str, Any], *, who: str, window_secs: fl
             # argument line is the server's schema.
             **({YOURS_ALONE: "1"} if entry.get("yours_alone") else {}),
         },
-        dedup_key=f"auto_denied:{entry.get('id') or ''}",
-    )
+    }
+
+
+def _plain_expired(approval: str) -> dict[str, Any]:
+    return _plain(EXPIRED, "Denied, no answer", "nobody answered", denied_approval=approval)
+
+
+def _plain(how: str, title: str, why: str, **refs: str) -> dict[str, Any]:
+    """The note that says only that a call was denied and *why*. It cannot say whose chat the call
+    was in, so it is the owner's alone (``inbox_reach.YOURS_ALONE``), and it names no call, so it
+    stays until the owner handles it."""
+    return {
+        "title": title,
+        "body": f"A call was denied because {why}. It did not run.",
+        "refs": {"auto_denied": how, **refs, YOURS_ALONE: "1"},
+    }
 
 
 def note_unattended(
@@ -189,10 +226,23 @@ def note_unattended(
     and it is the note's identity: every fire of a nightly trigger runs in a new session, so a
     trigger declined every night is one note until the owner handles it, not one per night.
     """
+    tool = tool or "a tool"
+    return _leave(
+        state,
+        trigger or session_key,
+        f"auto_denied:{f'trigger:{trigger}' if trigger else session_key}:{tool}",
+        lambda: _unattended(session_key, tool, tool_input, who=who, trigger=trigger),
+        lambda: _plain(UNATTENDED, "Denied, no one to ask", "an unattended run had no one to ask"),
+    )
+
+
+def _unattended(
+    session_key: str, tool: str, tool_input: str, *, who: str, trigger: str
+) -> dict[str, Any]:
+    """The note for a call of *tool* an unattended run declined without asking."""
     from personalclaw.security import redact_field
     from personalclaw.triggers.store import trigger_name
 
-    tool = tool or "a tool"
     asker = who or (
         trigger_asker(redact_field(trigger_name(trigger)))
         if trigger
@@ -205,19 +255,17 @@ def note_unattended(
     detail = _input_line(tool_input)
     if detail:
         lines.append(detail)
-    return _emit(
-        state,
-        title=f"Denied, no one to ask: {tool}",
-        body="\n".join(lines),
-        refs={
+    return {
+        "title": f"Denied, no one to ask: {tool}",
+        "body": "\n".join(lines),
+        "refs": {
             "auto_denied": UNATTENDED,
             "tool": tool,
             **({"session": session_key} if session_key else {}),
             **place_refs(session_key),
             **({"trigger": trigger} if trigger else {}),
         },
-        dedup_key=f"auto_denied:{f'trigger:{trigger}' if trigger else session_key}:{tool}",
-    )
+    }
 
 
 #: ``refs.retry`` values: how the call a note stands for was answered once it was asked again —
@@ -273,20 +321,37 @@ def settle_retried(state: Any, entry: dict[str, Any], *, answer: str, by: str) -
         return 0
 
 
-def _emit(state: Any, *, title: str, body: str, refs: dict[str, Any], dedup_key: str) -> str:
-    try:
-        from personalclaw.inbox import ItemKind, emit_attention_item
+def _leave(state: Any, call: str, dedup_key: str, *notes: Callable[[], dict[str, Any]]) -> str:
+    """Leave the first of *notes* that can be made about the denied *call* (its approval's id, or
+    the run it was in). Returns the Inbox item id, or ``""``.
 
-        return emit_attention_item(
-            state,
-            source="system",
-            kind=notification_kinds.AUTO_DENIED,
-            item_kind=ItemKind.SYSTEM.value,
-            title=title,
-            body=body,
-            refs=refs,
-            dedup_key=dedup_key,
-        )
-    except Exception:  # noqa: BLE001 - see the module docstring: best-effort
-        logger.debug("could not record a denied call: %s", title, exc_info=True)
-        return ""
+    Each note that fails is a warning, since nothing else would say that a call was denied. All of
+    them share *dedup_key*, so one that failed once its row stood is not followed by a second row.
+    """
+    for made in notes:
+        try:
+            from personalclaw.inbox import ItemKind, emit_attention_item
+
+            item_id = emit_attention_item(
+                state,
+                source="system",
+                kind=notification_kinds.AUTO_DENIED,
+                item_kind=ItemKind.SYSTEM.value,
+                dedup_key=dedup_key,
+                **made(),
+            )
+        except Exception as exc:  # noqa: BLE001 - see the module docstring: best-effort
+            logger.warning("a note for the denied call %s could not be made: %s", call, _what(exc))
+            continue
+        if item_id:
+            return item_id
+        break  # The Inbox could not write it, and has sent its notification: one is enough.
+    logger.warning("the denied call %s left no note in the Inbox", call)
+    return ""
+
+
+def _what(exc: Exception) -> str:
+    """*exc* as the log may say it: its kind, and where it was raised. Never its own words nor its
+    traceback, which can quote the call."""
+    *_, (frame, line) = traceback.walk_tb(exc.__traceback__)
+    return f"{type(exc).__name__} at {Path(frame.f_code.co_filename).name}:{line}"

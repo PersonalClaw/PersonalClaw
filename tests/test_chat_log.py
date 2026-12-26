@@ -138,13 +138,13 @@ def test_a_switched_back_answer_reads_as_its_own_attempt_and_a_summary_over_it_g
 
 
 def _found_by(text: str) -> str:
-    """What the search index read of a transcript before the chat log: each message's text but a
-    system note's, in order."""
+    """What the search index reads of a transcript: each message's text but a system note's and an
+    error's, in order."""
     rows = [json.loads(line) for line in text.splitlines() if line.strip()]
     return "\n".join(
         str(row.get("content", "") or "")
         for row in rows
-        if row.get("_type") != "metadata" and row.get("role") != "system"
+        if row.get("_type") != "metadata" and row.get("role") not in ("system", "error")
     )
 
 

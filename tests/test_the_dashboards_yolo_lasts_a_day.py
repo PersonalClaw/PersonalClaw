@@ -44,7 +44,9 @@ class _Clock:
 @pytest.fixture
 def clock(monkeypatch) -> _Clock:
     c = _Clock()
-    monkeypatch.setattr(trust_mode, "time", SimpleNamespace(monotonic=c.monotonic))
+    monkeypatch.setattr(
+        trust_mode, "time", SimpleNamespace(monotonic=c.monotonic, time=c.monotonic)
+    )
     return c
 
 

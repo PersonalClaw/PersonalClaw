@@ -31,7 +31,12 @@ from typing import Any
 
 # The ``meta`` keys of a message's own words, a saved prompt it ran and the blocks pasted into it:
 # the keys its row is read by too, so they are defined with the chat rows' (``turn_row_words``).
-from personalclaw.turn_row_words import OWN_WORDS, PASTES, RAN_PROMPT  # noqa: F401  re-exported
+from personalclaw.turn_row_words import (  # noqa: F401  re-exported
+    OWN_WORDS,
+    PASTES,
+    RAN_PROMPT,
+    is_for_the_person,
+)
 from personalclaw.turn_source import Row, sent_by_owner
 
 #: The ``meta`` key the page puts on a message that came from a widget: an action a widget's frame
@@ -192,6 +197,7 @@ def her_turns(rows: Sequence[Row], start: int = 0) -> list[Row]:
     them, are never given. A turn in which she refused a change to her memory gives nothing
     (``declined_calls``). So a model shown these is never shown anyone else's words for her to be
     credited with, nor what she would not keep, whatever it would have made of a label on them.
+    Nor is it shown a line that is for the person alone (``turn_row_words.is_for_the_person``).
     """
     from personalclaw.declined_calls import declined_a_memory_change
     from personalclaw.turn_source import asked_by, by_turn, starts_a_turn
@@ -211,4 +217,4 @@ def her_turns(rows: Sequence[Row], start: int = 0) -> list[Row]:
                 if row.get("role") == "user" and own_words(row)
             ]
         first = end
-    return [row for at, row in kept if at >= start]
+    return [row for at, row in kept if at >= start and not is_for_the_person(row)]

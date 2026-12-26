@@ -159,6 +159,23 @@ export function livePhaseOf(frame: { phase?: unknown; line?: unknown; turn?: unk
   return phase && frame?.turn ? { phase, line: String(frame.line ?? '') } : null
 }
 
+/** Until when an approval waits for its answer, and which one: its id in the approvals queue. */
+export interface AskEnd { id: string; at: string }
+
+/** The end of the approval a chat's turn waits on, as its run state says it (`wait`); `null` while it
+ *  waits on none, or on one with no end of its own. */
+export function askEndOf(rs: Pick<RunState, 'wait'>): AskEnd | null {
+  const { wait } = rs
+  if (wait?.reason !== 'owner_answer' || !wait.deadline_at) return null
+  return { id: wait.resume_condition.ref.replace(/^approval:/, ''), at: wait.deadline_at }
+}
+
+/** When the approval card *id* stops waiting, when *end* is its own: a card is named by the queue's
+ *  id, or by the last part of it, its request's. */
+export function waitsUntil(end: AskEnd | null | undefined, id: string): string | undefined {
+  return end && (end.id === id || end.id.endsWith(`:${id}`)) ? end.at : undefined
+}
+
 /** The phases of a step the agent takes: its call says them on its own card, so a feed that shows
  *  the card need not say them again. */
 export const isStepPhase = (phase: WorkPhase): boolean => phase === 'tool' || phase === 'searching'

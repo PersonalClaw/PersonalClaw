@@ -15,8 +15,9 @@ function captionOf(file: FileSegment): string {
 
 /** The files the agent sent in a turn (`notify_attachment`), each a card under its answer: its
  *  name, what the agent said it is and its size, opened with the app that opens its kind on the
- *  gateway's computer, or downloaded from the outbox. Never folded away with the steps: it is what
- *  the turn sent, not how. */
+ *  gateway's computer, or downloaded from the outbox. A file nobody looked inside (a zip
+ *  archive) says so, and is downloaded only: opened on that computer, it would be unpacked there.
+ *  Never folded away with the steps: it is what the turn sent, not how. */
 export function SentFiles({ files }: { files: FileSegment[] }) {
   if (!files.length) return null
   return (
@@ -27,8 +28,11 @@ export function SentFiles({ files }: { files: FileSegment[] }) {
           <span className="min-w-0 flex-1">
             <span data-type="label-s" className="block truncate text-on-surface" style={fvs(500)}>{f.filename}</span>
             <span data-type="caption" className="block truncate text-on-surface-low">{captionOf(f)}</span>
+            {f.unchecked && (
+              <span data-type="caption" className="block text-on-surface-low">Nobody looked inside: PersonalClaw doesn’t check what a zip holds.</span>
+            )}
           </span>
-          {f.path && (
+          {f.path && !f.unchecked && (
             <TextLink onClick={() => { void api.revealPath(f.path as string, 'open').catch(reportActionFailure(`open ${f.filename}`)) }} size="xs" icon={FolderOpen}
               iconSize={12} className="shrink-0" aria-label={`Open ${f.filename}`}>
               Open

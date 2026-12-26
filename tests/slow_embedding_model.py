@@ -62,9 +62,11 @@ class _Registry:
 def bind(monkeypatch) -> EmbeddingServer:
     """Bind embedding to a configured provider's model that answers through a new server."""
     import personalclaw.llm.registry as llm_registry
+    from personalclaw.embedding_providers import base
     from personalclaw.embedding_providers import registry as embedding_registry
 
     server = EmbeddingServer()
+    monkeypatch.setattr(base, "_late", {})  # what another test's model never answered
     monkeypatch.setattr(llm_registry, "get_default_registry", lambda: _Registry(server))
     monkeypatch.setattr(
         embedding_registry, "_active_embedding_spec", lambda: ("local-embed", "embed-model")

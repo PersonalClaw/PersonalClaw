@@ -118,7 +118,7 @@ def test_the_note_an_unanswered_question_leaves_is_as_much_yours_alone(monkeypat
     from personalclaw import auto_denials
 
     notes: list[dict] = []
-    monkeypatch.setattr(auto_denials, "_emit", lambda state, **kw: notes.append(kw["refs"]) or "n")
+    monkeypatch.setattr(auto_denials, "_leave", lambda *a: notes.append(a[3]()["refs"]) or "n")
     entry = {"id": "a1", "tool": "ask", "tool_input": "{}", "session": "", "ts": 0.0}
     auto_denials.note_expired(None, {**entry, "yours_alone": True}, who="poster", window_secs=60)
     auto_denials.note_expired(None, entry, who="poster", window_secs=60)

@@ -9,7 +9,8 @@ typed turn (``turn_rows.from_rows``). A steer's id and a merged message's id ans
 ran in, under that turn's own ``message_id``.
 
 How a turn ended is the outcome its start row records (``meta.turn``, written when it ends:
-``chat_phase.ended``), else what its rows say. The script, channel or page that sent a message
+``chat_phase.ended``), else what its rows say; one that recorded none and wrote no row was
+``interrupted``, never ``complete``. The script, channel or page that sent a message
 reads how that one turn went here, with the detail route's authorization: an app reads only the
 turns of conversations it started.
 """
@@ -204,7 +205,7 @@ def _settled(
         "session": session.key,
         "message_id": start.id,
         "state": "settled",
-        "outcome": recorded or (shown.outcome if shown is not None else None) or "complete",
+        "outcome": recorded or (shown.outcome if shown is not None else None) or "interrupted",
         "reply": cut_results(shown.to_dict()) if shown is not None else None,
         "attempts": len(answers),
         "usage": shown.usage.to_dict() if shown is not None and shown.usage else None,

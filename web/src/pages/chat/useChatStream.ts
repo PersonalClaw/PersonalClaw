@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { playCue } from '../../design/soundCues'
-import { isAChatsPhase, runActOf, workPhaseOf, type WorkPhase } from '../../lib/workPhase'
+import { askEndOf, isAChatsPhase, runActOf, workPhaseOf, type AskEnd, type WorkPhase } from '../../lib/workPhase'
 import { api, ApiError, type ContextPart, type RunAct, type RunState } from '../../lib/api'
 import { useChatSocket, type WsMessage } from '../../lib/useChatSocket'
 import { useQuery, invalidateKeys, peekQuery, writeQuery } from '../../lib/data'
@@ -24,7 +24,7 @@ import type { RoutingSuggestion } from './RoutingChip'
 import type { TurnPaste } from './PasteChip'
 import type { TurnEnding } from '../../ui/turnEnding'
 import { ShownCards } from './shownCards'
-import { type ChatTurn, type Segment, type ApprovalSegment, type QuestionSegment, appendThinking, type SubagentCard, type MemoryCitation, type SkillUsed, userTurn, assistantTurn, hydrateTurns, livePartialOf, foldStepLine, noteOf, rowText, ranPromptOf, replyCutOf, type ReplyCut, pastesOf, shownText, servedModelOf, imageDeliveryOf, noticeSegment, fileSegmentOf, withAnswerStamp, withReactionRow } from './chatTypes'
+import { type ChatTurn, type Segment, type ApprovalSegment, type QuestionSegment, appendThinking, type SubagentCard, type MemoryCitation, type SkillUsed, userTurn, assistantTurn, hydrateTurns, livePartialOf, foldStepLine, noteOf, rowText, ranPromptOf, replyCutOf, type ReplyCut, pastesOf, shownText, servedModelOf, imageDeliveryOf, noticeSegment, fileSegmentOf, withAnswerStamp, withLiveParts, withReactionRow } from './chatTypes'
 
 // ── The chat's stream: the open session as the gateway tells it ───────────────────────────────
 //
@@ -98,7 +98,7 @@ const stampOf = (d: Record<string, unknown>): number | undefined => (typeof d.se
 const TRANSCRIPT_FRAMES = new Set([
   'chat_chunk', 'work_phase', 'chat_thinking', 'chat_message', 'activity_event', 'tool_call',
   'tool_result', 'approval', 'approval_resolved', 'chat_segment', 'chat_variant_switch',
-  'chat_done', 'chat_user_message', 'session_clear', 'file_ready',
+  'chat_done', 'chat_user_message', 'session_clear', 'file_ready', 'attempt_replaced',
   'queue_push', 'queue_pop', 'queue_cancel', 'queue_promoted', 'session_title', 'sessions',
   'chat.side_result',
 ])
@@ -388,6 +388,8 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
   // When the running turn's runtime last did anything (`last_step_at`), which the gateway says again
   // every 15 s while it runs: the row says how long it has been quiet from it.
   const [turnLastStep, setTurnLastStep] = useState<string | null>(null)
+  // Until when the approval the turn waits on waits, which its card says.
+  const [askEnd, setAskEnd] = useState<AskEnd | null>(null)
   const [turnUsage, setTurnUsage] = useState<{ input: number; output: number } | null>(null)
   const runSeqRef = useRef(0)
   // The running turn's name and when the gateway started it, from its run state, kept for the
@@ -470,6 +472,7 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
     setTurnAct(running ? runActOf(rs.act) : null)
     setTakesSteers(running && !!rs.steerable)
     setTurnLastStep(running ? rs.last_step_at ?? null : null)
+    setAskEnd(running ? askEndOf(rs) : null)
     // A turn's last frame says how it ended. A snapshot's idle run state says nothing of the turn
     // this view watched, so it leaves the ending as the frame said it.
     if (from === 'frame') {
@@ -504,13 +507,14 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
   // Rebuild the transcript from a session snapshot and continue the live answer from it.
   // Every path that adopts session detail comes through here, so the three things that must
   // agree — the turns, the text run's owner, the coalescer's text and watermark — are set
-  // together, at dispatch, from ONE snapshot.
-  const adoptSnapshot = (d: ChatDetail) => {
+  // together, at dispatch, from ONE snapshot. `keepLive` keeps what the page shows of the running
+  // answer and no snapshot holds (`withLiveParts`).
+  const adoptSnapshot = (d: ChatDetail, keepLive = false) => {
     const messages = d.messages || []
     const running = !!d.run_state.turn
     // …with the questions its turn is waiting on their answer to, which no row holds yet.
     const read = graftPendingQuestions(hydrateTurns(messages, running), d.pending_questions)
-    setTurns(read)
+    setTurns(keepLive ? (had) => withLiveParts(read, had) : read)
     shownCards.adopt(read)
     takeRunState(d.run_state, 'snapshot')
     adoptedUserTs.current = new Set(messages.flatMap((m) => (m.role === 'user' && m.ts ? [m.ts] : [])))
@@ -609,6 +613,7 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
     setTurnLine('')
     setTurnAct(null)
     setTurnLastStep(null)
+    setAskEnd(null)
     setTurnEnding(null)
     setQueued([])  // queue is per-session; clear when the open session changes
     setSubagents([])  // subagent cards are per-session too
@@ -954,6 +959,10 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
         if (d.whole) resync()
         break
       }
+      // The failed attempt a Retry replaces stays on the page until the new one shows something:
+      // now it goes. The chat is read again rather than cut here, since this frame and the first of
+      // the new attempt's can come in either order. What it thought before stays.
+      case 'attempt_replaced': resync(true); break
       // What the runtime reported a model call of this chat's turn used. Counted for the turn that
       // runs; a frame with no running turn here says nothing about one.
       case 'token_usage': {
@@ -1253,8 +1262,9 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
   // was down — a drop, or a mount read that gave up waiting for it — including the `chat_done`
   // that would have ended the turn. Read again and adopt: the snapshot holds
   // everything broadcast before it (its `running` corrects the streaming claim), and the
-  // frames held while it was in flight replay on top.
-  const resync = useCallback(() => {
+  // frames held while it was in flight replay on top. `keepLive` is for a read whose link never
+  // dropped (`adoptSnapshot`).
+  const resync = useCallback((keepLive = false) => {
     const s = sessionRef.current
     if (!s) return
     // A context reading said live before the drop is no newer than this read: frames sent while
@@ -1262,7 +1272,7 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
     // Frames arriving during the read are held and replayed on top, so a newer live one still wins.
     contextSaidLive.current = false
     readSnapshot(s, (d) => {
-      adoptSnapshot(d)
+      adoptSnapshot(d, keepLive)
       // A turn that ended while the socket was down is said as the snapshot reports it ended.
       const running = !!d.run_state.turn
       markStreaming(running, turnOutcomeOf(d.run_state.last_outcome))
@@ -1366,7 +1376,7 @@ export function useChatStream({ sessionId, liveRun, setLiveRun, ...given }: {
     bookmarks, setBookmarks,
     // The live turn: the streaming claim, how it ends, what it is doing, whether it takes a steer.
     streaming, streamingRef, markStreaming, sayTurnEnded, srAnnounce, turnSeqRef, stoppedTurnRef, runningTurnRef,
-    takesSteers, takesSteersRef, turnPhase, turnAct, turnLine, turnEnding, turnStart, turnLastStep, turnUsage, sessionSkillsEpoch, wsConnected,
+    takesSteers, takesSteersRef, turnPhase, turnAct, turnLine, turnEnding, turnStart, turnLastStep, askEnd, turnUsage, sessionSkillsEpoch, wsConnected,
     // The read that opened the session.
     loadingHistory, missing, setMissing, loadFailure, setLoadAttempt,
     // What the frames and the reads say beside the transcript.

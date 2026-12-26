@@ -1948,7 +1948,9 @@ class MemoryService:
         if fn is None:
             return QueryVector(None)
         budget = QUERY_EMBED_BUDGET_SECS if within is None else within
-        embedded = embed_within(lambda t: vs._try_embed(t, fn), text, within=budget)
+        embedded = embed_within(
+            lambda t: vs._try_embed(t, fn), text, within=budget, model=model or ""
+        )
         return QueryVector(embedded.vector, timed_out=embedded.timed_out, model=model or "")
 
     # ── read path: semantic CRUD (dashboard + recall) ─────────────────────────

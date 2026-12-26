@@ -28,6 +28,7 @@ import pytest
 from personalclaw.agents.native import tool_retrieval
 from personalclaw.agents.native.runtime import NativeAgentRuntime
 from personalclaw.agents.provider import AgentRuntimeDefinition
+from personalclaw.embedding_providers import base
 from personalclaw.embedding_providers import registry as embedding_registry
 from personalclaw.llm.events import EVENT_COMPLETE, AgentEvent
 from personalclaw.tool_providers.base import ToolDefinition, ToolProvider, ToolResult
@@ -109,6 +110,10 @@ def embedding_server(monkeypatch):
     )
     monkeypatch.setattr(embedding_registry, "_ensure_scanned", lambda: None)
     monkeypatch.setattr(embedding_registry, "_providers", {})
+    # Most of these judge where a turn waits, so nothing cuts that wait short: a held loop stands
+    # still for the whole handshake.
+    monkeypatch.setattr(tool_retrieval, "QUERY_EMBED_BUDGET_SECS", 30.0)
+    monkeypatch.setattr(base, "_late", {})  # what another test's model never answered
     yield server
     _wait_for_background_embedding()
 
@@ -272,6 +277,34 @@ async def test_a_turn_waiting_on_a_slow_embedding_server_leaves_the_gateway_serv
     assert still < _GROSS_STALL, f"the gateway answered nothing for {still:.2f}s"
     assert embedding_server.loop_turned == [True], "the loop was held while the query was out"
     _off_the_loop(ranked_on)
+
+
+@pytest.mark.asyncio
+async def test_a_turn_does_not_wait_out_an_embedding_server_that_does_not_answer(
+    embedding_server, monkeypatch
+):
+    """The turn used to wait for as long as the model's own deadline, half a minute or more, before
+    it sent the model a word. It ranks by the request's words once its short wait is over.
+
+    Closest test: ``test_a_turn_waiting_on_a_slow_embedding_server_leaves_the_gateway_serving``,
+    which asks what else is held up meanwhile, not how long the turn waits."""
+    warm = await _new_agent()
+    await _turn(warm, "which tool does thing 1")
+    _wait_for_background_embedding()
+    monkeypatch.setattr(tool_retrieval, "QUERY_EMBED_BUDGET_SECS", 0.2)
+    embedding_server.query_secs = 3.0
+    agent = await _new_agent()
+
+    began = time.monotonic()
+    await _turn(agent, "which tool does thing 3")
+    took = time.monotonic() - began
+
+    assert ["which tool does thing 3"] in embedding_server.requests, "the query was never asked"
+    assert took < 2.0, f"the turn waited {took:.2f}s for a model past its 0.2s"
+
+    # The model still owes that answer, so the next turn asks it nothing.
+    await _turn(agent, "which tool does thing 4")
+    assert ["which tool does thing 4"] not in embedding_server.requests
 
 
 @pytest.mark.asyncio

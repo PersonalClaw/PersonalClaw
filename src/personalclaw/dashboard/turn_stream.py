@@ -35,7 +35,15 @@ logger = logging.getLogger("personalclaw.dashboard.chat_runner")
 
 
 async def stream(turn: TurnRecord) -> None:
-    """The runtime's events, each to what the turn does with its kind."""
+    """The runtime's events, each to what the turn does with its kind, until its model's answer has
+    ended, however it ends."""
+    try:
+        await _each_event(turn)
+    finally:
+        chat_phase.model_answered(turn.state, turn.session)
+
+
+async def _each_event(turn: TurnRecord) -> None:
     # run_chat hands the turn its stream just before this phase.
     async for event in cast("AsyncIterator[Any]", turn._turn_events):
         # Security: tool_call_id originates from LLM — redact before any use
@@ -46,7 +54,7 @@ async def stream(turn: TurnRecord) -> None:
         # What a bounded turn shows of its work starts its quiet clock again (`turn_deadline`).
         turn_deadline.saw(event.kind, str(getattr(event, "tool_call_id", "") or ""))
         # ...and is its latest step, which its phase frames carry (`chat_phase`).
-        chat_phase.touch(turn.session)
+        chat_phase.touch(turn.state, turn.session)
 
         # A refusal covers the requests the agent had already sent when it was decided, which
         # wait right behind it in the stream. Anything else the agent reports first (the

@@ -113,6 +113,31 @@ def lost_after_steps_notice(agent: str, steps: int) -> str:
     )
 
 
+def why_sent_again(agent: str, *, busy: bool) -> str:
+    """Why a message whose turn was lost before any step is sent again on its own, as the turn's
+    phase says it: the agent was still *busy*, or the connection to it was lost."""
+    if busy:
+        return f"{_sentence_case(agent)} was still busy with an earlier message."
+    return f"The connection to {agent.strip() or 'the agent'} was lost."
+
+
+def sent_again_notice(agent: str, *, busy: bool = False, detail: str = "") -> str:
+    """The line in the chat each time it is (:func:`why_sent_again`). *detail* is what the runtime
+    left of its end, `` (exit 1)``."""
+    what = f"{_sentence_case(agent)} was still busy" if busy else f"Connection lost{detail}"
+    return f"⟳ {what} — retrying..."
+
+
+def lost_on_every_try_notice(
+    agent: str, *, asked_by_person: bool, busy: bool = False, detail: str = ""
+) -> str:
+    """Said when it was sent again as often as it may be and never got through: what happened, and
+    what there is to do. The next message, or a Retry, starts the agent anew."""
+    what = why_sent_again(agent, busy=busy).removesuffix(".")
+    again = "Send your message again to retry" if asked_by_person else "Retry it from the chat"
+    return f"{what} on every try{detail}, so there is no answer. {again}, or start a new chat."
+
+
 #: A completed turn that wrote nothing and ran nothing: resent once, silently, since nothing ran.
 UNANSWERED_BLANK = "blank"
 #: A completed turn that ran steps and wrote nothing. Never resent — that would run every step

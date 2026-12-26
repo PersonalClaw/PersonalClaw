@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { AlertTriangle, X } from 'lucide-react'
 import { cx } from './cx'
+import { RetryTextButton } from './RetryTextButton'
 import { ERROR_SURFACE_PAINT } from '../design/errorTreatments'
 
 /** The inline, danger-tinted error band shown when an action fails — above
@@ -45,12 +46,7 @@ export function InlineError({ children, onDismiss, icon = false, multiline = fal
     <>
       {icon && <AlertTriangle size={14} className={cx('shrink-0', multiline && 'mt-0.5')} />}
       <span className={cx('min-w-0 flex-1', multiline && 'whitespace-pre-wrap break-words')}>{children}</span>
-      {onRetry && (
-        <button type="button" onClick={onRetry}
-          className="shrink-0 rounded-md px-1.5 py-0.5 underline decoration-dotted underline-offset-2 hover:opacity-70">
-          Retry
-        </button>
-      )}
+      {onRetry && <RetryTextButton onRetry={onRetry} />}
       {onDismiss && <button type="button" onClick={onDismiss} aria-label="Dismiss" className="shrink-0 hover:opacity-70"><X size={14} /></button>}
     </>
   )

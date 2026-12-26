@@ -32,7 +32,9 @@ from test_pending_approval_every_surface import (  # the real chat runner + live
     _until,
 )
 
+from personalclaw import auto_denials, inbox
 from personalclaw.approval_answer import YOU
+from personalclaw.dashboard.approval_state import chat_approval_id
 from personalclaw.dashboard.chat import run_chat
 from personalclaw.inbox import OPEN_STATUSES
 from personalclaw.llm.base import (
@@ -223,3 +225,175 @@ async def test_a_native_runtime_decline_leaves_a_note_and_retries_are_one_note(w
     (note,) = _notes(world.store)
     assert note.refs["auto_denied"] == "unattended"
     assert note.refs["tool"] == "write_file"
+
+
+# ── when the note cannot be made ───────────────────────────────────────────────────────────────
+
+
+def _notes_fail(monkeypatch, times: int) -> None:
+    """The first `times` notes about a denied call are not made: an error whose words quote it."""
+    real = inbox.emit_attention_item
+    failed: list[str] = []
+
+    def emit(state, **kw):
+        if "auto_denied" in (kw.get("refs") or {}) and len(failed) < times:
+            failed.append(kw["title"])
+            raise RuntimeError(f"changed size during iteration: {kw['title']} {kw['body']}")
+        return real(state, **kw)
+
+    monkeypatch.setattr(inbox, "emit_attention_item", emit)
+
+
+def _said(caplog) -> list[str]:
+    """What the notes' own module warned of."""
+    warned = (auto_denials.__name__, "WARNING")
+    return [r.getMessage() for r in caplog.records if (r.name, r.levelname) == warned]
+
+
+@pytest.mark.asyncio
+async def test_a_note_that_cannot_be_made_is_left_plain_and_the_log_says_what_failed(
+    world, monkeypatch, caplog  # noqa: F811
+):
+    """The call was denied all the same. The plain note says only that and why, and is yours
+    alone, since it cannot say whose chat the call was in. The log names the approval and the kind
+    of error, never the error's own words, which can quote the call.
+
+    Closest test: ``test_a_chat_approval_nobody_answers_leaves_a_note_saying_it_was_denied``, whose
+    note is made at the first try.
+    """
+    _short_window(monkeypatch, world.state)
+    _notes_fail(monkeypatch, times=1)
+    await asyncio.wait_for(await _start(world, _turn(_bash_request())), timeout=5)
+
+    approval = chat_approval_id(world.session.key, "req-1")
+    (note,) = _notes(world.store)
+    assert note.message == (
+        "Denied, no answer\n\nA call was denied because nobody answered. It did not run."
+    )
+    assert note.refs["auto_denied"] == "expired"
+    assert note.refs["denied_approval"] == approval
+    assert note.refs["yours_alone"] == "1"
+    assert not {"tool", "call", "session", "chat"} & set(note.refs)
+    (line,) = _said(caplog)
+    began = f"a note for the denied call {approval} could not be made: RuntimeError at "
+    assert line.startswith(began)
+    assert "rm -rf" not in line and "bash" not in line
+
+
+@pytest.mark.asyncio
+async def test_an_approval_whose_record_cannot_be_read_leaves_the_plain_note(
+    world, caplog  # noqa: F811
+):
+    """What goes into the note can fail too, before the Inbox is asked for anything. It used to
+    fail the run that was denied.
+
+    Closest test: ``test_a_note_that_cannot_be_made_is_left_plain_and_the_log_says_what_failed``,
+    where the Inbox is what fails.
+    """
+    entry = {"id": "sub-7", "tool": "bash", "session": CHAT, "ts": "rm -rf /tmp/scratch"}
+    left = auto_denials.note_expired(world.state, entry, who="A subagent", window_secs=5)
+
+    (note,) = _notes(world.store)
+    assert (note.id, note.refs["denied_approval"]) == (left, "sub-7")
+    assert "because nobody answered" in note.message and "bash" not in note.message
+    (line,) = _said(caplog)
+    assert "sub-7 could not be made: ValueError at auto_denials.py:" in line
+    assert "rm -rf" not in line
+
+
+@pytest.mark.asyncio
+async def test_a_denied_call_that_leaves_no_note_is_in_the_log_by_its_approval(
+    world, monkeypatch, caplog  # noqa: F811
+):
+    """Not even the plain one could be made. The denial stands and the turn ends, and the log is
+    where it is said.
+
+    Closest test: ``test_a_note_that_cannot_be_made_is_left_plain_and_the_log_says_what_failed``,
+    where the second try works.
+    """
+    _short_window(monkeypatch, world.state)
+    _notes_fail(monkeypatch, times=2)
+    await asyncio.wait_for(await _start(world, _turn(_bash_request())), timeout=5)
+
+    approval = chat_approval_id(world.session.key, "req-1")
+    assert _notes(world.store) == []
+    assert world.state.ended_as(approval) == "expired"
+    lines = _said(caplog)
+    assert len(lines) == 3, lines
+    assert lines[-1] == f"the denied call {approval} left no note in the Inbox"
+    assert "rm -rf" not in " ".join(lines)
+
+
+@pytest.mark.asyncio
+async def test_a_note_the_inbox_could_not_write_is_not_tried_a_second_time(
+    world, monkeypatch, caplog  # noqa: F811
+):
+    """The Inbox logs a write that failed, without saying whose, and sends the notification all
+    the same: a plain note behind it would notify twice. So this says whose it was, once.
+
+    Closest test: ``test_a_denied_call_that_leaves_no_note_is_in_the_log_by_its_approval``, where
+    no note was made at all.
+    """
+    real, tried = world.store.add, []
+
+    def add(item):
+        if item.refs.get("auto_denied"):
+            tried.append(item.message)
+            raise OSError("no space left on the device")
+        real(item)
+
+    monkeypatch.setattr(world.store, "add", add)
+    entry = {"id": "sub-7", "tool": "bash", "session": CHAT}
+    assert auto_denials.note_expired(world.state, entry, who="A subagent", window_secs=5) == ""
+    assert len(tried) == 1, tried
+    assert _said(caplog) == ["the denied call sub-7 left no note in the Inbox"]
+
+
+@pytest.mark.asyncio
+async def test_an_unattended_run_s_note_that_cannot_be_made_is_left_plain_too(
+    world, monkeypatch, caplog  # noqa: F811
+):
+    """It says why this call was denied, which is not that nobody answered, and the log names the
+    run, never the tool.
+
+    Closest test: ``test_an_unattended_turn_that_could_not_ask_leaves_a_note``, whose note is made
+    at the first try.
+    """
+    _notes_fail(monkeypatch, times=1)
+    left = auto_denials.note_unattended(
+        world.state, session_key="cron:nightly", tool="write_file", tool_input="digest.md"
+    )
+
+    (note,) = _notes(world.store)
+    assert (note.id, note.refs["auto_denied"]) == (left, "unattended")
+    assert note.message == (
+        "Denied, no one to ask\n\n"
+        "A call was denied because an unattended run had no one to ask. It did not run."
+    )
+    (line,) = _said(caplog)
+    assert "the denied call cron:nightly could not be made: RuntimeError at " in line
+    assert "write_file" not in line and "digest.md" not in line
+
+
+@pytest.mark.asyncio
+async def test_a_wait_that_ran_out_on_an_unlisted_approval_leaves_the_plain_note(
+    world, caplog  # noqa: F811
+):
+    """Gone from the list with no ending on record: nobody answered it, and nothing said so. One
+    that was answered, or whose work stopped, leaves none.
+
+    Closest test: ``test_an_answered_or_stopped_approval_leaves_no_note``, where the list knows how
+    each one ended.
+    """
+    task = asyncio.create_task(world.state.request_approval("sub-8", "subagent", "Bash"))
+    await _until(lambda: "sub-8" in world.state._pending_approvals, "registered")
+    world.state.resolve_approval("sub-8", False, by=YOU)
+    assert await asyncio.wait_for(task, timeout=5) is False
+    world.state.end_approval("sub-8", outcome="expired")
+    world.state.end_approval("sub-9", outcome="cancelled")
+    assert _notes(world.store) == []
+
+    world.state.end_approval("sub-9", outcome="expired")
+    (note,) = _notes(world.store)
+    assert note.refs["denied_approval"] == "sub-9"
+    assert _said(caplog) == ["the denied call sub-9 was not listed when its wait ran out"]

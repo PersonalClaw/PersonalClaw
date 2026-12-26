@@ -983,7 +983,11 @@ permission request through the gates in `turn_permission`), `turn_settle`, `turn
    the finished turn is saved by rewriting the session JSONL from the buffer.
    Every exit from a turn, an error included, first settles the answer
    streamed so far (`_flush_segment`), so a partial answer is kept like a
-   finished one.
+   finished one. While the turn runs, the 5 s flush saves the rows it has
+   written. The row that started it says that it runs (`meta.turn {started_at,
+   chat}`) until how it ended takes its place, so a gateway that was killed,
+   which writes nothing as it goes, leaves a turn that never ended. The chat
+   says so when it comes back (`chat_phase.say_if_cut`).
 6. **What the turn is doing** — the turn says each phase it is in, as the
    runner measures it, in a `work_phase` frame (`dashboard/chat_phase.py`, see
    [work-phases.md](work-phases.md)): waiting to start as soon as it is
@@ -1036,7 +1040,27 @@ on the message.
 Regenerate runs again the message that started the anchored turn: the user's,
 or the row an automation, a subagent's report or an auto-nudge dispatched it
 with. On a failed turn's error row it is a plain retry, and nothing is kept as
-a variant.
+a variant. So it is for a turn that was stopped before its answer had a word: nothing
+stands behind the message that started it, so that message is run again, and nothing
+in front of it is touched. The steps it had made stay as long as a failed attempt's
+do. A message sent into the running turn starts none: it stays after the message that
+did, and is asked again with it.
+
+A failed attempt stays in the chat, its error included, until the new one has
+something to show (`dashboard/replaced_attempt.py`): its first text, tool card or
+error. A chat read again meanwhile, after a reload or in another window, still shows
+it, and an `attempt_replaced` frame tells every open page when it goes. An answer
+being regenerated leaves the page at once. The chat's file keeps the attempt for as
+long, and an answer until the text its versions are kept on. A gateway
+killed before then leaves the chat what it had: a failed attempt, its error
+included, and then the line that says PersonalClaw stopped; or the answer that was
+being regenerated, with no such line. A turn that ends having shown nothing gives
+the chat the old attempt back. So does a Regenerate that ends with no answer in the
+old one's place: that answer comes back, the new try's steps stay below it, and its
+error becomes the notice that says so. A try that wrote something and then failed
+holds the answer's versions, and a Retry hands them on. When that Retry fails with no
+word of its own, the try before comes back with its versions, and the new error
+stands in place of its old one.
 
 **Running a turn again may repeat what the attempt did.** Five doors run a turn
 again: Retry on a failed turn and Regenerate on an answer (`regenerate`), Rewind
@@ -1053,7 +1077,9 @@ while one was still running, a door they use runs nothing and answers
 call by its tool and target (a failed one says so, and so does one still
 running), and the `confirm` the owner's yes sends back. The chat page shows it, each
 step in the words of its card, and sends the request again only on that yes; a
-No leaves the chat as it was. A move, which nobody is there to answer, does not
+No leaves the chat as it was. The turn run on that yes is told of the same calls
+ahead of its message (`RunAgain.told`), so its agent can look at what they left
+before it makes one again. A move, which nobody is there to answer, does not
 send their message to the new agent on its own: the turn ends in the error that
 says so ("Moved to … This turn had finished 1 step that may have changed
 something, so your message was not sent again …"), and Retry on it asks. The
@@ -1153,10 +1179,12 @@ turn, and an agent CLI's endings map onto the same ones
 | Its model ran into its output cap (`max_tokens`) and wrote nothing | `error` | "The model ran out of output room before it answered (8,192 tokens). …" — never resent |
 | Its model's stream ended before its provider said the answer was finished (a connection closed cleanly, a body cut short, no stop reason) | `error` | "The model's answer was cut off: its stream ended before the model said it was finished. …" — what arrived stays, marked "Partial"; asked once more on its own only when nothing of it was shown |
 | It stopped itself (`cancelled`), and nobody denied or stopped anything | `stopped` | "The reply stopped before it finished. …" |
-| You pressed Stop | `stopped` | the stop card; never a timeout or an error |
-| Its process ended, or its connection closed, before it answered | the resent turn's | "⟳ Connection lost — retrying…", and the message is resent (up to three times) — unless the turn had made calls nobody refused: "The connection to Codex closed after 2 steps of this turn, so your message was not sent again: that could repeat them. Send it again to retry." |
+| You pressed Stop | `stopped` | the stop card; never a timeout or an error, and the message is never resent, though the Stop ended its agent |
+| Its process ended, or its connection closed, before it answered | the resent turn's | "⟳ Connection lost — retrying…", and the message is resent (up to three times) — unless the turn had made calls nobody refused: "The connection to Codex closed after 2 steps of this turn, so your message was not sent again: that could repeat them. Send it again to retry." Lost each time: `error`, "The connection to Codex was lost on every try, so there is no answer. Send your message again to retry, or start a new chat." |
+| It was still busy with an earlier message, through every wait for it | the resent turn's | "⟳ Codex was still busy — retrying…", each time the message is resent, by the same rules and out of the same three times; after the last, `error`, "Codex was still busy with an earlier message on every try, so there is no answer. …" |
 | A turn nobody is watching (a subagent's report, a loop's nudge, an automation's or a heartbeat's result, a message from the linked channel, or the retry of one) showed no work for its whole limit (15 minutes; a loop's nudge, 30) | `error` | "This turn was stopped after 15 minutes with no progress, 12 steps in. What it did is above, and the chat is free for your next message." — every streamed chunk, call, result and approval it asks for starts its clock again, and the clock stops while one of its calls runs or waits on your answer (`dashboard/turn_deadline.py`). A message you typed (in the dashboard, the terminal's chat or the Inbox), queued behind a running turn or not, and its retry, has no limit: it runs until it is done or you stop it |
 | It did not answer within the turn's time limit | `error` | "The agent did not finish within the turn's time limit, so the turn was stopped. …" — its late answer is dropped, never shown in the next turn |
+| The gateway was killed under it (a crash, the machine out of memory or switched off) | `interrupted` | "PersonalClaw stopped in the middle of this answer. Some of its work may be done." — said once, when the chat comes back, after what the turn had written. It is for you only: the model, chat search and memory never read it (`turn_row_words.is_for_the_person`). A turn that was waiting on your approval is not one: it asks again, and your answer carries it on (`dashboard/parked_chat_turns.py`) |
 
 Silence is not one of these endings: while its prompt is unanswered and its
 connection is alive, an agent that is thinking after its last step is still
@@ -1487,8 +1515,9 @@ row several queued messages run as names each, with where it came from, in
 `meta.merged`, in place of `meta.queued_from`. A steer its turn never took is
 queued under the same id. What a chat took is read from its rows, steers and queue
 when it is first sent to, and kept beside the chat from then on, so a message
-withdrawn from the queue stays taken; a message still queued when the gateway
-restarts is lost with the queue, and a repeat of it after the restart runs as new.
+withdrawn from the queue stays taken. A message still queued when the gateway
+restarts waits in the chat's record (`dashboard/chat_queue.py`) until Send now runs
+it or Remove withdraws it, so a repeat of it after the restart runs nothing.
 
 ## A turn read by its message's id, and a Stop that names its turn
 
@@ -1507,7 +1536,8 @@ invalid_message_id`, an unknown chat `404 session_not_found`, and an id nothing 
 the chat holds `404 turn_not_found`. An app reads only the turns of conversations it
 started, as it reads their detail (`ROUTE_AUTHZ`). When a turn ends, its start row
 records how (`meta.turn {outcome, settled_at}`, `chat_phase.ended`), which the
-chat's next save keeps, so a gateway that restarted reads the same outcome.
+chat's next save keeps, so a gateway that restarted reads the same outcome. A turn
+that recorded none and wrote nothing reads `interrupted`, never `complete`.
 
 `POST /api/chat/sessions/{session}/stop` takes `{message_id}`, the turn it means:
 the id of the message that started it, or of a steer or merged message that ran in

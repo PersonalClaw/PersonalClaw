@@ -18,7 +18,8 @@ what it says changed; :func:`touch` moves the latest step's time without sending
 
 **Liveness.** While a turn runs, its payload is sent again every :data:`RESEND_SECS` with its
 latest step's time, as a frame that carries data: a turn whose model is silent still says it is
-running, and a surface that hears nothing for longer reads the chat again. One timer per running
+running, and a surface that hears nothing for longer reads the chat again. A model that has sent
+nothing for :data:`QUIET_SECS` is said to be waited for, never to be writing. One timer per running
 turn, stopped where its last frame is sent (:func:`end`).
 
 **Served as it was sent.** The chat list and a chat's detail serve the last payload sent
@@ -30,16 +31,22 @@ runs it is served idle, with how the last turn ended. A chat that never ran here
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from personalclaw.dashboard import replaced_attempt
 from personalclaw.instants import utc_iso
 from personalclaw.security import redact_for_display
 from personalclaw.textfmt import clip_words
+from personalclaw.turn_row_words import FOR_THE_PERSON, KILLED, TURN_INTERRUPTED_NOTICES
+from personalclaw.turn_rows import _is_stop_card
+from personalclaw.turn_source import starts_a_turn
 from personalclaw.work_phase import (
     ENDINGS,
     LINE_LIMIT,
@@ -73,6 +80,13 @@ _LINES = {
     WorkPhase.PLANNING: "Planning",
     WorkPhase.STREAMING: "Writing",
 }
+
+#: The line of a turn whose model has sent nothing for :data:`QUIET_SECS`, said at the gateway's
+#: next tick and taken back when the model sends again (:func:`touch`).
+WAITS_FOR_THE_MODEL = "Waiting for the model to answer"
+QUIET_SECS = 30.0
+#: The phases in which a turn waits on nothing but its model.
+_ON_THE_MODEL = frozenset({WorkPhase.THINKING, WorkPhase.PLANNING, WorkPhase.STREAMING})
 
 
 @dataclass(frozen=True)
@@ -139,6 +153,10 @@ class _Turn:
     declined: str = ""
     #: Handed on to its retry (:func:`carry_on`): the turn goes on, and the retry ends it.
     carried: bool = False
+    #: When its model was asked (:func:`model_asked`), until its answer ends.
+    asked_at: float | None = None
+    #: How long each ask it waited on may wait, by the ask's id and time (:func:`_window`).
+    windows: dict[tuple[str, float], float] = field(default_factory=dict)
 
 
 @dataclass
@@ -221,16 +239,65 @@ def _ts(ask: dict[str, Any]) -> float:
     return float(ask.get("ts") or 0.0)
 
 
-def _deadline(state: DashboardState, ask: dict[str, Any]) -> str | None:
-    """When an unanswered *ask* ends: the owner's window after it was asked
-    (``agent.approval_timeout_minutes``), which an approval and a question each wait before it
-    ends unanswered (``owner_questions.ask``), as the waiting list says. ``None`` when the window
-    cannot be read."""
-    try:
-        window = float(state.approval_window_secs())
-    except Exception:  # noqa: BLE001 — a window that cannot be read is no deadline
-        window = 0.0
-    return utc_iso(_ts(ask) + window) if _ts(ask) and window > 0 else None
+def _window(state: DashboardState, session: _ChatSession, ask: dict[str, Any]) -> float:
+    """The owner's window (``agent.approval_timeout_minutes``) as *ask* waits it: read once, when
+    the chat first says the ask, since a change in Settings applies to the next one asked
+    (``approval_grants.approval_window_secs``). 0 when it cannot be read."""
+    turn = session._run.turn if session._run is not None else None
+    known = turn.windows if turn is not None else {}
+    key = (str(ask.get("id")), _ts(ask))
+    if key not in known:
+        try:
+            known[key] = float(state.approval_window_secs())
+        except Exception:  # noqa: BLE001 — a window that cannot be read is no deadline
+            return 0.0
+    return known[key]
+
+
+def waits_in_all(asked: float, window: float, shorter: float | None) -> float:
+    """How long an ask put at *asked* (``time.time()``) waits from then until it ends unanswered:
+    its *window*, or the *shorter* wait it has while YOLO is on
+    (``approval_grants.yolo_ask_wait_secs``), counted from when it was asked or from when YOLO was
+    switched on, whichever came later, and never past the window. An ask that had waited for longer
+    when YOLO came on still has its minutes. The card and the wait itself (``chat_runner``) both ask
+    here, so the end the one says is the end the other keeps."""
+    from personalclaw.trust_mode import yolo_on_since
+
+    if shorter is None:
+        return window
+    before = max(0.0, (yolo_on_since() or asked) - asked)
+    return min(window, before + shorter)
+
+
+def _deadline(
+    state: DashboardState,
+    session: _ChatSession,
+    ask: dict[str, Any],
+    shorter: float | None = None,
+) -> str | None:
+    """When an unanswered *ask* ends (:func:`waits_in_all`): its window after it was asked, which an
+    approval and a question each wait before it ends unanswered (``owner_questions.ask``), or
+    sooner by the *shorter* wait of an ask under YOLO. ``None`` when the window cannot be read."""
+    asked, window = _ts(ask), _window(state, session, ask)
+    return utc_iso(asked + waits_in_all(asked, window, shorter)) if asked and window > 0 else None
+
+
+def _approval_deadline(
+    state: DashboardState, session: _ChatSession, ask: dict[str, Any]
+) -> str | None:
+    """When the approval *ask* ends unanswered (:func:`_deadline`). The chat's own call, the one
+    whose entry names no source, waits less while YOLO is on: read for every frame, as the wait
+    itself reads it (``chat_runner``), so a switch applies. What a helper, a batch or an agent asks
+    in the chat waits its whole window. A tool server's question says no end: the call that raised
+    it has a limit of its own, which can end it sooner."""
+    from personalclaw.approval_grants import yolo_ask_wait_secs
+    from personalclaw.dashboard.chat_utils import _history_key_for
+
+    source = str(ask.get("source") or "")
+    if source.startswith("mcp:"):
+        return None
+    shorter = None if source else yolo_ask_wait_secs(_history_key_for(session.key))
+    return _deadline(state, session, ask, shorter)
 
 
 def _asks(state: DashboardState, session: _ChatSession) -> _Asks:
@@ -252,13 +319,14 @@ def _asks(state: DashboardState, session: _ChatSession) -> _Asks:
     if approvals:
         newest = approvals[-1]
         resume = Resume("answered", f"approval:{newest['id']}")
-        wait = Wait("owner_answer", resume, _deadline(state, newest), "approval_registry")
+        deadline = _approval_deadline(state, session, newest)
+        wait = Wait("owner_answer", resume, deadline, "approval_registry")
         line = f"Needs your OK: {newest.get('tool') or 'a step'}"
         return _Asks(asks.own, asks.helpers, (WorkPhase.APPROVAL, line, wait.as_dict()))
     if cards:
         newest = cards[-1]
         resume = Resume("answered", f"question:{newest['id']}")
-        wait = Wait("input", resume, _deadline(state, newest), "question_registry")
+        wait = Wait("input", resume, _deadline(state, session, newest), "question_registry")
         question = (newest.get("questions") or [{}])[0].get("question") or "a question"
         return _Asks(asks.own, asks.helpers, (WorkPhase.INPUT, f"Asks: {question}", wait.as_dict()))
     return asks
@@ -270,6 +338,8 @@ def _shown(
     asks = _asks(state, session) if run.turn is not None else _Asks()
     if asks.newest is not None:
         return asks.newest[0], _clip(asks.newest[1]), asks
+    if session._stopping and _waits_for_its_model(run):  # a stopped turn waits for nothing
+        return run.phase, _LINES[run.phase], asks
     return run.phase, run.line, asks
 
 
@@ -347,7 +417,53 @@ async def _keep_saying(state: DashboardState, session: _ChatSession, turn: _Turn
     while run.turn is turn:
         await _sleep(RESEND_SECS)
         if run.turn is turn:
-            _send(state, session, run, again=True)
+            _send(state, session, run, again=not _went_quiet(state, session, run, turn))
+
+
+def _waits_for_its_model(run: ChatRun) -> bool:
+    """Whether the turn is said to wait for its model: the line and a phase it is said in, since an
+    agent names its calls as it likes, and may name one with these very words."""
+    return run.line == WAITS_FOR_THE_MODEL and run.phase in _ON_THE_MODEL
+
+
+def _went_quiet(state: DashboardState, session: _ChatSession, run: ChatRun, turn: _Turn) -> bool:
+    """Whether the turn now waits for its model, which it did not at the last tick. A model that has
+    sent nothing for :data:`QUIET_SECS` since it was asked writes no answer, whatever it did last:
+    the turn is back to thinking, and its line says that it waits. What the turn does before it
+    asks and after the answer has ended, a running tool, an open ask and a stop under way are no
+    silence of the model's."""
+    if (
+        turn.asked_at is None
+        or run.phase not in _ON_THE_MODEL
+        or _waits_for_its_model(run)
+        or session._stopping
+        or _now() - max(turn.asked_at, run.last_step or 0.0) < QUIET_SECS
+        or _asks(state, session).newest is not None
+    ):
+        return False
+    run.phase, run.line = thinking(session), WAITS_FOR_THE_MODEL
+    return True
+
+
+def model_asked(state: DashboardState, session: _ChatSession) -> None:
+    """The running turn's model is asked now: the turn thinks (plans, in plan mode) until a step
+    says more."""
+    run = _run(session)
+    if run.turn is not None:
+        run.turn.asked_at = _now()
+    say(state, session, thinking(session))
+
+
+def model_answered(state: DashboardState, session: _ChatSession) -> None:
+    """The running turn's model has ended its answer, or was lost: what the turn still does before
+    its last frame, a hook or a send to its linked thread, waits on no model."""
+    run = session._run
+    if run is None or run.turn is None:
+        return
+    run.turn.asked_at = None
+    if _waits_for_its_model(run):
+        run.line = _LINES[run.phase]
+        _send(state, session, run)
 
 
 def begin(state: DashboardState, session: _ChatSession, message_id: str = "") -> None:
@@ -363,6 +479,7 @@ def begin(state: DashboardState, session: _ChatSession, message_id: str = "") ->
     )
     run.phase, run.line, run.last_step = WorkPhase.QUEUED, _LINES[WorkPhase.QUEUED], None
     run.act = None
+    _record_start(session, run.turn.message_id)
     _send(state, session, run)
     # Held by the chat's run state, which cancels it where the turn ends: it is the turn's own,
     # not background work of the gateway's that anything else waits on.
@@ -389,6 +506,7 @@ def carry_on(state: DashboardState, session: _ChatSession, task: "asyncio.Task[A
     if turn is None:
         return
     turn.carried, turn.outcome, turn.declined = True, "", ""
+    _record_start(session, turn.message_id)  # over the ending its first attempt recorded
 
     def _dropped(_task: "asyncio.Task[Any]") -> None:
         if run.turn is turn and turn.carried:
@@ -410,15 +528,88 @@ def ended(session: _ChatSession, outcome: str, *, declined: str = "") -> None:
         _record_ending(session, turn.message_id, outcome)
 
 
+@dataclass
+class GoesOn:
+    """A turn that goes on (:func:`goes_on`). *unsaid* is how it ended when no run of it said, or
+    ``""`` when it has not ended: the next start asks its approval once more."""
+
+    unsaid: str = "interrupted"
+
+
+@contextmanager
+def goes_on(session: _ChatSession) -> Iterator[GoesOn]:
+    """The chat's last turn goes on with no row of its own: its approval is asked again after a
+    restart, and the answer's run carries it on. The row that started it says it runs, then how it
+    ended, the wait for that answer included."""
+    message_id, _ = last_start(session)
+    _record_start(session, message_id)
+    turn = GoesOn()
+    try:
+        yield turn
+    finally:
+        if ending := last_outcome(session) or turn.unsaid:
+            _record_ending(session, message_id, ending)
+
+
+def _record_start(session: _ChatSession, message_id: str) -> None:
+    """Write on the row *message_id* names that its turn runs (``meta.turn {started_at, chat}``),
+    until how it ended takes its place (:func:`_record_ending`). The row is saved with it while the
+    turn runs, so a row that still holds it once nothing runs is a turn its gateway never ended
+    (:func:`say_if_cut`). It names its *chat*: a copy of the row in another chat starts nothing."""
+    _on_its_row(session, message_id, {"started_at": utc_iso(_now()), "chat": session.key})
+
+
 def _record_ending(session: _ChatSession, message_id: str, outcome: str) -> None:
-    """Write *outcome* on the row *message_id* names. A row that is not a mapping is skipped: a
-    turn's end never fails over a row it cannot read."""
+    """Write *outcome* on the row *message_id* names."""
+    _on_its_row(session, message_id, {"outcome": outcome, "settled_at": utc_iso(_now())})
+
+
+def _on_its_row(session: _ChatSession, message_id: str, turn: dict[str, str]) -> None:
+    """Keep *turn* as ``meta.turn`` of the row *message_id* names. A row that is not a mapping is
+    skipped: a turn never fails over a row it cannot read."""
     for row in reversed(session.messages):
         meta = row.get("meta") if isinstance(row, Mapping) else None
         if isinstance(meta, dict) and meta.get("message_id") == message_id:
-            meta["turn"] = {"outcome": outcome, "settled_at": utc_iso(_now())}
+            meta["turn"] = turn
             session._dirty = True
             return
+
+
+def say_if_cut(session: _ChatSession) -> None:
+    """Say in *session*, a kept chat that just came back, that the gateway stopped under its last
+    turn, when it did: the turn's row says it started here and never how it ended, which is what a
+    killed gateway leaves (one that stops in order says so itself, as it stops). The turn is then
+    ``interrupted``, and the chat ends on the line that says so, which carries Retry and is for the
+    person alone (:data:`~personalclaw.turn_row_words.FOR_THE_PERSON`).
+
+    Not a turn that had ended when the gateway went, in the seconds before its ending was saved: it
+    ends on its answer, or the owner stopped it. Nor one that waits on an approval: the approval is
+    asked again, and its answer carries the turn on (``parked_chat_turns``)."""
+    from personalclaw import parked_turns
+
+    message_id, turn = last_start(session)
+    if not turn or turn.get("outcome") or turn.get("chat") != session.key:
+        return
+    wrote = list(itertools.takewhile(lambda r: not starts_a_turn(r), reversed(session.messages)))
+    if (wrote and wrote[0].get("role") == "assistant") or any(map(_is_stop_card, wrote)):
+        return
+    if parked_turns.path_of(session.key).is_file():
+        return
+    said = TURN_INTERRUPTED_NOTICES[KILLED]
+    session.append("error", said, "msg msg-err", meta={FOR_THE_PERSON: True}, broadcast=False)
+    session.drain()
+    _record_ending(session, message_id, "interrupted")
+
+
+def last_start(session: _ChatSession) -> tuple[str, Mapping[str, Any]]:
+    """The id of the message that started *session*'s last turn, and what its row says of the turn
+    (``meta.turn``); ``""`` and nothing when no row says."""
+    start = next((r for r in reversed(session.messages) if starts_a_turn(r)), {})
+    meta = start.get("meta")
+    if not isinstance(meta, Mapping):
+        return "", {}
+    turn = meta.get("turn")
+    return str(meta.get("message_id") or ""), turn if isinstance(turn, Mapping) else {}
 
 
 def last_outcome(session: _ChatSession) -> str | None:
@@ -457,9 +648,14 @@ def end(state: DashboardState, session: _ChatSession, *, unsaid: str = "stopped"
     ending = "declined" if turn.declined else outcome
     run.turn = None
     _stop_saying(run)
+    if not turn.outcome:
+        _record_ending(session, turn.message_id, outcome)
     run.last_outcome = outcome
     run.phase, run.line = ENDINGS[ending], _clip(_ending_line(session, ending, turn))
     run.act = None
+    if (kept := replaced_attempt.settle(session)) is not None:
+        _show_again(state, session, kept)
+    _let_the_old_try_go(state, session)  # the new one may have shown its error alone
     _send(state, session, run)
     # Its ending joins what just finished (`running_now`). Only read from the frame, so a failure
     # there never stops the chat's own.
@@ -471,17 +667,52 @@ def end(state: DashboardState, session: _ChatSession, *, unsaid: str = "stopped"
         logger.debug("could not keep the ending of %s", session.key, exc_info=True)
 
 
+def _show_again(state: DashboardState, session: _ChatSession, answer: dict[str, Any]) -> None:
+    """Tell the chat's pages that *answer*, which a Regenerate took off them, is back: the frame a
+    switch to another version sends, which has a page read the chat again (``whole``)."""
+    versions = answer.get("variants")
+    state.broadcast_ws(
+        "chat_variant_switch",
+        {
+            "session": session.key,
+            "index": answer.get("variant_idx") or 0,
+            "count": len(versions) if isinstance(versions, list) else 1,
+            "content": redact_for_display(str(answer.get("content") or "")),
+            "whole": True,
+        },
+    )
+
+
+def _let_the_old_try_go(state: DashboardState, session: _ChatSession) -> None:
+    """Tell the chat's open pages, once, that the failed try a Retry replaces has left it: the new
+    one shows something of its own now (``replaced_attempt``)."""
+    if replaced_attempt.leaves_the_page(session):
+        state.broadcast_ws("attempt_replaced", {"session": session.key})
+
+
 def _stop_saying(run: ChatRun) -> None:
     if run.liveness is not None:
         run.liveness.cancel()
         run.liveness = None
 
 
-def touch(session: _ChatSession) -> None:
-    """The running turn's runtime did something: its latest step is now. Sends nothing."""
+def touch(state: DashboardState, session: _ChatSession) -> None:
+    """The running turn's runtime did something: its latest step is now. Sends nothing, unless the
+    turn was waiting for its model: it no longer is, which is said after whatever this step says
+    itself, so the step is said once."""
     run = session._run
-    if run is not None and run.turn is not None:
-        run.last_step = _now()
+    if run is not None and run.turn is not None and _stepped(run):
+        asyncio.get_running_loop().call_soon(restate, state, session)
+
+
+def _stepped(run: ChatRun) -> bool:
+    """The running turn's latest step is now. Whether it was said to wait for its model until now,
+    which its line no longer says."""
+    run.last_step = _now()
+    if not _waits_for_its_model(run):
+        return False
+    run.line = _LINES[run.phase]
+    return True
 
 
 def say(
@@ -517,6 +748,7 @@ def thinking(session: _ChatSession) -> WorkPhase:
 def step(state: DashboardState, session: _ChatSession, title: str, kind: str) -> None:
     """The turn's runtime started a call (its card's *title* and its declared *kind*): its phase,
     its line and, for a ``tool`` step, what it does."""
+    _let_the_old_try_go(state, session)
     say(state, session, *classify_call(title, kind), act=act_of_call(title, kind))
 
 
@@ -524,6 +756,7 @@ def writing(state: DashboardState, session: _ChatSession) -> None:
     """The turn's answer streams: said once, on its first word after any other phase."""
     run = session._run
     if run is not None and run.phase is not WorkPhase.STREAMING:
+        _let_the_old_try_go(state, session)
         say(state, session, WorkPhase.STREAMING)
 
 
@@ -540,7 +773,7 @@ def waiting_changed(state: DashboardState, key: str) -> None:
     session = getattr(state, "_sessions", {}).get(str(key or ""))
     if session is None or session._run is None or session._run.turn is None:
         return
-    touch(session)
+    _stepped(session._run)
     _send(state, session, session._run)
 
 

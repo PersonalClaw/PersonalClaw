@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { endedState, runState, runningState } from '../../test/runState'
+import { assistantTurn, lastQuestionHasNoReply, noticeSegment, userTurn, type ChatTurn } from './chatTypes'
 
 // ── A turn that ran its steps and wrote no answer says so, and offers Retry ──────────────────
 //
@@ -152,5 +153,84 @@ describe('a turn that ran its steps and wrote no answer', () => {
     page()
     const strip = await noticeStrip()
     expect(within(strip).queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+})
+
+// ── A question stopped before any reply offers the same Retry ────────────────────────────────
+//
+// Stop pressed while the answer was still being prepared left the question standing alone, with no
+// answer, no notice and nothing to press but the hover row's Edit & resend. It is asked again the
+// way a failed turn is, and the composer keeps whatever is being written in it.
+describe('a question stopped before any reply', () => {
+  const answered = [
+    { role: 'user', content: 'What changed last week?', ts: '2026-03-02T08:50:00+00:00' },
+    { role: 'assistant', content: 'Two helpers were renamed.', ts: '2026-03-02T08:51:00+00:00' },
+  ]
+  const stopped = { role: 'system', content: '{"kind":"stop_event"}', ts: '2026-03-02T09:00:02+00:00' }
+  const ended = () => endedState('stopped', { session: 'chat-6-x' })
+  const turnsShown = () => [...document.querySelectorAll<HTMLElement>('[data-transcript-turn]')]
+  /** The page has drawn a chat of this many turns. */
+  const drawn = (count: number) => waitFor(() => expect(turnsShown()).toHaveLength(count))
+  const retries = (where?: HTMLElement) => (where ? within(where).queryAllByRole('button', { name: 'Retry' }) : [])
+  /** The Retry in the chat's last turn, where the last question is. */
+  const lastRetry = () => retries(turnsShown()[turnsShown().length - 1])
+  const everyRetry = () => turnsShown().flatMap((turn) => retries(turn))
+
+  it('arriving live, offers Retry under it, and asks it again', async () => {
+    h.chatSessionDetail.mockResolvedValue({ ...h.detail, run_state: runningState(), messages: [...answered, question] })
+    page()
+    await waitFor(() => expect(turnsShown().length).toBeGreaterThanOrEqual(3))
+    expect(everyRetry(), 'offered while the turn runs').toHaveLength(0)
+    h.chatSessionDetail.mockResolvedValue({ ...h.detail, run_state: ended(), messages: [...answered, question, stopped] })
+    pushFrame('chat_done', { session: 'chat-6-x', outcome: 'stopped' })
+
+    await waitFor(() => expect(lastRetry()).toHaveLength(1))
+    await userEvent.setup().click(lastRetry()[0])
+    await waitFor(() => expect(h.regenerate).toHaveBeenCalledWith('chat-6-x'))
+    expect(turnsShown()[1].textContent, 'the answer before it went').toContain('Two helpers were renamed.')
+  })
+
+  it('after a reload, offers it to the keyboard, and only once', async () => {
+    h.chatSessionDetail.mockResolvedValue({ ...h.detail, run_state: ended(), messages: [...answered, question, stopped] })
+    page()
+    await drawn(3)
+    await waitFor(() => expect(lastRetry()).toHaveLength(1))
+    expect(everyRetry()).toHaveLength(1)
+    lastRetry()[0].focus()
+    expect(document.activeElement).toBe(lastRetry()[0])
+    await userEvent.setup().keyboard('{Enter}')
+    await waitFor(() => expect(h.regenerate).toHaveBeenCalledWith('chat-6-x'))
+  })
+
+  it('offers it when only the skills that joined the question are shown', async () => {
+    const asked = { ...question, meta: { skills_used: [{ name: 'code-review', state: 'admitted' }] } }
+    h.chatSessionDetail.mockResolvedValue({ ...h.detail, run_state: ended(), messages: [...answered, asked, stopped] })
+    page()
+    await drawn(4)
+    await waitFor(() => expect(lastRetry()).toHaveLength(1))
+  })
+
+  it('offers none under a question that has its answer', async () => {
+    h.chatSessionDetail.mockResolvedValue({ ...h.detail, messages: answered })
+    page()
+    await drawn(2)
+    expect(everyRetry()).toHaveLength(0)
+  })
+
+  it('knows a question without a reply from a reaction, a line of the chat and an empty chat', () => {
+    const asked = userTurn('Review the uncommitted diff.')
+    const said = (...segments: ChatTurn['segments']): ChatTurn => ({ ...assistantTurn(), segments })
+    expect(lastQuestionHasNoReply([asked])).toBe(true)
+    expect(lastQuestionHasNoReply([asked, assistantTurn()])).toBe(true)
+    const added = { ...userTurn('Only the tests.'), steered: true }
+    expect(lastQuestionHasNoReply([asked, added])).toBe(true)
+    expect(lastQuestionHasNoReply([asked, { ...assistantTurn(), cutOff: 'incomplete' }]), 'a cut-off answer says so itself').toBe(false)
+    expect(lastQuestionHasNoReply([asked, assistantTurn('It renames'), added]), 'a half answer is a reply').toBe(false)
+    expect(lastQuestionHasNoReply([asked, said({ kind: 'activity', text: 'Injected 12 chars', activityKind: 'context' })])).toBe(true)
+    expect(lastQuestionHasNoReply([asked, assistantTurn('It renames one helper.')])).toBe(false)
+    expect(lastQuestionHasNoReply([asked, said(noticeSegment('Stopped because the loop was paused.'))])).toBe(false)
+    const reaction = { ...userTurn('Reacted'), reacted: { to: '2026-03-02T08:51:00+00:00', pick: 'heart', previous: null, quote: '' } } as ChatTurn
+    expect(lastQuestionHasNoReply([asked, assistantTurn('Done.'), reaction])).toBe(false)
+    expect(lastQuestionHasNoReply([])).toBe(false)
   })
 })

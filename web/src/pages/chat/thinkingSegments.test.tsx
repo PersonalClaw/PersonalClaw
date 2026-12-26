@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { appendThinking, type Segment } from './chatTypes'
 import { ThinkingBlock } from './ThinkingBlock'
@@ -66,6 +66,31 @@ describe('ThinkingBlock (render-on)', () => {
     unmount()
     render(<ThinkingBlock text="settled" />)
     expect((screen.getByTestId('thinking-block') as HTMLDetailsElement).open).toBe(false)
+  })
+})
+
+describe('thinking in an answer', () => {
+  // 🔴 It was drawn only once a step followed it, so an answer with no step never showed any.
+  // Closest test: 'renders a collapsible block with the reasoning text', which draws the block alone.
+  it.each<[string, Segment[]]>([
+    ['with no step', []],
+    ['after the last step', [{ kind: 'activity', text: 'Another agent answers now.', activityKind: 'notice' }]],
+  ])('%s is drawn as it comes, and folded above the answer once that is there', async (_where, steps) => {
+    const { AssistantSegments } = await import('./transcript/AssistantSegments')
+    const thought: Segment = { kind: 'thinking', text: 'weighing two approaches' }
+    const answer = (streaming: boolean, ...words: Segment[]) => (
+      <AssistantSegments segments={[...steps, thought, ...words]} streaming={streaming} liveCards={new Set()} isLast
+        onApprove={vi.fn()} onAnswerQuestion={vi.fn()} onSwitchToAgent={vi.fn()} onOpenFile={vi.fn()} onSetupModel={vi.fn()} />
+    )
+    const block = () => screen.getByTestId('thinking-block') as HTMLDetailsElement
+    const { rerender } = render(answer(true))
+    expect(block().textContent).toContain('weighing two approaches')
+    expect(block().open).toBe(true)
+
+    rerender(answer(false, text('The second one.')))
+    const said = await screen.findByText('The second one.')
+    expect(block().open).toBe(false)
+    expect(block().compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

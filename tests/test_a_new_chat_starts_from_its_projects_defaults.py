@@ -23,7 +23,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app_with_agent_routes, _make_state
 
 from personalclaw import memory_locality, place  # noqa: F401 - memory_locality wires place
-from personalclaw.dashboard import running_turn
+from personalclaw.dashboard import chat_defaults, running_turn
 from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.tasks.hierarchy import HierarchyStore
@@ -133,6 +133,24 @@ async def test_a_chat_in_a_project_that_sets_nothing_takes_nothing(home) -> None
     plain = HierarchyStore().create_project("Garden").id
     chat = await _create(_make_state(home["tmp"]), project_id=plain)
     assert (chat.project_defaults, chat.agent, chat.reasoning_effort) == ({}, "", "")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("names_it", "origin"), [(False, "global"), (True, "agent")])
+async def test_the_default_agents_model_counts_only_for_a_chat_that_names_it(
+    home, monkeypatch, names_it, origin
+) -> None:
+    """A chat that names no agent runs on the chain in Settings, also when the default agent has a
+    model of its own. The details say what the turn runs on."""
+    (home["tmp"] / "config.json").write_text(
+        json.dumps({"agents": {"reviewer": {}, "scout": {"model": MODEL}}}), encoding="utf-8"
+    )
+    monkeypatch.setattr("personalclaw.agents.defaults.default_agent_name", lambda _cfg: "scout")
+    monkeypatch.setattr(chat_defaults, "_chain_head", lambda _session: "chain:head")
+    chat = await _create(_make_state(home["tmp"]), **({"agent": "scout"} if names_it else {}))
+    chat.agent = "scout" if names_it else ""
+    model = chat_defaults.effective_of(chat, where=place.of_session(chat, asked_by={}))["model"]
+    assert (model["value"], model["origin"]) == (MODEL if names_it else "chain:head", origin)
 
 
 @pytest.mark.asyncio

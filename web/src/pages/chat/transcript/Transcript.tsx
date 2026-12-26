@@ -3,6 +3,8 @@ import { AnimatePresence } from 'framer-motion'
 import { api } from '../../../lib/api'
 import { useQuery } from '../../../lib/data'
 import { FindBar } from '../../../ui/FindBar'
+import { RetryTextButton } from '../../../ui/RetryTextButton'
+import { TOUCH_TARGET } from '../../../ui/Toggle'
 import { MessageUser } from '../../../ui/chat/MessageUser'
 import { MessageAssistant } from '../../../ui/chat/MessageAssistant'
 import { ModelWaits } from '../../../ui/ModelWaitNotice'
@@ -15,7 +17,7 @@ import { NeedsModelNote, MODELS_PATH } from '../NoModelSetupState'
 import { findSegments } from '../findSegments'
 import { editReplacesLaterTurns } from '../editReplaces'
 import { asSent } from '../pasteBlocks'
-import { type ChatTurn, turnText, markCoordOf } from '../chatTypes'
+import { type ChatTurn, lastQuestionHasNoReply, turnText, markCoordOf } from '../chatTypes'
 import { workedMs } from '../turnRuns'
 import type { ChatStream } from '../useChatStream'
 import type { useTranscript } from './useTranscript'
@@ -26,6 +28,7 @@ import { reactionLine } from '../reactions'
 import { SelectionQuote } from './SelectionQuote'
 import { QuestionInView } from './QuestionInView'
 import { widgetFramesMayHaveMoved } from '../../../ui/widget/useWidgetActionBridge'
+import { WidgetBoundary } from '../../../app/ErrorBoundary'
 
 // ── The chat's transcript region ──────────────────────────────────────────────────────────────
 //
@@ -44,7 +47,7 @@ const TRANSCRIPT_END_FADE = 'linear-gradient(to bottom, black calc(100% - var(--
 
 export function Transcript({ transcript, stream, sessionId, memoryMode, navigate, onOpenFile: setOpenFile, onQuote: quoteToComposer, onPickFollowup, send, speak, speakingTurn, mapAudio = false, liveLine }: {
   transcript: ReturnType<typeof useTranscript>
-  stream: Pick<ChatStream, 'sessionRef' | 'turns' | 'streaming' | 'srAnnounce' | 'followups' | 'setFollowups' | 'followupsNeed' | 'checkWorkOffer' | 'setCheckWorkOffer' | 'subagents'>
+  stream: Pick<ChatStream, 'sessionRef' | 'turns' | 'streaming' | 'srAnnounce' | 'followups' | 'setFollowups' | 'followupsNeed' | 'checkWorkOffer' | 'setCheckWorkOffer' | 'subagents' | 'askEnd'>
   sessionId: string | null
   memoryMode: string
   navigate: (p: string, opts?: { replace?: boolean }) => void
@@ -194,8 +197,17 @@ export function Transcript({ transcript, stream, sessionId, memoryMode, navigate
                         onSwitchVariant={isLast ? switchVariant : undefined}
                         speaking={speakingTurn === i} onSpeak={() => speak(turnText(turn), i)} />
                     )}>
-                      <AssistantSegments segments={turn.segments} liveCards={liveCards} helpers={stream.subagents} isLast={isLast} messageTs={turn.ts} streaming={isLast && streaming} onApprove={approve} onAnswerQuestion={answerQuestion} onSwitchToAgent={switchToAgentAndRun} onOpenFile={setOpenFile} onSetupModel={() => navigate(MODELS_PATH)} onRetry={isLast && !streaming ? regenerate : undefined} chatSessionKey={sessionRef.current ?? undefined} citations={turn.citations} skillsUsed={turn.skillsUsed} cutOff={turn.cutOff} modelSubstitution={turn.modelSubstitution} servedModel={turn.servedModel} workedMs={workedMs(turn.runs)} />
+                      <WidgetBoundary what="this message" reassurance="The rest of the chat is fine." plainText={turnText(turn)}>
+                        <AssistantSegments segments={turn.segments} liveCards={liveCards} helpers={stream.subagents} isLast={isLast} messageTs={turn.ts} streaming={isLast && streaming} onApprove={approve} onAnswerQuestion={answerQuestion} onSwitchToAgent={switchToAgentAndRun} onOpenFile={setOpenFile} onSetupModel={() => navigate(MODELS_PATH)} onRetry={isLast && !streaming ? regenerate : undefined} chatSessionKey={sessionRef.current ?? undefined} citations={turn.citations} skillsUsed={turn.skillsUsed} cutOff={turn.cutOff} modelSubstitution={turn.modelSubstitution} servedModel={turn.servedModel} workedMs={workedMs(turn.runs)} askEnd={stream.askEnd} />
+                      </WidgetBoundary>
                     </MessageAssistant>
+                  )}
+                  {/* A question stopped before any reply is asked again from here, as a failed
+                      turn is from its notice. The composer keeps what is being written in it. */}
+                  {isLast && !streaming && editingTurn === null && lastQuestionHasNoReply(turns) && (
+                    <div data-type="body-s" className="mt-1.5 flex justify-end">
+                      <RetryTextButton onRetry={regenerate} className={TOUCH_TARGET} />
+                    </div>
                   )}
                   {/* Follow-up chips under the last assistant turn only,
                       once the reply has settled — click fills the composer to edit,

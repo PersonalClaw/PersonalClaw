@@ -46,6 +46,7 @@ from personalclaw.security import (
     redact_for_display,
 )
 from personalclaw.sel import sel_log_async
+from personalclaw.sent_files import DOWNLOAD_TYPE, is_zip
 from personalclaw.stale_write import refusal_outcome, revision_of, stale_write_refusal
 from personalclaw.uploads.content_scan import ContentRefused, scan_upload
 from personalclaw.uploads.spool import Spool
@@ -431,7 +432,12 @@ async def api_outbox_notify(request: web.Request) -> web.Response:
         content_type.split("/", 1)[0] in ("audio", "video", "image")
         or content_type == "application/pdf"
     )
-    if not _is_media:
+    # A zip archive goes through as it is. PersonalClaw doesn't check what one holds, which its card
+    # says, and it is handed out as a download with no type of its own (`api_outbox_download`).
+    unchecked = is_zip(raw_filename, raw)
+    if unchecked:
+        file_data.update(content_type=DOWNLOAD_TYPE, unchecked=True)
+    elif not _is_media:
         try:
             raw.decode("utf-8")
         except UnicodeDecodeError:
@@ -467,7 +473,14 @@ async def api_outbox_notify(request: web.Request) -> web.Response:
         resources=f"filename={file_data['filename']}",
     )
     return web.json_response(
-        {"ok": True, "shown": chat is not None, "content_type": file_data["content_type"]}
+        {
+            "ok": True,
+            "shown": chat is not None,
+            "content_type": file_data["content_type"],
+            "unchecked": unchecked,
+            # A linked channel takes text only (`api_channel_upload_file`), and the tool says so.
+            "kept_from_channel": unchecked and bool(state.channel_delivery),
+        }
     )
 
 
@@ -535,6 +548,26 @@ async def api_outbox_download(request: web.Request) -> web.StreamResponse:
             error=f"safe_read_file_bytes rejected: {filename}",
         )
         return web.json_response({"error": "forbidden"}, status=403)
+    # A zip archive is handed out as it is, and only to be kept: an attachment with no type of its
+    # own, which no browser may guess either, so nothing it holds is ever shown by the page.
+    if is_zip(path.name, raw):
+        await sel_log_async(
+            _sel().log_tool_invocation,
+            session_key="api",
+            source="api",
+            tool_name="notify_attachment",
+            tool_kind="download",
+            outcome="completed",
+            resources=f"filename={filename} ct={DOWNLOAD_TYPE}",
+        )
+        return web.Response(
+            body=raw,
+            content_type=DOWNLOAD_TYPE,
+            headers={
+                "Content-Disposition": attachment_disposition(path.name),
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
     # Scan content — reject binary, abort if redaction modifies content
     try:
         text = raw.decode("utf-8")

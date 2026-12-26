@@ -36,7 +36,8 @@ running.
 The question names those calls, and the yes that answers it carries the question's digest
 (``confirm``), so a yes answers the steps it was shown: a turn that changed since is asked about
 again rather than run. An app cannot answer it for the owner. A door that cannot show the question
-to her refuses, and says where she can answer it.
+to her refuses, and says where she can answer it. The turn that runs on that yes is told of the same
+calls (:attr:`RunAgain.told`), so its agent can look at what they left before it makes one again.
 
 A room is a door too: Continue on a round the gateway cut off, and a message to such a room,
 reopen the cut-off member's turn, whose runner after a restart neither sees nor remembers what its
@@ -60,7 +61,7 @@ from aiohttp import web
 from personalclaw import turn_rows
 from personalclaw.config import loader as config_loader
 from personalclaw.dashboard.chat_utils import _history_key_for
-from personalclaw.declined_calls import declined_step, said
+from personalclaw.declined_calls import declined_step, named, said
 from personalclaw.http_errors import CONSENT_QUESTION, json_error
 from personalclaw.sel import sel, sel_log_async
 from personalclaw.turns import (
@@ -110,6 +111,13 @@ class FinishedStep:
     def step(self) -> dict[str, Any]:
         """As a sentence names a call (``declined_calls.named``)."""
         return {"tool": self.tool, "names": [self.target] if self.target else []}
+
+    @property
+    def line(self) -> str:
+        """The call and how it ended, as the turn run again is told of it."""
+        if self.running:
+            return f"{named(self.step)}, still running when the try ended"
+        return f"{named(self.step)}, which failed" if self.failed else named(self.step)
 
 
 #: The first value of a JSON object whose text was cut where the transcript keeps it (a call's
@@ -334,6 +342,24 @@ class RunAgain:
     def audit(self) -> dict[str, Any] | None:
         """What the door's ``allowed`` row records of her yes: that she gave it, and to what."""
         return {"confirmed": True, "repeats": _audited(self.steps)} if self.confirmed else None
+
+    @property
+    def told(self) -> str:
+        """What the turn run again is told of the attempt it replaces: the calls the question named,
+        each once. Nothing undoes them, and it is not handed them. ``""`` when none may repeat."""
+        lines = list(dict.fromkeys(step.line for step in self.steps))
+        if not lines:
+            return ""
+        if (more := len(lines) - _SHOWN) > 0:
+            lines[_SHOWN:] = [f"{more} more"]
+        return "\n".join(
+            [
+                "An earlier try at this message was replaced. Nothing it did was undone, and these "
+                "calls of it may have changed something:",
+                *(f"- {line}" for line in lines),
+                "Look at what they left before you make any of them again.",
+            ]
+        )
 
 
 async def ask_first(

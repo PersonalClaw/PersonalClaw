@@ -69,13 +69,16 @@ Credential files (`.env`, keys) are never copied, so they never come back either
 ### Retry, when a turn ended without its answer
 
 A turn that ends in an error, is cut short, or is cut off by a restart says so where its answer
-should be, with **Retry**. Retry runs the turn again from its message and replaces the attempt
-on screen.
+should be, with **Retry**. A question whose reply you stopped before it had written anything has
+**Retry** under it too. Retry runs the turn again from its message and replaces the attempt on
+screen.
 
 ### Running a turn again asks first when it may repeat a step
 
 **Retry**, **Regenerate** on an answer, **Rewind to here**, and **Edit & resend** with your
-message unchanged each run a turn again, and the new attempt is not shown what the old one did.
+message unchanged each run a turn again. The new attempt is told only which of the old one's steps
+may have changed something, so that it can check what they left before making one again. It sees
+nothing else of the old one.
 When that attempt finished steps that may have changed something (a file written, a command run,
 a message sent, a record created), or ended while one was still running (a restart, a crash, a
 timeout), each asks first: it lists those steps as their cards name them, saying which failed and

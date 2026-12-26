@@ -198,8 +198,9 @@ export interface ThinkingSegment { kind: 'thinking'; text: string }
 
 /** A file the agent sent in its turn (`notify_attachment`): the chat's `file` row, or the live
  *  `file_ready` frame the gateway sends to the chat that sent it. Drawn as a card under the
- *  answer (`transcript/SentFiles`); `path` is where it is kept in the outbox, `ts` its row's. */
-export interface FileSegment { kind: 'file'; filename: string; description?: string; size?: number; contentType?: string; path?: string; ts?: string }
+ *  answer (`transcript/SentFiles`); `path` is where it is kept in the outbox, `ts` its row's,
+ *  `unchecked` that nobody looked inside it (a zip archive). */
+export interface FileSegment { kind: 'file'; filename: string; description?: string; size?: number; contentType?: string; path?: string; ts?: string; unchecked?: boolean }
 
 /** The file a `file` row or a `file_ready` frame names, or `null` for one that names none. */
 export function fileSegmentOf(raw: unknown, ts?: string): FileSegment | null {
@@ -219,6 +220,7 @@ export function fileSegmentOf(raw: unknown, ts?: string): FileSegment | null {
     ...(typeof f.size === 'number' ? { size: f.size } : {}),
     ...(text(f.content_type) ? { contentType: text(f.content_type) } : {}),
     ...(text(f.path) ? { path: text(f.path) } : {}),
+    ...(f.unchecked === true ? { unchecked: true } : {}),
     ...(stamp ? { ts: stamp } : {}),
   }
 }
@@ -235,6 +237,21 @@ export const appendThinking = (segs: Segment[], chunk: string): Segment[] => {
   const last = segs[segs.length - 1]
   if (last?.kind === 'thinking') return [...segs.slice(0, -1), { kind: 'thinking', text: last.text + chunk }]
   return [...segs, { kind: 'thinking', text: chunk }]
+}
+
+/** `read`, a chat read again while its last answer is under way, with what the page (`had`) shows of
+ *  that answer and no read brings: its thinking, which is kept nowhere, ahead of all it shows, and
+ *  the skills that joined its turn, which are kept once the turn has ended. The thinking ahead of an
+ *  error was a try's that failed, and goes with it. */
+export function withLiveParts(read: ChatTurn[], had: ChatTurn[]): ChatTurn[] {
+  const live = had[had.length - 1]
+  if (live?.role !== 'assistant') return read
+  const failed = live.segments.map((s) => s.kind).lastIndexOf('error')
+  const thinking = live.segments.slice(failed + 1).filter((s) => s.kind === 'thinking')
+  if (!thinking.length && !live.skillsUsed) return read
+  const last = read[read.length - 1]
+  const [before, answer] = last?.role === 'assistant' ? [read.slice(0, -1), last] : [read, assistantTurn()]
+  return [...before, { ...answer, segments: [...thinking, ...answer.segments], skillsUsed: live.skillsUsed ?? answer.skillsUsed }]
 }
 
 /** One episodic memory — or, with `kind: 'lesson'`, one recalled lesson — surfaced into an
@@ -267,6 +284,11 @@ export interface SkillUsed { name: string; state: string; loaded_tokens: number 
  *  the user's message, and the rows an automation, a subagent's report and a loop's nudge start
  *  one with. */
 const TURN_DISPATCH_ROLES: ReadonlySet<string> = new Set(['user', 'inject', 'subagent', 'nudge'])
+
+/** Whether the row `m` started a turn: a message sent into a running one is part of that turn. */
+export function startsATurn(m: { role: string; meta?: { steered?: boolean } }): boolean {
+  return TURN_DISPATCH_ROLES.has(m.role) && m.meta?.steered !== true
+}
 
 /** The skills that joined the turn `m` started, or `undefined` — absent on a turn no skill joined,
  *  on a message that started no turn, and on every message persisted before the record moved to
@@ -583,6 +605,21 @@ export function runningTurnId(turns: ChatTurn[]): string | undefined {
   }
   return undefined
 }
+
+/** Whether the last question got no reply at all: it was stopped before its first word or step. An
+ *  answer that shows only the skills that joined the question, or what it recalled, is no reply. A
+ *  line the gateway wrote (a notice) says what happened, a reaction asks nothing, and what was
+ *  added to a running answer is part of the question it was added to. An answer that was cut off
+ *  says so in its own place. */
+export function lastQuestionHasNoReply(turns: ChatTurn[]): boolean {
+  let at = turns.length - 1
+  while (at >= 0 && turns[at].role === 'user' && turns[at].steered) at--
+  const quiet = turns[at]?.role === 'assistant'
+    && !turns[at].cutOff && turns[at].segments.every((s) => s.kind === 'activity' && s.activityKind !== 'notice')
+  const asked = turns[quiet ? at - 1 : at]
+  return asked?.role === 'user' && !asked.steered && !asked.reacted
+}
+
 /** Convenience: an assistant turn seeded with (optional) text. */
 export const assistantTurn = (text = ''): ChatTurn => ({ role: 'assistant', segments: text ? [{ kind: 'text', text }] : [] })
 
@@ -845,9 +882,8 @@ export function hydrateTurns(messages: HistMsg[], running = false): ChatTurn[] {
   for (const m of messages) {
     // The time the gateway measured for the turn, on the turn's last answer row.
     let took: number | undefined
-    // A row that starts one of the gateway's turns starts a run; a message she steered into a
-    // running turn is part of that turn.
-    if (TURN_DISPATCH_ROLES.has(m.role) && m.meta?.steered !== true) runs.started(m.ts, m.meta?.message_id)
+    // A row that starts one of the gateway's turns starts a run.
+    if (startsATurn(m)) runs.started(m.ts, m.meta?.message_id)
     if (m.role === 'user') {
       visible += 1
       const text = m.content.trim()

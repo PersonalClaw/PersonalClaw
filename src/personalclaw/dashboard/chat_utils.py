@@ -745,8 +745,13 @@ def full_session_messages(state: DashboardState, session: _ChatSession) -> list[
     ``_disk_older_count`` is the stable slice boundary (set at restore/resume, never
     drifting as new messages arrive), and an unreadable log degrades to the buffer
     alone rather than failing the read — a partial transcript is still navigable.
+
+    A failed attempt a Retry is replacing is in it until the new one shows something
+    (``replaced_attempt``).
     """
-    mem_msgs = list(session.messages)
+    from personalclaw.dashboard import replaced_attempt
+
+    mem_msgs = replaced_attempt.as_shown(session, list(session.messages))
     if session._disk_older_count <= 0 or not state.conversation_log:
         return mem_msgs
     history_key = persisted_history_key(state.conversation_log, session.key)

@@ -4191,11 +4191,11 @@ class TestRegenerateAndVariants:
             session.task.cancel()
 
     @pytest.mark.asyncio
-    async def test_regenerate_requires_prior_assistant(self, tmp_path, monkeypatch):
+    async def test_regenerate_requires_a_turn_to_run_again(self, tmp_path, monkeypatch):
         monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
         state = _make_state(tmp_path)
         session = state.get_or_create_session("s1")
-        session.append("user", "only user")
+        session.append("system", "only a line of the chat's own")
         async with TestClient(TestServer(_make_app(state))) as client:
             resp = await client.post("/api/chat/sessions/s1/regenerate")
             assert resp.status == 400
@@ -5863,19 +5863,25 @@ class TestAcpProcessDiedRecovery:
         assert any("retrying" in m.get("content", "") for m in error_msgs)
 
     @pytest.mark.asyncio
-    async def test_budget_exhaustion_shows_stuck(self, tmp_path: Path) -> None:
-        """4th pipe death → 'Session stuck' shown, no re-queue."""
+    async def test_budget_exhaustion_says_no_try_got_through(self, tmp_path: Path) -> None:
+        """4th pipe death → the sentence that ends the turn, no re-queue, and every try again for
+        the next message."""
         from personalclaw.acp.client import AcpProcessDied
 
         state, session, client, run_chat = self._make_state_and_session(tmp_path)
         session._acp_pipe_death_retries = 3  # already exhausted
+        session._prompt_busy_retries = 2
         self._make_stream_raise(client, AcpProcessDied("pipe broken"))
 
-        await run_chat(state, session, "test message")
+        await run_chat(state, session, "test message", _retry=True)  # its last try, not a new turn
 
-        assert session._acp_pipe_death_retries == 4
+        assert (session._acp_pipe_death_retries, session._prompt_busy_retries) == (0, 0)
+        assert session.queue_depth == 0
         error_msgs = [m for m in session.messages if m.get("role") == "error"]
-        assert any("stuck" in m.get("content", "").lower() for m in error_msgs)
+        assert [m["content"] for m in error_msgs] == [
+            "The connection to the agent was lost on every try, so there is no answer. "
+            "Send your message again to retry, or start a new chat."
+        ]
 
     @pytest.mark.asyncio
     async def test_nested_depth_shows_please_retry(self, tmp_path: Path) -> None:
@@ -5909,7 +5915,7 @@ class TestAcpProcessDiedRecovery:
         assert session.task is None
         error_msgs = [m for m in session.messages if m.get("role") == "error"]
         assert any("please retry" in m.get("content", "").lower() for m in error_msgs)
-        assert not any("stuck" in m.get("content", "").lower() for m in error_msgs)
+        assert not any("on every try" in m.get("content", "") for m in error_msgs)
 
     @pytest.mark.asyncio
     async def test_nested_stop_reason_does_not_inherit_exhausted_retry_budget(
@@ -5933,7 +5939,7 @@ class TestAcpProcessDiedRecovery:
         assert session.task is None
         error_msgs = [m for m in session.messages if m.get("role") == "error"]
         assert any("please retry" in m.get("content", "").lower() for m in error_msgs)
-        assert not any("stuck" in m.get("content", "").lower() for m in error_msgs)
+        assert not any("on every try" in m.get("content", "") for m in error_msgs)
 
     @pytest.mark.asyncio
     async def test_nested_prompt_busy_does_not_inherit_exhausted_retry_budget(
@@ -5953,7 +5959,7 @@ class TestAcpProcessDiedRecovery:
         assert session.task is None
         error_msgs = [m for m in session.messages if m.get("role") == "error"]
         assert any("please retry" in m.get("content", "").lower() for m in error_msgs)
-        assert not any("stuck" in m.get("content", "").lower() for m in error_msgs)
+        assert not any("on every try" in m.get("content", "") for m in error_msgs)
 
     @pytest.mark.asyncio
     async def test_nested_retryable_acp_error_resets_without_consuming_budget(
@@ -5973,7 +5979,7 @@ class TestAcpProcessDiedRecovery:
         assert session.task is None
         error_msgs = [m for m in session.messages if m.get("role") == "error"]
         assert any("please retry" in m.get("content", "").lower() for m in error_msgs)
-        assert not any("stuck" in m.get("content", "").lower() for m in error_msgs)
+        assert not any("on every try" in m.get("content", "") for m in error_msgs)
 
     @pytest.mark.asyncio
     async def test_successful_turn_resets_retry_streaks(self, tmp_path: Path) -> None:

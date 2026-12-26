@@ -57,6 +57,25 @@ it('counts from the turn’s start while it has taken no step', async () => {
   expect(quiet()).toBe('No new activity for 1m')
 })
 
+// Closest test: 'counts from the turn’s start while it has taken no step', whose line never changes.
+it('a screen reader hears once that the turn waits for its model, however often the gateway says it again', async () => {
+  const WAITS = 'Waiting for the model to answer'
+  const props = { running: true, phase: 'thinking' as WorkPhase, startedAt: T0, lastStepAt: T0, usage: null, onStop: vi.fn() }
+  const view = render(<TurnStatusRow {...props} line="Thinking" />)
+  await wait(SHOW_DELAY_MS + 1000)
+  const live = document.querySelector('[role=status]')!
+  const heard: string[] = []
+  const listening = new MutationObserver(() => heard.push(live.textContent ?? ''))
+  listening.observe(live, { childList: true, characterData: true, subtree: true })
+  for (let said = 0; said < 5; said++) {
+    view.rerender(<TurnStatusRow {...props} line={WAITS} />)
+    await wait(15_000)
+  }
+  listening.disconnect()
+  expect(heard).toEqual([WAITS])
+  expect(quiet()).toBe('No new activity for 1m')
+})
+
 it('says nothing while the turn waits on you, on a retry or on a local model', async () => {
   for (const phase of ['approval', 'input', 'retrying', 'waiting_model'] as const) {
     draw(phase, T0 - 10 * 60_000)

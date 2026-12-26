@@ -57,7 +57,7 @@ ON_ITS_OWN: dict[tuple[str, str], str] = {
 #: How many places in the chat turn's engine (``run_chat`` and the phases it runs a turn as,
 #: #4016) call ``_send_again()``: the floor that keeps the guard check below from passing over a
 #: tree it no longer reads.
-SEND_AGAIN_CALLS = 5
+SEND_AGAIN_CALLS = 3
 
 
 _STARTS_A_TURN = "run_chat"
@@ -87,9 +87,10 @@ def _own_nodes(func: ast.AST) -> list[ast.AST]:
 
 
 def _deletes_transcript_rows(nodes: list[ast.AST]) -> bool:
-    """A ``del <...>.messages[...]``: the rows a turn wrote, taken out of the transcript."""
+    """A ``del <...>.messages[...]``, or others put in their place (``<...>.messages[a:] = rows``):
+    the rows a turn wrote, taken out of the transcript."""
     return any(
-        isinstance(node, ast.Delete)
+        isinstance(node, (ast.Delete, ast.Assign))
         and any(
             isinstance(t, ast.Subscript)
             and isinstance(t.value, ast.Attribute)
@@ -162,6 +163,7 @@ def test_each_door_asks_through_the_one_function_before_it_runs_anything(door):
         for n in nodes
         if _called(n) in (_STARTS_A_TURN, _HANDED_THE_RE_SEND, _STARTS_A_ROUND, "append_message")
         or isinstance(n, ast.Delete)
+        or _deletes_transcript_rows([n])
     ]
     assert acts, f"{door[1]} no longer runs anything: the census reads the wrong function"
     assert min(asks) < min(acts), f"{door[1]} deletes or runs something before it asks"

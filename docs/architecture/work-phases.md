@@ -25,7 +25,7 @@ cuts the line to its own room.
 | Phase | Meaning | Tone | Family | Line |
 | --- | --- | --- | --- | --- |
 | `queued` | accepted, not started yet | primary | active | Waiting to start |
-| `thinking` | started, no output yet | primary | active | Thinking |
+| `thinking` | started, no output yet, or none for a while | primary | active | Thinking, or Waiting for the model to answer |
 | `searching` | searching knowledge, memory, the web or the files | primary | active | Searching your knowledge |
 | `tool` | running any other tool | primary | active | the tool's own label |
 | `planning` | making or revising a plan | primary | active | Planning |
@@ -50,8 +50,8 @@ looks are variants inside them, and the line always carries the exact phase, so 
 surface shows a phase by colour or motion alone. The gateway's own states map too:
 idle is quiet, restarting active and offline blocked.
 
-No producer sends `listening`, `retrying` or `waiting_model` yet; they are in the
-vocabulary so every surface already has their looks.
+No producer sends `listening` yet; it is in the vocabulary so every surface already has
+its look.
 
 ## The frame
 
@@ -213,10 +213,22 @@ run's publisher says it is held, and that it carries on (`workflows/incident_hol
 ## Liveness
 
 While a turn runs, the gateway sends its chat's `work_phase` again every 15 s, with
-the phase unchanged and `last_step_at` current, as a frame that carries data. A turn
-whose model is silent still says it is running. It is one task per running turn
-(named `work_phase:<chat>`), cancelled where the turn's last frame is sent. The
-turn's status row says "No new activity for 1m" once `last_step_at` (the turn's start,
+`last_step_at` current, as a frame that carries data. A turn whose model is silent
+still says it is running. It is one task per running turn (named
+`work_phase:<chat>`), cancelled where the turn's last frame is sent.
+
+The phase is unchanged, with one exception. From when its model is asked until the
+answer has ended, a turn that is thinking, planning or writing waits on nothing but
+its model. Once the model has sent nothing for 30 s (`chat_phase.QUIET_SECS`) it is
+not writing, whatever it did last. The next frame then says `thinking` (`planning` in
+plan mode) with the line "Waiting for the model to answer". It goes at once when the
+model sends anything, at an error or when a stop is asked. What the turn does before it
+asks and after the answer (its hooks, a send to a linked thread), a running tool, a
+helper at work and an open ask are no silence of the model's. The line is the turn's
+state, not a message: the chat keeps none of it. A running loop says it for its worker's
+turn, as it says every phase of it.
+
+The turn's status row says "No new activity for 1m" once `last_step_at` (the turn's start,
 while it has taken no step) is a minute old, in a working phase that does not say what
 it waits on itself (`retrying`, `waiting_model`), and drops it at the next step
 (`web/src/ui/TurnStatusRow.tsx`).
@@ -224,7 +236,9 @@ it waits on itself (`retrying`, `waiting_model`), and drops it at the next step
 ## Retries and waits
 
 A retry and a wait on a busy local model are the turn's phase, said from the event that
-measured each and never from a timer:
+measured each and never from a timer of the page. The gateway's own clock says one thing
+only, that the model has sent nothing for a while ([Liveness](#liveness)): it knows how
+long, not why.
 
 - **`retrying`**, with `retry: {attempt, of, next_at, reason}`: the native loop's retry of
   a failed inference (`EVENT_RETRYING` before its backoff, with the provider's failure in
@@ -250,9 +264,12 @@ approval (`approval`, "Needs your OK: <tool>"), else the newest question (`input
 helper, `subagent.approval_subagent_id`). `wait` is the newest ask's typed record
 (`personalclaw/work_wait.py`, `Wait`): `reason` (`owner_answer` for an approval, `input`
 for a question), `resume_condition` `{kind: "answered", ref: <its waiting list id>}`,
-`deadline_at` (the approval window after it was asked, `null` for none) and
-`evidence_source` (`approval_registry`, `question_registry`). Each reason is known from
-its own registries (`work_wait.REASONS`), and the constructor refuses any other source,
+`deadline_at` (the approval window as it was when it was asked, or the shorter wait the
+chat's own call has while YOLO is on, counted from the ask or from when YOLO was switched on,
+whichever came later (`chat_phase.waits_in_all`), so a switch moves it; `null` for none, and
+for a tool server's question, which the call that raised it can end sooner), which the chat's
+card says, and `evidence_source` (`approval_registry`, `question_registry`). Each reason is known
+from its own registries (`work_wait.REASONS`), and the constructor refuses any other source,
 and `model_text` by name: a model's words never make a wait
 (`tests/test_a_wait_is_typed.py`). Once nothing runs, the chat waits on nothing.
 

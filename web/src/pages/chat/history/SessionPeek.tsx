@@ -4,6 +4,7 @@ import { Loader2, ArrowRight, ArrowUp } from 'lucide-react'
 import { Button } from '../../../ui/Button'
 import { ListSkeleton } from '../../../ui/ListScaffold'
 import { Markdown } from '../../../ui/Markdown'
+import { startsATurn } from '../chatTypes'
 import { parseOptions, parseSwitchToAgent } from '../parseAssistant'
 import { TurnHead } from '../transcript/TurnHead'
 import { turnOutcomeOf } from '../turnOutcome'
@@ -84,6 +85,14 @@ export function SessionPeekBody({ sessionKey, onOpen }: { sessionKey: string; on
       takeRunState(d as unknown as RunState, 'frame')
     } else if (m.type === 'chat_chunk') {
       setStreamText((t) => (t ?? '') + String(d.content ?? ''))
+    } else if (m.type === 'attempt_replaced') {
+      // The failed try a Retry replaces goes once the new one shows something; what the person sent
+      // into it stays. Cut here: reading the chat again would drop the words that stream meanwhile.
+      setDetail((prev) => {
+        const start = prev ? prev.messages.map(startsATurn).lastIndexOf(true) : -1
+        return prev && start >= 0
+          ? { ...prev, messages: prev.messages.filter((row, i) => i <= start || row.role === 'user') } : prev
+      })
     } else if (m.type === 'chat_done') {
       setBusy(false)
       setStreamText((t) => {

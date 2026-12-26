@@ -32,6 +32,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from personalclaw import memory_writes, parked_turns
+from personalclaw.dashboard import chat_phase
 from personalclaw.dashboard.chat_utils import _history_key_for
 from personalclaw.dashboard.turn_endings import UNANSWERED
 
@@ -224,6 +225,7 @@ async def take_back(state: DashboardState) -> int:
         if left <= 0:
             await asyncio.to_thread(parked_turns.forget, name, request_id)
             _row(session, rec, resolved="expired")
+            chat_phase.say_if_cut(session)  # nothing carries it on now, and a kill left it unsaid
             continue
         task = asyncio.create_task(_carry_on(state, session, rec, left))
         session.task = task
@@ -246,7 +248,21 @@ async def _carry_on(
     state: DashboardState, session: _ChatSession, rec: Mapping[str, Any], window: float
 ) -> None:
     """Ask *rec*'s approval again in *session* for *window* seconds, and carry its turn on with
-    the answer. A Stop, or the gateway stopping again, ends the wait as it would end any."""
+    the answer. A Stop, or the gateway stopping again, ends the wait as it would end any. However
+    it ends, the row that started the turn says so."""
+    with chat_phase.goes_on(session) as turn:
+        await _ask_again(state, session, rec, window, turn)
+
+
+async def _ask_again(
+    state: DashboardState,
+    session: _ChatSession,
+    rec: Mapping[str, Any],
+    window: float,
+    turn: chat_phase.GoesOn,
+) -> None:
+    """The wait, and the run its answer carries on (:func:`_carry_on`); *turn* is told when the
+    wait was stopped, which no run says."""
     request_id = str(rec["request_id"])
     _row(session, rec)
     fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
@@ -262,9 +278,11 @@ async def _carry_on(
         session._approval_futures.pop(request_id, None)
         if kept_through_stop(state, session, answered=answered or timed_out):
             # Kept for the next start: its row is not written (a save drops a row that asks),
-            # and every surface lets it go as cancelled.
+            # and every surface lets it go as cancelled. The turn has not ended, so when its window
+            # runs out before that start, the chat says that it was cut off (`take_back`).
             from personalclaw.dashboard.approval_state import chat_approval_id
 
+            turn.unsaid = ""
             state.end_approval(chat_approval_id(session.key, request_id), outcome="cancelled")
         else:
             state.end_session_approval(
@@ -275,11 +293,13 @@ async def _carry_on(
             )
             if not (answered or timed_out):
                 # Stopped while it waited: nothing carries the turn on, now or at the next start.
+                turn.unsaid = "stopped"
                 asyncio.get_running_loop().run_in_executor(
                     None, parked_turns.forget, session.key, request_id
                 )
     if outcome == "cancelled":
         # The work that asked was stopped (`cancel_approval`): the turn ends with it.
+        turn.unsaid = "stopped"
         await forget(session, request_id)
         return
     # Taken off disk before the call can run: a crash from here on never runs it again.

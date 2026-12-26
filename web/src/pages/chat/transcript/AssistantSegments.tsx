@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, ArrowRight, Bot, ChevronRight, ShieldAlert, Sh
 import { fvs } from '../../../design/fontWeight'
 import { spring } from '../../../design/motion'
 import { api } from '../../../lib/api'
+import { waitsUntil, type AskEnd } from '../../../lib/workPhase'
 import { reportActionFailure } from '../../../app/reportingWrite'
 import { Button } from '../../../ui/Button'
 import { InlineError } from '../../../ui/InlineError'
@@ -58,7 +59,7 @@ export function answerQueued(id: string, action: ApproveAction) {
  *  historical messages get stripped from the prose (they are never rendered as
  *  buttons — follow-up chips are the single suggestion surface) and referenced
  *  file paths surface as clickable chips below the prose. */
-export function AssistantSegments({ segments, liveCards, helpers, isLast, messageTs, streaming, onApprove, onAnswerQuestion, onSwitchToAgent, onOpenFile, onSetupModel, onRetry, chatSessionKey, citations, skillsUsed, cutOff, modelSubstitution, servedModel, workedMs }: {
+export function AssistantSegments({ segments, liveCards, helpers, isLast, messageTs, streaming, onApprove, onAnswerQuestion, onSwitchToAgent, onOpenFile, onSetupModel, onRetry, chatSessionKey, citations, skillsUsed, cutOff, modelSubstitution, servedModel, workedMs, askEnd }: {
   segments: Segment[]; isLast: boolean
   /** The tool results of the whole chat that show a run's live card, one per run. */
   liveCards: Set<Segment>
@@ -88,6 +89,8 @@ export function AssistantSegments({ segments, liveCards, helpers, isLast, messag
   /** How long the turn worked, in milliseconds (`turnRuns.workedMs`), which its folded work says;
    *  absent when nothing timed it. */
   workedMs?: number
+  /** Until when the approval the chat's turn waits on waits, which its card says. */
+  askEnd?: AskEnd | null
 }) {
   // The agent's own words only: a row the gateway took in from outside (`TextSegment.outside`)
   // offers no switch to Agent.
@@ -170,7 +173,9 @@ export function AssistantSegments({ segments, liveCards, helpers, isLast, messag
       return <ToolCard key={seg.id || i} seg={t} />
     }
     if (seg.kind === 'activity') return isRecall(seg) ? <RecallLine key={`recall-${i}`} seg={seg} /> : <ActivityLine key={i} seg={seg as ActivitySegment} />
-    if (seg.kind === 'thinking') return <ThinkingBlock key={i} text={(seg as ThinkingSegment).text} defaultOpen={streaming} />
+    // Open while the turn runs. Once it is over it is another block, folded as the work is, so the
+    // answer is read first.
+    if (seg.kind === 'thinking') return <ThinkingBlock key={`${i}-${streaming ? 'live' : 'over'}`} text={(seg as ThinkingSegment).text} defaultOpen={streaming} />
     if (seg.kind === 'error') {
       const { text, settings } = seg as ErrorSegment
       // A fresh instance with no model resolves the turn to a WHAT/WHY/FIX
@@ -196,8 +201,8 @@ export function AssistantSegments({ segments, liveCards, helpers, isLast, messag
     if (seg.kind === 'approval') {
       const ap = seg as ApprovalSegment
       return ap.queued
-        ? <ApprovalCard key={ap.id || i} seg={ap} answers="once" onAct={answerQueued} />
-        : <ApprovalCard key={ap.id || i} seg={ap} onAct={onApprove} />
+        ? <ApprovalCard key={ap.id || i} seg={ap} answers="once" onAct={answerQueued} waitsUntil={waitsUntil(askEnd, ap.id)} />
+        : <ApprovalCard key={ap.id || i} seg={ap} onAct={onApprove} waitsUntil={waitsUntil(askEnd, ap.id)} />
     }
     if (seg.kind === 'text') {
       // hide the raw [OPTIONS: …] and [SWITCH_TO_AGENT: …] markers from the prose
@@ -233,8 +238,9 @@ export function AssistantSegments({ segments, liveCards, helpers, isLast, messag
   const workSegs = lastProcessIdx >= 0 ? segments.slice(0, lastProcessIdx + 1) : []
   const failedCount = failedStepCount(workSegs)
   const unaskedCount = unaskedStepCount(workSegs)
-  // A recall said after the last step sits above the answer it fed, in order with its text.
-  const finalSegs = (lastProcessIdx >= 0 ? segments.slice(lastProcessIdx + 1) : segments).filter((s) => s.kind === 'text' || isRecall(s))
+  // A recall said after the last step sits above the answer it fed, and what the agent thought
+  // since that step above the answer it led to, in order with its text.
+  const finalSegs = (lastProcessIdx >= 0 ? segments.slice(lastProcessIdx + 1) : segments).filter((s) => s.kind === 'text' || s.kind === 'thinking' || isRecall(s))
   // A recall said as the turn starts, before anything else in it (where the gateway says it, and
   // where a reload puts it), heads the turn: above its work and its answer, never folded away
   // with the steps. One that came between two steps stays between them, in the work.

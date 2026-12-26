@@ -10,8 +10,10 @@ independent — a provider opts into management only if it owns local models.
 import asyncio
 import logging
 import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Coroutine
+from concurrent.futures import Future, wait
 from dataclasses import dataclass
 from typing import Any, Callable, TypeVar
 
@@ -124,8 +126,15 @@ class Embedded:
     timed_out: bool = False
 
 
-def embed_within(fn: Callable[[str], list[float] | None], text: str, *, within: float) -> Embedded:
-    """Embed ``text`` with the sync embed fn ``fn``, waiting at most ``within`` seconds.
+#: Each model's last call that ran out of its budget (:func:`embed_within`), by the model's name,
+#: and when it was asked (``time.monotonic()``).
+_late: dict[str, "tuple[Future[Any], float]"] = {}
+
+
+def embed_within(
+    fn: Callable[[str], list[float] | None], text: str, *, within: float, model: str
+) -> Embedded:
+    """Embed ``text`` with ``model``'s sync embed fn ``fn``, waiting at most ``within`` seconds.
 
     For a question someone is waiting on (a recall, a turn's skill match): a model that is
     loading, busy or unreachable must not hold it for the embed fn's own deadline, which is
@@ -133,13 +142,30 @@ def embed_within(fn: Callable[[str], list[float] | None], text: str, *, within: 
     shut down without waiting, and the call finishes into nothing. It runs in the caller's
     context, so a question asked inside an Incognito or Temporary session is not sent to the
     model (``memory_writes``): the embed fns answer ``None`` there without calling it.
+
+    While a call the model did not answer in time is still out, the model is not asked again. A
+    caller with more time waits for that call first, as long as its own ``within`` counted from
+    when the call was asked, and then asks with the rest: a model too slow for the shortest wait
+    still answers the longer ones. A silent model holds one such call, in one thread, however many
+    turns and searches come by, and costs them the longest of their waits once, not each its own.
     """
     from personalclaw.memory_writes import ScopeCarryingExecutor
 
+    now = time.monotonic()
+    late, asked = _late.get(model, (None, 0.0))
+    if late is not None and not late.done():
+        wait([late], timeout=max(0.0, asked + within - now))
+        if not late.done():
+            return Embedded(None, timed_out=True)
+        within -= time.monotonic() - now
+        now = time.monotonic()
     pool = ScopeCarryingExecutor(max_workers=1, thread_name_prefix="embed-within")
+    call = pool.submit(fn, text)
     try:
-        return Embedded(pool.submit(fn, text).result(timeout=within))
+        return Embedded(call.result(timeout=within))
     except TimeoutError:
+        if model:
+            _late[model] = (call, now)
         return Embedded(None, timed_out=True)
     except Exception:  # noqa: BLE001 — an embed that raised is no vector, as the fns answer one
         logger.debug("embedding within %ss failed", within, exc_info=True)

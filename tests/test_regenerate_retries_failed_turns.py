@@ -27,6 +27,27 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
+from personalclaw.dashboard import chat_phase
+from personalclaw.dashboard.chat_utils import persisted_history_key
+
+#: A finished call that only read, which a Retry repeats without asking.
+_READ = {"tool_call_id": "c1", "input": '{"path": "notes/plan.md"}', "output": "ok", "done": True}
+
+
+def _file_rows(state) -> list[tuple[str, str]]:
+    """The chat's rows as its file holds them: what a gateway killed now would leave."""
+    log = state.conversation_log
+    return [(m["role"], m["content"]) for m in log.read_messages(persisted_history_key(log, "s1"))]
+
+
+async def _regenerate(state, new_try) -> None:
+    """Press Retry (or Regenerate) on the chat, its turn run by *new_try*, to that turn's end."""
+    with patch("personalclaw.dashboard.chat_regenerate.run_chat", new=new_try):
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post("/api/chat/sessions/s1/regenerate")
+            assert resp.status == 200, await resp.text()
+            await state.get_or_create_session("s1").task
+
 
 class TestRegenerateRetriesFailedTurns:
     @pytest.mark.asyncio
@@ -108,6 +129,138 @@ class TestRegenerateRetriesFailedTurns:
         assert [v["content"] for v in stashed] == ["hello v1"], "real answers are stashed"
 
     @pytest.mark.asyncio
+    async def test_the_file_keeps_the_failed_try_until_the_new_one_shows_something(
+        self, tmp_path, monkeypatch
+    ):
+        """A gateway killed right after a Retry used to leave the question alone in the file: the
+        failed try was taken out of it before the new one had written a word.
+
+        Closest test: ``test_failed_first_turn_retries_instead_of_400``, which looks at the chat in
+        memory once the Retry was taken, never at its file while the new try runs."""
+        monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        session = state.get_or_create_session("s1")
+        session.append("user", "hi")
+        session.append("tool", "read_file", "msg msg-tool", meta=_READ)
+        session.append("error", "Provider error: HTTP 500")
+        session.drain()
+        in_the_file: list[list[tuple[str, str]]] = []
+
+        async def _new_try(_state, _session, _user_msg, **kw):
+            state._flush_dirty_sessions()
+            in_the_file.append(_file_rows(state))
+            session.append("error", "Provider error: HTTP 503")
+            state._flush_dirty_sessions()
+            in_the_file.append(_file_rows(state))
+            session.append("notice", "One line more")
+            state._flush_dirty_sessions()
+            in_the_file.append(_file_rows(state))
+
+        await _regenerate(state, _new_try)
+
+        waiting, shown, later = in_the_file
+        asked = ("user", "hi")
+        assert waiting == [asked, ("tool", "read_file"), ("error", "Provider error: HTTP 500")]
+        assert shown == [asked, ("error", "Provider error: HTTP 503")], "a shorter file is written"
+        assert later == [*shown, ("notice", "One line more")]
+
+    @pytest.mark.asyncio
+    async def test_the_file_keeps_an_answer_until_the_new_one_holds_it_as_a_version(
+        self, tmp_path, monkeypatch
+    ):
+        """The versions of a regenerated answer wait in memory until the new answer takes them, so
+        a step the new one made is not enough to let the old answer go.
+
+        Closest test: ``test_classic_regenerate_still_stashes_variant_and_hints``, which sees the
+        old answer kept in memory, where a killed gateway loses it."""
+        monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        session = state.get_or_create_session("s1")
+        session.append("user", "hi")
+        session.append("assistant", "hello v1")
+        session.drain()
+        in_the_file: list[list[tuple[str, str]]] = []
+
+        async def _new_answer(_state, _session, _user_msg, **kw):
+            session.append("tool", "read_file", "msg msg-tool", meta=_READ)
+            state._flush_dirty_sessions()
+            in_the_file.append(_file_rows(state))
+            session._pending_variants = []
+            session.append("assistant", "hello v2")
+            state._flush_dirty_sessions()
+            in_the_file.append(_file_rows(state))
+
+        await _regenerate(state, _new_answer)
+
+        asked, step = ("user", "hi"), ("tool", "read_file")
+        assert in_the_file == [
+            [asked, ("assistant", "hello v1"), step],
+            [asked, step, ("assistant", "hello v2")],
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_retry_that_writes_nothing_gives_the_failed_try_back(
+        self, tmp_path, monkeypatch
+    ):
+        """Closest test: ``test_the_file_keeps_the_failed_try_until_the_new_one_shows_something``,
+        whose new try does write, so the failed one goes for good."""
+        monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        session = state.get_or_create_session("s1")
+        session.append("user", "hi")
+        session.append("error", "Provider error: HTTP 500")
+        session.drain()
+
+        async def _nothing(_state, _session, _user_msg, **kw):
+            chat_phase.begin(state, session)
+            chat_phase.end(state, session)
+
+        await _regenerate(state, _nothing)
+        state._flush_dirty_sessions()
+
+        kept = [("user", "hi"), ("error", "Provider error: HTTP 500")]
+        assert [(m["role"], m["content"]) for m in session.messages] == kept
+        assert _file_rows(state) == kept
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "shown",
+        [
+            ("assistant", "Here it is."),
+            ("tool", "list_dir"),
+            ("error", "Provider error: HTTP 503"),
+        ],
+        ids=["text", "a tool card", "an error"],
+    )
+    async def test_a_retry_that_ends_before_the_next_save_brings_no_failed_try_back(
+        self, tmp_path, monkeypatch, shown
+    ):
+        """The file still holds the failed try when the new one ends between two saves. The chat
+        must not take it back then: the old error would stand beside the new answer.
+
+        Closest test: ``test_a_retry_that_writes_nothing_gives_the_failed_try_back``, whose new try
+        shows nothing, so the failed one belongs back."""
+        monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
+        state = _make_state(tmp_path)
+        session = state.get_or_create_session("s1")
+        session.append("user", "hi")
+        session.append("error", "Provider error: HTTP 500")
+        session.drain()
+
+        async def _new_try(_state, _session, _user_msg, **kw):
+            chat_phase.begin(state, session)
+            role, content = shown
+            session.append(role, content)
+            chat_phase.end(state, session)
+
+        await _regenerate(state, _new_try)
+
+        only_the_new = [("user", "hi"), shown]
+        assert [(m["role"], m["content"]) for m in session.messages] == only_the_new
+        state._flush_dirty_sessions()
+        assert _file_rows(state) == only_the_new
+
+    @pytest.mark.asyncio
     async def test_error_with_no_preceding_user_still_400s(self, tmp_path, monkeypatch):
         monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
         state = _make_state(tmp_path)
@@ -124,7 +277,7 @@ class TestRegenerateRetriesFailedTurns:
         monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
         state = _make_state(tmp_path)
         session = state.get_or_create_session("s1")
-        session.append("user", "only user")
+        session.append("system", "only a line of the chat's own")
         session.drain()
 
         async with TestClient(TestServer(_make_app(state))) as client:

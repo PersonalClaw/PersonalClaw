@@ -138,7 +138,9 @@ def _meaning(
         index.want(path, embedder, missing)
     if not known:
         return _Meaning(None, {}, "no skill description is embedded yet; they are being embedded")
-    embedded = embed_within(embedder.one, query, within=QUERY_EMBED_BUDGET_SECS)
+    embedded = embed_within(
+        embedder.one, query, within=QUERY_EMBED_BUDGET_SECS, model=embedder.model
+    )
     if embedded.vector is None:
         why = (
             f"the embedding model did not answer within {QUERY_EMBED_BUDGET_SECS:g} s"

@@ -55,6 +55,26 @@ class TestTrustModeCore:
         assert tm.is_yolo_active() is False
         assert tm.yolo_from_config() is False
 
+    def test_it_is_on_since_it_was_switched_on(self) -> None:
+        """Turned on again while it is on, it has been on all along; once its time ran out, or it
+        was turned off, the next switch is a new start.
+
+        Closest test: ``test_surface_enable_with_ttl``, about how long it stays on."""
+
+        def switched_on_at(when: float) -> None:
+            with patch("time.time", return_value=when):
+                tm.enable_yolo(ttl_secs=60)
+
+        assert tm.yolo_on_since() is None
+        switched_on_at(1000.0)
+        switched_on_at(2000.0)
+        assert tm.yolo_on_since() == 1000.0
+        tm._TRUST._expires_at = 1.0  # ran out, and nobody has asked since
+        switched_on_at(3000.0)
+        assert tm.yolo_on_since() == 3000.0
+        tm.disable_yolo()
+        assert tm.yolo_on_since() is None
+
 
 class TestConfigYoloFollowsTheConfig:
     """Config-driven YOLO ends when the config no longer sets it, however the config changed.

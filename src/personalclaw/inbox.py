@@ -7,6 +7,7 @@ separately by the message-source providers in ``personalclaw.inbox_providers``.
 
 import json
 import logging
+import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -654,12 +655,17 @@ class InboxStore:
     process. So a write keeps what they wrote since this store read or wrote the file, and
     :meth:`refresh` takes it in (``record_files.written`` / ``taken_in``): writing the items read
     before would have put the file back as it was.
+
+    Rows come and go on worker threads too, so every walk of :attr:`items` in this file is over a
+    copy: a row that arrived in the middle of one made it fail, and lost the note or the save.
     """
 
     def __init__(self, path: Path | None = None) -> None:
         self._path = path or (config_dir() / _ITEMS_FILE)
         self.items: dict[str, InboxItem] = {}  # id → item
         self._dirty = False
+        #: Held over the whole of a save, so none writes rows it read before another's write.
+        self._saving = threading.Lock()
         self._kept = record_files.Kept(normalize=_item_form)
 
     def load(self) -> None:
@@ -681,20 +687,27 @@ class InboxStore:
         self._kept.took(at, self._held())
 
     def _held(self) -> list[dict]:
-        return [item.to_dict() for item in self.items.values()]
+        return [item.to_dict() for item in list(self.items.values())]
 
     def save(self) -> None:
         """Write the items held. Over a file that cannot be read nothing is written and the items
         stay pending: an arriving item is not lost, and lands with what the file holds at the
         first save after it can be read again (which the refusal, logged once, says how to do)."""
-        try:
-            record_files.written(self._path, _ITEMS, self._kept, self._held(), self._write)
+        with self._saving:
+            # Cleared before the items are read, so one that arrives while they are written stays
+            # pending, for its own flush.
             self._dirty = False
-        except record_files.Unreadable:
-            self._dirty = True
-            logger.debug("inbox items kept pending: %s cannot be read", self._path)
-        except OSError:
-            logger.warning("Failed to save inbox items")
+            saved = False
+            try:
+                record_files.written(self._path, _ITEMS, self._kept, self._held(), self._write)
+                saved = True
+            except record_files.Unreadable:
+                logger.debug("inbox items kept pending: %s cannot be read", self._path)
+            except OSError:
+                logger.warning("Failed to save inbox items")
+            finally:
+                if not saved:
+                    self._dirty = True
 
     def _write(self, records: list[dict]) -> None:
         atomic_write(self._path, json.dumps({"items": records}, indent=2), mode=0o600)
@@ -704,7 +717,7 @@ class InboxStore:
         an item a sync brought from another machine, one a restore's merge brought back, or one
         another store changed or removed — unless this store changed the same item since. Returns
         how many items that moved."""
-        held = {item_id: item.to_dict() for item_id, item in self.items.items()}
+        held = {item_id: item.to_dict() for item_id, item in list(self.items.items())}
         moves = record_files.taken_in(self._path, _ITEMS, self._kept, held)
         moved: list[InboxItem] = []
         for item_id, record in moves.items():
@@ -799,7 +812,7 @@ class InboxStore:
         return changed
 
     def pending(self) -> list[InboxItem]:
-        return [i for i in self.items.values() if i.status == ItemStatus.PENDING]
+        return [i for i in list(self.items.values()) if i.status == ItemStatus.PENDING]
 
     def open_items(self) -> list[InboxItem]:
         """Every item still awaiting a decision — :data:`OPEN_STATUSES`.
@@ -816,7 +829,7 @@ class InboxStore:
         the only bulk control, and a queue you had browsed could not be cleared except one row at a
         time. Measured on an instance with 32 open proposal rows (#409).
         """
-        return [i for i in self.items.values() if i.status in OPEN_STATUSES]
+        return [i for i in list(self.items.values()) if i.status in OPEN_STATUSES]
 
     def _expired_ids(self, retention_days: int) -> list[str]:
         """IDs of items older than *retention_days* — the list behind both the count and the
@@ -1597,7 +1610,7 @@ def _find_open_by_dedup(store: "InboxStore", dedup_key: str, source: str) -> "In
     """
     matches = [
         i
-        for i in store.items.values()
+        for i in list(store.items.values())
         if i.refs.get("dedup_key") == dedup_key and i.source == source and i.status in OPEN_STATUSES
     ]
     if not matches:

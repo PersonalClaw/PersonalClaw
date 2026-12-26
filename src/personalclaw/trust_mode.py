@@ -42,6 +42,7 @@ class _TrustMode:
         self._expires_at: float = 0.0  # 0.0 == no expiry (permanent)
         self._from_config: bool = False
         self._active_ttl: int = 0
+        self._on_since: float | None = None  # when it was switched on; None while it is off
         self._on_disable: list[Callable[[str], None]] = []
         self._on_change: list[Callable[[], None]] = []
 
@@ -99,6 +100,8 @@ class _TrustMode:
         config-driven YOLO is already active is a no-op (cannot downgrade a
         permanent posture to a TTL'd one).
         """
+        if not self._active or self._ran_out():
+            self._on_since = time.time()
         if from_config:
             self._active = True
             self._from_config = True
@@ -124,8 +127,13 @@ class _TrustMode:
             self._expires_at = 0.0
             self._from_config = False
             self._active_ttl = 0
+            self._on_since = None
             logger.info("YOLO mode OFF")
             self._fire_disable("manual")
+
+    def _ran_out(self) -> bool:
+        """Whether its time ran out, which the next read of it makes the end of it."""
+        return bool(self._expires_at) and time.monotonic() > self._expires_at
 
     def is_active(self) -> bool:
         """Whether YOLO is on right now, auto-expiring a lapsed TTL on read.
@@ -140,16 +148,13 @@ class _TrustMode:
         if self._active and self._from_config and not _config_turns_yolo_on():
             self._active = False
             self._from_config = False
+            self._on_since = None
             logger.info("YOLO mode OFF (agent.yolo is no longer set in the config)")
             self._fire_disable("config")
-        if (
-            self._active
-            and not self._from_config
-            and self._expires_at
-            and time.monotonic() > self._expires_at
-        ):
+        if self._active and not self._from_config and self._ran_out():
             self._active = False
             self._expires_at = 0.0
+            self._on_since = None
             logger.info("YOLO mode auto-expired after %ds", self._active_ttl)
             self._fire_disable("expired")
         return self._active
@@ -169,6 +174,11 @@ class _TrustMode:
         if not self.is_active() or self._from_config or not self._expires_at:
             return None
         return max(0.0, self._expires_at - time.monotonic())
+
+    def on_since(self) -> float | None:
+        """When YOLO was switched on (``time.time()``), or None while it is off. Turned on again
+        while it is on, it has been on since the first time."""
+        return self._on_since if self.is_active() else None
 
 
 def _config_turns_yolo_on() -> bool:
@@ -204,6 +214,10 @@ def yolo_from_config() -> bool:
 
 def yolo_remaining_secs() -> float | None:
     return _TRUST.remaining_secs()
+
+
+def yolo_on_since() -> float | None:
+    return _TRUST.on_since()
 
 
 def register_on_disable(cb: Callable[[str], None]) -> None:

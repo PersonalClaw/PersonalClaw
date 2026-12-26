@@ -101,7 +101,8 @@ class ChatLog:
         return model_window(model_view(said, self._log.read_summary(key)), max_messages)
 
     def search_text(self, key: str, *, limit: int = SEARCH_CHARS) -> str | None:
-        """What *key* is found by: each message's text but a system note's, in order, as far as
+        """What *key* is found by: each message's text but a system note's and a line's that is for
+        the person alone (``turn_row_words.is_for_the_person``), in order, as far as
         *limit* characters. Read line by line and never cached, so an index can read a whole
         history one chat at a time. ``None`` when its transcript cannot be read."""
         return text_of(self._log._path(key), limit)
