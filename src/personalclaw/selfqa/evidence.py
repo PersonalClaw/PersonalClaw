@@ -208,14 +208,15 @@ _REASON_NO_DURATION = (
     f"the duration of {RECORDING_NAME} could not be probed (no ffprobe, or not a readable "
     "recording), so the tile grid could not be sized"
 )
-_REASON_EMPTY_SHEET = (
-    "the recording is shorter than one sampling interval, so ffmpeg sampled no frames and "
-    "wrote no sheet"
-)
+_REASON_NO_SHEET_WRITTEN = "ffmpeg exited cleanly but wrote no contact sheet"
 _FFMPEG_RUN_TIMEOUT = 120
 
 #: One frame every N seconds tiled into the contact sheet ("1 frame/5s").
 CONTACT_SHEET_FRAME_INTERVAL_SECS = 5
+_REASON_EMPTY_SHEET = (
+    f"the recording is shorter than one sampling interval ({CONTACT_SHEET_FRAME_INTERVAL_SECS} s), "
+    "so no contact sheet was made"
+)
 CONTACT_SHEET_COLUMNS = 4
 #: The GIF's frame rate and width — small enough to embed, per crabbox's watchable-proof set.
 GIF_FPS = 5
@@ -343,10 +344,17 @@ def derive_contact_sheet(
     # The grid is sized from the recording, so the duration has to be a measurement. Without it
     # there is no honest row count — and inventing one is what produced a permanently invalid
     # filter here before.
-    frames = sampled_frame_count(probe_duration_secs(recording))
-    rows = contact_sheet_rows(frames)
+    duration = probe_duration_secs(recording)
+    rows = contact_sheet_rows(sampled_frame_count(duration))
     if rows <= 0:
         return Derivation(kind=KIND_CONTACT_SHEET, degraded_reason=_REASON_NO_DURATION)
+    # A recording shorter than one interval gets no sheet. That is decided here, from the measured
+    # duration, and not left to ffmpeg: what `fps=1/N` makes of such a clip depends on its version
+    # (9.0.1 rounds to the nearest frame, so it wrote nothing under about half an interval and one
+    # frame above it; 9.1 writes one frame for any clip), and the manifest must say the same on
+    # every host.
+    if duration < CONTACT_SHEET_FRAME_INTERVAL_SECS:
+        return Derivation(kind=KIND_CONTACT_SHEET, degraded_reason=_REASON_EMPTY_SHEET)
 
     out = root / out_name
     # `fps=1/N` picks one frame every N seconds; `tile` lays them into a COLUMNS-wide grid, which
@@ -363,12 +371,12 @@ def derive_contact_sheet(
                 else "ffmpeg could not build the contact sheet"
             ),
         )
-    # ffmpeg exits 0 having written NOTHING when `fps` sampled no frame at all (a recording
-    # shorter than one interval): rc=0, empty stderr, no file. Claiming `produced` on that would
-    # put a path to a nonexistent file in the manifest, so the write is verified, not assumed.
+    # ffmpeg can exit 0 having written NOTHING (rc=0, empty stderr, no file). Claiming `produced`
+    # on that would put a path to a nonexistent file in the manifest, so the write is verified,
+    # not assumed.
     if not out.is_file() or out.stat().st_size == 0:
         out.unlink(missing_ok=True)
-        return Derivation(kind=KIND_CONTACT_SHEET, degraded_reason=_REASON_EMPTY_SHEET)
+        return Derivation(kind=KIND_CONTACT_SHEET, degraded_reason=_REASON_NO_SHEET_WRITTEN)
     return Derivation(kind=KIND_CONTACT_SHEET, name=out_name, path=str(out), produced=True)
 
 
