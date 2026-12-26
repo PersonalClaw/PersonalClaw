@@ -45,7 +45,9 @@ Every item has the same few actions, and a kind that cannot do one leaves it out
 - **Pin**: kept at the top of your library. A starred note is pinned here, and its Unpin clears the
   star too;
 - **More**: Copy text, Copy link, Download, Add to project…, Mark as read or unread, Archive or Restore,
-  and Delete… for what can be deleted.
+  and Delete… for what can be deleted. Splitting, merging, moving or renaming an item, or changing its
+  kind, keeps a copy of it from before for Undo, until 25 newer changes of that sort have replaced it.
+  Deleting the item doesn't delete that copy.
 
 **Select items** in the … lets you act on many at once: Pin, Add to collection, Archive, Delete…, and
 in its … Add to project…, Mark as read and Mark as unread. A bulk act answers how many it did, and why
@@ -65,6 +67,10 @@ list. Pausing one keeps everything it added.
   write-up, rewritten on every run. **Run now** writes one at once.
 - **Feeds, folders and apps** bring new things in: a blog's feed, a page's listing, a folder on this
   computer. **Check now** looks at once; **Remove…** stops it and keeps what it added.
+  What a feed or a web page brings in is in your list. The files a folder or an app brings in are
+  not: **Search** finds them, and so does a collection or a project you put them in, and Pinned.
+  **List what it brings in**, on each one's row, turns that on or off for one source, and
+  **Show what it brought in** opens its files.
 
 ## Collections, tags and disagreements
 

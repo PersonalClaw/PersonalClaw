@@ -1,6 +1,8 @@
 /** Every set-up is in the regular view: with no power-user view, by keyboard,
  *  an intent is created, paused, run on saved items (and stopped; off with its reason while paused),
- *  given a report and deleted; a feed is paused, checked now and removed; a report is run and deleted;
+ *  given a report and deleted; a feed is paused, checked now and removed; a folder's files are listed
+ *  in the Library from its row and opened from it, as a source's of a kind its creator named are
+ *  listed from its row; a report is run and deleted;
  *  and two items that disagree are decided from either one. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -178,6 +180,29 @@ describe('a feed and a report, set up in the regular view', () => {
     await userEvent.click(screen.getByRole('button', { name: `More for ${FEED.name}` }))
     await userEvent.click(await screen.findByText('Remove…'))
     await waitFor(() => expect(calls.deleteKnowledgeSource).toEqual([['s1']]))
+  })
+
+  it('🔑 a folder says its files are off the Library list by default, lists them in one click, and opens them', async () => {
+    const FOLDER = { ...FEED, id: 's2', name: 'Notes folder', provider: 'watched-dir', kind: 'dir', spec: { path: '/notes' }, item_type: '', listed: null, lists_its_files: false }
+    answers.knowledgeSources = { sources: [FOLDER], kinds: [{ provider: 'watched-dir', display_name: 'Watched folder', kind: 'dir', form: 'dir', previewable: false, poll_interval_secs: 300, listed_by_default: false }] }
+    answers.updateKnowledgeSource = { source: { ...FOLDER, listed: true, lists_its_files: true } }
+    const files = vi.fn()
+    render(<SetupPanel nav={{ form: vi.fn(), item: vi.fn(), files }} onClose={vi.fn()} />)
+    expect(await screen.findByText('Off by default: search still finds them')).toBeTruthy()
+    await userEvent.click(screen.getByRole('switch', { name: `List what it brings in: ${FOLDER.name}` }))
+    await waitFor(() => expect(calls.updateKnowledgeSource).toEqual([['s2', { listed: true }]]))
+    await press('Show what it brought in')
+    expect(files).toHaveBeenCalledWith('s2')
+  })
+
+  it('🔑 a source of a kind its creator named goes by its own kind, not its provider’s, and lists in one click', async () => {
+    const OTHER = { ...FEED, id: 's3', name: 'App items', kind: 'app', listed: null, lists_its_files: false, listed_by_default: false }
+    answers.knowledgeSources = { sources: [OTHER], kinds: [{ provider: 'rss', display_name: 'Feed', kind: 'feed', form: 'url', previewable: true, poll_interval_secs: 3600, listed_by_default: true }] }
+    answers.updateKnowledgeSource = { source: { ...OTHER, listed: true, lists_its_files: true } }
+    render(<SetupPanel nav={{ form: vi.fn(), item: vi.fn(), files: vi.fn() }} onClose={vi.fn()} />)
+    expect(await screen.findByText('Off by default: search still finds them')).toBeTruthy()
+    await userEvent.click(screen.getByRole('switch', { name: `List what it brings in: ${OTHER.name}` }))
+    await waitFor(() => expect(calls.updateKnowledgeSource).toEqual([['s3', { listed: true }]]))
   })
 
   it('🔑 a report is run and deleted', async () => {

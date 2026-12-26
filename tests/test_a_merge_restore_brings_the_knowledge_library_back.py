@@ -11,7 +11,6 @@ executor, whose verdict said the database was consumed).
 from __future__ import annotations
 
 import io
-import sqlite3
 import struct
 import tarfile
 from pathlib import Path
@@ -24,6 +23,7 @@ from personalclaw.durability.cursor import CONSUMED, PAYLOAD_BAD
 from personalclaw.durability.db_merge import make_db_merger
 from personalclaw.knowledge.chunking import Chunk
 from personalclaw.knowledge.store import KnowledgeStore
+from personalclaw.sqlite_compat import sqlite3
 
 LIBRARY = "workspace/knowledge/knowledge.db"
 
@@ -298,6 +298,48 @@ def test_a_folder_sync_files_each_note_under_its_own_tags(tmp_path):
     assert _filing(home / LIBRARY) == MERGED
 
 
+# closest: test_a_folder_sync_files_each_note_under_its_own_tags; not extended because that reads
+# what came out, and this which tables the copy by name was given
+def test_no_table_that_files_rows_under_a_numbered_table_is_copied_by_name(tmp_path, monkeypatch):
+    """A by-name copy keeps the archive's numbers, so ``item_tags`` copied by name files each note
+    under this library's tag of that number. The copy only ever sees tables that reference no
+    numbered table: ``items`` goes through it, ``tags`` and ``item_tags`` never do, and no table it
+    copied declares a reference into a table the merge numbered."""
+    from personalclaw.durability import by_name_rows, numbered_rows
+
+    snap, live = tmp_path / "snap.db", tmp_path / "live.db"
+    _two_libraries(snap, live)
+    copied: list[str] = []
+    numbered: dict[str, tuple[str, ...]] = {}
+    by_name = by_name_rows.by_name_insert
+    numbered_of = numbered_rows.numbered_tables
+
+    def recorded(conn, table):
+        copied.append(table)
+        return by_name(conn, table)
+
+    def seen(conn, tables):
+        found = numbered_of(conn, tables)
+        numbered.update(found)
+        return found
+
+    monkeypatch.setattr(by_name_rows, "by_name_insert", recorded)
+    monkeypatch.setattr(numbered_rows, "numbered_tables", seen)
+
+    left: list[str] = []
+    snapshot._merge_sqlite_attach(snap, live, LIBRARY, left_unchanged=left)
+
+    assert left == []
+    assert "tags" in numbered and "items" in copied
+    assert {"tags", "item_tags"}.isdisjoint(copied)
+    conn = sqlite3.connect(live)
+    try:
+        assert [t for t in copied if numbered_rows.references(conn, t, numbered)] == []
+    finally:
+        conn.close()
+    assert _filing(live) == MERGED
+
+
 def test_a_merge_restore_opens_the_snapshots_documents_here(tmp_path, monkeypatch):
     """A snapshot of another home names that home's files folder for each document; merged in,
     each points at its copy in this home's folder at once, while the gateway that ran the merge
@@ -326,3 +368,175 @@ def test_a_merge_restore_opens_the_snapshots_documents_here(tmp_path, monkeypatc
     finally:
         conn.close()
     assert kept == str(now / "workspace" / "knowledge" / "files" / f"{item}.txt")
+
+
+def _folder_file(path: Path) -> tuple[str, str]:
+    """A watched folder's source row in the library at *path*, and one file it brought in."""
+    store = KnowledgeStore(str(path))
+    try:
+        folder = store.create_source(name="Code", provider="watched-dir", kind="dir")
+        code = store.create_typed_item(
+            item_type="gist",
+            title="app.py",
+            content="def handler(): pass",
+            provider="watched-dir",
+            source_id=folder,
+            guid="app.py",
+        )
+        assert code
+        return folder, code
+    finally:
+        store.close()
+
+
+def _alter(path: Path, *statements: str) -> None:
+    conn = sqlite3.connect(str(path))
+    try:
+        for statement in statements:
+            conn.execute(statement)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _columns(path: Path, table: str) -> list[str]:
+    conn = sqlite3.connect(str(path))
+    try:
+        return [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+    finally:
+        conn.close()
+
+
+LISTING_COLUMNS = (("sources", "listed"), ("items", "source_listed"))
+
+
+def test_a_merge_of_an_archive_from_before_the_listing_columns_brings_its_rows_in(tmp_path):
+    """An archive taken before ``sources.listed`` and ``items.source_listed`` has one column fewer
+    in each; its rows come in by name with both NULL, and its folder's file stays found, not
+    listed, because its folder's row came too."""
+    snap, live = tmp_path / "snap.db", tmp_path / "live.db"
+    _library(snap, "Garden plan", (1.0, 0.0, 0.0, 0.0))
+    folder, code = _folder_file(snap)
+    _alter(
+        snap,
+        *(
+            f"ALTER TABLE {table} DROP COLUMN {column}"
+            for table, column in LISTING_COLUMNS
+            if column in _columns(snap, table)
+        ),
+    )
+    _library(live, "Kitchen quotes", (0.0, 1.0, 0.0, 0.0))
+    assert all(column in _columns(live, table) for table, column in LISTING_COLUMNS)
+
+    left: list[str] = []
+    snapshot._merge_sqlite_attach(snap, live, LIBRARY, left_unchanged=left)
+
+    assert left == []
+    assert _titles(live) == ["Garden plan", "Kitchen quotes", "app.py"]
+    conn = sqlite3.connect(str(live))
+    try:
+        assert conn.execute("SELECT listed FROM sources WHERE id = ?", (folder,)).fetchall() == [
+            (None,)
+        ]
+        stamps = conn.execute("SELECT source_listed FROM items").fetchall()
+    finally:
+        conn.close()
+    assert stamps == [(None,)] * 3
+    store = KnowledgeStore(str(live))
+    try:
+        stats = store.get_stats()
+    finally:
+        store.close()
+    assert (stats["items"], stats["indexed_items"]) == (2, 1)
+
+
+def test_a_merge_still_skips_a_table_whose_archive_has_a_column_this_build_lacks(tmp_path):
+    snap, live = tmp_path / "snap.db", tmp_path / "live.db"
+    _library(snap, "Garden plan", (1.0, 0.0, 0.0, 0.0))
+    _alter(snap, "ALTER TABLE items ADD COLUMN later_column TEXT")
+    _library(live, "Kitchen quotes", (0.0, 1.0, 0.0, 0.0))
+
+    left: list[str] = []
+    snapshot._merge_sqlite_attach(snap, live, LIBRARY, left_unchanged=left)
+
+    assert left == [f"{LIBRARY} (items)"]
+    assert _titles(live) == ["Kitchen quotes"]
+
+
+def _attached(tmp_path: Path, live_table: str, archive_table: str) -> sqlite3.Connection:
+    """A live file holding *live_table* with an archive holding *archive_table* attached as
+    ``src``, one row in it."""
+    archive = tmp_path / "archive.db"
+    _alter(archive, archive_table, "INSERT INTO things (id, name) VALUES ('a', 'Garden plan')")
+    conn = sqlite3.connect(str(tmp_path / "live.db"))
+    conn.execute(live_table)
+    conn.execute("ATTACH DATABASE ? AS src", (str(archive),))
+    return conn
+
+
+def _by_name(conn: sqlite3.Connection, table: str) -> str:
+    """``durability.by_name_rows.by_name_insert``, imported when called, so a tree without that
+    module fails each by-name case on its own."""
+    from personalclaw.durability import by_name_rows
+
+    return by_name_rows.by_name_insert(conn, table)
+
+
+def test_a_by_name_copy_matches_names_without_case_and_fills_what_the_archive_lacks(tmp_path):
+    conn = _attached(
+        tmp_path,
+        'CREATE TABLE things (ID TEXT PRIMARY KEY, "Name" TEXT, added INTEGER, '
+        "kept INTEGER NOT NULL DEFAULT 1)",
+        "CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT)",
+    )
+    try:
+        conn.execute(_by_name(conn, "things"))
+        assert conn.execute("SELECT * FROM main.things").fetchall() == [
+            ("a", "Garden plan", None, 1)
+        ]
+    finally:
+        conn.close()
+
+
+def test_a_by_name_copy_folds_only_the_ascii_letters_as_sqlite_does(tmp_path):
+    """SQLite takes ``Straße`` and ``strasse`` for two columns, so the archive's ``strasse`` fills
+    the live ``strasse`` alone, and an archive's ``STRASSE`` is not the live ``Straße``."""
+    conn = _attached(
+        tmp_path,
+        'CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT, "Straße" TEXT, strasse TEXT)',
+        "CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT, STRASSE TEXT)",
+    )
+    try:
+        conn.execute("UPDATE src.things SET STRASSE = 'Hauptstraße 1'")
+        conn.execute(_by_name(conn, "things"))
+        assert conn.execute("SELECT * FROM main.things").fetchall() == [
+            ("a", "Garden plan", None, "Hauptstraße 1")
+        ]
+        conn.execute('ALTER TABLE main.things DROP COLUMN "strasse"')
+        with pytest.raises(sqlite3.OperationalError):
+            _by_name(conn, "things")
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    ("live_table", "archive_table"),
+    [
+        (
+            "CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT)",
+            "CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT, extra TEXT)",
+        ),
+        (
+            "CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT, added INTEGER NOT NULL)",
+            "CREATE TABLE things (id TEXT PRIMARY KEY, name TEXT)",
+        ),
+    ],
+)
+def test_a_by_name_copy_refuses_what_it_cannot_fill(tmp_path, live_table, archive_table):
+    conn = _attached(tmp_path, live_table, archive_table)
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            _by_name(conn, "things")
+        assert conn.execute("SELECT COUNT(*) FROM main.things").fetchone() == (0,)
+    finally:
+        conn.close()

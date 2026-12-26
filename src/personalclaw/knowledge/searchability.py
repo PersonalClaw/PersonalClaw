@@ -51,8 +51,9 @@ match. So the count-bearing sentence is minted here, once per reason
 claim, so neither can drift back to the false one.
 
 **Counts are the library's.** A row's ``shelf`` says where the product SHOWS it. An artifact's
-search mirror and a report's finding are indexed for search and deliberately never listed in
-the library (:func:`shelf_of`), so counting them as "items" put 3 beside a library of 2. They
+search mirror, a report's finding and a file an indexed source brought in are indexed for search
+and deliberately never listed in the library (:func:`shelf_of`), so counting them as "items"
+put 3 beside a library of 2. They
 are counted apart, under their own nouns, rather than dropped: an artifact that semantic search
 cannot reach is still a fact worth reporting — it is just not one of "your items".
 """
@@ -65,7 +66,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Optional
 
 from personalclaw.knowledge.artifact_ingest import ARTIFACT_ITEM_TYPE
-from personalclaw.knowledge.semantics import DEFAULT_LIST_EXCLUDED_KINDS
+from personalclaw.knowledge.semantics import DEFAULT_LIST_EXCLUDED_KINDS, listed_by_source_sql
 
 logger = logging.getLogger(__name__)
 
@@ -156,12 +157,13 @@ REASON_REMEDY: dict[str, str] = {
 #: row (and a bounded response).
 SAMPLE_LIMIT = 5
 
-#: Where the product SHOWS a row. The library lists almost everything; the other two are
-#: INDEXED, not LISTED (the artifact mirror, the report findings), and a count a
-#: user compares with their library must not include them as "items".
+#: Where the product SHOWS a row. The library lists almost everything; the other three are
+#: INDEXED, not LISTED (the artifact mirror, the report findings, the files an indexed source
+#: brought in), and a count a user compares with their library must not include them as "items".
 LIBRARY_SHELF = "library"
 ARTIFACT_SHELF = "artifact"
 FINDING_SHELF = "finding"
+INDEXED_SHELF = "indexed"
 
 #: The noun a count uses per shelf, singular and plural. Library rows are "items" because
 #: that is the word the library's own header uses for them.
@@ -169,20 +171,24 @@ _SHELF_NOUNS: dict[str, tuple[str, str]] = {
     LIBRARY_SHELF: ("item", "items"),
     ARTIFACT_SHELF: ("artifact", "artifacts"),
     FINDING_SHELF: ("report finding", "report findings"),
+    INDEXED_SHELF: ("indexed file", "indexed files"),
 }
 
 
-def shelf_of(item_type: Any, kind: Any) -> str:
+def shelf_of(item_type: Any, kind: Any, *, listed: bool = True) -> str:
     """Which shelf a row is shown on — the library's own "is this listed" rule, per row.
 
-    The same two facts ``GET /api/knowledge/items`` filters on and nothing else: an
-    ``artifact`` item type is an artifact's search mirror, and a kind in
+    The same three facts ``GET /api/knowledge/items`` filters on and nothing else: an
+    ``artifact`` item type is an artifact's search mirror; a row the Library does not list for
+    its source (*listed*, `semantics.listed_by_source_sql`) is an indexed file; and a kind in
     :data:`~personalclaw.knowledge.semantics.DEFAULT_LIST_EXCLUDED_KINDS` (today exactly the
     report-finding kind) is a report's finding. Archived rows never reach here — every reader
     of this vocabulary already excludes them, as the library's default view does.
     """
     if str(item_type or "") == ARTIFACT_ITEM_TYPE:
         return ARTIFACT_SHELF
+    if not listed:
+        return INDEXED_SHELF
     if str(kind or "") in DEFAULT_LIST_EXCLUDED_KINDS:
         return FINDING_SHELF
     return LIBRARY_SHELF
@@ -248,7 +254,7 @@ def reach_summary(reason: str, item_count: int, unlisted: Mapping[str, int] | No
     library and nothing is silently dropped.
     """
     extra = {s: int(n) for s, n in (unlisted or {}).items() if n and s != LIBRARY_SHELF}
-    known = [s for s in (ARTIFACT_SHELF, FINDING_SHELF) if s in extra]
+    known = [s for s in (ARTIFACT_SHELF, FINDING_SHELF, INDEXED_SHELF) if s in extra]
     order = known + sorted(s for s in extra if s not in known)
     parts = [_count_of(item_count, LIBRARY_SHELF)] if item_count or not extra else []
     parts += [_count_of(extra[s], s) for s in order]
@@ -416,20 +422,24 @@ def _reason_of(file_metadata: Any) -> str:
 ROW_FIELDS: tuple[str, ...] = ("id", "title", "file_metadata", "item_type", "kind")
 
 
-def row_select(present: Iterable[str] | None = None) -> str:
-    """The SELECT list for :data:`ROW_FIELDS`.
+def row_select(present: Iterable[str] | None = None, sources: Iterable[str] = ()) -> str:
+    """The SELECT list for :data:`ROW_FIELDS`, then whether the Library lists the row.
 
     *present* is the ``items`` table's actual columns, for a reader that cannot migrate (the
     Doctor opens ``mode=ro``): a column an older database never gained reads as NULL instead
     of failing the whole probe. ``kind`` is the one that matters — it arrived after
     ``processing_status``, so a home last opened by an older build has the rows and not it.
+    Such a reader passes the ``sources`` table's columns too (none when it has no such table),
+    for the listing (`semantics.listed_by_source_sql`).
     """
     have = set(ROW_FIELDS) if present is None else set(present)
-    return ", ".join(f if f in have else f"NULL AS {f}" for f in ROW_FIELDS)
+    found = None if present is None else {"items": sorted(have), "sources": sorted(sources)}
+    listed = listed_by_source_sql("items", columns=found)
+    return ", ".join([*(f if f in have else f"NULL AS {f}" for f in ROW_FIELDS), listed])
 
 
 def rows_from(records: Iterable[tuple[Any, ...]], *, model_bound: bool) -> list[UnsearchableItem]:
-    """Build attention rows from ``(id, title, file_metadata, item_type, kind)`` records.
+    """Build attention rows from ``(id, title, file_metadata, item_type, kind, listed)`` records.
 
     Split out from the two readers below (the live store and the Doctor's read-only
     sqlite connection) so both produce identical rows from identical data — the reason
@@ -439,7 +449,7 @@ def rows_from(records: Iterable[tuple[Any, ...]], *, model_bound: bool) -> list[
     vector — a vector retires the verdict, ``KnowledgeStore.retire_embedding_verdicts``).
     """
     rows: list[UnsearchableItem] = []
-    for item_id, title, meta, item_type, kind in records:
+    for item_id, title, meta, item_type, kind, listed in records:
         reason = _reason_of(meta) or "unknown"
         if model_bound and reason == NO_EMBEDDING_PROVIDER:
             reason = AWAITING_EMBEDDING
@@ -448,7 +458,7 @@ def rows_from(records: Iterable[tuple[Any, ...]], *, model_bound: bool) -> list[
                 item_id=str(item_id),
                 title=str(title or ""),
                 reason=reason,
-                shelf=shelf_of(item_type, kind),
+                shelf=shelf_of(item_type, kind, listed=bool(listed)),
             )
         )
     return rows

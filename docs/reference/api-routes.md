@@ -6,7 +6,7 @@
      tests/rails/test_docs_api_reference.py. Hand edits are reverted by the next
      regeneration and red CI in the meantime. -->
 
-Every HTTP route the gateway registers: **989 registrations** over **802 distinct paths** — 982 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
+Every HTTP route the gateway registers: **992 registrations** over **804 distinct paths** — 985 agent-callable (`/api/*`, non-websocket) and 7 websocket or internal.
 
 **This list is generated, not maintained.** It is rendered from the route registrations in the source tree — the same census that produces the offline reference shipped inside the package and the live `GET /api/manifest` — so a route added to the code without a row here reds CI rather than quietly becoming an undocumented surface. The count above is therefore the real count, not an aspiration.
 
@@ -38,10 +38,10 @@ The 137 families the surface divides into, largest first.
 | `/api/skills` | 21 | 17 |
 | `/api/voice` | 17 | 11 |
 | `/api/channels` | 16 | 14 |
+| `/api/dashboard` | 16 | 10 |
 | `/api/sessions` | 15 | 12 |
 | `/api/agents` | 14 | 10 |
 | `/api/projects` | 14 | 10 |
-| `/api/dashboard` | 13 | 8 |
 | `/api/packs` | 13 | 13 |
 | `/api/tasks` | 13 | 9 |
 | `/api/onboarding` | 12 | 10 |
@@ -164,7 +164,7 @@ The 137 families the surface divides into, largest first.
 
 ## Agent-callable routes
 
-The 982 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
+The 985 routes an agent drives directly. After any mutating call (POST/PUT/PATCH/DELETE), read the entity back to confirm the change took.
 
 | Method | Path | Summary |
 |---|---|---|
@@ -436,6 +436,9 @@ The 982 routes an agent drives directly. After any mutating call (POST/PUT/PATCH
 | `GET` | `/api/dashboard/views/{view_id}/tiles/refresh` | the tile's newest ledger row. |
 | `POST` | `/api/dashboard/views/{view_id}/tiles/refresh` | {ref, force?} — run one chatless refresh. |
 | `POST` | `/api/dashboard/views/{view_id}/tiles/resolve` | {ref, keep} — accept/dismiss/unpin. |
+| `GET` | `/api/dashboard/widget-state/{view_id}` | what the widget in a pinned tile keeps. |
+| `PUT` | `/api/dashboard/widget-state/{view_id}` | {ref, changes, page, number} — join what changed in it. |
+| `POST` | `/api/dashboard/widget-state/{view_id}/restore` | {ref} — undo the removal of a tile. |
 | `GET` | `/api/design/tokens/default` | PersonalClaw's canonical |
 | `GET` | `/api/desktop/capabilities/{cap}` | one capability, gateway-mediated. |
 | `POST` | `/api/desktop/register` | the shell announces itself, gets a session token. |

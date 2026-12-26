@@ -406,6 +406,26 @@ def _plan_extract(store: Any, row: dict, params: dict) -> tuple[str, list[str], 
     return summary, [str(row["id"])], breaks, {**detail, "start": start, "end": end}
 
 
+def _listing_break(store: Any, *, kept: str, folded: str) -> Break | None:
+    """The warning for a merge that folds an item the Library lists into one it does not (a file
+    an indexed source brought in, `listing.is_listed`): what the kept item takes from the other,
+    its tags and collections, then drops out of the list and its tag filters. Not relinkable: no
+    rewrite lists the kept item; merging the other way round keeps it listed."""
+    from personalclaw.knowledge import listing
+
+    if not listing.is_listed(store.db, folded) or listing.is_listed(store.db, kept):
+        return None
+    return Break(
+        kind="listing",
+        message=(
+            "the kept item comes from a source whose files the Library doesn't list, so what it "
+            "takes from the folded-in copy leaves the list and its tag filters; search still "
+            "finds it. Merge the other way round to keep it listed"
+        ),
+        relinkable=False,
+    )
+
+
 def _plan_merge(store: Any, row: dict, params: dict) -> tuple[str, list[str], list[Break], dict]:
     merge_id = str(params.get("merge_id") or "").strip()
     if not merge_id:
@@ -436,6 +456,9 @@ def _plan_merge(store: Any, row: dict, params: dict) -> tuple[str, list[str], li
     link_break = _wikilink_break(store, str(loser.get("title") or ""), becoming=str(row["title"]))
     if link_break is not None:
         breaks.append(link_break)
+    listing_break = _listing_break(store, kept=str(row["id"]), folded=merge_id)
+    if listing_break is not None:
+        breaks.append(listing_break)
     summary = (
         f"Fold “{loser.get('title') or 'Untitled'}” into “{row.get('title') or 'Untitled'}”. "
         f"The survivor inherits its tags, shelves, entity mentions, "

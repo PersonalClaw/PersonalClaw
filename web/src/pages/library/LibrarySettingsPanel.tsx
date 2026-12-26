@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { api, type ReindexJob } from '../../lib/api'
+import { api, type EntityTally, type ReindexJob } from '../../lib/api'
 import { useQuery } from '../../lib/data'
 import { Button } from '../../ui/Button'
 import { ListSkeleton, LoadError } from '../../ui/ListScaffold'
 import { TOUCH_TARGET } from '../../ui/Toggle'
 import { KINDS } from './libraryMeta'
-import { n } from './libraryWords'
+import { itemsAndFiles, n, waitingWords } from './libraryWords'
 
 // ── Library settings, the Power user view's last tab ──────────────────────────────────────────────
 //
@@ -56,7 +56,8 @@ export function LibrarySettingsPanel({ navigate, openTab, filterItems, processAl
   // What the library holds is its own count: the knowledge store's notes, files and links, and the pages
   // the agent made, which the store holds only while they are indexed. Until it reads, the store's.
   const total = library?.total ?? stats.items
-  if (!total) {
+  const indexed = stats.indexed_items ?? 0
+  if (!total && !indexed) {
     return (
       <section aria-labelledby="lib-settings-title" className="flex flex-col gap-m p-l">
         <h2 id="lib-settings-title" data-type="title-l" className="text-on-surface">Library settings</h2>
@@ -72,25 +73,31 @@ export function LibrarySettingsPanel({ navigate, openTab, filterItems, processAl
   const e = stats.embeddings
   const ready = e.embedded_items ?? 0
   const stale = e.stale_items ?? Math.max(0, stats.items - ready)
+  const staleIndexed = e.stale_indexed_items ?? 0
   // Reading is counted from the list's own state facet, the one Show them filters by: "Being read"
   // once counted the graph's name taking, which fails while there is no model, so it said "24
   // couldn't be read" of notes that had been read, and Show them opened "0 items".
   const reading = facets?.state?.being_read ?? 0
   const unread = facets?.state?.unreadable ?? 0
   // The names the graph has not taken yet, waiting or failed: a row of their own.
-  const ent = stats.enrichment?.entities
-  const untaken = ent ? ent.not_run + ent.running + ent.failed : 0
+  const untakenOf = (t?: EntityTally) => (t ? t.not_run + t.running + t.failed : 0)
+  const listedTally = stats.enrichment?.entities_listed
+  const untaken = untakenOf(listedTally ?? stats.enrichment?.entities)
+  const untakenIndexed = listedTally ? Math.max(0, untakenOf(stats.enrichment?.entities) - untaken) : 0
   const noModel = stats.enrichment ? !stats.enrichment.model_available : false
   const undecided = new Set((conflicts?.conflicts ?? []).filter((c) => !c.choice).map((c) => c.id)).size
   const running = job?.status === 'running'
   const rows: Row[] = [
-    { title: 'Items', says: `${n(total)} in your library${byKind.length ? `: ${byKind.map(([k, c]) => kindCount(k, c)).join(', ')}` : ''}` },
+    {
+      title: 'Items',
+      says: `${n(total)} in your library${byKind.length ? `: ${byKind.map(([k, c]) => kindCount(k, c)).join(', ')}` : ''}${indexed ? `, and ${n(indexed)} ${indexed === 1 ? 'indexed file' : 'indexed files'} search can reach` : ''}`,
+    },
     e.enabled
       ? {
         title: 'Search by meaning',
         says: running ? `Re-indexing · ${n(job!.done)} of ${n(job!.total)}`
           : job?.status === 'error' ? (job.id ? `The re-index stopped: ${job.error}` : `Re-index not started: ${job.error}`)
-          : `On · ${n(ready)} of ${n(stats.items)} ready.${stale ? ` ${n(stale)} are waiting.` : ''}`,
+          : `On · ${n(ready)} of ${n(stats.items)} ready.${stale || staleIndexed ? ` ${waitingWords(stale, staleIndexed)}` : ''}`,
         action: { label: 'Re-index', run: start, off: starting ? 'Starting…' : running ? "It's re-indexing now." : undefined },
       }
       : { title: 'Search by meaning', says: 'Off. Search matches words only.', action: { label: 'Set up', run: () => navigate('settings/models') } },
@@ -104,9 +111,9 @@ export function LibrarySettingsPanel({ navigate, openTab, filterItems, processAl
       says: [reading ? `${n(reading)} still being read` : '', unread ? `${n(unread)} couldn't be read` : ''].filter(Boolean).join(' · '),
       action: { label: 'Show them', run: () => filterItems('being_read,unreadable') },
     }] : []),
-    ...(untaken ? [{
+    ...(untaken || untakenIndexed ? [{
       title: 'Names for the graph',
-      says: `Not taken yet from ${n(untaken)} ${untaken === 1 ? 'item' : 'items'}.${noModel ? ' Taking them needs a model.' : ''}`,
+      says: `Not taken yet from ${itemsAndFiles(untaken, untakenIndexed)}.${noModel ? ' Taking them needs a model.' : ''}`,
       ...(noModel ? { action: { label: 'Set up a model', run: () => navigate('settings/models') } } : {}),
     }] : []),
     ...(undecided ? [{
@@ -122,7 +129,7 @@ export function LibrarySettingsPanel({ navigate, openTab, filterItems, processAl
     },
     {
       title: 'Everything again', says: 'Read every item again: tags, topics, the graph and search · Uses your model for a while. You can keep working.',
-      action: { label: 'Process everything again…', run: processAll, off: stats.items ? undefined : 'There is nothing to read yet.' },
+      action: { label: 'Process everything again…', run: processAll, off: stats.items || indexed ? undefined : 'There is nothing to read yet.' },
     },
   ]
   return (

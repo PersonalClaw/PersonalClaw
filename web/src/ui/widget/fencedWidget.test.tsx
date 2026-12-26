@@ -45,6 +45,7 @@ vi.mock('../../lib/api', () => ({
     pinTile: vi.fn(async () => ({})),
     resolveTile: vi.fn(async () => ({})),
     refreshTile: vi.fn(async () => ({ refreshed: false })),
+    tileKept: vi.fn(async () => ({})),
     tileWidgetAction: vi.fn(async () => ({ ok: true })),
     resumeWorkflowRun: vi.fn(async () => ({ ok: true, approved: true })),
     dashboardViews: vi.fn(async () => [

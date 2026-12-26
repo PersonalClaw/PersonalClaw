@@ -69,6 +69,12 @@ _MARKUP_PATHS: dict[str, tuple[dict[str, int], str]] = {
         {"markup into the page": 1},
         "inside the sandboxed widget document's own script: an escaped error message",
     ),
+    "ui/widget/keptValues.ts": (
+        {"markup into the page": 1},
+        "inside the sandboxed widget document's own script: an editable region of the widget "
+        "gets back what the person, or the widget's own script, wrote in it there; the route "
+        "that keeps it is the owner's alone, so no app can write it",
+    ),
     "ui/widget/WidgetFrame.tsx": (
         {"a document for a frame or file": 4},
         "the sandboxed widget frame (a blob, an opaque origin), its open-in-tab wrapper and "

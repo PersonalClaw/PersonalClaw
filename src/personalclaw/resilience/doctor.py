@@ -1973,11 +1973,11 @@ async def _probe_knowledge_searchability(ctx: DoctorContext) -> ProbeResult:
 
     **One row per item, counted the way the library counts.** ``items`` carries a row per
     LIBRARY item, so the surface names WHICH document is affected and the number matches the
-    list a user can check it against. Rows the library deliberately never lists — an
-    artifact's search mirror, a report's finding — go under ``unlisted_items`` and are named
-    apart in the sentence ("2 items and 1 artifact"), never folded into "items". Read-only
-    throughout: ``knowledge.db`` is opened ``mode=ro`` with ``create=False``, so a health
-    check on an install that has never used knowledge creates nothing.
+    list a user can check it against. Rows the library deliberately does not list — an
+    artifact's search mirror, a report's finding, a file an indexed source brought in — go under
+    ``unlisted_items`` and are named apart in the sentence ("2 items and 1 artifact"), never
+    folded into "items". Read-only throughout: ``knowledge.db`` is opened ``mode=ro`` with
+    ``create=False``, so a health check on an install that has never used knowledge creates nothing.
 
     **One more gap folds in**: an item whose PASSAGE vectors came from a different
     embedding model than the one bound now (``stale_index``). Keyword search still reaches
@@ -2022,10 +2022,12 @@ async def _probe_knowledge_searchability(ctx: DoctorContext) -> ProbeResult:
             # The table's REAL columns: a ``mode=ro`` reader cannot migrate, so a column an
             # older build never added must read as NULL rather than fail the probe.
             present = [r[1] for r in conn.execute("PRAGMA table_info(items)").fetchall()]
+            sources = [r[1] for r in conn.execute("PRAGMA table_info(sources)").fetchall()]
+            select = row_select(present, sources)
             records = [
                 tuple(r)
                 for r in conn.execute(
-                    f"SELECT {row_select(present)} FROM items "  # noqa: S608 — fixed columns
+                    f"SELECT {select} FROM items "  # noqa: S608 — fixed columns
                     "WHERE processing_status = ? AND COALESCE(is_archived, 0) = 0 "
                     "ORDER BY created_at, id",
                     (UNSEARCHABLE,),

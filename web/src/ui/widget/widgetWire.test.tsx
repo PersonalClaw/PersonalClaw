@@ -23,6 +23,7 @@ import { useRef, useState } from 'react'
 import { WidgetFrame } from './WidgetFrame'
 import { coolWidgetHost, declineWidgetHost, forgetWidgetHost, useWidgetWire, widgetFramesMayHaveMoved } from './useWidgetActionBridge'
 import { ReactWidgetFrame } from './ReactWidgetFrame'
+import { KEPT_MOST } from './keptValues'
 import { api } from '../../lib/api'
 import { activateInFrame, pressFromFrame, pressIntoFrame } from '../../test/pressIntoFrame'
 
@@ -613,6 +614,75 @@ describe('widget wire — ReactWidgetFrame (height + error, same provenance rule
     expect(view.container.textContent).toContain('error')
   })
 
+})
+
+describe('widget wire — what a pinned widget keeps', () => {
+  const text = (blob: Blob) => new Promise<string>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsText(blob)
+  })
+  const named = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`n${i}`, 'x']))
+  /** Every document drawn while *run* goes on. */
+  const drawing = async (run: (drawn: Blob[]) => Promise<void>) => {
+    const drawn: Blob[] = []
+    const make = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { drawn.push(b as Blob); return 'blob:kept' })
+    try { await run(drawn) } finally { make.mockRestore() }
+  }
+
+  it('hands on the names that changed, from its own frame only, and only text', async () => {
+    const onKeep = vi.fn()
+    const view = render(<WidgetFrame html="<input id='city'>" title="W" kept={{ now: () => ({}), onKeep }} />)
+    await act(async () => {})
+    const child = view.container.querySelector('iframe')?.contentWindow ?? null
+    post({ type: 'widget-keep', changes: { city: 'Oslo' } }, foreignWindow())
+    // The last: more names than a full tile and the one that no longer fits in it.
+    for (const changes of [undefined, null, 'city', ['Oslo'], {}, { n: 7, o: { a: 1 } }, named(KEPT_MOST.names + 2)]) {
+      post({ type: 'widget-keep', changes }, child)
+    }
+    expect(onKeep).not.toHaveBeenCalled()
+    post({ type: 'widget-keep', changes: { city: 'Oslo', unit: null, n: 7 } }, child)
+    expect(onKeep.mock.calls).toEqual([[{ city: 'Oslo', unit: null }]])
+    expect(published, 'nothing of it becomes a chat turn').toEqual([])
+  })
+
+  it('goes nowhere from a widget whose host stores nothing, and its frame has no script for it', async () => {
+    await drawing(async (drawn) => {
+      const view = render(<WidgetFrame html="<input id='town'>" title="W" />)
+      await act(async () => {})
+      expect(await text(drawn[drawn.length - 1])).toContain("<input id='town'>")
+      for (const blob of drawn) expect(await text(blob)).not.toContain('widget-keep')
+      const before = drawn.length
+      post({ type: 'widget-keep', changes: { town: 'Oslo' } }, view.container.querySelector('iframe')?.contentWindow ?? null)
+      expect(published).toEqual([])
+      expect(drawn, 'nothing here holds it for a later frame').toHaveLength(before)
+    })
+  })
+
+  it('draws a rebuilt frame from what it keeps now, not from what it opened with', async () => {
+    // The frame is built again when the theme flips or the widget is rewritten.
+    await drawing(async (drawn) => {
+      let now: Record<string, string> = { 'field:city': 'Oslo-1' }
+      const kept = { now: () => now, onKeep: () => { now = { 'field:city': 'Oslo-2' } } }
+      const view = render(<WidgetFrame html="<input id='city'>" title="W" kept={kept} />)
+      await act(async () => {})
+      expect(await text(drawn[drawn.length - 1])).toContain('Oslo-1')
+      const before = drawn.length
+      post({ type: 'widget-keep', changes: { 'field:city': 'Oslo-2' } }, view.container.querySelector('iframe')?.contentWindow ?? null)
+      expect(drawn.length, 'a change does not draw the frame under the person').toBe(before)
+      view.rerender(<WidgetFrame html="<input id='city'><p>new</p>" title="W" kept={kept} />)
+      await act(async () => {})
+      expect(drawn.length, 'premise: the frame was built again').toBeGreaterThan(before)
+      const again = await text(drawn[drawn.length - 1])
+      expect(again).toContain('Oslo-2')
+      expect(again).not.toContain('Oslo-1')
+      // A fresh read of the host is a new object, and draws the frame again too.
+      now = { 'field:city': 'Oslo-3' }
+      view.rerender(<WidgetFrame html="<input id='city'><p>new</p>" title="W" kept={{ ...kept }} />)
+      await act(async () => {})
+      expect(await text(drawn[drawn.length - 1])).toContain('Oslo-3')
+    })
+  })
 })
 
 describe('widget wire — what a frame\'s error can say', () => {
