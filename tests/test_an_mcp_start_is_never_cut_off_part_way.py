@@ -539,6 +539,118 @@ async def test_a_program_left_to_finish_does_not_outlive(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "running"),
+    [
+        pytest.param("serve(list_tools=False)", 2, id="both spoke and then stalled"),
+        pytest.param("", 1, id="one is silent and the other waits for it"),
+    ],
+)
+async def test_a_server_still_starting_does_not_outlive_the_gateway(
+    body, running, tmp_path, monkeypatch
+) -> None:
+    """🔴 Red before: a quit could leave a tool server running. A probe's connection is in no
+    registry, so nothing the gateway stopped reached it, and its program leads a process group of
+    its own, so the signal to the gateway's group did not either. The one measured, on a slow Mac,
+    was a second start that waited for the first one's first word and began during the quit.
+
+    The servers end by themselves after half a minute, so a stop that fails leaves none behind."""
+    script = _write_script(tmp_path / "quits_server.py", f"{body}\nimport time\ntime.sleep(30)\n")
+    monkeypatch.setattr(mcp_client, "_CONNECT_TIMEOUT_SECS", 60.0)
+    started = _record_starts(monkeypatch, script)
+    spec = {"command": str(script), "args": ["--fixture"]}
+    starts = [
+        asyncio.create_task(mcp_client.McpServerConn("quits", spec).ensure_started())
+        for _ in range(2)
+    ]
+    try:
+        deadline = time.monotonic() + 20
+        while len(started) < running:
+            assert time.monotonic() < deadline, f"the servers were never started: {started}"
+            await asyncio.sleep(0.05)
+
+        await mcp_stdio.stop_all()
+
+        assert all([await _gone(pid) for pid in started]), "a server outlived the gateway's stop"
+        assert len(started) == running, "the start that was waiting went ahead after the stop"
+    finally:
+        for start in starts:
+            start.cancel()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first", ["its own closing", "the gateway's stop"])
+async def test_a_server_closed_from_two_sides_is_still_put_away(
+    first, tmp_path, monkeypatch
+) -> None:
+    """Its connection closes as its server is switched off, or as the dashboard's cleanup closes
+    every agent's connection, while the gateway's stop ends them all. A second cancel would end the
+    wait for a program that does not end by itself, and nothing would stop it."""
+    script = _write_script(tmp_path / "leaves_server.py", "serve()\nimport time\ntime.sleep(30)\n")
+    started = _record_starts(monkeypatch, script)
+    spec = {"command": str(script), "args": ["--fixture"]}
+    conn = mcp_client.McpServerConn("leaves", spec)
+    assert await conn.ensure_started(), conn.error
+
+    closes = [conn.shutdown, mcp_stdio.stop_all]
+    if first == "the gateway's stop":
+        closes.reverse()
+    began = asyncio.create_task(closes[0]())
+    await asyncio.sleep(0.2)
+    assert not began.done(), "the server ended by itself, so there is no closing to cut short"
+    await closes[1]()
+    await began
+
+    [pid] = started
+    assert await _gone(pid), "its closing was cut short and it was left running"
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_started_once_the_gateway_has_stopped_its_servers(
+    tmp_path, monkeypatch
+) -> None:
+    server = _Silent(tmp_path, "late")
+    started = _record_starts(monkeypatch, server.script)
+    await mcp_stdio.stop_all()
+
+    assert await mcp_client.McpServerConn("late", server.spec()).ensure_started() is False
+
+    assert started == []
+    assert "late" not in mcp_discovery._probe_cache, "the stop was counted as the server's failure"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keeps_one", [False, True], ids=["it closed its server", "it has another"])
+async def test_the_stop_cancels_a_task_only_while_it_holds_a_server(keeps_one, tmp_path) -> None:
+    """A task that asked a server something and closed it goes on with other work, which is not the
+    stop's to end."""
+    script = _write_script(tmp_path / "asked_server.py", "serve()\n")
+    closed, go_on = asyncio.Event(), asyncio.Event()
+
+    def streams(name: str) -> Any:
+        spec = {"command": str(script), "args": [name]}
+        return mcp_stdio.stdio_streams(name, spec, run=mcp_stdio.StdioRun())
+
+    async def work() -> None:
+        async with contextlib.AsyncExitStack() as held:
+            if keeps_one:
+                await held.enter_async_context(streams("kept"))
+            async with streams("closed"):
+                pass
+            closed.set()
+            await go_on.wait()
+
+    task = asyncio.create_task(work())
+    await asyncio.wait_for(closed.wait(), 20)
+    await mcp_stdio.stop_all()
+    go_on.set()
+    await asyncio.wait({task}, timeout=5)
+
+    assert task.done() and task.cancelled() is keeps_one
+    assert task not in mcp_stdio._holding
+
+
+@pytest.mark.asyncio
 async def test_two_starts_that_begin_together_start_one_program_that_a_stop_reaches(
     tmp_path, monkeypatch
 ) -> None:

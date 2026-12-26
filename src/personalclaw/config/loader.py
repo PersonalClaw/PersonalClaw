@@ -968,6 +968,15 @@ class SessionConfig:
         default=DEFAULT_SESSION_TIMEOUT,
         metadata=_meta("Session Timeout", "Idle session timeout in seconds."),
     )
+    max_idle_runtimes: int = field(
+        default=4,
+        metadata=_meta(
+            "Idle Agents Kept",
+            "How many agent CLIs may wait for their chat's next message at once. Past this, the "
+            "one used longest ago is ended, and its chat starts it again with its next message, "
+            "from where it was. 0 sets no limit.",
+        ),
+    )
     autocompact_pct: float = field(
         default=90.0,
         metadata=_meta(
@@ -4557,6 +4566,8 @@ class AppConfig:
             ),
             session=SessionConfig(
                 timeout_secs=session_data.get("timeout_secs", DEFAULT_SESSION_TIMEOUT),
+                # Never below 0, which is "no limit": a hand-edited -1 can mean nothing else.
+                max_idle_runtimes=max(0, _safe_int(session_data.get("max_idle_runtimes"), 4)),
                 autocompact_pct=float(session_data.get("autocompact_pct", 90.0)),
                 pool_size=int(session_data.get("pool_size", 0)),
                 pool_agent=str(session_data.get("pool_agent", "")),

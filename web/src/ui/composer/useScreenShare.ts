@@ -43,11 +43,16 @@ export interface ScreenShareState {
  * indicator, never a replacement: a capture surface whose only signal is one the app
  * controls is exactly the pattern a user cannot audit.
  *
+ * **No share without its sign.** The browser shares from the moment its dialog is answered, so ours
+ * is there from then on, however long the rest of the start takes. Whatever takes it away ends the
+ * share: leaving the chat, and a chat that no longer exists (*chatGone*), whose page draws none of
+ * this.
+ *
  * **Frame-on-send, not a stream.** Nothing is sent to the backend while the user
  * types. `captureAndStage` grabs one frame at the moment a turn is sent. Personal
  * scale means the model sees the screen when it is addressed, not at 30fps.
  */
-export function useScreenShare(session: string, onError?: (msg: string) => void): ScreenShareState {
+export function useScreenShare(session: string, onError?: (msg: string) => void, chatGone = false): ScreenShareState {
   const [available, setAvailable] = useState(false)
   const [delivery, setDelivery] = useState<Delivery>('none')
   const [disabledReason, setDisabledReason] = useState('')
@@ -88,6 +93,11 @@ export function useScreenShare(session: string, onError?: (msg: string) => void)
   // Stop on unmount — leaving a capture running after the surface is gone would keep
   // the browser indicator lit with nothing in the app explaining it.
   useEffect(() => () => teardown(true), [teardown])
+  // `sharing` is asked too: the chat can be gone before its share has begun.
+  useEffect(() => { if (chatGone && streamRef.current) teardown(true) }, [chatGone, sharing, teardown])
+  /** The chat was left, for a dialog that is answered after that. */
+  const leftRef = useRef(false)
+  useEffect(() => { leftRef.current = false; return () => { leftRef.current = true } }, [])
 
   const start = useCallback(async () => {
     const acquired = await acquireDisplayStream()
@@ -98,24 +108,40 @@ export function useScreenShare(session: string, onError?: (msg: string) => void)
       return
     }
     const stream = acquired
+    // Answered after the chat was left, or in a second dialog while another screen is shared:
+    // nothing here would show this share.
+    if (leftRef.current || streamRef.current) { stopStream(stream); return }
+    // Held and shown before anything is waited for: the first picture can keep us waiting for as long
+    // as the shared window draws nothing.
+    streamRef.current = stream
+    setSharing(true)
+    const ended = () => streamRef.current !== stream
+    // The browser's own "Stop sharing" button ends the track without telling us any
+    // other way. Without this the chip would keep pulsing over a dead stream — the
+    // app claiming to see a screen it cannot.
+    stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => { if (!ended()) teardown(true) }))
     try {
       await api.screenShareSignal(sessionRef.current, 'start')
     } catch {
+      if (ended()) return
       // The server refused (the switch went off under us). Do not keep a capture
       // running that the backend will not accept a frame from.
-      stopStream(stream)
+      teardown(false)
       onError?.('Screen sharing is off. Turn it on in Settings → Chat.')
       refresh()
       return
     }
-    streamRef.current = stream
-    const video = await frameSource(stream)
-    videoRef.current = video
-    setSharing(true)
-    // The browser's own "Stop sharing" button ends the track without telling us any
-    // other way. Without this the chip would keep pulsing over a dead stream — the
-    // app claiming to see a screen it cannot.
-    stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => teardown(true)))
+    if (ended()) return
+    let video: HTMLVideoElement
+    try {
+      video = await frameSource(stream)
+    } catch {
+      if (ended()) return
+      teardown(true)
+      onError?.('Screen sharing could not start.')
+      return
+    }
+    if (!ended()) videoRef.current = video
   }, [onError, refresh, teardown])
 
   const toggle = useCallback(() => {

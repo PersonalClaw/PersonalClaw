@@ -105,6 +105,34 @@ class RunWorkflowActionProvider(ActionProvider):
         and the run fills it where a step uses it (``workflows.input_secrets``)."""
         return True
 
+    @staticmethod
+    def _not_started(name: str, ctx: ActionContext) -> ActionResult | None:
+        """The answer when no run of *name* may start, whatever there is; ``None`` when one may.
+
+        An automation starts none while the workflow engine is off, and a try later would be told
+        the same, so that is a refusal. A step of a run that is under way may: what is running
+        finishes, with the runs its steps start."""
+        from personalclaw.action_providers.services import get_action_services
+        from personalclaw.workflows.settings import why_no_run_starts
+
+        if not name:
+            return ActionResult(
+                success=False,
+                error="run-workflow requires a `workflow` name",
+                stderr="no workflow named in the action config",
+            )
+        supervisor = getattr(get_action_services(), "workflows", None)
+        off = "" if is_workflow_step(ctx) else why_no_run_starts(supervisor)
+        if not off:
+            return None
+        return ActionResult(
+            success=False,
+            outcome="refused",
+            error=off,
+            stderr="the workflow engine is off, or its switch can't be read",
+            failure_class="user",
+        )
+
     async def execute(
         self,
         action_config: dict[str, Any],
@@ -116,12 +144,9 @@ class RunWorkflowActionProvider(ActionProvider):
 
         started = time.monotonic()
         name = str((action_config or {}).get("workflow", "") or "").strip()
-        if not name:
-            return ActionResult(
-                success=False,
-                error="run-workflow requires a `workflow` name",
-                stderr="no workflow named in the action config",
-            )
+        # Before anything is looked up, created or ended.
+        if (not_started := self._not_started(name, ctx)) is not None:
+            return not_started
         # The project the run is in: a workflow step's own, as its dispatch says, else the one an
         # automation's action names. Asked before anything is looked up or created.
         project = str((action_config or {}).get("project_id", "") or "")

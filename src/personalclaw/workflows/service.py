@@ -679,6 +679,21 @@ def _admitted_inputs(
     return inputs, None
 
 
+def switched_off(supervisor: Any, session_key: str) -> dict[str, Any] | None:
+    """The refusal of a start while the workflow engine is off (``WF_OFF``), or ``None`` when it may
+    go on. Asked first, before anything is looked up, made or asked of the owner.
+
+    What is running finishes, with what its own work starts: that is no new start
+    (`automation_version.for_a_run_under_way`)."""
+    from personalclaw.workflows.settings import why_no_run_starts
+
+    off = why_no_run_starts(supervisor)
+    state = getattr(supervisor, "state", None)
+    if not off or automation_version.for_a_run_under_way(session_key, state=state):
+        return None
+    return _service_failure("WF_OFF", off)
+
+
 async def start_run(
     *,
     name: str,
@@ -738,6 +753,8 @@ async def start_run(
     """
     from personalclaw.workflows.effects import START_DEDUPE
 
+    if (off := switched_off(supervisor, session_key)) is not None:
+        return off
     overrides = dict(policy_overrides or {})
     unknown = _unknown_overrides(overrides)
     if unknown:
@@ -1098,6 +1115,10 @@ async def start_kind_run(
             template=template,
             ported=sorted(PORTED_LOOP_KINDS),
         )
+    # Before its template is looked up: a gateway that started with the engine off has none.
+    asker = str(start_kw.get("session_key") or "")
+    if (off := switched_off(start_kw.get("supervisor"), asker)) is not None:
+        return off
     definition = await _raw_def(template)
     if definition is None:
         # The SAME code `start_run` reports for the same cause, so a missing bundled provider reads
@@ -2348,6 +2369,8 @@ async def start_draft_run(
             "it to branch a fresh attempt.",
             status=run.status.value,
         )
+    if (off := switched_off(supervisor, session_key)) is not None:
+        return off
     why = automation_version.draft_refusal(run_id, session_key, getattr(supervisor, "state", None))
     if why:
         return _service_failure("WF_RUN_NOT_ALLOWED", why)

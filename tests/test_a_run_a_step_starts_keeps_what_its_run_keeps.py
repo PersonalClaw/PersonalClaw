@@ -22,7 +22,7 @@ import pytest
 from personalclaw.action_providers.run_workflow_provider import RunWorkflowActionProvider
 from personalclaw.workflows import attention
 from personalclaw.workflows import defs as defs_mod
-from personalclaw.workflows import ownership, store
+from personalclaw.workflows import ownership, settings, store
 from personalclaw.workflows.bindings import BindingContext
 from personalclaw.workflows.engine import dispatch_action
 from personalclaw.workflows.models import (
@@ -128,6 +128,19 @@ async def _its_step_starts(run: WorkflowRun) -> Any:
         project_id=run.project_id,
         instance_path="root.children[0]",
     )
+
+
+async def test_a_step_starts_its_run_while_the_workflow_engine_is_off(
+    launched, monkeypatch
+) -> None:
+    """What is running finishes, with the runs its steps start."""
+    monkeypatch.setattr(settings, "_workflows_config", lambda: SimpleNamespace(enabled=False))
+    parent = _run_started_by(ownership.MemoryMode.NORMAL.value, chat="dashboard:chat-steps-off")
+
+    await _its_step_starts(parent)
+
+    [child] = launched
+    assert child.parent_run_id == parent.id
 
 
 @pytest.mark.parametrize("mode", ["temporary", "incognito"])

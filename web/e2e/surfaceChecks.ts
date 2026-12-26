@@ -67,8 +67,8 @@ const HOST_FOLDS: [RegExp, string][] = [
 //      off the same walk; then a blur, and on a route's row Escape, so nothing it opened stays open
 //      (an opener's row keeps its window: the visit is of that window);
 //   5. the widths LAST, and WIDEST FIRST: 1440, then 1024 down to 320. Overflow at each, 44 px
-//      targets at the compact ones, each read with every scroller back at its start and once the
-//      controls hold still (`settleControls`).
+//      targets at the compact ones, each read once the page itself reports the width (`resize`),
+//      with every scroller back at its start and while the controls hold still (`readAtRest`).
 //
 // 🪤 WHY THE WIDTHS ONLY EVER STEP DOWN. A width reached by resizing must measure what a load at
 // that width measures, and the responsive header does not promise that in both directions: it
@@ -166,6 +166,10 @@ export const STEP_NAMES: readonly string[] = [
   ...WIDTHS.flatMap((w) => (isCompact(w) ? [overflowStep(w), targetStep(w)] : [overflowStep(w)])),
 ]
 
+/** Says on a row, without failing it, that its page never came to rest: what kept moving, and where.
+ *  Without it nobody learns of such a control. */
+export type Note = (text: string) => void
+
 export interface SurfaceContext {
   /** How findings name the surface: `#/route (theme)` or `label [opened] (theme)`. */
   where: string
@@ -174,6 +178,8 @@ export interface SurfaceContext {
   route: string
   /** The opener's label, which the keyboard allowances are keyed by. */
   opener?: string
+  /** Where the row's notes go. */
+  note?: Note
 }
 
 export interface Baselines {
@@ -805,8 +811,9 @@ export async function hideToasts(page: Page): Promise<void> {
   })
 }
 
-async function resize(page: Page, width: number, height: number): Promise<void> {
+async function resize(page: Page, width: number, height: number, where: string): Promise<void> {
   await page.setViewportSize({ width, height })
+  await pageReports(page, width, height, where)
   // Back to the start in the same task as the relayout, then the two frames layout and `matchMedia`
   // listeners (`useIsMobile`) render in, which are also the frames a windowed list draws the rows
   // the scroll brought back in: a scroll to the start survives the relayout. What they render, and
@@ -815,9 +822,38 @@ async function resize(page: Page, width: number, height: number): Promise<void> 
   await scrollToStart(page)
 }
 
-/** How long apart two reads of the controls are, and how long a width may take to hold still. */
+/** How long apart two reads of the controls are at least, and how many drawn frames in a row the
+ *  controls of a page at rest hold still for between them. */
 export const SETTLE_POLL_MS = 100
+export const SETTLE_FRAMES = 6
+/** How long the page may take to come to rest (`fullRest`), and then how long two looks at the
+ *  controls may take to agree (`looksAgree`). Only the second fails a row. */
+const REST_LIMIT_MS = 3_000
 export const SETTLE_LIMIT_MS = 3_000
+/** How long the page may take to report the size it was given. */
+const SIZE_LIMIT_MS = 5_000
+/** How long the page may take to have nothing left to run. One that animates without end may never
+ *  say so, and is then judged by its frames alone. */
+const IDLE_LIMIT_MS = 1_000
+
+/** Wait until the page itself reports the size it was given. `setViewportSize` answers for the
+ *  browser, and the page hears of the size on its own time (on one CI run, 216 ms after it was asked
+ *  for): until then the controls hold still in the old width's layout, and nothing waits. Once the
+ *  page reports the size, its `resize` and `matchMedia` listeners are called before its next
+ *  frame, and `resize` waits two. A page that does not take the size within SIZE_LIMIT_MS fails,
+ *  naming the size asked for and the one it reports. */
+async function pageReports(page: Page, width: number, height: number, where: string): Promise<void> {
+  const took = await page
+    .waitForFunction(([w, h]) => window.innerWidth === w && window.innerHeight === h, [width, height] as const, { timeout: SIZE_LIMIT_MS })
+    .then(() => true, () => false)
+  if (took) return
+  const now = await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)
+  if (now === `${width}x${height}`) return
+  throw new Error(`${where}: the page did not take its new size within ${SIZE_LIMIT_MS} ms: asked for ${width}x${height}, it reports ${now}`)
+}
+
+/** Whether two looks at the controls agree on every control and its box. */
+const sameLayout = (a: string[], b: string[]): boolean => a.length === b.length && a.every((c, i) => c === b[i])
 
 /** Every shown control with its box, rounded to the pixel: what a width's checks read. */
 async function controlLayout(page: Page): Promise<string[]> {
@@ -834,31 +870,130 @@ async function controlLayout(page: Page): Promise<string[]> {
   }, CONTROLS)
 }
 
-/** Wait until the controls hold still: two reads in a row, two frames and SETTLE_POLL_MS apart,
- *  that agree on every control and its box. A width read while a panel still springs to it, or
- *  before the render a `matchMedia` listener scheduled, measured a layout no user rests on, and
- *  which one depended on the runner's speed: the chat's session inspector, docked at 320 px,
- *  squeezes the thread to nothing, and its "Worked for" fold counted on one run and not the next.
- *  A page that never holds still within SETTLE_LIMIT_MS fails, naming where and what moved. */
-export async function settleControls(page: Page, where: string): Promise<void> {
+/** What keeps the page from being at rest, or '' when nothing does: it had nothing left to run, and
+ *  then no shown control moved for SETTLE_FRAMES drawn frames in a row, nor by the time it had nothing
+ *  left to run again.
+ *
+ *  Two looks that agree show neither. A page that has not answered a new width yet stands still: its
+ *  render waits its turn, in slices on a slow runner, so an idle callback is asked for first, which
+ *  comes only once no such work is left. And a spring is a script's, frame by frame, so
+ *  `getAnimations` does not list it, and near a turning point it stays within a pixel from one look
+ *  to the next, so every frame is read, and to a tenth of a pixel. */
+async function unrest(page: Page): Promise<string> {
+  return page.evaluate(async ([SEL, frames, idleLimit]) => {
+    const q = (window as unknown as { __pcq: Pcq }).__pcq
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()))
+    const nothingLeftToRun = () => new Promise<void>((done) => requestIdleCallback(() => done(), { timeout: idleLimit }))
+    const look = () =>
+      [...document.querySelectorAll(SEL)].filter((el) => q.shown(el)).map((el) => {
+        const r = el.getBoundingClientRect()
+        return { el, box: [r.left, r.top, r.width, r.height] }
+      })
+    // Against the first frame, not the one before, so a slow drift adds up.
+    let first: ReturnType<typeof look> = []
+    const moved = () => {
+      const now = look()
+      if (now.length !== first.length) return 'a control came or went'
+      const mover = now.find(({ box }, i) => box.some((v, side) => Math.abs(v - first[i].box[side]) > 0.1))
+      return mover ? q.key(mover.el) : ''
+    }
+    await frame()
+    await frame()
+    await nothingLeftToRun()
+    first = look()
+    for (let n = 0; n < frames; n++) {
+      await frame()
+      const mover = moved()
+      if (mover) return mover
+    }
+    await nothingLeftToRun()
+    return moved()
+  }, [CONTROLS, SETTLE_FRAMES, IDLE_LIMIT_MS] as const)
+}
+
+/** Wait until the page is at rest (`unrest`) between two looks, at least SETTLE_POLL_MS apart, that
+ *  agree on every control and its box. Returns the layout the controls held, or null and what was
+ *  last seen moving when the page did not get there by `until`. It fails no row. */
+async function fullRest(page: Page, until: number): Promise<{ layout: string[] | null; mover: string }> {
+  let before = await controlLayout(page)
+  for (;;) {
+    const [mover] = await Promise.all([unrest(page), page.waitForTimeout(SETTLE_POLL_MS)])
+    const now = await controlLayout(page)
+    if (!mover && sameLayout(now, before)) return { layout: now, mover: '' }
+    if (Date.now() >= until) {
+      const was = new Set(before)
+      return { layout: null, mover: mover || now.find((c) => !was.has(c)) || 'a control came or went' }
+    }
+    before = now
+  }
+}
+
+/** Wait until two looks at the controls, two frames and SETTLE_POLL_MS apart, agree on every control
+ *  and its box, to the pixel. A page whose controls never do within SETTLE_LIMIT_MS fails, naming
+ *  where and what moved. */
+async function looksAgree(page: Page, where: string, mover: string): Promise<void> {
   const until = Date.now() + SETTLE_LIMIT_MS
   let before = await controlLayout(page)
   for (;;) {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     await page.waitForTimeout(SETTLE_POLL_MS)
     const now = await controlLayout(page)
-    if (now.length === before.length && now.every((c, i) => c === before[i])) return
+    if (sameLayout(now, before)) return
     if (Date.now() >= until) {
       const was = new Set(before)
       const is = new Set(now)
       const gone = before.filter((c) => !is.has(c)).slice(0, 10)
       const came = now.filter((c) => !was.has(c)).slice(0, 10)
       throw new Error(
-        `${where}: the controls did not hold still within ${SETTLE_LIMIT_MS} ms; two reads in a row differ:\n` +
+        `${where}: the controls did not hold still within ${SETTLE_LIMIT_MS} ms; last seen moving: ${mover || '(none)'}; two reads in a row differ:\n` +
           `  only in the first: ${gone.join('; ') || '(none)'}\n  only in the second: ${came.join('; ') || '(none)'}`,
       )
     }
     before = now
+  }
+}
+
+/** Wait until the controls hold still: the page at rest (`fullRest`), and when it does not get there
+ *  within REST_LIMIT_MS, two looks that agree (`looksAgree`). A width read while a panel still
+ *  springs to it, or before the render a `matchMedia` listener scheduled, measured a layout no user
+ *  rests on, and which one depended on the runner's speed: the chat's session inspector, docked at
+ *  320 px, squeezes the thread to nothing, and its "Worked for" fold counted on one run and not the
+ *  next; the chat's composer springs as a scaled box at 768 px, and its 44 px buttons measure 34 to
+ *  39 px on the way (#6676). The two looks have a limit of their own, since a round of the first wait
+ *  can take 2 s on a busy page, and they round to the pixel, so a control that moves by less than
+ *  that without end fails no row: the row notes it. Returns the layout the page at rest held, or null
+ *  when only two looks agreed. */
+export async function settleControls(page: Page, where: string, note?: Note): Promise<string[] | null> {
+  const { layout, mover } = await fullRest(page, Date.now() + REST_LIMIT_MS)
+  if (layout) return layout
+  await looksAgree(page, where, mover)
+  note?.(`${where}: the page did not come to rest within ${REST_LIMIT_MS} ms, so two looks that agree decided; last seen moving: ${mover}`)
+  return null
+}
+
+/** What `read` finds on a page whose controls stand where they held still, before the read and
+ *  after it. Holding still says nothing about the next moment, and a move that starts right after is
+ *  read part way. A read the page moved during says nothing about the page at rest, whatever it
+ *  found, so it does not count and the page is waited out again. A page that never comes to rest, or
+ *  moves during every read within REST_LIMIT_MS, is judged by its last read, and the row notes it. */
+async function readAtRest<T>(page: Page, where: string, read: () => Promise<T>, note?: Note): Promise<T> {
+  let rest = await settleControls(page, where, note)
+  const until = Date.now() + REST_LIMIT_MS
+  for (;;) {
+    const found = await read()
+    if (rest === null) return found
+    const after = await controlLayout(page)
+    if (sameLayout(rest, after)) return found
+    const was = new Set(rest)
+    const moved = after.find((c) => !was.has(c)) ?? 'a control came or went'
+    if (Date.now() >= until) {
+      note?.(`${where}: the controls moved during every read within ${REST_LIMIT_MS} ms, so the last one counts; last seen moving: ${moved}`)
+      return found
+    }
+    // The controls have held still once, so only the wait that fails no row is asked again.
+    const again = await fullRest(page, until)
+    if (!again.layout) note?.(`${where}: the page moved during a read and did not come to rest again, so the next read counts; last seen moving: ${again.mover}`)
+    rest = again.layout
   }
 }
 
@@ -887,8 +1022,11 @@ async function runningAnimations(page: Page): Promise<string[]> {
  *  not hold still within SETTLE_LIMIT_MS fails, naming what still moved. Only what the browser runs
  *  as an Animation (`getAnimations`) is seen: a fade a script steps frame by frame, such as
  *  framer-motion's colour tweens and `onUpdate` animations on the main thread, is not waited for. */
-export async function settleMotion(page: Page, where: string): Promise<void> {
-  const until = Date.now() + SETTLE_LIMIT_MS
+export async function settleMotion(page: Page, where: string, note?: Note): Promise<void> {
+  let until = Date.now() + SETTLE_LIMIT_MS
+  // Rest is asked for first. When that has used the time up, two looks that agree get a limit of
+  // their own, as in `settleControls`, so asking for more never fails a row they would pass.
+  let askRest = true
   for (;;) {
     const finished = await page.evaluate(
       (ms) =>
@@ -904,10 +1042,16 @@ export async function settleMotion(page: Page, where: string): Promise<void> {
       Math.max(0, until - Date.now()),
     )
     if (finished) {
-      await settleControls(page, where)
+      if (askRest) await settleControls(page, where, note)
+      else await looksAgree(page, where, '')
       if ((await runningAnimations(page)).length === 0) return
     }
     if (Date.now() >= until) {
+      if (askRest) {
+        askRest = false
+        until = Date.now() + SETTLE_LIMIT_MS
+        continue
+      }
       const still = (await runningAnimations(page)).slice(0, 10)
       throw new Error(`${where}: the page did not hold still within ${SETTLE_LIMIT_MS} ms; still running: ${still.join('; ') || '(none)'}`)
     }
@@ -976,16 +1120,20 @@ export async function runMatrix(page: Page, ctx: SurfaceContext, baselines: Base
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
   // What the Escape and the blur set going (a pill that closes 120 ms after its blur, a window that
   // leaves on a spring) is waited out, not a fixed 200 ms (39 s of a main run's matrix, #5851); and
-  // each width's own `settleControls` still reads only once its controls hold still.
-  await settleMotion(page, `${ctx.where} after the keyboard walk`)
+  // each width's own `readAtRest` still reads only while its controls hold still.
+  await settleMotion(page, `${ctx.where} after the keyboard walk`, ctx.note)
   for (const w of WIDTHS) {
-    await resize(page, w, isCompact(w) ? PHONE_HEIGHT : REST_VIEWPORT.height)
-    await settleControls(page, `${ctx.where} at ${w}px`)
-    await baselined(overflowStep(w), () => overflowFindings(page))
+    const at = `${ctx.where} at ${w}px`
+    await resize(page, w, isCompact(w) ? PHONE_HEIGHT : REST_VIEWPORT.height, at)
+    const { overflow, small } = await readAtRest(page, at, async () => ({
+      overflow: await overflowFindings(page),
+      small: isCompact(w) ? await smallTargets(page) : [],
+    }), ctx.note)
+    await baselined(overflowStep(w), async () => overflow)
     if (isCompact(w)) {
       await step(targetStep(w), async () => {
-        measured.targets[String(w)] = await smallTargets(page)
-        return targetFindings(measured.targets[String(w)], baselines.targets[String(w)], baselines.adopt)
+        measured.targets[String(w)] = small
+        return targetFindings(small, baselines.targets[String(w)], baselines.adopt)
       }, true)
     }
   }

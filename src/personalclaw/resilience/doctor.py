@@ -875,7 +875,9 @@ async def _probe_serving_fs(ctx: DoctorContext) -> ProbeResult:
             return False
 
     def _last_pid(line: str) -> int:
-        part = line.strip().split(":")[-1] if line.strip() else ""
+        # A row is `pid`, `gateway:pid` or `child:parent`, and may end with when its process
+        # started (`session_pid`), which is no pid: the row's pid is the last of its first two.
+        part = line.strip().split(":")[:2][-1] if line.strip() else ""
         return int(part) if part.isdigit() else 0
 
     def _pid_alive(pid: int) -> bool:

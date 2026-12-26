@@ -2,10 +2,9 @@
 
 Extracted at integration for a structural reason, not a stylistic one.
 ``tests/test_structural_baseline.py::test_the_watch_band_is_not_sitting_on_a_cliff``
-demands >=100 lines of headroom below the 2800-line watch band, and the three tools
-pushed ``builtin_tools.py`` to 2701 — headroom 99, red. That rail's own docstring records
-this same file already forcing the band from 2500 to 2800, and its instruction is to
-"Split that file now ... Do NOT silently widen it."
+wants every file well below the size watch band, and the three tools brought
+``builtin_tools.py`` too near it. The rail's instruction is to split such a file, not to
+widen the band.
 
 So the three ``ToolDefinition``s live here. Nothing about the tools changed: the category
 mapping, the dispatch methods and the call-site rails all stay in ``builtin_tools``, and

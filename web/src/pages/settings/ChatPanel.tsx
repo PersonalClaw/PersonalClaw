@@ -546,6 +546,7 @@ function LifecycleSection({ session, setSession, agentOptions, discovered }: {
       <RowGroup>
         <NumberRow label="Auto-compact threshold" hint="Context use at which a chat compacts. An agent CLI that compacts itself does so at its own limit; any other is restarted from the chat's history." value={Number(session.autocompact_pct ?? 90)} min={5} max={90} step={1} suffix="%" onCommit={(n, l) => patch('autocompact_pct', n, undefined, l)} saved={saved} />
         <NumberRow label="Idle timeout" hint="Auto-close an idle session after this long. 0 = never." value={Number(session.timeout_secs ?? 0)} min={0} max={86400} step={60} suffix="s" onCommit={(n, l) => patch('timeout_secs', n, undefined, l)} saved={saved} />
+        <NumberRow label="Idle agents kept" hint="How many agent CLIs may wait for their chat's next message. Past this, the one used longest ago is closed, with anything its commands left running. Its chat starts it again with its next message, which then takes longer. 0 = no limit." value={Number(session.max_idle_runtimes ?? 4)} min={0} max={100} step={1} onCommit={(n, l) => patch('max_idle_runtimes', n, undefined, l)} saved={saved} />
         <AutoArchiveRow days={Number(session.auto_archive_days ?? 30)} onCommit={(n, l) => patch('auto_archive_days', n, undefined, l)} saved={saved} />
 
         <Row label="Warm pool size" hint="Pre-started sessions kept ready for an instant first turn. 0 = off.">

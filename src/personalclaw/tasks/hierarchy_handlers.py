@@ -1220,6 +1220,28 @@ async def _teardown_bound_loops(pid: str, state: Any) -> None:
         logger.debug("force-delete: bound-loop teardown sweep failed for %s", pid, exc_info=True)
 
 
+#: How many of the tasks in its way a refused delete names.
+_NAMED_IN_THE_WAY = 3
+
+#: Why a project wasn't deleted whose tasks nobody could look at, before or after they were deleted.
+_TASKS_NOT_READ = (
+    "PersonalClaw couldn't read this project's tasks, so the project is still here. Try again."
+)
+
+
+def _still_here(left: list[str]) -> str:
+    """Why a project wasn't deleted: *left*, the titles of its tasks that couldn't be."""
+    if len(left) == 1:
+        return f"The task '{left[0]}' couldn't be deleted, so the project is still here. Try again."
+    named = [f"'{title}'" for title in left[:_NAMED_IN_THE_WAY]]
+    more = len(left) - len(named)
+    last = f"{more} more" if more else named.pop()
+    return (
+        f"{len(left)} of its tasks couldn't be deleted, so the project is still here: "
+        f"{', '.join(named)} and {last}. Try again."
+    )
+
+
 async def api_projects_delete(request: web.Request) -> web.Response:
     """DELETE /api/projects/{project_id}[?force=true]
 
@@ -1229,6 +1251,14 @@ async def api_projects_delete(request: web.Request) -> web.Response:
     pid = request.match_info["project_id"]
     state = request.app.get("state")  # may be absent in task-only test apps → no chats
     force = request.query.get("force") in ("1", "true", "yes")
+    asked_for = _store().get_project(pid)
+    if asked_for is not None:
+        # Before anything of it is looked for or touched, with force too: a refused delete leaves
+        # its loops, its chats and its tasks as they are.
+        try:
+            _store().refuse_a_built_in(asked_for)
+        except ValueError as e:
+            return json_error("invalid_request", message=str(e), status=400)
     if not force:
         loops, code = _bound_work_counts(pid)
         chats = len(_bound_chat_sessions(state, pid))
@@ -1258,22 +1288,33 @@ async def api_projects_delete(request: web.Request) -> web.Response:
     # with a blanked project label, unreachable from every scoped view (#457). Resolve by project
     # NAME (the provider's stable key) BEFORE delete_project, because the derive-label lookup the
     # provider uses to answer `project=` reads the very lists we're about to unlink. Tasks are
-    # project content, not live work needing a teardown handshake (that's loops); a per-task failure
-    # is logged but never blocks the delete, matching the loop-teardown sweep above.
+    # project content, not live work needing a teardown handshake (that's loops). One that can't be
+    # deleted keeps the project: gone, it would leave that task where nobody finds it, while the
+    # page had promised that every one is deleted.
     # The delete loop itself is shared with the task-list door below (`_cascade_delete_tasks`),
     # so the two cascades are ONE mechanism rather than two that happen to agree; only the
     # question "which tasks are doomed" differs, and each door answers it from the key it can
     # still resolve at that moment.
     _proj = _store().get_project(pid)
-    if _proj is not None:
-        try:
-            from personalclaw.tasks import registry as task_registry
-
-            doomed, _ = await task_registry.collect_tasks(project=_proj.name)
-            await _cascade_delete_tasks([t.id for t in doomed])
-        except Exception:
-            logger.debug("delete-project: task cascade sweep failed for %s", pid, exc_info=True)
     try:
+        if _proj is not None:
+            left: list[str] = []
+            try:
+                from personalclaw.tasks import registry as task_registry
+
+                # Ours on their own first, since `collect_tasks` answers none for a list that
+                # can't be read.
+                await task_registry.own_tasks(_proj.name)
+                doomed, _ = await task_registry.collect_tasks(project=_proj.name)
+                await _cascade_delete_tasks([t.id for t in doomed])
+                # Asked again, not counted: what is still there is what failed. Our own tasks only,
+                # since one an app lists without letting us delete it stays with that app.
+                left = [t.title for t in await task_registry.own_tasks(_proj.name)]
+            except Exception:
+                logger.warning("delete-project: the tasks of %s can't be read", pid, exc_info=True)
+                raise ValueError(_TASKS_NOT_READ) from None
+            if left:
+                raise ValueError(_still_here(left))
         deleted = _store().delete_project(pid)
     except ValueError as e:
         return web.json_response({"error": str(e)}, status=400)

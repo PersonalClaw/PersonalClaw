@@ -1085,6 +1085,8 @@ HTTP_ERROR_CODES: dict[str, str] = {
         "A model provider's instances are managed through /api/model-providers, not the "
         "generic provider-instance store."
     ),
+    # ── the workflow engine's switch (workflows/handlers.py `_STATUS_MAP` — every start) ──
+    "engine_off": "The workflow engine is switched off in Settings, so nothing new starts on it.",
     # ── the agents a runtime offers (dashboard/handlers/providers.py — GET
     # /api/agent-providers/{id}/agents) ──
     # 502: the runtime's last Test did not list them — it failed, or its answer could not be read

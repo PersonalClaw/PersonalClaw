@@ -487,12 +487,9 @@ class HierarchyStore:
         self._write_project(project)
         return project
 
-    def delete_project(self, project_id: str) -> bool:
-        import shutil
-
-        project = self.get_project(project_id)
-        if not project:
-            return False
+    def refuse_a_built_in(self, project: Project) -> None:
+        """Raise ``ValueError`` when *project* is one that can't be deleted. Whoever deletes what is
+        in a project asks this first, so that a refused delete has deleted nothing."""
         # Guard on the LIVE protected names, not project.is_builtin_project() — the stored
         # is_builtin bit is sticky (from_dict keeps it, and it never clears on rename), which
         # would leave a stray duplicate carrying it permanently undeletable. Keying on the
@@ -500,6 +497,14 @@ class HierarchyStore:
         # duplicate that no longer holds a protected name be cleaned up.
         if project.name in BUILTIN_PROJECTS:
             raise ValueError(f"the built-in project '{project.name}' cannot be deleted")
+
+    def delete_project(self, project_id: str) -> bool:
+        import shutil
+
+        project = self.get_project(project_id)
+        if not project:
+            return False
+        self.refuse_a_built_in(project)
         # Cascade: drop the project's task lists (tasks are re-homed by the caller
         # / left orphaned-by-list — the task provider owns task deletion).
         for tl in self.list_task_lists(project_id=project_id):

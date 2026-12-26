@@ -2,10 +2,9 @@
 
 Extracted from :mod:`builtin_tools` for a STRUCTURAL reason, not a stylistic one, and in
 the shape :mod:`personalclaw.agents.native.decision_tool_defs` already established (#3253).
-``tests/test_structural_baseline.py::test_the_watch_band_is_not_sitting_on_a_cliff`` demands
->=100 lines of headroom below the 2800-line watch band, and ``builtin_tools.py`` at 2,667
-lines held the controlling position with only 33 usable lines left — so an unrelated +34
-reddened the rail. The band is NOT the thing to move; the file is.
+``tests/test_structural_baseline.py::test_the_watch_band_is_not_sitting_on_a_cliff`` wants
+every file well below the size watch band, and ``builtin_tools.py`` had come so near it that an
+unrelated change reddened the rail. The band is NOT the thing to move; the file is.
 
 Nothing about the tools changed. This module owns their SCHEMAS, and the reading of the two
 switches ``knowledge_update`` declares (:func:`knowledge_flags`): the category mapping

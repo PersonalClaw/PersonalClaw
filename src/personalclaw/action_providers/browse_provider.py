@@ -53,9 +53,10 @@ up shipped and inert.
   action-node dispatch maps to WAITING and ``workflows/attention.py`` projects into the inbox.
   The handoff adds a reason and a card, not a second park/resume.
 * **"Authenticated" is OBSERVED, never asserted.** :func:`~personalclaw.browse.handoff.record_login`
-  is called when a run that started without a fresh session COMPLETES — the invariant is that
-  it only knows "I am now authenticated" by observing that the post-login page contains the
-  expected content. It is also what makes the second run cheap:
+  is called when a run that started without a fresh session COMPLETES on a site known to ask for a
+  sign-in: it started on a sign-in page, or a run met the site's sign-in page and this one did not
+  end on one. It goes by the addresses of the pages, never by what they say, and a finished run on
+  a site that never asked records nothing. It is also what makes the second run cheap:
   run 1 records the session, run 2 reads ``fresh`` and never asks the human again.
 
 **Browser lifecycle is still NOT here**; the handoff does not change that. ``browse/transport.py``
@@ -714,7 +715,7 @@ class BrowseActionProvider(ActionProvider):
     # ── The credential handoff ───────────────────────────────────────────────
 
     def _login_park(
-        self, url: str, *, reason: str, ctx: ActionContext, started: float
+        self, url: str, *, reason: str, ctx: ActionContext, started: float, met: bool = False
     ) -> ActionResult:
         """Park on the needs-input gate because a HUMAN must authenticate.
 
@@ -722,13 +723,20 @@ class BrowseActionProvider(ActionProvider):
         is not a failure, and reporting one would invite the retry machinery to re-run the task
         against a wall that will still be there.
 
-        Also writes ``auth_state=expired`` into the profile's ``.meta.json``. That is the state the
+        *met* is whether a run really met the site's sign-in page. That is noted in the profile's
+        ``.meta.json`` (``sign_in_page_met``), so the next run asks before it starts. A stop before
+        a run met nothing, so it never writes that word: a start page that is a sign-in page says so
+        by its address, each time.
+
+        A saved sign-in that is no longer good is ``auth_state=expired``: that is the state the
         persistent banner renders from, and writing it at the moment the wall is OBSERVED is what
         makes the banner a rendering job rather than a re-derivation.
         """
         from personalclaw.browse.handoff import (
+            AUTH_STATE_EXPIRED,
             REASON_SESSION_EXPIRED,
             mark_expired,
+            note_sign_in_page,
             request_login,
         )
 
@@ -738,8 +746,13 @@ class BrowseActionProvider(ActionProvider):
         # started themselves.
         run_id = run_identity(ctx, "run_id")
         handoff = request_login(url, reason=reason, run_id=run_id, node_id=PROVIDER_NAME)
-        if reason == REASON_SESSION_EXPIRED:
-            mark_expired(url)
+        if met:
+            record = note_sign_in_page(url)
+        elif reason == REASON_SESSION_EXPIRED:
+            record = mark_expired(url, met=False)
+        else:
+            record = None
+        if record is not None and record.auth_state == AUTH_STATE_EXPIRED:
             # The moment auth_state=expired is written, SURFACE it as a persistent
             # banner. The question itself is asked by what the park belongs to — the workflow run's
             # row, or the trigger's (`triggers.parks`) — where answering it runs this step again.
@@ -753,6 +766,36 @@ class BrowseActionProvider(ActionProvider):
             stderr=handoff.sentence,
             duration_ms=int((time.monotonic() - started) * 1000),
         )
+
+    @staticmethod
+    def _read_only_sign_in_pages(result: BrowseLoopResult, start_url: str) -> bool:
+        """Whether every page a run read was a sign-in page, where its start is none: the site asks
+        for a sign-in, and nothing of the task was done, whatever the run says of itself.
+
+        By the pages of its steps, not by ``visited_urls``: that begins with the start as it was
+        asked for, also when the browser was sent on at once. Two steps carry the page after them,
+        not the one they read: a form that was sent, and a NAVIGATE. A run with either is not
+        judged. A run stopped for anything but its step limit or being stuck keeps its own
+        question."""
+        from personalclaw.browse.handoff import looks_like_login_url
+
+        if not result.ok or not start_url or looks_like_login_url(start_url):
+            return False
+        if result.parked and result.park_reason not in (PARK_STEP_EXHAUSTED, PARK_STUCK):
+            return False
+        if result.submissions or any(s.action.startswith("NAVIGATE") for s in result.steps):
+            return False
+        return bool(result.steps) and all(looks_like_login_url(s.url) for s in result.steps)
+
+    @staticmethod
+    def _proves_a_sign_in(result: BrowseLoopResult, start_url: str) -> bool:
+        """Whether a run that finished shows that the site's sign-in works: a run met its sign-in
+        page, and this one did not end on one. A start page that is one says so by its address."""
+        from personalclaw.browse.handoff import looks_like_login_url, sign_in_page_met
+
+        if looks_like_login_url(start_url):
+            return True
+        return sign_in_page_met(start_url) and not looks_like_login_url(result.final_url)
 
     def _to_result(
         self,
@@ -784,13 +827,31 @@ class BrowseActionProvider(ActionProvider):
                 reason=REASON_CREDENTIAL_FIELD,
                 ctx=ctx,
                 started=started,
+                met=True,
             )
-        if result.ok and not result.parked and start_url and session_before != SESSION_FRESH:
-            # 🔴 its own definition of "authenticated": the run completed against a site whose
-            # session was not known-good when it started, so the session on disk WORKS. Recorded
-            # here and only here — a `record_login` the provider called unconditionally would claim
-            # a session for every public page, and one nobody called at all would leave the profile
-            # permanently stale and re-prompt the user on every run.
+        if self._read_only_sign_in_pages(result, start_url):
+            from personalclaw.browse.handoff import (
+                REASON_NO_SESSION,
+                REASON_SESSION_EXPIRED,
+                load_meta,
+            )
+
+            kept = load_meta(start_url)
+            ended = kept is not None and kept.last_login_at > 0
+            reason = REASON_SESSION_EXPIRED if ended else REASON_NO_SESSION
+            return self._login_park(start_url, reason=reason, ctx=ctx, started=started, met=True)
+        if (
+            result.ok
+            and not result.parked
+            and start_url
+            and session_before != SESSION_FRESH
+            and self._proves_a_sign_in(result, start_url)
+        ):
+            # 🔴 its own definition of "authenticated": a run met this site's sign-in page, and
+            # this one completed against the site, so the session on disk WORKS. Recorded here and
+            # only here, and never where no run met such a page: a `record_login` for every finished
+            # run claimed a session for every public page, and one nobody called at all would leave
+            # the profile permanently stale and re-prompt the user on every run.
             try:
                 record_login(start_url)
             except Exception:
@@ -837,7 +898,15 @@ class BrowseActionProvider(ActionProvider):
         A finished run's history row used to be its `stdout` — the loop's whole account as JSON,
         which is the right trace and not a line anyone reads. The notes are what the
         run was sent for, so they are the sentence; the JSON on `stdout` keeps everything else.
+
+        A run that went on from its start to a sign-in page and ended there says that too, after the
+        notes and past their cut: it is the one thing in it that may need a person.
         """
+        from personalclaw.browse.handoff import looks_like_login_url
+
+        start = result.visited_urls[0] if result.visited_urls else ""
+        ends = looks_like_login_url(result.final_url) and not looks_like_login_url(start)
+        last = " Its last page was a sign-in page." if ends else ""
         count = result.step_count
         head = f"Browse finished in {count} step{'' if count == 1 else 's'}"
         site = site_of(result.final_url)
@@ -846,11 +915,11 @@ class BrowseActionProvider(ActionProvider):
         noted = [" ".join(n.split()).rstrip(" .;") for n in result.notes]
         noted = [n for n in noted if n]
         if not noted:
-            return f"{head}, and noted nothing."
+            return f"{head}, and noted nothing.{last}"
         said = filled_secrets.masked_here("; ".join(noted))  # before its cut
         if len(said) > _SUMMARY_NOTES_MAX:
-            return f"{head}. Noted: {said[: _SUMMARY_NOTES_MAX - 1].rstrip(' .;')}…"
-        return f"{head}. Noted: {said}."
+            return f"{head}. Noted: {said[: _SUMMARY_NOTES_MAX - 1].rstrip(' .;')}…{last}"
+        return f"{head}. Noted: {said}.{last}"
 
     @staticmethod
     def _park_sentence(result: BrowseLoopResult) -> str:

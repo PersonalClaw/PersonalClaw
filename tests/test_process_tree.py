@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from personalclaw import process_facts
 from personalclaw.acp.client import (
     AcpProcess,
     _direct_children,
@@ -105,6 +106,71 @@ class TestKillEscapedChildren:
         ):
             _kill_escaped_children({10: 1, 20: 2, 30: 3})
         assert killed == [30, 20, 10]
+
+
+# ── 2b. _kill_escaped_children: what runs below the root or in its group now ──
+
+# Pids above any system's largest, so none of them is a real process (or this one).
+ROOT, CHILD, GRANDCHILD, LATE, OTHER = 7_000_100, 7_000_200, 7_000_300, 7_000_400, 7_000_500
+
+
+def _table(*rows: tuple[int, int, int, int]) -> dict[int, process_facts.Process]:
+    """A process table of ``(pid, ppid, pgid, started)`` rows."""
+    return {
+        pid: process_facts.Process(pid=pid, ppid=ppid, pgid=pgid, uid=0, started=started)
+        for pid, ppid, pgid, started in rows
+    }
+
+
+class TestKillEscapedChildrenScan:
+    def _sweep(self, table, child_pids, **kwargs) -> list[int]:
+        """The pids *table* and *child_pids* lead the sweep to SIGKILL, in order; an agent
+        process here is one that runs in *table* with the start it is checked against."""
+        killed: list[int] = []
+
+        def fake_kill(pid, sig):
+            if sig == signal.SIGKILL:
+                killed.append(pid)
+
+        def ours(pid, expected_start=None):
+            found = table.get(pid)
+            return found is not None and found.started == expected_start
+
+        with (
+            patch("personalclaw.process_facts.processes", return_value=table),
+            patch("personalclaw.process_facts.process", side_effect=table.get),
+            patch("os.getpgrp", return_value=1),
+            patch("os.kill", side_effect=fake_kill),
+            patch("personalclaw.acp.transport._is_our_child", side_effect=ours),
+        ):
+            _kill_escaped_children(child_pids, **kwargs)
+        return killed
+
+    def test_sweeps_below_the_root_it_started_leaf_first(self):
+        table = _table(
+            (ROOT, 1, ROOT, 1000), (CHILD, ROOT, ROOT, 2000), (GRANDCHILD, CHILD, GRANDCHILD, 3000)
+        )
+        killed = self._sweep(table, {}, root_pid=ROOT, root_start=1000, pgid=ROOT)
+        assert killed == [GRANDCHILD, CHILD]
+
+    def test_scans_nothing_below_a_root_pid_that_started_at_another_time(self):
+        table = _table((ROOT, 1, ROOT, 1001), (CHILD, ROOT, ROOT, 2000))
+        assert self._sweep(table, {}, root_pid=ROOT, root_start=1000, pgid=ROOT) == []
+
+    def test_scans_nothing_when_no_start_was_recorded_for_the_root(self):
+        table = _table((ROOT, 1, ROOT, 1000), (CHILD, ROOT, ROOT, 2000))
+        assert self._sweep(table, {}, root_pid=ROOT, root_start=None, pgid=ROOT) == []
+
+    def test_a_recorded_member_still_in_the_group_shows_it_after_the_root_exits(self):
+        table = _table((CHILD, 1, ROOT, 2000), (LATE, CHILD, ROOT, 4000))
+        killed = self._sweep(table, {CHILD: 2000}, root_pid=ROOT, root_start=1000, pgid=ROOT)
+        assert killed == [CHILD, LATE]
+
+    def test_scans_no_group_that_nothing_recorded_is_in(self):
+        # The group's number now names another program's group: its members started later.
+        table = _table((OTHER, 1, ROOT, 5000))
+        assert self._sweep(table, {CHILD: 2000}, root_pid=ROOT, root_start=1000, pgid=ROOT) == []
+        assert self._sweep(table, {}, pgid=ROOT) == []
 
 
 # ── 3. _is_our_child: allowlist and start-time verification ──
@@ -215,10 +281,10 @@ class TestSnapshotProcessTree:
             await proc.snapshot_process_tree()
 
         assert proc._child_pids == {200: 2000, 300: 3000, 400: 4000}
-        # Verify child:parent lines written to agent_pids.txt
+        # Verify child:parent:started lines written to agent_pids.txt
         content = (tmp_path / "agent_pids.txt").read_text()
         lines = {ln.strip() for ln in content.splitlines() if ln.strip()}
-        assert lines == {"200:100", "300:100", "400:100"}
+        assert lines == {"200:100:2000", "300:100:3000", "400:100:4000"}
 
     @pytest.mark.asyncio
     async def test_no_descendants_no_tracking(self):

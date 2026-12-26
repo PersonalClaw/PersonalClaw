@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -1234,29 +1234,8 @@ class TestResetWithPid:
         assert not mgr.has_session("k1")
 
     @pytest.mark.asyncio
-    async def test_reset_with_pid_survives_shutdown_force_kills(self, cfg):
-        """reset() force-kills when PID survives shutdown."""
-        mgr = SessionManager(cfg, provider_factory=_mock_provider_factory())
-        provider, _, _ = await mgr.get_or_create("k1")
-        mgr.release("k1")
-        mock_client = AsyncMock()
-        mock_client._pid = 12345
-        mock_client._child_pids = {}
-        provider._client = mock_client
-
-        with (
-            patch("os.kill", side_effect=[None, None]),
-            patch("os.killpg") as mock_killpg,
-            patch("os.getpgid", return_value=12345),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[]),
-            patch("personalclaw.acp.client._get_start_time", return_value=None),
-        ):
-            await mgr.reset("k1")
-            mock_killpg.assert_called_once()
-
-    @pytest.mark.asyncio
     async def test_reset_with_cc_provider_proc(self, cfg):
-        """reset() picks up PID from ClaudeCode _proc attribute."""
+        """reset() ends the process a provider holds itself through its handle, not by its pid."""
         mgr = SessionManager(cfg, provider_factory=_mock_provider_factory())
         provider, _, _ = await mgr.get_or_create("k1")
         mgr.release("k1")
@@ -1265,16 +1244,14 @@ class TestResetWithPid:
         mock_proc = AsyncMock()
         mock_proc.pid = 99999
         mock_proc.returncode = None
+        mock_proc.kill = MagicMock()
         provider._proc = mock_proc
 
-        with (
-            patch("os.kill", side_effect=ProcessLookupError),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[]),
-            patch("personalclaw.acp.client._get_start_time", return_value=None),
-        ):
+        with patch("os.kill", side_effect=ProcessLookupError):
             await mgr.reset("k1")
 
         provider.shutdown.assert_awaited_once()
+        mock_proc.kill.assert_called_once_with()
 
     @pytest.mark.asyncio
     async def test_reset_child_sweep(self, cfg):
@@ -1289,8 +1266,7 @@ class TestResetWithPid:
 
         with (
             patch("os.kill", side_effect=ProcessLookupError),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[333]),
-            patch("personalclaw.acp.client._get_start_time", return_value=3000),
+            patch("personalclaw.acp.transport._tree_of", return_value={333: 3000}),
             patch("personalclaw.acp.client._kill_escaped_children") as mock_sweep,
         ):
             await mgr.reset("k1")
