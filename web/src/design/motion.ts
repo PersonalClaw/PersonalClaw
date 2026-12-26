@@ -152,7 +152,7 @@ export const spring = {
   /** slow.spatial — soft, expressive */
   get spatialSlow(): Transition { return gated(SPATIAL_SLOW) },
   /** settle — a dialog, a confirm, a toast or a switch coming to rest: critically damped,
-   *  response 0.3 s, no overshoot (the UI review's F1). `physics.playful` overshoots by about a
+   *  response 0.3 s, no overshoot. `physics.playful` overshoots by about a
    *  third, which is right for something the person threw and wrong for a sheet that just
    *  appeared: a confirm that wobbles undercuts a delete. Fixed, like the tiers above: at damping
    *  1.0 there is no overshoot for `--bounciness` to scale. */

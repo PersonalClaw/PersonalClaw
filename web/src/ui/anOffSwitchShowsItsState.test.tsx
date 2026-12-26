@@ -9,7 +9,7 @@ import { tokenValue } from '../design/tokenSheet'
 // and the track's edge from the page, at the 3:1 a control needs (WCAG 1.4.11). Off, the knob was
 // drawn in the on-primary ink and the track had no edge: in dark the knob read 1.32:1 on the track
 // (#3f1008 on #333537) and the track 1.56:1 on the page, in light 1.21:1 both, so an off switch was
-// an empty pill in dark and close to nothing in light (UI review, Settings at 390 and 1280).
+// an empty pill in dark and close to nothing in light (Settings at 390 and 1280).
 //
 // Off, the knob and a 1 px ring round the track are both the muted ink, `--color-on-surface-low`:
 // 4.42:1 on the track in dark and 7.77:1 in light, and the ring at least 5.17:1 on every ground a

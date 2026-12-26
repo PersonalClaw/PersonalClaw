@@ -657,8 +657,8 @@ WF_ERROR_CODES: dict[str, str] = {
         "the message names those steps and why."
     ),
     "WF_DEF_CHANGED_WHILE_ASKED": (
-        "The owner allowed an agent's save, but the stored definition changed while she was "
-        "asked and the save would now let a step do more than her Allow named, so it was not "
+        "The owner allowed an agent's save, but the stored definition changed while they were "
+        "asked and the save would now let a step do more than their Allow named, so it was not "
         "saved."
     ),
     # ── workflows/review_service.py — workspace review triage ─────────────

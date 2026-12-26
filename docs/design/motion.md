@@ -35,7 +35,7 @@ playful moment, the next one on that surface is `snappy` or `smooth`.
 
 `spring` holds the raw tiers: `spatialDefault` / `spatialFast` / `spatialSlow`, `settle` (a dialog,
 a confirm, a toast or a switch coming to rest: critically damped, response 0.3 s, never past its
-place; the UI review's F1), and
+place), and
 `spring.effects` — the critically damped transition for **opacity, colour, and content**. A
 fade never springs, so a fade never takes a `physics` preset.
 

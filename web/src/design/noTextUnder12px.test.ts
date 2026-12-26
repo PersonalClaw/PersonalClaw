@@ -9,7 +9,7 @@ import { filesUnder, readSource } from '../test/sourceTree'
 // has. A few places sat under it at 11 px (0.6875rem): ArtifactCard's chip and meta line,
 // RewindDivider's uppercase labels, the Learning and identity report counts, AgentDetail's two
 // warnings and the terminal's hint pill. On a phone 11 px is the floor, and the uppercase labels at
-// that size were the hardest text in the app to read (UI review). They're 12 px now.
+// that size were the hardest text in the app to read. They're 12 px now.
 //
 // One exception, by what it is: ArtifactCard's preview is an `aria-hidden` miniature of the
 // artifact's own text, drawn as a picture of the page rather than text to read, so it keeps its

@@ -1,7 +1,7 @@
 /** An icon button is a 44 px target on a phone, and keeps its declared size on a desktop.
  *
  *  `ui/IconButton` drew its hit area at its drawn size, 20 to 40 px, so on a 390 px phone a chat's and
- *  a list's icon controls sat under the 44 x 44 a finger needs (UI review). Below the large breakpoint
+ *  a list's icon controls sat under the 44 x 44 a finger needs. Below the large breakpoint
  *  its box is now at least 44 px, with the glyph and its pressed face drawn at the declared size inside
  *  it, as a switch and a message's actions are. At 1280 every one is the size it declares. Read from a
  *  new chat, whose composer's Chat preferences, Hands-free voice and Send are icon buttons at every
