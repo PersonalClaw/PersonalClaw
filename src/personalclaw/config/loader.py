@@ -554,6 +554,12 @@ def _soft_stop_budget(agent_data: dict[str, Any]) -> float:
     return max(0.5, min(60.0, float(agent_data.get("soft_stop_budget_secs", 10.0))))
 
 
+def _max_idle_runtimes(session_data: dict[str, Any]) -> int:
+    """``session.max_idle_runtimes`` as read: 4 when absent, and never below 0, which is "no
+    limit": a hand-edited -1 can mean nothing else."""
+    return max(0, _safe_int(session_data.get("max_idle_runtimes"), 4))
+
+
 def _reply_style_choice(value: object, empty: str) -> str:
     """A stored reply style as one of the bundled ids, or *empty* for anything else.
 
@@ -4566,16 +4572,14 @@ class AppConfig:
             ),
             session=SessionConfig(
                 timeout_secs=session_data.get("timeout_secs", DEFAULT_SESSION_TIMEOUT),
-                # Never below 0, which is "no limit": a hand-edited -1 can mean nothing else.
-                max_idle_runtimes=max(0, _safe_int(session_data.get("max_idle_runtimes"), 4)),
+                max_idle_runtimes=_max_idle_runtimes(session_data),
                 autocompact_pct=float(session_data.get("autocompact_pct", 90.0)),
                 pool_size=int(session_data.get("pool_size", 0)),
                 pool_agent=str(session_data.get("pool_agent", "")),
                 pool_ttl_secs=int(session_data.get("pool_ttl_secs", 1800)),
                 auto_archive_days=_safe_int(session_data.get("auto_archive_days"), 30),
-                # No validation here on purpose: the registry is the only thing that knows
-                # which names exist, and it is populated by app bundles that load after
-                # config. `install_engine` resolves it at gateway start and falls back.
+                # Not validated here on purpose: only the registry knows which names exist, and
+                # app bundles fill it after the config. `install_engine` resolves it, or falls back.
                 context_engine=str(session_data.get("context_engine", "default") or "default"),
             ),
             loops=LoopsConfig(

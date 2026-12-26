@@ -141,8 +141,9 @@ describe('a rejected settings save names the control', () => {
   it('the two panels with their OWN rows forward the label through every commit', () => {
     // Counted, because "some sites forward it" is how four toasts stayed broken.
     // ChatPanel moved 9 → 10 with the background-compression idle window (`tools.bg_compress_*`,
-    // one of the nine control-less sections), which forwards the label like its nine siblings.
-    for (const [f, expected] of [['ChatPanel.tsx', 10], ['DurabilityPanel.tsx', 3]] as const) {
+    // one of the nine control-less sections), which forwards the label like its nine siblings, and
+    // 10 → 11 with how many idle agents are kept, which does too.
+    for (const [f, expected] of [['ChatPanel.tsx', 11], ['DurabilityPanel.tsx', 3]] as const) {
       const src = readFileSync(join(SETTINGS, f), 'utf8')
       const commits = [...src.matchAll(/onCommit=\{\(/g)].length
       const forwarding = [...src.matchAll(/onCommit=\{\(\w+, l\) => patch\([^)]*undefined, l\)\}/g)].length

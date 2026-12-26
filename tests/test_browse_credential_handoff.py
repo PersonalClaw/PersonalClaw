@@ -632,6 +632,7 @@ class TestProfilePersistenceAndReuse:
             "last_login_at",
             "session_valid_until",
             "auth_state",
+            "sign_in_page_met",
         }
 
     def test_a_completed_run_records_the_login_it_observed(self, monkeypatch):

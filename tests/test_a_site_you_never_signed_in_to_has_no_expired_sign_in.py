@@ -168,6 +168,21 @@ def test_an_old_record_of_a_public_page_stops_nobody_and_is_not_made_again(home,
     assert said["last_login_at"] <= 100.0 and not said.get("sign_in_page_met")
 
 
+# closest: test_an_old_record_of_a_public_page_stops_nobody_and_is_not_made_again; not extended because that record lacks the word, and here it is written as text  # noqa: E501
+@pytest.mark.parametrize(
+    ("written", "asks"), [("false", False), ("true", True), ("perhaps", False)]
+)
+def test_whether_a_sign_in_page_was_met_is_read_by_the_word_written(home, runs, written, asks):
+    """A record somebody wrote by hand may say it as text. A word that is neither counts as no, so
+    the task runs, and asks when it meets the page."""
+    assert _finished(_task())
+    ran_out = {"auth_state": "expired", "last_login_at": 100.0, "session_valid_until": 0.0}
+    _rewrite(home, {**ran_out, "sign_in_page_met": written})
+    second = _task()
+    assert (second.outcome == ASKS) is asks, f"written as {written!r}, and it asked: {not asks}"
+    assert runs == ([START] if asks else [START, START])
+
+
 # closest: test_a_public_page_read_again_after_three_weeks_asks_nobody; not extended because that site has no sign-in page  # noqa: E501
 def test_a_sign_in_page_met_and_answered_is_a_sign_in_and_asks_first_once_it_ran_out(home, runs):
     """🔴 Red before: nothing said that the page had been met. The rest holds today's handoff."""
@@ -429,7 +444,7 @@ NO_WORD = ("auth_state",)
         ({"auth_state": "active", **RAN_OUT}, (), handoff.SESSION_ABSENT, None),
         ({"auth_state": "active", **RAN_OUT, **MET}, (), handoff.SESSION_EXPIRED, None),
         (MET, (), "needed", False),
-        ({"sign_in_page_met": "yes"}, (), handoff.SESSION_ABSENT, False),
+        ({"sign_in_page_met": "perhaps"}, (), handoff.SESSION_ABSENT, False),
     ],
     ids=[
         "it does not say how it stands",

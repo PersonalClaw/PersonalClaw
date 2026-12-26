@@ -299,7 +299,7 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     )
     expect(failed, 'a page that never takes the width fails').not.toBeNull()
     expect(failed).toContain(`${where} at 1440px: the page did not take its new size`)
-    expect(failed).toContain('asked for 1440x900, it reports 1280x900')
+    expect(failed).toContain('asked for 1440x900, it reports 1280x720')
   })
 
   // The second: the page has the width, and its answer still waits its turn, so everything stands

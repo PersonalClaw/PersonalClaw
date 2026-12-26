@@ -101,7 +101,10 @@
     - text: "% Idle timeout Auto-close an idle session after this long. # = never."
     - status
     - spinbutton "Idle timeout": "#"
-    - text: s Auto-archive after Archive chats with no activity for this long. Archived chats stay searchable and restore in one click — nothing is deleted. # = off.
+    - text: s Idle agents kept How many agent CLIs may wait for their chat's next message. Past this, the one used longest ago is closed, with anything its commands left running. Its chat starts it again with its next message, which then takes longer. # = no limit.
+    - status
+    - spinbutton "Idle agents kept": "#"
+    - text: Auto-archive after Archive chats with no activity for this long. Archived chats stay searchable and restore in one click — nothing is deleted. # = off.
     - status
     - text: none stale now
     - spinbutton "Auto-archive after (days)": "#"

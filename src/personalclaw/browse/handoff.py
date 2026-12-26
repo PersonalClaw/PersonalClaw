@@ -55,6 +55,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from personalclaw.atomic_write import atomic_write
+from personalclaw.safety_flags import strict_bool
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +230,7 @@ class ProfileMeta:
 
         created_at, last_login_at = _f("created_at"), _f("last_login_at")
         session_valid_until = _f("session_valid_until")
-        met = d.get("sign_in_page_met") is True
+        met = strict_bool(d.get("sign_in_page_met"), field="sign_in_page_met", default=False)
         state = str(d.get("auth_state", "") or "")
         if state not in (AUTH_STATE_ACTIVE, AUTH_STATE_EXPIRED, AUTH_STATE_NEW):
             state = AUTH_STATE_NEW if last_login_at > 0 else AUTH_STATE_EXPIRED
