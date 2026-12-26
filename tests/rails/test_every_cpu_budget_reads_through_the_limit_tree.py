@@ -26,7 +26,7 @@ EXEMPT = {
         "test_a_32_kb_heredoc_is_checked_by_the_credential_screen_in_under_a_second",
     ): "its regression took 4.2 s, under the traced bound; it reads at most 0.22 s traced",
     (
-        "test_the_tool_name_rule_refuses_only_a_real_publish.py",
+        "test_the_push_rule_reads_a_long_line_within_its_cpu_bar.py",
         "test_a_one_megabyte_line_is_judged_within_the_bar",
     ): "its bar is set by its regression, not by a runner; it reads at most 1.7 s traced",
 }
