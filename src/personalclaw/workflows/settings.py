@@ -31,6 +31,26 @@ def _workflows_config() -> object | None:
         return None
 
 
+def why_no_run_starts(supervisor: object | None) -> str:
+    """Why no new run may start now, in words for whoever asked for one, or ``""`` when one may.
+
+    Settings → Automations → Workflow engine is the switch, and off starts nothing new, so every
+    start asks it, not only the gateway's own. *supervisor* is the engine's, or None: a gateway that
+    started with the switch off made none, so there turning it on isn't enough. Settings that can't
+    be read are no yes: whoever turned it off would be the last to know.
+    """
+    cfg = _workflows_config()
+    if cfg is None:
+        return (
+            "PersonalClaw can't read its settings, so it can't tell whether the workflow engine is "
+            "on, and this can't start."
+        )
+    if getattr(cfg, "enabled", True):
+        return ""
+    off = "The workflow engine is off, so this can't start. Turn it on in Settings → Automations."
+    return off if supervisor is not None else f"{off} Then restart PersonalClaw."
+
+
 def surface_mode_default() -> str:
     """What a newly authored def's `surface_mode` should be.
 

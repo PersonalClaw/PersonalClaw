@@ -19,7 +19,7 @@ import asyncio
 import logging
 import time
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
 import pytest
@@ -209,3 +209,53 @@ async def test_a_step_that_fails_is_said_and_the_stop_goes_on(caplog):
     assert not [
         m for m in _said(caplog) if "timed out" in m or "did not finish" in m
     ], f"a stop that failed is not one that ran out of time: {_said(caplog)}"
+
+
+@pytest.mark.asyncio
+async def test_a_stop_that_runs_out_of_time_has_ended_the_tool_servers(monkeypatch):
+    """Each leads a process group of its own, so the end of this process ends none of them. What
+    the call ends is in `test_an_mcp_start_is_never_cut_off_part_way.py`. Its place counts too: the
+    quit that left one running took nearly all of the stop's time, on a slow Mac."""
+    from personalclaw import mcp_stdio
+
+    ended = AsyncMock()
+    monkeypatch.setattr(mcp_stdio, "stop_all", ended)
+    monkeypatch.setattr("personalclaw.gateway._SHUTDOWN_SECS", 1.0)
+    orch = _orchestrator()
+    orch.subagent_mgr = _Hangs()  # type: ignore[assignment]
+    restart_request.request_stop()
+
+    await _stop(orch)
+
+    ended.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_a_tool_server_that_resists_takes_no_time_from_the_steps_after_it(
+    caplog, monkeypatch
+):
+    """Its stop begins before them and is waited for beside the last of them. What a step after it
+    keeps (a chat's line, a commit time travel still has to write) is worth more than a server."""
+    from personalclaw import mcp_stdio
+
+    order: list[str] = []
+
+    async def _resists() -> None:
+        order.append("the tool servers' stop began")
+        await asyncio.Event().wait()
+
+    async def _cancel_all() -> None:
+        order.append("the background agents were stopped")
+
+    monkeypatch.setattr(mcp_stdio, "stop_all", _resists)
+    monkeypatch.setattr("personalclaw.gateway._SHUTDOWN_SECS", 1.0)
+    orch = _orchestrator()
+    orch.subagent_mgr = MagicMock(cancel_all=_cancel_all)
+    caplog.set_level(logging.INFO)
+    restart_request.request_stop()
+
+    await _stop(orch)
+
+    assert order == ["the tool servers' stop began", "the background agents were stopped"]
+    said = [m for m in _said(caplog) if "did not finish" in m]
+    assert len(said) == 1 and "(still stopping the tool servers)" in said[0], _said(caplog)

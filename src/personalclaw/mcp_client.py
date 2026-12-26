@@ -55,7 +55,6 @@ from urllib.parse import urlsplit
 
 from personalclaw import mcp_stdio
 from personalclaw import trace_recorder as _trace
-from personalclaw.cancellation import cancel_and_wait
 from personalclaw.mcp_status import (
     StartFailure,
     _seconds,
@@ -521,9 +520,9 @@ class McpServerConn:
 
     async def shutdown(self) -> None:
         """Close the connection. Its task may be starting the server's process, which a cancel
-        cannot always interrupt, so the wait for it is bounded (``cancel_and_wait``)."""
+        cannot always interrupt, so the wait for it is bounded (``mcp_stdio.close_held``)."""
         self._closing = True
-        await cancel_and_wait([self._task], what=f"MCP server '{self.name}'")
+        await mcp_stdio.close_held([self._task], what=f"MCP server '{self.name}'")
 
     # ── actor body ──────────────────────────────────────────────────────────
 
@@ -595,7 +594,9 @@ class McpServerConn:
                 logger.info("MCP server '%s' is still starting: %s", self.name, self._error)
             else:
                 logger.warning("MCP server '%s' connection failed: %s", self.name, self._error)
-            if not self._ready.is_set() and not self._sign_in_needed:
+            # A start the gateway's own stop refused says nothing about the server.
+            stopping = isinstance(_leaf(exc), mcp_stdio.Stopping)
+            if not self._ready.is_set() and not self._sign_in_needed and not stopping:
                 note_start(self.name, self._definition_seal(), failure=failure)
             self._ready.set()  # unblock waiters with the error recorded
         finally:

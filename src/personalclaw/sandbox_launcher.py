@@ -788,10 +788,13 @@ def main():
     if pid > 0:
         # ── Parent: write identity UID/GID map, wait, then remove the bind sources ──
         caught = []
+        collected = []
 
         def _forward(signum, _frame):
             # A stop meant for the command reaches it, and the parent lives to clean up.
             caught.append(signum)
+            if collected:
+                return  # the command is gone, and its pid may be another program's
             try:
                 os.kill(pid, signum)
             except OSError:
@@ -808,6 +811,7 @@ def main():
             os.close(c2p_r)
             os.close(p2c_w)
             _, status = os.waitpid(pid, 0)
+            collected.append(pid)
             code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else 1
         finally:
             shutil.rmtree(scratch, ignore_errors=True)

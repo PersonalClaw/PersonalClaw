@@ -26,8 +26,10 @@ import subprocess as subprocess_mod
 import sys
 import time
 from collections import deque
+from collections.abc import Iterable
 from pathlib import Path
 
+from personalclaw import process_facts
 from personalclaw.acp.errors import AcpError, AcpProcessDied
 from personalclaw.env import augmented_path, startup_path
 
@@ -98,19 +100,71 @@ def _direct_children(pid: int) -> list[int]:
 
 
 def _get_start_time(pid: int) -> int | None:
-    """Read process start time to detect PID recycling."""
-    try:
-        if sys.platform == "linux":
-            stat = Path(f"/proc/{pid}/stat").read_text()
-            fields = stat.rsplit(")", 1)[1].split()
-            return int(fields[19])  # field 22 = starttime
-        # macOS: use ps -o lstart= (absolute start timestamp, constant for process lifetime)
-        out = subprocess_mod.check_output(
-            ["ps", "-o", "lstart=", "-p", str(pid)], stderr=subprocess_mod.DEVNULL, timeout=2
-        )
-        return hash(out.strip())  # stable per-process, changes on recycle
-    except Exception:
+    """When *pid* started, in the kernel's own count (``process_facts``), or ``None`` when it is
+    not running or that cannot be read.
+
+    A pid the system later gives another program starts at another moment, so a start recorded
+    with a pid tells that process from any later one. The count is the same in every process and
+    on every start of the gateway, so a start recorded in a pid file compares with one read later.
+    """
+    found = process_facts.process(pid)
+    return found.started if found is not None else None
+
+
+def _tree_of(
+    root_pid: int | None,
+    root_start: int | None,
+    pgid: int | None = None,
+    members: Iterable[tuple[int, int]] = (),
+) -> dict[int, int] | None:
+    """``{pid: start}`` of every process below *root_pid* while it is still the process that
+    started at *root_start*, and, given *pgid*, of every process in that group while it is still
+    the group recorded: the root is still in it, or one of *members* (each ``(pid, started)``, seen
+    in it earlier) still is. ``None`` when neither is shown, as when no start was recorded or a
+    start cannot be read.
+
+    One read of the process table gives each process's parent, group and start together, so each
+    pid here was below the root, or in its group, when its start was read: a process the system
+    gives one of these pids later starts at another moment, and a check against this start refuses
+    it. A group's number is not given to another group while any of its members is left, so one
+    recorded member still in it shows the number still names that group. Neither this process nor
+    its own group is ever included.
+    """
+    proven: list[tuple[int, int]] = []
+    if root_pid and root_start is not None:
+        proven.append((root_pid, root_start))
+    seen = list(members)
+    grouped = pgid is not None and pgid > 1 and pgid != os.getpgrp()
+    if not proven and not (grouped and seen):
         return None
+    table = process_facts.processes()
+
+    def still(pid: int, started: int) -> process_facts.Process | None:
+        found = table.get(pid)
+        return found if pid > 1 and found is not None and found.started == started else None
+
+    def in_group(pid: int, started: int) -> bool:
+        found = still(pid, started)
+        return found is not None and found.pgid == pgid
+
+    root = still(*proven[0]) if proven else None
+    grouped = grouped and any(in_group(pid, started) for pid, started in [*proven, *seen])
+    if root is None and not grouped:
+        return None
+    me = os.getpid()
+    below: dict[int, int] = {}
+    if root is not None:
+        links = {pid: (p.ppid, "") for pid, p in table.items()}
+        below = {
+            pid: table[pid].started
+            for pid in process_facts.descendants(root.pid, links)
+            if pid != me
+        }
+    if grouped:
+        for pid, p in table.items():
+            if p.pgid == pgid and pid not in (root_pid, me) and pid not in below:
+                below[pid] = p.started
+    return below
 
 
 def _is_our_child(pid: int, expected_start: int | None = None) -> bool:
@@ -168,14 +222,35 @@ def _kill_escaped_children(
     *,
     pgid: int | None = None,
     root_pid: int | None = None,
+    root_start: int | None = None,
 ) -> None:
     """SIGKILL descendants that survived killpg (different PGID). Kills leaf-first.
 
-    After sweeping the tracked snapshot, performs a LIVE descendant scan of
-    *root_pid* and a process-group membership scan of *pgid* to catch MCP
-    servers that forked/setsid'd after the tracking snapshot was taken.
-    Preserves the deny-by-default ``_is_our_child`` recycle protection.
+    Each process is signalled only while it is still the one recorded with it: *child_pids* maps
+    each tracked pid to the start recorded when it was found. Besides those, what runs below
+    *root_pid* is swept while *root_pid* is still the process that started at *root_start*, and
+    what runs in group *pgid* while the root or a tracked process is still in it
+    (:func:`_tree_of`, read before any of these signals): MCP servers that forked after the
+    tracking snapshot. Once neither is shown, the pid and the group's number may name another
+    program's, so nothing more is scanned.
     """
+    live: dict[int, int] | None = None
+    if root_pid or pgid:
+        recorded = [(pid, started) for pid, started in child_pids.items() if started is not None]
+        live = _tree_of(root_pid, root_start, pgid, recorded)
+        if live is None:
+            # A root that has exited, with nothing left in its group, is the usual end of a kill;
+            # a root pid that runs another program now is a refusal worth a line in the log.
+            reused = root_pid is not None and process_facts.process(root_pid) is not None
+            logger.log(
+                logging.INFO if reused else logging.DEBUG,
+                "Did not scan below PID %s or in process group %s: neither is shown to be what "
+                "this session started any more (another program may have that number now), so "
+                "only the recorded processes were swept",
+                root_pid,
+                pgid,
+            )
+
     # Phase 1: kill tracked PIDs that are still alive (original behavior)
     for cpid in reversed(list(child_pids.keys())):
         try:
@@ -188,33 +263,14 @@ def _kill_escaped_children(
         except (ProcessLookupError, OSError):
             pass
 
-    # Phase 2: live descendant scan — catches processes spawned after snapshot
-    live_extra: set[int] = set()
-    if root_pid:
-        for p in _get_child_pids(root_pid):
-            if p not in child_pids:
-                live_extra.add(p)
-
-    # Phase 3: process-group membership scan — catches processes that stayed in
-    # our pgid but are not in the ppid tree (e.g. orphaned grandchildren)
-    if pgid:
+    if live is None:
+        return
+    # Leaf-first: the scan lists a parent before what it started.
+    for cpid in reversed(list(live)):
+        if child_pids.get(cpid) == live[cpid]:
+            continue  # swept above
         try:
-            out = subprocess_mod.check_output(
-                ["pgrep", "-g", str(pgid)], stderr=subprocess_mod.DEVNULL
-            )
-            for line in out.decode().split():
-                p = int(line.strip())
-                if p not in child_pids and p != root_pid:
-                    live_extra.add(p)
-        except Exception:
-            pass
-
-    # Kill live-scanned extras with _is_our_child guard (leaf-first by PID)
-    for cpid in sorted(live_extra, reverse=True):
-        try:
-            os.kill(cpid, 0)  # still alive?
-            start = _get_start_time(cpid)
-            if not _is_our_child(cpid, expected_start=start):
+            if not _is_our_child(cpid, expected_start=live[cpid]):
                 logger.debug("Skipping live-scanned PID %d — not an ACP/MCP process", cpid)
                 continue
             os.kill(cpid, signal.SIGKILL)
@@ -535,47 +591,66 @@ class AcpProcess:
                 except Exception:
                     pass
 
+        root_start = self._start_time
         # Snapshot child PIDs before killing — children in a different process
         # group survive killpg. Merge stored (from init, catches reparented PIDs)
-        # with a fresh scan (catches children spawned after init).
-        fresh = _get_child_pids(pid)
+        # with what runs below the process and in its group now, read while the
+        # process is still the one started here (once it has exited, its pid and
+        # its group's number may name another program's).
         merged: dict[int, int | None] = dict(self._child_pids)
-        for p in fresh:
-            if p not in merged:
-                merged[p] = _get_start_time(p)
+        tracked = [(p, started) for p, started in merged.items() if started is not None]
+        merged.update(_tree_of(pid, root_start, pgid, tracked) or {})
 
-        # Use the recorded pgid (robust against ESRCH if the process already
-        # exited between our decision and the signal).
         if not force:
-            try:
-                if pgid:
-                    os.killpg(pgid, signal.SIGTERM)
-                else:
-                    os.killpg(os.getpgid(pid), signal.SIGTERM)  # type: ignore[arg-type]
-            except (ProcessLookupError, OSError):
-                pass
+            self._signal_group(signal.SIGTERM, merged)
             try:
                 await asyncio.wait_for(self._process.wait(), timeout=3.0)
-                _kill_escaped_children(merged, pgid=pgid, root_pid=pid)
+                _kill_escaped_children(merged, pgid=pgid, root_pid=pid, root_start=root_start)
                 return
             except asyncio.TimeoutError:
                 pass
         # Force kill
-        try:
-            if pgid:
-                os.killpg(pgid, signal.SIGKILL)
-            else:
-                os.killpg(os.getpgid(pid), signal.SIGKILL)  # type: ignore[arg-type]
-        except (ProcessLookupError, OSError):
-            try:
-                self._process.kill()
-            except (ProcessLookupError, OSError):
-                pass
-        _kill_escaped_children(merged, pgid=pgid, root_pid=pid)
+        self._signal_group(signal.SIGKILL, merged)
+        _kill_escaped_children(merged, pgid=pgid, root_pid=pid, root_start=root_start)
         try:
             await asyncio.wait_for(self._process.wait(), timeout=1.0)
         except asyncio.TimeoutError:
             logger.warning("PID %s did not exit after force kill", pid)
+
+    def _signal_group(self, sig: int, members: dict[int, int | None]) -> None:
+        """Send *sig* to the process group recorded at spawn while it is still this process's.
+
+        The group is still this process's while one process recorded with its start (the process
+        itself, or one of *members*) still runs in it (``run_processes.group_still``). Otherwise
+        the number may name another program's group, so only the process itself is signalled,
+        through its own handle, which signals nothing once the process has been reaped. The
+        gateway's own group is never signalled.
+        """
+        from personalclaw import run_processes
+
+        pgid = self._pgid
+        seen = [(pid, started) for pid, started in members.items() if started is not None]
+        if self._pid and self._start_time is not None:
+            seen.append((self._pid, self._start_time))
+        if pgid and pgid != os.getpgrp() and run_processes.group_still(pgid, seen):
+            try:
+                os.killpg(pgid, sig)
+                return
+            except (ProcessLookupError, OSError):
+                pass
+        else:
+            logger.info(
+                "Process group %s is not shown to be PID %s's any more, so only the process "
+                "itself was signalled",
+                pgid,
+                self._pid,
+            )
+        if self._process is None:
+            return
+        try:
+            self._process.send_signal(sig)
+        except (ProcessLookupError, OSError):
+            pass
 
     def teardown(self) -> None:
         """Release process resources after it's dead: close pipes, unlink the

@@ -242,13 +242,7 @@ _OPERATOR_EXEMPT: dict[str, str] = {
     "acp/cli_resolve.py::provision_acp_adapter::subprocess.run": "operator: ACP adapter install",
     # ACP PID-tree host-fact probes (ps/proc reads, not spawns of agent code).
     "acp/transport.py::_direct_children::subprocess.check_output": "host-fact: child PID probe",
-    "acp/transport.py::_get_start_time::subprocess.check_output": (
-        "host-fact: process start-time probe"
-    ),
     "acp/transport.py::_is_our_child::subprocess.check_output": "host-fact: PID-recycle probe",
-    "acp/transport.py::_kill_escaped_children::subprocess.check_output": (
-        "host-fact: pgid membership scan for escaped children"
-    ),
     # Runner-catalog health probe — `<CLI> --version` and nothing else. The argv is
     # assembled ONLY from catalog data (the shipped runner_catalog.json or an operator's own
     # runners/<id>.json), never from a model or a turn, and it runs no agent code: it reads a

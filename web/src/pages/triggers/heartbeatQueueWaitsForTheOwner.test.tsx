@@ -14,6 +14,9 @@ const { API } = vi.hoisted(() => ({
   API: {
     heartbeatTasks: vi.fn(),
     allowHeartbeatTask: vi.fn(),
+    // The schedule's next runs (`NextRuns`), asked of a preview that never answers here: a failed
+    // one says so in an alert of its own, beside the one this panel is asked for.
+    previewSchedule: vi.fn(() => new Promise(() => {})),
     triggerHistory: vi.fn(() => Promise.resolve({ runs: [], total: 0, supported: true })),
     channels: vi.fn(() => Promise.resolve([])),
   },

@@ -72,6 +72,11 @@ from __future__ import annotations
 # row when its last raise site goes, for the same reason — a code nothing raises is a
 # contract that silently stopped existing, and that is what direction 2 catches.
 WF_ERROR_CODES: dict[str, str] = {
+    # ── workflows/service.py — the switch over every start ─────────────────
+    "WF_OFF": (
+        "No run starts: the workflow engine is switched off in Settings, or the settings that say "
+        "whether it is on can't be read. The message says which."
+    ),
     # ── workflows/validator.py — template-author authoring errors ──────────
     # The codes a workflow-template author can hit while validating a spec. Every one
     # is produced by `_add(res, code, message, path, severity)`, so the message quoted in

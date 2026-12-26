@@ -169,6 +169,10 @@ def publish(port: int, *, pid: int | None = None) -> None:
     per-home record (readable by a child whose environment was rebuilt). Both carry the
     same value from the same call, so they cannot drift.
 
+    The record also says when the gateway process started (``process_facts``), so
+    ``personalclaw stop`` can tell it from another program the system gives its pid once it
+    has exited. A start that cannot be read is left out, and then ``stop`` signals nothing.
+
     A non-positive *port* is a hard error rather than a silent no-op. A gateway that
     cannot say which socket it bound cannot tell its children either, and the old
     ``if self._dashboard_port:`` guard turned that into a refusal deferred to the first
@@ -179,8 +183,14 @@ def publish(port: int, *, pid: int | None = None) -> None:
             f"gateway_base.publish() needs the bound port, got {port!r}. A gateway that "
             "cannot name its own socket cannot address its children."
         )
+    from personalclaw import process_facts
+
     os.environ[PORT_ENV] = str(port)
-    record = {"port": port, "pid": int(pid if pid is not None else os.getpid())}
+    owner = int(pid if pid is not None else os.getpid())
+    record = {"port": port, "pid": owner}
+    found = process_facts.process(owner)
+    if found is not None:
+        record["started"] = found.started
     try:
         from personalclaw.atomic_write import atomic_json_write
 
@@ -209,6 +219,9 @@ class LiveGateway(NamedTuple):
 
     port: int
     pid: int
+    #: When the gateway process started, in the kernel's own count (``process_facts``), or
+    #: ``None`` when its record does not say.
+    started: int | None = None
 
 
 def live_gateway() -> LiveGateway | None:
@@ -223,7 +236,8 @@ def live_gateway() -> LiveGateway | None:
     listens on a port failed on every host without ``lsof``, the published image included.
     A live pid is still only a pid, and a crash leaves the record behind for the system to
     hand that pid to another program, so a caller that signals it confirms first what runs
-    under it (``process_facts.command_line``).
+    under it (``process_facts.command_line``) and that it started when the record says
+    (``started``).
     """
     try:
         raw = _runtime_path().read_text(encoding="utf-8")
@@ -233,12 +247,15 @@ def live_gateway() -> LiveGateway | None:
         record = json.loads(raw)
         port = int(record["port"])
         pid = int(record.get("pid", 0))
+        started = record.get("started")
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         logger.debug("ignoring malformed %s", RUNTIME_FILE)
         return None
     if port <= 0 or not pid_is_alive(pid):
         return None
-    return LiveGateway(port, pid)
+    if not isinstance(started, int) or isinstance(started, bool):
+        started = None
+    return LiveGateway(port, pid, started)
 
 
 def live_port() -> int | None:

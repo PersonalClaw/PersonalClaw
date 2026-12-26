@@ -192,7 +192,7 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
   /** A send owes its reply a reading when "Speak replies aloud" is on (`useChatVoice`). */
   oweSpokenReply: (sid: string) => void
 }) {
-  const { sessionRef, turns, setTurns, patchLastAssistant, dropTextRun, streamingRef, markStreaming, sayTurnEnded, turnSeqRef, stoppedTurnRef, takesSteersRef, setMissing, setSteered, followups, setFollowups, followupsNeed, setFollowupsNeed, checkWorkOffer, setCheckWorkOffer, sessionBindingRef, bindingToldRef, bindingNonce } = stream
+  const { sessionRef, turns, setTurns, patchLastAssistant, dropTextRun, streamingRef, markStreaming, sayTurnEnded, turnSeqRef, stoppedTurnRef, takesSteersRef, missing, setMissing, setSteered, followups, setFollowups, followupsNeed, setFollowupsNeed, checkWorkOffer, setCheckWorkOffer, sessionBindingRef, bindingToldRef, bindingNonce } = stream
   const data = useComposerData()
 
   // The project this chat scopes under. Seeded from the launch URL (?project=<id> from a
@@ -347,8 +347,9 @@ export function useChatComposer({ sessionId, navigate, seed, seedFromWidget = fa
   // Screen context. The HOST owns the display stream because it
   // also owns the header chip that must stay lit for the stream's whole life — a
   // composer-local stream could not keep a header indicator honest. Errors ride the
-  // composer's notice line rather than a second mechanism.
-  const screenShare = useScreenShare(sessionId ?? '', notice.showError)
+  // composer's notice line rather than a second mechanism. The page of a chat that no longer
+  // exists has no such chip (`MissingChat`), so the share ends with the chat.
+  const screenShare = useScreenShare(sessionId ?? '', notice.showError, missing)
   const [toast, setToast] = useState<string | null>(null)  // transient confirmation (brief/workspace-dir)
   // Upload rejection (oversize / upload failure) — a message the user must ACT on
   // (pick a smaller file), so it's dismissible-but-persistent, on a line of its own so a

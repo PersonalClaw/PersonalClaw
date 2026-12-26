@@ -377,6 +377,9 @@ async def start(
     """
     from personalclaw.approval_grants import ToolDecision
 
+    # Before the owner is asked to allow what can't start.
+    if (off := service.switched_off(supervisor, session_key)) is not None:
+        return off
     work = app_work.of_session(state, session_key)
     # Who asked for the turn that asks for the batch, when the owner did not: its run keeps that
     # as it was asked for, not as its session reads once she allows it (`lasting_work`).

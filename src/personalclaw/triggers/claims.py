@@ -37,7 +37,7 @@ hour through an automation's run woke to the reaper calling the run overdue, and
 hour to the claim reading as expired, so the next fire started a second run beside the first. A
 claim therefore also carries, from when it was taken, the two clocks the platform keeps since boot:
 one that stops while the machine sleeps (`time.monotonic()` on macOS and Linux alike) and one that
-counts sleep (`CLOCK_MONOTONIC` on macOS, `CLOCK_BOOTTIME` on Linux, containers included), with
+counts sleep (`CLOCK_MONOTONIC_RAW` on macOS, `CLOCK_BOOTTIME` on Linux, containers included), with
 when that boot began. A reader takes from the claim's wall-clock age the time the machine slept
 since (`_slept`): the advance of the clock that counts sleep less the advance of the one that
 doesn't. Neither clock moves when the wall clock is set, so a wall-clock step (an NTP correction,
@@ -79,14 +79,18 @@ def _clocks() -> tuple[float, float, float]:
 
     Both boot clocks are one clock for every process on a boot, and neither moves when the wall
     clock is set. The awake clock is ``time.monotonic()`` (``mach_absolute_time`` on macOS,
-    ``CLOCK_MONOTONIC`` on Linux); the one that counts sleep is ``CLOCK_MONOTONIC`` on macOS and
-    ``CLOCK_BOOTTIME`` on Linux. ``since_boot`` is 0 where the platform keeps no such clock, and
-    then no claim is aged by awake time.
+    ``CLOCK_MONOTONIC`` on Linux); the one that counts sleep is ``CLOCK_MONOTONIC_RAW`` on macOS
+    and ``CLOCK_BOOTTIME`` on Linux. The two run at one rate, so what one gains on the other is
+    sleep: macOS's ``CLOCK_MONOTONIC`` counts sleep too, but it follows the corrections of the wall
+    clock's rate, which the awake clock there does not, and it can fall behind it.
+
+    ``since_boot`` is 0 where the platform keeps no such clock, and then no claim is aged by awake
+    time.
     """
     wall = time.time()
     awake = time.monotonic()
     if sys.platform == "darwin":
-        counts_sleep = getattr(time, "CLOCK_MONOTONIC", None)
+        counts_sleep = getattr(time, "CLOCK_MONOTONIC_RAW", None)
     elif sys.platform.startswith("linux"):
         counts_sleep = getattr(time, "CLOCK_BOOTTIME", None)
     else:

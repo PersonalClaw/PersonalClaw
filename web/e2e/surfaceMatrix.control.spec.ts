@@ -260,6 +260,159 @@ for (const theme of THEMES) test.describe(`the UI quality check reports every pl
     expect(failed).toContain('probe-restless')
   })
 
+  // Two looks at the controls can agree on a page that is not at rest, in three ways, and each is
+  // planted here (#6676). The first: the page does not have the width yet. It hears of a new size on
+  // its own time, after `setViewportSize` has answered. Planted: a page that hears of each size
+  // 800 ms late, with a control that is 48 px up to 768 px and 40 px above. Read in the old layout it
+  // is under 44 px at 768. A page that never takes a size fails the row, naming both sizes.
+  const plantByWidth = (page: Page) =>
+    page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = [
+        '#probe-by-width { position: fixed; left: 0; bottom: 0; z-index: 2147483647; width: 40px; height: 40px }',
+        '@media (max-width: 768px) { #probe-by-width { width: 48px; height: 48px } }',
+      ].join('\n')
+      const b = document.createElement('button')
+      b.id = 'probe-by-width'
+      b.tabIndex = -1
+      b.textContent = 'probe-by-width'
+      document.head.append(style)
+      document.body.append(b)
+    })
+
+  test(`a width is read only once the page itself reports it (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await plantByWidth(page)
+    const setNow = page.setViewportSize.bind(page)
+    page.setViewportSize = async (size) => { setTimeout(() => void setNow(size).catch(() => undefined), 800) }
+    const at = await targetsAt(page, { where: `#/dashboard (${theme}, a late width)`, theme, kind: 'route', route: 'dashboard' })
+    for (const w of COMPACT_WIDTHS) expect(at(w), `the control in the layout of ${w} px`).not.toContain('probe-by-width')
+  })
+
+  test(`a page that never takes its new width fails the row, naming both sizes (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    page.setViewportSize = async () => {}
+    const where = `#/dashboard (${theme}, a deaf page)`
+    const failed = await targetsAt(page, { where, theme, kind: 'route', route: 'dashboard' }).then(
+      () => null,
+      (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    )
+    expect(failed, 'a page that never takes the width fails').not.toBeNull()
+    expect(failed).toContain(`${where} at 1440px: the page did not take its new size`)
+    expect(failed).toContain('asked for 1440x900, it reports 1280x720')
+  })
+
+  // The second: the page has the width, and its answer still waits its turn, so everything stands
+  // still until it comes. Planted: a control that a new width leaves at 40 px until a render of 120
+  // slices of 5 ms is done, as React works through a large one, and that then takes its 48 px.
+  test(`a control that answers a new width late is read after its answer (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await page.evaluate(() => {
+      const b = document.createElement('button')
+      b.tabIndex = -1
+      b.textContent = 'probe-answers-late'
+      b.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2147483647;width:48px;height:48px'
+      const turn = new MessageChannel()
+      let slices = 0
+      turn.port1.onmessage = () => {
+        const until = performance.now() + 5
+        while (performance.now() < until) { /* one slice of the render */ }
+        slices -= 1
+        if (slices > 0) turn.port2.postMessage(null)
+        else b.style.width = '48px'
+      }
+      window.addEventListener('resize', () => {
+        b.style.width = '40px'
+        slices = 120
+        turn.port2.postMessage(null)
+      })
+      document.body.append(b)
+    })
+    const at = await targetsAt(page, { where: `#/dashboard (${theme}, a late answer)`, theme, kind: 'route', route: 'dashboard' })
+    for (const w of COMPACT_WIDTHS) expect(at(w), `the control after its answer at ${w} px`).not.toContain('probe-answers-late')
+  })
+
+  // The third: the controls are mid-swing, at a point where a spring hardly moves. Planted: a control
+  // that swings within half a pixel of 38 px for 1.5 s after each resize, so any two looks round to
+  // the same box, and then rests at 48 px.
+  test(`a control caught mid-swing at a turning point is read at rest (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await page.evaluate(() => {
+      const b = document.createElement('button')
+      b.tabIndex = -1
+      b.textContent = 'probe-mid-swing'
+      b.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2147483647;width:48px;height:48px'
+      let start = 0
+      const swing = () => {
+        const t = performance.now() - start
+        b.style.width = t < 1500 ? `${38 + 0.4 * Math.sin(t / 30)}px` : '48px'
+        if (t < 1500) requestAnimationFrame(swing)
+      }
+      window.addEventListener('resize', () => {
+        start = performance.now()
+        requestAnimationFrame(swing)
+      })
+      document.body.append(b)
+    })
+    const at = await targetsAt(page, { where: `#/dashboard (${theme}, mid-swing)`, theme, kind: 'route', route: 'dashboard' })
+    for (const w of COMPACT_WIDTHS) expect(at(w), `the control at rest at ${w} px`).not.toContain('probe-mid-swing')
+  })
+
+  // And being at rest says nothing about the next moment. Planted: a 48 px control that drops to 80%
+  // and grows back over 600 ms, once at each width, starting as the targets are read: only that read
+  // asks a control for its label. That read does not count, and the one at rest does.
+  test(`a move that starts as a width is read is waited out, not measured (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await page.evaluate(() => {
+      const b = document.createElement('button')
+      b.tabIndex = -1
+      b.textContent = 'probe-starting'
+      b.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2147483647;width:48px;height:48px'
+      let armed = false
+      window.addEventListener('resize', () => { armed = true })
+      b.closest = ((selector: string) => {
+        if (armed) {
+          armed = false
+          b.animate([{ transform: 'scale(0.8)' }, { transform: 'scale(1)' }], 600)
+        }
+        return Element.prototype.closest.call(b, selector)
+      }) as typeof b.closest
+      document.body.append(b)
+    })
+    const at = await targetsAt(page, { where: `#/dashboard (${theme}, a move at the read)`, theme, kind: 'route', route: 'dashboard' })
+    for (const w of COMPACT_WIDTHS) expect(at(w), `the control at rest at ${w} px`).not.toContain('probe-starting')
+  })
+
+  // A control may move by less than a pixel without end. Its page never comes to rest, and two looks
+  // see nothing move. Asking for rest must not fail such a row: two looks that agree decide, as they
+  // did before rest was asked for, and the row says so in a note. Planted: a control that swings
+  // within half a pixel of 38 px for ever, which each compact width still reports as under 44.
+  test(`a control that swings by less than a pixel without end is measured and noted, and fails no wait (${theme})`, async ({ page }) => {
+    await loadClean(page, theme)
+    await page.evaluate(() => {
+      const b = document.createElement('button')
+      b.tabIndex = -1
+      b.textContent = 'probe-swinging'
+      b.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2147483647;width:38px;height:48px'
+      const swing = () => {
+        b.style.width = `${38 + 0.4 * Math.sin(performance.now() / 30)}px`
+        requestAnimationFrame(swing)
+      }
+      requestAnimationFrame(swing)
+      document.body.append(b)
+    })
+    const where = `#/dashboard (${theme}, swinging without end)`
+    const notes: string[] = []
+    const at = await targetsAt(page, { where, theme, kind: 'route', route: 'dashboard', note: (text) => { notes.push(text) } })
+    for (const w of COMPACT_WIDTHS) {
+      expect(at(w), `the swinging control at ${w} px`).toContain('probe-swinging')
+      expect(notes, `the note on ${w} px`).toContainEqual(
+        expect.stringContaining(`${where} at ${w}px: the page did not come to rest`),
+      )
+    }
+    expect(notes.join('\n'), 'the notes name the control that moved').toContain('probe-swinging')
+  })
+
   // An opened window, and the page after the keyboard walk, are read once they hold still, not a
   // fixed beat later (#5851). A beat covered a fade that moves no box only by luck: Settings'
   // opened windows fade in, and a fade read half done is a lower contrast than the one a user

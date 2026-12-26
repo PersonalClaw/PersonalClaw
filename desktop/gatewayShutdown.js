@@ -50,6 +50,8 @@ const DEFAULT_KILL_GRACE_MS = 2000;
  * beat in which a well-behaved child finishes flushing.
  */
 const DEFAULT_SWEEP_MS = 500;
+/** The most one read of the process table may hold the quit. */
+const READ_MEMBERS_MS = 1000;
 
 /**
  * Outcomes, all terminal:
@@ -85,6 +87,34 @@ function defaultReadPgid(pid) {
 }
 
 /**
+ * Who is in process group *pgid* now, as a Map of pid to when it started, or `null` when that
+ * cannot be read.
+ *
+ * Once a process or a group is gone, the system may give its number to any other program, so the
+ * number alone never says whose it is; the start does. One `ps` call reads both for everyone, and
+ * a read that prints nothing is no answer, never "nobody is there".
+ */
+function defaultReadMembers(pgid) {
+  try {
+    const { execFileSync } = require("child_process");
+    const out = execFileSync("ps", ["-A", "-o", "pid=,pgid=,lstart="], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: READ_MEMBERS_MS,
+    });
+    if (!out.trim()) return null;
+    const members = new Map();
+    for (const line of out.split("\n")) {
+      const [pid, group, ...started] = line.trim().split(/\s+/);
+      if (Number(group) === pgid && started.length > 0) members.set(Number(pid), started.join(" "));
+    }
+    return members;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Stop a spawned gateway and RESOLVE ONLY once its fate is known.
  *
  * @param {object} opts
@@ -100,6 +130,8 @@ function defaultReadPgid(pid) {
  *   group, because otherwise the negative pid would target the app's own group.
  * @param {number} [opts.sweepMs] post-exit window before the group residue is killed
  * @param {(pid: number) => number|null} [opts.readPgid] injectable for tests
+ * @param {(pgid: number) => Map<number, string>|null} [opts.readMembers] injectable; who is in
+ *   the group and when each started, read before a group is swept
  * @param {(pid: number, sig: string|number) => void} [opts.killPid] injectable; used
  *   ONLY for group signals, so a test can prove the sign of the pid it was handed
  * @returns {Promise<{outcome: string, code: number|null, signal: string|null,
@@ -115,6 +147,7 @@ function shutdownGateway({
   killGroup = false,
   sweepMs = DEFAULT_SWEEP_MS,
   readPgid = defaultReadPgid,
+  readMembers = defaultReadMembers,
   killPid = (pid, sig) => process.kill(pid, sig),
 } = {}) {
   if (!child)
@@ -173,6 +206,22 @@ function shutdownGateway({
     }
   }
 
+  // The gateway's own processes, each with its start. Until the gateway is reaped its pid is taken,
+  // so the group with that number is its own; after that, only a process noted here shows it still
+  // is, because a group's number is not given out again while any member is left.
+  let noted = null;
+  const noteMembers = () => {
+    noted = readMembers(child.pid) ?? noted;
+  };
+  /** Whether the group is still the gateway's. Everyone in it is then noted as its own. */
+  const groupIsStillOurs = () => {
+    const now = readMembers(child.pid);
+    if (!now || !noted) return false;
+    const ours = [...noted].some(([pid, started]) => now.get(pid) === started);
+    if (ours) noted = now;
+    return ours;
+  };
+
   return new Promise((resolve) => {
     let settled = false;
     let escalated = false;
@@ -216,14 +265,27 @@ function shutdownGateway({
         log("gateway process group emptied on SIGTERM — no residue to sweep");
         return finish(outcome, code ?? null, signal ?? null);
       }
+      // Something answers under the gateway's number. The gateway is reaped, so that may be another
+      // program's group by now: it is swept only while a process of the gateway's own is in it.
+      if (!groupIsStillOurs()) {
+        log(
+          "no process of the gateway's own is shown to be in its group any more — not swept; " +
+            "one it started while stopping may still be running"
+        );
+        return finish(outcome, code ?? null, signal ?? null);
+      }
       log("gateway exited but its process group still has members — sweeping");
       sweepTimer = setTimeoutFn(() => {
         let groupSwept = false;
         try {
-          killPid(-child.pid, "SIGKILL");
-          // No ESRCH means the group still had members: there WAS residue.
-          groupSwept = true;
-          log("swept residual members of the gateway's process group (SIGKILL)");
+          if (groupIsStillOurs()) {
+            killPid(-child.pid, "SIGKILL");
+            // No ESRCH means the group still had members: there WAS residue.
+            groupSwept = true;
+            log("swept residual members of the gateway's process group (SIGKILL)");
+          } else {
+            log("no process of the gateway's own is left in its group — not swept");
+          }
         } catch {
           log("residual group members exited on their own during the sweep window");
         }
@@ -236,8 +298,10 @@ function shutdownGateway({
       try {
         // The negative pid is the whole point of the group path — and is only ever
         // reached once `readPgid` confirmed the child leads its own group.
-        if (groupTarget) killPid(-child.pid, sig);
-        else child.kill(sig);
+        if (groupTarget) {
+          noteMembers();
+          killPid(-child.pid, sig);
+        } else child.kill(sig);
         return true;
       } catch (err) {
         log(`gateway ${sig} could not be delivered: ${err.message}`);
@@ -273,5 +337,6 @@ module.exports = {
   DEFAULT_GRACE_MS,
   DEFAULT_KILL_GRACE_MS,
   DEFAULT_SWEEP_MS,
+  defaultReadMembers,
   defaultReadPgid,
 };

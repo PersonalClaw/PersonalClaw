@@ -26,11 +26,10 @@ def sigkill_session(sessions: SessionManager, session_key: str) -> None:
     """
     try:
         from personalclaw.acp.client import (
-            _get_child_pids,
-            _get_start_time,
             _is_our_child,
             _kill_escaped_children,
         )
+        from personalclaw.acp.transport import _tree_of
 
         session = sessions._sessions.get(session_key)
         if not session:
@@ -40,26 +39,21 @@ def sigkill_session(sessions: SessionManager, session_key: str) -> None:
         pid = raw_pid if isinstance(raw_pid, int) else None
         if not pid:
             return
-        # Snapshot child tree before killing — children in different
-        # PGIDs survive killpg.
         raw_children = getattr(client, "_child_pids", None)
-        child_pids: dict[int, int | None] = (
-            dict(raw_children) if isinstance(raw_children, dict) else {}
-        )
-        for p in _get_child_pids(pid):
-            if p not in child_pids:
-                child_pids[p] = _get_start_time(p)
+        stored: dict[int, int | None] = dict(raw_children) if isinstance(raw_children, dict) else {}
         # Validate PID hasn't been recycled before killing.
         original_start = getattr(client, "_start_time", None)
         if original_start is None:
-            logger.debug("Reaper: PID %d already dead for %s", pid, session_key)
-            _kill_escaped_children(child_pids)
+            # Nothing shows whose the pid is now, so nothing below it is read.
+            logger.debug("Reaper: no start recorded for PID %d of %s", pid, session_key)
+            _kill_escaped_children(stored)
             return
         if not _is_our_child(pid, expected_start=original_start):
             logger.warning("Reaper: PID %d recycled for %s, skipping killpg", pid, session_key)
-            stored = dict(raw_children) if isinstance(raw_children, dict) else {}
             _kill_escaped_children(stored)
             return
+        # Read what runs below it before killing — children in different PGIDs survive killpg.
+        child_pids = {**stored, **(_tree_of(pid, original_start) or {})}
         # Kill the entire process group first
         logger.warning(
             "Reaper: killpg for PID %d (%d children) for %s",

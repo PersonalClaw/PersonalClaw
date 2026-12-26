@@ -430,6 +430,20 @@ Settings → Updates still checks once when you press it, and `personalclaw upda
 when you run it by hand. This is a separate switch from `updates.auto`: one governs whether
 PersonalClaw *looks*, the other whether it *installs*.
 
+### Upgrading to stops that check when a process started
+
+`personalclaw stop`, the kill of a chat's agent CLI and the gateway's clean-up of leftover agents
+now signal a process id only while its process started when PersonalClaw recorded it, so another
+program the system has given that id since is left running.
+
+Earlier releases did not record when the gateway started, so `personalclaw stop` and
+`personalclaw restart` refuse, once, a gateway that was started outside a service before the
+update. Stop it with Ctrl-C in its terminal. One that runs in the background, as after
+`personalclaw restart`, has no terminal: the refusal names its process id, so check that it is
+the gateway with `ps -fp <pid>`, then end it with `kill <pid>`. Then start the gateway again;
+from then on its record says when it started. A gateway that `personalclaw service`, the desktop
+app or a container runs is stopped as before.
+
 ### Upgrading to commands that print only what they make
 
 From 0.3.9 a command's stdout is only what it makes, the same at a terminal and in a pipe, and

@@ -34,7 +34,7 @@ from typing import IO
 
 import pytest
 
-from personalclaw import cli_server, gateway_base, self_update, tmux_substrate
+from personalclaw import cli_server, gateway_base, process_facts, self_update, tmux_substrate
 
 #: How long a start may take to say it serves, or to exit.
 _WAIT_SECS = 60.0
@@ -365,9 +365,12 @@ def test_a_dead_record_does_not_block_a_start(world: _World, whose: str) -> None
     pid, port = started.serving()
 
     assert pid == started.pid
+    running = process_facts.process(pid)
+    assert running is not None
     assert json.loads((home / gateway_base.RUNTIME_FILE).read_text("utf-8")) == {
         "port": port,
         "pid": pid,
+        "started": running.started,
     }
 
 

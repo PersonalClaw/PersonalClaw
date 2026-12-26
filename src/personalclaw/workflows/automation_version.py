@@ -407,6 +407,17 @@ def _chain(
     return None, "", passed
 
 
+def for_a_run_under_way(session_key: str, *, state: Any = None) -> bool:
+    """Whether the work of *session_key* is done for a run that hasn't ended: a step's own, an
+    agent's that a step started, or a subagent's of that agent. Told from what the gateway recorded
+    of them (:func:`_chain`), never from what a request says of itself."""
+    from personalclaw.workflows.models import TERMINAL_RUN_STATUSES
+
+    _bound, _why, passed = _chain(session_key, state=state)
+    runs = [_run_named(run_id) for run_id in passed]
+    return any(run is not None and run.status not in TERMINAL_RUN_STATUSES for run in runs)
+
+
 def _started_for(run: Any) -> str:
     """The session the run *run* was started for (``origin.session_key``), or ``""``."""
     return str(getattr(getattr(run, "origin", None), "session_key", "") or "")

@@ -632,15 +632,19 @@ class TestProfilePersistenceAndReuse:
             "last_login_at",
             "session_valid_until",
             "auth_state",
+            "sign_in_page_met",
         }
 
     def test_a_completed_run_records_the_login_it_observed(self, monkeypatch):
-        """Its own definition of "authenticated": the run completed, so the session works.
+        """Its own definition of "authenticated": a run met this site's sign-in page, and a later
+        one completed, so the session works. A completed run on a site that asked nobody to sign
+        in records nothing: that is any public page, and the next run would ask for a login there.
 
         This is `record_login`'s production caller — without it the mechanism would ship inert and
         the user would be re-prompted on every single run.
         """
         import personalclaw.action_providers.browse_provider as bp
+        from personalclaw.browse.handoff import SESSION_NEEDED, note_sign_in_page
         from personalclaw.browse.loop import BrowseLoopResult
 
         async def _fake_loop(**kwargs):
@@ -653,12 +657,16 @@ class TestProfilePersistenceAndReuse:
             lambda self, cfg, ctx, cdp_url: _done((object(), object(), None)),
         )
         assert session_state(HOME_URL) == SESSION_ABSENT
-        result = _run(
-            BrowseActionProvider().execute(
-                {"goal": "read the balance", "start_url": HOME_URL, "cdp_url": "ws://x"},
-                ActionContext(event="e"),
-            )
-        )
+        config = {"goal": "read the balance", "start_url": HOME_URL, "cdp_url": "ws://x"}
+        result = _run(BrowseActionProvider().execute(config, ActionContext(event="e")))
+        assert result.success and result.outcome == ""
+        assert session_state(HOME_URL) == SESSION_ABSENT, "a public page was recorded as a login"
+
+        note_sign_in_page(HOME_URL)
+        assert session_state(HOME_URL) == SESSION_NEEDED
+        answered = ActionContext(event="e")
+        object.__setattr__(answered, "answer", "I have signed in")
+        result = _run(BrowseActionProvider().execute(config, answered))
         assert result.success and result.outcome == ""
         assert session_state(HOME_URL) == SESSION_FRESH, "record_login has no production caller"
 

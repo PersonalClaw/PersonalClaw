@@ -21,6 +21,10 @@ Each sentence names what is missing — the app and its action, or the secret by
 a value, then what to do. It does not say that the run did not happen: every surface that shows it
 does (the history's `refused`, the notice's "<name> did not run", the chat's "did not run:").
 
+An action that starts a workflow is refused the same way while the workflow engine is switched off
+or isn't running (:func:`engine_refusal`). As a failed run it would count toward the pause, and the
+automation would stay paused once the engine is there again.
+
 The app is known when it registered the action in this process
 (`action_providers.registry.action_origin`), which an enable does; for an action no app registered
 here (a gateway started since the app went, or one whose apps have not started) the sentence says
@@ -36,6 +40,38 @@ logger = logging.getLogger(__name__)
 
 #: Why a trigger that names no action did not run.
 NO_ACTION = "It has no action. Choose what it runs on the Triggers page, or delete it."
+
+#: Why no workflow starts while the engine is switched on and isn't there: PersonalClaw started
+#: while it was off.
+NO_ENGINE = "The workflow engine isn't running, so this can't start. Restart PersonalClaw."
+
+#: The actions that start a run on the workflow engine: Run workflow, and the Self-QA watch, which
+#: starts one for the new commits it finds.
+_STARTS_A_WORKFLOW = frozenset({"run-workflow", "selfqa-commit-watch"})
+
+
+def engine_refusal(provider: str) -> str:
+    """Why a run whose action *provider* starts a workflow can't start one now, or ``""`` when it
+    can and for every other action: the workflow engine is switched off
+    (`workflows.settings.why_no_run_starts`), or it isn't running.
+
+    Asked before the action runs, so nothing it does on the way to its start is done either."""
+    if provider not in _STARTS_A_WORKFLOW:
+        return ""
+    from personalclaw.action_providers.services import get_action_services
+    from personalclaw.workflows.settings import why_no_run_starts
+
+    services = get_action_services()
+    engine = getattr(services, "workflows", None)
+    if off := why_no_run_starts(engine):
+        return off
+    return NO_ENGINE if services is not None and engine is None else ""
+
+
+def before_its_action(provider: str) -> str:
+    """Why a run can't go on before its action *provider* is even looked up, or ``""``: its trigger
+    names none, or it starts a workflow and the workflow engine takes none now."""
+    return engine_refusal(provider) if provider else NO_ACTION
 
 
 def missing_action(provider: str) -> str:

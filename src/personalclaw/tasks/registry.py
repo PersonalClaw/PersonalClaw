@@ -253,6 +253,15 @@ async def collect_tasks(
     return all_tasks, truncated
 
 
+async def own_tasks(project: str) -> list[Task]:
+    """The tasks of *project* in our own store. An error arrives here, where :func:`collect_tasks`
+    passes over a provider that can't be read: whoever deletes the project has to know."""
+    tasks, _ = await _collect_from(
+        _resolve_one("native"), status=None, assignee=None, project=project
+    )
+    return tasks
+
+
 async def list_all_tasks(
     status: str | None = None,
     assignee: str | None = None,

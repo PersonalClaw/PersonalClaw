@@ -196,8 +196,13 @@ async def drain(workflow_name: str, supervisor: Any) -> str | None:
        tick loop has written RUNNING, which is when `active_runs()` still reads empty.
     3. The active re-check INSIDE the lock, so a run adopted between the caller's decision
        and this call is seen.
+
+    While the workflow engine is switched off it launches nothing, and the start stays in line:
+    the first call after it is on again launches it.
     """
-    if not workflow_name or supervisor is None:
+    from personalclaw.workflows.settings import why_no_run_starts
+
+    if not workflow_name or supervisor is None or why_no_run_starts(supervisor):
         return None
     with single_flight(f"workflow-overlap-drain:{workflow_name}") as acquired:
         if not acquired:
