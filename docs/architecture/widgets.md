@@ -21,6 +21,8 @@ is on an opaque origin and has no way to name the parent.
 | `widget-error` | `message: string` | the child failed to render (used by the React harness's error boundary) — surfaced inline instead of a blank frame. |
 | `widget-edit-values` | `values: Record<string,string>` | the child's answer to `__edit_mode_read_keys`: the CURRENT computed value of each requested custom property. This is what an EDITMODE Save writes — never the rail's own state. Keys must be custom-property names; at most 32, each clipped to 200 chars. |
 | `widget-annotation` | `selector`, `tag`, `outerHTML`, `parentContext` | the child's host script reports a click on an element while annotate mode was on; the parent can't verify it, so it takes one only in annotate mode. The selector is derived in the child (`data-testid` → `id` → unique non-utility class chain → `nth-child` path); whitespace is collapsed and every field capped, so a smuggled newline cannot forge a second anchor line. An annotation with no selector is dropped. |
+| `widget-keep` | `changes: Record<string, string \| null>` | the names that changed in what a pinned widget keeps, `null` for one that is gone (see [What a pinned widget keeps](#what-a-pinned-widget-keeps)). Anything in it that is not text is left out, and one with more names than a full tile and one more is dropped. |
+| `widget-keep-report` | `stores`, `nameless`, `unkept`: booleans | what a pinned widget's frame says once it has loaded: its script used the storage, it has a field that nothing names, it has one that is never kept. It decides the line under the frame and nothing else. |
 
 Anything else — an unknown `type`, a missing or wrongly typed required field, a
 non-finite height, an empty `action` — is **dropped**. `payload` is deliberately not
@@ -205,6 +207,59 @@ escaped, so a title cannot close the quotes it is shown in; "Widget" when it has
 `widget-height` is applied at most once in 300 ms, and its `widget-error` is clipped to 200
 characters, named by the frame, and a repeat of the same one shown at most once in 5 s.
 
+## What a pinned widget keeps
+
+A sealed frame has no storage: nothing a person changes in a widget outlives it, and a script
+that asks for `localStorage` there gets an error. A tile on Home stores the changes for its
+widget, so they are there after a restart and in every client that opens the same Home. The
+same widget in a chat, or on its library page, keeps nothing.
+
+The frame's script (`keptValues.ts`) keeps two kinds of text, side by side:
+
+- **`localStorage`**, filled before the widget's own scripts run.
+- **its fields**: boxes, groups of choices, text fields, lists to pick from and editable regions
+  that are there once the widget's own load handlers have run. A field goes by its id, its name,
+  its label or the text beside it. One a script builds later is not kept: its id may stand for
+  another item by then. A field the widget draws again is followed when just one matches it, and
+  otherwise what was kept of it goes. A kept choice that a list no longer has stays kept until
+  the person picks another.
+
+**Never kept** is a field with `type="password"`, or with an `autocomplete` of `one-time-code`,
+`current-password`, `new-password` or one that starts with `cc-` (a card), and a file field. One
+that was such a field once stays out for good, also when a "show" button makes it text, and what
+was kept under its name goes. Two limits: a card or code field without that mark is text like any
+other and is kept, and so is such a text when a widget's own script stores it itself. Nothing can
+tell those from other text.
+
+Each change goes to the parent as `widget-keep`, with only the names that changed. The tile
+sends them to the gateway (`PUT /api/dashboard/widget-state/{view}`), a route no app is ever given
+(`OWNER_ONLY_API_PATHS`), whatever it declares: it holds a person's own text. The gateway joins
+them name by name, so two open clients each keep what the other changed; for the same name the
+later save wins.
+
+- A tile keeps at most 64 names and 32 KB. When it is full, names of fields the widget no longer
+  has go first. A text that still doesn't fit is not saved; the others are.
+- The frame shows every change at once, so while one isn't saved the tile says so under it, until
+  it is. A save that got no answer is tried again.
+- What waits when the page is hidden or closed is sent in a request that outlives it. When the
+  browser is killed, about the last half second can be lost.
+- A widget that goes on storing with nobody touching the page is saved less and less often, down
+  to once in ten seconds.
+- A change made in another client while the page is open is not drawn into it, so nothing moves
+  under the person's hands: the next load shows it.
+- A letter typed in the moment a frame is drawn again (the theme flips, a Refresh) is saved, but
+  that frame may not show it.
+
+The values are in the tile's record, so they go into every backup and to the person's other homes
+with a sync. Taking the tile off Home takes them out of the file. The gateway holds the last few
+removed tiles in memory for five minutes, and the notice's Undo
+(`POST /api/dashboard/widget-state/{view}/restore`) puts the whole record back; after a restart
+it can't, and says so. The values reach no chat turn, no list of views and no other frame.
+
+A change that a widget holds only in its own script (an item its script added to a list) is lost
+with the frame. A widget on Home that may hold one, or that has a field nothing names, says so
+under its frame, and that asking in the chat has it rewritten to keep them.
+
 ## Genui actions: dual payloads and the producer
 
 A `<widget kind="genui">` block renders in the HOST React tree, so its controls do not cross
@@ -279,6 +334,9 @@ is part of L0, agent-written UI cannot brick the app.
 | the surface-layer ceiling + safe mode | `web/src/ui/surfaces/layers.ts`, `personalclaw/surface_layers.py` |
 | the tile re-fire fence | `personalclaw/dashboard/tile_actions.py` |
 | the child document + its `isTrusted` gates | `web/src/ui/widget/widgetSrcdoc.ts` |
+| what a pinned widget keeps: the frame's storage and fields | `web/src/ui/widget/keptValues.ts` |
+| what a pinned widget keeps: reading, saving and the Undo | `web/src/pages/dashboard/tileKept.ts` |
+| what a pinned widget keeps: the tile's record | `personalclaw/dashboard/views_store.py` |
 | HTML widget host (chat, tile band) | `web/src/ui/widget/WidgetFrame.tsx` |
 | React widget host (height + errors only) | `web/src/ui/widget/ReactWidgetFrame.tsx` |
 | artifact-library preview host | `web/src/ui/content/renderers.tsx` |

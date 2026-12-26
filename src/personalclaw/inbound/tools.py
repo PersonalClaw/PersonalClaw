@@ -361,7 +361,9 @@ async def _status(arguments: dict, state: Any) -> str:
         try:
             from personalclaw.knowledge import get_knowledge_store
 
-            lines.append(f"knowledge items: {get_knowledge_store().get_stats().get('items', 0)}")
+            stats = get_knowledge_store().get_stats()
+            listed, indexed = stats.get("items", 0), stats.get("indexed_items", 0)
+            lines.append(f"knowledge items: {listed:,} listed, {indexed:,} indexed")
         except Exception:  # noqa: BLE001
             lines.append("knowledge: unavailable")
         return "\n".join(lines)

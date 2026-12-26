@@ -153,6 +153,73 @@ async def api_dashboard_view_tile_binding(request: web.Request) -> web.Response:
     return web.json_response({"tile": asdict(tile)})
 
 
+async def api_dashboard_view_tile_kept(request: web.Request) -> web.Response:
+    """GET .../widget-state/{view_id}?ref=… — what the widget in a pinned tile keeps.
+    PUT .../widget-state/{view_id} {ref, changes, page, number} — join what changed in it.
+
+    Both answer ``{"kept": {name: text}}``. A widget's sealed frame can call nothing, so the page
+    that draws it sends this for it. ``changes`` maps only the names that changed to their text,
+    or to ``null`` for one that is gone. ``page`` is an id the open page made for itself and
+    ``number`` counts its saves.
+    """
+    view_id = request.match_info["view_id"]
+    # HEAD is the GET's (aiohttp routes it to this handler).
+    reading = request.method in ("GET", "HEAD")
+    body = {} if reading else await json_object_body(request)
+    ref = str((request.query if reading else body).get("ref", "")).strip()
+    if not ref:
+        return web.json_response(
+            {"error": {"code": "tile_ref_required", "message": "ref is required"}}, status=400
+        )
+    try:
+        if reading:
+            return web.json_response({"kept": store.kept_tile_values(view_id, ref)})
+        page = require_string(body, "page")
+        changes, number = body.get("changes"), body.get("number")
+        if (
+            not isinstance(changes, dict)
+            or not all(v is None or isinstance(v, str) for v in changes.values())
+            or type(number) is not int
+            or number < 1
+            or len(page) > 64
+        ):
+            message = (
+                "changes must map each name to text or null, number must be a whole number "
+                "from 1, and page must be at most 64 characters"
+            )
+            return web.json_response(
+                {"error": {"code": "tile_changes_invalid", "message": message}}, status=400
+            )
+        kept = store.keep_tile_values(view_id, ref, changes, page=page, number=number)
+        return web.json_response({"kept": kept})
+    except store.TileRefused as exc:
+        return web.json_response({"error": {"code": exc.code, "message": str(exc)}}, status=409)
+    except store.ViewNotFoundError:
+        return web.json_response(
+            {"error": {"code": "tile_not_found", "message": "view or tile not found"}}, status=404
+        )
+
+
+async def api_dashboard_view_tile_restore(request: web.Request) -> web.Response:
+    """POST .../widget-state/{view_id}/restore {ref} — undo the removal of a tile.
+
+    It comes back whole, with what its widget kept, for a few minutes and until the gateway
+    restarts. A tile that is there already is left as it is, so the same Undo can be sent twice.
+    """
+    view_id = request.match_info["view_id"]
+    body = await json_object_body(request)
+    ref = require_string(body, "ref")
+    try:
+        store.restore_tile(view_id, ref)
+    except store.TileRefused as exc:
+        return web.json_response({"error": {"code": exc.code, "message": str(exc)}}, status=409)
+    except store.ViewNotFoundError:
+        return web.json_response(
+            {"error": {"code": "tile_not_found", "message": "view or tile not found"}}, status=404
+        )
+    return web.json_response({"ok": True})
+
+
 async def api_dashboard_view_tile_refresh(request: web.Request) -> web.Response:
     """POST .../tiles/refresh {ref, force?} — run one chatless refresh.
     GET  .../tiles/refresh?ref=… — the tile's newest ledger row.

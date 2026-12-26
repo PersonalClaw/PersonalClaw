@@ -52,6 +52,7 @@ vi.mock('../../lib/api', () => ({
       { id: 'overview', tiles: [{ ref: 'artifact:sales-view', order: 0, added_by: 'user' }] },
     ]),
     artifact: vi.fn(async () => ({ slug: 'sales-view', name: 'Sales', content: WIDGET_HTML })),
+    tileKept: vi.fn(async () => ({})),
     resolveTile: vi.fn(async () => ({})),
   },
 }))

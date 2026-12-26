@@ -12,11 +12,13 @@ from uuid import uuid4
 
 from personalclaw import memory_writes
 from personalclaw.instants import backfill_zone_less, utc_now_iso
+from personalclaw.knowledge import listing
 from personalclaw.knowledge.library_tables import LibraryTables
 from personalclaw.safety_flags import yes_or_no
 from personalclaw.sqlite_compat import FTS5_REMEDY, connect_shared, probe, sqlite3
 
 from .arrivals import fold_system_sources, repoint_moved_documents, system_source_id
+from .columns import add_column
 from .embedding_fingerprint import (
     FINGERPRINT_COLUMNS,
     ITEM_FRESH_PREDICATE,
@@ -1027,7 +1029,7 @@ class KnowledgeStore(LibraryTables):
                 pass
         for col, decl in self._NEW_ITEM_COLUMNS:
             if col not in cols:
-                self.db.execute(f"ALTER TABLE items ADD COLUMN {col} {decl}")
+                add_column(self.db, "items", f"{col} {decl}")
         # The logical-key index is created HERE rather than in the schema block, because
         # that block runs before `_migrate` adds the column — a CREATE INDEX there fails on a
         # fresh db and silently no-ops on an upgraded one. Creating it after the ALTERs is the
@@ -1116,7 +1118,7 @@ class KnowledgeStore(LibraryTables):
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(chunks)").fetchall()}
         for col, decl in FINGERPRINT_COLUMNS:
             if col not in cols:
-                self.db.execute(f"ALTER TABLE chunks ADD COLUMN {col} {decl}")
+                add_column(self.db, "chunks", f"{col} {decl}")
 
     #: The catch-all line an ingest wrote on an item whose steps were only skipped, before each
     #: step recorded its own outcome. Matched to its end: it was always the last clause.
@@ -1331,29 +1333,32 @@ class KnowledgeStore(LibraryTables):
     def _migrate_sources(self) -> None:
         """The WatchedSource store, added idempotently.
 
-        Three tables + two item columns, all ``IF NOT EXISTS`` / column-presence guarded
+        Four tables + three item columns, all ``IF NOT EXISTS`` / column-presence guarded
         (knowledge.db has no schema-version counter — this matches `_init_schema`'s and
         `_migrate_tags_to_rows`'s idempotence discipline). ``source_seen`` carries the
         ``UNIQUE(source_id, guid)`` novelty gate; the twin index on ``items(source_id,
         guid)`` makes the same key queryable on the item itself (cross-feed dedupe reads
         it) and rejects a second item for one sighting even if a caller
-        bypasses the seen-set."""
+        bypasses the seen-set. ``items.source_listed`` and ``removed_sources`` keep the Library's
+        listing of what a removed source brought in (`listing.stamp_removed_source`)."""
         item_cols = {r[1] for r in self.db.execute("PRAGMA table_info(items)").fetchall()}
         # A source item's origin identity. Nullable so every native/imported row
         # (source_id/guid both NULL) stays valid — the partial UNIQUE index below only
         # binds rows that actually carry both.
         if "source_id" not in item_cols:
-            self.db.execute("ALTER TABLE items ADD COLUMN source_id TEXT")
+            add_column(self.db, "items", "source_id TEXT")
         if "guid" not in item_cols:
-            self.db.execute("ALTER TABLE items ADD COLUMN guid TEXT")
+            add_column(self.db, "items", "guid TEXT")
+        if "source_listed" not in item_cols:
+            add_column(self.db, "items", "source_listed INTEGER")
         src_cols = {r[1] for r in self.db.execute("PRAGMA table_info(sources)").fetchall()}
         if src_cols and "last_escalations" not in src_cols:
             # Added after `sources` shipped, so it is a guarded ALTER rather than a DDL edit
             # (knowledge.db has no schema-version counter — same idempotence discipline as the
             # item columns above). The CREATE below carries it for a fresh database.
-            self.db.execute(
-                "ALTER TABLE sources ADD COLUMN last_escalations TEXT NOT NULL DEFAULT '[]'"
-            )
+            add_column(self.db, "sources", "last_escalations TEXT NOT NULL DEFAULT '[]'")
+        if src_cols and "listed" not in src_cols:
+            add_column(self.db, "sources", "listed INTEGER")
         self.db.executescript("""
             -- A WatchedSource: user-library configuration, not harness state, so it
             -- lives here in knowledge.db beside the items it produces. `spec`/`budget` are
@@ -1381,7 +1386,8 @@ class KnowledgeStore(LibraryTables):
                 -- can see is indistinguishable from a cheap poll. JSON array of strings.
                 last_escalations TEXT NOT NULL DEFAULT '[]',
                 created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                listed INTEGER
             );
 
             CREATE INDEX IF NOT EXISTS idx_sources_enabled ON sources(enabled);
@@ -1424,6 +1430,7 @@ class KnowledgeStore(LibraryTables):
                 ON items(url)
                 WHERE source_id IS NOT NULL;
         """)
+        self.db.execute(listing.REMOVED_SOURCES_DDL)
         # A watched folder keeps each of its files as the kind it is, so its row states no item
         # type (``create_source``). One an earlier version saved stated the type its notes were
         # made as, which nothing reads now; cleared, so every folder's row reads the same.
@@ -1450,6 +1457,7 @@ class KnowledgeStore(LibraryTables):
         item_type: str = "",
         enabled: bool = True,
         created_by: str = "user",
+        listed: bool | None = None,
     ) -> str:
         """Persist a WatchedSource row and return its ``src-<8hex>`` id, or, for a source
         the system makes, its provider's id (:func:`system_source_id`).
@@ -1457,13 +1465,14 @@ class KnowledgeStore(LibraryTables):
         ``item_type`` is the kind of item each of the source's sightings becomes, for a source
         whose sightings carry their text (a feed's entries, a page's); ``""`` states none, and
         the engine makes such a sighting a bookmark. A watched folder states none: its
-        sightings are files, each kept as the kind it is."""
+        sightings are files, each kept as the kind it is. ``listed`` says whether the Library
+        lists what it brings in; ``None`` leaves that to its kind."""
         sid = system_source_id(provider) if created_by == "system" else f"src-{uuid4().hex[:8]}"
         now = utc_now_iso()
         self.db.execute(
             "INSERT INTO sources (id, name, provider, kind, spec, enrichment, "
             "poll_interval_secs, budget, item_type, enabled, created_by, "
-            "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "created_at, updated_at, listed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 sid,
                 name,
@@ -1478,6 +1487,7 @@ class KnowledgeStore(LibraryTables):
                 created_by,
                 now,
                 now,
+                listing.listed_column(listed),
             ),
         )
         self.db.commit()
@@ -1498,6 +1508,7 @@ class KnowledgeStore(LibraryTables):
             parsed = []
         d["last_escalations"] = [str(x) for x in parsed] if isinstance(parsed, list) else []
         d["enabled"] = bool(d.get("enabled"))
+        d["listed"] = None if d.get("listed") is None else bool(d["listed"])
         return d
 
     def get_source(self, source_id: str) -> dict | None:
@@ -1507,10 +1518,16 @@ class KnowledgeStore(LibraryTables):
     def delete_source(self, source_id: str) -> bool:
         """Remove a source and what it keeps to poll (its cursor and the guids it has seen, by
         their foreign keys). Every item it added stays: an item's ``source_id`` then names a
-        source that is gone, as an item a merge brought in can. Answers whether it was there."""
-        cur = self.db.execute("DELETE FROM sources WHERE id = ?", (source_id,))
-        self.db.commit()
-        return cur.rowcount > 0
+        source that is gone, as an item a merge brought in can. Each of those items keeps the
+        Library's answer for it, stamped in the same transaction as the delete
+        (`listing.stamp_removed_source`). Answers whether it was there."""
+        with self.db.transaction():
+            row = self.db.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+            if row is None:
+                return False
+            listing.stamp_removed_source(self.db, self._serialize_source(row))
+            self.db.execute("DELETE FROM sources WHERE id = ?", (source_id,))
+        return True
 
     def list_sources(self, *, enabled_only: bool = False) -> list[dict]:
         sql = "SELECT * FROM sources"
@@ -1536,6 +1553,7 @@ class KnowledgeStore(LibraryTables):
         "poll_interval_secs": int,
         "spec": lambda v: json.dumps(v or {}),
         "budget": lambda v: json.dumps(v or {}),
+        "listed": listing.listed_column,
     }
 
     def update_source(self, source_id: str, **fields: Any) -> dict | None:
@@ -2726,15 +2744,18 @@ class KnowledgeStore(LibraryTables):
         return result
 
     def _restore_item_row(self, row: dict, tag_names: list[str]) -> None:
-        """Put one snapshotted `items` row back, FTS included. Caller owns the transaction."""
+        """Put one snapshotted `items` row back, FTS included, keeping the listing inputs written
+        since the snapshot (`listing.restored_row`). Caller owns the transaction."""
         item_id = str(row.get("id") or "")
         if not item_id:
             return
+        current = self.db.execute(
+            "SELECT rowid, title, content, source_listed, file_metadata FROM items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        row = listing.restored_row(self.db, row, current)
         cols = [c for c in row if c != "rowid"]
         values = [_restore_value(row[c]) for c in cols]
-        current = self.db.execute(
-            "SELECT rowid, title, content FROM items WHERE id = ?", (item_id,)
-        ).fetchone()
         if current is not None:
             # The 'delete' side must carry EXACTLY the indexed values, read before the tag
             # rows move — the same rule `update_item` and the cascade follow. A mismatch
@@ -3273,8 +3294,10 @@ class KnowledgeStore(LibraryTables):
         via :meth:`_tags_for_items`) — otherwise it issues one lookup for this item.
         Either way the emitted shape is unchanged: a plain ``list[str]``, which is what
         every consumer, every tool schema and the whole frontend already expect.
+        ``source_listed`` stays in storage: it is a removed source's listing, not the item's.
         """
         d = dict(row)
+        d.pop("source_listed", None)
         raw = d.pop("embedding", None)
         # The raw 384-float vector is an embedding-pipeline detail no API consumer
         # reads — shipping it would bloat every list/detail response (~40% of payload).
@@ -5100,13 +5123,15 @@ class KnowledgeStore(LibraryTables):
         "3 items" above an empty list on a home whose only content was three artifacts
         (measured on a running gateway) and would have marked Knowledge "engaged" for someone
         who never opened it.
+
+        What a source brought in is left out the same way unless it is a followed feed's or web
+        page's or its source says to list it: it is found by search, not listed.
+        ``indexed_items`` counts those apart (`listing.library_counts`).
         """
         from personalclaw.knowledge.artifact_ingest import ARTIFACT_ITEM_TYPE
 
         return {
-            "items": self.db.execute(
-                "SELECT COUNT(*) FROM items WHERE item_type != ?", (ARTIFACT_ITEM_TYPE,)
-            ).fetchone()[0],
+            **listing.library_counts(self.db, ARTIFACT_ITEM_TYPE),
             "entities": self.db.execute("SELECT COUNT(*) FROM entities").fetchone()[0],
             "relations": self.db.execute("SELECT COUNT(*) FROM entity_relations").fetchone()[0],
         }
@@ -5168,12 +5193,14 @@ class KnowledgeStore(LibraryTables):
         members is still listed: an empty tag is a real part of the taxonomy the user
         built, and hiding it would make a parent vanish the moment its last item was
         archived.
+
+        ``listed_count`` leaves out the files an indexed source brought in, as the Library's tag
+        filter does (`listing.tag_counts_sql`), so a link to the tag can say what it opens;
+        renaming, merging or deleting it still touches ``usage_count``.
         """
         rows = self.db.execute(
             "SELECT t.id, t.name, t.parent_id, p.name AS parent_name, "
-            "  (SELECT COUNT(*) FROM item_tags it JOIN items i ON i.id = it.item_id "
-            "     WHERE it.tag_id = t.id AND i.status = 'active' "
-            "       AND COALESCE(i.is_archived, 0) = 0) AS usage_count "
+            f"{listing.tag_counts_sql()} "
             "FROM tags t LEFT JOIN tags p ON p.id = t.parent_id "
             "ORDER BY t.name"
         ).fetchall()

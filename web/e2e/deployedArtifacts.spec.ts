@@ -110,3 +110,71 @@ test('a deployed page loads its own files and reaches nothing of the dashboard, 
     await apiDelete(page, `/api/artifacts/${slug}`, { 'X-Session-Key': 'dashboard:ui' })
   }
 })
+
+// ── What a widget on Home keeps, at the real gateway ────────────────────────────────────────────
+//
+// In this file because it too makes an artifact in the run's gateway and takes it away again. The
+// page's unit tests answer these requests themselves, so only a browser on that gateway shows that it
+// reads and saves what a widget keeps.
+
+/** What the widgets on Home keep, and Home's own list of tiles. */
+const KEPT = '/api/dashboard/widget-state/overview'
+const TILES = '/api/dashboard/views/overview/tiles'
+
+/** A shopping list that keeps its tick in `localStorage` (docs/architecture/widgets.md). The margin
+ *  leaves room for the buttons a widget shows over its top edge. */
+const LIST = `
+<label style="display:block;margin-top:56px"><input type="checkbox" id="milk"> Milk</label>
+<script>
+  const milk = document.getElementById('milk')
+  milk.checked = localStorage.getItem('milk') === 'on'
+  milk.addEventListener('change', () => localStorage.setItem('milk', milk.checked ? 'on' : 'off'))
+</script>
+`
+
+/** Do *act*, and see the gateway say yes to the request the page makes for it. The page may never
+ *  read the body of a refusal, and waiting for that body could then last until the test's limit. So
+ *  after a refusal the tab asks the same once more and reads the answer itself: `inTab` fails with
+ *  its status and code. */
+async function saysYes(page: Page, method: string, path: string, act: () => Promise<unknown>): Promise<void> {
+  const [answer] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === path, { timeout: 15_000 }),
+    act(),
+  ])
+  if (!answer.ok()) {
+    const { pathname, search } = new URL(answer.url())
+    await inTab(page, pathname + search, method, answer.request().postDataJSON() ?? undefined)
+  }
+  expect(answer.status(), `the gateway's first answer to ${method} ${path}`).toBe(200)
+}
+
+test('a widget on Home keeps its tick over a reload, and over Remove and Undo', async ({ page }) => {
+  // Two pages, a reload and five answers, each waited for up to 15 seconds: at the usual limit a slow
+  // run could end before it says what was refused.
+  test.setTimeout(60_000)
+  await gotoRoute(page, 'library')
+  const name = `kept-tick-${test.info().workerIndex}-${test.info().retry}`
+  const { slug } = await inTab<{ slug: string }>(page, '/api/artifacts', 'POST', { name, kind: 'widget', content: LIST })
+  try {
+    await inTab(page, TILES, 'POST', { slug })
+    const tiles = page.getByTestId('pinned-tiles')
+    const box = tiles.frameLocator('iframe').getByRole('checkbox')
+
+    await saysYes(page, 'GET', KEPT, () => gotoRoute(page, 'dashboard'))
+    await expect(box).not.toBeChecked()
+    await saysYes(page, 'PUT', KEPT, () => box.check())
+    await saysYes(page, 'GET', KEPT, () => page.reload())
+    await expect(box, 'the tick is gone after a reload').toBeChecked()
+
+    await saysYes(page, 'POST', `${TILES}/resolve`, () => tiles.getByRole('button', { name: 'Remove from Home' }).click())
+    await expect(box).toHaveCount(0)
+    await saysYes(page, 'POST', `${KEPT}/restore`, () =>
+      page.getByRole('button', { name: `Undo: Removed “${name}” from Home.` }).click())
+    await expect(box, 'Undo brought the tile back without its tick').toBeChecked()
+  } finally {
+    // The tile goes first, so that Home never holds one whose artifact is gone. A failure between
+    // Remove and Undo has taken it off already, and that failure is the one to report.
+    await inTab(page, `${TILES}/resolve`, 'POST', { ref: `artifact:${slug}`, keep: false }).catch(() => undefined)
+    await apiDelete(page, `/api/artifacts/${slug}`, { 'X-Session-Key': 'dashboard:ui' })
+  }
+})

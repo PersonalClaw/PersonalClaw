@@ -28,6 +28,12 @@ export function usedBy(t: Pick<KnowledgeTag, 'reports'>): string {
   return `Used by ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}.`
 }
 
+/** How many items a link to the tag opens: what the Library's tag filter lists, without the files
+ *  an indexed source brought in. Rename, merge and delete say the whole `usage_count`. */
+export function listedCount(t: Pick<KnowledgeTag, 'usage_count' | 'listed_count'>): number {
+  return t.listed_count ?? t.usage_count
+}
+
 export function TagManager({ onChanged, onFilter }: {
   onChanged?: () => void
   /** Each tag's count opens the list filtered by that tag (the library's Manage tags). */
@@ -227,15 +233,17 @@ export function TagManager({ onChanged, onFilter }: {
               <span data-type="body-m" className="min-w-0 flex-1 truncate text-on-surface" style={fvs(500)} title={tag.name}>
                 {tag.name}
               </span>
-              {onFilter && tag.usage_count > 0 ? (
-                <TextLink size="xs" onClick={() => onFilter(tag.name)} aria-label={`Show the ${tag.usage_count} item${tag.usage_count === 1 ? '' : 's'} tagged ${tag.name}`}>
-                  {`${tag.usage_count} item${tag.usage_count === 1 ? '' : 's'}`}
+              {onFilter && listedCount(tag) > 0 ? (
+                <TextLink size="xs" onClick={() => onFilter(tag.name)} aria-label={`Show the ${listedCount(tag)} item${listedCount(tag) === 1 ? '' : 's'} tagged ${tag.name}`}>
+                  {`${listedCount(tag)} item${listedCount(tag) === 1 ? '' : 's'}`}
                 </TextLink>
               ) : (
                 <span data-type="caption" className="shrink-0 text-on-surface-low">
                   {tag.usage_count === 0
                     ? 'unused'
-                    : `${tag.usage_count} item${tag.usage_count === 1 ? '' : 's'}`}
+                    : onFilter
+                      ? `${tag.usage_count} indexed file${tag.usage_count === 1 ? '' : 's'}`
+                      : `${tag.usage_count} item${tag.usage_count === 1 ? '' : 's'}`}
                 </span>
               )}
               {busy === tag.id

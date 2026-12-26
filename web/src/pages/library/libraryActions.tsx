@@ -8,7 +8,7 @@ import { api, type LibraryBulkBody, type LibraryItem } from '../../lib/api'
 import { invalidateKeys } from '../../lib/data'
 import { investigate } from '../../lib/investigate'
 import { downloadFrom } from '../../lib/download'
-import { n } from './libraryWords'
+import { keptFromBefore, n } from './libraryWords'
 import { chatLaunchPath } from '../../app/linkState'
 import { LAST_CHAT_KEY, LAST_PROJECT_KEY } from '../../app/lastPlace'
 import { notify, notifyWithAction } from '../../app/appSdk'
@@ -275,14 +275,15 @@ export function moreRows(item: LibraryItem, inp: ActionInputs): ContextMenuItem[
 }
 
 /** The approved delete sentence: a file's names the copy the library keeps, an artifact's its
- *  versions. */
+ *  versions. A note, a link or a file can have been split, merged, moved or renamed, so it says what that kept. */
 export function deleteSentence(item: LibraryItem): string {
   if (refKind(item.ref) === 'artifact') {
     const v = item.version ?? 1
     return v > 1 ? `This deletes all ${v} versions. You can't undo this.` : "This deletes it. You can't undo this."
   }
   const file = item.kind !== 'note' && item.kind !== 'link'
-  return file ? "This deletes it and the copy of the file your library keeps. You can't undo this." : "This deletes it. You can't undo this."
+  const goes = file ? "This deletes it and the copy of the file your library keeps. You can't undo this." : "This deletes it. You can't undo this."
+  return `${goes} ${keptFromBefore('it')}`
 }
 
 /** Pin or unpin: kept at the top of your library. */

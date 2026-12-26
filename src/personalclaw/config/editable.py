@@ -452,7 +452,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
             "denylist still applies).",
             first_run=[],
             first_run_because=(
-                "None of the owner's own patterns until she adds one: the built-in shell "
+                "None of the owner's own patterns until they add one: the built-in shell "
                 "denylist always applies, and a denylist's narrowest value, everything, "
                 "cannot be written."
             ),

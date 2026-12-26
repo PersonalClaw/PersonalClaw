@@ -1,4 +1,5 @@
 import { sanitizeCssValue } from './cssSanitize'
+import { keptScript } from './keptValues'
 
 /** The CSP every widget document carries. Nothing is fetched: no `https:` source anywhere, so a
  *  widget — or a script an agent put in one — reaches no third party. Tailwind rides in the
@@ -332,6 +333,9 @@ export interface BuildSrcdocOpts {
    *  annotation). Opt-in per host: a download/open-in-tab document and any host
    *  that offers no iteration UI gets the byte-identical document it got before. */
   editMode?: boolean
+  /** What the widget keeps (`keptValues`), for a host that stores its changes: `{}` for nothing
+   *  yet. Without it the document carries no storage and is byte-identical to before. */
+  kept?: Record<string, string>
 }
 
 /** Build the sandboxed iframe document for an agent-generated widget.
@@ -347,7 +351,7 @@ export interface BuildSrcdocOpts {
  *  The document's defaults sit in Tailwind's `base` layer, so a utility on an element
  *  (`mb-4` on an `h1`) wins over the default for that element, as it did when the
  *  CDN's unlayered utilities came last. */
-export function buildSrcdoc({ html, css, themeVars, mode, includeHost = true, transparentBody = false, editMode = false }: BuildSrcdocOpts): string {
+export function buildSrcdoc({ html, css, themeVars, mode, includeHost = true, transparentBody = false, editMode = false, kept }: BuildSrcdocOpts): string {
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -381,7 +385,7 @@ export function buildSrcdoc({ html, css, themeVars, mode, includeHost = true, tr
   a { color: var(--accent); }
   ${themeStyleBlock(themeVars, mode, transparentBody)}
 }
-</style>
+</style>${kept ? `\n${keptScript(kept)}` : ''}
 </head>
 <body class="${mode}">
 ${html}

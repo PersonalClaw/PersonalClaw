@@ -17,6 +17,7 @@ const DOCUMENTS: Array<[string, () => string]> = [
   ['an inline chat widget', () => buildSrcdoc({ html: '<div class="p-4">hi</div>', css: CSS, themeVars: THEME, mode: 'dark', transparentBody: true, editMode: true })],
   ['a downloaded widget', () => buildSrcdoc({ html: '<div class="p-4">hi</div>', css: CSS, themeVars: THEME, mode: 'light', includeHost: false })],
   ['a react artifact', () => buildReactSrcdoc({ code: CODE, runtime: RUNTIME, css: CSS, themeVars: THEME, mode: 'dark' })],
+  ['a widget on Home that keeps its changes', () => buildSrcdoc({ html: '<input id="a" class="p-4">', css: CSS, themeVars: THEME, mode: 'dark', transparentBody: true, editMode: true, kept: { 'field:a': '<img src="https://img.example.com/x.png">' } })],
 ]
 
 const parse = (doc: string) => new DOMParser().parseFromString(doc, 'text/html')

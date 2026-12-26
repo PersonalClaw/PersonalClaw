@@ -17,11 +17,12 @@ import { ListSkeleton, LoadError } from '../../../ui/ListScaffold'
 import { confirmDestructive } from '../../../ui/dialog'
 import { Remediation } from './Remediation'
 import { RAW_ENRICHMENT, cadenceNote, eventDrivenMetaLine, firstScanLine, fmtInterval, healthMeta, linksOutsideLine } from '../../knowledge/sourceMeta'
+import { ListsItsFiles } from '../../knowledge/ListsItsFiles'
 import { usePowerUserView } from '../powerUserView'
 import { relFuture } from '../../schedule/scheduleMeta'
 import { INTENT_KINDS } from './intentKinds'
 import { ageWords } from '../libraryMeta'
-import { n } from '../libraryWords'
+import { n, removeSourceBody } from '../libraryWords'
 import { rowSubject } from '../../../lib/rowSubject'
 
 // ── Feeds, intents and reports ───────────────────────────────────────────────────────
@@ -40,10 +41,12 @@ interface RowLink { label: string; run: () => void; icon: ReactNode; disabled?: 
 /** The group `?setup=feeds` and `?setup=reports` scroll to the top of the pane. */
 export type SetupGroup = 'intents' | 'reports' | 'feeds'
 
-/** What a row opens: its form at `?setup=<kind>:<id|new>`, or an item at `?item=<ref>`. */
+/** What a row opens: its form at `?setup=<kind>:<id|new>`, an item at `?item=<ref>`, or what a
+ *  source brought in at `?source=<id>`. */
 export interface SetupNav {
   form: (setup: string) => void
   item: (ref: string) => void
+  files?: (source: string) => void
 }
 
 export function SetupPanel({ focus, nav, onClose, detail }: {
@@ -110,7 +113,8 @@ export function SetupPanel({ focus, nav, onClose, detail }: {
         newLabel={phone ? 'Follow' : 'Follow a feed or folder'} newName="Follow a feed or folder" onNew={() => nav.form('source:new')}>
         {sources.loading && !sources.data ? <ListSkeleton rows={2} what="sources" />
           : sources.error && !sources.data ? <LoadError what="sources" error={sources.error} onRetry={sources.refresh} />
-          : sourceList.map((s) => <SourceRow key={s.id} source={s} phone={phone} nav={nav} detail={more ? kindName(s.provider) || s.provider : ''} />)}
+          : sourceList.map((s) => <SourceRow key={s.id} source={s} phone={phone} nav={nav} detail={more ? kindName(s.provider) || s.provider : ''}
+            listedByDefault={s.listed_by_default ?? sources.data?.kinds?.find((k) => k.provider === s.provider)?.listed_by_default} />)}
       </Group>
     </section>
   )
@@ -395,11 +399,13 @@ function ReportRow({ report, phone, nav, detail }: { report: ResearchReport; pho
 /** Why the artifacts' mirror has no Remove. */
 const MIRROR_REMOVE = 'This one is set in Settings › Automations › Sources.'
 
-function SourceRow({ source, phone, nav, detail }: { source: WatchedSource; phone: boolean; nav: SetupNav
+function SourceRow({ source, phone, nav, detail, listedByDefault }: { source: WatchedSource; phone: boolean; nav: SetupNav
   /** The kind's name for the Power user view's detail line; '' in the regular view. */
-  detail: string }) {
+  detail: string
+  /** Whether the Library lists its kind's files unless the source says. */
+  listedByDefault?: boolean }) {
   const parts = sourceParts(source)
-  const refresh = () => { invalidateKeys('knowledge:sources'); invalidateKeys('knowledge:library', true) }
+  const refresh = () => { invalidateKeys('knowledge:sources'); invalidateKeys('knowledge:library', true); invalidateKeys('knowledge:stats') }
   // Nothing registered to check its kind: it will never bring anything in, whatever the view.
   const warn = !source.event_driven && !source.enrolled ? 'Nothing is set up to check this kind, so it brings nothing in.' : undefined
   const details = detail ? sourceDetails(source, detail) : []
@@ -407,6 +413,13 @@ function SourceRow({ source, phone, nav, detail }: { source: WatchedSource; phon
     try { await api.updateKnowledgeSource(source.id, { enabled: on }); refresh() }
     catch { notify(`Couldn't ${on ? 'resume' : 'pause'} “${source.name}”.`, 'error') }
   }
+  const list = async (on: boolean) => {
+    try { await api.updateKnowledgeSource(source.id, { listed: on === listedByDefault ? null : on }); refresh() }
+    catch { notify(`Couldn't change whether the Library lists what “${source.name}” brings in.`, 'error') }
+  }
+  const links: RowLink[] = nav.files && !source.event_driven
+    ? [{ label: 'Show what it brought in', icon: <FileText size={15} />, run: () => nav.files?.(source.id) }]
+    : []
   const actions: RowAction[] = [
     ...(source.event_driven ? [] : [{
       label: 'Check now', icon: <RefreshCw size={15} />,
@@ -421,19 +434,22 @@ function SourceRow({ source, phone, nav, detail }: { source: WatchedSource; phon
       // The artifacts' own mirror follows the Settings switch, and can't be removed here.
       disabled: !!source.event_driven, reason: source.event_driven ? MIRROR_REMOVE: undefined,
       onSelect: async () => {
-        if (!(await confirmDestructive(`Remove “${source.name}”?`, 'It stops bringing new items in. What it already added stays in your library.', { confirmLabel: 'Remove' }))) return
+        if (!(await confirmDestructive(`Remove “${source.name}”?`, removeSourceBody(source.lists_its_files ?? true), { confirmLabel: 'Remove' }))) return
         try { await api.deleteKnowledgeSource(source.id); refresh() } catch { notify(`Couldn't remove “${source.name}”.`, 'error') }
       },
     },
   ]
   return (
-    <SetupRow name={source.name} parts={parts} details={details} warn={warn}
+    <SetupRow name={source.name} parts={parts} details={details} warn={warn} links={links}
       // A source fed by a listener has no switch: pausing its row would stop nothing.
       toggle={source.event_driven ? undefined: { words: 'Watching', on: source.enabled, onChange: flip }}
       actions={actions} phone={phone} below={<>
         {[firstScanLine(source.first_scan), linksOutsideLine(source.links_outside)].filter(Boolean).map((l) => (
           <p key={l} data-type="caption" className="text-on-surface-low">{l}</p>
         ))}
+        {!source.event_driven && (
+          <ListsItsFiles name={source.name} on={source.lists_its_files ?? true} byDefault={listedByDefault} onChange={list} />
+        )}
         <Remediation source={source} onChanged={refresh} />
       </>} />
   )

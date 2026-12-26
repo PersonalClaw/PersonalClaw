@@ -2030,6 +2030,9 @@ export interface KnowledgeTag {
   parent_id: number | null
   parent_name: string | null
   usage_count: number
+  /** The part of `usage_count` the Library's tag filter lists: the files an indexed source
+   *  brought in are left out, so a link to the tag says what it opens. */
+  listed_count?: number
   /** The reports whose scope reads it, by naming it or one of its ancestors. */
   reports?: { id: string; name: string }[]
 }
@@ -4997,6 +5000,10 @@ export interface LibraryParams {
   state?: string[]
   sort?: 'activity' | 'added' | 'name'
   entity?: string
+  /** A source's id: only what it brought in or carried, its indexed files included. */
+  source?: string
+  /** A ref: that one row alone, an indexed file included, as the open item's own read. */
+  item?: string
 }
 
 /** A knowledge-item PATCH that replaces nothing whole: scalar fields, flags, and tags one name at a
@@ -5204,6 +5211,15 @@ export interface WatchedSource {
    *  mechanism this row does not use — the row must not be read as a broken poller. */
   event_driven?: boolean
   remediation: SourceRemediation
+  /** Whether the Library lists what it brought in, as set: `null` leaves it to its kind. */
+  listed?: boolean | null
+  /** Whether the Library lists what it brought in: `listed` when set, else by its kind (a
+   *  followed feed's and web page's entries are listed; every other kind's are found by search,
+   *  not listed). */
+  lists_its_files?: boolean
+  /** What its own kind says when `listed` is unset. A kind its creator named can differ from
+   *  its provider's, so a switch reads this before the provider's `SourceKind`. */
+  listed_by_default?: boolean
 }
 /** One creatable source kind, derived from the registered providers. `previewable` is
  *  MEASURED per provider — only the web kind has a detect-then-tune loop, so the create
@@ -5228,6 +5244,8 @@ export interface SourceKind {
   first_scan_max_files?: number
   first_scan_max_bytes?: number
   guidance?: Record<string, string>
+  /** Whether the Library lists what a new source of this kind brings in, unless it says. */
+  listed_by_default?: boolean
 }
 export interface SourcesResponse {
   sources: WatchedSource[]
@@ -5287,16 +5305,22 @@ export interface IntentOutcome {
 }
 /** How far the library's model-backed enrichment can go and has gone (`GET /api/knowledge/stats`).
  *  `model_available` is the precondition `POST /api/knowledge/regenerate-intelligence` refuses on
- *  (409 `model_unresolved`). `entities` counts the rows the library LISTS by their persisted
- *  entity-extraction phase, so "never tried" and "tried and failed" are two numbers — the graph's
- *  empty state used to say the first while the second was true. */
+ *  (409 `model_unresolved`). `entities` counts every row the graph builds from (the indexed files
+ *  included) by its persisted entity-extraction phase, so "never tried" and "tried and failed" are
+ *  two numbers — the graph's empty state used to say the first while the second was true.
+ *  `entities_listed` counts the same over the rows the Library lists. */
 export interface KnowledgeEnrichment {
   model_available: boolean
   /** `skipped` is BY DESIGN (a source set to no AI, an item with no text) — neither a failure
    *  nor "never tried". */
-  entities: { ran: number; failed: number; running: number; skipped: number; not_run: number }
+  entities: EntityTally
+  entities_listed?: EntityTally
 }
-export interface KnowledgeStats { items: number; entities: number; relations: number; embeddings: { enabled: boolean; model?: string; embedded_items?: number; stale_items?: number }; enrichment?: KnowledgeEnrichment }
+export interface EntityTally { ran: number; failed: number; running: number; skipped: number; not_run: number }
+/** `items` is what the Library lists; `indexed_items` the active files an indexed source brought in,
+ *  which search reaches but the Library does not list. `embedded_items` and `stale_items` count over
+ *  `items`, and `stale_indexed_items` over `indexed_items`. */
+export interface KnowledgeStats { items: number; indexed_items?: number; entities: number; relations: number; embeddings: { enabled: boolean; model?: string; embedded_items?: number; stale_items?: number; stale_indexed_items?: number }; enrichment?: KnowledgeEnrichment }
 // Inbox is a GENERAL entity: message-source providers (filesystem now;
 // slack/email future) feed incoming messages into an AI-triage layer that adds
 // classification + confidence + an optional drafted reply. Shape matches the
@@ -11123,7 +11147,7 @@ export const api = {
   // Re-run the ingestion node-graph over a batch — scope 'missing' (un-enriched
   // items, default) or 'all'. Returns the count queued.
   regenerateKnowledgeIntelligence: (scope: 'missing' | 'all' = 'missing') =>
-    post<{ queued: number; scope: string }>('/api/knowledge/regenerate-intelligence', { scope }),
+    post<{ queued: number; queued_indexed?: number; scope: string }>('/api/knowledge/regenerate-intelligence', { scope }),
   knowledgeEntityItems: (name: string) => get<KnowledgeItem[]>(`/api/knowledge/entities/by-name/${encodeURIComponent(name)}/items`),
   // Entities directly connected to this one in the graph (relation type + direction).
   knowledgeEntityRelated: (name: string) =>
@@ -11199,11 +11223,13 @@ export const api = {
   createKnowledgeSource: (body: {
     name: string; provider: string; spec: Record<string, unknown>
     enrichment?: string; poll_interval_secs?: number; budget?: Record<string, unknown>
+    listed?: boolean
   }) => post<{ source: WatchedSource }>('/api/knowledge/sources', body),
   // The lifecycle path: `enabled` to stop a source polling, a rename, a cadence. Partial — an absent
   // key is untouched — and scalar, so it names no base.
   updateKnowledgeSource: (id: string, body: {
     name?: string; enabled?: boolean; enrichment?: string; poll_interval_secs?: number
+    listed?: boolean | null
   }) => patch<{ source: WatchedSource }>(`/api/knowledge/sources/${encodeURIComponent(id)}`, body),
   // The remediation path: `budget.allow_render` for a JS shell, `spec.url` for a wrong URL. Both
   // objects are written WHOLE, so the save names the `revision` of the copy they were built from;
@@ -12210,6 +12236,14 @@ export const api = {
     get<{ row: TileRefreshRow }>(`/api/dashboard/views/${encodeURIComponent(viewId)}/tiles/refresh?ref=${encodeURIComponent(ref)}`).then((d) => d.row),
   tileLedgerHref: (viewId: string, ref: string) =>
     `/api/dashboard/views/${encodeURIComponent(viewId)}/tiles/refresh?ref=${encodeURIComponent(ref)}`,
+  /** What a pinned widget keeps, by name, and the names that changed in it (`tileKept.ts`). */
+  tileKept: (viewId: string, ref: string) =>
+    get<{ kept: Record<string, string> }>(`/api/dashboard/widget-state/${encodeURIComponent(viewId)}?ref=${encodeURIComponent(ref)}`).then((d) => d.kept),
+  keepInTile: (viewId: string, body: { ref: string; changes: Record<string, string | null>; page: string; number: number }) =>
+    put<{ kept: Record<string, string> }>(`/api/dashboard/widget-state/${encodeURIComponent(viewId)}`, body).then((d) => d.kept),
+  /** Undo the removal of a tile: it comes back whole, for a few minutes after it went. */
+  restoreTile: (viewId: string, ref: string) =>
+    post<{ ok: boolean }>(`/api/dashboard/widget-state/${encodeURIComponent(viewId)}/restore`, { ref }),
   /** A genui control inside a TILE widget re-firing the tile's bound workflow.
    *  Server-side the request is checked against that tile's FROZEN capability set, so a
    *  rendered button cannot introduce an action the binding never declared — hence a

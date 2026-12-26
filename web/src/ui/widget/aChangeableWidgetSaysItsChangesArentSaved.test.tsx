@@ -1,13 +1,14 @@
-/** A widget keeps nothing it is given: it runs in a sandboxed frame with no origin of its own, so a
- *  location added to a clock is gone on the next load, on another device or after a reload. Until
- *  widgets keep their own state, one that can be changed says so in one quiet line, inline in a chat
- *  and pinned on Home alike (both draw through these frames). One with nothing to change says
- *  nothing. */
+/** A widget runs in a sandboxed frame with no origin of its own, so by itself it keeps nothing: a
+ *  location added to a clock is gone on the next load. In a chat, one that can be changed says so in
+ *  one quiet line. On Home the page keeps what the widget stores and what its fields hold
+ *  (keptValues.ts), so there only a widget that may hold more in its script says so, and says what
+ *  to do. One with nothing to change says nothing. */
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { WidgetFrame } from './WidgetFrame'
 import { ReactWidgetFrame } from './ReactWidgetFrame'
-import { canChange, UNSAVED_LINE } from './widgetChanges'
+import type { KeepReport } from './keptValues'
+import { ASK_LINE, canChange, SOME_UNSAVED_LINE, UNSAVED_LINE, unsavedLine } from './widgetChanges'
 
 vi.mock('../../app/appSdk', () => ({ notify: () => {}, launchChat: () => {} }))
 vi.mock('../../lib/api', () => ({
@@ -49,6 +50,42 @@ describe('canChange', () => {
     ['a word that starts like a handler', '<p>The onion= sauce</p>'],
   ])('%s cannot', (_what, source) => {
     expect(canChange(source)).toBe(false)
+  })
+})
+
+describe('the line of a widget on Home, whose changes are stored', () => {
+  const LOADED = { stores: false, nameless: false, unkept: false }
+  const BOX = '<label><input type="checkbox"> Milk</label>'
+  const COUNTER = "<button id='a'>Add</button><script>let n = 0; a.onclick = () => { n++ } // no localStorage here</script>"
+
+  it.each<[string, string, Partial<KeepReport>, string | null]>([
+    ['only fields', BOX, {}, null],
+    ['a script that used the storage', COUNTER, { stores: true }, null],
+    ['nothing to change', '<table><tr><td>Tokyo</td></tr></table>', {}, null],
+    ['a script that only names the storage', COUNTER, {}, `${UNSAVED_LINE} ${ASK_LINE}`],
+    ['fields, and a script that may hold more', '<input id="city"><button onclick="add()">Add</button>', {}, `${SOME_UNSAVED_LINE} ${ASK_LINE}`],
+    ['a field that nothing names', BOX, { nameless: true }, `${SOME_UNSAVED_LINE} ${ASK_LINE}`],
+    ['the same, beside a script that used the storage', `${BOX}${COUNTER}`, { stores: true, nameless: true }, `${SOME_UNSAVED_LINE} ${ASK_LINE}`],
+    ['a password, which no rewrite makes kept', BOX, { unkept: true }, SOME_UNSAVED_LINE],
+  ])('%s', (_what, source, report, line) => {
+    expect(unsavedLine(source, { ...LOADED, ...report })).toBe(line)
+  })
+
+  it('is under its frame once that frame says so, and goes with a rewrite that keeps all', async () => {
+    const kept = { now: () => ({}), onKeep: () => {} }
+    const view = render(<WidgetFrame html={BOX} title="Shopping" kept={kept} />)
+    await act(async () => {})
+    const says = (report: object, source: Window | null | undefined) => act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'widget-keep-report', ...report }, source }))
+    })
+    const frame = () => view.container.querySelector('iframe')?.contentWindow
+    says({ nameless: true }, window)
+    expect(screen.queryByText(/saved/), "nothing yet: another frame's word is not this one's").toBeNull()
+    says({ nameless: true }, frame())
+    expect(screen.getByText(`${SOME_UNSAVED_LINE} ${ASK_LINE}`)).toBeTruthy()
+    view.rerender(<WidgetFrame html={`${BOX}<p>new</p>`} title="Shopping" kept={kept} />)
+    await act(async () => {})
+    expect(screen.queryByText(/may not be saved/)).toBeNull()
   })
 })
 

@@ -28,6 +28,12 @@ restore's merge (the ``dashboard_views`` inventory entry): a tile pinned on anot
 arrives in the view it was pinned to here too. Every write re-reads the file under its lock
 (``record_files.locked``), which those hold as well, so neither writes over the other.
 
+A pinned tile's record also holds what its widget KEEPS (``kept``): what a person ticked, typed or
+added in it, which the widget's sealed frame cannot store itself (:func:`keep_tile_values`). It
+goes when the tile is removed, but for a few minutes in memory for an Undo (:func:`restore_tile`),
+and no list of views carries it. Being in this file, it goes wherever the file does: into every
+backup, and to the person's other homes with a sync.
+
 ``ambient.tiles_enabled`` is the master switch over exactly that additive registry, and
 fact 2 above is why it can be honoured in one place: OFF means the overlay reads as empty
 (:func:`_overlay_tiles`) and a new pin is REFUSED (:func:`add_tile`), which by that fact is
@@ -43,10 +49,11 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from personalclaw import record_files
+from personalclaw import bounded_log, record_files
 from personalclaw.atomic_write import atomic_write
 from personalclaw.config import loader as config_loader
 
@@ -72,6 +79,17 @@ _ADDED_BY = ("user", "agent")
 #: How a tile stays fresh. ``view`` (a bound automation trigger) is NOT here until
 #: its runtime is — see :class:`TileRefresh`.
 _REFRESH_MODES = ("manual", "ttl")
+#: How much one pinned widget may keep: how many names, and the UTF-8 bytes of them all as JSON.
+#: The text comes from the widget's own script, and every read of the views reads this file. The
+#: page holds the same two numbers (``KEPT_MOST`` in ``keptValues.ts``).
+KEPT_MAX_NAMES = 64
+KEPT_MAX_BYTES = 32 * 1024
+#: How many open pages' save numbers a tile remembers: of those that saved last, by the time of each
+#: save (:func:`keep_tile_values`).
+_KEPT_MAX_PAGES = 8
+#: How many removed tiles can still be put back, and for how long (:func:`restore_tile`).
+_REMOVED_MAX = 8
+_REMOVED_FOR_SECS = 5 * 60
 
 #: The Overview preset id — the default home.
 PRESET_OVERVIEW_ID = "overview"
@@ -112,6 +130,30 @@ class PresetLockedError(Exception):
 
 class ViewNotFoundError(Exception):
     """Raised when a view id resolves to no preset and no user view."""
+
+
+class TileRefused(Exception):
+    """Raised when a save of what a widget keeps, or an Undo, is not taken. ``code`` names why."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass
+class _RemovedTile:
+    """A tile taken off a view: its whole record, and where it stood."""
+
+    record: dict
+    before: str | None
+    after: str | None
+    index: int
+    at: float
+
+
+#: The last tiles taken off, by store, view and ref, oldest first. In memory only: off the page
+#: means off the disk, and a restarted gateway has forgotten them.
+_removed: dict[tuple[Path, str, str], _RemovedTile] = {}
 
 
 @dataclass
@@ -521,6 +563,84 @@ def set_tile_refresh(view_id: str, ref: str, patch: dict) -> DashboardTile:
     raise ViewNotFoundError(f"{view_id}:{ref}")
 
 
+def _overlay_row(data: dict, view_id: str, ref: str) -> dict:
+    """The stored record of the tile ``ref`` pinned to ``view_id``."""
+    tiles = data["overlay"].get(view_id)
+    for t in tiles if isinstance(tiles, list) else []:
+        if isinstance(t, dict) and t.get("ref") == ref.strip():
+            return t
+    raise ViewNotFoundError(f"{view_id}:{ref}")
+
+
+def _kept_from_dict(d: object) -> tuple[dict[str, str], dict[str, dict]]:
+    """A tile's kept values, and each open page's last save: its number and its time. A part that
+    is not of its shape is left out: one bad value must not cost the widget the others."""
+    raw = d if isinstance(d, dict) else {}
+    values, saves = raw.get("values"), raw.get("saves")
+    values = values if isinstance(values, dict) else {}
+    saves = saves if isinstance(saves, dict) else {}
+    return (
+        {n: v for n, v in values.items() if isinstance(v, str)},
+        {p: s for p, s in saves.items() if isinstance(s, dict) and type(s.get("number")) is int},
+    )
+
+
+def kept_tile_values(view_id: str, ref: str) -> dict[str, str]:
+    """What the widget in this tile keeps, by name.
+
+    A store that cannot be read is refused (``record_files.Unreadable``), never answered as
+    nothing kept: the widget would open empty and look as if the changes were lost."""
+    return _kept_from_dict(_overlay_row(_read_disk(strict=True), view_id, ref).get("kept"))[0]
+
+
+def keep_tile_values(
+    view_id: str, ref: str, changes: dict[str, str | None], *, page: str, number: int
+) -> dict[str, str]:
+    """Join what changed in a pinned widget into what its tile keeps. Returns all it keeps now.
+
+    ``changes`` holds only the names that changed, ``None`` for one that is gone. They are joined
+    name by name, so two clients with the widget open each keep what the other changed; for the
+    same name the later save wins.
+
+    ``page`` names one open page and ``number`` counts its saves, 1 first. A save that arrives
+    after a later one of the same page changes nothing: it would put an old value over a newer.
+    The numbers that stay are those of the pages that saved last, by the time of each save: a sync
+    writes a record with its keys sorted, so the order they stand in says nothing.
+
+    Only a tile the person keeps on Home takes a save; an agent's proposal does not. The record
+    names neither the view nor the tile, so it could be kept by the artifact's slug instead, if a
+    widget's values are ever to follow it off Home.
+    """
+    with record_files.locked(views_path()):
+        data = _read_disk(strict=True)
+        tile = _overlay_row(data, view_id, ref)
+        if tile.get("added_by") == "agent":
+            raise TileRefused(
+                "tile_is_a_proposal", "Keep this widget on Home first, then it keeps your changes."
+            )
+        values, saves = _kept_from_dict(tile.get("kept"))
+        if number <= saves.get(page, {}).get("number", 0):
+            return values
+        for name, value in changes.items():
+            if value is None:
+                values.pop(name, None)
+            else:
+                values[name] = value
+        as_json = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+        size = len(as_json.encode("utf-8", "surrogatepass"))
+        if len(values) > KEPT_MAX_NAMES or size > KEPT_MAX_BYTES:
+            raise TileRefused(
+                "tile_keeps_too_much",
+                f"A widget keeps at most {KEPT_MAX_NAMES} values and "
+                f"{KEPT_MAX_BYTES // 1024} KB.",
+            )
+        saves[page] = {"number": number, "at": time.time()}
+        last = bounded_log.newest(saves.items(), _KEPT_MAX_PAGES, at=lambda s: s[1].get("at"))
+        tile["kept"] = {"values": values, "saves": dict(last)}
+        _write_disk(data)
+    return values
+
+
 def find_tile(view_id: str, ref: str) -> DashboardTile | None:
     """The tile ``ref`` in ``view_id``, or None. The refresh path's lookup."""
     view = get_view(view_id)
@@ -557,10 +677,79 @@ def resolve_tile(view_id: str, ref: str, keep: bool) -> DashboardView:
             kept = [t for t in tiles if not (isinstance(t, dict) and t.get("ref") == ref)]
             if len(kept) == len(tiles):
                 raise ViewNotFoundError(f"{view_id}:{ref}")
+            refs = _refs(tiles)
+            i = refs.index(ref)
+            key = (views_path(), view_id, ref)
+            _removed.pop(key, None)  # so that this one is the newest
+            _removed[key] = _RemovedTile(
+                record=tiles[i],
+                before=refs[i - 1] if i else None,
+                after=refs[i + 1] if i + 1 < len(refs) else None,
+                index=i,
+                at=time.monotonic(),
+            )
+            _forget_removed()
             data["overlay"][view_id] = kept
-            # Re-pack order so the flow layout has no gaps after a removal.
-            for i, t in enumerate(data["overlay"][view_id]):
-                if isinstance(t, dict):
-                    t["order"] = i
+            _repack(kept)
         _write_disk(data)
     return get_view(view_id)  # type: ignore[return-value]
+
+
+def _refs(tiles: list) -> list[str | None]:
+    return [t.get("ref") if isinstance(t, dict) else None for t in tiles]
+
+
+def _repack(tiles: list) -> None:
+    """Number the tiles as they stand, so the flow layout has no gap and no place twice."""
+    for i, t in enumerate(tiles):
+        if isinstance(t, dict):
+            t["order"] = i
+
+
+def _forget_removed() -> None:
+    """Drop the removed tiles that are too old to put back, and the oldest past the most."""
+    now = time.monotonic()
+    keys = list(_removed)
+    for i, key in enumerate(keys):
+        if i < len(keys) - _REMOVED_MAX or now - _removed[key].at > _REMOVED_FOR_SECS:
+            del _removed[key]
+
+
+def restore_tile(view_id: str, ref: str) -> None:
+    """Undo the removal of a tile: its record goes back whole, with its size, how it refreshes and
+    what its widget keeps. Nothing happens if the tile is there already.
+
+    It goes back beside the tile it stood beside, since others may have come or gone meanwhile,
+    and to its old number where neither neighbour is left.
+    """
+    ref = ref.strip()
+    cap = _max_tiles()
+    with record_files.locked(views_path()):
+        data = _read_disk(strict=True)
+        tiles = data["overlay"].get(view_id)
+        if not isinstance(tiles, list):
+            raise ViewNotFoundError(view_id)
+        refs = _refs(tiles)
+        if ref in refs:
+            return
+        _forget_removed()
+        key = (views_path(), view_id, ref)
+        gone = _removed.get(key)
+        if gone is None:
+            raise TileRefused(
+                "tile_is_forgotten", "This can't be undone any more. Pin the widget again instead."
+            )
+        if len([t for t in tiles if isinstance(t, dict)]) >= cap:
+            raise TileRefused(
+                "view_is_full", f"At most {cap} widgets fit here. Remove another one first."
+            )
+        if gone.after is not None and gone.after in refs:
+            place = refs.index(gone.after)
+        elif gone.before is not None and gone.before in refs:
+            place = refs.index(gone.before) + 1
+        else:
+            place = min(gone.index, len(tiles))
+        tiles.insert(place, gone.record)
+        _repack(tiles)
+        _write_disk(data)
+        del _removed[key]

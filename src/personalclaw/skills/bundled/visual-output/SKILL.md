@@ -156,6 +156,32 @@ freshly-rendered HTML and the base that read named — the SAME artifact updates
 dashboard that stays current. (If the widget isn't a saved artifact yet, save it first so
 it has a slug to refresh.)
 
+**Keep what the owner changes.** A list held in a variable is gone when the widget is drawn
+again. Store it with `localStorage` and draw from it:
+
+```html
+<ul id="list"></ul> <input id="city"> <button id="add">Add</button>
+<script>
+  let cities = ['UTC'];
+  try { cities = JSON.parse(localStorage.getItem('cities')) || cities; } catch (e) {}
+  const draw = () => { list.replaceChildren(...cities.map((c) => Object.assign(document.createElement('li'), { textContent: c }))); };
+  add.onclick = () => {
+    cities.push(city.value);
+    city.value = '';
+    try { localStorage.setItem('cities', JSON.stringify(cities)); } catch (e) {}
+    draw();
+  };
+  draw();
+</script>
+```
+
+On Home it survives a restart and is the same in every client, up to 64 names and 32 KB. In a
+chat, and on the artifact's own page, `localStorage` throws: hence the `try`. On Home the boxes,
+fields and lists to pick from that are in the widget's HTML are kept without it, not those its
+script builds later: give each an `id` that stays the same. Never store a password, a one-time
+code or a card number; fields for them are not kept. When the owner says a widget loses their
+changes, rewrite the artifact this way with `artifact_update`.
+
 ## Tunable parameters (EDITMODE) — let the user restyle without asking you
 
 A widget can declare its own **tunables**. The dashboard turns them into typed

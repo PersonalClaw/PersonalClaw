@@ -274,6 +274,9 @@ After any mutating call (POST/PUT/PATCH/DELETE), **read the entity back** to con
 - `GET /api/dashboard/views/{view_id}/tiles/refresh` — the tile's newest ledger row.
 - `POST /api/dashboard/views/{view_id}/tiles/refresh` — {ref, force?} — run one chatless refresh.
 - `POST /api/dashboard/views/{view_id}/tiles/resolve` — {ref, keep} — accept/dismiss/unpin.
+- `GET /api/dashboard/widget-state/{view_id}` — what the widget in a pinned tile keeps.
+- `PUT /api/dashboard/widget-state/{view_id}` — {ref, changes, page, number} — join what changed in it.
+- `POST /api/dashboard/widget-state/{view_id}/restore` — {ref} — undo the removal of a tile.
 - `GET /api/design/tokens/default` — PersonalClaw's canonical
 - `GET /api/desktop/capabilities/{cap}` — one capability, gateway-mediated.
 - `POST /api/desktop/register` — the shell announces itself, gets a session token.

@@ -60,6 +60,7 @@ export const SPEC_ISOLATION: Readonly<Record<string, SpecIsolation>> = {
     why: 'adds its own chat sessions and reads only the session it opened',
   },
   'chatHalo.spec.ts': { mode: 'shared', why: 'adds its own chat sessions and reads only its own' },
+  'aSendHeldWhileTheChatLoads.spec.ts': { mode: 'shared', why: 'adds its own chat sessions and reads only the session it opened' },
   'composerStageSettles.spec.ts': { mode: 'shared', why: 'adds its own chat session and reads only its own' },
   'chatHeaderGeometry.spec.ts': { mode: 'shared', why: 'answers its chat reads with route stubs' },
   'aPhoneTitleHasItsRow.spec.ts': { mode: 'shared', why: 'reads Home, answers its one chat read with a route stub, and writes nothing' },
@@ -138,7 +139,9 @@ export const SPEC_ISOLATION: Readonly<Record<string, SpecIsolation>> = {
   },
   'deployedArtifacts.spec.ts': {
     mode: 'serial',
-    why: 'creates, deploys and deletes artifacts, which the #/artifacts sweeps read',
+    why:
+      'creates, deploys and deletes artifacts, which the #/artifacts sweeps read, and pins one to ' +
+      'Home and takes it off again',
   },
 }
 

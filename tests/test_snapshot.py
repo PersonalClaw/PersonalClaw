@@ -1819,8 +1819,11 @@ def test_SCHEMA_DRIFT_skips_the_table_and_keeps_the_rest(tmp_path: Path) -> None
 
     * a table only the SNAPSHOT has is not created — importing a shape this build's code cannot read
       would be worse than omitting it, and the owning module creates its own tables on open;
-    * a column-count mismatch skips that table and keeps going, the same call `_merge_memory` makes
-      about its opportunistic `contributor` column: a partial restore beats an aborted one.
+    * a table whose snapshot has a column this build lacks is skipped, and the merge keeps going,
+      the same call `_merge_memory` makes about its opportunistic `contributor` column: a partial
+      restore beats an aborted one. A snapshot with fewer columns merges by name instead
+      (`by_name_rows.by_name_insert`, driven in
+      test_a_merge_restore_brings_the_knowledge_library_back.py).
     """
     from personalclaw.snapshot import _merge_sqlite_attach
 

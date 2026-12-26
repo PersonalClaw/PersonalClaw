@@ -758,7 +758,9 @@ const SWALLOW_BUDGET: Record<string, number> = {
   // the cockpit's state: an instant-paint seed that only ever SETS `project` when it has data, so a
   // failed seed cannot mask the cockpit's real `loadErr`. The page itself swallows nothing now.
   'pages/code/cockpit/useCodeCockpit.ts': 1,
-  'pages/dashboard/PinnedTiles.tsx': 2,
+  // 2 → 0: a failed read of Home's tiles, or of the artifact in one, is passed on now, and what was read
+  // last stays on the page. Only a 404 is an answer: that artifact is gone.
+  'pages/dashboard/PinnedTiles.tsx': 0,
   // Path autocomplete. No sentence is composed from the result, so an empty suggestion list asserts
   // nothing — the narrow line the settings-hub keeps below are also on the right side of.
   'pages/files/browse/PathBar.tsx': 1,
@@ -1317,7 +1319,8 @@ const FETCHER_SWALLOW_BUDGET: Record<string, number> = {
   'pages/agents/AgentDetail.tsx': 1,
   // The cockpit's instant-paint seed, moved out of `CodeCockpitPage` with its state.
   'pages/code/cockpit/useCodeCockpit.ts': 1,
-  'pages/dashboard/PinnedTiles.tsx': 2,
+  // 2 → 0: both reads pass their failure on now, as in the budget above.
+  'pages/dashboard/PinnedTiles.tsx': 0,
   'pages/inbox/InboxPage.tsx': 1,
   'pages/knowledge/KnowledgeCreatePage.tsx': 1,
   'pages/settings/AgentDefaultsPanel.tsx': 1,
@@ -1410,14 +1413,14 @@ const UNBOUND_ERROR_BUDGET: Record<string, number> = {
   // (`pages/discover/aDiscoverTipShowsInEmptyStates.test.tsx` holds the silence).
   'pages/discover/DiscoverTip.tsx': 1,
   'pages/knowledge/KnowledgeCreatePage.tsx': 1,
-  // KEEPS, all beside the library's rows, whose own read says when it fails. The page's projects and
-  // stats reads name the project on the count line and say whether search matches meaning: unread or
-  // failed, the line says "in this project" and makes no claim about meaning. The context's intents
-  // and reports reads add a findings count and a report's schedule to a row: a failed one leaves that
-  // part out, and the row still draws. The preview's intents reads put an intent's words on its
-  // report's bar and its findings' bar: unread, the report's bar says its schedule alone and the
-  // findings show without the bar.
-  'pages/library/LibraryPage.tsx': 2,
+  // KEEPS, all beside the library's rows, whose own read says when it fails. The page's projects read
+  // names the project on the count line: unread or failed, the line says "in this project". Its stats
+  // read binds its error, since a failed one must not hide the search on an empty list. The context's
+  // intents and reports reads add a findings count and a report's schedule to a row: a failed one
+  // leaves that part out, and the row still draws. The preview's intents reads put an intent's words
+  // on its report's bar and its findings' bar: unread, the report's bar says its schedule alone and
+  // the findings show without the bar.
+  'pages/library/LibraryPage.tsx': 1,
   'pages/library/useLibrary.ts': 3,
   // A KEEP: Library settings' Items row breaks its count down by kind from the library's facets. Unread
   // or failed, the row says the count alone, which the stats read (bound) holds.

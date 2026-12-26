@@ -51,7 +51,11 @@ from aiohttp import web
 from personalclaw import project_items
 from personalclaw.knowledge import report_tags
 from personalclaw.knowledge.artifact_ingest import ARTIFACT_ITEM_TYPE
-from personalclaw.knowledge.semantics import RESEARCH_FINDING_KIND
+from personalclaw.knowledge.semantics import (
+    RESEARCH_FINDING_KIND,
+    item_is_listed,
+    source_lists_its_items,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -172,11 +176,14 @@ def _metadata(value: Any) -> dict:
 @dataclass
 class _Context:
     """What one read resolves once and every row reads: the projects, and the titles of the things
-    rows come from (chats, loops, runs, sources, intents), resolved only when a row names one."""
+    rows come from (chats, loops, runs, sources, intents), resolved only when a row names one.
+    ``listing`` says, for each source, whether the Library lists what it brought in
+    (`semantics.source_lists_its_items`)."""
 
     projects: project_items.Projects
     reader: str = ""
     sources: dict[str, str] = field(default_factory=dict)
+    listing: dict[str, bool] = field(default_factory=dict)
     intents: dict[str, str] = field(default_factory=dict)
     project_tags: frozenset[str] = frozenset()
     _chats: dict[str, str] | None = None
@@ -287,6 +294,9 @@ def _row(**fields: Any) -> dict:
         "match": None,
         "_tags": [],
         "_projects": set(),
+        "_source": "",
+        "_carriers": frozenset(),
+        "_indexed": False,
     }
     row.update(fields)
     row["made_label"] = MADE_LABELS.get(row["made"], "")
@@ -354,7 +364,7 @@ def knowledge_rows(store: Any, ctx: _Context) -> list[dict]:
     for r in store.db.execute(
         "SELECT id, title, item_type, kind, provider, source_id, file_metadata, created_at, "
         "updated_at, read_state, processing_status, content, mime_type, file_size, thumbnail_path, "
-        "is_pinned, favorited, is_archived "
+        "is_pinned, favorited, is_archived, source_listed "
         "FROM items WHERE item_type != ? AND COALESCE(kind, '') != ?",
         (ARTIFACT_ITEM_TYPE, RESEARCH_FINDING_KIND),
     ):
@@ -377,6 +387,8 @@ def knowledge_rows(store: Any, ctx: _Context) -> list[dict]:
         size = r["file_size"] if item_type in _FILE_TYPES else None
         if size is None and item_type in _FILE_TYPES:
             size = meta.get("file_size")
+        carried = meta.get("also_seen_in")
+        carriers = frozenset(map(str, carried)) if isinstance(carried, list) else frozenset()
         rows.append(
             _row(
                 ref=f"knowledge:{item_id}",
@@ -402,6 +414,9 @@ def knowledge_rows(store: Any, ctx: _Context) -> list[dict]:
                 thumb=f"/api/knowledge/items/{item_id}/thumbnail" if r["thumbnail_path"] else None,
                 _tags=own_tags,
                 _projects=visible_in,
+                _source=source_id,
+                _carriers=carriers,
+                _indexed=not item_is_listed(source_id, r["source_listed"], carried, ctx.listing),
             )
         )
     return rows
@@ -590,6 +605,8 @@ class Query:
     state: frozenset[str] = frozenset()
     sort: str = SORT_ACTIVITY
     entity: str = ""
+    source: str = ""
+    item: str = ""
 
     @classmethod
     def parse(cls, params: Any) -> Query:
@@ -608,6 +625,8 @@ class Query:
             state=many("state"),
             sort=sort if sort in _SORTS else SORT_ACTIVITY,
             entity=(params.get("entity") or "").strip(),
+            source=(params.get("source") or "").strip(),
+            item=(params.get("item") or "").strip(),
         )
 
 
@@ -677,6 +696,85 @@ def _keeps(row: dict, query: Query, *, but: str = "", entity_refs: frozenset[str
     return True
 
 
+def _names_it(row: dict, query: Query, *, but: str = "") -> bool:
+    """Whether *query*, leaving out the facet *but*, names *row* rather than browses to it: a
+    search, a source, an item's address, an entity, a collection (manual or smart), a project, or
+    Pinned for a row that is pinned. The kind, made, store, other state and tag filters only
+    browse."""
+    return bool(
+        query.q
+        or query.source
+        or query.item
+        or query.entity
+        or (but != "collection" and query.collection)
+        or (but != "project" and query.project not in ("", NO_PROJECT))
+        or (but != "state" and row["pinned"] and STATE_PINNED in query.state)
+    )
+
+
+def _naming_values(row: dict, facet: str) -> set[str]:
+    """The values of *facet* that would name *row* if picked (`_names_it`)."""
+    if facet == "collection":
+        return set(_facet_values(row, facet))
+    if facet == "project":
+        return set(row["_projects"])
+    if facet == "state" and row["pinned"]:
+        return {STATE_PINNED}
+    return set()
+
+
+def _outside(row: dict, query: Query) -> bool:
+    """Whether *query* names an item that *row* is not (``item``, a ref), or a source that neither
+    brought *row* in nor carried it as a second source (``_carriers``, its ``also_seen_in``)."""
+    if query.item and row["ref"] != query.item:
+        return True
+    source = query.source
+    return bool(source) and source != row["_source"] and source not in row["_carriers"]
+
+
+def _shows(row: dict, query: Query) -> bool:
+    """Whether the listing rule lets *row* into *query*'s list: when an item or a source is named,
+    only that item or that source's rows (`_outside`); and a file an indexed source brought in
+    (``_indexed``) only when the query names it (`_names_it`), never by browsing."""
+    if _outside(row, query):
+        return False
+    return not row["_indexed"] or _names_it(row, query)
+
+
+def _counted_values(row: dict, query: Query, facet: str) -> set[str]:
+    """The values of *facet* that count *row*, a row the other filters leave: all of them when it
+    is listed, and for a file an indexed source brought in only the values that name it, so each
+    count is what picking that value lists."""
+    if _outside(row, query):
+        return set()
+    values = set(_facet_values(row, facet))
+    if not row["_indexed"] or _names_it(row, query, but=facet):
+        return values
+    return values & _naming_values(row, facet)
+
+
+def _kept_and_facets(
+    rows: list[dict], query: Query, entity_refs: frozenset[str] | None
+) -> tuple[list[dict], dict[str, dict[str, int]]]:
+    """The rows *query* lists, and each facet's counts over the rows every other filter leaves."""
+    kept = [r for r in rows if _keeps(r, query, entity_refs=entity_refs) and _shows(r, query)]
+    facets: dict[str, dict[str, int]] = {}
+    for facet in FACETS:
+        counts: Counter[str] = Counter()
+        for r in rows:
+            if _keeps(r, query, but=facet, entity_refs=entity_refs):
+                counts.update(_counted_values(r, query, facet))
+        facets[facet] = dict(counts)
+    return kept, facets
+
+
+def _read_sources(store: Any, ctx: _Context) -> None:
+    """Each source's name, and whether the Library lists what it brought in, onto *ctx*."""
+    for source in store.list_sources():
+        ctx.sources[str(source["id"])] = str(source.get("name") or "")
+        ctx.listing[str(source["id"])] = source_lists_its_items(source)
+
+
 def _sorted(rows: list[dict], sort: str) -> list[dict]:
     if sort == SORT_NAME:
         return sorted(rows, key=lambda r: (r["title"].casefold(), r["ref"]))
@@ -731,7 +829,7 @@ def read_library(sources: Sources, query: Query, *, runs_reader: Any = None) -> 
     reports: dict[str, str] = {}
     try:
         store = sources.knowledge()
-        ctx.sources = {str(s["id"]): str(s.get("name") or "") for s in store.list_sources()}
+        _read_sources(store, ctx)
         ctx.tag_names = report_tags.tag_names(store)
         intents = list(sources.intents())
         ctx.intents = {i.id: str(i.goal or getattr(i, "name", "") or "") for i in intents}
@@ -787,14 +885,7 @@ def read_library(sources: Sources, query: Query, *, runs_reader: Any = None) -> 
         for r in rows:
             hit = hits.get(r["ref"])
             r["match"] = {"passage": hit.passage, "meaning_only": hit.meaning_only} if hit else None
-    kept = [r for r in rows if _keeps(r, query, entity_refs=entity_refs)]
-    facets: dict[str, dict[str, int]] = {}
-    for facet in FACETS:
-        counts: Counter[str] = Counter()
-        for r in rows:
-            if _keeps(r, query, but=facet, entity_refs=entity_refs):
-                counts.update(set(_facet_values(r, facet)))
-        facets[facet] = dict(counts)
+    kept, facets = _kept_and_facets(rows, query, entity_refs)
     if query.q:  # a search ranks, and ungroups
         ordered = sorted(kept, key=lambda r: rank[r["ref"]])
     else:
@@ -1083,7 +1174,9 @@ async def api_library(request: web.Request) -> web.Response:
 
     Keys: ``q``, ``kind``, ``made``, ``project`` (an id, or ``none``), ``store`` (``artifacts`` or
     ``knowledge``), ``collection``, ``tag``, ``state``, ``sort`` (``activity``, ``added`` or
-    ``name``) and ``entity``. An unchanged library answers 304 to its ``ETag``.
+    ``name``), ``entity``, ``source`` (a source's id: what it brought in or carried) and ``item``
+    (a ref: that one row, an indexed file included). An unchanged library answers 304 to its
+    ``ETag``.
     """
     sources = _sources(request)
     intents_path, reports_path = _record_paths(request)

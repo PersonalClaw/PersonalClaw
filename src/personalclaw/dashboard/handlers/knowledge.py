@@ -25,7 +25,12 @@ from personalclaw.knowledge.artifact_ingest import ARTIFACT_ITEM_TYPE, ARTIFACT_
 from personalclaw.knowledge.llm_pool import LLMPool
 from personalclaw.knowledge.media import classify, guess_mime
 from personalclaw.knowledge.retrieval import HybridRetriever, _bytes_to_floats
-from personalclaw.knowledge.semantics import DEFAULT_LIST_EXCLUDED_KINDS
+from personalclaw.knowledge.semantics import (
+    DEFAULT_LIST_EXCLUDED_KINDS,
+    kind_lists_its_items,
+    listed_by_source_sql,
+    source_lists_its_items,
+)
 from personalclaw.knowledge.staleness import is_synthesized, staleness_for
 from personalclaw.request_validation import (
     MISSING,
@@ -247,6 +252,8 @@ async def list_items(request: web.Request) -> web.Response:
             # A NULL provider is treated as the native default (matches the API shape).
             where.append("COALESCE(i.provider, 'native') = ?")
             params.append(provider)
+        else:
+            where.append(listed_by_source_sql("i"))
         # Archived items are hidden from the default list; an Archived view passes
         # include_archived=1 to see them.
         if request.query.get("include_archived") not in ("1", "true", "yes"):
@@ -450,7 +457,8 @@ async def regenerate_intelligence(request: web.Request) -> web.Response:
     """POST /api/knowledge/regenerate-intelligence -- re-run the full ingestion
     node-graph (extraction → insights → entities → intents → embed) over a batch of
     items by re-enqueueing them. Body/query: ``scope`` ('missing' (default) = items
-    whose insights or entity extraction never landed, or 'all'). Returns the count queued.
+    whose insights or entity extraction never landed, or 'all'). Returns the count queued, and
+    ``queued_indexed``, how many of them are indexed files the Library does not list.
 
     Refuses with 409 ``model_unresolved`` — queuing nothing and touching no item — when no
     model can run the model-backed stages. That precondition is knowable before anything is
@@ -497,6 +505,11 @@ async def regenerate_intelligence(request: web.Request) -> web.Response:
         f"SELECT id FROM items WHERE {where_clause}",  # noqa: S608
         params,
     ).fetchall()
+    indexed = store.db.execute(
+        f"SELECT COUNT(*) FROM items WHERE ({where_clause}) "
+        f"AND NOT {listed_by_source_sql('items')}",
+        params,
+    ).fetchone()[0]
 
     queue = request.app["state"].knowledge_ingest_queue()
     n = 0
@@ -508,7 +521,7 @@ async def regenerate_intelligence(request: web.Request) -> web.Response:
         n += 1
     store.db.commit()
     await _sel_log_async("knowledge.regenerate_intelligence", scope=scope, queued=n)
-    return web.json_response({"queued": n, "scope": scope})
+    return web.json_response({"queued": n, "queued_indexed": indexed, "scope": scope})
 
 
 def _serve_item_path(store, item_id: str, *, thumbnail: bool) -> tuple[Path | None, str]:
@@ -1698,15 +1711,23 @@ def _stale_embedding_count(store, embedder) -> int:
 
     It used to compare only the whole-item vector's width, so a vector another model wrote at the
     same width, and every stale passage, counted as current while search skipped them."""
+    return sum(_stale_by_shelf(store, embedder).values())
+
+
+def _stale_by_shelf(store, embedder) -> Counter:
+    """`_stale_embedding_count`'s rows per shelf (`searchability.shelf_of`), so the stats can count
+    what ``items`` counts apart from the indexed files. Empty when embeddings are off or
+    unavailable."""
     if not (embedder and embedder.is_available()):
-        return 0
-    return len(store.stale_vector_item_rows())
+        return Counter()
+    return Counter(r.shelf for r in store.stale_vector_item_rows())
 
 
-def _entity_extraction_tally(store) -> dict[str, int]:
+def _entity_extraction_tally(store, *, named: bool = False) -> dict[str, int]:
     """How far entity extraction got across the library — ``ran`` / ``failed`` / ``running`` /
     ``skipped`` / ``not_run`` — counted over exactly the rows the library lists
-    (`_listable_where`).
+    (`_listable_where`), or with *named* over every row the graph builds from, the indexed
+    files included.
 
     🔴 THE GRAPH'S EMPTY STATE COULD NOT TELL THESE APART, so it said the one thing that was
     false for a no-model home. Every item there had been through extraction and FAILED (the
@@ -1720,7 +1741,7 @@ def _entity_extraction_tally(store) -> dict[str, int]:
     processed before steps recorded outcomes says it) — offering to "run extraction on them"
     would promise what cannot happen.
     """
-    where, params = _listable_where()
+    where, params = _listable_where(named=named)
     in_flight = "COALESCE(i.processing_status, '') IN ('queued', 'processing')"
 
     def _phase_is(*values: str) -> str:
@@ -1749,21 +1770,36 @@ async def get_stats(request: web.Request) -> web.Response:
     ``enrichment`` is what the graph's empty state needs to say something TRUE: whether a
     model can run the model-backed stages right now (the precondition the regenerate route
     refuses on), and how entity extraction went — so "never tried" and "tried and failed"
-    stop reading as the same sentence.
+    stop reading as the same sentence. ``entities`` counts every row the graph builds from, the
+    indexed files included, and ``entities_listed`` the rows the Library lists.
+    ``embeddings.embedded_items`` and ``stale_items`` count the rows ``items`` counts, so "N of M
+    ready" compares like with like; ``indexed_items`` and ``stale_indexed_items`` count the rest
+    apart, which the re-index covers too. ``stale_indexed_items`` counts an artifact's stale
+    search mirror with the indexed files, so a stale mirror alone still offers the re-index.
     """
+    from personalclaw.knowledge.searchability import (
+        ARTIFACT_SHELF,
+        FINDING_SHELF,
+        INDEXED_SHELF,
+        LIBRARY_SHELF,
+    )
     from personalclaw.providers.provider_bridge import can_resolve_use_case
 
     store = _store(request)
     stats = store.get_stats()
     stats["enrichment"] = {
         "model_available": bool(can_resolve_use_case("background")),
-        "entities": _entity_extraction_tally(store),
+        "entities": _entity_extraction_tally(store, named=True),
+        "entities_listed": _entity_extraction_tally(store),
     }
     embedder = _embedder()
     if embedder:
         embedded_count = store.db.execute(
-            "SELECT COUNT(*) FROM items WHERE embedding IS NOT NULL"
+            "SELECT COUNT(*) FROM items i WHERE i.embedding IS NOT NULL AND i.item_type != ? "
+            f"AND {listed_by_source_sql('i')}",
+            (ARTIFACT_ITEM_TYPE,),
         ).fetchone()[0]
+        stale = _stale_by_shelf(store, embedder)
         stats["embeddings"] = {
             "enabled": True,
             "provider": type(embedder).__name__.lower().replace("embedder", ""),
@@ -1775,7 +1811,8 @@ async def get_stats(request: web.Request) -> web.Response:
             "model": embedder.model_name,
             "available": embedder.is_available(),
             "embedded_items": embedded_count,
-            "stale_items": _stale_embedding_count(store, embedder),
+            "stale_items": stale[LIBRARY_SHELF] + stale[FINDING_SHELF],
+            "stale_indexed_items": stale[INDEXED_SHELF] + stale[ARTIFACT_SHELF],
         }
     else:
         stats["embeddings"] = {"enabled": False}
@@ -2802,13 +2839,16 @@ _HOME_ORDER_ADDED = "i.created_at DESC, i.id DESC"
 _HOME_ORDER_TOUCHED = "i.updated_at DESC, i.id DESC"
 
 
-def _listable_where() -> tuple[str, list[object]]:
+def _listable_where(*, named: bool = False) -> tuple[str, list[object]]:
     """The library's own "should a user see this row" predicate, as SQL over alias ``i``.
 
     Mirrors `GET /api/knowledge/items`' no-query branch: mirrored artifacts and
     `DEFAULT_LIST_EXCLUDED_KINDS` are INDEXED, not LISTED, and an archived item is the user
     saying "not in my active library". A home shelf that disagreed with the list it links
     into would put rows on the landing surface that vanish the moment you click through.
+    The files an indexed source brought in are found, not listed (`listed_by_source_sql`),
+    unless the shelf is one the user filled by naming each thing (*named*: what they starred),
+    as the Library's Pinned view keeps them.
     """
     where = ["i.item_type != ?", "COALESCE(i.is_archived, 0) = 0"]
     params: list[object] = [ARTIFACT_ITEM_TYPE]
@@ -2817,12 +2857,16 @@ def _listable_where() -> tuple[str, list[object]]:
         marks = ",".join("?" * len(excluded))
         where.append(f"COALESCE(i.kind, '') NOT IN ({marks})")  # noqa: S608
         params.extend(excluded)
+    if not named:
+        where.append(listed_by_source_sql("i"))
     return " AND ".join(where), params
 
 
-def _home_shelf(store, extra_where: str, order: str, limit: int) -> list[dict]:
+def _home_shelf(
+    store, extra_where: str, order: str, limit: int, *, named: bool = False
+) -> list[dict]:
     """One shelf's rows, list-serialized exactly like the library list serializes them."""
-    base, params = _listable_where()
+    base, params = _listable_where(named=named)
     clause = f"{base} AND {extra_where}" if extra_where else base
     rows = store.db.execute(
         f"SELECT i.* FROM items i WHERE {clause} ORDER BY {order} LIMIT ?",  # noqa: S608
@@ -2894,7 +2938,7 @@ async def library_home(request: web.Request) -> web.Response:
                 store, "i.read_state = 'reading'", _HOME_ORDER_TOUCHED, limit
             ),
             "favorites": _home_shelf(
-                store, "COALESCE(i.favorited, 0) = 1", _HOME_ORDER_TOUCHED, limit
+                store, "COALESCE(i.favorited, 0) = 1", _HOME_ORDER_TOUCHED, limit, named=True
             ),
             "collections": collections,
         }
@@ -3754,13 +3798,15 @@ def _source_kinds() -> list[dict]:
     """
     out: list[dict] = []
     for prov in _source_providers():
+        descriptor = _kind_descriptor(prov)
         out.append(
             {
                 "provider": prov.name,
                 "display_name": getattr(prov, "display_name", prov.name),
                 "poll_interval_secs": int(getattr(prov, "poll_interval_seconds", 3600) or 3600),
                 "previewable": callable(getattr(prov, "preview", None)),
-                **_kind_descriptor(prov),
+                "listed_by_default": kind_lists_its_items(descriptor["kind"]),
+                **descriptor,
             }
         )
     return sorted(out, key=lambda k: k["display_name"])
@@ -3874,6 +3920,10 @@ def _serialize_source(
 
     ``revision`` is of :func:`_source_settings` — what a spec/budget PATCH names in ``If-Match``
     (`personalclaw/stale_write.py`).
+
+    ``lists_its_files`` is whether the Library lists what it brought in: its ``listed`` when set,
+    else by its kind (`semantics.source_lists_its_items`); ``listed_by_default`` is what its own
+    kind says, which a kind its creator named can make differ from its provider's.
     """
     from personalclaw.config.loader import AppConfig
     from personalclaw.knowledge.source_engine import effective_interval
@@ -3898,6 +3948,8 @@ def _serialize_source(
         "poll_every_secs": int(effective_interval(source, sources_cfg, provider)),
         "first_scan": first_scan,
         "links_outside": links_outside,
+        "lists_its_files": source_lists_its_items(source),
+        "listed_by_default": kind_lists_its_items(source.get("kind")),
     }
 
 
@@ -3955,6 +4007,7 @@ async def create_watched_source(request: web.Request) -> web.Response:
         body = await json_object_body(request)
         name = require_string(body, "name")
         provider_name = string_field(body, "provider")
+        listed = bool_field(body, "listed", default=None)
     except RequestValidationError as exc:
         return web.json_response({"error": exc.message}, status=exc.status)
     provider = next((p for p in _source_providers() if p.name == provider_name), None)
@@ -4026,6 +4079,7 @@ async def create_watched_source(request: web.Request) -> web.Response:
         poll_interval_secs=poll_interval,
         budget=raw_budget if isinstance(raw_budget, dict) else {},
         item_type=item_type,
+        listed=listed,
     )
     await _sel_log_async(
         "sources.create", source_id=sid, provider=provider.name, enrichment=enrichment
@@ -4089,6 +4143,9 @@ async def check_watched_source(request: web.Request) -> web.Response:
 async def update_watched_source(request: web.Request) -> web.Response:
     """PATCH /api/knowledge/sources/{id} — apply a remediation, rename, or pause a source.
 
+    ``listed`` (true, false, or null for by its kind) says whether the Library lists what the
+    source brings in.
+
     This is what makes the guidance on a failing source ACTIONABLE rather than advisory:
     `needs render tier` is fixed by `budget.allow_render`, and the listing-page failure by
     a different `spec.url`. A spec edit is re-validated by the provider, exactly as a create
@@ -4121,6 +4178,8 @@ async def update_watched_source(request: web.Request) -> web.Response:
         if "name" in body:
             fields["name"] = require_string(body, "name")
         enabled = optional_bool(body, "enabled")
+        if "listed" in body:
+            fields["listed"] = bool_field(body, "listed", default=None)
     except RequestValidationError as exc:
         return web.json_response({"error": exc.message}, status=exc.status)
     if enabled is not MISSING:

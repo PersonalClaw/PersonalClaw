@@ -13,6 +13,7 @@ import { TOUCH_TARGET } from '../../../ui/Toggle'
 import { blank, editable } from './reportDraft'
 import { LibraryReportForm } from './LibraryReportForm'
 import { SourceCreatePage } from '../../knowledge/SourceCreatePage'
+import { ListsItsFiles } from '../../knowledge/ListsItsFiles'
 import { INTERVAL_CHOICES, RAW_ENRICHMENT, fmtInterval } from '../../knowledge/sourceMeta'
 import { IntentForm } from './IntentForm'
 import { SetupPanel, type SetupGroup, type SetupNav } from './SetupPanel'
@@ -114,13 +115,15 @@ function SourcePane({ id, back }: { id: string; back: () => void }) {
   if (sources.error && !sources.data) return <div className="p-l"><LoadError what="source" error={sources.error} onRetry={sources.refresh} /></div>
   const source = sources.data?.sources.find((s) => s.id === id)
   if (!source) return <Gone what="feed or folder" back={back} />
-  return <SourceForm key={source.id} source={source} back={back} />
+  const listedByDefault = source.listed_by_default ?? sources.data?.kinds?.find((k) => k.provider === source.provider)?.listed_by_default
+  return <SourceForm key={source.id} source={source} back={back} listedByDefault={listedByDefault} />
 }
 
-function SourceForm({ source, back }: { source: WatchedSource; back: () => void }) {
+function SourceForm({ source, back, listedByDefault }: { source: WatchedSource; back: () => void; listedByDefault?: boolean }) {
   const headingId = useId()
   const doId = useId()
   const [name, setName] = useState(source.name)
+  const [listed, setListed] = useState(source.lists_its_files ?? true)
   const [enrichment, setEnrichment] = useState(source.enrichment === RAW_ENRICHMENT ? RAW_ENRICHMENT: 'full')
   const [every, setEvery] = useState(String(source.poll_interval_secs || INTERVAL_CHOICES[1]))
   const [err, setErr] = useState('')
@@ -132,8 +135,11 @@ function SourceForm({ source, back }: { source: WatchedSource; back: () => void 
       await api.updateKnowledgeSource(source.id, {
         name: name.trim() || source.name, enrichment,
         ...(source.event_driven ? {} : { poll_interval_secs: Number(every) }),
+        ...(listed === (source.lists_its_files ?? true) ? {} : { listed: listed === listedByDefault ? null : listed }),
       })
       invalidateKeys('knowledge:sources')
+      invalidateKeys('knowledge:library', true)
+      invalidateKeys('knowledge:stats')
       notify(`Saved “${name.trim() || source.name}”.`, 'success')
       back()
     } catch (e) { setErr(e instanceof Error ? e.message: "Couldn't save it.") } finally { setSaving(false) }
@@ -159,6 +165,11 @@ function SourceForm({ source, back }: { source: WatchedSource; back: () => void 
         <Field label="Check for new items" hint="A source that fetches over the network is checked at most as often as Settings allows.">
           <Select ariaLabel="Check for new items" value={every} onChange={setEvery}
             options={choices.map((s) => ({ value: String(s), label: `Every ${fmtInterval(s)}` }))} />
+        </Field>
+      )}
+      {!source.event_driven && (
+        <Field label="In the Library">
+          <ListsItsFiles on={listed} byDefault={listedByDefault} onChange={setListed} />
         </Field>
       )}
       <FormFooter error={err}>

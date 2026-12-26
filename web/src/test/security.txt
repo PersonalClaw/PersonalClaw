@@ -226,6 +226,7 @@ src/ui/theCornerSaysWhenYoloIsOn.test.tsx
 src/ui/widget/editMode.test.ts
 src/ui/widget/editModeChildScript.test.ts
 src/ui/widget/fencedWidget.test.tsx
+src/ui/widget/keptValues.test.ts
 src/ui/widget/nonChatWidgetHosts.test.tsx
 src/ui/widget/reactFrame.test.ts
 src/ui/widget/widgetFetchesNothing.test.ts

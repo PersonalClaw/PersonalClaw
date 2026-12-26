@@ -13,14 +13,16 @@
  *
  *  Both legs, always: safe mode off renders the live tile and DOES call those two, which is
  *  what proves the safe-mode leg above measured the mode rather than a broken mock. */
-import { render, act, screen } from '@testing-library/react'
+import { render, act, screen, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PinnedTiles } from './PinnedTiles'
 import { invalidateKeys } from '../../lib/data'
 
-const BODY = '<div>sales: 42</div>'
+// With something in it to change: what a widget keeps is read only for one that may keep something.
+const BODY = '<div>sales: 42</div><input id="note">'
 const artifact = vi.fn(async () => ({ slug: 'sales', name: 'Sales', content: BODY }))
 const refreshTile = vi.fn(async () => ({ refreshed: false, reason: 'within_ttl', ok: true, nodes: [], row: {} }))
+const tileKept = vi.fn(async () => ({}))
 
 vi.mock('../../app/appSdk', () => ({ launchChat: () => {}, notify: () => {} }))
 
@@ -77,6 +79,7 @@ vi.mock('../../lib/api', () => ({
     pinTile: vi.fn(async () => ({})),
     resolveTile: vi.fn(async () => ({})),
     refreshTile: (...a: unknown[]) => refreshTile(...(a as [])),
+    tileKept: (...a: unknown[]) => tileKept(...(a as [])),
     tileLedgerHref: (viewId: string, ref: string) => `/api/dashboard/views/${viewId}/tiles/refresh?ref=${ref}`,
   },
 }))
@@ -94,6 +97,7 @@ beforeEach(() => {
   invalidateKeys('dashboard:tile:sales')
   artifact.mockClear()
   refreshTile.mockClear()
+  tileKept.mockClear()
   surfaces.safe = false
 })
 
@@ -113,9 +117,10 @@ describe('the pinned-tile band in safe mode', () => {
     expect(link.getAttribute('href')).toBe('#/artifacts/sales')
 
     // 🪤 The load-bearing half. The DOM alone cannot tell an inert tile from a live one
-    // whose body has not arrived; the absence of these two calls can.
+    // whose body has not arrived; the absence of these three calls can.
     expect(artifact).not.toHaveBeenCalled()
     expect(refreshTile).not.toHaveBeenCalled()
+    expect(tileKept).not.toHaveBeenCalled()
 
     // No re-fire / unpin / refresh controls reachable from the recovery surface.
     expect(screen.queryByLabelText('Refresh tile')).toBeNull()
@@ -124,12 +129,13 @@ describe('the pinned-tile band in safe mode', () => {
     expect(screen.getByTestId('pinned-tiles-safe-note').textContent).toContain('links only')
   })
 
-  it('renders the LIVE tile with safe mode off, and does call both (the control leg)', async () => {
+  it('renders the LIVE tile with safe mode off, and does call all three (the control leg)', async () => {
     await paint()
 
     expect(screen.queryByTestId('pinned-tile-inert')).toBeNull()
     expect(screen.getByLabelText('Refresh tile')).toBeInTheDocument()
     expect(artifact).toHaveBeenCalled()
     expect(refreshTile).toHaveBeenCalled()
+    await waitFor(() => expect(tileKept).toHaveBeenCalled())
   })
 })

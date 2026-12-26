@@ -52,6 +52,18 @@ def test_every_density_still_teaches_the_widget_tag(density):
     assert "<widget" in _snippet(density)
 
 
+# closest: test_every_density_documents_the_return_channel; not extended because it is another
+# channel, and each failure should name its own
+@pytest.mark.parametrize("density", DENSITIES)
+def test_every_density_says_how_a_widget_keeps_what_is_changed_in_it(density):
+    """A widget that holds a change only in its script loses it, and the line under it on Home sends
+    the person to the chat for that. The model there has to know the way, at either density."""
+    text = _snippet(density)
+    assert "localStorage" in text
+    assert "loses their changes" in text, "what to do when the person asks"
+    assert "Never store a password" in text
+
+
 def test_the_densities_still_differ_in_FREQUENCY():
     """The setting must keep doing what it says. If both variants became identical this rail would
     pass while the preference had silently stopped meaning anything."""

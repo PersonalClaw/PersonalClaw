@@ -188,21 +188,29 @@ def count_stale_chunks(conn: Any, fingerprint: EmbeddingFingerprint) -> int:
 
 def stale_vector_items(
     conn: Any, fingerprint: EmbeddingFingerprint, *, include_archived: bool = False
-) -> list[tuple[str, str, str, str]]:
-    """``(item_id, title, item_type, kind)`` for every ACTIVE item holding a stale vector: a
-    passage (chunk) vector, or its whole-item vector, that the model *fingerprint* names did not
-    write. Search skips both (the chunk arm and the whole-item arm compare fresh vectors only), so
-    both are what a search could not compare, and the item is named once either way.
+) -> list[tuple[str, str, str, str, bool]]:
+    """``(item_id, title, item_type, kind, listed)`` for every ACTIVE item holding a stale
+    vector: a passage (chunk) vector, or its whole-item vector, that the model *fingerprint* names
+    did not write. Search skips both (the chunk arm and the whole-item arm compare fresh vectors
+    only), so both are what a search could not compare, and the item is named once either way.
 
     One row per ITEM, not per chunk: the attention surfaces (search degradations, the
     Doctor row) name documents a user can act on, and a 60-chunk document would otherwise
-    drown a 1-chunk one out of the sample. ``item_type`` and ``kind`` ride along so the
-    row can say which shelf it belongs to — an artifact's mirror is not a library item.
-    (Reading ``kind`` unguarded is safe here: callers reach this only past
+    drown a 1-chunk one out of the sample. ``item_type``, ``kind`` and ``listed`` (whether the
+    Library lists it for its source, `semantics.listed_by_source_sql`, read from the columns the
+    file has) ride along so the row can say which shelf it belongs to — an artifact's mirror is
+    not a library item. (Reading ``kind`` unguarded is safe here: callers reach this only past
     :func:`has_fingerprint_columns`, and the fingerprint columns are far younger than it.)
     An ``items`` table a ``mode=ro`` reader finds without the columns records no model for any
     whole-item vector, so each of those is stale, which is the true statement.
     """
+    from personalclaw.knowledge.semantics import listed_by_source_sql
+
+    columns = {
+        table: [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        for table in ("items", "sources")
+    }
+    listed = listed_by_source_sql("i", columns=columns)
     archived = "" if include_archived else "AND COALESCE(i.is_archived, 0) = 0 "
     params: tuple[str, ...] = fingerprint.params
     if has_fingerprint_columns(conn, "items"):
@@ -211,7 +219,7 @@ def stale_vector_items(
     else:
         item_stale = "1"
     rows = conn.execute(
-        "SELECT i.id, i.title, i.item_type, i.kind FROM items i "
+        f"SELECT i.id, i.title, i.item_type, i.kind, {listed} FROM items i "
         f"WHERE i.status = 'active' {archived}AND ("
         "EXISTS (SELECT 1 FROM chunks c WHERE c.item_id = i.id AND c.embedding IS NOT NULL "
         f"AND {STALE_PREDICATE}) "  # noqa: S608 — clauses are fixed literals
@@ -219,10 +227,12 @@ def stale_vector_items(
         "ORDER BY i.created_at, i.id",
         params,
     ).fetchall()
-    return [(str(r[0]), str(r[1] or ""), str(r[2] or ""), str(r[3] or "")) for r in rows]
+    return [
+        (str(r[0]), str(r[1] or ""), str(r[2] or ""), str(r[3] or ""), bool(r[4])) for r in rows
+    ]
 
 
-def stale_rows(records: Iterable[tuple[str, str, str, str]]) -> list:
+def stale_rows(records: Iterable[tuple[str, str, str, str, bool]]) -> list:
     """Attention rows for :func:`stale_vector_items` output, in ``searchability``'s row shape.
 
     Lives here rather than in ``searchability`` so the reason token and the query that
@@ -233,7 +243,10 @@ def stale_rows(records: Iterable[tuple[str, str, str, str]]) -> list:
 
     return [
         UnsearchableItem(
-            item_id=item_id, title=title, reason=STALE_INDEX, shelf=shelf_of(item_type, kind)
+            item_id=item_id,
+            title=title,
+            reason=STALE_INDEX,
+            shelf=shelf_of(item_type, kind, listed=listed),
         )
-        for item_id, title, item_type, kind in records
+        for item_id, title, item_type, kind, listed in records
     ]

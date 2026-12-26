@@ -353,9 +353,8 @@ const SILENT_WRITE_BUDGET: Record<string, number> = {
   'pages/code/cockpit/useBottomTerminal.ts': 2,
   // (b) the 60-SECOND POLL, named deliberate by `userActionReported`: "Nobody asked; one toast per
   // failed poll is noise, and a stale tile still shows its last value with its own timestamp."
-  // (a) the tile resolve beside it — a keep/dismiss the user clicked, whose sibling refresh BUTTON
-  // already uses `reportActionFailure`.
-  'pages/dashboard/PinnedTiles.tsx': 2,
+  // 2 → 1: the tile's keep or dismiss beside it, which the user clicked, reports its failure now.
+  'pages/dashboard/PinnedTiles.tsx': 1,
   // (a) A loop nudge. "keep the text so the user can retry" is a correct STATE decision and is kept;
   // `refusedWriteVisible`'s ruling is that a state decision is not a reason to stay quiet.
   // (a) `catch { load() }` on an unpin — reconcile without report, byte-for-byte the
@@ -591,8 +590,9 @@ describe('§B no write path discards its own failure, tree-wide and by COUNT', (
     // LoopPlanReview's swallowed spec save and the lifecycle-hook toggle among them, the
     // Knowledge page's re-embed trigger: 48 → 47, the binding save above: 47 → 46, the chat
     // card's lifecycle write: 46 → 45, the chat's title regen: 45 → 44, and Home's Active work
-    // band, retired with its composer's send when Home became the attention stack: 44 → 43).
-    expect([...c.values()].reduce((n, v) => n + v.length, 0)).toBeGreaterThanOrEqual(43)
+    // band, retired with its composer's send when Home became the attention stack: 44 → 43, and
+    // the keep or dismiss of a tile on Home, which reports its failure now: 43 → 42).
+    expect([...c.values()].reduce((n, v) => n + v.length, 0)).toBeGreaterThanOrEqual(42)
 
     const kinds = (src: string) => silentSites(src, W).map((s) => s.split(':')[0])
     const n = (src: string) => kinds(src).length

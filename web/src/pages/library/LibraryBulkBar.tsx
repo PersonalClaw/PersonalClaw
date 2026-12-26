@@ -10,7 +10,8 @@ import { TextLink } from '../../ui/TextLink'
 import { TOUCH_TARGET } from '../../ui/Toggle'
 import { confirm } from '../../ui/dialog'
 import { ProjectPickerDialog } from '../../ui/ProjectPicker'
-import { n } from './libraryWords'
+import { refKind } from './libraryMeta'
+import { keptFromBefore, n } from './libraryWords'
 
 // ── Bulk ─────────────────────────────────────────────────────────────────────────────
 //
@@ -90,9 +91,10 @@ export function LibraryBulkBar({ checked, rows, total, collections, collectionsR
   const off = !!offReason || count === 0
   const reason = offReason ?? 'Select something first.'
   const deleteAll = async () => {
+    const goes = "This deletes them, every version of the pages among them, and the copies of the files your library keeps. You can't undo this."
     const ok = await confirm({
       title: `Delete ${n(count)} ${count === 1 ? 'item' : 'items'}?`,
-      body: "This deletes them, every version of the pages among them, and the copies of the files your library keeps. You can't undo this.",
+      body: refs.some((r) => refKind(r) === 'knowledge') ? `${goes} ${keptFromBefore('any of them')}` : goes,
       confirmLabel: 'Delete', danger: true,
     })
     // A findings log or a report is refused by the route (`not_applicable`) and counted as skipped.

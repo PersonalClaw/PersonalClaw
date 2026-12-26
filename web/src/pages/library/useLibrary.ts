@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { api, type LibraryParams, type LibraryResponse } from '../../lib/api'
+import { api, type LibraryItem, type LibraryParams, type LibraryResponse } from '../../lib/api'
 import { useQuery } from '../../lib/data'
 import { getReadingPosition } from '../knowledge/readingPosition'
 import { refId, type LibraryContext } from './libraryMeta'
@@ -13,7 +13,7 @@ import { refId, type LibraryContext } from './libraryMeta'
 
 /** The keys that narrow the list: any one of them set is a filter (the count line says what it left,
  *  and the announcement speaks). */
-export const FILTER_KEYS = ['kind', 'made', 'project', 'store', 'collection', 'tag', 'state', 'entity'] as const
+export const FILTER_KEYS = ['kind', 'made', 'project', 'store', 'collection', 'tag', 'state', 'entity', 'source'] as const
 export const MULTI_KEYS = ['kind', 'made', 'tag', 'state'] as const
 
 /** A comma list's values. */
@@ -66,6 +66,7 @@ export function libraryParamsOf(query: Record<string, string>, stored = ''): Lib
     ...(query.state ? { state: listOf(query.state) } : {}),
     ...(sort === 'activity' || sort === 'added' || sort === 'name' ? { sort } : {}),
     ...(query.entity ? { entity: query.entity } : {}),
+    ...(query.source ? { source: query.source } : {}),
   }
 }
 
@@ -98,6 +99,27 @@ export function useLibrary(params: LibraryParams) {
   const key = libraryKey(params)
   const fetcher = useCallback(() => readLibrary(params), [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery<LibraryResponse>(key, fetcher)
+}
+
+/** What `useOpenedAlone` gives the pane: the item, whether its first read is on the wire, and that
+ *  read's failure with its retry, so a failed read is never told as an address the library lacks. */
+export interface OpenedAlone {
+  item?: LibraryItem
+  reading: boolean
+  error?: unknown
+  refresh: () => void
+}
+
+/** The open item's own read while the list leaves it out (`?item=<ref>`): an indexed file opened by
+ *  its address, which browsing never lists, previews from this. It asks nothing unless *wanted*;
+ *  `reading` is its first read on the wire, so the pane waits for it before saying the address is
+ *  not in the library, and `error` is that read's failure, which the pane says instead. */
+export function useOpenedAlone(ref: string, wanted: boolean): OpenedAlone {
+  const asks = wanted && !!ref
+  const params: LibraryParams = { item: ref }
+  const { data, loading, error, refresh } = useQuery<LibraryResponse | null>(asks ? libraryKey(params) : 'knowledge:library:item:',
+    () => (asks ? readLibrary(params) : Promise.resolve(null)))
+  return { item: asks ? data?.items.find((r) => r.ref === ref) : undefined, reading: asks && loading, error, refresh }
 }
 
 /** What the page knows beside the rows (`LibraryContext`): each intent's findings count and whether

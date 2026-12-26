@@ -693,8 +693,10 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
         api_dashboard_view_detail,
         api_dashboard_view_tile_action,
         api_dashboard_view_tile_binding,
+        api_dashboard_view_tile_kept,
         api_dashboard_view_tile_refresh,
         api_dashboard_view_tile_resolve,
+        api_dashboard_view_tile_restore,
         api_dashboard_view_tiles,
         api_dashboard_views,
         api_genui_library,
@@ -723,6 +725,13 @@ def register_dashboard_routes(app: web.Application, *, pages: bool = True) -> No
     )
     app.router.add_get(
         "/api/dashboard/views/{view_id}/tiles/refresh", api_dashboard_view_tile_refresh
+    )
+    # What a pinned widget keeps of the changes made in it. Not under the view's own routes: those
+    # an app can be given, and this is the owner's alone (OWNER_ONLY_API_PATHS).
+    app.router.add_get("/api/dashboard/widget-state/{view_id}", api_dashboard_view_tile_kept)
+    app.router.add_put("/api/dashboard/widget-state/{view_id}", api_dashboard_view_tile_kept)
+    app.router.add_post(
+        "/api/dashboard/widget-state/{view_id}/restore", api_dashboard_view_tile_restore
     )
     # A genui control inside a tile widget re-firing the tile's bound workflow, fenced by
     # that tile's frozen capability set.

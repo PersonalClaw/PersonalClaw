@@ -1,5 +1,6 @@
-import { Suspense, createElement, useCallback, useEffect, useMemo, useState } from 'react'
-import { reportActionFailure } from '../../app/reportingWrite'
+import { Suspense, createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { notifyWithAction } from '../../app/appSdk'
+import { failureSentence, reportActionFailure, reportingWrite } from '../../app/reportingWrite'
 import { Check, X, RefreshCw, Sparkles } from 'lucide-react'
 import { api, type DashboardView, type DashboardTile, type Artifact, type TileRefreshRow } from '../../lib/api'
 import { useQuery, invalidateKeys } from '../../lib/data'
@@ -14,6 +15,9 @@ import { safeMode } from '../../ui/surfaces/layers'
 import { SquareIconButton } from '../../ui/SquareIconButton'
 import { Tooltip } from '../../ui/Tooltip'
 import { costLabel, isLive, lastRefreshFailed, sourceChips } from './tileFreshness'
+import { codeOf, useTileKept, type TileKeeper } from './tileKept'
+import { mayKeep } from '../../ui/widget/widgetChanges'
+import { failedStatus } from '../../lib/errText'
 import { SignedAnchor } from '../../ui/SignedMedia'
 import { resolveContentType } from '../../ui/content/contentTypes'
 import { useMode } from '../../app/theme'
@@ -47,21 +51,63 @@ export function artifactTiles(views: DashboardView[] | undefined): DashboardTile
  *  section's empty rule (`PinnedArtifacts`) reads the same copy. */
 export function useHomeTiles() {
   const { data: views, error, refresh } = useQuery<DashboardView[]>(
-    VIEWS_CACHE_KEY, () => api.dashboardViews().catch(() => [] as DashboardView[]), { persist: true },
+    // A read that fails leaves the last good list on the page: a tile that went would take what
+    // is being typed in it along.
+    VIEWS_CACHE_KEY, () => api.dashboardViews(), { persist: true },
   )
   const tiles = useMemo(() => artifactTiles(views), [views])
   return { tiles, error, refresh }
 }
 
 export function PinnedTiles() {
-  const { tiles, refresh } = useHomeTiles()
+  const { tiles: listed, refresh } = useHomeTiles()
+  // A tile taken off Home leaves the page at once, not when the list is read again. An Undo then
+  // always draws it anew, with a fresh read of what it keeps.
+  const [gone, setGone] = useState<readonly string[]>([])
+  const tiles = useMemo(() => listed.filter((t) => !gone.includes(t.ref)), [listed, gone])
+  useEffect(() => {
+    // Read again without it: from here on the list decides, also for a pin made elsewhere.
+    setGone((refs) => (refs.every((ref) => listed.some((t) => t.ref === ref)) ? refs : refs.filter((ref) => listed.some((t) => t.ref === ref))))
+  }, [listed])
 
-  const resolve = useCallback((ref: string, keep: boolean) => {
-    api.resolveTile('overview', { ref, keep }).then(() => {
-      invalidateKeys(VIEWS_CACHE_KEY)
-      refresh()
-    }).catch(() => {})
+  const reload = useCallback(() => {
+    invalidateKeys(VIEWS_CACHE_KEY)
+    refresh()
   }, [refresh])
+
+  /** Keep a proposed tile, or dismiss it. */
+  const answer = useCallback((tile: DashboardTile, name: string, keep: boolean) => {
+    api.resolveTile('overview', { ref: tile.ref, keep }).then(reload)
+      .catch(reportActionFailure(keep ? `keep “${name}” on Home` : `dismiss “${name}”`))
+  }, [reload])
+
+  /** Take a tile off Home, with an Undo. What waits to be saved is saved first, so that the Undo
+   *  brings it back too; a change that may not have made it is said. */
+  const remove = useCallback(async (tile: DashboardTile, name: string, keeper: TileKeeper | null) => {
+    await keeper?.settle()
+    const removed = await reportingWrite(`remove “${name}” from Home`, () =>
+      api.resolveTile('overview', { ref: tile.ref, keep: false })
+        // Off Home already: another client was first.
+        .catch((e: unknown) => { if (failedStatus(e) !== 404) throw e }))
+    if (!removed) return
+    // Asked now, not before: the widget could still be changed while the removal was under way.
+    const saved = keeper?.saved() ?? true
+    keeper?.drop()
+    setGone((refs) => [...refs, tile.ref])
+    reload()
+    const undo = () => {
+      api.restoreTile('overview', tile.ref).then(() => {
+        setGone((refs) => refs.filter((ref) => ref !== tile.ref))
+        reload()
+      }).catch((e: unknown) => {
+        const what = `put “${name}” back on Home`
+        // The gateway has nothing to put back any more, and says so.
+        if (codeOf(e) === 'tile_is_forgotten') reportActionFailure(what)(e)
+        else notifyWithAction(failureSentence(what, e), { label: 'Try again', run: undo })
+      })
+    }
+    notifyWithAction(`Removed “${name}” from Home.${saved ? '' : ' Its last changes may not be saved.'}`, { label: 'Undo', run: undo })
+  }, [reload])
 
   // Empty registry ⇒ render nothing (the page stays byte-identical to today).
   if (tiles.length === 0) return null
@@ -94,7 +140,7 @@ export function PinnedTiles() {
       ) : (
         <div className="grid grid-cols-1 gap-l lg:grid-cols-2">
           {tiles.map((t) => (
-            <PinnedTile key={t.ref} tile={t} onResolve={resolve} />
+            <PinnedTile key={t.ref} tile={t} onAnswer={answer} onRemove={remove} onMissing={reload} />
           ))}
         </div>
       )}
@@ -184,11 +230,50 @@ function FreshnessBar({ tile, row }: { tile: DashboardTile; row: TileRefreshRow 
  *  `artifactTiles` above is exported). */
 export const TILE_COMPOSURE_INTENSITY = 0.5
 
+function TileLoading() {
+  return <div data-type="body-s" className="px-s py-l text-center text-on-surface-low">Loading tile…</div>
+}
+
+/** A widget you keep on Home, in its frame, with what it keeps (`tileKept`). The frame waits for a
+ *  fresh read: it opens with the values, and a copy from an earlier visit can be older than a
+ *  change made in another client. */
+function KeptWidget({ tile, html, title, slug, asked, keeper, missing, controlsIn }: {
+  tile: DashboardTile; html: string; title: string; slug: string; asked: number; keeper: { current: TileKeeper | null }
+  missing: () => void; controlsIn?: HTMLElement | null
+}) {
+  const { kept, unsaved } = useTileKept(tile, title, asked, keeper, missing)
+  if (kept === null) return <TileLoading />
+  return (
+    <>
+      {kept === 'failed' && (
+        <p data-type="caption" className="px-s text-on-surface-low" data-testid="tile-kept-failed">
+          Couldn't load what you changed here. Refresh this tile to try again.
+        </p>
+      )}
+      {/* Without the values the frame has no storage, so nothing can be saved over them. */}
+      <WidgetFrame html={html} title={title} slug={slug} kept={kept === 'failed' ? undefined : kept} controlsIn={controlsIn} />
+      {/* Under the frame, so the widget doesn't move under the person's hand as the line comes. */}
+      {unsaved && (
+        <p role="status" data-type="caption" className="px-s text-warn" data-testid="tile-unsaved">{unsaved}</p>
+      )}
+    </>
+  )
+}
+
 // ── One tile: an artifact rendered live, with a header + (for proposals) chips ──
-function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref: string, keep: boolean) => void }) {
+function PinnedTile({ tile, onAnswer, onRemove, onMissing }: {
+  tile: DashboardTile
+  onAnswer: (tile: DashboardTile, name: string, keep: boolean) => void
+  onRemove: (tile: DashboardTile, name: string, keeper: TileKeeper | null) => Promise<void>
+  onMissing: () => void
+}) {
   const slug = tile.ref.slice('artifact:'.length)
   const isProposal = tile.added_by === 'agent'
   const live = isLive(tile)
+  const keeper = useRef<TileKeeper | null>(null)
+  // Goes up with each press of Refresh, which reads what the widget keeps again too.
+  const [asked, setAsked] = useState(0)
+  const [removing, setRemoving] = useState(false)
 
   // Cached SWR paint of the artifact body — instant on revisit, revalidates behind.
   // `revalidating` is the in-flight leg and it is what makes the composure silhouette below
@@ -199,7 +284,10 @@ function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref:
   // painted while it is true, so the two together read as "settled, and not
   // currently being re-read".
   const { data: artifact, refresh, revalidating: reReading } = useQuery<Artifact | null>(
-    `dashboard:tile:${slug}`, () => api.artifact(slug).catch(() => null), { persist: true },
+    // Gone is an answer. Any other failure leaves the last good body, and its frame, on the page.
+    `dashboard:tile:${slug}`,
+    () => api.artifact(slug).catch((e: unknown) => { if (failedStatus(e) === 404) return null; throw e }),
+    { persist: true },
   )
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => { if (reloadKey) refresh() }, [reloadKey, refresh])
@@ -222,6 +310,7 @@ function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref:
   // The button FORCES past the TTL for a live tile (a human asked) and is a plain reload for a
   // static one.
   const onRefreshClick = useCallback(() => {
+    setAsked((n) => n + 1)
     if (!live) { setReloadKey((k) => k + 1); return }
     // A human asked, so a failure is theirs to know about. The 60s `tick` above deliberately keeps its
     // silent catch: nobody asked for it, and one toast per failed poll would be a defect of its own.
@@ -234,6 +323,7 @@ function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref:
   // silhouette in the header and the frame at the bottom, so the two cannot disagree
   // about whether this tile has settled.
   const body = artifact?.content
+  const name = artifact?.name || slug
   // A tile whose rendered projection IS a genui tree renders in the host tree instead of
   // the widget iframe. Detected from the BODY (the same block seam chat uses), not from an
   // artifact kind: `genui` is an inline-embed content type with no saved-artifact kind, so
@@ -245,9 +335,15 @@ function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref:
   const { mode } = useMode()
   const bodyType = artifact ? resolveContentType({ kind: artifact.kind, name: artifact.name }) : null
   const MarkdownBody = bodyType?.id === 'markdown' ? bodyType.preview?.render : undefined
+  // A widget is a card of its own: its tile draws no second box and no second title around it, and
+  // its controls join the tile's in one row (`WidgetFrame`'s `controlsIn`), as Home shows a kept
+  // widget once. Any other body keeps the tile's box and title: markdown and genui have no card of
+  // their own, and an HTML page is a document, not a card, whose name only the tile says.
+  const framed = !!body && !genuiBody && bodyType?.id === 'widget'
+  const [controls, setControls] = useState<HTMLElement | null>(null)
 
   return (
-    <div className="flex min-w-0 flex-col gap-xs rounded-lg border border-outline-variant/40 bg-surface-low/60 p-s">
+    <div data-pinned-tile className={framed ? 'flex min-w-0 flex-col gap-xs' : 'flex min-w-0 flex-col gap-xs rounded-lg border border-outline-variant/40 bg-surface-low/60 p-s'}>
       <div className="flex items-center gap-s">
         {/* The tile's COMPOSURE as a silhouette: `blob` (unsettled, organic) while the
             body has not painted yet, morphing to `squircle` (settled, deliberate) once
@@ -282,29 +378,36 @@ function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref:
           intensity={TILE_COMPOSURE_INTENSITY}
           className="size-4 shrink-0"
         />
-        <span data-type="label-m" className="min-w-0 flex-1 truncate text-on-surface-var">
+        {/* A widget shows its own title, so the tile's is said, not drawn, once one is in. */}
+        <span data-type="label-m" className={framed ? 'sr-only' : 'min-w-0 flex-1 truncate text-on-surface-var'}>
           {artifact?.name || slug}
         </span>
+        {framed && <span aria-hidden className="flex-1" />}
         {live && <FreshnessBar tile={tile} row={row} />}
         {isProposal && (
           <span data-type="label-s" className="inline-flex items-center gap-1 rounded-pill bg-primary-container px-2 py-0.5 text-on-primary-container">
             <Sparkles size={11} /> Proposed
           </span>
         )}
+        {/* The widget's own controls, drawn here by its frame. */}
+        {framed && <span ref={setControls} data-widget-controls className="contents" />}
         <SquareIconButton label="Refresh tile" tip onClick={onRefreshClick}>
           <RefreshCw size={12} />
         </SquareIconButton>
         {isProposal ? (
           <>
-            <SquareIconButton label="Keep on Home" tip onClick={() => onResolve(tile.ref, true)}>
+            <SquareIconButton label="Keep on Home" tip onClick={() => onAnswer(tile, name, true)}>
               <Check size={13} />
             </SquareIconButton>
-            <SquareIconButton label="Dismiss proposal" tip onClick={() => onResolve(tile.ref, false)}>
+            <SquareIconButton label="Dismiss proposal" tip onClick={() => onAnswer(tile, name, false)}>
               <X size={13} />
             </SquareIconButton>
           </>
         ) : (
-          <SquareIconButton label="Remove from Home" tip onClick={() => onResolve(tile.ref, false)}>
+          <SquareIconButton label="Remove from Home" tip loading={removing} onClick={() => {
+            setRemoving(true)
+            void onRemove(tile, name, keeper.current).finally(() => setRemoving(false))
+          }}>
             <X size={13} />
           </SquareIconButton>
         )}
@@ -324,8 +427,11 @@ function PinnedTile({ tile, onResolve }: { tile: DashboardTile; onResolve: (ref:
           )
           : MarkdownBody
             ? <Suspense fallback={null}>{createElement(MarkdownBody, { content: body, mode, title: artifact?.name || slug })}</Suspense>
-            : <WidgetFrame html={body} title={artifact?.name || slug} slug={slug} />)
-        : <div data-type="body-s" className="px-s py-l text-center text-on-surface-low">Loading tile…</div>}
+            : isProposal || !mayKeep(body)
+              ? <WidgetFrame html={body} title={name} slug={slug} controlsIn={framed ? controls : undefined} />
+              : <KeptWidget tile={tile} html={body} title={name} slug={slug} asked={asked} keeper={keeper} missing={onMissing}
+                  controlsIn={framed ? controls : undefined} />)
+        : <TileLoading />}
     </div>
   )
 }
