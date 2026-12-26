@@ -21,6 +21,7 @@ import { notify } from '../../app/appSdk'
 import { fvs } from '../../design/fontWeight'
 import { accentChip } from '../../design/accent'
 import { HEALTH_NEEDS_RENDER, INTERVAL_CHOICES, firstScanPromise, fmtInterval, formIcon } from './sourceMeta'
+import { ListsItsFiles } from './ListsItsFiles'
 
 /** The create flow: pick a kind → describe it → (web only) preview and tune → save.
  *
@@ -262,6 +263,8 @@ function SourceForm({ kind, seed, onBack, onClose, onCreated }: {
   const [name, setName] = useState(seed?.name ?? '')
   const [enrichment, setEnrichment] = useState(seed?.enrichment || 'full')
   const [pollSecs, setPollSecs] = useState(String(kind.poll_interval_secs))
+  const listedByDefault = kind.listed_by_default ?? true
+  const [listed, setListed] = useState(listedByDefault)
   const [spec, setSpec] = useState<SpecState>({
     url: seed?.url ?? '', detectors: kind.detectors ?? [], allowRender: false,
     // `formats` is a sorted VOCABULARY, not a preference order, so `[0]` picked `csv` —
@@ -305,6 +308,7 @@ function SourceForm({ kind, seed, onBack, onClose, onCreated }: {
       await api.createKnowledgeSource({
         name: name.trim(), provider: kind.provider, spec: built.spec,
         enrichment, poll_interval_secs: Number(pollSecs), budget,
+        ...(listed === listedByDefault ? {} : { listed }),
       })
       // The list caches under this key; leaving it stale would show the new source only
       // after a reload, which reads as "the save didn't work".
@@ -419,6 +423,10 @@ function SourceForm({ kind, seed, onBack, onClose, onCreated }: {
               options={[...new Set([...INTERVAL_CHOICES, kind.poll_interval_secs])]
                 .sort((a, b) => a - b)
                 .map((s) => ({ value: String(s), label: `Every ${fmtInterval(s)}` }))} />
+          </Field>
+
+          <Field label="In the Library">
+            <ListsItsFiles on={listed} byDefault={listedByDefault} onChange={setListed} />
           </Field>
 
           {kind.previewable ? (

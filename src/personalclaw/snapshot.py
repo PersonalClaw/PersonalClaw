@@ -1422,7 +1422,7 @@ def _merge_tables(src_db: Path, dst_db: Path, label: str, unchanged: list[str]) 
             if not (table.startswith("sqlite_") or table in skip or table.startswith(skip))
             and table in local
         ]
-        from personalclaw.durability import numbered_rows
+        from personalclaw.durability import by_name_rows, numbered_rows
 
         numbered = numbered_rows.numbered_tables(conn, tables)
         refused: set[str] = set()
@@ -1454,9 +1454,7 @@ def _merge_tables(src_db: Path, dst_db: Path, label: str, unchanged: list[str]) 
                 if refs:
                     conn.execute(numbered_rows.translated_insert(conn, table, refs))
                 else:
-                    conn.execute(
-                        f'INSERT OR IGNORE INTO main."{table}" SELECT * FROM src."{table}"'
-                    )
+                    conn.execute(by_name_rows.by_name_insert(conn, table))
             except sqlite3.Error as exc:
                 # A column-set mismatch between snapshot and live schema. Skip the table, keep the
                 # rest — the same call `_merge_memory` makes about its opportunistic `contributor`

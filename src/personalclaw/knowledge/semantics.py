@@ -37,7 +37,7 @@ import json
 import logging
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -90,6 +90,93 @@ SYNTHESIZED_KINDS = frozenset({"insight", "report", RESEARCH_FINDING_KIND, "over
 #: the report itself is the row a human wants, and its findings are what search and the
 #: report's own detail view resolve to.
 DEFAULT_LIST_EXCLUDED_KINDS: frozenset[str] = frozenset({RESEARCH_FINDING_KIND})
+
+#: The source kinds whose items the Library lists when the source itself says nothing: a
+#: followed feed's posts, a watched web page's entries and the artifacts index's mirrors. An
+#: allow list, so a kind nobody placed (a watched folder, a source an app adds, a kind a caller
+#: named) is found by search and by its source's own view but not listed. Each source's own
+#: ``listed`` switch wins over its kind. Fixed names, so the SQL form writes them in as literals.
+LISTED_SOURCE_KINDS: frozenset[str] = frozenset({"feed", "web_page", "artifact"})
+
+
+def kind_lists_its_items(kind: object) -> bool:
+    """Whether the Library lists what a source of *kind* brought in, when the source says
+    nothing itself: a followed feed's and web page's entries and the artifacts index's mirrors
+    are listed (`LISTED_SOURCE_KINDS`, the one default); every other kind, a watched folder, a
+    source an app adds or a kind a caller named, is found by search but not listed."""
+    return str(kind or "") in LISTED_SOURCE_KINDS
+
+
+def source_lists_its_items(source: Mapping[str, Any]) -> bool:
+    """Whether the Library lists what *source* brought in: the source's own ``listed`` when it
+    has one, else by its kind (`kind_lists_its_items`)."""
+    listed = source.get("listed")
+    if listed is not None:
+        return bool(listed)
+    return kind_lists_its_items(source.get("kind"))
+
+
+def item_is_listed(
+    source_id: object, stamp: object, carried_by: object, listing: Mapping[str, bool]
+) -> bool:
+    """Whether the Library lists an item. *listing* maps each source there is to
+    `source_lists_its_items`. The item's own source decides; once that source is removed, the
+    listing it had then decides (*stamp*, the item's ``source_listed``), and an item with neither
+    is listed. Any other source that carried the same story (*carried_by*, its ``also_seen_in``)
+    and lists its items lists it too: a followed feed's post stays listed when a hidden source
+    had its link first. Removing such a source stamps the item listed, so the post stays."""
+    own = listing.get(str(source_id or ""))
+    if own is None and stamp is None:
+        return True
+    if own or bool(stamp):
+        return True
+    carriers = carried_by if isinstance(carried_by, list) else []
+    return any(listing.get(str(c)) for c in carriers)
+
+
+def carriers_sql(alias: str = "i") -> str:
+    """The ``also_seen_in`` list of the ``items`` row *alias*, as a ``json_each`` table ``j``
+    whose ``j.value`` is each entry: empty when ``file_metadata`` is not JSON or holds no list,
+    as `item_is_listed` reads it. A row whose text never names the key is not parsed, so a scan
+    over files that no second source carried costs a substring test per row."""
+    meta = f"{alias}.file_metadata"
+    doc = (
+        f"CASE WHEN instr({meta}, 'also_seen_in') = 0 THEN '{{}}' "
+        f"WHEN NOT json_valid({meta}) THEN '{{}}' "
+        f"WHEN json_type({meta}, '$.also_seen_in') = 'array' THEN {meta} ELSE '{{}}' END"
+    )
+    return f"json_each({doc}, '$.also_seen_in') AS j"
+
+
+def listed_by_source_sql(
+    alias: str = "i", *, columns: Mapping[str, Sequence[str]] | None = None
+) -> str:
+    """`item_is_listed` as SQL over ``items`` named *alias*: true for a row the Library lists,
+    for a list or a count to AND in. *columns* is for a reader that cannot upgrade the file (the
+    Doctor opens it ``mode=ro``): the ``items`` and ``sources`` columns it found. With no
+    ``sources`` table, or items with no ``source_id``, every item is listed, and a column an
+    older file never gained reads as NULL, as the upgrade leaves it."""
+    found = columns or {}
+    have = found.get("items", ())
+    if columns is not None and not (found.get("sources") and "source_id" in have):
+        return "1"
+    listed = "s.listed" if columns is None or "listed" in found["sources"] else "NULL"
+    has_stamp = columns is None or "source_listed" in have
+    stamp = f"{alias}.source_listed" if has_stamp else "NULL"
+    kinds = ", ".join(f"'{kind}'" for kind in sorted(LISTED_SOURCE_KINDS))
+    lists = f"COALESCE({listed}, CASE WHEN s.kind IN ({kinds}) THEN 1 ELSE 0 END)"
+    clauses = [
+        f"COALESCE((SELECT {lists} FROM sources s WHERE s.id = {alias}.source_id), {stamp}, 1) = 1"
+    ]
+    if has_stamp:
+        clauses.append(f"COALESCE({stamp}, 0) = 1")
+    if columns is None or "file_metadata" in have:
+        clauses.append(
+            f"EXISTS (SELECT 1 FROM {carriers_sql(alias)} JOIN sources s ON s.id = j.value "
+            f"WHERE {lists} = 1)"
+        )
+    return f"({' OR '.join(clauses)})"
+
 
 #: Per-kind size budgets in characters. A budget overrun returns a descriptive failure
 #: rather than raising, so the synthesizing stage can condense and retry under the

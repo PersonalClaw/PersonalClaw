@@ -35,8 +35,8 @@ import { TOUCH_TARGET } from '../../ui/Toggle'
 import type { ContextMenuItem } from '../../ui/motion'
 import { LibraryList, LibraryGrid } from './LibraryList'
 import { librarySections } from './libraryFilter'
-import { countLine, failedStoreNotice, n, noRows, partialWords, type LineAction } from './libraryWords'
-import { isNarrowed, itemRefOf, LIBRARY_SORT_KEY, libraryParamsOf, mappedQuery, readLibraryCollections, readLibraryProjects, readLibraryStats, useLibrary, useLibraryContext, useWriteUps } from './useLibrary'
+import { countLine, failedStoreNotice, indexedOnlyHint, n, noRows, partialWords, processAllBody, readingAgainWords, waitingWords, type LineAction } from './libraryWords'
+import { FILTER_KEYS, isNarrowed, itemRefOf, LIBRARY_SORT_KEY, libraryParamsOf, mappedQuery, readLibraryCollections, readLibraryProjects, readLibraryStats, useLibrary, useLibraryContext, useOpenedAlone, useWriteUps } from './useLibrary'
 import { fileInto, moreRows, LAST_PROJECT_KEY, readLast, useInChatGroups, type ActionInputs } from './libraryActions'
 import { LibraryPreview } from '../../ui/LibraryPreview'
 import { ListBesideDetail, type CapabilityDetail } from '../../ui/ListBesideDetail'
@@ -72,6 +72,9 @@ function detailParts(stats: KnowledgeStats, state: Record<string, number> | unde
 /** The Power user view switch's tooltip. */
 const POWER_TIP = 'Adds the graph, counts and other details. Everything else stays the same.'
 
+/** Every key that narrows the list, an old address's `type` and `provider` too, each cleared. */
+const NO_FILTERS: Record<string, null> = Object.fromEntries([...FILTER_KEYS, 'type', 'provider'].map((k) => [k, null]))
+
 /** Library: one list of everything you keep beside a preview, the header's Search,
  *  Filter, List or Grid, the "…" and Add, and the count line under the title. What the list shows
  *  is the address's (`useLibrary.libraryParamsOf`); the preview is `?item=<ref>`. */
@@ -96,12 +99,14 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const ctx = useLibraryContext(query.project && query.project !== 'none' ? query.project: undefined)
   const { data: projects } = useQuery('projects:list', readLibraryProjects)
   const { data: collections, error: collectionsErr } = useQuery('knowledge:collections', readLibraryCollections)
-  const { data: stats } = useQuery('knowledge:stats', readLibraryStats)
+  const { data: stats, error: statsErr } = useQuery('knowledge:stats', readLibraryStats)
   // The one re-index: Library settings' Re-index and the "…" row's, each the same job.
   const reindex = useEmbeddingReindex({ onSettled: () => invalidateKeys('knowledge:stats') })
   const reindexing = reindex.job?.status === 'running'
-  const unembedded = stats?.embeddings.enabled
+  const staleListed = stats?.embeddings.enabled
     ? stats.embeddings.stale_items ?? Math.max(0, stats.items - (stats.embeddings.embedded_items ?? 0)) : 0
+  const staleIndexed = stats?.embeddings.enabled ? stats.embeddings.stale_indexed_items ?? 0 : 0
+  const unembedded = staleListed + staleIndexed
 
   // The search: its own field's words, read after the settle, held in the address (replace).
   const [words, setWords] = useSyncedDraft(query.q ?? '')
@@ -130,18 +135,20 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const rows = data?.items ?? []
   const narrowed = isNarrowed(query)
   const firstRun = !!data && data.total === 0 && data.complete && !narrowed
+  const indexedOnly = firstRun ? stats?.indexed_items ?? 0 : 0
   const projectName = (projects ?? []).find((p) => p.id === query.project)?.name ?? ''
   const collection = (collections ?? []).find((c) => c.id === query.collection)
+  const sourceName = query.source ? rows.find((r) => r.from?.ref === `source:${query.source}`)?.from?.title ?? '' : ''
   const wordsOnly = !!stats && !stats.embeddings?.enabled
   // A library with nothing in it yet draws no count line: "0 items" above "Your library is empty" says
   // the empty state's words again. A search or a filter that narrows it to nothing keeps its line.
   const line = data && !firstRun ? countLine({
     query, data, projectName,
     collection: collection ? { name: collection.name, smart: collection.kind === 'smart' ? collection.query ?? '' : null } : query.collection ? { name: query.collection, smart: null } : undefined,
-    wordsOnly,
+    sourceName, wordsOnly,
   }) : null
 
-  const clearFilters = () => setQuery({ kind: null, made: null, project: null, store: null, collection: null, tag: null, state: null, entity: null, type: null, provider: null })
+  const clearFilters = () => setQuery(NO_FILTERS)
   const lineAction = (key: LineAction) => () => {
     if (key === 'clear') clearFilters()
     else if (key === 'clear-search') setQuery({ q: null })
@@ -164,7 +171,7 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const into = query.project && projectName ? { id: query.project, name: projectName } : null
   const [dropping, setDropping] = useState(false)
   const dragDepth = useRef(0)
-  const emptyHome = firstRun
+  const emptyHome = firstRun && !indexedOnly && !statsErr
   const nothingToRead = emptyHome ? 'There is nothing to read yet.' : undefined
   /** Read missed items, or every item again (`scope: "all"`, which asks first). */
   const readAgain = async (scope: 'missing' | 'all') => {
@@ -172,14 +179,13 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
     const res = await api.regenerateKnowledgeIntelligence(scope)
       .catch(reportActionFailure(scope === 'all' ? 'process everything again' : 'read missed items'))
     if (!res) return
-    const { queued } = res
-    notify(queued ? `Reading ${n(queued)} ${queued === 1 ? 'item' : 'items'} again. You can keep working.` : 'Nothing was waiting to be read.', 'success')
+    notify(readingAgainWords(res.queued, res.queued_indexed ?? 0), 'success')
     invalidateKeys('knowledge', true)
   }
   const processAll = async () => {
     const yes = await confirm({
       title: 'Process everything again?',
-      body: 'This reads every item again for its tags, topics, the graph and search. Your intents check every item again too. Archived items are left out. It uses your model for a while. You can keep working.',
+      body: processAllBody(stats?.indexed_items ?? 0),
       confirmLabel: 'Process everything again',
     })
     if (yes) await readAgain('all')
@@ -188,10 +194,14 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   // The old Intents view (`view=intents`, with `intent` and `edit`) is the set-up panel, or that
   // intent's form, drawn in place at its own address: never rewritten.
   const setup = query.setup ?? (query.view === 'intents' ? (query.intent ? `intent:${query.intent}` : 'all') : '')
-  const setupNav = useMemo(() => ({
-    form: (v: string) => setQuery({ setup: v }),
-    item: (ref: string) => setQuery({ setup: null, item: ref }),
-  }), [setQuery])
+  const setupNav = useMemo(() => {
+    const leave = query.view === 'intents' ? { view: null, intent: null } : {}
+    return {
+      form: (v: string) => setQuery({ setup: v }),
+      item: (ref: string) => setQuery({ setup: null, ...leave, item: ref }),
+      files: (source: string) => setQuery({ setup: null, ...leave, q: null, ...NO_FILTERS, source }),
+    }
+  }, [setQuery, query.view])
   const closeSetup = () => setQuery({ setup: null, ...(query.view === 'intents' ? { view: null, intent: null } : {}) })
 
   const writeUps = useWriteUps()
@@ -232,15 +242,19 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const [lastOpen, setLastOpen] = useState<LibraryItem | undefined>(undefined)
   useEffect(() => { if (listed) setLastOpen(listed) }, [listed])
   const hidden = !listed && narrowed && !!selected
-  const previewed = listed ?? (hidden && lastOpen?.ref === selected ? lastOpen : undefined)
+  const kept = hidden && lastOpen?.ref === selected ? lastOpen : undefined
+  const alone = useOpenedAlone(selected, !!selected && !!data && !listed && !kept)
+  const previewed = listed ?? kept ?? alone.item
   const hiddenNote = hidden ? <p data-type="body-s" className="px-l pt-l text-on-surface-low">The search or filter leaves this item out of the list.</p> : null
+  const foundNote = !hidden && !listed && alone.item && data?.complete
+    ? <p data-type="body-s" className="px-l pt-l text-on-surface-low">Found by search; your Library doesn’t list this source’s files.</p> : null
   const adding = /^(link|note|audio):new$/.exec(query.open ?? '')?.[1] as AddForm | undefined
   const setupPane = adding ? (
     <LibraryAddForm key={adding} form={adding} project={into} onClose={() => setQuery({ open: null })}
       onAdded={(ref) => setQuery({ open: null, item: ref || null })} />
   ) : setup ? <SetupPane setup={setup} nav={setupNav} onClose={closeSetup} detail={details} />
     // Manage tags: the tag tree in the pane, each count opening the list filtered by it.
-    : query.manage === 'tags' ? <TagsPane onClose={() => setQuery({ manage: null })} onFilter={(tag) => setQuery({ manage: null, tag })} />
+    : query.manage === 'tags' ? <TagsPane onClose={() => setQuery({ manage: null })} onFilter={(tag) => setQuery({ manage: null, q: null, ...NO_FILTERS, tag })} />
     // Compare: two items that disagree, reached from either one's notice line.
     : query.compare && selected ? (
       <ComparePane cid={query.compare} fromTitle={previewed ? titleOf(previewed) : ''} onBack={() => setQuery({ compare: null })}
@@ -265,8 +279,8 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
       right={(
         <HeaderActions overflowClassName={TOUCH_TARGET} overflowWidth={360} overflowPhoneSheet>
           {(!emptyHome || !!query.q) && (!place.more || powerOn) && <HeaderSearch value={words} onChange={onSearch} placeholder="Search your library" />}
-          {!emptyHome && onItems && <HeaderFilter sections={sections} prefix="Filter" panel phoneSheet foot={data ? `Show ${n(data.total)} items` : undefined} />}
-          {!emptyHome && !phone && onItems && (
+          {!firstRun && onItems && <HeaderFilter sections={sections} prefix="Filter" panel phoneSheet foot={data ? `Show ${n(data.total)} items` : undefined} />}
+          {!firstRun && !phone && onItems && (
             <HeaderSegmented ariaLabel="Show as" markCurrent value={layout} onChange={(k) => setLayout(k === 'grid' ? 'grid' : 'list')}
               options={[{ key: 'list', label: 'List', icon: List }, { key: 'grid', label: 'Grid', icon: LayoutGrid }]} />
           )}
@@ -274,13 +288,13 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
               holds its words and its switch. */}
           {place.more && <HeaderControl icon={Gauge} label="Power user view" title={POWER_TIP} asSwitch keep="row" active={powerOn} onClick={() => void togglePower()} />}
           {place.more && phone && <HeaderControl icon={Gauge} label="Power user view" hint="Adds the graph, counts and other details." asSwitch inOverflow active={powerOn} onClick={() => void togglePower()} group="view" />}
-          {!emptyHome && rows.length > 0 && onItems && (
+          {!firstRun && rows.length > 0 && onItems && (
             <HeaderControl icon={ListChecks} label="Select items" onClick={() => { setBulk(true); setChecked(new Set()) }} inOverflow group="list" />
           )}
           <HeaderControl icon={Repeat} label="Feeds, intents and reports" hint="See and change what adds on its own." onClick={() => setQuery({ setup: 'all' })} inOverflow group="list" />
           {(unembedded > 0 || reindexing) && (
             <HeaderControl icon={ScanSearch} label="Re-index search by meaning"
-              hint={reindexing ? `Re-indexing · ${n(reindex.job!.done)} of ${n(reindex.job!.total)}` : `${n(unembedded)} ${unembedded === 1 ? 'item is' : 'items are'} waiting.`}
+              hint={reindexing ? `Re-indexing · ${n(reindex.job!.done)} of ${n(reindex.job!.total)}` : waitingWords(staleListed, staleIndexed)}
               disabled={reindex.starting || reindexing || offline} disabledReason={reindex.starting ? 'Starting…' : reindexing ? "It's re-indexing now." : offline ? "Can't reach PersonalClaw." : undefined}
               onClick={reindex.start} inOverflow group="upkeep" />
           )}
@@ -303,8 +317,8 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
     if (!data) return null
     if (firstRun) {
       return (
-        <EmptyState icon={FilePlus} title="Your library is empty"
-          hint="Files, links and notes you add show up here. So do the pages and documents your chats make."
+        <EmptyState icon={FilePlus} title={indexedOnly ? 'Nothing listed yet' : 'Your library is empty'}
+          hint={indexedOnly ? indexedOnlyHint(indexedOnly) : 'Files, links and notes you add show up here. So do the pages and documents your chats make.'}
           action={{ label: 'Upload files', icon: Upload, onClick: () => fileInput.current?.click(), className: TOUCH_TARGET }}
           footer={(
             <div className="flex flex-col items-center gap-m">
@@ -319,7 +333,7 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
       )
     }
     if (rows.length === 0) {
-      const none = noRows(query, projectName)
+      const none = noRows(query, projectName, sourceName)
       const act = (key: string) => () => {
         if (key === 'clear-search') setQuery({ q: null })
         else if (key === 'search-everything') clearFilters()
@@ -361,9 +375,13 @@ export function LibraryPage({ navigate, query: raw, setQuery }: RouteProps) {
   const detail: CapabilityDetail | null = paneOfSetup ?? (!selected ? null
     : previewed ? {
       id: previewed.ref, title: titleOf(previewed), onClose: closeOpen,
-      body: <>{hiddenNote}<LibraryPreview key={previewed.ref} item={previewed} actions={actions} phoneSheet foot={phone} detail={details} titled={false} /></>,
+      body: <>{hiddenNote}{foundNote}<LibraryPreview key={previewed.ref} item={previewed} actions={actions} phoneSheet foot={phone} detail={details} titled={false} /></>,
     }
-    : data && !loading ? {
+    : alone.error ? {
+      id: selected, title: 'Not loaded', onClose: closeOpen,
+      body: <LoadError what="item" error={alone.error} onRetry={alone.refresh} />,
+    }
+    : data && !loading && !alone.reading ? {
       id: selected, title: hidden ? 'Left out of the list' : 'Not in your library', onClose: closeOpen,
       body: hidden ? hiddenNote : <p data-type="body-m" className="text-on-surface-low">Nothing in your library has this address.</p>,
     }

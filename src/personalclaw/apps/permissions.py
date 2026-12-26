@@ -333,6 +333,8 @@ OWNER_ONLY_API_PATHS: dict[str, str] = {
     # The buddy's policy (#3901): whether your buddy shows, and whether your notifications are
     # muted or in quiet hours right now.
     "/api/buddy": "your buddy's settings, and whether your notifications are muted or quiet now",
+    # What you typed or ticked in a widget on your Home: reading it, and saving it.
+    "/api/dashboard/widget-state": "what you typed, ticked or added in a widget on your Home",
     # A project's defaults (#4256): the agent, model, permission mode and extra folders every new
     # chat in the project starts with. An app that could write them would choose how your next
     # chats there run and what they reach without asking.

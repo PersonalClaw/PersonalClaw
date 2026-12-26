@@ -287,8 +287,13 @@ def _engaged_inbox(_state: Any) -> bool:
 
 
 def _engaged_knowledge(state: Any) -> bool:
+    """Whether the library holds anything: what it lists, or the files a source brought in that
+    search finds without listing them."""
     ks = getattr(state, "knowledge_store", None)
-    return bool(ks and ks.get_stats().get("items", 0) > 0)
+    if not ks:
+        return False
+    stats = ks.get_stats()
+    return stats.get("items", 0) + stats.get("indexed_items", 0) > 0
 
 
 def _engaged_memory(state: Any) -> bool:

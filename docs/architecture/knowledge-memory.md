@@ -494,8 +494,9 @@ item vector).
   The item's status line reads `reason_detail()` — a sentence, never the token,
   which stays in `file_metadata.unsearchable_reason` for machines.
 - **Counts are the library's.** A row carries the shelf it is shown on: an
-  artifact's search mirror and a report's finding are indexed but never listed,
-  so they are counted apart under their own nouns rather than as "items".
+  artifact's search mirror, a report's finding and a file a source brought in
+  without listing it are indexed but not listed, so they are counted apart
+  under their own nouns rather than as "items".
 - **The verdict is computed from what LANDED** — the item's rows in `chunks`,
   its `embedding` column, its stored text — never from a stage's self-report,
   since the self-reports are what were untrustworthy.
@@ -527,6 +528,13 @@ carrying its write-up), and each intent that has kept findings as its findings l
 holds every row the filter leaves (up to 10,000), a true `total`, each filter value's count
 (taken over the rows every other filter leaves), and `failed`, each store it could not read.
 
+- **What is listed, and what is only found.** What a followed feed or a web page brings in is
+  listed; what a watched folder or an app brings in is not, unless its source says so
+  (`sources.listed`). It shows only where the query names it: a search, its source, its address, an
+  entity, a collection, a project or Pinned. One rule says which, `semantics.item_is_listed` for a
+  row and `listed_by_source_sql` for a query, and an item keeps its answer when its source is
+  removed (`knowledge/listing.py`). An older machine's sync takes no items or sources from one that
+  has these columns until it is updated.
 - **Its revision.** An unchanged library answers 304 to its `ETag` without reading a row. The
   revision hashes the knowledge store's `library_revision` counter, which SQLite triggers move on
   every insert, update and delete in the tables the rows come from (whichever connection wrote),

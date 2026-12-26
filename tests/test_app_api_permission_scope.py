@@ -265,6 +265,42 @@ def test_no_registered_route_under_an_owner_only_root_is_app_reachable():
     assert not reachable, f"owner-only routes reachable by an app declaring '*': {reachable}"
 
 
+# closest: test_no_registered_route_under_an_owner_only_root_is_app_reachable; not extended because
+# it can't see a root nobody listed, and this one says which root has to be
+@pytest.mark.timeout(40)
+def test_what_a_person_typed_into_a_widget_is_the_owners_alone(tmp_path):
+    """An app can be given the tiles on Home: where they are, how they refresh. What a person
+    typed or ticked in the widget of one is their own text, so it has a root of its own, and no
+    declaration reaches that: not the tiles' routes, not everything, not the root itself.
+
+    The decision takes a path and no method, so each answer below is the read's and the save's:
+    the first assertion holds both methods to this path. The Undo of a removal stands there too,
+    since it brings that text back.
+    """
+    import route_census
+
+    root = "/api/dashboard/widget-state"
+    kept = [r for r in route_census.routes() if r["path"].startswith(root)]
+    assert {(r["method"], r["path"]) for r in kept} == {
+        ("GET", f"{root}/{{view_id}}"),
+        ("PUT", f"{root}/{{view_id}}"),
+        ("POST", f"{root}/{{view_id}}/restore"),
+    }
+    binding = "/api/dashboard/views/overview/tiles/binding"
+    with _isolated_apps(tmp_path):
+        for i, (declared, reaches_the_tiles) in enumerate(
+            [(binding, True), ("/api/dashboard/views", True), ("*", True), (root, False)]
+        ):
+            app = f"app-{i}"
+            _install(tmp_path, app, {"api": [declared]})
+            # The floor: these apps get to the tile as before, so it isn't that they get nowhere.
+            assert (app_request_denial(app, binding) == "") is reaches_the_tiles, declared
+            for path in (root, f"{root}/overview", f"{root}/overview/restore"):
+                assert "owner-only" in app_request_denial(app, path), (declared, path)
+        # The page that draws the widget saves for its frame, signed in as the owner.
+        assert app_request_denial("", f"{root}/overview") == ""
+
+
 def _serves(route: str, root: str) -> bool:
     """Whether the registered *route* answers *root* or a path under it. A ``{param}`` segment
     answers any one segment: ``/api/providers/mcp-tools`` is one provider under

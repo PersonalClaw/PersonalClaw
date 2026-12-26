@@ -20,7 +20,8 @@ The refusal ENVELOPE is per family, on purpose — this repo has two wire shapes
 nested ``service_code`` shape, the tasks/apps/artifacts/triggers/knowledge doors answer the flat
 ``{"error": ...}`` their siblings already answer, and the session doors answer the registered
 ``session_not_found``. No new wire code is minted here; every code asserted below is already in
-:data:`personalclaw.http_errors.HTTP_ERROR_CODES`.
+:data:`personalclaw.http_errors.HTTP_ERROR_CODES`, or, for a dashboard tile, is the
+``tile_not_found`` that every tile door answers.
 """
 
 from __future__ import annotations
@@ -498,6 +499,35 @@ async def test_chat_runs_going_distinguishes_unknown_from_chat_with_no_runs(monk
     assert existing.status == 200
     assert _body(existing) == {"runs": 0}
     counted.assert_called_once_with("real-chat-no-runs")
+
+
+# closest: test_chat_runs_going_distinguishes_unknown_from_chat_with_no_runs; another door, which
+# has two parents (the view and the tile in it)
+@pytest.mark.asyncio
+async def test_kept_values_distinguish_an_unknown_tile_from_one_that_keeps_nothing(
+    tmp_path, monkeypatch
+):
+    from personalclaw.dashboard import views_store
+    from personalclaw.dashboard.handlers import views as handlers
+
+    monkeypatch.setattr(views_store, "config_dir", lambda: tmp_path)
+    views_store.add_tile("overview", "artifact:real-empty-tile")
+
+    async def read(view_id: str, ref: str):
+        path = f"/api/dashboard/widget-state/{view_id}?ref={ref}"
+        return await handlers.api_dashboard_view_tile_kept(
+            _request("GET", path, match_info={"view_id": view_id})
+        )
+
+    for missing in (
+        await read(GHOST, "artifact:real-empty-tile"),
+        await read("overview", f"artifact:{GHOST}"),
+    ):
+        assert missing.status == 404
+        assert _body(missing)["error"]["code"] == "tile_not_found"
+    existing = await read("overview", "artifact:real-empty-tile")
+    assert existing.status == 200
+    assert _body(existing) == {"kept": {}}
 
 
 @pytest.mark.asyncio

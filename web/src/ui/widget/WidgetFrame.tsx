@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { fvs } from '../../design/fontWeight'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Maximize2, Minimize2, ExternalLink, Download, Bookmark, Pin, Sliders } from 'lucide-react'
@@ -13,7 +14,8 @@ import { useWidgetWire } from './useWidgetActionBridge'
 import { useArtifactIteration } from './useArtifactIteration'
 import { ArtifactIterationRail } from './ArtifactIterationRail'
 import { BlueprintSkeleton } from './BlueprintSkeleton'
-import { canChange, UNSAVED_LINE } from './widgetChanges'
+import type { KeptChanges } from './keptValues'
+import { unsavedLine } from './widgetChanges'
 import { SquareIconButton } from '../SquareIconButton'
 import { cx } from '../cx'
 import { spring } from '../../design/motion'
@@ -45,6 +47,14 @@ interface Props {
   widgetIndex?: number
   /** still streaming — render the partial HTML, defer the host script. */
   streaming?: boolean
+  /** What the widget keeps at this moment, and who stores what changes in it. Only a host that does
+   *  store it passes this (a tile on Home). A new object draws the frame again. */
+  kept?: { now: () => Record<string, string>; onKeep: (changes: KeptChanges) => void }
+  /** Set by a host that keeps this widget as a card of its own (a tile on Home): the element in the
+   *  host's one row of controls where the widget's own go, in place of the hover pill, so the card
+   *  has one row and not two. Save and Pin are left out there: a kept widget is saved and pinned
+   *  already, and taking it off is the host's own control. `null` while the host's row mounts. */
+  controlsIn?: HTMLElement | null
 }
 
 /** Dynamic layout for the inline widget: float when the visual is narrow enough
@@ -65,7 +75,8 @@ function computeWidgetLayout(naturalW: number | null, hostW: number | null): Rea
  *  expand, download, open-in-tab, and save-as-artifact. The iframe is
  *  sandbox="allow-scripts" off a blob (null) origin, so widget content cannot
  *  reach the parent app — see widgetSrcdoc.ts for the security model. */
-export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetIndex = 0, streaming }: Props) {
+export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetIndex = 0, streaming, kept, controlsIn }: Props) {
+  const hosted = controlsIn !== undefined
   const { mode } = useMode()
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -79,9 +90,11 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
     return () => document.removeEventListener('keydown', onEsc)
   }, [expanded])
   const key = useMemo(() => contentHash(html), [html])
-  // What a person changes in the frame is not kept yet (`widgetChanges`): a widget that can be
-  // changed says so under its frame.
-  const changeable = useMemo(() => canChange(html), [html])
+  // A widget that can lose what a person changes in it says so under its frame (`widgetChanges`).
+  // Where its changes are stored, that is for its frame to report, and nothing is said until it has.
+  const [reported, setReported] = useState<{ of: string; line: string | null }>({ of: '', line: null })
+  const unsaved = useMemo(() => unsavedLine(html), [html])
+  const line = !kept ? unsaved : reported.of === html ? reported.line : null
   const [height, setHeight] = useState(() => heightCache.get(key) ?? 200)
   // The widget's NATURAL content width (reported by the child) + the host
   // column's width (measured) → drives the dynamic layout decision below.
@@ -111,7 +124,7 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
   // The iteration script rides the INLINE document only (the standalone download /
   // open-in-tab documents below deliberately keep the byte-identical body they had —
   // there is no parent to talk to outside the app).
-  const srcdoc = useMemo(() => buildSrcdoc({ html, css, themeVars, mode, includeHost: !streaming, transparentBody: true, editMode: !streaming }), [html, css, themeVars, mode, streaming])
+  const srcdoc = useMemo(() => buildSrcdoc({ html, css, themeVars, mode, includeHost: !streaming, transparentBody: true, editMode: !streaming, kept: kept?.now() }), [html, css, themeVars, mode, streaming, kept])
   const standaloneSrcdoc = useCallback(() => buildSrcdoc({ html, css, themeVars, mode, includeHost: false }), [html, css, themeVars, mode])
 
   // blob: URL (own opaque origin) instead of srcdoc — srcdoc inherits the parent
@@ -181,6 +194,11 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
       if (w) { setNaturalW(w + BODY_PAD); widthCache.set(key, w + BODY_PAD) }
     },
     liveArtifact: () => liveSlugRef.current,
+    onKeep: kept?.onKeep,
+    onKeepReport: (report) => {
+      const now = unsavedLine(html, report)
+      setReported((had) => (had.of === html && had.line === now ? had : { of: html, line: now }))
+    },
     ...iteration.wire,
   })
   const [savePending, setSavePending] = useState(false)
@@ -266,27 +284,31 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
   }, [standaloneSrcdoc, title])
 
+  // `tip={hosted}`: beside a host's own controls these say what they do in the same themed tooltip
+  // (a tile's have one), not in the browser's.
   const actionCluster = (
     <>
       {/* The rail is revealed content (`{railOpen && !streaming && …}` below), so this announces
           expansion. Bookmark and Pin beneath it keep `on`: those are states, not disclosures. */}
       <SquareIconButton label={railOpen ? 'Close the iteration rail' : 'Iterate — tweak parameters or mark elements'}
-        onClick={() => setRailOpen((v) => !v)} ariaExpanded={railOpen}>
+        onClick={() => setRailOpen((v) => !v)} ariaExpanded={railOpen} tip={hosted}>
         <Sliders size={13} />
       </SquareIconButton>
       {/* Save is purely in flight → `loading`. Pin is a COMPOUND gate and splits: `pinned` is
           genuine unavailability (it is already on the dashboard, and `on` shows that), `pinPending`
           is the request → `loading`. OR-ed together, a pin that had just been clicked was
           indistinguishable from one that could never be clicked again. */}
-      <SquareIconButton label={saved ? 'Saved — click to remove' : 'Save as artifact'} onClick={toggleSave} loading={savePending} on={saved} iconSize={13}>
-        <Bookmark size={13} fill={saved ? 'currentColor' : 'none'} />
-      </SquareIconButton>
-      <SquareIconButton label={pinned ? 'Pinned to dashboard' : 'Pin to dashboard'} onClick={pin} disabled={pinned} loading={pinPending} on={pinned} iconSize={13}>
-        <Pin size={13} fill={pinned ? 'currentColor' : 'none'} />
-      </SquareIconButton>
-      <SquareIconButton label="Download as HTML" onClick={download}><Download size={13} /></SquareIconButton>
-      <SquareIconButton label="Open in new tab" onClick={openInNewTab}><ExternalLink size={13} /></SquareIconButton>
-      <SquareIconButton label={expanded ? 'Minimize' : 'Expand'} onClick={() => setExpanded((v) => !v)}>{expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}</SquareIconButton>
+      {!hosted && <>
+        <SquareIconButton label={saved ? 'Saved — click to remove' : 'Save as artifact'} onClick={toggleSave} loading={savePending} on={saved} iconSize={13}>
+          <Bookmark size={13} fill={saved ? 'currentColor' : 'none'} />
+        </SquareIconButton>
+        <SquareIconButton label={pinned ? 'Pinned to dashboard' : 'Pin to dashboard'} onClick={pin} disabled={pinned} loading={pinPending} on={pinned} iconSize={13}>
+          <Pin size={13} fill={pinned ? 'currentColor' : 'none'} />
+        </SquareIconButton>
+      </>}
+      <SquareIconButton label="Download as HTML" onClick={download} tip={hosted}><Download size={13} /></SquareIconButton>
+      <SquareIconButton label="Open in new tab" onClick={openInNewTab} tip={hosted}><ExternalLink size={13} /></SquareIconButton>
+      <SquareIconButton label={expanded ? 'Minimize' : 'Expand'} onClick={() => setExpanded((v) => !v)} tip={hosted}>{expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}</SquareIconButton>
     </>
   )
 
@@ -336,8 +358,8 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
           />
         ) : null}
       </AnimatePresence>
-      {changeable && !streaming && (
-        <p data-type="caption" className={cx('px-s pt-xs text-on-surface-low', expanded && 'shrink-0 pb-xs')}>{UNSAVED_LINE}</p>
+      {line && !streaming && (
+        <p data-type="caption" className={cx('px-s pt-xs text-on-surface-low', expanded && 'shrink-0 pb-xs')}>{line}</p>
       )}
       {railOpen && !streaming && (
         <ArtifactIterationRail it={iteration} onClose={() => setRailOpen(false)}
@@ -345,7 +367,9 @@ export function WidgetFrame({ html, title = 'Widget', slug, messageTs, widgetInd
       )}
       {/* hover-revealed action pill (frameless mode) — also keyboard-reachable
           via focus-within so the controls aren't mouse-only. */}
-      {!expanded && !streaming && (
+      {/* A host that keeps the widget as its card draws these in its own row (`controlsIn`). */}
+      {!expanded && !streaming && hosted && controlsIn && createPortal(actionCluster, controlsIn)}
+      {!expanded && !streaming && !hosted && (
         <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-pill border border-outline-variant/40 bg-surface-container/90 px-1 py-0.5 opacity-0 backdrop-blur-sm transition-opacity duration-(--duration-short) focus-within:opacity-100 group-hover/widget:opacity-100 hover-none:opacity-100">
           {actionCluster}
         </div>

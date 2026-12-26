@@ -10,6 +10,8 @@
  *                     `widget-error  {message}`
  *                     `widget-edit-values  {values}`   (EDITMODE read-back)
  *                     `widget-annotation   {selector, tag, outerHTML, parentContext}`
+ *                     `widget-keep   {changes}`   (what a pinned widget keeps)
+ *                     `widget-keep-report  {stores, nameless, unkept}`   (what it can't keep)
  *    parent → child   the reserved `__edit_mode_*` namespace (artifact iteration)
  *
  *  Additive only: a new message needs a new `type`, never a re-meant field.
@@ -60,6 +62,7 @@ import { EDIT_KEY_RE } from './editMode'
 import { FRAMES_MAY_HAVE_MOVED } from '../framesMayHaveMoved'
 import { newMessageId } from '../../lib/messageIds'
 import { readAnnotation, type WidgetAnnotation } from './annotate'
+import { KEPT_MOST, type KeepReport, type KeptChanges } from './keptValues'
 import { clearStagedWidgetAction, isStagedWidgetNonce, stageWidgetAction, stagedWidgetAction } from './stagedAction'
 
 export { isStagedWidgetNonce }
@@ -86,6 +89,8 @@ export type WidgetWireMessage =
   | { type: 'widget-edit-values'; values: Record<string, string> }
   | { type: 'widget-edit-ready' }
   | { type: 'widget-annotation'; annotation: WidgetAnnotation }
+  | { type: 'widget-keep'; changes: KeptChanges }
+  | { type: 'widget-keep-report'; report: KeepReport }
 
 /** How much of a frame's `widget-error` text is shown. */
 const MAX_ERROR_LEN = 200
@@ -145,6 +150,18 @@ export function readWidgetMessage(
     const annotation = readAnnotation(d)
     return annotation ? { type, annotation } : null
   }
+  if (type === 'widget-keep') {
+    const raw = d.changes
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+    // Text, or null for a name that is gone. The frame's script sends one name, with those that
+    // make room for it: a message with more names than a full tile and that one is not from it.
+    const changes = Object.entries(raw).filter(([, v]) => v === null || typeof v === 'string')
+    if (!changes.length || changes.length > KEPT_MOST.names + 1) return null
+    return { type, changes: Object.fromEntries(changes) as KeptChanges }
+  }
+  if (type === 'widget-keep-report') {
+    return { type, report: { stores: d.stores === true, nameless: d.nameless === true, unkept: d.unkept === true } }
+  }
   return null
 }
 
@@ -170,6 +187,12 @@ export interface WidgetWireHandlers {
    *  own. The host takes one only in annotate mode, and the correction goes out only on the
    *  owner's Send. */
   onAnnotation?: (annotation: WidgetAnnotation) => void
+  /** The names that changed in what the widget keeps. Only a host that stores them passes this;
+   *  they go nowhere else, neither into a chat turn nor into another frame. */
+  onKeep?: (changes: KeptChanges) => void
+  /** What the loaded frame says it can't keep. A widget's own script can post this too: it decides
+   *  a line of text under the frame and nothing else. */
+  onKeepReport?: (report: KeepReport) => void
 }
 
 /** The page's own id for each mount of a frame host, which a "Don't send" is kept by. */
@@ -388,6 +411,8 @@ export function useWidgetWire(
       if (msg.type === 'widget-edit-values') { h.onEditValues?.(msg.values); return }
       if (msg.type === 'widget-edit-ready') { h.onEditReady?.(); return }
       if (msg.type === 'widget-annotation') { h.onAnnotation?.(msg.annotation); return }
+      if (msg.type === 'widget-keep') { h.onKeep?.(msg.changes); return }
+      if (msg.type === 'widget-keep-report') { h.onKeepReport?.(msg.report); return }
       if (!h.forwardActions) return
       if (!ownerActedJustNow()) { dropped(host, 'no click or key of the owner in the last few seconds'); return }
       // Dropped unless the frame holds focus (a real click or key in a frame focuses its iframe):

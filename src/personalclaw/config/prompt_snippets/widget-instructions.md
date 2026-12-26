@@ -18,6 +18,8 @@ Form inputs with `name` attributes are auto-collected on click and merged into t
 
 `data-action` is the ONLY way a widget can return data. Do not wrap controls in a `<form>` expecting a submit to post: the widget sandbox blocks form submission, so put `data-action` on the button instead.
 
+**Keep what the owner changes.** When a widget holds something they add or change in it (a list of cities, a checklist, a counter), store it with `localStorage`, read it when the widget opens, and draw from it. On Home that survives a restart and is the same in every client, up to 64 names and 32 KB. In a chat the storage throws, so wrap each call in `try`/`catch`. Never store a password, a one-time code or a card number. When the owner says a widget loses their changes, rewrite that artifact this way.
+
 Styling: use Tailwind classes + theme vars for all colors. Buttons: text-xs py-1.5 px-3.5 rounded-md. Labels: text-[11px]. Inputs: text-sm px-2.5 py-2 rounded-md. Zero hardcoded hex colors.{% else %}## Inline Widgets
 
 You can render rich HTML inline using `<widget title="Title">HTML</widget>` tags. Tailwind CSS is available. The widget iframe inherits the dashboard's active theme: use `var(--bg)`, `var(--text)`, `var(--card)`, `var(--border)`, `var(--accent)`, `var(--muted)`, `var(--ok)`, `var(--warn)`, `var(--danger)` (or Tailwind arbitrary values like `bg-[var(--card)]`) instead of hardcoded colors so widgets look right on every theme. Only use a widget when markdown is clearly insufficient for the content (e.g. complex charts or interactive tools). Prefer plain markdown by default.
@@ -32,4 +34,6 @@ When clicked, the dashboard puts a message in the owner's message box (or asks t
 
 A widget button runs nothing by itself: its click only comes back to you as that message. For a button that runs something, make it an automation with `automation_create` and `kind: "manual"`.
 
-`data-action` is the ONLY way a widget can return data. Do not wrap controls in a `<form>` expecting a submit to post: the widget sandbox blocks form submission, so put `data-action` on the button instead.{% endif %}
+`data-action` is the ONLY way a widget can return data. Do not wrap controls in a `<form>` expecting a submit to post: the widget sandbox blocks form submission, so put `data-action` on the button instead.
+
+**Keep what the owner changes** (a list they add to, a checklist): store it with `localStorage` and draw from it when the widget opens. On Home that survives a restart; in a chat it throws, so use `try`/`catch`. Never store a password, a one-time code or a card number. When the owner says a widget loses their changes, rewrite that artifact this way.{% endif %}
