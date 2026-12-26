@@ -103,6 +103,9 @@ _STATUS_MAP: dict[str, tuple[int, str]] = {
     "WF_RUN_CONTINUATION_INVALID": (400, "invalid_inputs"),
     "WF_RUN_PREFLIGHT_FAILED": (422, "preflight_failed"),
     "WF_NO_SUPERVISOR": (503, "engine_unavailable"),
+    # 409, not 503: nothing is broken, its owner switched the engine off. The message says where to
+    # turn it on.
+    "WF_OFF": (409, "engine_off"),
     "WF_RUN_LAUNCH_FAILED": (500, "launch_failed"),
     "WF_RUN_NOT_LIVE": (409, "run_not_live"),
     "WF_RUN_ALREADY_TERMINAL": (409, "already_terminal"),

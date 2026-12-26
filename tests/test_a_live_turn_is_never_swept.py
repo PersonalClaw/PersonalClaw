@@ -18,8 +18,10 @@ the model and the channel's outbound half are fakes.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -253,5 +255,111 @@ async def test_an_unreadable_chat_list_reaps_no_runtime_as_an_orphan():
 
         assert sessions.has_session("dashboard:chat-1-1")
         assert not sessions.has_session("cron:nightly"), "the idle rule stopped with the orphan one"
+    finally:
+        await sessions.close_all()
+
+
+# ── the limit on agent CLIs that wait for a next turn (session.max_idle_runtimes) ──
+
+
+def _agent_clis():
+    """A factory whose runtimes are agent CLIs, each with a process of its own: the pids are higher
+    than any a system gives, so none names a process of this host's."""
+    make = _mock_provider_factory()
+    pids = itertools.count(2**30)
+
+    def factory(*args, **kwargs):
+        provider = make(*args, **kwargs)
+        provider._client = SimpleNamespace(_pid=next(pids))
+        return provider
+
+    return factory
+
+
+async def _one_more_turn(sessions: SessionManager, key: str) -> None:
+    """A turn of *key* starts and ends, and what its end set going is done."""
+    await sessions.get_or_create(key)
+    sessions.release(key)
+    await asyncio.gather(*sessions._background_tasks, return_exceptions=True)
+
+
+def _used_in_this_order(sessions: SessionManager, keys: list[str]) -> None:
+    for n, key in enumerate(keys):
+        sessions._sessions[key].last_used = time.monotonic() - 600 + n
+
+
+@pytest.mark.asyncio
+async def test_waiting_agents_past_the_limit_are_ended_the_longest_unused_first(monkeypatch):
+    """🔴 Red before: every chat used within the idle timeout kept its agent and that agent's tool
+    servers in memory, until the gateway ran out of it and took the running turns with it."""
+    cfg = _cfg()
+    cfg.session.max_idle_runtimes = 0
+    monkeypatch.setattr(AppConfig, "load", lambda: cfg)
+    sessions = SessionManager(cfg, provider_factory=_agent_clis())
+    sessions._on_session_expire = last_look = AsyncMock()
+    keys = [f"dashboard:chat-{n}-1" for n in range(6)]
+    try:
+        for key in keys:
+            await _one_more_turn(sessions, key)
+        assert all(map(sessions.has_session, keys)), "0 means no limit"
+        _used_in_this_order(sessions, keys)
+        longest_unused = [sessions._sessions[key].provider for key in keys[:2]]
+
+        cfg.session.max_idle_runtimes = 4  # changed in Settings while they wait
+        await _one_more_turn(sessions, keys[-1])
+
+        assert [key for key in keys if sessions.has_session(key)] == keys[2:]
+        for provider in longest_unused:
+            provider.shutdown.assert_awaited_once()
+        last_look.assert_not_awaited()  # these chats are not over, only their agents are ended
+    finally:
+        await sessions.close_all()
+
+
+@pytest.mark.asyncio
+async def test_the_limit_ends_no_agent_at_work_and_counts_no_runtime_without_a_process(monkeypatch):
+    """A turn that runs, or waits for a person, holds its runtime: that agent isn't waiting for a
+    next turn. PersonalClaw's own agent has no process to end."""
+    cfg = _cfg()
+    cfg.session.max_idle_runtimes = 0
+    monkeypatch.setattr(AppConfig, "load", lambda: cfg)
+    sessions = SessionManager(cfg, provider_factory=_agent_clis())
+    at_work, own, older, newer = keys = [f"dashboard:chat-{n}-1" for n in range(4)]
+    try:
+        await sessions.get_or_create(at_work)
+        for key in (own, older, newer):
+            await _one_more_turn(sessions, key)
+        sessions._sessions[own].provider._client = None
+        _used_in_this_order(sessions, keys)
+
+        cfg.session.max_idle_runtimes = 1
+        await _one_more_turn(sessions, newer)
+
+        assert not sessions.has_session(older)
+        assert all(map(sessions.has_session, (at_work, own, newer)))
+    finally:
+        await sessions.close_all()
+
+
+@pytest.mark.asyncio
+async def test_an_agent_that_cannot_be_ended_is_tried_once_at_each_turns_end(monkeypatch):
+    """It stays the one used longest ago, so a loop that only counted would try it for ever."""
+    cfg = _cfg()
+    cfg.session.max_idle_runtimes = 1
+    monkeypatch.setattr(AppConfig, "load", lambda: cfg)
+    sessions = SessionManager(cfg, provider_factory=_agent_clis())
+    tried: list[str] = []
+
+    async def _stays(judged, **_how) -> None:
+        tried.append(judged[0][0])
+        assert len(tried) < 5, "it was tried again and again"
+
+    monkeypatch.setattr(sessions, "_end_unused", _stays)
+    try:
+        await _one_more_turn(sessions, "dashboard:chat-0-1")
+        await _one_more_turn(sessions, "dashboard:chat-1-1")
+        assert tried == ["dashboard:chat-0-1"]
+        await _one_more_turn(sessions, "dashboard:chat-1-1")
+        assert tried == ["dashboard:chat-0-1"] * 2
     finally:
         await sessions.close_all()

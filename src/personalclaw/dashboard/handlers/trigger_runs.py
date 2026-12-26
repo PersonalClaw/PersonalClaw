@@ -990,13 +990,12 @@ async def _dispatch_store_action(
     provider_name = str(action.get("provider") or "")
     # A run with nothing it can run is refused as a fire with nothing is (`triggers.cannot_run`):
     # its row, its last run, and its owner told once.
-    provider = None
-    if provider_name:
-        _ensure_default_providers_registered()
-        provider = get_action_provider(provider_name)
+    if cant_start := cannot_run.before_its_action(provider_name):
+        return await _refused(trigger, cant_start, state=state)
+    _ensure_default_providers_registered()
+    provider = get_action_provider(provider_name)
     if provider is None:
-        why = cannot_run.missing_action(provider_name) if provider_name else cannot_run.NO_ACTION
-        return await _refused(trigger, why, state=state)
+        return await _refused(trigger, cannot_run.missing_action(provider_name), state=state)
     missing = grants.missing(trigger)
     if missing:
         refusal = grants.refusal(trigger, missing)

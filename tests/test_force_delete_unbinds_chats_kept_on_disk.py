@@ -11,6 +11,7 @@ left as it is, and a chat in another project is untouched. A delete that is refu
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -109,6 +110,44 @@ async def test_a_force_delete_the_store_refuses_clears_no_record_on_disk(tmp_pat
 
         assert (await client.delete(f"/api/projects/{personal}?force=true")).status == 400
         assert log.get_metadata("dashboard_seed-order").get("project_id") == personal
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", ["", "?force=true"], ids=["plain", "forced"])
+async def test_a_refused_delete_of_a_built_in_project_touches_nothing_of_it(
+    tmp_path, monkeypatch, query
+):
+    """Its loop, its chats and its task are where they were, and are still the project's."""
+    from personalclaw.loop import store as loop_store
+    from personalclaw.tasks.hierarchy import HierarchyStore
+    from personalclaw.tasks.models import PERSONAL_PROJECT
+
+    async with _gateway(tmp_path) as (client, log):
+        store = HierarchyStore()
+        store.ensure_defaults()
+        personal = store.get_project_by_name(PERSONAL_PROJECT).id
+        loop = SimpleNamespace(
+            id="loop-1", kind="goal", project_id=personal, tasks_project_id=personal
+        )
+        loops = [loop]
+        monkeypatch.setattr(loop_store, "list_all", lambda: list(loops))
+        monkeypatch.setattr(loop_store, "delete", lambda _id: loops.clear())
+        held = _LiveChat("plan-beds", personal)
+        client.app["state"]._sessions[held.key] = held
+        _chat_on_disk(log, "dashboard_seed-order", personal)
+        task = await client.post("/api/tasks", json={"title": "Order", "project_id": personal})
+        task_id = (await task.json())["id"]
+
+        refused = await client.delete(f"/api/projects/{personal}{query}")
+
+        assert refused.status == 400
+        assert "cannot be deleted" in (await refused.json())["error"]["message"]
+        assert loops == [loop]
+        assert (loop.project_id, loop.tasks_project_id) == (personal, personal)
+        assert held.project_id == personal
+        assert log.get_metadata("dashboard_seed-order").get("project_id") == personal
+        assert (await client.get(f"/api/tasks/{task_id}")).status == 200
+        assert store.get_project(personal) is not None
 
 
 @pytest.mark.asyncio

@@ -32,15 +32,16 @@ Four mechanisms clean up processes. They are complementary — not redundant.
 
 1. ``cleanup_orphaned_sessions()`` — **startup + shutdown only**.
    Reads ``session_pids.txt`` (bare sandbox root PIDs from the previous
-   gateway run). Validates each with ``_is_managed_agent_process``, kills descendants
-   bottom-up, then kills the root. Truncates the file afterward.
+   gateway run). Validates each with ``_is_managed_agent_process`` and the start its
+   entry recorded, kills descendants bottom-up, then kills the root. Truncates the file
+   afterward.
    *Cannot be replaced by the periodic sweep* because sandbox roots are
    independent processes with no idle timeout — they survive indefinitely
    unless explicitly killed.
 
 2. ``_cleanup_orphaned_mcp_servers()`` — **periodic** (every ~5 min).
-   Reads ``agent_pids.txt`` (child:parent pairs). Kills children whose parent
-   is confirmed dead. PPid-based reuse guard prevents killing recycled PIDs.
+   Reads ``agent_pids.txt`` (child:parent:started entries). Kills children whose parent
+   is confirmed dead. A PPid check and the recorded start keep recycled PIDs unkilled.
    Also prunes dead bare PIDs. *Depends on (1)* — children are only orphaned
    after their sandbox root is killed.
 
@@ -1603,52 +1604,42 @@ class SessionManager:
     async def _shut_down_removed(self, key: str, session: "_Session") -> None:
         """Shut down *session*'s runtime, already taken out of ``_sessions``, and make sure its
         process tree is gone. The session map is left as it is, for a later resume."""
+        from personalclaw.session_pid import _held_process, _kill_held
+
         # Capture PID and child tree before shutdown clears them
         client = getattr(session.provider, "_client", None)
         raw_pid = getattr(client, "_pid", None) if client else None
-        # CC provider: PID from long-lived _proc or ephemeral _active_proc
-        if raw_pid is None:
-            _cc_proc = getattr(session.provider, "_proc", None)
-            if _cc_proc is not None and _cc_proc.returncode is None:
-                raw_pid = _cc_proc.pid
-        if raw_pid is None:
-            _cc_proc = getattr(session.provider, "_active_proc", None)
-            if _cc_proc is not None and _cc_proc.returncode is None:
-                raw_pid = _cc_proc.pid
+        held = _held_process(session.provider) if raw_pid is None else None
         pid = raw_pid if isinstance(raw_pid, int) else None
+        started = getattr(client, "_start_time", None) if client else None
         raw_children = getattr(client, "_child_pids", None) if client else None
         child_pids: dict[int, int | None] = (
             dict(raw_children) if isinstance(raw_children, dict) else {}
         )
         if pid:
             # Lazy import to avoid circular dependency with acp.client
-            from personalclaw.acp.client import (
-                _get_child_pids,
-                _get_start_time,
-                _kill_escaped_children,
-            )
+            from personalclaw import process_facts
+            from personalclaw.acp.client import _kill_escaped_children
+            from personalclaw.acp.transport import _tree_of
 
-            # Snapshot child tree before shutdown.  PIDs may be recycled
-            # between snapshot and kill, but _kill_escaped_children uses
-            # start-time comparison to skip recycled PIDs safely.
-            for p in _get_child_pids(pid):
-                if p not in child_pids:
-                    child_pids[p] = _get_start_time(p)
+            # Snapshot what runs below the agent and in its group before shutdown, each with its
+            # start, and only while the pid is still the agent started here.
+            child_pids.update(_tree_of(pid, started, pid) or {})
         await session.provider.shutdown()
         # Verify process is actually dead; force-kill entire tree if not
+        if held is not None and held.returncode is None:
+            _kill_held(held)
         if pid:
-            try:
-                os.kill(pid, 0)
-                # Still alive after shutdown — force kill process group
+            # Once the agent has exited, its pid and its group's number may be another program's,
+            # so what is killed is only a process that started when the agent did.
+            agent = process_facts.process(pid)
+            if agent is not None and agent.started == started:
                 logger.warning("Reset %s: PID %d survived shutdown, force-killing", key, pid)
+                leads_its_group = agent.pgid == pid != os.getpgrp()
                 try:
-                    os.killpg(os.getpgid(pid), signal.SIGKILL)
-                except (ProcessLookupError, OSError):
-                    os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass  # dead as expected
-            except OSError:
-                pass
+                    (os.killpg if leads_its_group else os.kill)(pid, signal.SIGKILL)
+                except OSError:
+                    pass
             # Sweep children in different PGIDs (MCP servers) even when
             # root is dead — children in separate process groups may
             # outlive the root.
@@ -1951,11 +1942,15 @@ class SessionManager:
         from ``last_used``, and a turn that ran for most of the timeout must not leave it reaped
         a moment after the turn ends.
 
+        One more agent CLI may wait for its next turn now, so the ones past the limit are ended
+        (:meth:`_end_agents_past_the_limit_soon`).
+
         If *cleanup* is True and the key is a subagent session, schedule
         best-effort deletion of the provider's on-disk session files.
         """
         session = self._sessions.get(key)
         if session:
+            self._end_agents_past_the_limit_soon(key)
             if cleanup and session_keys.SUBAGENT.names(key):
                 try:
                     session_id = session.provider.session_id
@@ -2479,12 +2474,12 @@ class SessionManager:
                     # live sessions and warm pool.  Deny-by-default: if any
                     # PID extraction fails, skip the kill phase (still prune
                     # dead entries).
-                    confirmed: list[int] = []
+                    confirmed: list[tuple[int, int]] = []
                     if candidates:
                         current_pids, phase2_safe = _collect_active_pids(self._sessions)
                         current_pids.update(self._pool_pids())
                         if phase2_safe:
-                            confirmed = [pid for pid in candidates if pid not in current_pids]
+                            confirmed = [c for c in candidates if c[0] not in current_pids]
                     # Phase 2b (thread): kill confirmed orphans + writeback.
                     # Keeps blocking I/O (subprocess, fcntl.flock) off the
                     # event loop.
@@ -2563,13 +2558,25 @@ class SessionManager:
             logger.warning("Idle sweep: %d checked, %d expired", total_checked, len(expired))
         elif total_checked:
             logger.debug("Idle sweep: %d checked, 0 expired", total_checked)
-        for key, sess, seen_last_used, is_orphan in expired:
+        await self._end_unused(expired)
+
+    async def _end_unused(
+        self, judged: "list[tuple[str, _Session, float, bool]]", *, last_look: bool = True
+    ) -> None:
+        """End each runtime of *judged*, given as ``(key, the session, its last use when it was
+        judged, whether its chat is gone)``, unless a turn has taken it up since. The one way an
+        unused runtime ends, whatever rule judged it.
+
+        *last_look* says the session is over for now: what it taught is moved to memory first, by a
+        model, and its own working memory is closed. A chat that only loses its agent to the limit
+        is not over: its next turn goes on with both, and the idle passes read it later."""
+        for key, sess, seen_last_used, is_orphan in judged:
             # Give the ending session one last auto-skill-extraction pass
             # BEFORE reset wipes its transcript. Only for genuinely-idle sessions
             # (an orphaned tab-closed session is the same conversation a still-open
             # tab may resume; the idle poll already covers it). Never let a
             # consolidation failure block the cleanup that frees the session.
-            if not is_orphan and self._on_session_expire is not None:
+            if last_look and not is_orphan and self._on_session_expire is not None:
                 try:
                     await self._on_session_expire(key)
                 except Exception:
@@ -2593,3 +2600,76 @@ class SessionManager:
                 logger.warning("Expiring idle session: %s", key)
             Stats().inc_session_cleaned()
             await self._shut_down_removed(key, sess)
+
+    # ── The limit on waiting agent CLIs (session.max_idle_runtimes) ──
+    #
+    # Each one holds its process and its tool servers in memory between turns. With the idle
+    # timeout alone, as many stayed as chats were used within it, until the machine or the service
+    # ran out of memory and every running turn was lost with the gateway.
+
+    #: The task that ends the ones past the limit, while it runs.
+    _ending_agents: "asyncio.Task[None] | None" = None
+
+    @staticmethod
+    def _idle_agents_kept() -> int:
+        """``session.max_idle_runtimes`` as config.json reads now, so a change in Settings applies
+        when the next turn ends. A config that cannot be read reads as the field's default."""
+        from personalclaw.config.loader import AppConfig, SessionConfig
+
+        try:
+            return AppConfig.load().session.max_idle_runtimes
+        except Exception:
+            logger.debug("limit on waiting agents unreadable, using the default", exc_info=True)
+            return SessionConfig().max_idle_runtimes
+
+    def _waiting_agents(self, releasing: str = "") -> "list[tuple[str, _Session, float, bool]]":
+        """The agent CLIs that only wait for their chat's next turn, the one used longest ago first,
+        as :meth:`_end_unused` takes them. The turn of *releasing* is over, so it counts already.
+
+        A turn holds its runtime while it runs and while it waits for a person. A message channel's
+        sessions and a loop's are left alone, as by the idle sweep. PersonalClaw's own agent has no
+        process to end, and a session on a shared agent process has none of its own."""
+        waiting = [
+            (key, sess, sess.last_used, False)
+            for key, sess in self._sessions.items()
+            if isinstance(getattr(getattr(sess.provider, "_client", None), "_pid", None), int)
+            and (key == releasing or not sess.semaphore.locked())
+            and not session_keys.CHANNEL.names(key)
+            and not session_keys.is_loop_work(key)
+        ]
+        return sorted(waiting, key=lambda entry: entry[2])
+
+    def _end_agents_past_the_limit_soon(self, releasing: str) -> None:
+        """Have the waiting agent CLIs past the limit ended, in a task of its own: the turn of
+        *releasing* that just ended must not wait for another chat's agent to stop."""
+        if self._ending_agents is not None and not self._ending_agents.done():
+            return  # it looks again after each one it ends
+        waiting = self._waiting_agents(releasing)
+        if not waiting or not 0 < self._idle_agents_kept() < len(waiting):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return  # no loop runs here: the next turn's end looks again
+        self._ending_agents = loop.create_task(self._end_agents_past_the_limit())
+        self._background_tasks.add(self._ending_agents)
+        self._ending_agents.add_done_callback(self._background_tasks.discard)
+
+    async def _end_agents_past_the_limit(self) -> None:
+        """End waiting agent CLIs, the one used longest ago first, until no more than the limit
+        wait. Its chat loses nothing: the next turn starts it again from the session it saved."""
+        try:
+            while True:
+                waiting = self._waiting_agents()
+                limit = self._idle_agents_kept()
+                if not 0 < limit < len(waiting):
+                    return
+                logger.info("%d agents wait for a next turn, %d are kept", len(waiting), limit)
+                key, sess, last_used, _ = waiting[0]
+                await self._end_unused(waiting[:1], last_look=False)
+                if self._sessions.get(key) is sess and sess.last_used == last_used:
+                    # Nothing took it up and it is still here: it would be first again for ever.
+                    logger.warning("%s's agent was not ended; the next turn's end retries", key)
+                    return
+        except Exception:
+            logger.warning("could not end the waiting agents past the limit", exc_info=True)

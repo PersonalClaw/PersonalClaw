@@ -2,7 +2,7 @@
 :mod:`builtin_tools`.
 
 Beside the other ``*_tool_defs`` modules for the same structural reason: ``builtin_tools.py`` sits
-under the 2800-line watch band (``tests/test_structural_baseline.py``), so a tool's schema lives
+under the size watch band (``tests/test_structural_baseline.py``), so a tool's schema lives
 here while its category mapping and dispatch method stay there.
 
 Two tools, one write and one read. ``post_to_inbox`` surfaces a message to the owner.

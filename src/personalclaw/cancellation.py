@@ -42,6 +42,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from typing import Any, Collection, Coroutine, Iterable, Iterator, TypeVar
 
+from personalclaw import process_facts
+
 logger = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
@@ -317,17 +319,24 @@ def _taken(task: asyncio.Future[Any]) -> None:
 
 
 def _is_group_leader(pid: int) -> bool:
-    """True when *pid* leads its own process group.
+    """True when this process's child *pid* leads its own process group.
 
     This is THE safety rail on the kill path. A child that is not its own group leader
     shares the gateway's group, so ``killpg`` on it would signal the gateway itself.
     Every spawn a stop must reach is started with ``start_new_session=True`` precisely
     so this returns True and the whole tree (a shell and its grandchildren) can go.
+
+    A child can be collected before its handle says so, and the system may then give its pid to
+    a program that leads a group too. A process with another parent is therefore not the child.
+    A child that has exited and is not collected yet has no facts to read, and its pid is its own.
     """
     try:
-        return os.getpgid(pid) == pid
+        if os.getpgid(pid) != pid:
+            return False
     except OSError:
         return False
+    found = process_facts.process(pid)
+    return found is None or found.ppid == os.getpid()
 
 
 def _signal_child(proc: Any, sig: int) -> None:
@@ -335,9 +344,13 @@ def _signal_child(proc: Any, sig: int) -> None:
 
     Never signals pid 0 or 1: ``killpg(0, …)`` means "my own process group", which
     would take the gateway down with the child.
+
+    Never signals a child that has exited and been collected: its pid may be another program's.
     """
     pid = getattr(proc, "pid", None)
     if pid is None or int(pid) <= 1:
+        return
+    if isinstance(getattr(proc, "returncode", None), int):
         return
     pid = int(pid)
     if _is_group_leader(pid):

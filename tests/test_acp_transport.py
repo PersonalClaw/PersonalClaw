@@ -198,8 +198,11 @@ async def test_kill_noop_when_no_process():
     await _mk().kill()  # must not raise
 
 
-@pytest.mark.asyncio
-async def test_kill_sigterm_then_sweeps_escaped():
+def _killable(started_now: int) -> tuple[AcpProcess, MagicMock, dict]:
+    """A transport whose process 4321 was recorded at spawn as started at 777 and leading group
+    4321, and a process table where pid 4321 now runs a process that started at *started_now*."""
+    from personalclaw import process_facts
+
     t = _mk()
     proc = MagicMock()
     proc.returncode = None
@@ -207,15 +210,49 @@ async def test_kill_sigterm_then_sweeps_escaped():
     proc.wait = AsyncMock(return_value=0)
     t._process = proc
     t._pid = 4321
+    t._pgid = 4321
+    t._start_time = 777
     t._child_pids = {}
+    table = {4321: process_facts.Process(pid=4321, ppid=1, pgid=4321, uid=0, started=started_now)}
+    return t, proc, table
+
+
+@pytest.mark.asyncio
+async def test_kill_sigterm_then_sweeps_escaped():
+    import signal
+
+    t, proc, table = _killable(777)
     with (
+        patch("personalclaw.process_facts.processes", return_value=table),
+        patch("personalclaw.process_facts.process", side_effect=table.get),
+        patch("os.getpgrp", return_value=1),
         patch("os.killpg") as killpg,
-        patch("os.getpgid", return_value=4321),
         patch("personalclaw.acp.transport._kill_escaped_children") as sweep,
     ):
         await t.kill()
-    killpg.assert_called_once()
-    sweep.assert_called_once()
+    killpg.assert_called_once_with(4321, signal.SIGTERM)
+    proc.send_signal.assert_not_called()
+    sweep.assert_called_once_with({}, pgid=4321, root_pid=4321, root_start=777)
+
+
+@pytest.mark.asyncio
+async def test_kill_signals_no_group_its_process_is_not_shown_to_lead():
+    """The group number recorded at spawn is signalled only while a process recorded with its
+    start is still in that group; otherwise only the process's own handle is signalled."""
+    import signal
+
+    t, proc, table = _killable(778)
+    with (
+        patch("personalclaw.process_facts.processes", return_value=table),
+        patch("personalclaw.process_facts.process", side_effect=table.get),
+        patch("os.getpgrp", return_value=1),
+        patch("os.killpg") as killpg,
+        patch("personalclaw.acp.transport._kill_escaped_children") as sweep,
+    ):
+        await t.kill()
+    killpg.assert_not_called()
+    proc.send_signal.assert_called_once_with(signal.SIGTERM)
+    sweep.assert_called_once_with({}, pgid=4321, root_pid=4321, root_start=777)
 
 
 def test_teardown_clears_and_unlinks(tmp_path):

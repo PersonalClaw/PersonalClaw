@@ -114,6 +114,7 @@ Models, or per agent on the Agents page.
 | Key | Type | Default | Where to set | Description |
 |---|---|---|---|---|
 | `session.timeout_secs` | integer (0–86400) | `3600` | Settings → Chat | Idle session timeout in seconds. |
+| `session.max_idle_runtimes` | integer (0–100) | `4` | Settings → Chat | How many agent CLIs may wait for their chat's next message at once. Past this, the one used longest ago is ended, with what its commands left running; its chat starts it again with its next message, from where it was. A turn that runs or waits for your answer is never ended, and loops, message channels and PersonalClaw's own agent don't count. `0` sets no limit. |
 | `session.autocompact_pct` | number (5–90) | `90.0` | Settings → Chat | Context usage percentage at which a chat compacts. An agent CLI whose app says it compacts itself does so at its own limit; any other agent CLI's session is restarted here, from the chat's history, and the chat says so. |
 | `session.pool_size` | integer (0–10) | `0` | Settings → Chat | Pre-spawned ACP agent processes kept warm for instant session start. `0` disables. Only useful for ACP agents (subprocess spawn is the cost); the native runtime needs no pool. |
 | `session.pool_agent` | string | `""` | Settings → Chat | Agent name for warm-pool processes. Empty uses `default_agent`. |
@@ -213,7 +214,7 @@ triggers are the `#/workflows` page, not this file.
 
 | Key | Type | Default | Where to set | Description |
 |---|---|---|---|---|
-| `workflows.enabled` | boolean | `true` | Settings → Automations → Workflows | Master switch. Off stops new runs from starting and leaves stored definitions untouched. |
+| `workflows.enabled` | boolean | `true` | Settings → Automations → Workflows | Master switch. Workflows, batches of subagents and General loops run on it. Off starts nothing new and lets what is running finish, with what it starts itself. All other loops don't run on it and go on as before. Runs waiting in line go on when it's on again. If PersonalClaw restarted while it was off, turn it on and restart PersonalClaw once more. Then they go on, and so does a run that the restart cut off. |
 | `workflows.self_schedule_max_outstanding` | integer (0–200) | `20` | Settings → Automations → Workflows | How many enabled automations the agent may hold at once via its own scheduling tools. Counted over ENABLED agent-created automations, so pausing one frees a slot without deleting it. |
 | `workflows.max_concurrent_llm_nodes` | integer (1–32) | `4` | Settings → Automations → Workflows | How many model-backed nodes may run at once in one workflow. |
 | `workflows.max_concurrent_io_nodes` | integer (1–32) | `2` | Settings → Automations → Workflows | How many action nodes may run at once. Kept low on purpose: a fan-out over minutes-long local-model actions would otherwise starve the run's model calls. |

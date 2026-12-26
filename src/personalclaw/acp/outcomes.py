@@ -39,6 +39,11 @@ logger = logging.getLogger(__name__)
 #: turn cannot grow this list without bound; procedural value saturates long before.
 MAX_OUTCOMES = 200
 
+#: The one tool every shell command counts as when its call is titled with the command itself:
+#: ACP's own kind for a call that runs one. Each command would otherwise be a tool of its own, with
+#: a memory of its own, and no two turns would ever use the same tools.
+RUNS_A_COMMAND = "execute"
+
 
 def _vocabulary() -> frozenset[str]:
     """The closed procedural vocabulary, read from its single definition.
@@ -49,6 +54,21 @@ def _vocabulary() -> frozenset[str]:
     from personalclaw.memory_service import PROCEDURAL_OUTCOMES
 
     return PROCEDURAL_OUTCOMES
+
+
+def _titled_with_its_command(title: str, event: Any) -> bool:
+    """Whether *title* only says which command the call runs, as an agent CLI may title a shell
+    call. The audit row's own test decides (``hooks._title_is_command``), imported lazily for
+    :func:`_vocabulary`'s reason."""
+    from personalclaw.hooks import _title_is_command
+
+    given = getattr(event, "tool_input_obj", None)
+    command = given.get("command") if isinstance(given, dict) else None
+    if isinstance(command, list) and command:
+        # An argument list: the command is all of it, or what its shell is given to run.
+        forms = (" ".join(map(str, command)), str(command[-1]))
+        return any(_title_is_command(title, form) for form in forms)
+    return isinstance(command, str) and _title_is_command(title, command)
 
 
 class ToolOutcomeAccumulator:
@@ -88,9 +108,12 @@ class ToolOutcomeAccumulator:
             # tool_call event's title is trusted: a tool_call_UPDATE's title is a
             # progress DETAIL when it differs from the name (chat_runner treats it
             # that way when rendering), and folding details in would fragment one
-            # tool's priors across every argument it was ever called with.
+            # tool's priors across every argument it was ever called with. A title that is the
+            # command itself is such a detail too, from the start.
             title = str(getattr(event, "title", "") or "").strip()
             if call_id and title:
+                if _titled_with_its_command(title, event):
+                    title = RUNS_A_COMMAND
                 self._names[call_id] = title
             return
         if kind != EVENT_TOOL_RESULT:

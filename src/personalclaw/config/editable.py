@@ -1087,6 +1087,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
     },
     "agent.self_qa.max_scenarios_per_fire": {"type": "int", "min": 1, "max": 20},
     "session.timeout_secs": {"type": "int", "min": 0, "max": 86400},
+    "session.max_idle_runtimes": {"type": "int", "min": 0, "max": 100},
     "session.autocompact_pct": {"type": "float", "min": 5.0, "max": 90.0},
     "session.pool_size": {"type": "int", "min": 0, "max": 10},
     "session.pool_agent": {"type": "str", "values_fn": _agent_values},

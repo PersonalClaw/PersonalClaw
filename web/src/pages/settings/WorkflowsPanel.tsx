@@ -61,7 +61,7 @@ export function WorkflowsPanel() {
       <Section title="Engine" hint="The master switch and the ceiling on work the agent schedules for itself.">
         <RowGroup>
           <ToggleRow label="Workflow engine" cfg={cfg} field="enabled" patch={patch}
-            hint="Master switch. Off stops new runs from starting and leaves stored definitions untouched — nothing is deleted." />
+            hint="Master switch. Workflows, batches of subagents and General loops run on it. Off starts nothing new and lets what is running finish, with what it starts itself. All other loops don't run on it and go on as before. Runs waiting in line go on when it's on again. If PersonalClaw restarted while it was off, turn it on and restart PersonalClaw once more. Then they go on, and so does a run that the restart cut off." />
           <NumberRow label="Self-scheduled tasks — max outstanding" cfg={cfg} field="self_schedule_max_outstanding" min={0} max={200} patch={patch}
             hint="How many enabled automations the agent may hold at once via its own scheduling tools. Counted over enabled agent-created automations, so pausing one frees a slot without deleting it." />
         </RowGroup>

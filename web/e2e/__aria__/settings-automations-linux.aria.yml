@@ -47,7 +47,7 @@
     - paragraph: "How the workflow engine runs: what may start, how much runs at once, how long a node gets, and what a newly authored workflow is allowed to do before you opt it in."
     - heading "Engine" [level=#]
     - paragraph: The master switch and the ceiling on work the agent schedules for itself.
-    - text: Workflow engine Master switch. Off stops new runs from starting and leaves stored definitions untouched — nothing is deleted.
+    - text: Workflow engine Master switch. Workflows, batches of subagents and General loops run on it. Off starts nothing new and lets what is running finish, with what it starts itself. All other loops don't run on it and go on as before. Runs waiting in line go on when it's on again. If PersonalClaw restarted while it was off, turn it on and restart PersonalClaw once more. Then they go on, and so does a run that the restart cut off.
     - status
     - switch "Workflow engine" [checked]
     - text: Self-scheduled tasks — max outstanding How many enabled automations the agent may hold at once via its own scheduling tools. Counted over enabled agent-created automations, so pausing one frees a slot without deleting it.

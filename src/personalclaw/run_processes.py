@@ -230,7 +230,11 @@ _GROUPS_LOCK = threading.Lock()
 def note_group(value: str, pgid: int) -> None:
     """Record with run *value* what is still running in process group *pgid*, the group a command
     of the run led and has just left by ending: a background job it started that did not detach.
-    One call finds that there is none, which is what nearly every command leaves."""
+    One call finds that there is none, which is what nearly every command leaves.
+
+    A pid is not given out while a group with that number has members. So when *pgid* is a running
+    process's pid, and not this process's child (a command that could not be ended), the command's
+    group emptied and the number is another program's: nothing is recorded."""
     if pgid <= 1 or pgid == os.getpgrp():
         return
     try:
@@ -240,10 +244,12 @@ def note_group(value: str, pgid: int) -> None:
     except PermissionError:
         pass  # a member another user runs; this user's own are still recorded
     uid = os.getuid()
+    running = process_facts.processes()
+    leader = running.get(pgid)
+    if leader is not None and leader.ppid != os.getpid():
+        return
     members = frozenset(
-        (pid, p.started)
-        for pid, p in process_facts.processes().items()
-        if p.pgid == pgid and p.uid == uid
+        (pid, p.started) for pid, p in running.items() if p.pgid == pgid and p.uid == uid
     )
     if members:
         with _GROUPS_LOCK:
@@ -262,6 +268,13 @@ def _group_still(group: _Group) -> bool:
         if p is not None and p.started == started and p.pgid == group.pgid:
             return True
     return False
+
+
+def group_still(pgid: int, members: Iterable[tuple[int, int]]) -> bool:
+    """Whether process group *pgid* is still the one *members* were seen in: one of them, given as
+    ``(pid, started)``, still runs in it. A group's number is not given to another group while any
+    of its members is left, so that one member shows the number still names that group."""
+    return pgid > 1 and _group_still(_Group(pgid, frozenset(members)))
 
 
 def _signal_group(group: _Group, sig: int) -> None:

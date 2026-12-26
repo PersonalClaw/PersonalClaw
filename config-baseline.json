@@ -1652,6 +1652,12 @@
     "type": "str"
   },
   {
+    "default": 4,
+    "path": "session.max_idle_runtimes",
+    "sensitive": false,
+    "type": "int"
+  },
+  {
     "default": "",
     "path": "session.pool_agent",
     "sensitive": false,

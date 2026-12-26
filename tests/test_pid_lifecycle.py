@@ -62,12 +62,24 @@ class TestTrackUntrack:
     def test_untrack_session_pid(self, session_pid_file: Path) -> None:
         from personalclaw.session_pid import _track_session_pid, _untrack_session_pid
 
-        _track_session_pid(111)
-        _track_session_pid(222)
+        with patch("personalclaw.session_pid._started", side_effect=lambda p: p * 10):
+            _track_session_pid(111)
+            _track_session_pid(222)
         _untrack_session_pid(111)
         gw = os.getpid()
         lines = session_pid_file.read_text().strip().splitlines()
-        assert lines == [f"{gw}:222"]
+        assert lines == [f"{gw}:222:2220"]
+
+    def test_track_session_pid_without_a_readable_start(self, session_pid_file: Path) -> None:
+        """A start that cannot be read leaves the entry no sweep ever signals."""
+        from personalclaw.session_pid import _track_session_pid, _untrack_session_pid
+
+        with patch("personalclaw.session_pid._started", return_value=None):
+            _track_session_pid(111)
+        gw = os.getpid()
+        assert session_pid_file.read_text().strip().splitlines() == [f"{gw}:111"]
+        _untrack_session_pid(111)
+        assert session_pid_file.read_text() == ""
 
     def test_untrack_session_pid_missing_file(self, session_pid_file: Path) -> None:
         from personalclaw.session_pid import _untrack_session_pid
@@ -79,13 +91,14 @@ class TestTrackUntrack:
         """Untracking our PID must NOT remove other gateways' entries for same child PID."""
         from personalclaw.session_pid import _track_session_pid, _untrack_session_pid
 
-        _track_session_pid(111)
-        # Simulate another gateway's entry for the same child PID
+        with patch("personalclaw.session_pid._started", return_value=1110):
+            _track_session_pid(111)
+        # Simulate another gateway's entries for the same child PID, and this one's for another
         with open(session_pid_file, "a", encoding="utf-8") as f:
-            f.write("99999:111\n")
+            f.write(f"99999:111\n99999:111:1110\n{os.getpid()}:1111:5\n")
         _untrack_session_pid(111)
         lines = session_pid_file.read_text().strip().splitlines()
-        assert lines == ["99999:111"]
+        assert lines == ["99999:111", "99999:111:1110", f"{os.getpid()}:1111:5"]
 
     def test_track_child_pids_with_parent(self, pid_file: Path) -> None:
         from personalclaw.session_pid import _track_child_pids
@@ -93,6 +106,15 @@ class TestTrackUntrack:
         _track_child_pids({100: None, 200: None, 300: None}, parent_pid=999)
         lines = pid_file.read_text().strip().splitlines()
         assert set(lines) == {"100:999", "200:999", "300:999"}
+
+    def test_track_child_pids_records_each_start(self, pid_file: Path) -> None:
+        from personalclaw.session_pid import _track_child_pids, _untrack_child_pids
+
+        _track_child_pids({100: 1000, 200: None}, parent_pid=999)
+        lines = pid_file.read_text().strip().splitlines()
+        assert set(lines) == {"100:999:1000", "200:999"}
+        _untrack_child_pids({100: 1000})
+        assert pid_file.read_text().strip().splitlines() == ["200:999"]
 
     def test_track_child_pids_dedup(self, pid_file: Path) -> None:
         """Duplicate child:parent entries should not be written."""
@@ -156,7 +178,7 @@ class TestCleanupOrphanedMcpServers:
         """Child whose parent session died should be killed (PPid=1 confirms orphan)."""
         from personalclaw.session_pid import _cleanup_orphaned_mcp_servers
 
-        pid_file.write_text("77777:99999\n")  # parent 99999 is dead
+        pid_file.write_text("77777:99999:5\n")  # parent 99999 is dead
 
         def fake_kill(pid: int, sig: int) -> None:
             if pid == 77777 and sig == 0:
@@ -176,6 +198,7 @@ class TestCleanupOrphanedMcpServers:
             patch("os.kill", side_effect=fake_kill),
             patch.object(Path, "read_text", patched_read),
             patch("personalclaw.session_pid.sys") as mock_sys,
+            patch("personalclaw.session_pid._started", return_value=5),
         ):
             mock_sys.platform = "linux"
             killed = _cleanup_orphaned_mcp_servers()
@@ -186,7 +209,7 @@ class TestCleanupOrphanedMcpServers:
         """macOS: orphan detected via libproc ppid lookup."""
         from personalclaw.session_pid import _cleanup_orphaned_mcp_servers
 
-        pid_file.write_text("77777:99999\n")
+        pid_file.write_text("77777:99999:5\n")
 
         def fake_kill(pid: int, sig: int) -> None:
             if pid == 77777 and sig == 0:
@@ -198,11 +221,45 @@ class TestCleanupOrphanedMcpServers:
             patch("os.kill", side_effect=fake_kill),
             patch("personalclaw.session_pid.sys") as mock_sys,
             patch("personalclaw.session_pid._get_ppid_libproc", return_value=1),
+            patch("personalclaw.session_pid._started", return_value=5),
         ):
             mock_sys.platform = "darwin"
             killed = _cleanup_orphaned_mcp_servers()
 
         assert killed == 1
+
+    def test_orphan_not_shown_to_be_the_recorded_child_is_dropped_unsignalled(
+        self, pid_file: Path, subtests
+    ) -> None:
+        from personalclaw.session_pid import _cleanup_orphaned_mcp_servers
+
+        cases = (
+            ("an entry with no start, from an earlier release", "77777:99999", 5),
+            ("a child pid that started at another time", "77777:99999:5", 6),
+            ("a child whose start cannot be read", "77777:99999:5", None),
+        )
+        for case, entry, now_started in cases:
+            with row(subtests, case=case):
+                pid_file.write_text(f"{entry}\n")
+                sent: list[tuple[int, int]] = []
+
+                def fake_kill(pid: int, sig: int) -> None:
+                    if pid == 99999 and sig == 0:
+                        raise ProcessLookupError  # parent dead
+                    sent.append((pid, sig))
+
+                with (
+                    patch("os.kill", side_effect=fake_kill),
+                    patch("personalclaw.session_pid.sys") as mock_sys,
+                    patch("personalclaw.session_pid._get_ppid_libproc", return_value=1),
+                    patch("personalclaw.session_pid._started", return_value=now_started),
+                ):
+                    mock_sys.platform = "darwin"
+                    killed = _cleanup_orphaned_mcp_servers()
+
+                assert killed == 0
+                assert sent == [(77777, 0)]  # the liveness probe only
+                assert pid_file.read_text() == ""
 
     def test_alive_child_with_dead_parent_pid_reused(self, pid_file: Path) -> None:
         """Child PID reused by unrelated process should NOT be killed."""
@@ -329,21 +386,57 @@ class TestCleanupOrphanedSessions:
         """ACP agent PIDs should be SIGKILL'd."""
         from personalclaw.session_pid import cleanup_orphaned_sessions
 
-        session_pid_file.write_text("99998\n")
+        gone_gateway = 7_000_001  # above any system's largest pid
+        session_pid_file.write_text(f"{gone_gateway}:99998:5\n")
 
         kills: list[tuple[int, int]] = []
 
         def fake_kill(pid: int, sig: int) -> None:
+            if pid == gone_gateway:
+                raise ProcessLookupError
             kills.append((pid, sig))
 
         with (
             patch("personalclaw.session_pid._is_managed_agent_process", return_value=True),
+            patch("personalclaw.acp.transport._tree_of", return_value={}),
+            patch("personalclaw.session_pid._started", return_value=5),
             patch("os.kill", side_effect=fake_kill),
             patch("personalclaw.session_pid._cleanup_orphaned_mcp_servers", return_value=0),
         ):
             cleanup_orphaned_sessions()
 
         assert (99998, signal.SIGKILL) in kills
+        assert session_pid_file.read_text() == ""
+
+    def test_entries_without_a_start_are_dropped_not_signalled(
+        self, session_pid_file: Path
+    ) -> None:
+        """Entries an earlier release wrote name no start, so nothing shows who has the pid now."""
+        from personalclaw.session_pid import cleanup_orphaned_sessions
+
+        gone_gateway = 7_000_001  # above any system's largest pid
+        session_pid_file.write_text(f"99998\n{gone_gateway}:99997\n")
+
+        kills: list[tuple[int, int]] = []
+
+        def fake_kill(pid: int, sig: int) -> None:
+            if pid == gone_gateway:
+                raise ProcessLookupError
+            kills.append((pid, sig))
+
+        with (
+            patch("personalclaw.session_pid._is_managed_agent_process", return_value=True),
+            patch("os.kill", side_effect=fake_kill),
+            patch("personalclaw.session_pid._cleanup_orphaned_mcp_servers", return_value=0),
+            # Both pids run now, so a start read now would name the processes that have them.
+            patch("personalclaw.session_pid._started", return_value=5),
+            patch("personalclaw.acp.transport._tree_of", return_value={}),
+        ):
+            cleanup_orphaned_sessions()
+
+        assert [k for k in kills if k[0] in (99998, 99997)] == [(99998, 0), (99997, 0)]
+        assert all(sig == 0 for _, sig in kills)  # liveness probes only
+        assert session_pid_file.read_text() == ""
 
     def test_malformed_pid_files_deleted(
         self, tmp_path: Path, session_pid_file: Path, monkeypatch: pytest.MonkeyPatch

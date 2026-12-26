@@ -187,6 +187,24 @@ def test_the_sleep_measured_is_never_below_zero(tmp_path: Path, clocks: _Clocks)
     assert _held_for(tmp_path, clocks) == pytest.approx(10 * MINUTE)
 
 
+# closest: test_a_wall_clock_step_is_not_read_as_sleep (this file); not extended because that one sets the wall clock at once, and here it is corrected a little all day while the boot clocks run on  # noqa: E501
+def test_a_day_old_claim_stays_on_its_own_boot(tmp_path: Path, clocks: _Clocks) -> None:
+    """The wall clock's rate is corrected and the boot clocks' isn't, so a day on they are apart: by
+    1.5 s here, as on a Mac. When the boot began reads that much earlier, far within a minute of
+    what the claim carries, so the claim is still aged by the time the machine was awake."""
+    apart = 1.5
+    _take(tmp_path)
+    clocks.sleep(24 * HOUR - 2 * MINUTE)
+    clocks.run(2 * MINUTE)
+    clocks.since_boot += apart
+
+    held = claims.read_claim(TRIGGER, now=clocks.wall, base_dir=tmp_path)
+
+    assert held is not None, "a day on, the claim was read as one of another boot, and had expired"
+    assert held.slept_secs == pytest.approx(24 * HOUR - 2 * MINUTE + apart)
+    assert _held_for(tmp_path, clocks) == pytest.approx(2 * MINUTE - apart)
+
+
 def test_a_claim_from_another_boot_ages_by_the_wall_clock(tmp_path: Path, clocks: _Clocks) -> None:
     """A claim the last boot wrote is aged by the wall clock, as every claim was before: the
     restart's clocks measure nothing about the old boot's sleep. Its gateway is gone, and the claim
@@ -316,12 +334,14 @@ def test_a_claim_another_process_wrote_is_read_on_its_boots_clocks(tmp_path: Pat
 def test_each_platform_reads_the_clock_that_counts_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     """Which clock is which, pinned on the platform the suite runs on (CI's macOS shards pin the
     one half, its Linux shards the other). The sleep is read from the clock that counts it
-    (`CLOCK_MONOTONIC` on macOS, `CLOCK_BOOTTIME` on Linux), and the awake clock is Python's
+    (`CLOCK_MONOTONIC_RAW` on macOS, `CLOCK_BOOTTIME` on Linux), and the awake clock is Python's
     monotonic one, which stops in sleep. A clock that doesn't count sleep in its place turns the
-    fix off without a sound: the sleep always reads 0. On a machine that has never slept the two
-    read alike, so the row pins the clock `_clocks` asks for, not only what it reads."""
+    fix off without a sound: the sleep always reads 0. One that counts it at another rate than the
+    awake clock's (`CLOCK_MONOTONIC` on macOS) can fall behind the awake clock the longer the
+    machine is up. On a machine that has never slept the two read alike, so the row pins the clock
+    `_clocks` asks for, not only what it reads."""
     if sys.platform == "darwin":
-        counts_sleep, awake = time.CLOCK_MONOTONIC, "mach_absolute_time()"
+        counts_sleep, awake = time.CLOCK_MONOTONIC_RAW, "mach_absolute_time()"
     else:
         counts_sleep, awake = time.CLOCK_BOOTTIME, "clock_gettime(CLOCK_MONOTONIC)"
     assert time.get_clock_info("monotonic").implementation == awake

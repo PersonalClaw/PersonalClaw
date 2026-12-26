@@ -1,20 +1,74 @@
-"""Tests for process tree killing in session.reset() and subagent_kill.sigkill_session().
+"""Tests for process tree killing in session.reset(), subagent_kill.sigkill_session() and the
+cancel path's session_pid._sync_kill_provider().
 
 Covers the killpg + escaped-child sweep that terminates the whole process group
 so no orphaned personalclaw-cli sessions survive a reset.
 """
 
+import os
 import signal
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from personalclaw import process_facts, session_pid
 from personalclaw.config import AppConfig
 from personalclaw.session import SessionManager
 from personalclaw.subagent import SubagentManager
 from personalclaw.subagent_kill import sigkill_session
 
 # ── Helpers ──
+
+#: An agent's pid, higher than any a system gives, and when it started.
+AGENT, STARTED = 2**30, 1_000
+#: A server the agent started, in its group.
+SERVER = AGENT + 1
+#: When a process that has one of those pids now started: after the agent had exited.
+LATER = STARTED + 1
+
+
+@pytest.fixture
+def host(monkeypatch):
+    """A host of the test's own: ``table`` is ``{pid: (started, group)}``, and ``sent`` lists each
+    signal, a group's as ``-pgid``. No signal leaves the test, and probes are not listed."""
+    host = SimpleNamespace(table={}, sent=[], on_sigterm=None)
+
+    def process(pid):
+        if pid not in host.table:
+            return None
+        started, group = host.table[pid]
+        return process_facts.Process(pid=pid, ppid=1, pgid=group, uid=os.getuid(), started=started)
+
+    def getpgid(pid):
+        if pid not in host.table:
+            raise ProcessLookupError
+        return host.table[pid][1]
+
+    def kill(pid, sig):
+        if sig == 0:
+            getpgid(pid)
+            return
+        host.sent.append((pid, sig))
+        if sig == signal.SIGTERM and host.on_sigterm is not None:
+            host.table = host.on_sigterm
+
+    monkeypatch.setattr(process_facts, "process", process)
+    monkeypatch.setattr(process_facts, "processes", lambda: {p: process(p) for p in host.table})
+    monkeypatch.setattr(os, "getpgid", getpgid)
+    monkeypatch.setattr(os, "kill", kill)
+    monkeypatch.setattr(os, "killpg", lambda pgid, sig: kill(-pgid, sig))
+    monkeypatch.setattr("time.sleep", lambda _seconds: None)
+    return host
+
+
+#: Who can have an agent's pid now, when it is not shown to be the agent.
+NOT_THE_AGENT = [
+    pytest.param(STARTED, {AGENT: (LATER, AGENT)}, id="another program leads a group with it"),
+    pytest.param(STARTED, {AGENT: (LATER, os.getpgrp())}, id="a process in the gateway's group"),
+    pytest.param(None, {AGENT: (STARTED, AGENT)}, id="no start was recorded"),
+    pytest.param(STARTED, {}, id="nobody"),
+]
 
 
 def _make_provider(
@@ -70,76 +124,50 @@ class TestResetProcessTreeKill:
         c.session.timeout_secs = 2
         return c
 
-    @pytest.mark.asyncio
-    async def test_reset_killpg_on_surviving_process(self, cfg):
-        """reset() uses killpg when root PID survives shutdown."""
-        provider = _make_provider(pid=12345, child_pids={12346: 100, 12347: 200})
+    async def _reset(self, cfg, start_time=STARTED, child_pids=None):
+        """Reset a chat whose shutdown leaves the host as it is; what its sweep was given."""
+        provider = _make_provider(pid=AGENT, child_pids=child_pids, start_time=start_time)
         mgr = SessionManager(cfg, provider_factory=_provider_factory(provider))
         await mgr.get_or_create("t1")
-
         with (
-            patch("personalclaw.session.os.kill") as mock_kill,
-            patch("personalclaw.session.os.killpg") as mock_killpg,
-            patch("personalclaw.session.os.getpgid", return_value=12345),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[]),
-            patch("personalclaw.acp.client._kill_escaped_children") as mock_sweep,
+            patch("personalclaw.acp.client._get_child_pids", return_value=[SERVER]),
+            patch("personalclaw.acp.client._get_start_time", return_value=STARTED),
+            patch("personalclaw.acp.client._kill_escaped_children") as sweep,
         ):
-            # os.kill(pid, 0) succeeds → process survived shutdown
-            mock_kill.return_value = None
-            mock_killpg.return_value = None
             await mgr.reset("t1")
-
         provider.shutdown.assert_awaited_once()
-        mock_killpg.assert_called_once_with(12345, signal.SIGKILL)
-        mock_sweep.assert_called_once()
+        return sweep.call_args[0][0] if sweep.called else {}
 
     @pytest.mark.asyncio
-    async def test_reset_fallback_kill_when_killpg_fails(self, cfg):
-        """reset() falls back to os.kill when killpg raises OSError."""
-        provider = _make_provider(pid=12345)
-        mgr = SessionManager(cfg, provider_factory=_provider_factory(provider))
-        await mgr.get_or_create("t1")
-
-        with (
-            patch("personalclaw.session.os.kill") as mock_kill,
-            patch("personalclaw.session.os.killpg", side_effect=OSError),
-            patch("personalclaw.session.os.getpgid", return_value=12345),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[]),
-            patch("personalclaw.acp.client._kill_escaped_children"),
-        ):
-            mock_kill.return_value = None
-            await mgr.reset("t1")
-
-        # First call: os.kill(pid, 0) to check alive
-        # Second call: os.kill(pid, SIGKILL) fallback
-        kill_calls = [c for c in mock_kill.call_args_list if c[0][1] == signal.SIGKILL]
-        assert len(kill_calls) == 1
-        assert kill_calls[0][0][0] == 12345
+    @pytest.mark.parametrize(
+        ("group", "target"),
+        [
+            pytest.param(AGENT, -AGENT, id="with the group it leads"),
+            pytest.param(os.getpgrp(), AGENT, id="alone in the gateway's group"),
+        ],
+    )
+    async def test_reset_kills_an_agent_that_survived_its_shutdown(self, cfg, host, group, target):
+        host.table = {AGENT: (STARTED, group)}
+        await self._reset(cfg)
+        assert host.sent == [(target, signal.SIGKILL)]
 
     @pytest.mark.asyncio
-    async def test_reset_merges_fresh_child_scan(self, cfg):
-        """reset() merges stored _child_pids with fresh _get_child_pids scan."""
-        provider = _make_provider(pid=12345, child_pids={12346: 100})
-        mgr = SessionManager(cfg, provider_factory=_provider_factory(provider))
-        await mgr.get_or_create("t1")
+    @pytest.mark.parametrize(("start_time", "now"), NOT_THE_AGENT)
+    async def test_reset_signals_nobody_who_has_its_agents_pid_now(
+        self, cfg, host, start_time, now
+    ):
+        """Nor does it sweep what runs below that pid or in its group: only what it recorded."""
+        host.table = now | {SERVER: (LATER, AGENT)}
+        swept = await self._reset(cfg, start_time, child_pids={12346: 100})
+        assert host.sent == []
+        assert swept == {12346: 100}
 
-        with (
-            patch("personalclaw.session.os.kill", side_effect=ProcessLookupError),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[12347, 12348]),
-            patch("personalclaw.acp.client._get_start_time", return_value=999),
-            patch("personalclaw.acp.client._kill_escaped_children") as mock_sweep,
-        ):
-            await mgr.reset("t1")
-
-        provider.shutdown.assert_awaited_once()
-        # Sweep runs even when root PID is dead (ProcessLookupError) because
-        # children in different PGIDs may outlive the root.
-        mock_sweep.assert_called_once()
-        swept = mock_sweep.call_args[0][0]
-        assert 12346 in swept  # from stored _child_pids
-        assert 12347 in swept  # from fresh scan
-        assert 12348 in swept  # from fresh scan
-        assert swept[12347] == 999  # start_time from _get_start_time
+    @pytest.mark.asyncio
+    async def test_reset_merges_fresh_child_scan(self, cfg, host):
+        """reset() sweeps its stored _child_pids and what runs below the agent when it starts."""
+        host.table = {AGENT: (STARTED, AGENT), SERVER: (LATER, AGENT)}
+        swept = await self._reset(cfg, child_pids={12346: 100})
+        assert swept == {12346: 100, SERVER: LATER}
 
     @pytest.mark.asyncio
     async def test_reset_skips_kill_for_non_int_pid(self, cfg):
@@ -240,8 +268,7 @@ class TestSigkillSessionProcessTree:
         with (
             patch("personalclaw.subagent.os.killpg"),
             patch("personalclaw.subagent.os.getpgid", return_value=54321),
-            patch("personalclaw.acp.client._get_child_pids", return_value=[54323]),
-            patch("personalclaw.acp.client._get_start_time", return_value=200),
+            patch("personalclaw.acp.transport._tree_of", return_value={54323: 200}),
             patch("personalclaw.acp.client._is_our_child", return_value=True),
             patch("personalclaw.acp.client._kill_escaped_children") as mock_sweep,
         ):
@@ -270,19 +297,21 @@ class TestSigkillSessionProcessTree:
         assert 54322 in mock_sweep.call_args[0][0]  # stored children swept
 
     def test_sigkill_sweeps_children_when_pid_already_dead(self):
-        """sigkill_session skips killpg but sweeps children when PID is dead."""
+        """sigkill_session skips killpg but sweeps children when PID is dead: the ones it
+        recorded, and nothing that runs below the pid now, which may be another program's."""
         mgr = self._make_manager(pid=54321, child_pids={54322: 100}, start_time=None)
 
         with (
             patch("personalclaw.subagent.os.killpg") as mock_killpg,
-            patch("personalclaw.acp.client._get_child_pids", return_value=[]),
-            patch("personalclaw.acp.client._get_start_time", return_value=None),
+            patch("personalclaw.acp.client._get_child_pids", return_value=[54323]),
+            patch("personalclaw.acp.client._get_start_time", return_value=200),
             patch("personalclaw.acp.client._kill_escaped_children") as mock_sweep,
         ):
             sigkill_session(mgr._sessions, "subagent:test1")
 
         mock_killpg.assert_not_called()
         mock_sweep.assert_called_once()
+        assert mock_sweep.call_args[0][0] == {54322: 100}
 
     def test_sigkill_noop_when_no_session(self):
         """sigkill_session returns early when session not found."""
@@ -322,3 +351,46 @@ class TestSigkillSessionProcessTree:
             sigkill_session(mgr._sessions, "subagent:test1")
 
         mock_killpg.assert_not_called()
+
+
+# ── the cancel path's _sync_kill_provider() ──
+
+
+class TestSyncKillProvider:
+    """A cancelled start kills the group of the agent it started, and never another program's."""
+
+    @staticmethod
+    def _cancel(recorded_start=STARTED):
+        client = SimpleNamespace(_pid=AGENT, _start_time=recorded_start)
+        session_pid._sync_kill_provider(SimpleNamespace(_client=client))
+
+    @pytest.mark.parametrize(
+        ("recorded_start", "now"),
+        [
+            *NOT_THE_AGENT,
+            pytest.param(
+                STARTED, {AGENT: (STARTED, os.getpgrp())}, id="the agent, in the gateway's group"
+            ),
+        ],
+    )
+    def test_signals_no_group_not_shown_to_be_the_agents(self, host, recorded_start, now):
+        host.table = now
+        self._cancel(recorded_start)
+        assert host.sent == []
+
+    @pytest.mark.parametrize(
+        ("after_sigterm", "killed"),
+        [
+            pytest.param({AGENT: (STARTED, AGENT)}, True, id="the agent ignores it"),
+            pytest.param({SERVER: (STARTED, AGENT)}, True, id="a server it started stays"),
+            pytest.param({AGENT: (LATER, AGENT)}, False, id="its number is another program's then"),
+        ],
+    )
+    def test_kills_after_the_sigterm_only_what_is_still_the_agents(
+        self, host, after_sigterm, killed
+    ):
+        host.table = {AGENT: (STARTED, AGENT), SERVER: (STARTED, AGENT)}
+        host.on_sigterm = after_sigterm
+        self._cancel()
+        kill = [(-AGENT, signal.SIGKILL)] if killed else []
+        assert host.sent == [(-AGENT, signal.SIGTERM), *kill]

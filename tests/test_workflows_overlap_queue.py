@@ -37,7 +37,7 @@ from table_rows import row
 from personalclaw.action_providers.run_workflow_provider import RunWorkflowActionProvider
 from personalclaw.workflows import defs as defs_mod
 from personalclaw.workflows import overlap as overlap_mod
-from personalclaw.workflows import store
+from personalclaw.workflows import settings, store
 from personalclaw.workflows.controller import EngineServices, RunController
 from personalclaw.workflows.models import OverlapPolicy, RunStatus, WorkflowRun
 from personalclaw.workflows.overlap import MAX_QUEUE_DEPTH, OverlapAction, decide
@@ -206,6 +206,86 @@ class TestThreePolicies:
         assert result.outcome == "launched"
         run_id = json.loads(result.stdout)["run_id"]
         await harness.watchdog.controller(run_id).run_to_completion(timeout=15)
+
+
+# ── while the workflow engine is switched off ───────────────────────────────
+
+
+def _switched(monkeypatch, on: bool) -> None:
+    """Settings → Automations → Workflow engine."""
+    monkeypatch.setattr(settings, "_workflows_config", lambda: SimpleNamespace(enabled=on))
+
+
+class TestSwitchedOff:
+    @pytest.mark.parametrize("policy", ["skip", "queue", "cancel_previous"])
+    async def test_an_automation_starts_nothing_ends_nothing_and_says_why(
+        self, harness, monkeypatch, policy
+    ) -> None:
+        """A refusal, not a failure that a try later could mend. The run under way goes on, also
+        where a new one takes its place."""
+        spec = harness.install(policy)
+        prior = _busy_prior(spec)
+        _switched(monkeypatch, False)
+
+        result = await _fire()
+
+        assert (result.success, result.outcome, result.failure_class) == (False, "refused", "user")
+        assert result.error == (
+            "The workflow engine is off, so this can't start. Turn it on in Settings → Automations."
+        )
+        assert not store.cancel_requested(prior.id), "it was ended for one that may not start"
+        assert _drafts() == []
+        assert [r.id for r in store.active_runs()] == [prior.id]
+
+    async def test_the_running_one_finishes_and_the_waiting_one_goes_on_when_it_is_on_again(
+        self, harness, monkeypatch
+    ) -> None:
+        """Without a restart."""
+        spec = harness.install("queue")
+        prior = _busy_prior(spec)
+        queued_id = json.loads((await _fire()).stdout)["run_id"]
+
+        _switched(monkeypatch, False)
+        controller = RunController(
+            prior, spec, services=EngineServices(supervisor=harness.watchdog)
+        )
+        harness.watchdog.register(controller)
+        assert await controller.run_to_completion(timeout=20) == RunStatus.COMPLETE
+        await harness.watchdog._poll_once()
+        assert harness.watchdog.controller(queued_id) is None
+        assert overlap_mod.is_queued(store.get(queued_id)), "it lost its place in line"
+
+        _switched(monkeypatch, True)
+        await harness.watchdog._poll_once()
+        assert harness.watchdog.controller(queued_id) is not None
+        await harness.watchdog.controller(queued_id).run_to_completion(timeout=20)
+        assert store.get(queued_id).status == RunStatus.COMPLETE
+
+    async def test_after_a_restart_while_it_was_off_both_go_on_at_the_next_one_with_it_on(
+        self, harness, monkeypatch
+    ) -> None:
+        """As Settings says. A gateway started with it off has no watchdog, so it takes on neither,
+        and switching it on changes nothing yet. The next one takes on both."""
+        spec = harness.install("queue")
+        prior = _busy_prior(spec)
+        store.write_state(prior.id, {})
+        queued_id = json.loads((await _fire()).stdout)["run_id"]
+
+        _switched(monkeypatch, False)
+        assert await overlap_mod.drain_all(None) == []
+        assert store.get(prior.id).status == RunStatus.RUNNING
+        assert overlap_mod.is_queued(store.get(queued_id))
+
+        _switched(monkeypatch, True)
+        assert await overlap_mod.drain_all(None) == [], "it went on before the second restart"
+        fresh = WorkflowWatchdog()
+        for _ in range(200):
+            await fresh._poll_once()
+            ended = [store.get(run_id).status for run_id in (prior.id, queued_id)]
+            if ended == [RunStatus.COMPLETE] * 2:
+                break
+            await asyncio.sleep(0.05)
+        assert ended == [RunStatus.COMPLETE] * 2
 
 
 # ── the cap ─────────────────────────────────────────────────────────────────

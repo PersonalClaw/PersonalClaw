@@ -55,6 +55,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from personalclaw.atomic_write import atomic_write
+from personalclaw.safety_flags import strict_bool
 
 logger = logging.getLogger(__name__)
 
@@ -86,20 +87,25 @@ AUTH_STATE_EXPIRED = "expired"
 AUTH_STATE_NEW = "new"
 
 #: :func:`session_state` verdicts.
-SESSION_ABSENT = "absent"  # no profile has ever been created for this site
+SESSION_ABSENT = "absent"  # nothing says that this site asks for a login
+SESSION_NEEDED = "needed"  # a run met the site's sign-in page, and no login was ever recorded
 SESSION_FRESH = "fresh"  # a login was recorded and the heuristic TTL has not elapsed
-SESSION_EXPIRED = "expired"  # a profile exists but its session is assumed stale
+SESSION_EXPIRED = "expired"  # a login that is no longer good, or a file that does not say
 
-#: URL path fragments that mean "this is a login page". Used by :func:`looks_like_login_url` as the
-#: detector that does not need a DOM — a start_url pointing straight at a sign-in page is a
-#: login wall before a single byte is extracted.
+#: Paths that mean "this is a login page", each a whole part of a URL's path, or two side by side.
+#: Used by :func:`looks_like_login_url` as the detector that does not need a DOM — a start_url
+#: pointing straight at a sign-in page is a login wall before a single byte is extracted.
 _LOGIN_PATH_TOKENS: tuple[str, ...] = (
     "/login",
+    "/login-actions",
+    "/wp-login",
     "/signin",
     "/sign-in",
     "/sign_in",
     "/auth",
+    "/authwall",
     "/oauth",
+    "/oauth2",
     "/sso",
     "/session/new",
     "/account/login",
@@ -186,6 +192,10 @@ class ProfileMeta:
     last_login_at: float = 0.0
     session_valid_until: float = 0.0
     auth_state: str = AUTH_STATE_NEW
+    #: Whether a run really met this site's sign-in page. Only such a site is asked about before a
+    #: run starts: a finished run on a page anybody may read proves no login. A file from before
+    #: this was kept reads as no.
+    sign_in_page_met: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -194,13 +204,22 @@ class ProfileMeta:
             "last_login_at": self.last_login_at,
             "session_valid_until": self.session_valid_until,
             "auth_state": self.auth_state,
+            "sign_in_page_met": self.sign_in_page_met,
         }
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> ProfileMeta:
-        """Tolerant read. A corrupt or partial file degrades to "never logged in", which routes
-        the user through the handoff — the safe direction. Degrading to "logged in" would make a
-        run sail into a login wall it was told to expect."""
+        """Tolerant read. A corrupt or partial file degrades to a login that is no longer good,
+        which routes the user through the handoff — the safe direction. Degrading to "logged in"
+        would make a run sail into a login wall it was told to expect.
+
+        A file that does not say how it stands, or says it in a word this build does not know, is
+        ``expired`` when no login is recorded in it. With a login recorded it stays ``new``, and the
+        login's own time decides.
+
+        A whole file that says ``expired`` of a site whose sign-in page no run met is an old one: a
+        guess that ran out, or a new profile read as stale. It proves nothing, so it is read as a
+        new profile, and the next run finds out."""
         d = d or {}
 
         def _f(key: str) -> float:
@@ -209,15 +228,21 @@ class ProfileMeta:
             except (TypeError, ValueError):
                 return 0.0
 
-        state = str(d.get("auth_state", "") or AUTH_STATE_NEW)
+        created_at, last_login_at = _f("created_at"), _f("last_login_at")
+        session_valid_until = _f("session_valid_until")
+        met = strict_bool(d.get("sign_in_page_met"), field="sign_in_page_met", default=False)
+        state = str(d.get("auth_state", "") or "")
         if state not in (AUTH_STATE_ACTIVE, AUTH_STATE_EXPIRED, AUTH_STATE_NEW):
-            state = AUTH_STATE_NEW
+            state = AUTH_STATE_NEW if last_login_at > 0 else AUTH_STATE_EXPIRED
+        elif state == AUTH_STATE_EXPIRED and not met and created_at > 0:
+            state, last_login_at, session_valid_until = AUTH_STATE_NEW, 0.0, 0.0
         return cls(
             site=str(d.get("site", "") or ""),
-            created_at=_f("created_at"),
-            last_login_at=_f("last_login_at"),
-            session_valid_until=_f("session_valid_until"),
+            created_at=created_at,
+            last_login_at=last_login_at,
+            session_valid_until=session_valid_until,
             auth_state=state,
+            sign_in_page_met=met,
         )
 
 
@@ -278,6 +303,9 @@ def record_login(
 
     Called after the handoff is satisfied — the point at which the Chrome profile on disk holds a
     session it did not hold before. Records WHEN, not WHAT: see :class:`ProfileMeta`.
+
+    Only for a site whose sign-in page a run met, or was to start on, and the record says so: once
+    its time is over it is asked about before the next run (:func:`session_state`).
     """
     ts = time.time() if now is None else now
     meta = load_meta(url) or ProfileMeta(site=site_slug(url), created_at=ts)
@@ -286,15 +314,41 @@ def record_login(
     meta.last_login_at = ts
     meta.session_valid_until = ts + max(0.0, float(ttl_secs))
     meta.auth_state = AUTH_STATE_ACTIVE
+    meta.sign_in_page_met = True
     save_meta(url, meta)
     return meta
 
 
-def mark_expired(url: str, *, now: float | None = None) -> ProfileMeta:
+def sign_in_page_met(url: str) -> bool:
+    """Whether a run really met ``url``'s site's sign-in page (:func:`note_sign_in_page`)."""
+    meta = load_meta(url)
+    return meta is not None and meta.sign_in_page_met
+
+
+def note_sign_in_page(url: str, *, now: float | None = None) -> ProfileMeta:
+    """Record that a run met ``url``'s site's sign-in page.
+
+    From then on a run there that finishes counts as a login (:func:`record_login`), and one that
+    nobody signed in for is asked about before it starts (:func:`session_state`). A login recorded
+    before is no longer good, so it is ``expired``: that page is the proof."""
+    ts = time.time() if now is None else now
+    meta = load_meta(url) or ProfileMeta(site=site_slug(url), created_at=ts)
+    meta.site = meta.site or site_slug(url)
+    meta.created_at = meta.created_at or ts
+    meta.sign_in_page_met = True
+    if meta.last_login_at > 0:
+        meta.session_valid_until = 0.0
+        meta.auth_state = AUTH_STATE_EXPIRED
+    save_meta(url, meta)
+    return meta
+
+
+def mark_expired(url: str, *, now: float | None = None, met: bool = True) -> ProfileMeta:
     """Record that ``url``'s session is stale — the state the mirror's banner renders.
 
     Written the moment staleness is OBSERVED (a login wall mid-run), not when it is predicted, so
-    the file distinguishes "the TTL guess elapsed" from "we actually hit a login page".
+    the file distinguishes "the TTL guess elapsed" from "we actually hit a login page". *met* is
+    which of the two it is: ``False``, for a guess, leaves ``sign_in_page_met`` as it was.
     """
     ts = time.time() if now is None else now
     meta = load_meta(url) or ProfileMeta(site=site_slug(url), created_at=ts)
@@ -302,6 +356,7 @@ def mark_expired(url: str, *, now: float | None = None) -> ProfileMeta:
     meta.created_at = meta.created_at or ts
     meta.session_valid_until = 0.0
     meta.auth_state = AUTH_STATE_EXPIRED
+    meta.sign_in_page_met = meta.sign_in_page_met or met
     save_meta(url, meta)
     return meta
 
@@ -362,26 +417,38 @@ def expired_sites() -> list[dict[str, Any]]:
 
 
 def session_state(url: str, *, now: float | None = None) -> str:
-    """The pre-run verdict: :data:`SESSION_ABSENT`, :data:`SESSION_FRESH` or
-    :data:`SESSION_EXPIRED`.
+    """The pre-run verdict: :data:`SESSION_ABSENT`, :data:`SESSION_NEEDED`, :data:`SESSION_FRESH`
+    or :data:`SESSION_EXPIRED`.
+
+    A site whose sign-in page no run met is asked about by its page alone: a new profile, and a
+    login whose time is over, are ABSENT there, and the run starts. Where that page was met, no
+    login is NEEDED, and one whose time is over is EXPIRED: both are asked about before the run.
 
     Offline and cheap on purpose — it runs BEFORE the browser is opened and before a model call is
     spent, which is the only position from which it can prevent a mid-task interruption.
 
-    Fails toward EXPIRED on every ambiguity (no recorded login, a zero TTL, an ``expired``
-    ``auth_state``, an unreadable file). The asymmetry is the point: a wrong EXPIRED costs one
-    handoff prompt the user could have skipped, and a wrong FRESH costs a run that walks into a
-    login wall with its steps already spent.
+    Fails toward EXPIRED on every other ambiguity (no recorded login in any other state, a zero TTL,
+    an unreadable file). The asymmetry is the point: a wrong EXPIRED costs one handoff prompt the
+    user could have skipped, and a wrong FRESH costs a run that walks into a login wall with its
+    steps already spent.
     """
     meta = load_meta(url)
     if meta is None:
         return SESSION_ABSENT
     if meta.auth_state == AUTH_STATE_EXPIRED:
         return SESSION_EXPIRED
+    if (
+        meta.auth_state == AUTH_STATE_NEW
+        and meta.last_login_at <= 0
+        and meta.session_valid_until <= 0
+    ):
+        return SESSION_NEEDED if meta.sign_in_page_met else SESSION_ABSENT
     ts = time.time() if now is None else now
     if meta.last_login_at <= 0 or meta.session_valid_until <= 0:
         return SESSION_EXPIRED
-    return SESSION_FRESH if meta.session_valid_until > ts else SESSION_EXPIRED
+    if meta.session_valid_until > ts:
+        return SESSION_FRESH
+    return SESSION_EXPIRED if meta.sign_in_page_met else SESSION_ABSENT
 
 
 def looks_like_login_url(url: str) -> bool:
@@ -389,14 +456,20 @@ def looks_like_login_url(url: str) -> bool:
 
     Path-only. A *query* containing ``login`` is routine on search and analytics pages, and treating
     ``?q=login`` as a login wall would park a research run on its own results.
+
+    By whole parts, so ``/authors/jane`` and ``/blog/sso-explained`` are pages like any other. A
+    part is read without its ending: ``/login.php`` is a login page.
     """
     try:
-        path = (urlsplit(url or "").path or "").lower().rstrip("/")
+        path = (urlsplit(url or "").path or "").lower()
     except ValueError:
         return False
-    if not path:
-        return False
-    return any(token in f"{path}/" for token in _LOGIN_PATH_TOKENS)
+    parts = [part.partition(".")[0].partition(";")[0] for part in path.split("/") if part]
+    return any(
+        parts[at : at + len(named)] == named
+        for named in (entry.strip("/").split("/") for entry in _LOGIN_PATH_TOKENS)
+        for at in range(len(parts))
+    )
 
 
 @dataclass

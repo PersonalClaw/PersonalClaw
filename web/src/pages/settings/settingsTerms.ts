@@ -18,7 +18,7 @@ export const SETTINGS_TERMS: Readonly<Record<string, readonly string[]>> = {
     'Simplified tool names', 'Follow-up suggestions', 'Offer “Check this work”', 'Share screen in chat',
     'Streaming text reveal', 'Widget density', 'File checkpoints', 'Back up files before an edit',
     'Store cap per chat', 'Turns kept', 'Largest file backed up', 'Context & lifecycle',
-    'Auto-compact threshold', 'Idle timeout', 'Warm pool size', 'Warm pool agent', 'Warm pool TTL',
+    'Auto-compact threshold', 'Idle timeout', 'Idle agents kept', 'Warm pool size', 'Warm pool agent', 'Warm pool TTL',
     'Background compression', 'Idle window before summarizing', 'Auto-archive after'],
   providers: [],
   models: ['Model bindings', 'Local runtime', 'Hide models this device cannot run', 'Memory reserve (GiB)',

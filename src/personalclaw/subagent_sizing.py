@@ -1,7 +1,7 @@
 """How many subagents may run at once on this host (``resolve_max_subagents``).
 
-Moved out of ``subagent.py`` as it is (#5605's size step): the manager's module keeps its
-``2800``-line watch band clear, and these numbers read only the host.
+Moved out of ``subagent.py`` as it is (#5605's size step): the manager's module stays
+clear of the size watch band, and these numbers read only the host.
 """
 
 from __future__ import annotations

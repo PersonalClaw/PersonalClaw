@@ -624,6 +624,7 @@ FOUNDATION_UNITS: dict[str, str] = {
     "timezones": "measured: the one wall-clock timezone resolver; imported by 10 units, imports 1",
     "textfmt": "measured: provider-neutral LLM text helpers; imported by 11 units, imports 1",
     "shell_syntax": "measured: how a shell splits a command line; imported by 9, imports none",
+    "process_facts": "measured: read-only facts about processes; imported by 11, imports none",
     "filled_secrets": "measured: what a filled secret keeps, masked; imported by 5, imports 1",
     "address_logins": "measured: the login an address carries, found; imported by 5, imports none",
     "known_value_forms": "role: the forms security's mask by value matches; imports none",

@@ -796,7 +796,7 @@ class NativeBuiltinToolProvider(ToolProvider):
             # ── Decision journal ──
             # Beside the knowledge tools and in the SAME category, because a decision IS a
             # knowledge item. The schemas live in ``decision_tool_defs`` so this file stays
-            # clear of the 2800-line watch band; the dispatch methods stay below.
+            # clear of the size watch band; the dispatch methods stay below.
             *decision_tool_definitions(self.name, s),
             # ── Tasks (Project → TaskList → Task) ──
             # Schemas in ``task_tool_defs``; the dispatch methods stay below.

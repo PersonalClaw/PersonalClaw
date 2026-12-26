@@ -101,6 +101,13 @@ class CommandNotFound(Exception):
         self.command = command
 
 
+class Stopping(Exception):
+    """Nothing was started: the gateway is stopping (:func:`stop_all`)."""
+
+    def __init__(self) -> None:
+        super().__init__("PersonalClaw is stopping, so it was not started")
+
+
 @dataclass
 class _Finishing:
     """A program left to finish starting: the server it was started for, and the task waiting on
@@ -119,6 +126,13 @@ _starting: dict[tuple[str, ...], "asyncio.Future[None]"] = {}
 #: that does not answer is stopped. Its owner's Retry, or a change to it, gives it its time again
 #: (:func:`forget_left`).
 _left_unanswered: set[str] = set()
+#: The tasks that hold a server's streams open, each once per server, from its program's start until
+#: it has been put away: what :func:`stop_all` ends. A registry knows only the connections made
+#: for agents, and a probe's is in none. A task goes on once it has let its last server go.
+_holding: list["asyncio.Task[Any] | None"] = []
+#: The loop of a gateway that is stopping: nothing is started on it any more (:func:`stop_all`).
+#: The loop and not a plain yes, so a later gateway in this process starts its servers.
+_stopping: asyncio.AbstractEventLoop | None = None
 
 
 def forget_left(server: str) -> None:
@@ -164,7 +178,8 @@ async def stdio_streams(
     a program still starting whose connection stopped waiting for it
     (:meth:`StdioRun.stop_waiting`): it is left to finish (:attr:`StdioRun.left_to_finish`), and
     nothing it runs outlives :data:`FINISH_SECS`, the gateway, or its server being switched off,
-    removed or unloaded.
+    removed or unloaded. Once the gateway is stopping (:func:`stop_all`), nothing is started
+    (:class:`Stopping`), a start that was waiting for an earlier one included.
     """
     import anyio
     from mcp import types
@@ -187,6 +202,11 @@ async def stdio_streams(
     args = [str(a) for a in spec.get("args") or []]
     program = _program(resolved, args, cwd)
     await _wait_for_earlier(program, run)
+    # A start that waited is not held while it waits: the one it waited for ends, and it comes here.
+    if _stopping is asyncio.get_running_loop():
+        raise Stopping()
+    holder = asyncio.current_task()
+    _holding.append(holder)
     # Under way from here until it speaks, ends or is left to finish: one start of it at a time.
     starting: asyncio.Future[None] = asyncio.get_running_loop().create_future()
     _starting[program] = starting
@@ -205,6 +225,7 @@ async def stdio_streams(
             start_new_session=True,
         )
     except BaseException:
+        _holding.remove(holder)
         _done_starting(program, starting)
         raise
     read_send, read_recv = anyio.create_memory_object_stream[Any](0)
@@ -305,6 +326,7 @@ async def stdio_streams(
             _leave_to_finish(server, program, proc)
         # After it is left to finish, so a start waiting on this one goes on to wait for that.
         _done_starting(program, starting)
+        _holding.remove(holder)
 
 
 async def _wait_for_earlier(program: tuple[str, ...], run: StdioRun) -> None:
@@ -413,6 +435,42 @@ async def _discard(stream: Any) -> None:
     with contextlib.suppress(Exception):
         while await stream.read(_READ_CHUNK):
             pass
+
+
+async def close_held(
+    tasks: Iterable["asyncio.Task[Any] | None"], *, what: str, grace: float | None = None
+) -> None:
+    """Cancel *tasks*, which hold servers' streams, and wait for them to put their servers away, at
+    most *grace* seconds (``cancellation.CANCEL_GRACE_SECS``) for all of them together.
+
+    One that is closing already is only waited for: a second cancel would cut its closing short, and
+    the server it was putting away would run on."""
+    from personalclaw import cancellation
+
+    held = {task for task in tasks if task is not None and not task.done()}
+    closing = {task for task in held if task.cancelling()}
+    waits: list[Any] = [cancellation.cancel_and_wait(held - closing, what=what, grace=grace)]
+    if closing:
+        waits.append(asyncio.wait(closing, timeout=grace or cancellation.CANCEL_GRACE_SECS))
+    await asyncio.gather(*waits)
+
+
+async def stop_all() -> None:
+    """The gateway is stopping: start nothing from here on, and stop every program started here that
+    still runs, with what it started, whoever's connection it serves and however far its start got.
+
+    Each connection is closed as it closes itself (:func:`stdio_streams`), which stops the program's
+    whole process group, and then what was left to finish is stopped too. Bounded."""
+    global _stopping
+    from personalclaw.cancellation import CANCEL_GRACE_SECS
+
+    _stopping = asyncio.get_running_loop()
+    me = asyncio.current_task()
+    # A task of a loop that has gone (an earlier gateway in this process) can't be waited for here.
+    held = {t for t in _holding if t is not None and t is not me and t.get_loop() is _stopping}
+    # A program gets its time to end by itself before the stop's own waits begin.
+    await close_held(held, what="MCP servers", grace=_END_GRACE_SECS + CANCEL_GRACE_SECS)
+    await stop_finishing(lambda _server: True)
 
 
 async def stop_finishing(match: Callable[[str], bool]) -> None:

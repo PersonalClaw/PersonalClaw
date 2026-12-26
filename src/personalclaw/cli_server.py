@@ -291,12 +291,14 @@ def _runs_the_gateway(command: str) -> bool:
 def _this_homes_gateway(port: int | None) -> gateway_base.LiveGateway:
     """The gateway ``stop`` may signal, or exit 1 saying why there is none.
 
-    It is the one this home's runtime record names, and three things must hold before its pid
+    It is the one this home's runtime record names, and four things must hold before its pid
     is signalled: the record is there and its pid alive, a ``--port`` the user typed is the port
-    it listens on, and the pid still runs a PersonalClaw gateway. The last one is the guard a
-    pid needs: a gateway that crashed leaves its record behind, and the system may since have
-    given the pid to another program. Each refusal fails closed, since a signal cannot be
-    taken back.
+    it listens on, the pid still runs a PersonalClaw gateway, and that process started when the
+    record says. The last two are the guard a pid needs: a gateway that crashed leaves its
+    record behind, and the system may since have given the pid to another program, another
+    home's gateway included. A record that does not say when its gateway started proves
+    nothing, and neither does a start that cannot be read. Each refusal fails closed, since a
+    signal cannot be taken back.
     """
     gateway = gateway_base.live_gateway()
     if gateway is None:
@@ -335,6 +337,39 @@ def _this_homes_gateway(port: int | None) -> gateway_base.LiveGateway:
         print(
             f"No PersonalClaw gateway is running for {config_dir()}: pid {gateway.pid}, which "
             "its record names, is not a PersonalClaw gateway now, so it was not signalled.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if gateway.started is None:
+        sel().log_api_access(
+            caller="cli",
+            operation="gateway_stop",
+            outcome="no_target",
+            source="cli",
+            resources=f"pid={gateway.pid} port={gateway.port} reason=no_recorded_start",
+        )
+        print(
+            f"This home's gateway record names pid {gateway.pid} but not when that process "
+            "started, so it cannot be told from another program given the same pid, and it was "
+            "not signalled. Stop that gateway with Ctrl-C in its terminal. If it runs in the "
+            f"background, check with `ps -fp {gateway.pid}` that it is the gateway, then end it "
+            f"with `kill {gateway.pid}`. The next gateway records its start.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    found = process_facts.process(gateway.pid)
+    if found is None or found.started != gateway.started:
+        sel().log_api_access(
+            caller="cli",
+            operation="gateway_stop",
+            outcome="no_target",
+            source="cli",
+            resources=f"pid={gateway.pid} port={gateway.port} reason=start_mismatch",
+        )
+        print(
+            f"Nothing was stopped: pid {gateway.pid}, which the gateway record of "
+            f"{config_dir()} names, now runs a process that started at another time (or whose "
+            "start cannot be read, as with another user's process), so it was not signalled.",
             file=sys.stderr,
         )
         sys.exit(1)

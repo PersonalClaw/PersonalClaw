@@ -1543,13 +1543,13 @@ class GatewayOrchestrator(GatewayAutonudge):
         inline = workflow.get("inline") if isinstance(workflow.get("inline"), dict) else None
         provider_name = str((inline or workflow).get("provider") or "")
         config = (inline or workflow).get("config") or {}
-        # 🔴 NOTHING TO RUN IS A REFUSED RUN, not a log line. A trigger naming no action, or an
-        # action no app running here provides (its app switched off, removed or failed to start),
-        # used to return here with a warning: no row, no notice, and a Triggers page that showed a
-        # healthy automation which never ran. Refused like the gates below it, with a sentence
-        # naming what is missing, and its owner told once (`triggers.cannot_run`).
-        if not provider_name:
-            return await self._refuse_unrunnable(trigger, cannot_run.NO_ACTION, source=source)
+        # 🔴 NOTHING TO RUN IS A REFUSED RUN, not a log line: a trigger naming no action, a workflow
+        # while the workflow engine is off, or an action no app running here provides (its app is
+        # off, removed or failed to start). A warning alone left a Triggers page that showed a
+        # healthy automation which never ran. Refused like the gates below it, with a sentence that
+        # says why, and its owner told once (`triggers.cannot_run`).
+        if cant_start := cannot_run.before_its_action(provider_name):
+            return await self._refuse_unrunnable(trigger, cant_start, source=source)
         _ensure_default_providers_registered()
         provider = await self._action_provider(provider_name)
         if provider is None:
@@ -4770,6 +4770,16 @@ class GatewayOrchestrator(GatewayAutonudge):
             cancel_and_wait(list(self._handler_tasks), what="in-flight channel messages"),
         )
 
+        # Every tool server still running, the ones no registry holds included (a probe's). Each
+        # leads a process group of its own, so no signal to this process's group ends it, and it
+        # would stay when this process exits. Begun here, once the turns are over, and waited for
+        # beside the last steps: the stop has `_SHUTDOWN_SECS` in all, so it must begin before the
+        # slower steps, and one server that resists must not take their time. From here on none is
+        # started.
+        from personalclaw import mcp_stdio
+
+        tool_servers = asyncio.create_task(mcp_stdio.stop_all(), name="stop-tool-servers")
+
         # Stop services
         from personalclaw import run_bounds
 
@@ -4806,7 +4816,7 @@ class GatewayOrchestrator(GatewayAutonudge):
         if self.inbox_svc:
             self.inbox_svc.stop()
         # Kill all ACP processes and close connections, side by side.
-        last: dict[str, Any] = {}
+        last: dict[str, Any] = {"the tool servers": tool_servers}
         if self.subagent_mgr:
             last["the background agents"] = self.subagent_mgr.cancel_all()
         if self.sessions:

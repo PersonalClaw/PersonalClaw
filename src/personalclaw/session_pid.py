@@ -4,6 +4,14 @@ Manages PID files (``agent_pids.txt`` and ``session_pids.txt``) that
 track spawned ACP agent processes.  Provides startup cleanup, periodic
 sweeping, and per-process track/untrack operations.
 
+An entry records when its process started (``process_facts``), as its last ``:``-separated
+field: ``<gateway_pid>:<pid>:<started>`` in ``session_pids.txt`` and
+``<child_pid>:<parent_pid>:<started>`` in ``agent_pids.txt``. A process is signalled only while
+its start is still the recorded one, read right before the signal: once a process has exited, the
+system may give its pid to any other program of the same user. An entry with no start (one an
+earlier release wrote) proves nothing, so its process is never signalled: the entry is logged
+and dropped instead.
+
 See ``session.py`` module docstring for the full Process Sweep Architecture.
 """
 
@@ -19,7 +27,9 @@ import sys
 from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
+from personalclaw import process_facts
 from personalclaw.config import loader as config_loader
 from personalclaw.llm.base import ModelProvider
 
@@ -62,13 +72,24 @@ def _session_pid_file_lock():  # type: ignore[no-untyped-def]
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
 
 
+def _started(pid: int) -> int | None:
+    """When *pid* started, in the kernel's own count (``process_facts``), or ``None`` when it is
+    not running or that cannot be read."""
+    found = process_facts.process(pid)
+    return found.started if found is not None else None
+
+
 def _track_session_pid(pid: int) -> None:
     """Append an ACP agent PID to the session tracking file (dedup).
 
-    Entries are written as ``<gateway_pid>:<child_pid>`` so each gateway
-    instance can identify and sweep only its own children.
+    Entries are written as ``<gateway_pid>:<child_pid>:<started>`` so each gateway
+    instance can identify and sweep only its own children, and a sweep can tell the
+    process from another program given the same pid later. Called right after the
+    spawn; a start that cannot be read then leaves ``<gateway_pid>:<child_pid>``,
+    which no sweep ever signals.
     """
-    entry = f"{os.getpid()}:{pid}"
+    started = _started(pid)
+    entry = f"{os.getpid()}:{pid}" if started is None else f"{os.getpid()}:{pid}:{started}"
     with _session_pid_file_lock():
         path = _session_pid_file_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,15 +104,16 @@ def _track_session_pid(pid: int) -> None:
 def agent_processes_of_this_gateway() -> set[int]:
     """The agent CLI processes this gateway spawned (its ACP sessions and warm pool), by pid.
 
-    Read from the ``<gateway_pid>:<pid>`` entries :func:`_track_session_pid` writes at every
-    spawn. An entry can outlive its process until a sweep prunes it, so a caller matches these
+    Read from the ``<gateway_pid>:<pid>:<started>`` entries :func:`_track_session_pid` writes at
+    every spawn. An entry can outlive its process until a sweep prunes it, so a caller matches these
     against processes it sees running rather than trusting each one to be alive.
     """
-    mine = f"{os.getpid()}:"
+    mine = str(os.getpid())
     with _session_pid_file_lock():
         path = _session_pid_file_path()
         entries = path.read_text(encoding="utf-8").split() if path.exists() else []
-    return {int(e[len(mine) :]) for e in entries if e.startswith(mine) and e[len(mine) :].isdigit()}
+    fields = [e.split(":") for e in entries]
+    return {int(f[1]) for f in fields if len(f) in (2, 3) and f[0] == mine and f[1].isdigit()}
 
 
 @contextmanager
@@ -159,40 +181,69 @@ def _collect_active_pids(sessions: "dict") -> tuple[set[int], bool]:
     return pids, True
 
 
-def _kill_pid_tree(pid: int) -> tuple[int, bool]:
-    """Kill *pid* and its descendant ACP agent processes (bottom-up).
+def _kill_if_still(pid: int, started: int | None) -> bool:
+    """SIGKILL *pid* only while it is the process that started at *started*; True once sent.
+
+    The start is read right before the signal: a pid the system has given another program since
+    starts at another moment, and a start that cannot be read proves nothing."""
+    if pid <= 0 or started is None or _started(pid) != started:
+        logger.info(
+            "PID %d is not the process recorded with it (its start differs or cannot be read), "
+            "so it was not signalled",
+            pid,
+        )
+        return False
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        return False
+    return True
+
+
+def _in_group(pid: int, pgid: int) -> bool:
+    try:
+        return os.getpgid(pid) == pgid
+    except OSError:
+        return False
+
+
+def _kill_pid_tree(pid: int, started: int) -> tuple[int, bool]:
+    """Kill *pid*, the agent process recorded as started at *started*, with what is left in the
+    process group it leads and the ACP agent processes below it (bottom-up).
+
+    The recorded start is what shows it to be the agent, whatever its program is called. What it
+    started in a group of its own is not the agent's (a server a loop keeps through a restart):
+    that ends with its run (``run_processes``).
+
+    Its descendants are read with their starts only while *pid* is still that process
+    (``acp.transport._tree_of``), and each one, the root last, is signalled only while its start
+    is still the one read (:func:`_kill_if_still`). When *pid* is another process now, nothing
+    is signalled.
 
     Returns ``(total_killed, root_killed)`` so callers can distinguish
     whether the root process itself was sent SIGKILL.
     """
     if pid <= 0:
         return 0, False
-    killed = 0
-    root_killed = False
-    try:
-        # circular import: session_pid → acp.client → session → session_pid
-        from personalclaw.acp.client import _get_child_pids
+    # circular import: session_pid → acp → acp.client → session → session_pid
+    from personalclaw.acp.transport import _tree_of
 
-        children = _get_child_pids(pid)
-        for cpid in reversed(children):
-            if cpid <= 0 or not _is_managed_agent_process(cpid):
-                continue
-            try:
-                os.kill(cpid, signal.SIGKILL)
+    killed = 0
+    below = _tree_of(pid, started, pid)
+    if below is None:
+        logger.info(
+            "PID %d is not the agent process its entry recorded (its start differs or cannot be "
+            "read), so nothing below it was signalled",
+            pid,
+        )
+    else:
+        # Bottom-up: the scan lists a parent before what it started.
+        for cpid in reversed(list(below)):
+            ours = _in_group(cpid, pid) or _is_managed_agent_process(cpid)
+            if ours and _kill_if_still(cpid, below[cpid]):
                 killed += 1
-            except (ProcessLookupError, PermissionError, OSError):
-                pass
-    except Exception:
-        logger.debug("Error killing children of PID %s", pid, exc_info=True)
-    if not _is_managed_agent_process(pid):
-        return killed, root_killed
-    try:
-        os.kill(pid, signal.SIGKILL)
-        killed += 1
-        root_killed = True
-    except (ProcessLookupError, PermissionError, OSError):
-        pass
-    return killed, root_killed
+    root_killed = _kill_if_still(pid, started)
+    return killed + int(root_killed), root_killed
 
 
 def _write_back_pid_file(killed_or_dead: set[str]) -> None:
@@ -217,30 +268,39 @@ def _sweep_pid_entries(
     should_skip_bare: "Callable[[int], bool]",
     is_managed: "Callable[[int], bool] | None" = None,
     dry_run: bool = False,
-) -> tuple[int, set[str], list[int]]:
+) -> tuple[int, set[str], list[tuple[int, int]]]:
     """Shared per-entry sweep logic for startup and periodic cleanup.
 
     Parses each line, applies caller-provided skip predicates, probes
     liveness, and either kills orphaned ACP agent processes or collects
-    them as candidates (when *dry_run* is True).
+    them as candidates (when *dry_run* is True). An entry that records no
+    start is dropped without a signal, with a log line; one whose process
+    started at another time is refused at the kill (:func:`_kill_pid_tree`)
+    and dropped then.
 
     Returns:
         ``(killed_count, killed_or_dead_entries, candidates)`` where
-        *candidates* is non-empty only when ``dry_run=True``.
+        *candidates*, each ``(pid, started)``, is non-empty only when ``dry_run=True``.
     """
     killed = 0
     killed_or_dead: set[str] = set()
-    candidates: list[int] = []
+    candidates: list[tuple[int, int]] = []
     for line in lines:
         stripped = line.strip()
         if not stripped:
             continue
         try:
-            if ":" in stripped:
-                parts = stripped.split(":", 1)
+            fields = stripped.split(":")
+            started: int | None = None
+            if len(fields) > 3:
+                killed_or_dead.add(stripped)
+                continue
+            if len(fields) > 1:
                 try:
-                    gw_pid = int(parts[0])
-                    pid = int(parts[1])
+                    gw_pid = int(fields[0])
+                    pid = int(fields[1])
+                    if len(fields) == 3:
+                        started = int(fields[2])
                 except ValueError:
                     killed_or_dead.add(stripped)
                     continue
@@ -274,36 +334,41 @@ def _sweep_pid_entries(
             # Managed check (periodic only)
             if is_managed is not None and is_managed(pid):
                 continue
-            if not _is_managed_agent_process(pid):
+            if started is None:
+                logger.info(
+                    "Agent process entry %s records no start, so PID %d was not signalled; "
+                    "the entry is dropped",
+                    stripped,
+                    pid,
+                )
+                killed_or_dead.add(stripped)
+                continue
+            if _started(pid) != started:
+                # The pid is another process's now, or its start cannot be read.
                 killed_or_dead.add(stripped)
                 continue
             if dry_run:
-                candidates.append(pid)
+                candidates.append((pid, started))
                 continue
-            total_killed, root_killed = _kill_pid_tree(pid)
+            total_killed, root_killed = _kill_pid_tree(pid, started)
             killed += total_killed
-            if root_killed:
+            if root_killed or _started(pid) != started:
                 killed_or_dead.add(stripped)
-            else:
-                try:
-                    os.kill(pid, 0)
-                except ProcessLookupError:
-                    killed_or_dead.add(stripped)
-                except (PermissionError, OSError):
-                    pass
         except Exception:
             logger.debug("Error processing PID entry %s", stripped, exc_info=True)
     return killed, killed_or_dead, candidates
 
 
-def _periodic_pid_sweep(my_gw_pid: int, active_pids: set[int]) -> tuple[set[str], list[int]]:
+def _periodic_pid_sweep(
+    my_gw_pid: int, active_pids: set[int]
+) -> tuple[set[str], list[tuple[int, int]]]:
     """Identify orphan candidates off the event loop (no killing here).
 
     Runs in a worker thread. Returns ``(killed_or_dead, candidates)`` where
     *killed_or_dead* are entries to prune (dead/invalid) and *candidates* are
-    PIDs that appear orphaned and should be killed — but the final kill
-    decision is made back on the event loop where ``self._sessions`` is
-    authoritative.
+    the ``(pid, started)`` of processes that appear orphaned and should be
+    killed — but the final kill decision is made back on the event loop where
+    ``self._sessions`` is authoritative.
 
     Also reaps entries from dead gateways so that orphans are cleaned up
     regardless of gateway restart (the LaunchAgent daemon may run for days
@@ -359,92 +424,86 @@ def _periodic_pid_sweep(my_gw_pid: int, active_pids: set[int]) -> tuple[set[str]
 
 
 def _kill_confirmed_and_writeback(
-    my_gw_pid: int, confirmed: list[int], killed_or_dead: set[str]
+    my_gw_pid: int, confirmed: list[tuple[int, int]], killed_or_dead: set[str]
 ) -> int:
-    """Kill confirmed orphans and write back the PID file (sync, thread-safe)."""
+    """Kill confirmed orphans, each ``(pid, started)`` as its entry recorded it, and write back
+    the PID file (sync, thread-safe). An entry of this gateway whose process is gone or is another
+    process now is dropped; one a dead gateway left is dropped by the next sweep."""
     orphan_killed = 0
-    for pid in confirmed:
-        total, root = _kill_pid_tree(pid)
+    for pid, started in confirmed:
+        total, root = _kill_pid_tree(pid, started)
         orphan_killed += total
-        if root:
-            killed_or_dead.add(f"{my_gw_pid}:{pid}")
-        else:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                killed_or_dead.add(f"{my_gw_pid}:{pid}")
-            except (PermissionError, OSError):
-                pass
+        if root or _started(pid) != started:
+            killed_or_dead.add(f"{my_gw_pid}:{pid}:{started}")
     if killed_or_dead:
         _write_back_pid_file(killed_or_dead)
     return orphan_killed
 
 
+def _held_process(provider: ModelProvider) -> Any:
+    """The running process *provider* holds a handle of itself, not through an agent client, or
+    ``None``."""
+    for name in ("_proc", "_active_proc"):
+        proc = getattr(provider, name, None)
+        if proc is not None and proc.returncode is None:
+            return proc
+    return None
+
+
+def _kill_held(proc: Any) -> None:
+    """SIGKILL the process *proc* is the handle of. Through the handle, never by its pid: a handle
+    signals nothing once its process has been collected."""
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
 def _sync_kill_provider(provider: ModelProvider) -> None:
-    """Synchronously kill a provider's process group.
+    """Synchronously kill a provider's agent process and what runs in its process group.
 
     Used during CancelledError handling where async shutdown is unreliable
     (asyncio.shield + await raises CancelledError immediately, leaving
     shutdown fire-and-forget).  Sends SIGTERM then SIGKILL to the entire
     process group so MCP server children are reaped alongside the root.
-    Falls back to individual PID kill if killpg fails.
+
+    The group is signalled only once the agent is shown to be the process recorded at its spawn,
+    leading it, and each signal goes out only while one of the members seen then is still in it
+    (``run_processes.group_still``): after that the number may be another program's. A provider
+    that holds a process handle of its own is signalled through the handle, which signals nothing
+    once its process has been collected.
     """
-    # ACP provider: long-lived process via client._pid / _pgid
+    from personalclaw import run_processes
+
     client = getattr(provider, "_client", None)
     pid = getattr(client, "_pid", None) if client else None
-    pgid = getattr(client, "_pgid", None) if client else None
-    # CC provider: long-lived process via _proc.pid or ephemeral via _active_proc.pid
     if pid is None:
-        proc = getattr(provider, "_proc", None)
-        if proc is not None and proc.returncode is None:
-            pid = proc.pid
-    if pid is None:
-        proc = getattr(provider, "_active_proc", None)
-        if proc is not None and proc.returncode is None:
-            pid = proc.pid
-    if pid is None:
+        held = _held_process(provider)
+        if held is not None:
+            _kill_held(held)
         return
 
-    # Attempt killpg first to reap the entire process group (MCP servers etc.)
-    kill_pgid = pgid
-    if kill_pgid is None:
-        try:
-            kill_pgid = os.getpgid(pid)
-        except OSError:
-            kill_pgid = None
-
-    if kill_pgid:
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(kill_pgid, sig)
-            except (ProcessLookupError, PermissionError, OSError):
-                break
-            if sig == signal.SIGTERM:
-                import time as _time
-
-                _time.sleep(0.1)  # brief grace period before escalating
-        logger.warning(
-            "_sync_kill_provider: killed pgid %d (root PID %d) for leaked provider",
-            kill_pgid,
-            pid,
-        )
+    table = process_facts.processes()
+    agent = table.get(pid)
+    recorded = getattr(client, "_start_time", None)
+    if agent is None or recorded is None or agent.started != recorded or agent.pgid != pid:
+        logger.info("PID %d is not shown to be the agent a leaked provider started", pid)
         return
-
-    # Fallback: individual PID kill (no pgid available)
+    if pid == os.getpgrp():
+        return
+    members = [(p.pid, p.started) for p in table.values() if p.pgid == pid]
     for sig in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.kill(pid, sig)
-        except ProcessLookupError:
-            return  # already dead
-        except OSError:
+        if not run_processes.group_still(pid, members):
             return
+        try:
+            os.killpg(pid, sig)
+        except OSError:
+            break
         if sig == signal.SIGTERM:
-            # Brief wait for graceful exit before escalating
-            try:
-                os.waitpid(pid, os.WNOHANG)
-            except ChildProcessError:
-                return
-    logger.warning("_sync_kill_provider: killed PID %d for leaked provider", pid)
+            import time as _time
+
+            _time.sleep(0.1)  # brief grace period before escalating
+    logger.warning("_sync_kill_provider: killed process group %d of a leaked provider", pid)
 
 
 _libproc: ctypes.CDLL | None = None
@@ -477,12 +536,14 @@ def _get_ppid_libproc(pid: int) -> int:
 def _cleanup_orphaned_mcp_servers() -> int:
     """Kill tracked child PIDs whose parent ACP agent session is dead.
 
-    Child entries are stored as ``child_pid:parent_pid`` in ``agent_pids.txt``.
+    Child entries are stored as ``child_pid:parent_pid:started`` in ``agent_pids.txt``.
     A child is orphaned when its parent PID is no longer alive.  Bare PID
     lines (sandbox root PIDs) are pruned when the process is confirmed dead.
 
-    Zero false positives: we only kill PIDs we tracked, and only when the
-    specific parent session that spawned them is confirmed dead.
+    Zero false positives: we only kill PIDs we tracked, only when the
+    specific parent session that spawned them is confirmed dead, and only
+    while the child's start is still the one its entry recorded. An entry
+    with no start is dropped with a log line, never signalled.
     """
     path = _pid_file_path()
     if not path.exists():
@@ -510,10 +571,13 @@ def _cleanup_orphaned_mcp_servers() -> int:
                 except (ValueError, PermissionError, OSError):
                     pass
                 continue
-            parts = stripped.split(":", 1)
+            parts = stripped.split(":")
+            if len(parts) > 3:
+                continue
             try:
                 child_pid = int(parts[0])
                 parent_pid = int(parts[1])
+                started = int(parts[2]) if len(parts) == 3 else None
             except (ValueError, IndexError):
                 continue
 
@@ -554,11 +618,15 @@ def _cleanup_orphaned_mcp_servers() -> int:
                     # PID was reused by an unrelated process — just prune
                     lines_to_remove.add(stripped)
                     continue
-                try:
-                    os.kill(child_pid, signal.SIGKILL)
+                if started is None:
+                    logger.info(
+                        "MCP server entry %s records no start, so PID %d was not signalled; "
+                        "the entry is dropped",
+                        stripped,
+                        child_pid,
+                    )
+                elif _kill_if_still(child_pid, started):
                     killed += 1
-                except (ProcessLookupError, PermissionError, OSError):
-                    pass
                 lines_to_remove.add(stripped)
             except (PermissionError, OSError):
                 continue  # cannot confirm death — leave child alone
@@ -577,8 +645,9 @@ def cleanup_orphaned_sessions() -> None:
     """Kill leftover ACP agent processes from a previous gateway run.
 
     Reads ``session_pids.txt`` (written at spawn time), validates each
-    PID still belongs to an ACP agent process (guards against PID recycling),
-    kills descendants bottom-up, then truncates the file.
+    PID is still the ACP agent process its entry recorded (the same start,
+    which guards against PID recycling), kills descendants bottom-up, then
+    truncates the file.
 
     Runs at gateway startup before any new sessions are created, so the file
     contains only PIDs from the previous run.
@@ -602,7 +671,7 @@ def cleanup_orphaned_sessions() -> None:
         path = _session_pid_file_path()
         lines: list[str] = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-    # Step 2: Process outside lock (slow: os.kill, _get_child_pids, SIGKILL)
+    # Step 2: Process outside lock (slow: os.kill, the process-table read, SIGKILL)
     def _skip_tagged(gw_pid: int, _pid: int) -> bool:
         """Skip if owning gateway is still alive."""
         try:
@@ -686,7 +755,10 @@ def _track_pid(pid: int) -> None:
 
 
 def _track_child_pids(pids: dict[int, int | None], parent_pid: int = 0) -> None:
-    """Append descendant PIDs to the tracking file as ``child:parent`` pairs."""
+    """Append descendant PIDs to the tracking file as ``child:parent:started`` entries.
+
+    *pids* maps each pid to the start recorded when it was found; one with no start is written
+    as ``child:parent``, which no sweep ever signals."""
     if not pids:
         return
     with _pid_file_lock():
@@ -694,8 +766,10 @@ def _track_child_pids(pids: dict[int, int | None], parent_pid: int = 0) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         existing = set(path.read_text(encoding="utf-8").splitlines()) if path.exists() else set()
         with open(path, "a", encoding="utf-8") as f:
-            for pid in pids:
+            for pid, started in pids.items():
                 entry = f"{pid}:{parent_pid}"
+                if started is not None:
+                    entry = f"{entry}:{started}"
                 if entry not in existing:
                     f.write(f"{entry}\n")
                     existing.add(entry)
@@ -761,5 +835,7 @@ def _untrack_session_pid(pid: int) -> None:
         if not path.exists():
             return
         lines = path.read_text(encoding="utf-8").splitlines()
-        lines = [ln for ln in lines if ln.strip() != entry]
+        lines = [
+            ln for ln in lines if ln.strip() != entry and not ln.strip().startswith(f"{entry}:")
+        ]
         path.write_text("\n".join(lines) + "\n" if lines else "", encoding="utf-8")

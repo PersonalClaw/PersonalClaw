@@ -5,8 +5,8 @@ gateway, and on a host with neither (the published container image, a minimal Li
 only fail: "❌ `lsof` not found — cannot look up gateway process". `restart` then swallowed that
 failure and started a second gateway beside the first. The gateway already records its own pid
 and port in its home once it listens (``gateway_base``), so `stop` reads that record, confirms
-the pid still runs a PersonalClaw gateway (``/proc`` on Linux), signals it and waits for it to
-exit; `restart` starts a fresh one only once none is left.
+the pid still runs a PersonalClaw gateway (``/proc`` on Linux) that started when the record says,
+signals it and waits for it to exit; `restart` starts a fresh one only once none is left.
 
 ``subprocess.check_output`` is trapped in every test here, because it is what the old lookup
 ran: against the code before the fix these tests fail on the trap and can never reach a real
@@ -41,9 +41,17 @@ def _no_service_no_container_no_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(subprocess, "check_output", no_lookup)
 
 
-def _record(port: int, pid: int) -> None:
-    """This home's runtime record, as a gateway writes it once it listens."""
-    gateway_base._runtime_path().write_text(json.dumps({"port": port, "pid": pid}), "utf-8")
+#: When the processes these tests name started, in the kernel's own count.
+_STARTED = 5000
+
+
+def _record(port: int, pid: int, started: int | None = _STARTED) -> None:
+    """This home's runtime record, as a gateway writes it once it listens; with ``started=None``,
+    one an earlier release wrote, which does not say when its gateway started."""
+    record = {"port": port, "pid": pid}
+    if started is not None:
+        record["started"] = started
+    gateway_base._runtime_path().write_text(json.dumps(record), "utf-8")
 
 
 @pytest.fixture
@@ -59,14 +67,19 @@ def no_programs(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def fake_proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """A Linux ``/proc`` holding the processes a test names, and nothing else."""
+    """A Linux ``/proc`` holding the processes a test names, and nothing else: each started at
+    *started*, or, with ``started=None``, one whose start cannot be read."""
     root = tmp_path / "proc"
     root.mkdir()
     monkeypatch.setattr(process_facts, "PROC", root)
 
-    def add(pid: int, argv: list[str]) -> None:
+    def add(pid: int, argv: list[str], started: int | None = _STARTED) -> None:
         (root / str(pid)).mkdir()
         (root / str(pid) / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
+        if started is not None:
+            # `pid (comm) state ppid pgrp`, sixteen more fields, then the start (field 22).
+            fields = ["S", "1", str(pid), *["0"] * 16, str(started)]
+            (root / str(pid) / "stat").write_text(f"{pid} (python) {' '.join(fields)}\n", "utf-8")
 
     return add
 
@@ -113,7 +126,9 @@ def test_stop_ends_a_real_gateway_process_it_found_by_its_record(capsys) -> None
     )
     threading.Thread(target=proc.wait, daemon=True).start()
     try:
-        _record(10000, proc.pid)
+        running = process_facts.process(proc.pid)
+        assert running is not None
+        _record(10000, proc.pid, running.started)
         cli_server._stop(None)
         assert proc.wait(timeout=10) == -signal.SIGTERM
         assert f"Stopped the gateway (pid {proc.pid}, port 10000)." in capsys.readouterr().out
@@ -137,6 +152,58 @@ def test_a_recorded_pid_that_is_not_a_gateway_now_is_never_signalled(capsys) -> 
     finally:
         proc.kill()
         proc.wait(timeout=10)
+
+
+def test_a_recorded_pid_that_runs_a_later_gateway_is_never_signalled(
+    no_programs, fake_proc, signals, capsys
+) -> None:
+    """The recorded gateway exited and the system gave its pid to another gateway (another
+    home's, say): the command line still matches, but that process started later."""
+    sent, alive = signals
+    fake_proc(4242, _GATEWAY_ARGV, started=_STARTED + 1)
+    alive.add(4242)
+    _record(10000, 4242)
+    with pytest.raises(SystemExit) as exc:
+        cli_server._stop(None)
+    assert exc.value.code == 1
+    assert "now runs a process that started at another time" in capsys.readouterr().err
+    assert sent == []
+
+
+def test_a_recorded_pid_whose_start_cannot_be_read_is_never_signalled(
+    no_programs, fake_proc, signals, capsys
+) -> None:
+    sent, alive = signals
+    fake_proc(4242, _GATEWAY_ARGV, started=None)
+    alive.add(4242)
+    _record(10000, 4242)
+    with pytest.raises(SystemExit) as exc:
+        cli_server._stop(None)
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "whose start cannot be read" in err
+    assert "No PersonalClaw gateway is running" not in err
+    assert sent == []
+
+
+def test_a_record_that_does_not_say_when_its_gateway_started_is_never_signalled(
+    no_programs, fake_proc, signals, capsys
+) -> None:
+    """A gateway an earlier release started wrote no start, so nothing tells it from another
+    program the system has given its pid since: `stop` signals nothing and says what to do."""
+    sent, alive = signals
+    fake_proc(4242, _GATEWAY_ARGV)
+    alive.add(4242)
+    _record(10000, 4242, started=None)
+    with pytest.raises(SystemExit) as exc:
+        cli_server._stop(None)
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "names pid 4242 but not when that process started" in err
+    assert "Ctrl-C in its terminal" in err
+    # One started in the background has no terminal, so the refusal gives a way for it too.
+    assert "`ps -fp 4242`" in err and "`kill 4242`" in err
+    assert sent == []
 
 
 def test_no_record_means_no_gateway_of_this_home(no_programs, signals, capsys) -> None:
@@ -262,6 +329,20 @@ def test_restart_starts_no_second_gateway_beside_one_it_could_not_stop(
     with pytest.raises(SystemExit) as exc:
         cli_server._restart(None)
     assert exc.value.code == 1
+    assert spawned == []
+
+
+def test_restart_starts_no_second_gateway_beside_a_pid_it_would_not_signal(
+    no_programs, fake_proc, signals, spawned
+) -> None:
+    sent, alive = signals
+    fake_proc(4242, _GATEWAY_ARGV, started=_STARTED + 1)
+    alive.add(4242)
+    _record(12345, 4242)
+    with pytest.raises(SystemExit) as exc:
+        cli_server._restart(None)
+    assert exc.value.code == 1
+    assert sent == []
     assert spawned == []
 
 

@@ -12,7 +12,8 @@ Invariants a scoped view depends on, each previously violated silently:
   project's task LISTS but the task rows live in the native provider keyed by
   ``task_list_id``; without a cascade they survived pointing at dead list ids,
   unreachable from every scoped view. The delete handler now deletes the
-  project's tasks first.
+  project's tasks first, keeps the project when one of them can't be deleted,
+  and deletes none of a built-in project's before it refuses that one.
 
 - #2976: the same orphan condition through the SIBLING door. ``DELETE
   /api/task-lists/{id}`` was a bare ``delete_task_list()``, so its tasks survived
@@ -43,6 +44,8 @@ from aiohttp.test_utils import TestClient, TestServer
 import personalclaw.tasks.native as nat
 from personalclaw.tasks import registry
 from personalclaw.tasks.handlers import register_task_routes
+from personalclaw.tasks.hierarchy import HierarchyStore
+from personalclaw.tasks.hierarchy_handlers import _still_here
 from personalclaw.tasks.models import TaskStatus
 
 
@@ -281,6 +284,103 @@ class TestProjectDeleteCascadesTasks:
 
             # Only the deleted project's task is cascaded; the sibling is untouched.
             assert (await client.get(f"/api/tasks/{kept['id']}")).status == 200
+
+    @pytest.mark.asyncio
+    async def test_a_task_that_cant_be_deleted_keeps_its_project(self, tmp_path):
+        """The task would stay where no view shows it. The answer names it, and the next try takes
+        both."""
+        async with _client(tmp_path) as client:
+            pid = (await (await client.post("/api/projects", json={"name": "Site"})).json())["id"]
+            stuck, other = [
+                (
+                    await (
+                        await client.post("/api/tasks", json={"title": title, "project_id": pid})
+                    ).json()
+                )["id"]
+                for title in ("Stuck", "Other")
+            ]
+            really = nat.NativeTaskProvider.delete_task
+
+            async def delete_task(provider, task_id):
+                if task_id == stuck:
+                    raise PermissionError("the file can't be removed")
+                return await really(provider, task_id)
+
+            with patch.object(nat.NativeTaskProvider, "delete_task", delete_task):
+                refused = await client.delete(f"/api/projects/{pid}")
+            assert refused.status == 400
+            assert (await refused.json())["error"] == (
+                "The task 'Stuck' couldn't be deleted, so the project is still here. Try again."
+            )
+            assert HierarchyStore().get_project(pid) is not None
+            assert (await client.get(f"/api/tasks/{stuck}")).status == 200
+            assert (await client.get(f"/api/tasks/{other}")).status == 404
+
+            assert (await client.delete(f"/api/projects/{pid}")).status == 200
+            assert (await client.get(f"/api/tasks/{stuck}")).status == 404
+
+    @pytest.mark.parametrize(
+        ("left", "named"),
+        [
+            (["A", "B"], "so the project is still here: 'A' and 'B'. Try again."),
+            (["A", "B", "C"], "'A', 'B' and 'C'. Try again."),
+            (["A", "B", "C", "D", "E", "F", "G"], "'A', 'B', 'C' and 4 more. Try again."),
+        ],
+    )
+    def test_the_answer_names_the_tasks_in_the_way_three_at_most(self, left, named):
+        assert named in _still_here(left)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("deleted_first", [False, True], ids=["before", "after"])
+    async def test_a_project_whose_tasks_cant_be_read_stays(self, tmp_path, deleted_first):
+        """Neither the look before its tasks are deleted nor the one after takes a list that nobody
+        can read for an empty one."""
+        async with _client(tmp_path) as client:
+            pid = (await (await client.post("/api/projects", json={"name": "Site"})).json())["id"]
+            task = await (
+                await client.post("/api/tasks", json={"title": "Mine", "project_id": pid})
+            ).json()
+            really_list = nat.NativeTaskProvider.list_tasks
+            really_delete = nat.NativeTaskProvider.delete_task
+            deleted = []
+
+            async def list_tasks(provider, *args, **kwargs):
+                if bool(deleted) is deleted_first:
+                    raise PermissionError("the folder can't be read")
+                return await really_list(provider, *args, **kwargs)
+
+            async def delete_task(provider, task_id):
+                gone = await really_delete(provider, task_id)
+                deleted.append(task_id)
+                return gone
+
+            with (
+                patch.object(nat.NativeTaskProvider, "list_tasks", list_tasks),
+                patch.object(nat.NativeTaskProvider, "delete_task", delete_task),
+            ):
+                refused = await client.delete(f"/api/projects/{pid}")
+            assert refused.status == 400
+            assert (await refused.json())["error"] == (
+                "PersonalClaw couldn't read this project's tasks, so the project is still here. "
+                "Try again."
+            )
+            assert HierarchyStore().get_project(pid) is not None
+            assert deleted == ([task["id"]] if deleted_first else [])
+
+            assert (await client.delete(f"/api/projects/{pid}")).status == 200
+
+    @pytest.mark.asyncio
+    async def test_a_built_in_projects_refused_delete_leaves_its_tasks(self, tmp_path):
+        """A refused delete deletes nothing."""
+        async with _client(tmp_path) as client:
+            store = HierarchyStore()
+            store.ensure_defaults()
+            pid = store.get_project_by_name("Personal").id
+            task = await (
+                await client.post("/api/tasks", json={"title": "Mine", "project_id": pid})
+            ).json()
+            assert (await client.delete(f"/api/projects/{pid}")).status == 400
+            assert (await client.get(f"/api/tasks/{task['id']}")).status == 200
 
 
 # ── #2976: deleting a task LIST cascades its tasks too ──

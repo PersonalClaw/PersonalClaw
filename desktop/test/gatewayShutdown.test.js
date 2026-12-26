@@ -4,7 +4,7 @@ const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { shutdownGateway, OUTCOMES } = require("../gatewayShutdown");
+const { shutdownGateway, defaultReadMembers, defaultReadPgid, OUTCOMES } = require("../gatewayShutdown");
 
 /**
  * A stand-in for the spawned gateway. Records every signal it was sent, and only
@@ -196,10 +196,33 @@ describe("shutdownGateway — process group", () => {
     return fn;
   }
 
+  /** The process table's answers, one per read, the last one from then on: who is in the group and
+   *  when each started, or null for a read that failed. */
+  function fakeMembers(...answers) {
+    const asked = [];
+    const fn = (pgid) => {
+      asked.push(pgid);
+      const answer = answers[Math.min(asked.length, answers.length) - 1];
+      return answer && new Map(answer);
+    };
+    fn.asked = asked;
+    return fn;
+  }
+  const GATEWAY = [777, "Mon Jan 5 09:00:00 2026"];
+  const HELPER = [778, "Mon Jan 5 09:00:02 2026"];
+  const LATE_HELPER = [779, "Mon Jan 5 09:30:00 2026"];
+  /** Another program's group, given the gateway's number and a helper's pid once both were free. */
+  const STRANGERS = [
+    [777, "Mon Jan 5 09:30:01 2026"],
+    [778, "Mon Jan 5 09:30:01 2026"],
+  ];
+  const sigkills = (killPid) => killPid.calls.filter((c) => c.sig === "SIGKILL");
+
   it("signals the NEGATIVE pid — the group — when the child leads its own group", async () => {
     const child = fakeChild({ pid: 777 });
     const killPid = fakeKill({ esrchFor: ({ sig }) => sig === 0 }); // no residue
-    const p = shutdownGateway({ child, killGroup: true, readPgid: () => 777, killPid });
+    const readMembers = fakeMembers([GATEWAY]);
+    const p = shutdownGateway({ child, killGroup: true, readPgid: () => 777, readMembers, killPid });
 
     assert.deepStrictEqual(
       killPid.calls,
@@ -286,6 +309,7 @@ describe("shutdownGateway — process group", () => {
       child,
       killGroup: true,
       readPgid: () => 777,
+      readMembers: fakeMembers([GATEWAY, HELPER], [HELPER]),
       killPid,
       sweepMs: 50,
       log: (m) => logs.push(m),
@@ -320,11 +344,13 @@ describe("shutdownGateway — process group", () => {
     // quits that had nothing to clean up.
     const child = fakeChild({ pid: 777 });
     const killPid = fakeKill({ esrchFor: ({ sig }) => sig === 0 });
+    const readMembers = fakeMembers([GATEWAY]);
     const timers = manualTimers();
     const p = shutdownGateway({
       child,
       killGroup: true,
       readPgid: () => 777,
+      readMembers,
       killPid,
       sweepMs: 50,
       ...timers,
@@ -339,6 +365,7 @@ describe("shutdownGateway — process group", () => {
       ["SIGTERM", 0],
       "no SIGKILL may be sent to a group that is already gone"
     );
+    assert.deepStrictEqual(readMembers.asked, [777], "an empty group needs no second read");
   });
 
   it("reports groupSwept=false when the residue exits on its own inside the window", async () => {
@@ -350,6 +377,7 @@ describe("shutdownGateway — process group", () => {
       child,
       killGroup: true,
       readPgid: () => 777,
+      readMembers: fakeMembers([GATEWAY, HELPER], [HELPER]),
       killPid,
       sweepMs: 50,
       ...timers,
@@ -362,7 +390,51 @@ describe("shutdownGateway — process group", () => {
     assert.equal(res.outcome, "exited");
   });
 
-  it("escalation also targets the group, not the bare pid", async () => {
+  // The gateway is reaped by the time its group is swept, so once its last helper is gone too, the
+  // system may give the number to another program's group. Every signal here is a fake.
+  for (const { when, answers } of [
+    {
+      when: "before the gateway's exit is heard",
+      answers: [[GATEWAY, HELPER], STRANGERS],
+    },
+    {
+      when: "during the sweep window",
+      answers: [[GATEWAY, HELPER], [HELPER], STRANGERS],
+    },
+    {
+      when: "at a time that cannot be told, since the first read failed",
+      answers: [null, STRANGERS],
+    },
+    {
+      when: "at a time that cannot be told, since the read after the exit failed",
+      answers: [[GATEWAY, HELPER], null],
+    },
+  ]) {
+    it(`never kills another program's group, given the gateway's number ${when}`, async () => {
+      const child = fakeChild({ pid: 777 });
+      const killPid = fakeKill(); // somebody answers under the number throughout
+      const timers = manualTimers();
+      const logs = [];
+      const p = shutdownGateway({
+        child,
+        killGroup: true,
+        readPgid: () => 777,
+        readMembers: fakeMembers(...answers),
+        killPid,
+        log: (m) => logs.push(m),
+        ...timers,
+      });
+      child.emit("exit", 0, null);
+      if (timers.pending.size > 0) timers.advance(); // the sweep window, where one was opened
+      const res = await p;
+      assert.deepStrictEqual(sigkills(killPid), [], "a group not shown to be the gateway's was killed");
+      assert.equal(res.groupSwept, false);
+      assert.equal(res.outcome, "exited");
+      assert.ok(logs.some((m) => m.includes("not swept")), "a group left alone must be logged");
+    });
+  }
+
+  it("still sweeps a helper that started late, shown by one that was there from the start", async () => {
     const child = fakeChild({ pid: 777 });
     const killPid = fakeKill();
     const timers = manualTimers();
@@ -370,6 +442,25 @@ describe("shutdownGateway — process group", () => {
       child,
       killGroup: true,
       readPgid: () => 777,
+      readMembers: fakeMembers([GATEWAY, HELPER], [HELPER, LATE_HELPER], [LATE_HELPER]),
+      killPid,
+      ...timers,
+    });
+    child.emit("exit", 0, null);
+    timers.advance(); // the sweep window
+    assert.equal((await p).groupSwept, true);
+    assert.deepStrictEqual(sigkills(killPid), [{ pid: -777, sig: "SIGKILL" }]);
+  });
+
+  it("escalation also targets the group, and sweeps what started since the SIGTERM", async () => {
+    const child = fakeChild({ pid: 777 });
+    const killPid = fakeKill();
+    const timers = manualTimers();
+    const p = shutdownGateway({
+      child,
+      killGroup: true,
+      readPgid: () => 777,
+      readMembers: fakeMembers([GATEWAY], [GATEWAY, LATE_HELPER], [LATE_HELPER]),
       killPid,
       graceMs: 10,
       sweepMs: 5,
@@ -386,6 +477,26 @@ describe("shutdownGateway — process group", () => {
     const res = await p;
     assert.equal(res.outcome, "killed");
     assert.equal(res.escalated, true);
+    assert.equal(res.groupSwept, true, "a helper started during the grace must not be left running");
+  });
+});
+
+/**
+ * The default reader asks the real `ps` about this test's own group and signals nothing.
+ */
+describe("defaultReadMembers", () => {
+  const windows = process.platform === "win32" ? "there are no process groups here" : false;
+
+  it("finds this process in its own group, with the same start on every read", { skip: windows }, () => {
+    const group = defaultReadPgid(process.pid);
+    const started = defaultReadMembers(group)?.get(process.pid);
+    assert.match(started ?? "", /\d\d:\d\d:\d\d/, "the start of a running process was not read");
+    assert.equal(defaultReadMembers(group).get(process.pid), started);
+  });
+
+  it("finds nobody in a group that cannot be", { skip: windows }, () => {
+    // Above every system's highest pid, so no process can lead it.
+    assert.equal(defaultReadMembers(2 ** 31 - 1)?.size, 0);
   });
 });
 

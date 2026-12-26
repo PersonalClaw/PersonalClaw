@@ -460,11 +460,16 @@ function writeBaselines(id: string, theme: Theme, measured: Measured, info: Test
   return wrote
 }
 
+/** Puts a note that a page never came to rest on its row, where it fails nothing. */
+const noteOn = (info: TestInfo) => (text: string): void => {
+  info.annotations.push({ type: 'never-at-rest', description: text })
+}
+
 async function checkSurface(page: Page, info: TestInfo, ctx: SurfaceContext, id: string): Promise<void> {
   const baselines = readBaselines(id, ctx.theme, info)
   const rewriting = updating(info)
   const report: string[] = []
-  const measured = await runMatrix(page, ctx, baselines, async (name, findings, baselined) => {
+  const measured = await runMatrix(page, { ...ctx, note: noteOn(info) }, baselines, async (name, findings, baselined) => {
     await test.step(name, async () => {
       const found = await findings()
       const verdict = stepVerdict(found, baselined, rewriting)
@@ -550,7 +555,7 @@ for (const theme of THEMES) {
         test.skip(opened !== true, opened === true ? '' : `${opener.label}: ${opened.skip}`)
         // The window it opened is read once it holds still: its entrance fade finished and its
         // controls at rest, not a fixed 700 ms later (#5851).
-        await settleMotion(page, `${opener.label} [opened] (${theme})`)
+        await settleMotion(page, `${opener.label} [opened] (${theme})`, noteOn(info))
         await assertMounted(page, before, opener.label)
         await checkSurface(
           page,

@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import sys
+import time
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -538,3 +541,159 @@ async def test_a_queued_workflow_run_says_how_it_ended_too(workflows, monkeypatc
     assert queued is not None
     await asyncio.wait_for(queued._terminal.wait(), timeout=10)
     assert _rows(workflows.home)[0]["status"] == "failure"
+
+
+# ── while the workflow engine takes no run ────────────────────────────────────────────────────
+
+OFF = "The workflow engine is off, so this can't start. Turn it on in Settings → Automations."
+
+
+def _switched(monkeypatch, on: bool) -> None:
+    """Settings → Automations → Workflow engine."""
+    from personalclaw.workflows import settings
+
+    monkeypatch.setattr(settings, "_workflows_config", lambda: SimpleNamespace(enabled=on))
+
+
+async def _fires_more_often_than_failures_pause_it(wf: SimpleNamespace) -> None:
+    for _ in range(BUDGET + 1):
+        await wf.orch._fire_store_trigger(_live(wf.home), {"trigger_id": TRIGGER_ID})
+        await asyncio.sleep(0.003)
+
+
+def _was_refused_each_time_and_is_still_on(wf: SimpleNamespace, why: str) -> None:
+    rows = [(row["status"], row["error"]) for row in _rows(wf.home)]
+    assert rows == [("refused", why)] * (BUDGET + 1)
+    live = _live(wf.home)
+    assert (live.state, live.enabled) == (TriggerState.ACTIVE.value, True)
+    assert live.fires_automatically is True
+    assert _cards(wf.orch) == []
+
+
+@pytest.mark.asyncio
+async def test_while_the_engine_is_off_each_fire_is_refused_and_none_pauses_it(
+    workflows, monkeypatch
+):
+    _switched(monkeypatch, False)
+    await _fires_more_often_than_failures_pause_it(workflows)
+    _was_refused_each_time_and_is_still_on(workflows, OFF)
+
+
+@pytest.mark.asyncio
+async def test_its_owner_hears_once_that_the_engine_is_off(workflows, monkeypatch):
+    told: list[tuple[Any, Any]] = []
+
+    def report(state: Any, trigger: Any, **said: Any) -> bool:
+        told.append((said.get("title"), said.get("error")))
+        return True
+
+    monkeypatch.setattr("personalclaw.triggers.delivery.report_run", report)
+    _switched(monkeypatch, False)
+    await _fires_more_often_than_failures_pause_it(workflows)
+    assert told == [("Morning brief did not run", OFF)]
+
+
+@pytest.mark.asyncio
+async def test_once_the_engine_is_on_again_its_next_fire_runs(workflows, monkeypatch):
+    """Nobody has to switch the automation back on."""
+    _switched(monkeypatch, False)
+    await _fires_more_often_than_failures_pause_it(workflows)
+    _switched(monkeypatch, True)
+    await _workflow_runs(workflows, ["ok"])
+    assert _rows(workflows.home)[0]["status"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_with_the_engine_on_and_not_running_it_waits_for_a_restart(workflows, monkeypatch):
+    """PersonalClaw started while it was off, so there is none until it starts again."""
+    from personalclaw.triggers import cannot_run
+    from personalclaw.workflows import store
+
+    services = SimpleNamespace(workflows=None)
+    monkeypatch.setattr(
+        "personalclaw.action_providers.services.get_action_services", lambda: services
+    )
+    _switched(monkeypatch, True)
+    await _fires_more_often_than_failures_pause_it(workflows)
+    _was_refused_each_time_and_is_still_on(workflows, cannot_run.NO_ENGINE)
+    assert store.list_runs(workflow_name=WORKFLOW)[0] == [], "a run nobody drives was left behind"
+
+    services.workflows = workflows.supervisor
+    await _workflow_runs(workflows, ["ok"])
+    assert _rows(workflows.home)[0]["status"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_run_now_is_refused_the_same_way(workflows, monkeypatch):
+    from personalclaw.dashboard.handlers import trigger_runs
+
+    _switched(monkeypatch, False)
+    ran, _said = await trigger_runs._dispatch_store_action(_live(workflows.home), {})
+    assert ran is False
+    (row,) = _rows(workflows.home)
+    assert (row["status"], row["error"]) == ("refused", OFF)
+
+
+@pytest.mark.asyncio
+async def test_the_switch_changes_nothing_for_one_that_starts_no_workflow(gateway, monkeypatch):
+    """It runs while the engine is off, and pauses itself when its work keeps failing."""
+    _switched(monkeypatch, False)
+    await _runs(gateway, ["fail"] * BUDGET)
+    assert _live(gateway.home).state == TriggerState.AUTOPAUSED.value
+
+
+@pytest.mark.asyncio
+async def test_one_set_for_a_single_time_stays_in_the_list_and_run_now_runs_it(
+    workflows, monkeypatch
+):
+    """Its time is over, refused or not. It isn't removed, as one that did its work is."""
+    from personalclaw.dashboard.handlers import trigger_runs
+    from personalclaw.triggers.service import to_iso
+    from personalclaw.workflows import versions
+
+    # As the clock leaves it when its time has come (`triggers.service.tick`).
+    once, at = _live(workflows.home), time.time()
+    once.spec = {"kind": "at", "at": at, "delete_after_run": True}
+    once.enabled, once.next_fire_at, once.last_fired_at = False, "", to_iso(at)
+    TriggerStore(base_dir=workflows.home).upsert(once)
+
+    _switched(monkeypatch, False)
+    await workflows.orch._fire_store_trigger(_live(workflows.home), {"trigger_id": TRIGGER_ID})
+    assert _live(workflows.home).last_error_summary == OFF
+    await asyncio.sleep(0.003)
+
+    _switched(monkeypatch, True)
+    workflows.holder["spec"] = {**_spec("ok"), "version": 1}
+    versions.record_version(WORKFLOW, workflows.holder["spec"], saved_by=versions.OWNER)
+    ran, said = await trigger_runs._dispatch_store_action(_live(workflows.home), {})
+    assert ran is True, said
+    run_id = _rows(workflows.home)[0]["work_id"].removeprefix("workflow:")
+    controller = workflows.supervisor._controllers.get(run_id)
+    if controller is not None:
+        await asyncio.wait_for(controller._terminal.wait(), timeout=10)
+    await asyncio.sleep(0.003)
+    assert _rows(workflows.home)[0]["status"] == "success"
+
+
+#: How an action's module starts a workflow: it launches a run, or hands the start to Run workflow.
+STARTS_ONE = ('get_action_provider("run-workflow")', ".launch(", "start_run(", "start_kind_run(")
+
+
+def test_every_action_that_starts_a_workflow_is_asked_for(monkeypatch):
+    """Over all of PersonalClaw's own actions. A new one that starts a workflow turns this red until
+    `cannot_run` counts it too."""
+    from personalclaw.action_providers.registry import (
+        _ensure_default_providers_registered,
+        list_action_providers,
+    )
+    from personalclaw.triggers import cannot_run
+
+    _switched(monkeypatch, False)
+    _ensure_default_providers_registered()
+    counted = {name for name in list_action_providers() if cannot_run.engine_refusal(name)}
+    assert counted == {"run-workflow", "selfqa-commit-watch"}
+    for name in list_action_providers():
+        module = sys.modules[type(AP.get_action_provider(name)).__module__]
+        if module.__name__.startswith("personalclaw."):
+            source = Path(str(module.__file__)).read_text(encoding="utf-8")
+            assert any(start in source for start in STARTS_ONE) is (name in counted), name

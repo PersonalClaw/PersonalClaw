@@ -232,6 +232,46 @@ class TestAcpTurnProducesProceduralRows:
         assert "success" in texts and "failed" in texts
 
     @pytest.mark.asyncio
+    async def test_shell_calls_titled_with_their_commands_are_one_tool(self, svc):
+        """🔴 Red before: an agent CLI may title a shell call with the command it runs, so each
+        command was a tool of its own. Each left a memory of its own, and two turns that worked the
+        same way never matched as one habit."""
+        from personalclaw import after_turn_review as atr
+        from personalclaw.learning.self_model_observer import observed_pattern
+
+        def turn(*calls):
+            events, inputs, seen = [], {}, {}
+            for n, (title, command) in enumerate(calls):
+                frame = _call_frame(f"c{n}", title)
+                frame.params["update"] |= {"kind": "execute", "rawInput": {"command": command}}
+                events.append(extract_tool_event(frame, inputs, seen, []))
+                done = _result_frame(f"c{n}", "completed")
+                events.extend(extract_tool_update_events(done, inputs, seen))
+            return [*events, AcpEvent(kind=EVENT_COMPLETE, stop_reason="end_turn")]
+
+        provider = _provider(
+            [
+                turn(
+                    ("`git status`", "git status"),
+                    ("ls -la", "ls -la"),
+                    ("Running: npm test", "npm test"),
+                ),
+                turn(("make", ["bash", "-lc", "make"])),
+            ]
+        )
+        turns = []
+        for _ in range(2):
+            await _drive(provider)
+            turns.append(provider.drain_tool_outcomes())
+
+        assert turns == [[("execute", "success")] * 3, [("execute", "success")]]
+        for outcomes in turns:
+            atr.record_procedural_outcomes(svc, outcomes)
+        assert len(svc.get_records(kinds={MemoryKind.PROCEDURAL.value})) == 1
+        habits = {observed_pattern("direct", tuple(t for t, _ in outcomes)) for outcomes in turns}
+        assert len(habits) == 1
+
+    @pytest.mark.asyncio
     async def test_the_zero_rows_reproduction_through_the_duck_typed_read(self, svc):
         """The zero-rows gap end to end, read the way ``turn_learning.py`` reads it — the same
         ``getattr(provider, "drain_tool_outcomes", None)``, not a direct call. This is

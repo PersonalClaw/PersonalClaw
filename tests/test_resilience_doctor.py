@@ -453,6 +453,30 @@ async def test_serving_fs_probe_still_fails_a_packaged_dist_with_no_index(tmp_pa
     assert "not resolvable" in res.detail
 
 
+@pytest.mark.asyncio
+async def test_serving_fs_probe_counts_pid_rows_by_their_pid_not_their_start(tmp_path, monkeypatch):
+    """A pid-file row may end with when its process started, a number no pid can be: the probe
+    counts each row by its own pid (the last of its first two fields), as it did before rows
+    carried a start."""
+    import os
+
+    import personalclaw
+
+    pkg = _fake_pkg(tmp_path, with_web_build=False)
+    monkeypatch.setattr(personalclaw, "__file__", str(pkg / "__init__.py"))
+    alive, gone = os.getpid(), 7_000_001  # this test's own pid, and one above any system's
+    (tmp_path / "session_pids.txt").write_text(
+        f"{alive}:{alive}:1734000000123456\n{alive}:{gone}:1734000000123457\n{gone}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "agent_pids.txt").write_text(
+        f"{gone}:{alive}:1734000000123458\n{alive}:{gone}\n", encoding="utf-8"
+    )
+
+    res = await doctor._probe_serving_fs(DoctorContext(home=tmp_path))
+    assert res.evidence["dead_pids"] == 3
+
+
 # ── 🔴 the state-inventory guard now has a runtime caller ──
 
 
