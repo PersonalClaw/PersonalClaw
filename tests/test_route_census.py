@@ -5,14 +5,17 @@ The family modules and the posture rail read every route the package registers f
 process. A cache that kept answering after the source changed would hide a route added tomorrow
 from every census built on it, so each way the source can change is planted here: a source file
 rewritten (in size, or only in time), one added, one taken away, and the census function itself
-put in another's place. A planted source is read through ``_route_source_files``, the list the
+put in another's place. Every test that asks shares the answer, so its rows are read-only copies of
+the census's own. A planted source is read through ``_route_source_files``, the list the
 census reads, so nothing is written into the package.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -31,7 +34,7 @@ def _registers(*paths: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _paths(routes: tuple[dict, ...]) -> list[str]:
+def _paths(routes: tuple[Mapping[str, Any], ...]) -> list[str]:
     return [r["path"] for r in routes]
 
 
@@ -105,4 +108,11 @@ def test_a_census_put_in_its_place_is_asked(
     assert _paths(route_census.routes()) == ["/api/planted/one"]
     stand_in = [{"method": "POST", "path": "/api/planted/stand-in", "summary": ""}]
     monkeypatch.setattr(manifest_reference, "_routes_from_ast", lambda: list(stand_in))
+    answer = route_census.routes()
+    assert _paths(answer) == ["/api/planted/stand-in"]
+    # Shared by every test that asks, a row is read-only, and a copy: the census's own row,
+    # changed after it was read, changes nothing a test reads.
+    with pytest.raises(TypeError):
+        answer[0]["path"] = "/api/planted/elsewhere"  # type: ignore[index]
+    stand_in[0]["path"] = "/api/planted/changed"
     assert _paths(route_census.routes()) == ["/api/planted/stand-in"]
