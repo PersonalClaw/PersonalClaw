@@ -119,7 +119,7 @@ describe("a pinned artifact's body renders in the form its kind holds", () => {
   // Two bodies, because a widget that keeps what is changed in it is drawn by another component.
   it.each([
     ['that keeps what is changed in it', '<div><h3>World Clock</h3><input id="city"></div>', 1],
-    ['with nothing to change in it', '<table><tr><td>Tokyo</td></tr></table>', 0],
+    ['with nothing to change in it', '<ul><li>Tokyo</li></ul>', 0],
   ])('a widget %s is one card: one row of controls, no second box and no second title', async (_which, content, reads) => {
     // Not only stale: a tile painted from the case before would show that one's controls.
     resetDataStore(); sessionStorage.clear(); localStorage.clear()
@@ -321,7 +321,7 @@ describe('a widget kept on Home keeps what is changed in it', () => {
   })
 
   it('with nothing to change in it is drawn without waiting for a read', async () => {
-    pinned.content = '<table><tr><td>Tokyo</td></tr></table>'
+    pinned.content = '<ul><li>Tokyo</li></ul>'
     render(<PinnedTiles />)
     await frame()
     expect(api.tileKept).not.toHaveBeenCalled()
