@@ -220,14 +220,14 @@ def _losses(turn: TurnRecord) -> int:
 def _send_again_or_give_up(turn: TurnRecord, *, busy: bool = False) -> None:
     """After a try lost before any step, its agent gone or still *busy*: send the message again and
     say so in the chat and as the turn's phase, or end the turn once it was sent as often as it may
-    be."""
-    if _losses(turn) > 3:
+    be. A turn that did make a call is never sent again here either."""
+    if turn._steps_made() or _losses(turn) > 3:
         _give_up(turn, busy=busy)
-        return
-    turn._send_again()
-    said = turn_endings.sent_again_notice(turn._turn_agent, busy=busy)
-    turn.session.append("error", said, "msg msg-err")
-    turn._say_resent(_losses(turn), busy=busy)
+    else:
+        turn._send_again()
+        said = turn_endings.sent_again_notice(turn._turn_agent, busy=busy)
+        turn.session.append("error", said, "msg msg-err")
+        turn._say_resent(_losses(turn), busy=busy)
 
 
 def _give_up(turn: TurnRecord, *, busy: bool = False) -> None:

@@ -316,7 +316,7 @@ class TestMemoryEndpointRedaction:
         monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
         mod = importlib.import_module("personalclaw.dashboard.handlers")
         vs = MagicMock()
-        vs.embed_fn = None
+        vs._embedder.return_value = (None, None)  # nothing embeds
         vs.search_episodic.return_value = [
             {"id": "1", "text": "secret AKIAIOSFODNN7EXAMPLE here", "tags": "t"},
         ]
@@ -370,7 +370,7 @@ class TestMemoryEndpointRedaction:
         monkeypatch.setattr("personalclaw.dashboard.state.config_dir", lambda: tmp_path)
         mod = importlib.import_module("personalclaw.dashboard.handlers")
         vs = MagicMock()
-        vs.embed_fn = None
+        vs._embedder.return_value = (None, None)  # nothing embeds
         vs.search_episodic.return_value = [
             {"id": "1", "text": "ok", "conversation_id": "AKIAIOSFODNN7EXAMPLE"},
         ]

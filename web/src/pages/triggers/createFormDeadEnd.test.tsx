@@ -139,7 +139,7 @@ describe('the create paths keep their failures visible', () => {
   it('InlineError gained the retry as an OPTIONAL prop — existing callers are untouched', () => {
     const code = codeOf('ui/InlineError.tsx')
     expect(code).toMatch(/onRetry\?:\s*\(\) => void/)
-    expect(code, 'and it renders only when passed').toMatch(/\{onRetry && \(/)
+    expect(code, 'and it renders only when passed').toMatch(/\{onRetry && <RetryTextButton /)
     // Every existing call site must still typecheck without it, i.e. it cannot be required.
     expect(code, 'onRetry must not be a required prop').not.toMatch(/onRetry:\s*\(\) => void/)
   })
