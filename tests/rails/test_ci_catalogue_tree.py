@@ -95,13 +95,13 @@ def test_strict_state_runs_in_the_jobs_named_for_it() -> None:
     assert _strict_state_jobs(catalogue.read()) == STRICT_STATE_JOBS
 
 
-_UBUNTU_STEP_END = '"--junitxml=reports/junit-test-shard-{shard}.xml"] }'
+#: The Ubuntu suite's report path in its pytest argv: the plant goes in right after it, so it holds
+#: whatever words the argv ends with.
+_UBUNTU_REPORT = '"--junitxml=reports/junit-test-shard-{shard}.xml"'
 
 
 def test_a_suite_that_gains_strict_state_is_seen() -> None:
     text = (catalogue.REPO / catalogue.CATALOGUE).read_text(encoding="utf-8")
-    assert text.count(_UBUNTU_STEP_END) == 1, _UBUNTU_STEP_END
-    planted = text.replace(
-        _UBUNTU_STEP_END, _UBUNTU_STEP_END.replace("] }", ', "--strict-state"] }')
-    )
+    assert text.count(_UBUNTU_REPORT) == 1, _UBUNTU_REPORT
+    planted = text.replace(_UBUNTU_REPORT, f'{_UBUNTU_REPORT}, "--strict-state"')
     assert _strict_state_jobs(catalogue.load(planted)) == {"python-suite"}
