@@ -1305,14 +1305,14 @@ async def _answer_within(
     """Her answer to an ask (*fut*), and how long the ask was allowed to wait: ``(None, wait)``
     when it lapsed. The wait is the approval *window*, or while YOLO is on in her own chat the
     shorter YOLO wait, read again at every poll: turned off mid-wait, the rest of the window
-    applies; turned on, the YOLO wait does, from when the ask was asked. A lapse or a cancel of
-    this wait cancels *fut*, as ``asyncio.wait_for`` did, so a late answer finds nothing to
-    answer."""
-    asked = time.monotonic()
+    applies; turned on, the YOLO wait does, from then on (``chat_phase.waits_in_all``). A lapse or
+    a cancel of this wait cancels *fut*, as ``asyncio.wait_for`` did, so a late answer finds
+    nothing to answer."""
+    asked, asked_at = time.monotonic(), time.time()
     try:
         while True:
             short = approval_grants.yolo_ask_wait_secs(session_key)
-            wait = window if short is None else min(short, window)
+            wait = chat_phase.waits_in_all(asked_at, window, short)
             left = wait - (time.monotonic() - asked)
             if left <= 0:
                 # An answer that landed as the wait ran out is her answer, not a lapse: the card
@@ -1406,7 +1406,7 @@ async def _await_her_answer(
             asked_for_by=asked_for_by,
             window_secs=approval_window,
         )
-        answer, waited = await _answer_within(fut, approval_window, session.key)
+        answer, waited = await _answer_within(fut, approval_window, _history_key_for(session.key))
         if answer is None:
             outcome, timed_out = "rejected", True
             if waited < approval_window:

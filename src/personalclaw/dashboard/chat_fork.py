@@ -1,12 +1,14 @@
 """Fork session — copy messages into a new tab."""
 
 import logging
+from collections.abc import Iterable
 
 from aiohttp import web
 
 from personalclaw.dashboard.chat_persistence import save_session_to_history
 from personalclaw.dashboard.chat_utils import (
     _history_key_for,
+    full_session_messages,
     persisted_history_key,
 )
 from personalclaw.dashboard.state import DashboardState, _ChatSession
@@ -67,6 +69,51 @@ def _copy_rows(new_session: _ChatSession, rows: list[dict]) -> None:
             meta=_copy_meta(m),
             source=source_of(m),
         )
+
+
+def _said(rows: Iterable[dict]) -> list[dict]:
+    """The messages among *rows*: what the user and the assistant said."""
+    return [row for row in rows if row.get("role") in ("user", "assistant")]
+
+
+def _mark(row: dict) -> tuple[object, ...]:
+    """What a row in memory and the same row in the chat's file both have: its role, and the id of a
+    message that starts a turn (``chat_intake.with_message_id``), whatever became of its words. Any
+    other has its time and its words: by the words alone, one "go on" would pass for another."""
+    message_id = (row.get("meta") or {}).get("message_id")
+    if message_id:
+        return row.get("role"), message_id
+    return row.get("role"), row.get("ts"), row.get("content")
+
+
+def _with_what_is_kept(
+    state: DashboardState, session: _ChatSession, shown: list[dict]
+) -> list[dict]:
+    """*shown*, the rows *session*'s page is made from, with those only its file has ahead of them.
+
+    What decides is where the rows in memory begin in the file, told by the first one both have. A
+    chat that came back holds its whole file, and one whose message is run again begins where its
+    file does: nothing goes ahead, and the attempt being replaced stays out. A chat with none of its
+    file's rows was cleared, and what was cleared stays out too. Unless the file could not be read
+    as the chat was opened (``open_kept_chat``): all of it goes ahead of what was said since."""
+    log, held = state.conversation_log, session.messages
+    if log is None:
+        return shown
+    try:
+        kept = log.read_messages(persisted_history_key(log, session.key))
+        places = {_mark(row): i for i, row in reversed(list(enumerate(kept)))}
+    except Exception:  # noqa: BLE001 — a file nobody can read keeps no one from a branch
+        logger.warning("the file of %s could not be read for a branch", session.key, exc_info=True)
+        return shown
+    begins = (places[_mark(row)] - i for i, row in enumerate(held) if _mark(row) in places)
+    ahead = max(0, next(begins, len(kept) if session._kept_unread or not held else 0))
+    at = next((i for i, row in enumerate(shown) if held and row is held[0]), len(shown))
+    return [*shown[:at], *kept[:ahead], *shown[at:]]
+
+
+def _up_to(rows: list[dict], last: dict) -> list[dict]:
+    """*rows* up to *last*, which is one of them."""
+    return rows[: next(i for i, row in enumerate(rows) if row is last) + 1]
 
 
 async def api_chat_session_fork(request: web.Request) -> web.Response:
@@ -134,24 +181,15 @@ async def api_chat_session_fork(request: web.Request) -> web.Response:
             status=400,
         )
 
-    # Read disk FIRST (full history)
+    # The list the page counts in, which `at_message_index` is a place in. The chat's file is
+    # another one at times: while a message is run again it still holds the attempt being replaced.
     async with session._fork_lock:
-        all_messages: list[dict] = []
-        if state.conversation_log:
-            all_messages = state.conversation_log.read_messages(
-                persisted_history_key(state.conversation_log, session.key)
-            )
-        if all_messages and session._dirty:
-            new_msgs = session.messages[session._resumed_count :]
-            if new_msgs:
-                all_messages.extend(new_msgs)
+        shown = full_session_messages(state, session)
+        page, visible = _said(shown), _said(_with_what_is_kept(state, session, shown))
         if session._dirty:
             save_session_to_history(state, session)
             session._resumed_count = len(session.messages)
             session._dirty = False
-        if not all_messages:
-            all_messages = list(session.messages)
-    visible = [m for m in all_messages if m.get("role") in ("user", "assistant")]
     if not visible:
         return web.json_response({"error": "no messages to fork"}, status=400)
     if at_index is not None:
@@ -160,14 +198,14 @@ async def api_chat_session_fork(request: web.Request) -> web.Response:
                 {"error": "at_message_index must be a non-negative integer"},
                 status=400,
             )
-        if at_index >= len(visible):
+        if at_index >= len(page):
             return web.json_response(
                 {
-                    "error": f"at_message_index {at_index} out of range (have {len(visible)} visible messages)"  # noqa: E501
+                    "error": f"at_message_index {at_index} out of range (have {len(page)} visible messages)"  # noqa: E501
                 },
                 status=400,
             )
-        visible = visible[: at_index + 1]
+        visible = _up_to(visible, page[at_index])
 
     new_session = state.get_or_create_session(
         name=None,
@@ -266,10 +304,11 @@ async def api_chat_session_fork_rewound(request: web.Request) -> web.Response:
         return web.json_response({"error": "snapshot_index must be an integer"}, status=400)
 
     async with session._fork_lock:
-        visible = [m for m in session.messages if m.get("role") in ("user", "assistant")]
-        if index >= len(visible):
+        shown = full_session_messages(state, session)
+        page = _said(shown)
+        if index >= len(page):
             return web.json_response({"error": "index out of range"}, status=400)
-        edited = visible[index]
+        edited = page[index]
         chain = edited.get("rewound")
         if not isinstance(chain, list) or not chain:
             return web.json_response({"error": "no retained tail at this turn"}, status=400)
@@ -278,7 +317,8 @@ async def api_chat_session_fork_rewound(request: web.Request) -> web.Response:
             return web.json_response({"error": "invalid snapshot"}, status=400)
         # Reconstruct the pre-rewind timeline: history BEFORE the edited turn +
         # the retained tail (which begins with the edited turn's OLD content).
-        reconstructed = list(visible[:index]) + list(snap["messages"])
+        before = _up_to(_said(_with_what_is_kept(state, session, shown)), edited)[:-1]
+        reconstructed = before + list(snap["messages"])
 
         new_session = state.get_or_create_session(
             name=None,

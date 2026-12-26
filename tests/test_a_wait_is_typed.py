@@ -20,8 +20,10 @@ from collections.abc import AsyncIterator
 import pytest
 from test_work_phase_classifier import CHAT, _answer, _call, _result, _scripted, _World
 
+from personalclaw import approval_grants, trust_mode
 from personalclaw import waiting as waiting_list
 from personalclaw.approval_answer import YOU
+from personalclaw.dashboard import chat_phase
 from personalclaw.instants import utc_iso
 from personalclaw.llm.events import EVENT_PERMISSION_REQUEST, AgentEvent
 from personalclaw.owner_questions import normalize
@@ -120,6 +122,188 @@ async def test_an_answered_ask_clears_the_wait(tmp_path):
     assert after["phase"] == "tool"
     assert (after["waiting"], after["helpers_waiting"], after["wait"]) == ([], [], None)
     assert w.phases()[-1]["wait"] is None
+
+
+@pytest.mark.asyncio
+async def test_an_ask_under_yolo_ends_when_its_shorter_wait_does(tmp_path, monkeypatch):
+    """What YOLO does not answer is asked with a wait of minutes. The end said was the whole
+    window's, two hours later, so a card that names it would have promised time there was not. A
+    helper's ask waits the whole window, and says so.
+
+    Closest test: ``test_an_answered_ask_clears_the_wait``, whose ask waits the window."""
+    read_for: set[str] = set()
+    monkeypatch.setattr(
+        approval_grants, "yolo_ask_wait_secs", lambda key: read_for.add(key) or 300.0
+    )
+    w = _World(tmp_path, _asks_once)
+    w.session._trust = False
+    task = w.start()
+    asked = await w.until("approval")
+
+    (entry,) = w.state._pending_approvals.values()
+    assert asked["wait"]["deadline_at"] == utc_iso(float(entry["ts"]) + 300.0)
+    assert read_for == {f"dashboard:{CHAT}"}, "read for the chat as its turn is keyed"
+
+    helper_ask = tool_approval_id("h1", "r9")
+    answered = asyncio.ensure_future(
+        w.state.request_approval(helper_ask, "subagent", "shell", session=CHAT)
+    )
+    for _ in range(500):
+        wait = chat_phase.served(w.session)["wait"]
+        if wait["resume_condition"]["ref"] == f"approval:{helper_ask}":
+            break
+        await asyncio.sleep(0.01)
+    (theirs,) = (e for e in w.state._pending_approvals.values() if e["id"] == helper_ask)
+    assert wait["deadline_at"] == utc_iso(float(theirs["ts"]) + w.state.approval_window_secs())
+
+    assert w.state.resolve_approval(helper_ask, False, by=YOU)
+    await asyncio.wait_for(answered, timeout=10)
+    w.state.decide_session_approval(w.session, "r1", "approved", by=YOU)
+    await asyncio.wait_for(task, timeout=10)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("before", "after"), [(None, 300.0), (300.0, None)], ids=["switched-on", "switched-off"]
+)
+async def test_yolo_switched_while_an_ask_waits_moves_its_end(tmp_path, monkeypatch, before, after):
+    """The wait itself reads YOLO's at every poll, so a switch applies to an ask that already
+    waits. The chat's next frame says the new end, and a page that loads then is served the same.
+
+    Closest test: ``test_an_ask_under_yolo_ends_when_its_shorter_wait_does``, whose YOLO stays
+    on."""
+    yolo = [before]
+    on_since: list[float | None] = [None]
+    monkeypatch.setattr(approval_grants, "yolo_ask_wait_secs", lambda _key: yolo[-1])
+    monkeypatch.setattr(trust_mode, "yolo_on_since", lambda: on_since[-1])
+    w = _World(tmp_path, _asks_once)
+    w.state.approval_window_secs = lambda: 7200.0
+    w.session._trust = False
+    task = w.start()
+    asked = await w.until("approval")
+    (entry,) = w.state._pending_approvals.values()
+
+    def end(shorter: float | None, waited: float = 0.0) -> str:
+        return utc_iso(float(entry["ts"]) + (waited + shorter if shorter else 7200.0))
+
+    assert asked["wait"]["deadline_at"] == end(before)
+    yolo.append(after)
+    on_since.append(float(entry["ts"]) + 600.0)  # it had waited for ten minutes
+    chat_phase.restate(w.state, w.session)
+    assert w.phases()[-1]["wait"]["deadline_at"] == end(after, waited=600.0)
+    assert chat_phase.served(w.session)["wait"] == w.phases()[-1]["wait"]
+
+    w.state.decide_session_approval(w.session, "r1", "approved", by=YOU)
+    await asyncio.wait_for(task, timeout=10)
+
+
+@pytest.mark.parametrize(
+    ("switched_on", "waits"),
+    [(None, 300.0), (-60.0, 300.0), (600.0, 900.0), (7100.0, 7200.0)],
+    ids=["nobody knows when", "before the ask", "ten minutes into it", "near its window's end"],
+)
+def test_yolos_minutes_count_from_the_ask_or_from_yolo_whichever_came_later(
+    monkeypatch, switched_on, waits
+):
+    """An ask that had waited for ten minutes when YOLO came on still has its five, and its own
+    window still ends it. The card's end and the wait itself are both read here.
+
+    Closest test: ``test_yolo_switched_while_an_ask_waits_moves_its_end``, where nothing says when
+    YOLO came on."""
+    asked = 1_800_000_000.0
+    since = None if switched_on is None else asked + switched_on
+    monkeypatch.setattr(trust_mode, "yolo_on_since", lambda: since)
+    assert chat_phase.waits_in_all(asked, 7200.0, 300.0) == waits
+    assert chat_phase.waits_in_all(asked, 7200.0, None) == 7200.0
+
+
+@pytest.mark.parametrize(
+    ("jump", "waits"), [(-86400.0, 300.0), (86400.0, 7200.0)], ids=["a day back", "a day forward"]
+)
+def test_a_clock_set_while_an_ask_waits_leaves_its_wait_within_its_window(monkeypatch, jump, waits):
+    """When YOLO was switched on is a time of day, and the time an ask has waited is counted by a
+    clock nobody sets. Set back in between, YOLO seems to have come on long before the ask, and set
+    forward, long after its window: the wait is then YOLO's minutes, or the whole window.
+
+    Closest test: ``test_yolos_minutes_count_from_the_ask_or_from_yolo_whichever_came_later``, on a
+    clock that only ran."""
+    asked = 1_800_000_000.0
+    monkeypatch.setattr(trust_mode, "yolo_on_since", lambda: asked + 600.0 + jump)
+    assert chat_phase.waits_in_all(asked, 7200.0, 300.0) == waits
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("ask_id", "source", "says_an_end"),
+    [("batch:b1", "subagent", True), ("elicit:q1", "mcp:files", False)],
+    ids=["a batch's start", "a tool server's question"],
+)
+async def test_under_yolo_only_the_chats_own_call_waits_less(
+    tmp_path, monkeypatch, ask_id, source, says_an_end
+):
+    """Others ask in the chat too, and wait on their own: a batch's start its whole window, a tool
+    server's question no longer than the call that raised it, whose limit the chat does not know.
+    A time minutes away would be wrong for the first, and any time for the second.
+
+    Closest test: ``test_an_ask_under_yolo_ends_when_its_shorter_wait_does``, whose other asker is
+    a helper."""
+    monkeypatch.setattr(approval_grants, "yolo_ask_wait_secs", lambda _key: 300.0)
+    gate = asyncio.Event()
+
+    async def stream() -> AsyncIterator[AgentEvent]:
+        yield _call("shell", "t1")
+        await gate.wait()
+        yield _result("t1")
+        for event in _answer():
+            yield event
+
+    w = _World(tmp_path, stream)
+    task = w.start()
+    await w.until("tool")
+    answered = asyncio.ensure_future(
+        w.state.request_approval(ask_id, source, "start", session=CHAT)
+    )
+    asked = await w.until("approval")
+    (entry,) = w.state._pending_approvals.values()
+    whole = utc_iso(float(entry["ts"]) + w.state.approval_window_secs())
+    assert asked["wait"]["resume_condition"]["ref"] == f"approval:{ask_id}"
+    assert asked["wait"]["deadline_at"] == (whole if says_an_end else None)
+
+    assert w.state.resolve_approval(ask_id, False, by=YOU)
+    await asyncio.wait_for(answered, timeout=10)
+    gate.set()
+    await asyncio.wait_for(task, timeout=10)
+
+
+@pytest.mark.asyncio
+async def test_an_ask_keeps_the_window_it_was_asked_with(tmp_path, monkeypatch):
+    """A window changed in Settings applies to the next ask, not to one that already waits. Its end
+    was worked out anew from the new window at every frame, so it would have named a time at which
+    nothing happens. YOLO's wait never reaches past the ask's own window either.
+
+    Closest test: ``test_yolo_switched_while_an_ask_waits_moves_its_end``, where the end does
+    move."""
+    yolo: list[float | None] = [None]
+    monkeypatch.setattr(approval_grants, "yolo_ask_wait_secs", lambda _key: yolo[-1])
+    window = [7200.0]
+    w = _World(tmp_path, _asks_once)
+    w.state.approval_window_secs = lambda: window[-1]
+    w.session._trust = False
+    task = w.start()
+    asked = await w.until("approval")
+    (entry,) = w.state._pending_approvals.values()
+    own = utc_iso(float(entry["ts"]) + 7200.0)
+    assert asked["wait"]["deadline_at"] == own
+
+    window.append(86400.0)
+    chat_phase.restate(w.state, w.session)
+    assert chat_phase.served(w.session)["wait"]["deadline_at"] == own
+    yolo.append(9000.0)
+    chat_phase.restate(w.state, w.session)
+    assert chat_phase.served(w.session)["wait"]["deadline_at"] == own
+
+    w.state.decide_session_approval(w.session, "r1", "approved", by=YOU)
+    await asyncio.wait_for(task, timeout=10)
 
 
 @pytest.mark.asyncio

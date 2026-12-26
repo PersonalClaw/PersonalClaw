@@ -314,6 +314,7 @@
       "schedule_trigger",
       "search_snippets",
       "security_audit",
+      "sent_files",
       "session_keys",
       "session_restrictions",
       "shell_syntax",

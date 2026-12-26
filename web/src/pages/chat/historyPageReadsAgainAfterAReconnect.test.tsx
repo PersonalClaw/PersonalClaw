@@ -112,6 +112,30 @@ describe('the peek of a chat whose reply a restart cut off', () => {
   })
 })
 
+describe('the peek of a chat whose failed try is run again in another window', () => {
+  it('keeps the error until the new try shows something, and then lets it go', async () => {
+    const failed = { role: 'error', content: 'The model did not answer.', ts: '2026-09-29T10:00:04Z' }
+    const added = { role: 'user', content: 'And 3+3?', ts: '2026-09-29T10:00:02Z', meta: { steered: true } }
+    const running = runningState({ session: 's1' })
+    h.detail.mockResolvedValue({ key: 's1', title: 'Quick sums', messages: [question, added, failed], run_state: running })
+    historyPage({ peek: 's1' })
+    await waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0))
+    latest().open()
+    await screen.findByText(failed.content)
+
+    latest().frame({ type: 'attempt_replaced', data: { session: 'another chat' } })
+    expect(screen.getByText(failed.content), 'another chat’s Retry took this chat’s error away').toBeTruthy()
+
+    latest().frame({ type: 'chat_chunk', data: { session: 's1', content: 'Two plus two' } })
+    latest().frame({ type: 'attempt_replaced', data: { session: 's1' } })
+
+    expect(screen.queryByText(failed.content), 'the replaced try’s error still stands beside the new one').toBeNull()
+    expect(screen.getByText('Two plus two'), 'the new try’s first words went with it').toBeTruthy()
+    expect(screen.getByText(question.content), 'the question went with it').toBeTruthy()
+    expect(screen.getByText(added.content), 'what was added to the question went with it').toBeTruthy()
+  })
+})
+
 describe('a re-tag job the restart ended', () => {
   it('stops counting, and Generate Tags is offered again', async () => {
     h.detail.mockResolvedValue({ key: 's1', title: 'Quick sums', messages: [question], run_state: runState({ session: 's1' }) })

@@ -55,6 +55,8 @@ async def settle(turn: TurnRecord) -> Next:
         if turn.assistant_text:
             _runner._flush_segment(turn.state, turn.session, turn.assistant_text, broadcast=False)
             turn.assistant_text = ""
+        if _was_stopped(turn):
+            return Next.RETURN
 
         def _emit_error(msg: str) -> None:
             turn.session.append("error", msg, "msg msg-err")
@@ -68,14 +70,19 @@ async def settle(turn: TurnRecord) -> Next:
         if turn._prompt_depth == 0 and turn._steps_made():
             _emit_error(turn_endings.lost_after_steps_notice(turn._turn_agent, turn._steps_made()))
             turn.session._last_turn_errored = True
-        elif turn._prompt_depth == 0 and turn.session._acp_pipe_death_retries < 3:
+        elif turn._prompt_depth == 0 and _losses(turn) < 3:
             turn.session._acp_pipe_death_retries += 1
             turn._send_again()
-            _emit_error(f"⟳ Connection lost{_rc_suffix} — retrying...")
-            turn._say_resent(turn.session._acp_pipe_death_retries)
-        elif turn._prompt_depth == 0 and turn.session._acp_pipe_death_retries >= 3:
-            _emit_error(f"Session stuck{_rc_suffix} — please start a new chat.")
+            _emit_error(turn_endings.sent_again_notice(turn._turn_agent, detail=_rc_suffix))
+            turn._say_resent(_losses(turn))
+        elif turn._prompt_depth == 0:
+            _emit_error(
+                turn_endings.lost_on_every_try_notice(
+                    turn._turn_agent, asked_by_person=turn._asked_by_person, detail=_rc_suffix
+                )
+            )
             turn.session._last_turn_errored = True
+            _count_from_none(turn)
         else:
             _emit_error(f"⟳ Connection lost{_rc_suffix} — please retry.")
             turn.session._last_turn_errored = True
@@ -204,15 +211,60 @@ def unanswered(turn: TurnRecord) -> Next:
     return Next.NEXT
 
 
+def _losses(turn: TurnRecord) -> int:
+    """How many tries of the turn's message were lost, its agent gone or busy all along: a message
+    has the same tries whichever of the two it meets, and in whatever order."""
+    return turn.session._acp_pipe_death_retries + turn.session._prompt_busy_retries
+
+
+def _send_again_or_give_up(turn: TurnRecord, *, busy: bool = False) -> None:
+    """After a try lost before any step, its agent gone or still *busy*: send the message again and
+    say so in the chat and as the turn's phase, or end the turn once it was sent as often as it may
+    be."""
+    if _losses(turn) > 3:
+        _give_up(turn, busy=busy)
+        return
+    turn._send_again()
+    said = turn_endings.sent_again_notice(turn._turn_agent, busy=busy)
+    turn.session.append("error", said, "msg msg-err")
+    turn._say_resent(_losses(turn), busy=busy)
+
+
+def _give_up(turn: TurnRecord, *, busy: bool = False) -> None:
+    """End the turn, whose message was sent again as often as it may be, in the error that says
+    what happened and what to do."""
+    said = turn_endings.lost_on_every_try_notice(
+        turn._turn_agent, asked_by_person=turn._asked_by_person, busy=busy
+    )
+    turn.session.append("error", said, "msg msg-err")
+    turn.session._last_turn_errored = True
+    _count_from_none(turn)
+
+
+def _count_from_none(turn: TurnRecord) -> None:
+    """The turn gave up on its message: the next one sent in the chat has every try of its own, as
+    after a turn that was answered."""
+    turn.session._acp_pipe_death_retries = turn.session._prompt_busy_retries = 0
+
+
+def _was_stopped(turn: TurnRecord) -> bool:
+    """Whether a Stop was asked of the turn that failed: it stopped, which the chat says, so there
+    is no error to say beside it, and its message is never sent again."""
+    if not turn.session._stop_asked:
+        return False
+    logger.info("The turn of session %s failed after the stop asked of it", turn.session.key)
+    return True
+
+
 def on_process_died(turn: TurnRecord, exc: Any) -> None:
     """The runtime's process died under the turn."""
     logger.warning("ACP process died in session %s: %s — resetting session", turn.session.key, exc)
     turn.needs_session_reset = True
     if turn.assistant_text:
         _runner._flush_segment(turn.state, turn.session, turn.assistant_text, broadcast=False)
-    if turn.session._stop_asked:  # her Stop ended the process: the turn stopped, nothing to retry
-        logger.info("ACP process ended by the stop asked of session %s", turn.session.key)
-    elif turn._prompt_depth == 0 and turn._steps_made():
+    if _was_stopped(turn):
+        return
+    if turn._prompt_depth == 0 and turn._steps_made():
         # It made calls before it was lost: sent again, it could make them again.
         turn_endings.say_the_turn_has_no_answer(
             turn.state,
@@ -221,13 +273,7 @@ def on_process_died(turn: TurnRecord, exc: Any) -> None:
         )
     elif turn._prompt_depth == 0:
         turn.session._acp_pipe_death_retries += 1
-        if turn.session._acp_pipe_death_retries <= 3:
-            turn._send_again()
-            turn.session.append("error", "⟳ Connection lost — retrying...", "msg msg-err")
-            turn._say_resent(turn.session._acp_pipe_death_retries)
-        else:
-            turn.session.append("error", "Session stuck — please start a new chat.", "msg msg-err")
-            turn.session._last_turn_errored = True
+        _send_again_or_give_up(turn)
     else:
         turn.session.append("error", "⟳ Connection lost — please retry.", "msg msg-err")
         turn.session._last_turn_errored = True
@@ -242,6 +288,8 @@ def on_busy_exhausted(turn: TurnRecord) -> None:
     turn.needs_session_reset = True  # checked in finally block
     if turn.assistant_text:
         _runner._flush_segment(turn.state, turn.session, turn.assistant_text, broadcast=False)
+    if _was_stopped(turn):
+        return
     if turn._prompt_depth == 0 and turn._steps_made():
         # It made calls before its runtime was killed: sent again, it could make them again.
         turn_endings.say_the_turn_has_no_answer(
@@ -251,11 +299,7 @@ def on_busy_exhausted(turn: TurnRecord) -> None:
         )
     elif turn._prompt_depth == 0:
         turn.session._prompt_busy_retries += 1
-        if turn.session._prompt_busy_retries <= 3:
-            turn._send_again()
-        else:
-            turn.session.append("error", "Session stuck — please start a new chat.", "msg msg-err")
-            turn.session._last_turn_errored = True
+        _send_again_or_give_up(turn, busy=True)
     else:
         turn.session.append("error", "⟳ Connection lost — please retry.", "msg msg-err")
         turn.session._last_turn_errored = True
@@ -284,6 +328,8 @@ async def on_acp_error(turn: TurnRecord, exc: Any) -> None:
         turn.needs_session_reset = True  # checked in finally block
         if turn.assistant_text:
             _runner._flush_segment(turn.state, turn.session, turn.assistant_text, broadcast=False)
+        if _was_stopped(turn):
+            return
         if turn._prompt_depth == 0 and turn._steps_made():
             turn_endings.say_the_turn_has_no_answer(
                 turn.state,
@@ -292,19 +338,15 @@ async def on_acp_error(turn: TurnRecord, exc: Any) -> None:
             )
         elif turn._prompt_depth == 0:
             turn.session._prompt_busy_retries += 1
-            if turn.session._prompt_busy_retries <= 3:
-                turn._send_again()
-            else:
-                turn.session.append(
-                    "error", "Session stuck — please start a new chat.", "msg msg-err"
-                )
-                turn.session._last_turn_errored = True
+            _send_again_or_give_up(turn, busy="already in progress" in _msg)
         else:
             turn.session.append("error", "⟳ Connection lost — please retry.", "msg msg-err")
             turn.session._last_turn_errored = True
     else:
         if turn.assistant_text:
             _runner._flush_segment(turn.state, turn.session, turn.assistant_text, broadcast=False)
+        if _was_stopped(turn):
+            return
         turn._err_text, _ = redact_exfiltration_urls(humanize_provider_error(exc))
         turn._err_text, _ = redact_credentials(turn._err_text)
         turn.session.append(
@@ -331,8 +373,10 @@ async def on_error(turn: TurnRecord, exc: Any) -> None:
     _cut = answer_cut_off(exc)
     if turn.assistant_text:
         _runner._flush_segment(turn.state, turn.session, turn.assistant_text, broadcast=False)
-        if _cut is not None:
+        if _cut is not None and not turn.session._stop_asked:
             stamp_cut_off(turn.session)
+    if _was_stopped(turn):
+        return
     turn._err_text, _ = redact_exfiltration_urls(humanize_provider_error(exc))
     turn._err_text, _ = redact_credentials(turn._err_text)
     turn.session._last_turn_refusal = _cap = budget_refusal(exc)  # a known ending, not a crash

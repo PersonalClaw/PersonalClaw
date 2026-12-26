@@ -502,3 +502,37 @@ async def test_a_call_its_approval_card_established_as_a_read_is_not_asked_about
 
     assert resp.status == 200, data
     assert runs.messages == [QUESTION]
+
+
+@pytest.mark.asyncio
+async def test_a_question_stopped_after_a_write_asks_first_and_keeps_the_answer_before_it(
+    state, runs, audit
+):
+    """Stopped before its first word, a turn leaves its calls and no answer. The question is about
+    those calls, and the answer to the question before it is no part of it."""
+    session = state.get_or_create_session("s1")
+    session.append("user", "What is left to plan?")
+    session.append("assistant", "The rollout.")
+    session.append("user", QUESTION)
+    call = _call("c1", "write_file", {"path": "notes/plan.md", "content": "Ship."})
+    session.append("tool", "write_file", "msg msg-tool", meta=call)
+    session.drain()
+    before = [dict(m) for m in session.messages]
+
+    resp, data = await _post(state)
+
+    assert resp.status == 409, "it ran again before anyone said yes"
+    detail = data["error"]["detail"]
+    assert detail["steps"] == [{"tool": "write_file", "target": "notes/plan.md"}]
+    assert runs.messages == []
+    assert session.messages == before, "rows were deleted before anyone said yes"
+
+    resp, data = await _post(state, {"confirm": detail["confirm"]})
+
+    assert resp.status == 200, data
+    assert runs.messages == [QUESTION], "another question was asked again"
+    assert [m["content"] for m in session.messages] == [
+        "What is left to plan?",
+        "The rollout.",
+        QUESTION,
+    ]

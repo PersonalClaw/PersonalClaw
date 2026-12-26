@@ -339,8 +339,9 @@ export function useTranscript({ sessionId, query, setQuery, navigate, stream, st
   async function replay(confirmed?: string) {
     await replaceTurns(
       (s) => (confirmed ? api.regenerate(s, confirmed) : api.regenerate(s)),
-      // The last answer goes; the fresh reply streams in beneath its question.
-      (prev) => { const i = prev.map((t) => t.role).lastIndexOf('assistant'); return i >= 0 ? prev.slice(0, i) : prev },
+      // The last answer goes; the fresh reply streams in beneath its question. A question stopped
+      // before its first word has none: the last answer on the page is an earlier question's.
+      (prev) => (prev[prev.length - 1]?.role === 'assistant' ? prev.slice(0, -1) : prev),
       (e) => { if (!askToRepeat(e, (yes) => replay(yes))) reportActionFailure('regenerate this reply')(e) },
     )
   }

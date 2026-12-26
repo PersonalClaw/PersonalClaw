@@ -16,6 +16,7 @@ must not stack a hundred rows or re-notify.
 from __future__ import annotations
 
 import json
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -313,6 +314,93 @@ def test_dedup_key_is_recorded_on_the_item(store, state):
         state, source="loop", kind="needs_input", title="T", store=store, dedup_key="k"
     )
     assert store.items[item_id].refs["dedup_key"] == "k"
+
+
+# ── A row that arrives in the middle of a walk ──────────────────────────
+
+
+class _WalkedAsAnotherArrives(InboxItem):
+    """A row that lets another in the first time its refs are read, as a thread that writes the
+    Inbox while it is walked does."""
+
+    def __getattribute__(self, name):
+        arrive = self.__dict__.pop("arrive", None) if name == "refs" else None
+        if arrive is not None:
+            arrive()
+        return super().__getattribute__(name)
+
+
+def _walked(store) -> _WalkedAsAnotherArrives:
+    """Such a row, stored and saved; what it lets in is set on it as `arrive`."""
+    row = _WalkedAsAnotherArrives(
+        id="C1_1.0",
+        channel="C1",
+        channel_name="general",
+        thread_ts=None,
+        message="hello",
+        sender_id="U1",
+        sender_name="Ana",
+    )
+    store.add(row)
+    store.save()
+    return row
+
+
+def _in_the_file(store) -> set[str]:
+    return {row["id"] for row in json.loads(store._path.read_text())["items"]}
+
+
+@pytest.mark.parametrize("walked_for", ["a note", "a save"])
+def test_a_row_that_arrives_in_the_middle_of_a_walk_costs_no_note_and_no_save(
+    store, state, walked_for
+):
+    """The walk failed with "dictionary changed size during iteration", and what it was for was
+    lost: the note being raised, or the save. The row that arrived is pending until it is written.
+
+    Closest test: ``test_emit_persists_immediately``, where nothing arrives meanwhile.
+    """
+    walked = _walked(store)
+    late = _channel_item(id="C1_2.0")
+    walked.arrive = lambda: store.add(late)
+
+    expected = {walked.id, late.id}
+    if walked_for == "a note":
+        expected.add(
+            emit_attention_item(
+                state, source="loop", kind="needs_input", title="T", store=store, dedup_key="k"
+            )
+        )
+    else:
+        store.save()
+    assert "arrive" not in vars(walked), "nothing arrived, so this shows nothing"
+    assert set(store.items) == expected
+    store.flush()
+    assert _in_the_file(store) == expected
+
+
+def test_a_save_that_read_its_rows_first_is_not_written_over_a_newer_one(store):
+    """A row arrives and is saved from another thread while this save has read its rows and not
+    yet written them. The older rows used to be written last: the new one was in memory only, and
+    nothing was left to write.
+
+    Closest test: ``test_a_row_that_arrives_in_the_middle_of_a_walk_costs_no_note_and_no_save``,
+    where the row that arrived is saved after this save.
+    """
+    walked = _walked(store)
+    late = _channel_item(id="C1_2.0")
+    other = threading.Thread(target=store.save, daemon=True)
+
+    def arrive():
+        store.add(late)
+        other.start()
+        # Long enough for the other save to write, if nothing makes it wait for this one.
+        other.join(timeout=0.5)
+
+    walked.arrive = arrive
+    store.save()
+    other.join(timeout=5)
+    assert not other.is_alive()
+    assert _in_the_file(store) == {walked.id, late.id}
 
 
 # ── Failure isolation ───────────────────────────────────────────────────

@@ -31,6 +31,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from personalclaw import memory_service
+from personalclaw.embedding_providers import base
 from personalclaw.memory_service import MemoryService
 from personalclaw.vector_memory import VectorMemoryStore
 
@@ -59,15 +60,19 @@ def _bag(text: str) -> list[float]:
 
 
 class _Model:
-    """A scripted embedding model: it answers after ``latency`` seconds and counts every call."""
+    """A scripted embedding model: it answers after ``latency`` seconds and counts every call.
+    While ``held`` is an event not yet set, it answers nothing."""
 
     def __init__(self) -> None:
         self.latency = 0.0
+        self.held: threading.Event | None = None
         self.calls: list[str] = []
         self.ref = "test:bag"
 
     def __call__(self, text: str) -> list[float]:
         self.calls.append(text)
+        if self.held is not None:
+            self.held.wait(30)
         if self.latency:
             time.sleep(self.latency)
         return _bag(text)
@@ -76,6 +81,7 @@ class _Model:
 @pytest.fixture
 def model(monkeypatch) -> _Model:
     m = _Model()
+    monkeypatch.setattr(base, "_late", {})  # what another test's model never answered
     monkeypatch.setattr(VectorMemoryStore, "_embedder", lambda self: (m, m.ref))
     monkeypatch.setattr(VectorMemoryStore, "_embedding_ref", lambda self: m.ref)
     return m
@@ -96,13 +102,17 @@ def store(tmp_path, model):
 
 
 def _app() -> web.Application:
-    from personalclaw.dashboard.handlers.memory import api_memory_recall
+    from personalclaw.dashboard.handlers.memory import (
+        api_memory_episodic_search,
+        api_memory_recall,
+    )
     from personalclaw.dashboard.handlers_system import api_healthz
 
     app = web.Application()
     app["state"] = MagicMock(_sessions={})
     app.router.add_get("/api/healthz", api_healthz)
     app.router.add_get("/api/memory/recall", api_memory_recall)
+    app.router.add_get("/api/memory/episodic/search", api_memory_episodic_search)
     return app
 
 
@@ -198,6 +208,51 @@ async def test_a_question_the_model_does_not_embed_in_time_is_answered_by_keywor
     assert len(warnings) == 1, warnings
     assert "embedding the question" in warnings[0] and "0.2 s" in warnings[0], warnings[0]
     assert "dishwasher" not in warnings[0], "the log names the stage, never what was asked"
+
+
+def test_a_recall_does_not_ask_a_model_that_still_owes_an_answer(store, model):
+    """Closest test: ``test_a_model_with_a_question_out_is_not_asked_another``, which asks through
+    no search."""
+    service = MemoryService.over_vector_store(store)
+    model.calls.clear()
+    model.held = threading.Event()
+
+    try:
+        first = service.embed_query("dishwasher", within=0.05)
+        then = service.embed_query("left-handed", within=0.05)
+    finally:
+        model.held.set()
+
+    assert (first.timed_out, then.timed_out) == (True, True)
+    assert model.calls == ["dishwasher"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("latency", [0.0, 1.5], ids=["answers", "does not answer in time"])
+async def test_a_search_of_the_memory_page_waits_for_the_model_no_longer_than_a_recall(
+    store, model, monkeypatch, latency
+):
+    """The page's search waited for the model's own deadline, half a minute or more. It now
+    searches by keyword once the recall's wait is over, and its ranking line says why.
+
+    Closest test:
+    ``test_a_question_the_model_does_not_embed_in_time_is_answered_by_keyword_and_says_so``,
+    which is the recall's route."""
+    monkeypatch.setattr(memory_service, "QUERY_EMBED_BUDGET_SECS", 0.2 if latency else 30.0)
+    model.latency = latency
+    service, blocks = _serving(MemoryService.over_vector_store(store))
+    with service, blocks:
+        async with TestClient(TestServer(_app())) as client:
+            start = time.monotonic()
+            resp = await client.get("/api/memory/episodic/search", params={"q": "dishwasher"})
+            took = time.monotonic() - start
+            body = await resp.json()
+
+    assert resp.status == 200
+    assert took < 1.0, f"the search waited {took:.2f}s for a model past its 0.2s budget"
+    assert EPISODE in str(body["results"])
+    why = "the embedding model did not answer within 0.2 s" if latency else ""
+    assert body["ranking"]["question_unembedded"] == why
 
 
 @pytest.mark.asyncio

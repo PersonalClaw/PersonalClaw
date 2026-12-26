@@ -63,6 +63,9 @@ export function useKeptDraft({ keyed, mode, content, restore, seeded }: {
   const serialized = JSON.stringify(content)
   useEffect(() => {
     if (!ready || !keepsDrafts(mode)) return
+    // An emptied one goes at once. A new chat's first send opens the chat it made, on a composer of
+    // its own, often before the wait is over: what was sent would be the next new chat's draft.
+    if (!hasContent(contentRef.current)) { void clearDraft(keyed); return }
     const t = window.setTimeout(() => { void saveDraft(keyed, contentRef.current) }, DRAFT_WRITE_MS)
     return () => window.clearTimeout(t)
   }, [serialized, keyed, mode, ready])

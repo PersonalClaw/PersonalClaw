@@ -12,7 +12,7 @@ from personalclaw.agent import agents_dir
 from personalclaw.chat_traces import TEMPORARY
 from personalclaw.config.loader import AppConfig
 from personalclaw.constants import DASHBOARD_SESSION_PREFIX
-from personalclaw.dashboard import chat_queue
+from personalclaw.dashboard import chat_phase, chat_queue, replaced_attempt
 from personalclaw.dashboard.chat_forget import (
     forget_ended_temporary_chats,
     forget_if_ended,
@@ -701,6 +701,21 @@ def _helpers_meta(session: _ChatSession) -> dict[str, bool]:
     return {} if getattr(session, "helpers", True) else {"helpers": False}
 
 
+def _place_meta(session: _ChatSession) -> dict[str, object]:
+    """What *session*'s meta line holds of its place in the list and its looks there: the folder,
+    the pin and the colours, each written only when set."""
+    out: dict[str, object] = {}
+    if session.folder_id:
+        out["folder_id"] = session.folder_id
+    if session.pinned:
+        out["pinned"] = True
+    if session.color_index is not None:
+        out["color_index"] = session.color_index
+    if session.color_theme:
+        out["color_theme"] = session.color_theme
+    return out
+
+
 def continue_kept_chat(
     state: DashboardState, session: _ChatSession, history_key: str, meta: dict
 ) -> None:
@@ -801,6 +816,8 @@ def continue_kept_chat(
 
         session._side = SideState.from_dict(_side_meta)
     _seed_transcript(state, session, history_key)
+    # The turn a killed gateway left without an ending: the chat says what became of it.
+    chat_phase.say_if_cut(session)
     # What waited in it when the gateway stopped: it waits again, sent by nothing on its own.
     chat_queue.rebuild(session, chat_record.read(log._path(history_key)))
 
@@ -1092,6 +1109,10 @@ def save_session_to_history(
     # (`_seed_transcript`) and the buffer is never trimmed, so a buffer that holds less
     # than the file can only be an explicit, forced shrink.
     outgoing = _persistable(msgs, final=final)
+    # The attempt a Retry or a Regenerate took out of the buffer stays in the file until the new
+    # one shows something; the save that then leaves it out is a shrink the owner asked for.
+    outgoing, replaced, left_out = replaced_attempt.for_the_file(session, outgoing)
+    force = force or replaced is not None
     # 🔴 A CONVERSATION WITH NO TURNS YET IS STILL REAL STATE (#2969). This function used
     # to return on `not msgs` before it ever reached the meta line, so a brand-new chat's
     # title, pin, colour, folder, tags and `never_archive` were accepted `200 {"ok": true}`
@@ -1203,14 +1224,7 @@ def save_session_to_history(
         _task_mode = getattr(session, "_task_mode", "agent") or "agent"
         if _task_mode != "agent":
             meta_line["task_mode"] = _task_mode
-        if session.folder_id:
-            meta_line["folder_id"] = session.folder_id
-        if session.pinned:
-            meta_line["pinned"] = True
-        if session.color_index is not None:
-            meta_line["color_index"] = session.color_index
-        if session.color_theme:
-            meta_line["color_theme"] = session.color_theme
+        meta_line.update(_place_meta(session))
         meta_line.update(_voice_meta(session))
         meta_line.update(_helpers_meta(session))
         if session.tags:
@@ -1280,6 +1294,8 @@ def save_session_to_history(
         meta_line["message_bytes"] = sum(len(line.encode("utf-8")) for line in lines)
 
         chat_record.write(path, meta_line, "".join(lines))
+        if left_out:
+            replaced_attempt.written(session, replaced)
         state.conversation_log._invalidate_cache(history_key)
         state.conversation_log.invalidate_tab_id_cache()
         # A queue that waited for its transcript to be there (a new chat's first turn) is kept now.
