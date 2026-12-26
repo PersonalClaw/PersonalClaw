@@ -173,7 +173,8 @@ def effective_of(session: Any, *, where: Any) -> dict[str, dict[str, Any]]:
     """Each value the open chat *session* starts from, with its origin and its words
     (``project_defaults.effective``). *where* is its place (``place.Place``), which says its folder
     and where that came from. Its agent and effort read as its project's while they are the ones
-    its copy of the project's defaults gave it."""
+    its copy of the project's defaults gave it. A chat that names no agent runs without the default
+    one's model (``provider_bridge._agent_config``), so it doesn't read as its model either."""
     from personalclaw.agents.defaults import default_agent_name
     from personalclaw.config.loader import AppConfig, default_workspace_dir
 
@@ -206,7 +207,7 @@ def effective_of(session: Any, *, where: Any) -> dict[str, dict[str, Any]]:
             "starters": list(values.get("starters") or ()),
         },
         agent={
-            "model": str(getattr(profile, "model", "") or ""),
+            "model": str(getattr(profile, "model", "") or "") if agent else "",
             "folder": folder if origin == "agent" else "",
         },
         globals={

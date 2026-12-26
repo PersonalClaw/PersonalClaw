@@ -73,6 +73,7 @@ from personalclaw.agents.native.tool_vectors import (
     tool_text,
     tool_vectors,
 )
+from personalclaw.embedding_providers.base import embed_within
 from personalclaw.task_modes import SHELL_TOOL_NAMES
 from personalclaw.token_estimate import NOMINAL_CHARS_PER_TOKEN
 from personalclaw.tool_providers.base import RiskLevel, ToolDefinition
@@ -82,6 +83,11 @@ logger = logging.getLogger(__name__)
 
 #: The most tools whose full schemas ride one turn; every other tool is listed in the catalog.
 DEFAULT_K = 48
+
+#: How long a turn's tool ranking waits for the embedding model to embed the request, as its skill
+#: match does (``skills.surfacing``). A model that is loading, busy or unreachable must not hold
+#: the turn up for the model's own deadline, up to a minute.
+QUERY_EMBED_BUDGET_SECS = 1.5
 
 #: The most of a model's window the full tool schemas may take on one turn — the bound the memory
 #: sections of the same prompt are held to (``context._MEMORY_WINDOW_FRACTION``). Inert on the
@@ -531,7 +537,8 @@ class ToolRetriever:
 
         Reads the index, and asks it to embed the tools it lacks in the background; embeds only
         the query, and only when there is a vector to compare it with. Empty when no embedding
-        model is bound, when nothing is embedded yet, or when the query cannot be embedded.
+        model is bound, when nothing is embedded yet, or when the query cannot be embedded within
+        :data:`QUERY_EMBED_BUDGET_SECS`: the turn's tools are then ranked by their words.
         """
         if not query or not names:
             return {}
@@ -547,7 +554,9 @@ class ToolRetriever:
         if not known:
             return {}
         try:
-            query_vec = embedder.one(query)
+            query_vec = embed_within(
+                embedder.one, query, within=QUERY_EMBED_BUDGET_SECS, model=embedder.model
+            ).vector
         except Exception:
             query_vec = None
         if not query_vec:

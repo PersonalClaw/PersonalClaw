@@ -1530,7 +1530,9 @@ The document's reply carries each result's first 8,000 characters (`truncated`, 
 /api/chat/sessions/{session}/parts/{part_id}` will answer one part whole (`404 part_not_found`), with the
 detail route's authorization, beside the typed record (#4017). A turn's start row records how it ended,
 `meta.turn {outcome, settled_at}` (`chat_phase.ended`), which the document reads until the typed record
-replaces rows; `run_state.turn.message_id` names the running turn by its start message's id.
+replaces rows. While the turn runs, that row holds `meta.turn {started_at, chat}` in its place: found so when
+the chat comes back, it is a turn its gateway never ended, `interrupted` (`chat_phase.say_if_cut`).
+`run_state.turn.message_id` names the running turn by its start message's id.
 
 **Stop** (`POST /api/chat/sessions/{session}/stop {message_id, with_started?}`): stops that turn only; `409
 turn_not_current {expected, actual, state, turn_message_id, outcome?}` when that turn already finished

@@ -123,10 +123,12 @@ async def test_a_regenerate_lowers_the_count_to_the_message_it_answers_again(tmp
         again = await client.post(f"/api/chat/sessions/{session.key}/regenerate", json={})
         assert again.status == 200, await again.text()
 
-    # The question it answers again stays, and was read; its old answer went.
-    assert _consolidated(state, key) == 2 * TURNS - 1
+    # The question it answers again stays, and so does its old answer until the new one has begun:
+    # both were read.
+    assert _consolidated(state, key) == 2 * TURNS
     session.append("assistant", "a19, put another way", "msg msg-a", broadcast=False)
     save_session_to_history(state, session)
+    assert _consolidated(state, key) == 2 * TURNS - 1  # the old answer went, the new one is unread
     assert _unread_words(state, key) == ["a19, put another way"]
 
 

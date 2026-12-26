@@ -117,7 +117,9 @@ def test_a_message_the_model_does_not_embed_in_time_is_matched_by_triggers_and_s
 
     with held_workers():
         rows, took = _surface("what did the three kitchen renovation quotes say", explain=True)
+        _surface("and which of them was the cheapest")  # the model still owes the first answer
 
+    assert not server.asked("and which of them was the cheapest")
     assert took < 0.6, f"matching a turn's skills waited {took:.2f}s past a 0.1s budget"
     assert all(
         "the embedding model did not answer within 0.1 s" in r["reason"] for r in rows

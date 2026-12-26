@@ -9,8 +9,12 @@ from datetime import datetime, timezone
 from aiohttp import web
 
 from personalclaw.artifacts import retakes
-from personalclaw.dashboard import chat_intake, repeated_steps
-from personalclaw.dashboard.chat_persistence import _redact_meta, save_session_to_history
+from personalclaw.dashboard import chat_intake, repeated_steps, replaced_attempt
+from personalclaw.dashboard.chat_persistence import (
+    _persistable,
+    _redact_meta,
+    save_session_to_history,
+)
 from personalclaw.dashboard.chat_runner import run_chat
 from personalclaw.dashboard.chat_utils import _history_key_for, take_in_the_users_links
 from personalclaw.dashboard.state import DashboardState, _ChatSession
@@ -26,7 +30,7 @@ from personalclaw.own_words import (
 from personalclaw.request_validation import bool_field, json_object_body, string_field
 from personalclaw.security import redact_credentials, redact_exfiltration_urls
 from personalclaw.sel import sel
-from personalclaw.turn_source import FROM_OUTSIDE, TURN_STARTS, provenance
+from personalclaw.turn_source import FROM_OUTSIDE, STEERED, provenance, starts_a_turn
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +69,9 @@ async def _persist_history_off_thread(
 async def api_chat_session_regenerate(request: web.Request) -> web.Response:
     """POST /api/chat/sessions/{session}/regenerate — regenerate the last assistant reply.
 
-    On a turn that ended without its answer this is its Retry. Either way, when the attempt it
+    What runs again is the last turn, from the message that started it, whatever stands behind
+    that message: its answer, its error, or nothing yet. Nothing in front of it is touched. On a
+    turn that ended without its answer this is its Retry. Either way, when the attempt it
     replaces finished steps that may have changed something it runs nothing until the owner says
     yes (``repeated_steps.ask_first``): it answers ``409 retry_repeats_steps`` with what may
     repeat, and runs once the request comes back with that question's ``confirm``. An app is told
@@ -91,23 +97,26 @@ async def api_chat_session_regenerate(request: web.Request) -> web.Response:
         # prior assistant it 400'd ("no assistant message to regenerate" — the
         # orphaned-bubble bug), and WITH one it anchored on the previous
         # exchange and silently truncated away the failed turn's user message,
-        # replaying an already-answered question.
+        # replaying an already-answered question. A turn stopped before its first word has
+        # neither, so the row that started it anchors: passed over, it was deleted, and the older
+        # question was asked again, its good answer kept as no more than a version of the new.
         anchor_idx = -1
         for i in range(len(msgs) - 1, -1, -1):
-            if msgs[i].get("role") in ("assistant", "error"):
+            if msgs[i].get("role") in ("assistant", "error") or starts_a_turn(msgs[i]):
                 anchor_idx = i
                 break
         if anchor_idx < 0:
             return web.json_response({"error": "no assistant message to regenerate"}, status=400)
-        retrying_failed_turn = msgs[anchor_idx].get("role") == "error"
+        retrying_failed_turn = msgs[anchor_idx].get("role") != "assistant"
         # The message that started the anchored turn, which is run again: the user's, or the
         # row an automation, a subagent's report or an auto-nudge dispatched it with. Walking
         # back to the latest USER row instead crossed such a turn's start, so regenerating an
         # automation's reply deleted that reply and the turn before it, and asked the earlier,
-        # already-answered question again.
+        # already-answered question again. A message sent into the running turn is a user's row too
+        # and starts none: taken for the start, Regenerate asked that message alone.
         u_idx = -1
-        for i in range(anchor_idx - 1, -1, -1):
-            if msgs[i].get("role") in TURN_STARTS:
+        for i in range(anchor_idx, -1, -1):
+            if starts_a_turn(msgs[i]):
                 u_idx = i
                 break
         if u_idx < 0:
@@ -135,9 +144,13 @@ async def api_chat_session_regenerate(request: web.Request) -> web.Response:
             return asked.answer
 
         variants: list[dict] = []
-        if not retrying_failed_turn:
+        if retrying_failed_turn:
+            # A failed try is no version of an answer. One that failed in an answer's place holds
+            # the versions of that answer, and they go on to the new try.
+            variants = _versions_it_holds(msgs[u_idx + 1 : anchor_idx])
+        else:
             # Only a REAL answer of this chat's is variant-worthy. An error bubble is no
-            # alternative response, so a retry stashes nothing, and a row taken in from outside
+            # alternative response, so a retry adds none, and a row taken in from outside
             # (turn_source.FROM_OUTSIDE, a run's result) answers nothing here: a variant keeps no
             # meta, so one kept as a variant came back as the agent's reply. A turn with no answer
             # of its own keeps nothing.
@@ -158,7 +171,15 @@ async def api_chat_session_regenerate(request: web.Request) -> web.Response:
         # resolve; the chat's own name is not it.
         retake_key = _history_key_for(session.key)
         retakes.open_retakes(retake_key, images_made_in(msgs[u_idx + 1 :]))
-        del session.messages[u_idx + 1 :]
+        # The file keeps the replaced attempt until the new one shows something, so a gateway
+        # killed before then leaves the chat as it was, not the question alone. A failed one stays
+        # on the chat's pages as long.
+        replaced = _persistable(msgs[u_idx + 1 :])
+        replaced_attempt.hold(session, msgs[u_idx], replaced, on_the_page=retrying_failed_turn)
+        # What was sent into the turn while it ran stays, after the message that started it, and is
+        # asked again with it (`run_chat`'s *steered*), as a turn moved to another model does.
+        added = _sent_into(_turn_rows(msgs, u_idx))
+        session.messages[u_idx + 1 :] = added
         session._dirty = True
         session._pending_variants = variants
 
@@ -175,7 +196,7 @@ async def api_chat_session_regenerate(request: web.Request) -> web.Response:
         )
 
         if retrying_failed_turn:
-            # The prior turn FAILED — there is no earlier answer to vary, and a
+            # The prior turn FAILED, or was stopped — there is no earlier answer to vary, and a
             # "you already answered" framing would gaslight the model. Plain
             # re-run of the user's message.
             hint = ""
@@ -185,13 +206,19 @@ async def api_chat_session_regenerate(request: web.Request) -> web.Response:
                 "vary phrasing, structure, or angle. Do not say you already answered or "
                 "reference the prior reply."
             )
-        task = asyncio.create_task(run_chat(state, session, user_msg, regenerate_hint=hint))
+        hint = "\n\n".join(filter(None, [asked.told, hint]))
+        steered = [str(m.get("content") or "") for m in added]
+        task = asyncio.create_task(
+            run_chat(state, session, user_msg, regenerate_hint=hint, steered=steered)
+        )
         session.task = task
         state._background_tasks.add(task)
         task.add_done_callback(state._background_tasks.discard)
 
         def _clear_pending_on_done(t: asyncio.Task) -> None:
-            if session._pending_variants:
+            # Still waiting while a turn runs: this one goes on as its retry, whose answer takes
+            # them. The turn's end settles what no answer took (`replaced_attempt.settle`).
+            if session._pending_variants and not session.running:
                 if not t.cancelled() and t.exception() is None:
                     logger.warning("Regenerate: pending variants not consumed by flush, discarding")
                 session._pending_variants = []
@@ -242,6 +269,18 @@ def _versions_with(own: list[dict], rows: list[dict] | None = None) -> list[dict
     return versions
 
 
+def _versions_it_holds(rows: list[dict]) -> list[dict]:
+    """The versions of an answer that a failed try's *rows* hold, without the try's own text: it was
+    asked in that answer's place, and took them with its first words."""
+    holder = next((m for m in rows if isinstance(m.get("variants"), list)), None)
+    if holder is None:
+        return []
+    versions = [v for v in holder["variants"] if isinstance(v, dict)]
+    at = holder.get("variant_idx")
+    own = at if isinstance(at, int) and 0 <= at < len(versions) else len(versions) - 1
+    return versions[:own] + versions[own + 1 :]
+
+
 def _show_version(
     session: _ChatSession, at: int, holder: dict, versions: list[dict], idx: int
 ) -> dict:
@@ -250,13 +289,14 @@ def _show_version(
     kept none), and the rows it leaves are kept as the version that was on screen, so switching
     back shows them whole. A tool-using answer is several rows: replacing only its first message's
     text left the other version's calls and later text in the turn, which a reload drew as that
-    version. Returns the message that holds the versions now."""
+    version. What was sent into the turn is among those rows, and stays for a version that kept
+    none. Returns the message that holds the versions now."""
     msgs = session.messages
     start = at
-    while start > 0 and msgs[start - 1].get("role") not in TURN_STARTS:
+    while start > 0 and not starts_a_turn(msgs[start - 1]):
         start -= 1
     end = at + 1
-    while end < len(msgs) and msgs[end].get("role") not in TURN_STARTS:
+    while end < len(msgs) and not starts_a_turn(msgs[end]):
         end += 1
     shown = holder.get("variant_idx")
     if not isinstance(shown, int) or not 0 <= shown < len(versions):
@@ -275,7 +315,7 @@ def _show_version(
         one["content"] = chosen.get("content", "")
         one["ts"] = chosen.get("ts", holder.get("ts", ""))
         one.pop("meta", None)
-        new_rows = [one]
+        new_rows = [*_sent_into(msgs[start:end]), one]
     first = next(r for r in new_rows if r.get("role") == "assistant")
     first["variants"] = versions
     first["variant_idx"] = idx
@@ -357,10 +397,15 @@ def _turn_rows(msgs: list[dict], start: int) -> list[dict]:
     """The rows of the turn ``msgs[start]`` started: every row after it, up to the next row that
     starts a turn."""
     end = next(
-        (i for i in range(start + 1, len(msgs)) if msgs[i].get("role") in TURN_STARTS),
+        (i for i in range(start + 1, len(msgs)) if starts_a_turn(msgs[i])),
         len(msgs),
     )
     return msgs[start + 1 : end]
+
+
+def _sent_into(rows: list[dict]) -> list[dict]:
+    """The rows of *rows*, one turn's, that a person sent into it while it ran."""
+    return [m for m in rows if (m.get("meta") or {}).get(STEERED)]
 
 
 async def _new_message(
@@ -620,7 +665,7 @@ async def api_chat_session_edit_resend(request: web.Request) -> web.Response:
                 {"session": session.key, "index": index, "retained": retained},
             )
 
-        task = asyncio.create_task(run_chat(state, session, _bc))
+        task = asyncio.create_task(run_chat(state, session, _bc, regenerate_hint=asked.told))
         session.task = task
         state._background_tasks.add(task)
         task.add_done_callback(state._background_tasks.discard)

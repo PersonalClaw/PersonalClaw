@@ -10,12 +10,18 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 #: Why the gateway is stopping (``restart_request.stopping_for``): to start again, or to stay
 #: down. Defined here, below the gateway that stops, because a row read later says which it was.
 RESTARTING = "restart"
 SHUTTING_DOWN = "shutdown"
+#: How the gateway ended when it said nothing: its process was killed, crashed or lost its machine.
+#: ``stopping_for`` never answers it; the next start reads it off a turn that has no ending
+#: (``dashboard.chat_phase.say_if_cut``).
+KILLED = "killed"
 
 # ── where a chat's attached files are saved (``chat_traces``) ────────────────────────────────
 
@@ -70,7 +76,8 @@ PASTES = "pastes"
 #: ended says it did (below).
 TURN_CUT_SHORT_NOTICE = "The reply stopped before it finished. Send your message again to retry."
 #: Said where a conversation is when the gateway ended its turn to restart, or to shut down —
-#: persisted, so the chat still says it after the restart, and on the channel it is linked to.
+#: persisted, so the chat still says it after the restart, and on the channel it is linked to. A
+#: gateway that was killed says nothing as it goes: the chat says it when it comes back.
 TURN_INTERRUPTED_NOTICES = {
     RESTARTING: (
         "The gateway restarted before this reply finished. Send your message again to retry."
@@ -78,7 +85,23 @@ TURN_INTERRUPTED_NOTICES = {
     SHUTTING_DOWN: (
         "The gateway shut down before this reply finished. Send your message again to retry."
     ),
+    KILLED: "PersonalClaw stopped in the middle of this answer. Some of its work may be done.",
 }
+#: The ``meta`` key of a line that is for the person alone, an error line without saying so: the
+#: chat shows it, and neither a model, the chat search nor the memory reads it
+#: (:func:`is_for_the_person`).
+FOR_THE_PERSON = "for_the_person"
+
+
+def is_for_the_person(row: Mapping[str, Any]) -> bool:
+    """Whether *row* is a line for the person alone: an error PersonalClaw says where a turn ended
+    on one, or a line marked as such (:data:`FOR_THE_PERSON`). What it tells is what to do now, a
+    model to check or a message to send again, and nothing anyone said."""
+    if row.get("role") == "error":
+        return True
+    meta = row.get("meta")
+    return isinstance(meta, Mapping) and meta.get(FOR_THE_PERSON) is True
+
 
 # ── a line about one call of a turn (``dashboard.step_notes``) ──────────────────────────────
 

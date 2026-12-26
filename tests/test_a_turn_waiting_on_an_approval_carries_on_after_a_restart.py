@@ -380,7 +380,129 @@ async def test_a_turn_waiting_on_an_approval_carries_on_after_a_restart(tmp_path
     assert _handed(after.model, "c1") == "OUT:notes.txt"
     assert session.messages[-1]["role"] == "assistant"
     assert session.messages[-1]["content"] == "Done: the greeting is changed."
+    assert session.messages[0]["meta"]["turn"]["outcome"] == "complete", "read as it ended"
     assert not parked_turns.path_of(key).exists(), "the record is kept once it was taken"
+
+
+async def _killed_while_waiting(tmp_path, then) -> Any:
+    """What *then*, given the chat's key, answers while a gateway killed under the chat's waiting
+    turn is gone: it ended nothing and saved nothing, so the file holds what its 5 s flush wrote."""
+    killed = _Gateway(tmp_path, _edit(), _says("never"))
+    async with killed.world.client() as client:
+        key = (await killed.world.send(client, ASKED))["session"]
+        await killed.waiting(key)
+        killed.state._flush_dirty_sessions()
+        answer = await then(key)
+        await client.post(f"/api/chat/sessions/{key}/stop", json={})
+        await killed.world.settled(key)
+    return answer
+
+
+async def _started_too_late(tmp_path, key: str) -> Any:
+    """The chat *key* after a start that comes once its approval's window has run out."""
+    from personalclaw import parked_turns
+    from personalclaw.dashboard.parked_chat_turns import take_back
+
+    path = parked_turns.path_of(key)
+    rec = json.loads(path.read_text())
+    rec["parked_at"] -= rec["window_secs"] + 1
+    path.write_text(json.dumps(rec))
+    after = _Gateway(tmp_path, _says("never"))
+    async with after.world.client():
+        assert await take_back(after.state) == 0
+    return after.state._sessions[key]
+
+
+async def test_a_turn_waiting_on_an_approval_outlives_a_killed_gateway(tmp_path):
+    """The chat does not call it cut off: its approval is asked again, and the owner's answer
+    carries it on to an ending of its own.
+
+    Closest test: ``test_a_turn_waiting_on_an_approval_carries_on_after_a_restart``, whose gateway
+    stopped in order and wrote how it left the turn."""
+
+    async def answered(key: str):
+        return await _answered_after_restart(tmp_path, key, "approved")
+
+    after, session = await _killed_while_waiting(tmp_path, answered)
+
+    assert after.tool.invoked == [{"x": "notes.txt"}]
+    assert session.messages[-1]["content"] == "Done: the greeting is changed."
+    assert not [r for r in session.messages if r["role"] == "error"], session.messages
+    assert session.messages[0]["meta"]["turn"]["outcome"] == "complete"
+
+
+async def test_a_killed_gateways_turn_whose_window_ran_out_says_it_was_cut_off(tmp_path):
+    """Nothing asks it again, so nothing carries it on, and the killed gateway said nothing.
+
+    Closest test: ``test_a_turn_whose_window_ran_out_while_the_gateway_was_down_is_not_asked``,
+    whose gateway stopped in order and had said the reply was cut off."""
+    from personalclaw.turn_row_words import KILLED, TURN_INTERRUPTED_NOTICES
+
+    session = await _killed_while_waiting(tmp_path, lambda key: _started_too_late(tmp_path, key))
+
+    assert session.messages[-1]["content"] == TURN_INTERRUPTED_NOTICES[KILLED]
+    assert session.messages[0]["meta"]["turn"]["outcome"] == "interrupted"
+
+
+async def test_a_turn_asked_again_and_stopped_again_says_it_was_cut_off_once_it_is_too_late(
+    tmp_path, monkeypatch
+):
+    """🔴 Red before: the start after the kill asked the approval again, the gateway then stopped in
+    order, and the turn counted as ended there. When its window ran out before the next start, the
+    chat held an expired card and no word that the reply was cut off.
+
+    Closest test: ``test_a_killed_gateways_turn_whose_window_ran_out_says_it_was_cut_off``, with no
+    start in between."""
+    from personalclaw.dashboard.parked_chat_turns import take_back
+    from personalclaw.turn_row_words import KILLED, TURN_INTERRUPTED_NOTICES
+
+    async def stopped_again(key: str):
+        between = _Gateway(tmp_path, _says("never"))
+        async with between.world.client():
+            assert await take_back(between.state) == 1
+            await between.waiting(key)
+            with monkeypatch.context() as stopping:
+                await between.restart(stopping)
+        return await _started_too_late(tmp_path, key)
+
+    session = await _killed_while_waiting(tmp_path, stopped_again)
+
+    said = [r["content"] for r in session.messages if r["role"] == "error"]
+    assert said == [TURN_INTERRUPTED_NOTICES[KILLED]]
+    assert session.messages[0]["meta"]["turn"]["outcome"] == "interrupted"
+
+
+async def test_a_wait_stopped_after_the_restart_is_a_stopped_turn_at_the_next_start(tmp_path):
+    """The approval is asked again, and the owner stops the chat in place of an answer. No run ever
+    said how the turn ended, so the start after that would have called it cut off.
+
+    Closest test: ``test_a_deny_after_the_restart_runs_nothing``, where an answer ends the wait and
+    a run says how the turn ended."""
+    from personalclaw import parked_turns
+    from personalclaw.dashboard.chat_persistence import resolve_session
+    from personalclaw.dashboard.parked_chat_turns import take_back
+
+    async def stopped(key: str):
+        after = _Gateway(tmp_path, _says("never"))
+        async with after.world.client() as client:
+            assert await take_back(after.state) == 1
+            await after.waiting(key)
+            await client.post(f"/api/chat/sessions/{key}/stop", json={})
+            await after.world.settled(key)
+            after.state._flush_dirty_sessions()
+        for _ in range(1000):  # its record is dropped off the loop
+            if not parked_turns.path_of(key).exists():
+                break
+            await asyncio.sleep(0.01)
+        later = _Gateway(tmp_path, _says("never"))
+        async with later.world.client():
+            assert await take_back(later.state) == 0
+            return resolve_session(later.state, key)
+
+    session = await _killed_while_waiting(tmp_path, stopped)
+
+    assert session.messages[0]["meta"]["turn"]["outcome"] == "stopped"
+    assert not [r for r in session.messages if r["role"] == "error"], session.messages
 
 
 async def test_the_chat_says_her_answer_carries_the_reply_on(tmp_path, monkeypatch):

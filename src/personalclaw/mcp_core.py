@@ -1493,12 +1493,33 @@ def _message_refusal(args: dict[str, Any]) -> ToolFailure | None:
 
 def _where_it_shows(answer: dict[str, Any]) -> str:
     """Where the file ``notify_attachment`` sent shows, said after its name: in the chat whose turn
-    sent it, or, when the gateway named no chat for it, nowhere but the outbox. Nothing when the
-    gateway's answer does not say."""
+    sent it, or, when the gateway named no chat for it, nowhere but the outbox. Then that nobody
+    looked inside, for a file the gateway says so of. Nothing when the gateway's answer does not
+    say where."""
     shown = answer.get("shown")
     if shown is None:
         return ""
-    return "; it shows in this chat" if shown else "; no chat here shows it, so it is in the outbox"
+    unread = "; nobody looked inside it" if answer.get("unchecked") else ""
+    if shown:
+        return f"; it shows in this chat{unread}"
+    return f"; no chat here shows it, so it is in the outbox{unread}"
+
+
+def _offered_to_the_channel(answer: dict[str, Any], sent: Path) -> str:
+    """Upload the file ``notify_attachment`` *sent* to the active channel too, and what is said of
+    it after where it shows: why it failed, when it did. A file the gateway's *answer* says nobody
+    looked inside is not offered, since no channel takes one: that is said where one is linked."""
+    if answer.get("unchecked"):
+        return "; a linked channel gets no zip" if answer.get("kept_from_channel") else ""
+    channel = _post(
+        "/api/channel/upload-file",
+        {
+            "file_path": str(sent),
+            "filename": sent.name,
+            "thread_ts": _current_session_thread_ts(),
+        },
+    )
+    return f" (channel upload failed: {channel['error']})" if channel.get("error") else ""
 
 
 def _read_attachment(args: dict[str, Any]) -> bytes | tuple[str, ToolFailure]:
@@ -1508,11 +1529,13 @@ def _read_attachment(args: dict[str, Any]) -> bytes | tuple[str, ToolFailure]:
     PersonalClaw's own stores, your memory in work that may read none of it), one of the security
     log's files by what the opened file is on disk (``file_scope.refuse_audit_file``), a path no
     file surface may read or a file too large, a name or a text that carries a secret, a file that
-    is not UTF-8 text. The handler sends exactly the bytes this checked."""
+    is not UTF-8 text, unless it is a zip archive (``sent_files``), whose content nobody checked.
+    The handler sends exactly the bytes this read."""
     from personalclaw.file_roots import control_character_in
     from personalclaw.file_scope import OutOfScope, held_from_reads, refuse_audit_file
     from personalclaw.hooks import FileTooLargeError, safe_read_file_bytes
     from personalclaw.security import redact
+    from personalclaw.sent_files import is_zip
 
     src = Path(args.get("path", ""))
     # The copy in the outbox keeps the source's name, so a name no file surface takes is
@@ -1539,7 +1562,9 @@ def _read_attachment(args: dict[str, Any]) -> bytes | tuple[str, ToolFailure]:
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
-        return "not_utf8", tool_failure("only UTF-8 text files are supported")
+        if is_zip(src.name, raw):
+            return raw
+        return "not_utf8", tool_failure("only UTF-8 text files and .zip archives are supported")
     if redact(text) != text:
         return "sensitive_content_detected", tool_failure(
             "file content contains sensitive data; send aborted"
@@ -1960,21 +1985,8 @@ def _call_tool_inner(name: str, args: dict[str, Any]) -> str:
         )
         if d.get("error"):
             return tool_failure(f"{d['error']}")
-        # Also upload to the active channel if available
-        thread_ts = _current_session_thread_ts()
-        channel_resp = _post(
-            "/api/channel/upload-file",
-            {
-                "file_path": str(dest),
-                "filename": dest.name,
-                "thread_ts": thread_ts,
-            },
-        )
-        channel_warning = ""
-        if channel_resp.get("error"):
-            channel_warning = f" (channel upload failed: {channel_resp['error']})"
         msg = f"File sent: {dest.name} ({desc})" if desc else f"File sent: {dest.name}"
-        return msg + _where_it_shows(d) + channel_warning
+        return msg + _where_it_shows(d) + _offered_to_the_channel(d, dest)
 
     if name == "loop_nudge_stop":
         from personalclaw.sel import sel

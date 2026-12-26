@@ -21,6 +21,7 @@ import { WebLink, webHref } from './WebLink'
 import type { MemoryCitation } from '../pages/chat/chatTypes'
 import 'katex/dist/katex.min.css'
 import { copyText } from '../app/clipboard'
+import { WidgetBoundary } from '../app/ErrorBoundary'
 import { fingerprint, useBesideRegistration, useOpenBeside, type BesideBlock } from './OpenBeside'
 import { pairFetch } from '../lib/pair'
 import { useSignedSource } from '../lib/signedUrl'
@@ -452,33 +453,47 @@ export const EMBEDDED_FORMATTING = [
 ] as const
 
 const FORMATTING_TAG = new RegExp(`</?(?:${EMBEDDED_FORMATTING.join('|')})\\s*/?>`, 'gi')
+const TAG_OR_REFERENCE = new RegExp(`${FORMATTING_TAG.source}|&(?:#\\d{1,7}|#x[\\da-f]{1,6}|[a-z][a-z\\d]{1,31});`, 'gi')
 const HTML_COMMENT = /<!--[\s\S]*?-->/g
 
 /** The one hast node shape this pass reads. `mdast-util-to-hast` hands embedded HTML through
  *  as a `raw` node holding its source text, one per tag inline and one per HTML block. */
 type HastLike = { type: string; value?: string; children?: HastLike[] }
 
+function tagsApartFromText(node: HastLike, html: string): HastLike[] {
+  const out: HastLike[] = []
+  let last = 0
+  for (const m of html.matchAll(TAG_OR_REFERENCE)) {
+    if (m.index! > last) out.push({ type: 'text', value: html.slice(last, m.index!) })
+    out.push({ ...node, value: m[0] })
+    last = m.index! + m[0].length
+  }
+  if (last < html.length) out.push({ type: 'text', value: html.slice(last) })
+  return out
+}
+
 /** Embedded HTML becomes text, before anything parses it as HTML.
  *
  *  Runs ahead of `rehype-raw`, and decides per `raw` node: a comment is dropped (a comment is
- *  not content); a node made of nothing but `EMBEDDED_FORMATTING` tags and text with no `<`
- *  in it is left for `rehype-raw` to turn into those elements; ANY other `<` makes the whole
- *  node a text node, which is what the page then shows. So the HTML parser only ever sees
- *  attribute-free formatting tags, and no reading of the rest — by this pass or by the
- *  parser — can differ from the other's: the rest never reaches the parser at all. */
+ *  not content); ANY `<` outside an `EMBEDDED_FORMATTING` tag makes the whole node a text
+ *  node, which is what the page then shows; every other node is taken apart. Each of its tags,
+ *  and each character reference (`&amp;`, with its `;`), goes on to `rehype-raw` by itself, to
+ *  become the element or the character it stands for. The text between them stays ordinary text and
+ *  never goes to the parser: there is nothing in it to build, and words it fails on would take the
+ *  whole text down. So the parser only ever sees attribute-free formatting tags and character
+ *  references, and no reading of the rest, by this pass or by the parser, can differ from the
+ *  other's. */
 function embeddedHtmlAsText() {
   const walk = (node: HastLike): void => {
-    const kids = node.children
-    if (!kids) return
-    for (let i = kids.length - 1; i >= 0; i--) {
-      const kid = kids[i]
-      if (kid.type !== 'raw') { walk(kid); continue }
+    if (!node.children) return
+    node.children = node.children.flatMap((kid): HastLike[] => {
+      if (kid.type !== 'raw') { walk(kid); return [kid] }
       const html = kid.value ?? ''
       const uncommented = html.replace(HTML_COMMENT, '')
-      if (!uncommented.trim()) kids.splice(i, 1)
-      else if (uncommented.replace(FORMATTING_TAG, '').includes('<')) kids[i] = { type: 'text', value: html }
-      else kid.value = uncommented
-    }
+      if (!uncommented.trim()) return []
+      if (uncommented.replace(FORMATTING_TAG, '').includes('<')) return [{ type: 'text', value: html }]
+      return tagsApartFromText(kid, uncommented)
+    })
   }
   return walk
 }
@@ -884,7 +899,11 @@ function MarkdownText({ children, onFileClick, chatSessionKey, citations, beside
   // One set of components for as long as what they close over holds: a new set is a new type for
   // every block, which remounts it (losing the focus on its controls and highlighting it again).
   const components = useMemo(() => (still ? STILL_COMPONENTS : componentsWith(onFileClick, chatSessionKey, citations, beside, sourceOf)), [still, onFileClick, chatSessionKey, citations, beside, sourceOf])
-  return <ReactMarkdown remarkPlugins={breaks ? REMARK_BREAKS : REMARK} rehypePlugins={REHYPE} urlTransform={markdownUrl} components={components}>{children}</ReactMarkdown>
+  return (
+    <WidgetBoundary what="this text with its formatting" plainText={children} compact={still} className={still ? 'whitespace-pre-wrap' : undefined}>
+      <ReactMarkdown remarkPlugins={breaks ? REMARK_BREAKS : REMARK} rehypePlugins={REHYPE} urlTransform={markdownUrl} components={components}>{children}</ReactMarkdown>
+    </WidgetBoundary>
+  )
 }
 
 /** ── The fast path: a line markdown has nothing to do with renders as itself ────────────────
@@ -963,7 +982,11 @@ export const Markdown = memo(function Markdown({ children, className, inline, li
   // An inline sink is a clamp/hint/click-target, never a widget host, so it takes the
   // flattening pass and no `<div>` and no colour of its own (the sink owns its ink).
   if (inline || line) {
-    return <span className={className}>{plainLine(text) ? text : parseInline(text, { line, hits })}</span>
+    return (
+      <span className={className}>
+        {plainLine(text) ? text : <WidgetBoundary what="this text with its formatting" plainText={text} compact>{parseInline(text, { line, hits })}</WidgetBoundary>}
+      </span>
+    )
   }
   // Split out `<widget>` blocks where the caller runs them; render each as a sandboxed
   // iframe, prose as MD.

@@ -296,6 +296,14 @@ describe('useTranscript does what a turn offers', () => {
     await act(async () => { await Promise.resolve() })
     expect(result.current.turns.map((t) => t.role), 'the last answer goes; the reply streams in beneath its question').toEqual(['user'])
   })
+
+  it('🔴 keeps the answer before a stopped question, when the read that follows fails', async () => {
+    h.regenerate.mockResolvedValue({})
+    const { result } = mount({ initial: [...TURNS, userTurn('And on a slow network?', '2026-10-01T09:05:00Z')] })
+    await act(async () => { await result.current.t.regenerate() })
+    await act(async () => { await Promise.resolve() })
+    expect(result.current.turns.map((t) => t.role), 'the answer on the page was an earlier question’s').toEqual(['user', 'assistant', 'user'])
+  })
 })
 
 // ── A reaction to an answer: shown at once, sent after a short wait ─────────────────────────────

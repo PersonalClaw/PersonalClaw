@@ -32,6 +32,7 @@ from test_pending_approval_every_surface import world  # noqa: F401 - a fixture,
 from test_pending_approval_every_surface import CHAT, _bash_request, _finish, _turn, _until
 
 from personalclaw.approval_answer import YOU
+from personalclaw.dashboard.approval_state import chat_approval_id
 from personalclaw.dashboard.chat import run_chat
 from personalclaw.inbox import OPEN_STATUSES
 
@@ -56,9 +57,23 @@ async def _ask(w, session, request_id: str, command: str, *, window: float, monk
     return task
 
 
+def _how_it_ended(w, request_id: str) -> str:
+    """How the approval of `request_id` ended, for a failure that finds no note: whether it was
+    asked, what its closing frame told every surface, and what the registry remembers."""
+    approval_id = chat_approval_id(w.session.key, request_id)
+    ours = [(kind, data) for kind, data in w.frames if data.get("id") == approval_id]
+    told = [data.get("outcome") for kind, data in ours if kind == "approval_resolved"]
+    return (
+        f"no note for {approval_id}: asked {sum(kind == 'approval' for kind, _ in ours)} times, "
+        f"its approval_resolved frame said {told}, "
+        f"ended_as says {w.state.ended_as(approval_id)!r}"
+    )
+
+
 async def _expired_note(w, monkeypatch, command: str = "rm -rf /tmp/scratch"):
     task = await _ask(w, w.session, "req-1", command, window=0.05, monkeypatch=monkeypatch)
     await asyncio.wait_for(task, timeout=5)
+    assert _notes(w.store), _how_it_ended(w, "req-1")
     (note,) = _notes(w.store)
     assert note.status in OPEN_STATUSES and note.refs["auto_denied"] == "expired"
     return note
@@ -157,6 +172,19 @@ async def test_a_retry_nobody_answers_either_leaves_it_open(world, monkeypatch):
     assert world.store.items[note.id].status in OPEN_STATUSES
     assert len([n for n in _notes(world.store) if n.status in OPEN_STATUSES]) == 2
     assert note.refs.get("session") == CHAT
+
+
+@pytest.mark.asyncio
+async def test_a_note_that_is_not_there_is_reported_with_how_its_approval_ended(
+    world, monkeypatch  # noqa: F811
+):
+    """This file's own check failed once in CI with "expected 1, got 0", which said nothing of why.
+
+    Closest test: ``test_a_retry_nobody_answers_either_leaves_it_open``, where the note is there.
+    """
+    monkeypatch.setattr("personalclaw.auto_denials.note_expired", lambda *_args, **_kw: "")
+    with pytest.raises(AssertionError, match=r"asked 1 times, .* said \['expired'\], ended_as"):
+        await _expired_note(world, monkeypatch)
 
 
 # ── A retry nobody was asked about: a standing grant ran it ────────────────────────────────────

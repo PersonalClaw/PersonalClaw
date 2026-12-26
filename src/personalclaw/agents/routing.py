@@ -149,7 +149,9 @@ def _embedding_scores(
     if missing:
         index.want(None, embedder, missing)
         return []
-    embedded = embed_within(embedder.one, message, within=QUERY_EMBED_BUDGET_SECS)
+    embedded = embed_within(
+        embedder.one, message, within=QUERY_EMBED_BUDGET_SECS, model=embedder.model
+    )
     if embedded.vector is None:
         if embedded.timed_out:
             logger.info(

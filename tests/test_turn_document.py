@@ -172,6 +172,123 @@ async def test_a_settled_turn_reads_the_same_after_a_restart(tmp_path):
     assert after == before and after["outcome"] == "complete"
 
 
+def _killed_notices(rows: list[dict]) -> list[dict]:
+    from personalclaw.turn_row_words import KILLED, TURN_INTERRUPTED_NOTICES
+
+    return [r for r in rows if r.get("content") == TURN_INTERRUPTED_NOTICES[KILLED]]
+
+
+@pytest.mark.asyncio
+async def test_a_turn_its_gateway_was_killed_under_is_interrupted_and_the_chat_says_so(tmp_path):
+    """A gateway that is killed writes nothing as it goes: its chat's file holds what the 5 s flush
+    wrote last, the question with its turn started and not ended. The chat used to come back as the
+    question alone, and the turn's document called it ``complete``. The line that says it is for
+    the owner alone: the model, the chat search and the memory do not read it. An approval the turn
+    was waiting on is closed with it: nothing is left to answer, so no answer can go astray.
+
+    Closest test: ``test_a_settled_turn_reads_the_same_after_a_restart``, whose turn had ended, and
+    been saved, when its gateway went."""
+    from personalclaw import chat_text
+    from personalclaw.dashboard.chat_utils import persisted_history_key
+    from personalclaw.history import model_view
+    from personalclaw.own_words import her_turns
+
+    killed = World(tmp_path, "The loader, first part.", hold=True)
+    async with killed.client() as client:
+        asked = await killed.send(client, ASKED, client_message_id=new_id())
+        key, message_id = asked["session"], asked["message_id"]
+        await asyncio.wait_for(killed.model.answering.wait(), timeout=10)
+        killed.state._sessions[key].append(
+            "permission", "Run command", '{"request_id": "r1"}', broadcast=False
+        )
+        killed.state._flush_dirty_sessions()
+
+        restarted = World(tmp_path)
+        async with restarted.client() as after:
+            status, document = await _turn(after, key, message_id)
+        restarted.state._flush_dirty_sessions()
+        rows = restarted.file_rows(key)
+        found_by = chat_text.text_of(restarted.log._path(persisted_history_key(restarted.log, key)))
+
+        later = World(tmp_path)
+        async with later.client() as after:
+            _, reread = await _turn(after, key, message_id)
+        said_later = _killed_notices(later.state._sessions[key].messages)
+
+        killed.model.go_on.set()
+        await killed.settled(key)
+
+    assert status == 200, document
+    assert document["state"] == "settled" and document["outcome"] == "interrupted", document
+    assert rows[0]["content"] == ASKED
+    assert rows[-1]["role"] == "error", "Retry is offered on the error a turn ends in"
+    assert _killed_notices(rows) == [rows[-1]]
+    assert reread["outcome"] == "interrupted"
+    assert len(said_later) == 1, "said once, however often the gateway starts"
+    assert not [r for r in rows if r["role"] == "permission"], "an ask nobody waits on stays open"
+    assert found_by == ASKED
+    assert [r["content"] for r in her_turns(rows)] == [ASKED]
+    assert [r["content"] for r in model_view(rows, None)] == [ASKED]
+
+
+_AT = "2026-12-01T10:00:00+00:00"
+_RUNS = {"started_at": _AT, "chat": "the-chat"}
+
+
+@pytest.mark.parametrize(
+    ("turn", "wrote"),
+    [
+        (None, []),
+        ({"outcome": "complete", "settled_at": _AT}, []),
+        ({"started_at": _AT, "chat": "the-chat-it-was-copied-from"}, []),
+        (_RUNS, [("tool", "read_file"), ("assistant", "The loader is in place.")]),
+        (_RUNS, [("system", '{"kind": "stop_event", "state": "stopped"}')]),
+    ],
+    ids=[
+        "a row that never said",
+        "a turn that ended",
+        "a copy of another chat's row",
+        "an answer whose ending was not saved yet",
+        "a Stop whose ending was not saved yet",
+    ],
+)
+def test_a_chat_with_no_turn_cut_short_says_nothing_when_it_comes_back(tmp_path, turn, wrote):
+    """Closest test:
+    ``test_a_turn_its_gateway_was_killed_under_is_interrupted_and_the_chat_says_so``, the one chat
+    that has the line to say."""
+    from personalclaw.dashboard import chat_phase
+
+    session = World(tmp_path).state.get_or_create_session("the-chat")
+    session.append("user", ASKED, meta={"message_id": new_id(), **({"turn": turn} if turn else {})})
+    for role, content in wrote:
+        session.append(role, content)
+
+    chat_phase.say_if_cut(session)
+
+    assert [r["role"] for r in session.messages] == ["user", *(role for role, _ in wrote)]
+
+
+@pytest.mark.asyncio
+async def test_a_turn_whose_runner_never_said_how_it_ended_is_recorded_as_it_was_said(tmp_path):
+    """Its last frame says it stopped, so its row does too: left as started, the next start would
+    take it for one its gateway was killed under.
+
+    Closest test: ``test_every_way_a_turn_ends_sends_the_final_phase.py``, which holds the frame and
+    never looks at the row."""
+    from personalclaw.dashboard import chat_phase
+
+    state = World(tmp_path).state
+    session = state.get_or_create_session("the-chat")
+    message_id = new_id()
+    session.append("user", ASKED, meta={"message_id": message_id})
+
+    chat_phase.begin(state, session, message_id)
+    assert chat_phase.last_start(session)[1].get("started_at")
+    chat_phase.end(state, session)
+
+    assert chat_phase.last_start(session)[1].get("outcome") == "stopped"
+
+
 @pytest.mark.asyncio
 async def test_an_unknown_message_id_is_not_found(tmp_path):
     world = World(tmp_path, "The loader.")

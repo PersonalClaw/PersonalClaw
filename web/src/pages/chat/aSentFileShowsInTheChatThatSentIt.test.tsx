@@ -121,4 +121,20 @@ describe('a file the agent sends shows in the chat that sent it', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
     expect(within(list).getByText('export.csv')).toBeTruthy()
   })
+
+  // Closest test: 'a sent file the chat keeps is drawn as its card, with Download, after a reload', whose file was read.
+  it('a zip says that nobody looked inside, and is downloaded only', async () => {
+    const zip = { ...SENT, filename: 'site.zip', path: '/outbox/site.zip', content_type: 'application/octet-stream', unchecked: true }
+    await open([QUESTION, ANSWER, { role: 'file', content: JSON.stringify(zip), ts: 't-f1' }])
+
+    const list = await screen.findByRole('list', { name: 'Files sent in this turn' })
+    expect(within(list).getByText(/^Nobody looked inside/)).toBeTruthy()
+    expect(within(list).getByRole('link', { name: 'Download site.zip' }).getAttribute('download')).toBe('site.zip')
+    expect(within(list).queryByRole('button', { name: 'Open site.zip' })).toBeNull()
+
+    frame('file_ready', { ...SENT, session: SESSION, ts: 't-f2' })
+    expect(await within(list).findByText('export.csv')).toBeTruthy()
+    expect(within(list).getAllByText(/^Nobody looked inside/)).toHaveLength(1)
+    expect(within(list).getByRole('button', { name: 'Open export.csv' })).toBeTruthy()
+  })
 })

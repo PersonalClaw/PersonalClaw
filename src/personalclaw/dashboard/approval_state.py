@@ -988,13 +988,19 @@ class DashboardApprovalState:
         every surface, with nothing saying the call had been denied. ``window_secs`` is how long
         its waiter waited, which the note states. ``cancelled`` leaves none — the work that asked
         was stopped, and the SEL row below records why.
+
+        One whose wait ran out when it was no longer listed, and that nothing here ended, leaves
+        the plain note (``auto_denials.note_unlisted``): nobody answered it, and nothing said so.
         """
         if outcome not in UNANSWERED_OUTCOMES:
             raise ValueError(f"{outcome!r} is an answer, not a way to end without one")
+        from personalclaw import auto_denials
+
         entry = self._pending_approvals.get(approval_id)
         if entry is None:
+            if outcome == "expired" and not self.ended_as(approval_id):
+                auto_denials.note_unlisted(self, approval_id)
             return
-        from personalclaw import auto_denials
 
         window = window_secs or self.approval_window_secs()
         why = (

@@ -4,8 +4,8 @@
 turn engine (``chat_runner.run_chat``), the real ``SessionManager`` and a native runtime per chat,
 answered by :class:`Model`. Its first answer can pause after its first words (``hold``), the way an
 answer is still being written when the owner sends again. A second :class:`World` over the same
-home is the gateway after a restart: it knows a chat only from its file. Edit-and-resend, Stop and
-the turn document (``GET …/turns/{message_id}``) are served beside the send.
+home is the gateway after a restart: it knows a chat only from its file. Edit-and-resend,
+Regenerate, Stop and the turn document (``GET …/turns/{message_id}``) are served beside the send.
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ from personalclaw.dashboard.chat import (
     api_chat_session_edit_resend,
     api_chat_session_interrupt,
     api_chat_session_queue_cancel,
+    api_chat_session_regenerate,
     api_chat_session_stop,
 )
 from personalclaw.dashboard.chat_utils import persisted_history_key
@@ -138,6 +139,7 @@ class World:
         app.router.add_post(
             "/api/chat/sessions/{session}/edit-resend", api_chat_session_edit_resend
         )
+        app.router.add_post("/api/chat/sessions/{session}/regenerate", api_chat_session_regenerate)
         app.router.add_post("/api/chat/sessions/{session}/stop", api_chat_session_stop)
         # Send now and Remove, on a queued message.
         app.router.add_post("/api/chat/sessions/{session}/interrupt", api_chat_session_interrupt)

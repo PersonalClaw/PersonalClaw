@@ -85,6 +85,11 @@ async def begin(turn: TurnRecord) -> None:
     )  # what she declines this turn (`declined_calls.declined_step`)
     # No stop has been asked of this turn yet (`_ChatSession._stop_asked`).
     turn.session._stop_asked = False
+    if not (turn._retry or turn._prompt_depth):
+        # A new message has every try of its own (`turn_settle`): an earlier one that a Stop or
+        # another error ended leaves it none of the tries it used up.
+        turn.session._acp_pipe_death_retries = turn.session._prompt_busy_retries = 0
+        turn.session._empty_response_retries = 0
     turn._ran_in = getattr(turn.session, "_task_mode", "agent") or "agent"  # `_submit_plan_draft`
     # The text this turn's dispatcher appended to the buffer, captured before anything
     # below rewrites ``message`` (attachments, @prompt expansion, preambles). It is how
@@ -149,18 +154,20 @@ async def begin(turn: TurnRecord) -> None:
 
     turn._send_again = _send_again
 
-    #: An agent CLI whose connection was lost before any step is sent again up to this many times.
+    #: A turn whose agent CLI was lost, or stayed busy, before any step is sent again up to this
+    #: many times.
     turn._RESENDS = 3
 
-    def _say_resent(resends: int) -> None:
-        """Say the turn sent again after its agent's connection was lost as its phase (#3833):
-        retrying, this attempt of the first and every resend, until the resent turn starts."""
+    def _say_resent(resends: int, *, busy: bool = False) -> None:
+        """Say the turn sent again after its agent's connection was lost, or while the agent was
+        still *busy*, as its phase (#3833): retrying, this attempt of the first and every resend,
+        until the resent turn starts."""
         chat_phase.retrying(
             turn.state,
             turn.session,
             attempt=resends + 1,
             of=turn._RESENDS + 1,
-            reason=f"The connection to {turn._turn_agent or 'the agent'} was lost.",
+            reason=turn_endings.why_sent_again(turn._turn_agent, busy=busy),
         )
 
     turn._say_resent = _say_resent
@@ -1611,7 +1618,7 @@ async def send(turn: TurnRecord) -> None:
                 logger.debug("context parts staging failed", exc_info=True)
         turn.event_stream = turn.client.stream(turn.full_message)
     # Its model is asked now: the turn thinks (plans, in plan mode) until a step says more.
-    chat_phase.say(turn.state, turn.session, chat_phase.thinking(turn.session))
+    chat_phase.model_asked(turn.state, turn.session)
 
     # ── Bidirectional sync: the linked channel thread is told of the turn, where it may be ──
     # (`_the_thread_told`: its own message's turn, and the owner's own dashboard turn in her

@@ -84,6 +84,15 @@ def _ranking_payload(capable: Any, *, question_unembedded: str = "") -> dict[str
         return RecallRanking(vector=False, full_text_search=False, entity_graph=False).to_dict()
 
 
+def _not_embedded_in_time(asked: Any) -> str:
+    """Why the question *asked* (``MemoryService.embed_query``) is searched by keyword alone, when
+    the embedding model did not answer it in time; ``""`` when it did."""
+    if not asked.timed_out:
+        return ""
+    secs = f"{memory_service.QUERY_EMBED_BUDGET_SECS:g}"
+    return f"the embedding model did not answer within {secs} s"
+
+
 async def _memory_doc(
     request: web.Request,
     what: str,
@@ -1083,12 +1092,17 @@ async def api_memory_episodic_search(request: web.Request) -> web.Response:
 
     def _search() -> tuple[list[object], dict[str, Any]]:
         results: list[object] = []
-        for e in svc.search_episodic(query_text=query, limit=limit, tag_filter=tag_filter):
+        asked = svc.embed_query(query)
+        found = svc.search_episodic(
+            query_text=query, query_vector=asked.vector, limit=limit, tag_filter=tag_filter
+        )
+        for e in found:
             d = {k: v for k, v in dict(e).items() if not isinstance(v, (bytes, memoryview))}
             results.append(_redact_memory_field(d))
-        return results, _ranking_payload(svc)
+        return results, _ranking_payload(svc, question_unembedded=_not_embedded_in_time(asked))
 
-    # Off the event loop: the search embeds the query, a round trip to the model.
+    # Off the event loop: the search embeds the query, a round trip to the model. One that does not
+    # answer in time leaves the search to the words, and the page says so.
     results, ranking = await asyncio.to_thread(_search)
     # A ranked list, so it carries the same disclosure as every other ranked list here —
     # `search_episodic` is the vector arm when one is wired and FTS5 when one is not, and
@@ -1260,14 +1274,12 @@ async def api_memory_recall(request: web.Request) -> web.Response:
         asked = svc.embed_query(query)
         if gave_up.is_set():
             return "", {}  # the route's own WARNING already said this is where it was
-        unembedded = ""
-        if asked.timed_out:
-            secs = f"{memory_service.QUERY_EMBED_BUDGET_SECS:g}"
-            unembedded = f"the embedding model did not answer within {secs} s"
+        unembedded = _not_embedded_in_time(asked)
+        if unembedded:
             logger.warning(
                 "Memory recall answered by keyword: embedding the question did not finish "
-                "within %s s (%s)",
-                secs,
+                "within %g s (%s)",
+                memory_service.QUERY_EMBED_BUDGET_SECS,
                 asked.model or "the bound model",
             )
         parts: list[str] = []

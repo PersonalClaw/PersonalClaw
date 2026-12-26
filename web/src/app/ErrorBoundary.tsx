@@ -1,10 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { fvs } from '../design/fontWeight'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ChevronRight, RotateCcw } from 'lucide-react'
 import { treatmentPaint } from '../design/errorTreatments'
 import { useErrorTreatment } from './personality'
 import { readableErrText } from '../lib/errText'
 import { InlineError } from '../ui/InlineError'
+import { QuietButton } from '../ui/QuietButton'
 
 interface Props { children: ReactNode; resetKey?: string }
 interface State { error: Error | null }
@@ -107,16 +108,47 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
+const WORDS_REST_MS = 1_000
+
 interface WidgetBoundaryProps {
   /** What this part of the screen shows, in words that finish "Couldn't show …" ("the system
    *  status", "the Tasks section"). It names the notice and the console line. */
   what: string
   children: ReactNode
-  /** For a slot in a row of icon controls (the shell corner): the notice shows only its glyph and
-   *  Retry, and the sentence is read to assistive tech. */
+  /** For a slot with no room for the sentence. In a row of icon controls (the shell corner) the
+   *  notice shows only its glyph and Retry, and the sentence is read to assistive tech. Around words
+   *  (`plainText`: a line, a card's face, anything inside a click target) the words themselves stand
+   *  in its place, with no control, and the sentence is their hover title. */
   compact?: boolean
-  /** Where the notice sits in the slot it replaces (margins, `self-start`). */
+  /** Where the notice, or a compact slot's words, sit in the slot they replace (margins,
+   *  `self-start`). */
   className?: string
+  /** The words it draws, as they were written: the notice offers them plain, or a `compact` slot
+   *  shows them in its place. Words that change are tried again once they have rested for
+   *  {@link WORDS_REST_MS}, so a notice stays as it is while words still arrive. Opened, they stay
+   *  open through every try that fails while they only grow, or lose something at their end (a
+   *  reply's marker is taken off it once it is whole). */
+  plainText?: string
+  /** A second sentence, where the person should hear what still works ("The rest of the chat is
+   *  fine."). */
+  reassurance?: string
+}
+
+/** `open`: the plain words under the notice are unfolded. It lives here because a try that fails
+ *  builds the notice anew. */
+interface WidgetBoundaryState extends State { open: boolean }
+
+/** The words a notice stands in for, as they were written, folded away until they are asked for. */
+function PlainWords({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
+  return (
+    <div>
+      <QuietButton onClick={onToggle} ariaExpanded={open}>
+        <ChevronRight size={14} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+        Read it as plain text
+      </QuietButton>
+      {open && <div data-type="body-s" className="mt-xs whitespace-pre-wrap break-words rounded-md bg-surface-high px-m py-2 text-on-surface">{text}</div>}
+    </div>
+  )
 }
 
 /** One widget's boundary: when the widget throws while rendering, a one-line notice with Retry takes
@@ -130,9 +162,24 @@ interface WidgetBoundaryProps {
  *  Retry re-renders the widget from scratch. A stale-bundle failure is not the widget's fault, and
  *  Retry here would fetch the same missing chunk again, so it goes on to the page boundary, which
  *  reloads the app for exactly that. */
-export class WidgetBoundary extends Component<WidgetBoundaryProps, State> {
-  state: State = { error: null }
+export class WidgetBoundary extends Component<WidgetBoundaryProps, WidgetBoundaryState> {
+  state: WidgetBoundaryState = { error: null, open: false }
   static getDerivedStateFromError(error: Error): State { return { error } }
+
+  private rested?: ReturnType<typeof setTimeout>
+
+  componentDidUpdate(prev: WidgetBoundaryProps, before: WidgetBoundaryState) {
+    const { plainText } = this.props
+    const { error, open } = this.state
+    const [words, was] = [plainText ?? '', prev.plainText ?? '']
+    const sameWords = words.startsWith(was) || was.startsWith(words)
+    if (open && (!error || !sameWords)) this.setState({ open: false })
+    if (!before.error || prev.plainText === plainText) return
+    clearTimeout(this.rested)
+    this.rested = setTimeout(() => this.setState({ error: null }), WORDS_REST_MS)
+  }
+
+  componentWillUnmount() { clearTimeout(this.rested) }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     if (isChunkLoadError(error)) return
@@ -141,16 +188,25 @@ export class WidgetBoundary extends Component<WidgetBoundaryProps, State> {
   }
 
   render() {
-    const { error } = this.state
+    const { error, open } = this.state
     if (!error) return this.props.children
     if (isChunkLoadError(error)) throw error
-    const { what, compact, className } = this.props
-    const sentence = `Couldn't show ${what}.`
+    const { what, compact, className, plainText, reassurance } = this.props
+    const sentence = `Couldn't show ${what}.${reassurance ? ` ${reassurance}` : ''}`
+    if (compact && plainText !== undefined) return <span title={sentence} className={className}>{plainText}</span>
     const notice = (
       <InlineError icon onRetry={() => this.setState({ error: null })} className={className}>
         {compact ? <span className="sr-only">{sentence}</span> : sentence}
       </InlineError>
     )
+    if (plainText !== undefined) {
+      return (
+        <div className="flex flex-col gap-xs">
+          {notice}
+          <PlainWords text={plainText} open={open} onToggle={() => this.setState((was) => ({ open: !was.open }))} />
+        </div>
+      )
+    }
     // Compact shows only the glyph and Retry, so the sentence is also its hover title. The wrapper
     // has no box (`contents`), so the notice sits in the slot exactly as it would alone.
     return compact ? <span className="contents" title={sentence}>{notice}</span> : notice

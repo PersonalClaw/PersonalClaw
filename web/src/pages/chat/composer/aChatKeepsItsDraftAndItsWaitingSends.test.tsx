@@ -8,6 +8,7 @@ import { ApiError } from '../../../lib/api'
 import { memoryBackend, setStoreForTests } from '../../../lib/browserStore'
 import { loadDraft, saveDraft } from '../../../lib/drafts'
 import { STALE_AFTER_MS, hold, pending } from '../../../lib/outbox'
+import { draftKey } from './useKeptComposer'
 
 // ── What a chat keeps through a reload, and a send that waits for PersonalClaw (#4012) ──────────
 //
@@ -94,6 +95,7 @@ describe('a chat draft', () => {
     const again = mount()
     await waitFor(() => expect(again.result.current.c.input).toBe('Half a thought about the release'))
     expect(again.result.current.c.keptDraft.restored).toBe(true)
+    expect((await loadDraft(KEY))?.text, 'putting it back took it out of the store').toBe('Half a thought about the release')
     act(() => again.result.current.c.keptDraft.discard())
     await waitFor(async () => expect(await loadDraft(KEY)).toBeNull())
   })
@@ -119,6 +121,17 @@ describe('a chat draft', () => {
     await act(async () => { await m.result.current.c.send() })
     await act(async () => { await vi.advanceTimersByTimeAsync(600) })
     expect(await loadDraft(KEY)).toBeNull()
+  })
+
+  it('of a new chat goes with its first send, though the chat it made opens at once', async () => {
+    const m = mount({ sessionId: null })
+    await act(async () => {})
+    act(() => m.result.current.c.setInput('Plan the week'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    expect((await loadDraft(draftKey(null)))?.text, 'kept while it is typed').toBe('Plan the week')
+    await act(async () => { await m.result.current.c.send() })
+    m.unmount()  // as the new chat's own composer takes its place
+    expect(await loadDraft(draftKey(null)), 'what was sent is the next new chat\'s draft').toBeNull()
   })
 })
 

@@ -4,7 +4,9 @@ import { Check, Ban, ShieldCheck, ShieldAlert, ShieldQuestion, AlertTriangle } f
 import { ApprovalPrompt, type ApprovalForm } from '../../ui/ApprovalPrompt'
 import { Segmented } from '../../ui/Segmented'
 import { Checkbox } from '../../ui/forms'
+import { TextLink } from '../../ui/TextLink'
 import { Tooltip } from '../../ui/Tooltip'
+import { expiryStamp, untilSentence } from '../../lib/epoch'
 import { approvalOutcome } from './approvalOutcome'
 import { confirmsOf, establishedFacets, mayDestroy, type BlastRadius } from './approvalMeta'
 import type { ApprovalSegment } from './chatTypes'
@@ -234,7 +236,7 @@ function offeredScopes(risk: ApprovalSegment['risk'], widened: boolean, alone: b
  */
 export function ApprovalCard({
   seg, onAct, scopeWords = 'chat', answers = 'scoped', source, sourceHref, subject, busy, density, form = 'chat', tagEnd,
-  answersReplacedBy,
+  answersReplacedBy, waitsUntil,
 }: {
   seg: ApprovalSegment
   /** Returns the request when there is one: until it settles, a key press sends nothing more. */
@@ -261,6 +263,9 @@ export function ApprovalCard({
   tagEnd?: ReactNode
   /** The queue form only: what stands where its answers were (`ApprovalPrompt`). */
   answersReplacedBy?: ReactNode
+  /** When it stops waiting for an answer, which then counts as no (`workPhase.waitsUntil`). A queue
+   *  says its own time left (`tagEnd`). */
+  waitsUntil?: string
 }) {
   // The narrowest scope is the initial one: a click on Allow with nothing else touched
   // grants once and remembers nothing. Broadening is always a deliberate act.
@@ -327,6 +332,13 @@ export function ApprovalCard({
         {/* What a Deny does when it is more than declining this call — an agent CLI that can
             refuse it only by ending its turn — read before either verb, on every surface. */}
         {seg.denyEffect && <p data-type="caption" className="mt-xs text-on-surface-low">{seg.denyEffect}</p>}
+        {/* A time of day, not a countdown: it stands still, so nothing is read out again. */}
+        {expiryStamp(waitsUntil) && (
+          <p data-type="caption" className="mt-xs text-on-surface-low">
+            {untilSentence('It waits for your answer', waitsUntil, ' until ')} Unanswered by then, it counts as no.{' '}
+            <TextLink href="#/settings/agent" ink="emphasis">Change how long approvals wait</TextLink>
+          </p>
+        )}
       </>}
       scope={
         once ? undefined : <div className="mt-2 flex flex-col gap-1">

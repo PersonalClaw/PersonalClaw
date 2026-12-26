@@ -23,9 +23,14 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
+from personalclaw.dashboard import chat_fork, chat_persistence, replaced_attempt
+from personalclaw.dashboard.chat_persistence import save_session_to_history
+from personalclaw.dashboard.chat_utils import full_session_messages
+from personalclaw.turn_source import STEERED
+
 
 def _visible(session) -> list[str]:
-    """The session's transcript as the fork endpoint sees it (chat_fork.py:119)."""
+    """The session's transcript as the fork endpoint sees it."""
     return [m["content"] for m in session.messages if m["role"] in ("user", "assistant")]
 
 
@@ -41,6 +46,34 @@ def _seed(state, name: str, title: str = "") -> object:
     s.append("assistant", "a2", "msg msg-a")
     s.drain()
     return s
+
+
+def _opened_without_its_file(tmp_path, monkeypatch, *, loaded: bool = False):
+    """A gateway, and its chat ``src``, kept before, whose file could not be read as it was opened.
+    With *loaded* the chat had taken in what the file holds when that failed."""
+    load = chat_persistence.continue_kept_chat
+
+    def fails(*args):
+        if loaded:
+            load(*args)
+        raise OSError("the disk does not answer")
+
+    state = _make_state(tmp_path)
+    with monkeypatch.context() as patched:
+        patched.setattr(chat_persistence, "continue_kept_chat", fails)
+        return state, state.get_or_create_session("src")
+
+
+async def _branches(state, *bodies: dict) -> list[list[str]]:
+    """What each branch of the chat ``src`` holds, asked for with each of *bodies* in turn."""
+    held = []
+    async with TestClient(TestServer(_make_app(state))) as client:
+        for body in bodies:
+            r = await client.post("/api/chat/sessions/src/fork", json=body)
+            data = await r.json()
+            assert r.status == 200, data
+            held.append(_visible(state._sessions.get(data["key"])))
+    return held
 
 
 class TestBranchAtEitherRole:
@@ -97,6 +130,245 @@ class TestBranchAtEitherRole:
         a = _visible(state._sessions.get(at_assistant["key"]))
         u = _visible(state._sessions.get(at_user["key"]))
         assert u == a + ["u2"], f"assistant-cut={a} user-cut={u}"
+
+    @pytest.mark.asyncio
+    async def test_the_index_is_a_place_in_the_list_the_page_shows(self, tmp_path):
+        """🔴 Red before: the fork counted in the chat's file. While an answer is regenerated the
+        file holds the old one until the next save, so a branch from the new answer, seconds old on
+        the page, took the answer it replaces.
+
+        Closest test: ``test_branch_from_an_assistant_message_carries_the_answer``, whose file and
+        page hold the same."""
+        state = _make_state(tmp_path)
+        chat = _seed(state, "src")
+        save_session_to_history(state, chat)
+        chat._resumed_count, chat._dirty = len(chat.messages), False
+        replaced = chat.messages.pop()
+        replaced_attempt.hold(chat, chat.messages[-1], [replaced])
+        chat.append("assistant", "a2 again", "msg msg-a")
+        async with TestClient(TestServer(_make_app(state))) as client:
+            r = await client.post("/api/chat/sessions/src/fork", json={"at_message_index": 3})
+            data = await r.json()
+        assert r.status == 200, data
+        child = state._sessions.get(data["key"])
+        assert _visible(child) == ["u1", "a1", "u2", "a2 again"], _visible(child)
+
+    @pytest.mark.asyncio
+    async def test_a_chat_opened_without_its_file_still_branches_from_it(
+        self, tmp_path, monkeypatch
+    ):
+        """A chat whose file could not be read as it was opened shows nothing, and what is kept of
+        it stays. A branch of the whole chat takes that, once the file can be read again.
+
+        Closest test: ``test_the_index_is_a_place_in_the_list_the_page_shows``, whose chat holds
+        what its file holds."""
+        before = _make_state(tmp_path)
+        save_session_to_history(before, _seed(before, "src"))
+
+        def unreadable(*_args):
+            raise OSError("the disk does not answer")
+
+        state = _make_state(tmp_path)
+        with monkeypatch.context() as patched:
+            patched.setattr(chat_persistence, "continue_kept_chat", unreadable)
+            assert state.get_or_create_session("src").messages == []
+        async with TestClient(TestServer(_make_app(state))) as client:
+            r = await client.post("/api/chat/sessions/src/fork", json={})
+            data = await r.json()
+        assert r.status == 200, data
+        child = state._sessions.get(data["key"])
+        assert _visible(child) == ["u1", "a1", "u2", "a2"], _visible(child)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("loaded", [False, True], ids=["none of it", "it, and then failed"])
+    async def test_a_chat_that_went_on_without_its_file_branches_with_it(
+        self, tmp_path, monkeypatch, loaded
+    ):
+        """🔴 Red before: once anything new was said in it, a branch held only that. What is kept
+        goes ahead of it, and once, also when the chat had taken it in before the opening failed.
+        The page counts only what it shows, and a branch from there takes what is kept along.
+
+        Closest test: ``test_a_chat_opened_without_its_file_still_branches_from_it``, where nothing
+        new was said."""
+        before = _make_state(tmp_path)
+        save_session_to_history(before, _seed(before, "src"))
+        state, chat = _opened_without_its_file(tmp_path, monkeypatch, loaded=loaded)
+        chat.append("user", "u3", "msg msg-u")
+        chat.append("assistant", "a3", "msg msg-a")
+        chat.drain()
+        shown = [m["content"] for m in full_session_messages(state, chat)]
+        assert shown == [*(["u1", "a1", "u2", "a2"] if loaded else []), "u3", "a3"]
+
+        everything = ["u1", "a1", "u2", "a2", "u3", "a3"]
+        whole, to_the_question, to_the_second = await _branches(
+            state, {}, {"at_message_index": shown.index("u3")}, {"at_message_index": 1}
+        )
+        assert whole == everything
+        assert to_the_question == everything[:-1]
+        assert to_the_second == (["u1", "a1"] if loaded else everything)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "ahead", [[], ["a0"]], ids=["a question, by its id", "an answer, by the question after it"]
+    )
+    async def test_a_message_whose_words_changed_is_in_the_branch_once(
+        self, tmp_path, monkeypatch, ahead
+    ):
+        """The chat has other words for its first message than its file. It is that message all the
+        same, so the one the file has does not go ahead of it.
+
+        Closest test: ``test_a_chat_that_went_on_without_its_file_branches_with_it``, whose chat and
+        file have the same words."""
+        before = _make_state(tmp_path)
+        chat = before.get_or_create_session("src")
+        for words in ahead:
+            chat.append("assistant", words, "msg msg-a")
+        chat.append("user", "u1", "msg msg-u")
+        chat.drain()
+        save_session_to_history(before, chat)
+        state, chat = _opened_without_its_file(tmp_path, monkeypatch, loaded=True)
+        chat.messages[0]["content"] = "other words"
+        chat.append("assistant", "a1", "msg msg-a")
+        chat.drain()
+        assert await _branches(state, {}) == [["other words", *(["u1"] if ahead else []), "a1"]]
+
+    @pytest.mark.asyncio
+    async def test_an_attempt_being_replaced_stays_out_of_a_branch_of_the_whole_chat(
+        self, tmp_path
+    ):
+        """The file still holds it, so it is one message longer than the chat. It is not one the
+        chat lacks.
+
+        Closest test: ``test_the_index_is_a_place_in_the_list_the_page_shows``, whose new answer is
+        there already."""
+        state = _make_state(tmp_path)
+        chat = _seed(state, "src")
+        save_session_to_history(state, chat)
+        chat._dirty = False
+        replaced = chat.messages.pop()
+        replaced_attempt.hold(chat, chat.messages[-1], [replaced])
+        assert await _branches(state, {}) == [["u1", "a1", "u2"]]
+
+    @pytest.mark.asyncio
+    async def test_an_answer_being_replaced_stays_out_though_no_person_asked_for_it(self, tmp_path):
+        """An automation started the turn, so the chat begins with a row nobody said. What was sent
+        into the turn is the first message in memory, and in the file the old answer is ahead of it.
+
+        Closest test:
+        ``test_an_attempt_being_replaced_stays_out_of_a_branch_of_the_whole_chat``, whose chat and
+        file begin with the same message."""
+        state = _make_state(tmp_path)
+        chat = state.get_or_create_session("src")
+        chat.append("inject", "Look at the lease.", "msg")
+        chat.append("assistant", "a1", "msg msg-a")
+        chat.append("user", "u1", "msg msg-u", meta={STEERED: True})
+        chat.drain()
+        save_session_to_history(state, chat)
+        chat._dirty = False
+        start, answer, sent_into_it = chat.messages
+        chat.messages[:] = [start, sent_into_it]
+        replaced_attempt.hold(chat, start, [answer, sent_into_it])
+        assert await _branches(state, {}) == [["u1"]]
+
+    @pytest.mark.asyncio
+    async def test_what_was_cleared_stays_out_of_a_branch(self, tmp_path):
+        """A cleared chat's file keeps the messages until the chat is longer than they were. The
+        first branch asks for a save of the chat, so a second one is asked for after it.
+
+        Closest test:
+        ``test_an_attempt_being_replaced_stays_out_of_a_branch_of_the_whole_chat``, whose chat
+        begins where its file does."""
+        state = _make_state(tmp_path)
+        chat = _seed(state, "src")
+        save_session_to_history(state, chat)
+        chat.messages.clear()  # as `turn_events.on_clear` does
+        chat.append("assistant", "Conversation cleared.", "msg msg-a")
+        chat.append("user", "u3", "msg msg-u")
+        chat.drain()
+        assert await _branches(state, {}, {}) == [["Conversation cleared.", "u3"]] * 2
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("held", [2, 1], ids=["from a question on", "from an answer on"])
+    async def test_two_messages_in_the_same_words_are_two_messages(self, tmp_path, held):
+        """What goes ahead is told by the first message in memory. Its words were said before, so
+        by them alone it would be the earlier one, and what came between would be missing.
+
+        Closest test: ``test_fork_reads_full_history_from_disk_when_memory_capped``, where every
+        message has words of its own."""
+        state = _make_state(tmp_path)
+        chat = state.get_or_create_session("src")
+        for role, words in (("user", "Go on."), ("assistant", "Done.")) * 2:
+            chat.append(role, words, "msg")
+        chat.drain()
+        save_session_to_history(state, chat)
+        chat.messages = chat.messages[-held:]
+        chat._dirty = False
+        assert await _branches(state, {}) == [["Go on.", "Done.", "Go on.", "Done."]]
+
+
+class TestAnEarlierVersionAsABranch:
+    @pytest.mark.asyncio
+    async def test_it_takes_what_is_kept_of_a_chat_that_went_on_without_its_file(
+        self, tmp_path, monkeypatch
+    ):
+        """Closest test: ``test_a_chat_that_went_on_without_its_file_branches_with_it``, about the
+        other route."""
+        before = _make_state(tmp_path)
+        save_session_to_history(before, _seed(before, "src"))
+        state, chat = _opened_without_its_file(tmp_path, monkeypatch)
+        chat.append("user", "u3", "msg msg-u")
+        chat.drain()
+        old_tail = [{"role": "user", "content": "u3 old"}]
+        chat.messages[0]["rewound"] = [{"messages": old_tail, "ts": "2026-09-26T09:00:00+00:00"}]
+        app = _make_app(state)
+        app.router.add_post(
+            "/api/chat/sessions/{session}/fork-rewound", chat_fork.api_chat_session_fork_rewound
+        )
+        async with TestClient(TestServer(app)) as client:
+            r = await client.post("/api/chat/sessions/src/fork-rewound", json={"index": 0})
+            data = await r.json()
+        assert r.status == 200, data
+        child = state._sessions.get(data["key"])
+        assert _visible(child) == ["u1", "a1", "u2", "a2", "u3 old"], _visible(child)
+
+    @pytest.mark.asyncio
+    async def test_its_index_is_a_place_in_the_list_the_page_shows_too(self, tmp_path):
+        """🔴 Red before: the route counted in the chat's own rows. A chat that went on in a new file
+        after a restart shows its older file's messages first, so the message you had edited was not
+        found, or another one was.
+
+        Closest test: ``test_the_index_is_a_place_in_the_list_the_page_shows``, about the other
+        route."""
+        before = _make_state(tmp_path)
+        older = "dashboard:chat-1"
+        before.conversation_log.append(older, "user", "u0", tab_id="one-tab")
+        before.conversation_log.append(older, "assistant", "a0")
+        newer = _seed(before, "chat-2")
+        newer._tab_id = "one-tab"
+        save_session_to_history(before, newer)
+
+        state = _make_state(tmp_path)
+        chat = state.get_or_create_session("chat-2")
+        old_tail = [
+            {"role": "user", "content": "u2 old"},
+            {"role": "assistant", "content": "a2 old"},
+        ]
+        chat.messages[2]["rewound"] = [{"messages": old_tail, "ts": "2026-09-26T09:00:00+00:00"}]
+        shown = [m["content"] for m in full_session_messages(state, chat)]
+        assert shown == ["u0", "a0", "u1", "a1", "u2", "a2"]
+
+        app = _make_app(state)
+        app.router.add_post(
+            "/api/chat/sessions/{session}/fork-rewound", chat_fork.api_chat_session_fork_rewound
+        )
+        async with TestClient(TestServer(app)) as client:
+            r = await client.post(
+                "/api/chat/sessions/chat-2/fork-rewound", json={"index": shown.index("u2")}
+            )
+            data = await r.json()
+        assert r.status == 200, data
+        child = state._sessions.get(data["key"])
+        assert _visible(child) == ["u0", "a0", "u1", "a1", "u2 old", "a2 old"], _visible(child)
 
 
 class TestBranchTheSameMessageRepeatedly:
@@ -298,8 +570,6 @@ class TestExistingRefusalsAreReusedNotReinvented:
         """errText() (web/src/lib/errText.ts) surfaces a JSON body's `error` string
         verbatim, so this text is literally what the user reads. A bare status or a
         serialized object would reach them as "HTTP 429"."""
-        import personalclaw.dashboard.chat_fork as chat_fork
-
         state = _make_state(tmp_path)
         _seed(state, "src")
         app = _make_app(state)
