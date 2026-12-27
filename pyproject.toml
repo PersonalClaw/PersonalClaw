@@ -144,7 +144,7 @@ dependencies = [
     # downloads nothing itself: codegraph/grammars.py fetches its bundle through the egress guard
     # and hands it a manifest file naming only files on this machine (MANIFEST_URL, file://).
     "tree-sitter>=0.21,<1",
-    "tree-sitter-language-pack>=1.15.7,<2",
+    "tree-sitter-language-pack>=1.15.7,<3",
     # NOTE — openai / anthropic are NOT core deps. Their provider
     # adapters (llm/openai.py, llm/anthropic.py, stt/tts openai_provider.py) import
     # the SDK LAZILY and raise MissingSDKError naming the exact remedy when absent.
