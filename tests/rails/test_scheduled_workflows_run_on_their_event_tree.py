@@ -105,6 +105,11 @@ SCHEDULED: dict[str, Row] = {
         "every release artifact built and smoked weekly; a release reads the newest rehearsal, "
         "and a maintainer dispatches one when it needs a fresher one",
     ),
+    "release-verify.yml": timely(
+        "workflow_run",
+        "each published release verified from the files users download as the Release run "
+        "completes, since the weekly run alone would report it hours late or not at all",
+    ),
     "settings-report.yml": best_effort(
         "the weekly 'Repository settings drift' issue a person reads",
     ),
