@@ -23,6 +23,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from table_rows import row
@@ -833,14 +834,28 @@ def _run(
 
 
 def test_the_commands_exit_0_on_a_match_1_on_a_difference_and_2_on_what_they_cannot_rely_on(
-    tmp_path: Path, subtests: object
+    tmp_path: Path, subtests: object, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    """``python -m tools.ci release-manifest`` from the repository root, and the script alone in
-    isolated mode (``python3 -I tools/ci/release_manifest.py``), the way a trusted job runs it."""
+    """``python -m tools.ci release-manifest``, read in this process through the dispatcher the
+    module form runs (``ci.main``), started in the test's own folder (so a write to no path stays
+    there) with the job's output files in its environment; then the script alone in isolated mode
+    (``python3 -I tools/ci/release_manifest.py``) in a fresh interpreter, the way a trusted job
+    runs it."""
     paths = _cli_inputs(tmp_path)
-    root = Path(rm.__file__).resolve().parents[2]
-    module = [sys.executable, "-m", "tools.ci", "release-manifest"]
     output = tmp_path / "github-output"
+    monkeypatch.chdir(tmp_path)
+
+    def run(args: list[str], summary: Path | None = None) -> SimpleNamespace:
+        """The verb's exit code and what it printed, as the module form's process would end."""
+        monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+        if summary is None:
+            monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+        else:
+            monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+        capsys.readouterr()
+        code = ci.main(["release-manifest", *args])
+        out, err = capsys.readouterr()
+        return SimpleNamespace(returncode=code, stdout=out, stderr=err)
 
     def write(
         staged: Path, out: Path | str, ref: str = REF, builds: Path | None = None
@@ -853,7 +868,7 @@ def test_the_commands_exit_0_on_a_match_1_on_a_difference_and_2_on_what_they_can
             str(out),
         ]
 
-    written = _run(module, write(paths["staged"], paths["manifest"]), root, output)
+    written = run(write(paths["staged"], paths["manifest"]))
     assert written.returncode == 0, written.stdout + written.stderr
     digest = rm.load(paths["manifest"].read_bytes())["digest"]
     assert f"digest={digest}" in output.read_text().splitlines()
@@ -1032,7 +1047,7 @@ def test_the_commands_exit_0_on_a_match_1_on_a_difference_and_2_on_what_they_can
             with row(subtests, case=name):
                 setup.get(name, lambda: None)()
                 output.write_text("")
-                done = _run(module, args, root, output)
+                done = run(args)
                 assert (
                     done.returncode == code
                 ), f"{name}: {done.returncode}\n{done.stdout}{done.stderr}"
@@ -1066,12 +1081,12 @@ def test_the_commands_exit_0_on_a_match_1_on_a_difference_and_2_on_what_they_can
     for name, args, code, says in summaries:
         with row(subtests, case=f"the step summary of {name}"):
             summary.write_text("")
-            done = _run(module, args, root, output, summary)
+            done = run(args, summary)
             assert done.returncode == code, f"{name}: {done.returncode}\n{done.stdout}{done.stderr}"
             assert says in summary.read_text(encoding="utf-8"), f"{name}: {summary.read_text()}"
 
     output.write_text("")
-    compared = _run(module, published("absent"), root, output)
+    compared = run(published("absent"))
     lines = output.read_text().splitlines()
     assert compared.returncode == 0 and "resume=[]" in lines, lines
     assert 'create=["personalclaw-0.3.0-py3-none-any.whl","personalclaw-0.3.0.tar.gz"]' in lines
